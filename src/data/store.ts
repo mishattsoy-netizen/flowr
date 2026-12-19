@@ -2466,38 +2466,25 @@ export const useStore = create<AppState>()(
           state.cleanupActiveChatIfEmpty();
         }
 
-        // In split view, closing a column entity exits split if it was the only tab
+        // Closing an entity that owns a split column exits split view: the
+        // surviving column becomes the single active view (the split button
+        // turns off again). The surviving entity is always kept as a tab.
         if (state.splitViewActive) {
           const leftId = state.splitViewLeftId;
           const rightId = state.splitViewRightId;
           if (id === leftId || id === rightId) {
-            if (nextTabs.length <= 1) {
-              // Only one tab left — exit split view
+            const survivingId = id === leftId ? rightId : leftId;
+            if (survivingId) {
+              const survivorTabs = nextTabs.includes(survivingId) ? nextTabs : [...nextTabs, survivingId];
               set({
-                openTabIds: nextTabs,
-                activeTabId: nextActive,
-                activeEntityId: nextActive,
+                openTabIds: survivorTabs,
+                activeTabId: survivingId,
+                activeEntityId: survivingId,
                 splitViewActive: false,
                 splitViewLeftId: null,
                 splitViewRightId: null,
                 splitViewPinned: false,
               });
-              get().syncUIStateToCloud();
-              return;
-            }
-            // Move partner to left column
-            const survivingId = id === leftId ? rightId : leftId;
-            if (survivingId && nextTabs.includes(survivingId)) {
-              set({
-                openTabIds: nextTabs,
-                activeTabId: survivingId,
-                activeEntityId: survivingId,
-                splitViewLeftId: survivingId,
-                splitViewRightId: null,
-                splitViewPinned: false,
-              });
-              get().syncUIStateToCloud();
-              return;
             } else {
               set({
                 openTabIds: nextTabs,
@@ -2508,9 +2495,9 @@ export const useStore = create<AppState>()(
                 splitViewRightId: null,
                 splitViewPinned: false,
               });
-              get().syncUIStateToCloud();
-              return;
             }
+            get().syncUIStateToCloud();
+            return;
           }
         }
 
