@@ -1822,3 +1822,25 @@ a:focus:not(:focus-visible),
 [data-block-content] a[href^="flowr:"]:hover {
   background: var(--bone-10) !important;
 }
+
+/* ── Popup primitive (src/components/ui/popup.tsx) ─────────────────────────── */
+@keyframes flowr-popup-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes flowr-popup-card-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.flowr-popup-backdrop {
+  animation: flowr-popup-backdrop-in 160ms ease-out both;
+}
+.flowr-popup-card {
+  animation: flowr-popup-card-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowr-popup-backdrop,
+  .flowr-popup-card {
+    animation: none;
+  }
+}

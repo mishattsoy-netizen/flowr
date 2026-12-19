@@ -451,6 +451,16 @@ app.whenReady().then(() => {
     return true;
   });
 
+  // Native folder picker (first-run wizard, settings). createDirectory lets
+  // the user make a new folder (e.g. a fresh "Flowr" vault) from the dialog.
+  ipcMain.handle('dialog:pickFolder', async (_event, opts) => {
+    const options = { title: 'Choose a folder', properties: ['openDirectory', 'createDirectory'] };
+    if (opts && typeof opts.title === 'string' && opts.title) options.title = opts.title;
+    if (opts && typeof opts.defaultPath === 'string' && opts.defaultPath) options.defaultPath = opts.defaultPath;
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, options);
+    return { canceled, path: canceled ? null : (filePaths && filePaths[0]) || null };
+  });
+
   // Generates a PDF via Electron's native printToPDF, then prompts a save location - no OS
   // print dialog. pageWidthMicrons/pageHeightMicrons let custom page sizes (square,
   // presentation) print at their exact dimensions instead of a named size like 'A4'.

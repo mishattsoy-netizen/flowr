@@ -10,7 +10,9 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
   },
   isFullscreen: () => ipcRenderer.invoke('window:is-fullscreen'),
   // Reveal a file or folder inside the vault in the OS file manager.
-  revealItem: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath)
+  revealItem: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath),
+  // Native folder picker → { canceled, path }.
+  pickFolder: (opts) => ipcRenderer.invoke('dialog:pickFolder', opts),
 });
 
 contextBridge.exposeInMainWorld('flowrPdf', {

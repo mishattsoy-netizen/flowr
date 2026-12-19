@@ -1,8 +1,10 @@
 "use client";
 
 import dynamic from 'next/dynamic';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
+import { useStore } from '@/data/store';
+import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
 
 // The /app interior is rendered client-only (ssr: false) on purpose.
 //
@@ -67,12 +69,19 @@ const WorkspaceRouter = dynamic(
 );
 
 export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
+  const vaultReady = useStore((s) => s.vaultReady);
+  const vaultInfo = useStore((s) => s.vaultInfo);
+
+  // The SSE subscription lives in a ref so the first-run wizard can restart it:
+  // an EventSource that got a 503 (no vault yet) does not reconnect on its own,
+  // so the stream is re-opened once the vault exists.
+  const stopEventsRef = useRef<(() => void) | null>(null);
+
   // Hydrate the store from the vault files, then mirror store edits back to
   // disk (vaultSync) and apply external file changes (SSE).
   useEffect(() => {
     let cancelled = false;
     let stopSync: (() => void) | undefined;
-    let stopEvents: (() => void) | undefined;
 
     (async () => {
       try {
@@ -82,9 +91,11 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       }
       if (cancelled) return;
       stopSync = startVaultSync();
-      stopEvents = startVaultEvents({
-        onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
-      });
+      if (useStore.getState().vaultInfo?.exists) {
+        stopEventsRef.current = startVaultEvents({
+          onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
+        });
+      }
     })();
 
     const onBeforeUnload = () => {
@@ -96,13 +107,30 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       cancelled = true;
       window.removeEventListener('beforeunload', onBeforeUnload);
       stopSync?.();
-      stopEvents?.();
+      stopEventsRef.current?.();
+      stopEventsRef.current = null;
     };
   }, []);
 
+  // First run: no vault on disk yet → wizard covers the empty shell. Once the
+  // wizard finishes, re-hydrating flips vault.exists to true and unmounts it.
+  const handleVaultReady = useCallback(async () => {
+    await hydrateFromVault();
+    if (useStore.getState().vaultInfo?.exists) {
+      stopEventsRef.current?.();
+      stopEventsRef.current = startVaultEvents({
+        onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
+      });
+    }
+  }, []);
+  const showWizard = vaultReady && vaultInfo !== null && !vaultInfo.exists;
+
   return (
-    <Shell initialEntityId={initialEntityId}>
-      <WorkspaceRouter initialEntityId={initialEntityId} />
-    </Shell>
+    <>
+      <Shell initialEntityId={initialEntityId}>
+        <WorkspaceRouter initialEntityId={initialEntityId} />
+      </Shell>
+      {showWizard ? <FirstRunWizard onReady={handleVaultReady} /> : null}
+    </>
   );
 }
