@@ -1,0 +1,198 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import { createRepo, initVault } from './repo';
+import type { VaultEvent } from './watch';
+
+/**
+ * Process-wide vault singleton for the Next server (one writer process owns
+ * the vault: writer + index + watcher + repo). The vault folder is
+ * process.env.FLOWR_VAULT, or ~/Flowr by default.
+ */
+
+export type VaultRepo = ReturnType<typeof createRepo>;
+
+export interface VaultService {
+  vaultDir: string;
+  repo: VaultRepo;
+  subscribe(fn: (e: VaultEvent) => void): () => void;
+  close(): Promise<void>;
+}
+
+function expandHome(p: string): string {
+  return p.replace(/^~(?=$|[\\/])/, os.homedir());
+}
+
+export function resolveVaultDir(): string {
+  const fromEnv = process.env.FLOWR_VAULT?.trim();
+  return path.resolve(expandHome(fromEnv && fromEnv.length ? fromEnv : path.join(os.homedir(), 'Flowr')));
+}
+
+/** A folder counts as a vault once it has flowr.yaml or AGENTS.md. */
+export function vaultExists(dir: string): boolean {
+  return fs.existsSync(path.join(dir, 'flowr.yaml')) || fs.existsSync(path.join(dir, 'AGENTS.md'));
+}
+
+let service: VaultService | null = null;
+let serviceDir: string | null = null;
+
+function buildService(dir: string): VaultService {
+  const subscribers = new Set<(e: VaultEvent) => void>();
+  const repo = createRepo(dir, {
+    watch: true,
+    onEvent: (e) => {
+      for (const fn of subscribers) {
+        try {
+          fn(e);
+        } catch {
+          // a broken subscriber must never break the watcher
+        }
+      }
+    },
+  });
+  return {
+    vaultDir: dir,
+    repo,
+    subscribe(fn) {
+      subscribers.add(fn);
+      return () => {
+        subscribers.delete(fn);
+      };
+    },
+    async close() {
+      subscribers.clear();
+      await repo.close();
+    },
+  };
+}
+
+export async function closeVaultService(): Promise<void> {
+  if (!service) return;
+  const s = service;
+  service = null;
+  serviceDir = null;
+  await s.close();
+}
+
+/** The vault singleton, or null when the vault folder is not initialized yet. */
+export async function getVault(): Promise<VaultService | null> {
+  const dir = resolveVaultDir();
+  if (!vaultExists(dir)) {
+    if (service && serviceDir !== dir) await closeVaultService();
+    return null;
+  }
+  if (!service || serviceDir !== dir) {
+    await closeVaultService();
+    service = buildService(dir);
+    serviceDir = dir;
+    if (service.repo.docCount() === 0) {
+      try {
+        service.repo.rebuildIndex();
+      } catch (err) {
+        console.error('[vault] initial index rebuild failed:', err instanceof Error ? err.message : err);
+      }
+    }
+  }
+  return service;
+}
+
+/** Create the vault skeleton at `dir`, remember it, and return the live service. */
+export async function initVaultAt(dir: string): Promise<VaultService> {
+  const resolved = path.resolve(expandHome(dir));
+  await initVault(resolved);
+
+  // Desktop: remember the chosen vault in userData/flowr.json (path handed over by Electron).
+  if (process.env.FLOWR_DESKTOP === '1' && process.env.FLOWR_CONFIG_PATH) {
+    try {
+      const cfgPath = process.env.FLOWR_CONFIG_PATH;
+      let current: Record<string, unknown> = {};
+      try {
+        current = (JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Record<string, unknown>) || {};
+      } catch {
+        // first run: no config yet
+      }
+      fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+      fs.writeFileSync(cfgPath, JSON.stringify({ ...current, vaultPath: resolved }, null, 2), 'utf8');
+    } catch (err) {
+      console.error('[vault] could not save desktop config:', err instanceof Error ? err.message : err);
+    }
+  }
+
+  process.env.FLOWR_VAULT = resolved;
+  await closeVaultService();
+  service = buildService(resolved);
+  serviceDir = resolved;
+  return service;
+}
+
+interface SkillInfo {
+  name: string;
+  description: string;
+}
+
+function frontmatterLoose(raw: string): Record<string, unknown> {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw.replace(/^\uFEFF/, ''));
+  if (!m) return {};
+  try {
+    return ((parseYaml(m[1]) ?? {}) as Record<string, unknown>) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** Bundled/user skills: skills/<name>/SKILL.md with Agent Skills frontmatter. */
+export function listSkills(vaultDir: string): SkillInfo[] {
+  const out: SkillInfo[] = [];
+  const root = path.join(vaultDir, 'skills');
+  let dirs: fs.Dirent[] = [];
+  try {
+    dirs = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    const file = path.join(root, d.name, 'SKILL.md');
+    let raw: string;
+    try {
+      raw = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    const fm = frontmatterLoose(raw);
+    out.push({
+      name: typeof fm.name === 'string' ? fm.name : d.name,
+      description: typeof fm.description === 'string' ? fm.description : '',
+    });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Flowr plugins: plugins/<name>/plugin.yaml. */
+export function listPlugins(vaultDir: string): SkillInfo[] {
+  const out: SkillInfo[] = [];
+  const root = path.join(vaultDir, 'plugins');
+  let dirs: fs.Dirent[] = [];
+  try {
+    dirs = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    let fm: Record<string, unknown> = {};
+    for (const fname of ['plugin.yaml', 'plugin.yml']) {
+      try {
+        fm = frontmatterLoose('---\n' + fs.readFileSync(path.join(root, d.name, fname), 'utf8') + '\n---');
+        break;
+      } catch {
+        // try next candidate
+      }
+    }
+    const name = typeof fm.name === 'string' ? fm.name : d.name;
+    const description = [fm.description, fm.version].filter((v) => typeof v === 'string').join(' · ');
+    out.push({ name, description });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}

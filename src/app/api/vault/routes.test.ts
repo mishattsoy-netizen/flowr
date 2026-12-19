@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { closeVaultService } from '@/lib/vault/service';
+import { serializeMd } from '@/lib/vault/frontmatter';
+import { NoteFrontmatter } from '@/lib/vault/schemas';
+
+import * as vaultRoute from './route';
+import * as notesRoute from './notes/route';
+import * as noteIdRoute from './notes/[id]/route';
+import * as canvasesRoute from './canvases/route';
+import * as canvasIdRoute from './canvases/[id]/route';
+import * as tasksRoute from './tasks/route';
+import * as taskIdRoute from './tasks/[id]/route';
+import * as brainRoute from './brain/route';
+import * as chatsRoute from './chats/route';
+import * as chatIdRoute from './chats/[id]/route';
+import * as eventsRoute from './events/route';
+import * as rebuildRoute from './rebuild/route';
+import * as flushRoute from './flush/route';
+
+let vaultDir: string;
+let prevVault: string | undefined;
+
+const req = (url: string, method: string, body?: unknown) =>
+  new Request(`http://localhost${url}`, {
+    method,
+    ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+type Any = any;
+const body = (r: Response) => r.json() as Promise<Any>;
+
+async function initViaApi() {
+  const res = await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init', path: vaultDir }));
+  expect(res.status).toBe(200);
+  return body(res);
+}
+
+const exists = (rel: string) =>
+  fs.access(path.join(vaultDir, rel)).then(
+    () => true,
+    () => false,
+  );
+
+beforeEach(async () => {
+  prevVault = process.env.FLOWR_VAULT;
+  delete process.env.FLOWR_DESKTOP;
+  delete process.env.FLOWR_CONFIG_PATH;
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-api-'));
+  process.env.FLOWR_VAULT = vaultDir;
+});
+
+afterEach(async () => {
+  await closeVaultService();
+  await fs.rm(vaultDir, { recursive: true, force: true });
+  if (prevVault === undefined) delete process.env.FLOWR_VAULT;
+  else process.env.FLOWR_VAULT = prevVault;
+});
+
+describe('GET/POST /api/vault', () => {
+  it('reports an uninitialized vault without creating anything', async () => {
+    const res = await vaultRoute.GET();
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.vault).toEqual({ path: vaultDir, name: path.basename(vaultDir), exists: false });
+    expect(j).toMatchObject({ config: null, tree: [], tasks: [], brains: [], chats: [], skills: [], plugins: [] });
+    expect(await exists('notes')).toBe(false);
+  });
+
+  it('returns 503 from data routes while no vault exists', async () => {
+    expect((await tasksRoute.GET()).status).toBe(503);
+    expect((await brainRoute.GET(req('/api/vault/brain', 'GET'))).status).toBe(503);
+    expect((await eventsRoute.GET()).status).toBe(503);
+  });
+
+  it('POST init creates the vault and returns the full bootstrap', async () => {
+    const j = await initViaApi();
+    expect(j.vault).toEqual({ path: vaultDir, name: path.basename(vaultDir), exists: true });
+    expect(j.config.model.provider).toBe('ollama');
+    expect(j.brains).toEqual(['main']);
+    expect(j).toMatchObject({ tree: [], tasks: [], chats: [], skills: [], plugins: [] });
+    expect(await exists('AGENTS.md')).toBe(true);
+    expect(await exists('flowr.yaml')).toBe(true);
+    expect(await exists('.flowr/logs')).toBe(true);
+  });
+
+  it('rejects unknown actions and missing paths', async () => {
+    expect((await vaultRoute.POST(req('/api/vault', 'POST', { action: 'nope' }))).status).toBe(400);
+    expect((await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init' }))).status).toBe(400);
+    expect((await vaultRoute.POST(new Request('http://localhost/api/vault', { method: 'POST', body: '{bad' }))).status).toBe(400);
+  });
+});
+
+describe('notes routes', () => {
+  it('create → get → patch (title, blocks, move) → delete', async () => {
+    await initViaApi();
+    const created = await body(
+      await notesRoute.POST(
+        req('/api/vault/notes', 'POST', {
+          title: 'API Note',
+          parentPath: 'notes/Flowr',
+          tags: ['api'],
+          blocks: [{ id: 'x', type: 'text', style: 'body', content: 'Hello <strong>vault</strong>' }],
+        }),
+      ),
+    );
+    expect(created.id).toMatch(/^n_[0-9a-f]{8}$/);
+    expect(created.path).toBe('notes/Flowr/api-note.md');
+
+    const got = await body(await noteIdRoute.GET(req(`/api/vault/notes/${created.id}`, 'GET'), ctx(created.id)));
+    expect(got.title).toBe('API Note');
+    expect(got.blocks[0].content).toBe('Hello <strong>vault</strong>');
+
+    const renamed = await body(
+      await noteIdRoute.PATCH(req(`/api/vault/notes/${created.id}`, 'PATCH', { title: 'API Note Two', blocks: [] }), ctx(created.id)),
+    );
+    expect(renamed.path).toBe('notes/Flowr/api-note-two.md');
+    expect(await exists('notes/Flowr/api-note.md')).toBe(false);
+
+    const moved = await body(
+      await noteIdRoute.PATCH(req(`/api/vault/notes/${created.id}`, 'PATCH', { parentPath: 'notes/Other' }), ctx(created.id)),
+    );
+    expect(moved.path).toBe('notes/Other/api-note-two.md');
+
+    const del = await noteIdRoute.DELETE(req(`/api/vault/notes/${created.id}`, 'DELETE'), ctx(created.id));
+    expect(del.status).toBe(200);
+    expect(await exists('notes/Other/api-note-two.md')).toBe(false);
+    expect((await noteIdRoute.GET(req(`/api/vault/notes/${created.id}`, 'GET'), ctx(created.id))).status).toBe(404);
+
+    // a canvas id is not a note
+    expect((await notesRoute.POST(req('/api/vault/notes', 'POST', {}))).status).toBe(400);
+  });
+});
+
+describe('canvas routes', () => {
+  it('create → patch elements/background → get → delete', async () => {
+    await initViaApi();
+    const created = await body(await canvasesRoute.POST(req('/api/vault/canvases', 'POST', { title: 'Board', parentPath: 'notes/Flowr' })));
+    expect(created.path).toBe('notes/Flowr/board.flowr.json');
+
+    const patched = await body(
+      await canvasIdRoute.PATCH(
+        req(`/api/vault/canvases/${created.id}`, 'PATCH', {
+          elements: [{ id: 'e1', type: 'rectangle', x: 1, y: 2 }],
+          background: { pattern: 'dots' },
+        }),
+        ctx(created.id),
+      ),
+    );
+    expect(patched.scene.elements).toHaveLength(1);
+    expect(patched.background.pattern).toBe('dots');
+
+    const got = await body(await canvasIdRoute.GET(req(`/api/vault/canvases/${created.id}`, 'GET'), ctx(created.id)));
+    expect(got.path).toBe('notes/Flowr/board.flowr.json');
+
+    // a note id is not a canvas
+    const note = await body(await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Not canvas' })));
+    expect((await canvasIdRoute.GET(req(`/api/vault/canvases/${note.id}`, 'GET'), ctx(note.id))).status).toBe(404);
+
+    expect((await canvasIdRoute.DELETE(req(`/api/vault/canvases/${created.id}`, 'DELETE'), ctx(created.id))).status).toBe(200);
+    expect(await exists('notes/Flowr/board.flowr.json')).toBe(false);
+  });
+});
+
+describe('task routes', () => {
+  it('POST → GET list → PATCH done → DELETE', async () => {
+    await initViaApi();
+    const created = await body(
+      await tasksRoute.POST(req('/api/vault/tasks', 'POST', { title: 'Route task', due: '2026-12-30', priority: 'high' })),
+    );
+    expect(created.path).toBe('tasks/route-task.md');
+    expect(created.status).toBe('todo');
+
+    const list = await body(await tasksRoute.GET());
+    expect(list.tasks.map((t: Any) => t.id)).toEqual([created.id]);
+
+    const done = await body(await taskIdRoute.PATCH(req(`/api/vault/tasks/${created.id}`, 'PATCH', { done: true }), ctx(created.id)));
+    expect(done.status).toBe('done');
+    expect(typeof done.completed_at).toBe('string');
+
+    const reopened = await body(await taskIdRoute.PATCH(req(`/api/vault/tasks/${created.id}`, 'PATCH', { status: 'todo' }), ctx(created.id)));
+    expect(reopened.completed_at).toBeNull();
+
+    expect((await tasksRoute.POST(req('/api/vault/tasks', 'POST', { title: '  ' }))).status).toBe(400);
+    expect((await taskIdRoute.DELETE(req(`/api/vault/tasks/${created.id}`, 'DELETE'), ctx(created.id))).status).toBe(200);
+    expect((await taskIdRoute.GET(req(`/api/vault/tasks/${created.id}`, 'GET'), ctx(created.id))).status).toBe(404);
+    expect((await taskIdRoute.PATCH(req('/api/vault/tasks/t_missing', 'PATCH', {}), ctx('t_missing'))).status).toBe(404);
+  });
+});
+
+describe('brain routes', () => {
+  it('add, link, graph, unlink, remove via POST actions', async () => {
+    await initViaApi();
+    const a = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add', node: { type: 'memory', label: 'First Memory', content: 'one' } })));
+    const b = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add', node: { type: 'memory', label: 'Second Memory' } })));
+    expect(a.id).toMatch(/^b_[0-9a-f]{8}$/);
+
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'link', from: a.id, to: b.id, label: 'relates', from_side: 'right', to_side: 'left' }));
+    let graph = await body(await brainRoute.GET(req('/api/vault/brain?brain=main', 'GET')));
+    expect(graph.nodes).toHaveLength(2);
+    expect(graph.edges).toEqual([{ id: `${a.id}__${b.id}`, from: a.id, to: b.id, label: 'relates', from_side: 'right', to_side: 'left' }]);
+
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'unlink', from: a.id, to: b.id }));
+    graph = await body(await brainRoute.GET(req('/api/vault/brain?brain=main', 'GET')));
+    expect(graph.edges).toEqual([]);
+
+    expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'explode' }))).status).toBe(400);
+    expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'remove', id: b.id }))).status).toBe(200);
+    graph = await body(await brainRoute.GET(req('/api/vault/brain', 'GET')));
+    expect(graph.nodes.map((n: Any) => n.id)).toEqual([a.id]);
+  });
+});
+
+describe('chat routes', () => {
+  it('create → append turns → list/get → rename → delete', async () => {
+    await initViaApi();
+    const chat = await body(await chatsRoute.POST(req('/api/vault/chats', 'POST', { title: 'API Chat', model: 'ollama/qwen3:8b' })));
+    expect(chat.path).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-api-chat\.md$/);
+
+    const turn1 = await body(await chatIdRoute.POST(req(`/api/vault/chats/${chat.id}`, 'POST', { role: 'user', content: 'hi' }), ctx(chat.id)));
+    expect(turn1.body).toContain('## User\n\nhi');
+    const turn2 = await body(
+      await chatIdRoute.POST(req(`/api/vault/chats/${chat.id}`, 'POST', { role: 'assistant', content: 'hello', toolLog: 'web_search()' }), ctx(chat.id)),
+    );
+    expect(turn2.body).toContain('<!-- tool: web_search() -->');
+    expect((await chatIdRoute.POST(req(`/api/vault/chats/${chat.id}`, 'POST', { role: 'system', content: 'x' }), ctx(chat.id))).status).toBe(400);
+
+    const list = await body(await chatsRoute.GET());
+    expect(list.chats.map((c: Any) => c.title)).toEqual(['API Chat']);
+
+    const renamed = await body(await chatIdRoute.PATCH(req(`/api/vault/chats/${chat.id}`, 'PATCH', { title: 'Renamed Chat' }), ctx(chat.id)));
+    expect(renamed.path).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-renamed-chat\.md$/);
+
+    const got = await body(await chatIdRoute.GET(req(`/api/vault/chats/${chat.id}`, 'GET'), ctx(chat.id)));
+    expect(got.body).toContain('## Flowr');
+
+    expect((await chatIdRoute.DELETE(req(`/api/vault/chats/${chat.id}`, 'DELETE'), ctx(chat.id))).status).toBe(200);
+    expect((await chatsRoute.GET()).status).toBe(200);
+    expect((await body(await chatsRoute.GET())).chats).toEqual([]);
+  });
+});
+
+describe('rebuild + flush', () => {
+  it('rebuilds the index from disk and flushes pending writes', async () => {
+    await initViaApi();
+    await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed One' }));
+    await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed Two' }));
+
+    // 2 notes + flowr.yaml (config is indexed too)
+    const rebuilt = await body(await rebuildRoute.POST());
+    expect(rebuilt).toEqual({ indexed: 3, broken: 0 });
+    expect((await body(await rebuildRoute.POST())).indexed).toBe(3);
+
+    const flushed = await body(await flushRoute.POST());
+    expect(flushed).toEqual({ ok: true });
+  });
+});
+
+describe('events route (SSE)', () => {
+  it('streams file_changed events for external writes', async () => {
+    await initViaApi();
+    const res = await eventsRoute.GET();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+
+    const first = await reader.read();
+    expect(decoder.decode(first.value)).toContain(': connected');
+
+    // let the watcher finish initializing, then write a file outside the app
+    await new Promise((r) => setTimeout(r, 450));
+    const md = serializeMd(NoteFrontmatter.parse({ id: 'n_sse1', title: 'SSE Note', created: 'c', updated: 'u' }), 'hello\n');
+    await fs.writeFile(path.join(vaultDir, 'notes/sse-note.md'), md, 'utf8');
+
+    let seen = '';
+    const deadline = Date.now() + 5000;
+    while (!seen.includes('notes/sse-note.md') && Date.now() < deadline) {
+      const chunk = await Promise.race([
+        reader.read(),
+        new Promise<{ value?: undefined; done: true }>((r) => setTimeout(() => r({ done: true }), 500)),
+      ]);
+      if (chunk.value) seen += decoder.decode(chunk.value);
+    }
+    expect(seen).toContain('"type":"file_changed"');
+    expect(seen).toContain('"path":"notes/sse-note.md"');
+    expect(seen).toContain('"id":"n_sse1"');
+    await reader.cancel();
+  });
+});

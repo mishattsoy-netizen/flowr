@@ -36,6 +36,7 @@ export function createRepo(
     ...chatsOps(ctx),
     ...configOps(ctx),
     rebuildIndex: () => index.rebuildFromVault(),
+    docCount: () => index.listDocs().length,
     flush: () => writer.flush(),
     async close(): Promise<void> {
       if (watcher) await watcher.close();

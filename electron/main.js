@@ -188,6 +188,7 @@ async function startNextServer(port) {
         NODE_ENV: 'production',
         ELECTRON_RUN_AS_NODE: '1',
         FLOWR_DESKTOP: '1',
+        FLOWR_CONFIG_PATH: desktopConfigPath(),
         ...(desktopConfig.vaultPath ? { FLOWR_VAULT: desktopConfig.vaultPath } : {}),
       },
       stdio: 'pipe'
