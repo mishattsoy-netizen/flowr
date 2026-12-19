@@ -130,7 +130,7 @@ export function SettingsModal() {
           role="dialog"
           aria-modal="true"
           aria-label="Settings"
-          className="flowr-popup-card relative flex h-[min(700px,calc(100vh-40px))] w-full max-w-[1000px] overflow-hidden rounded-[28px] border border-[var(--bone-10)] bg-[var(--sys-color)] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
+          className="flowr-popup-card relative flex h-[min(700px,calc(100vh-40px))] w-full max-w-[1000px] overflow-hidden rounded-[28px] border border-[var(--bone-10)] bg-[var(--surface-nested)] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
         >
           <nav className="flex w-[232px] shrink-0 flex-col overflow-y-auto bg-[color-mix(in_srgb,#000_32%,var(--sys-color))] px-3 pb-4 pt-6">
             <div className="px-3 pb-1 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">Settings</div>

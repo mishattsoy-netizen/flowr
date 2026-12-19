@@ -42,6 +42,10 @@
   --slider-track: var(--sys-color);
   --slider-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
   --popup-shadow-color: rgba(0, 0, 0, 0.1);
+  --surface-card: color-mix(in srgb, var(--bone-100) 2%, var(--app-background));
+  --surface-nested: color-mix(in srgb, var(--bone-100) 5%, var(--app-background));
+  --surface-nested-hover: color-mix(in srgb, var(--bone-100) 9%, var(--app-background));
+  --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
 
   /* Dynamic Font Weights for Light Mode (Bolder) */
   --weight-medium: 600;
@@ -109,10 +113,9 @@
 .dark {
   --app-background: #141413;
   --surface-card: color-mix(in srgb, var(--bone-100) 2%, var(--app-background));
-  --surface-nested: color-mix(in srgb, var(--bone-100) 6%, var(--app-background));
-  --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
   --surface-nested: color-mix(in srgb, var(--bone-100) 5%, var(--app-background));
   --surface-nested-hover: color-mix(in srgb, var(--bone-100) 9%, var(--app-background));
+  --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
   background-color: var(--app-background);
   --app-panel: #2A2A28;
   --app-dark: #121212;
@@ -244,7 +247,7 @@ html[data-interface-size="big"] {
 
 @theme inline {
   --color-background: var(--app-background);
-  --color-sidebar: var(--sys-color);
+  --color-sidebar: var(--surface-nested);
   --color-panel: var(--app-panel);
   --color-dark: var(--app-dark);
   --color-foreground: var(--foreground);

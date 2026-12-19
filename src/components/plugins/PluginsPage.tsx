@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FileText, Globe, Link2, Plug, Sun } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, FileText, Globe, Link2, Plug, Plus, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
@@ -24,6 +24,89 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
 ];
 
 const KIND_LABEL: Record<PluginKind, string> = { connector: "Connector", skill: "Skill" };
+
+/** Items of the blue "+" menu in the Plugins toolbar. */
+const ADD_ACTIONS: Array<{ id: string; label: string; title: string; description: string }> = [
+  {
+    id: "create",
+    label: "Create plugin",
+    title: "Create a plugin",
+    description: "Building plugins inside Flowr arrives in a later update. Plugins will live as plain files in your vault's plugins folder.",
+  },
+  {
+    id: "upload",
+    label: "Upload plugin",
+    title: "Upload a plugin",
+    description: "Installing a plugin from a folder or archive arrives in a later update.",
+  },
+  {
+    id: "connector",
+    label: "Add custom connector",
+    title: "Add a custom connector",
+    description: "Custom connectors — your own APIs and MCP servers — arrive in a later update.",
+  },
+];
+
+function AddPluginMenu({ onAction }: { onAction: (a: { title: string; description: string }) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="Add plugin"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-8 items-center justify-center gap-0.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+      >
+        <Plus className="h-4 w-4" strokeWidth={2} />
+        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-180")} strokeWidth={2} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="absolute right-0 top-[calc(100%+6px)] z-30 w-[210px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+        >
+          {ADD_ACTIONS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onAction({ title: a.title, description: a.description });
+              }}
+              className="flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const SKILL_ICONS: Record<string, typeof Globe> = {
   globe: Globe,
@@ -85,6 +168,7 @@ export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [soon, setSoon] = useState<PluginCatalogItem | null>(null);
+  const [actionPopup, setActionPopup] = useState<{ title: string; description: string } | null>(null);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,24 +188,23 @@ export function PluginsPage() {
         {/* Header */}
         <header>
           <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
+          <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
+            Connect your apps and accounts, or add skills that give Flowr new abilities.
+          </p>
         </header>
 
-        {/* Filters + search on one row, same height */}
-        <div className="mt-5 flex items-center justify-between gap-4">
+        {/* Toolbar: search fills the row, tabs next, blue add menu on the right */}
+        <div className="mt-4 flex items-center gap-2.5">
+          <SearchField
+            size="sm"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search plugins…"
+            aria-label="Search plugins"
+            className="min-w-0 flex-1"
+          />
           <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={FILTERS} />
-          <div className="flex items-center gap-3">
-            <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
-              {items.length} of {PLUGIN_CATALOG.length}
-            </span>
-            <SearchField
-              size="sm"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search plugins…"
-              aria-label="Search plugins"
-              className="w-[220px]"
-            />
-          </div>
+          <AddPluginMenu onAction={setActionPopup} />
         </div>
 
         {/* Your plugins */}
@@ -182,6 +265,21 @@ export function PluginsPage() {
           This is a preview of Flowr&apos;s plugin library — connectors and skills arrive in a later build.
         </p>
       </div>
+
+      {actionPopup ? (
+        <Popup
+          icon={<Plug strokeWidth={1.75} />}
+          title={actionPopup.title}
+          description={actionPopup.description}
+          actions={
+            <PopupButton variant="primary" onClick={() => setActionPopup(null)}>
+              Got it
+            </PopupButton>
+          }
+          onClose={() => setActionPopup(null)}
+          width={440}
+        />
+      ) : null}
 
       {soon ? (
         <Popup
