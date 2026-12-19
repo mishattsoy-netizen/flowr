@@ -263,7 +263,7 @@ export function ModelsPage() {
         <div className="flex flex-col gap-2 p-2">
           {fallbacks.map((fbKey, i) => (
             <div key={`${fbKey}-${i}`} className="flex items-center gap-1 rounded-[12px] bg-[var(--bone-6)] p-1 pl-3">
-              <span className="min-w-0 flex-1 truncate text-[13.5px] leading-none text-[var(--bone-100)]">Fallback {i + 1}</span>
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium leading-none text-[var(--bone-100)]">Fallback {i + 1}</span>
               <Select
                 tone="raised"
                 ariaLabel={`Fallback ${i + 1} model`}
@@ -374,7 +374,7 @@ export function ModelsPage() {
             return (
               <div key={o.key} className="flex items-center justify-between gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[13px] leading-snug text-[var(--bone-100)]">{o.label}</div>
+                  <div className="truncate font-mono text-[13px] font-medium leading-snug text-[var(--bone-100)]">{o.label}</div>
                   <div className="mt-0.5 text-[12px] leading-none text-[var(--bone-60)]">{o.providerLabel}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">

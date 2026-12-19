@@ -48,7 +48,7 @@ function Field({
 }) {
   return (
     <div className="px-4 py-3.5">
-      <label htmlFor={id} className="block text-[14px] leading-snug text-[var(--bone-100)]">
+      <label htmlFor={id} className="block text-[14px] font-medium leading-snug text-[var(--bone-100)]">
         {label}
       </label>
       <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</p>

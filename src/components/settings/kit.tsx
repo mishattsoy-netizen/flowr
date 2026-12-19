@@ -115,7 +115,7 @@ export function SettingsRow({
   return (
     <div className={cn("flex items-center justify-between gap-6 px-4 py-4", className)}>
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] leading-snug text-[var(--bone-100)]">{title}</div>
+        <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{title}</div>
         {description ? <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
       </div>
       {control ? <div className="flex shrink-0 items-center gap-2">{control}</div> : null}
@@ -190,7 +190,7 @@ export function SettingsToggleRow({
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] leading-snug text-[var(--bone-100)]">{title}</div>
+        <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{title}</div>
         {description ? <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
       </div>
       <Switch checked={checked} />
@@ -238,11 +238,11 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[6px] px-3 text-[12.5px] font-semibold leading-none tracking-wide",
+              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[6px] px-3 text-[12.5px] leading-none tracking-wide",
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
-              active ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] hover:text-[var(--bone-100)]",
+              active ? "font-medium text-[var(--bone-100)]" : "font-normal text-[var(--bone-60)] hover:text-[var(--bone-100)]",
             )}
           >
             {o.label}
@@ -464,7 +464,7 @@ export function Select({
         aria-expanded={open}
         onClick={() => (open ? close() : openMenu())}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-[8px] pl-3 pr-2.5 text-left text-[13px] text-[var(--bone-100)] outline-none",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-[8px] pl-3 pr-2.5 text-left text-[13px] font-medium text-[var(--bone-100)] outline-none",
           TRANSITION,
           FOCUS_RING,
           tone === "raised" ? "bg-[var(--bone-10)] hover:bg-[var(--bone-15)]" : "bg-[var(--bone-6)] hover:bg-[var(--bone-10)]",
@@ -504,7 +504,7 @@ export function Select({
                       className={cn(
                         "flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75 disabled:pointer-events-none disabled:opacity-40",
                         i === active ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
-                        isSel && "font-medium text-[var(--bone-100)]",
+                        isSel ? "font-medium text-[var(--bone-100)]" : "font-normal",
                       )}
                     >
                       <span className="truncate">{o.label}</span>
@@ -616,7 +616,7 @@ export function RowMenu({
 /* --------------------------------------------------------------------- text */
 
 export const inputClass = cn(
-  "h-9 min-w-0 rounded-[8px] bg-[var(--bone-6)] px-3 text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
+  "h-9 min-w-0 rounded-[8px] bg-[var(--bone-6)] px-3 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)]",
   TRANSITION,
   FOCUS_RING,
   "hover:bg-[var(--bone-10)] focus:bg-[var(--bone-6)] focus-visible:ring-1",
@@ -658,7 +658,7 @@ export function SettingsButton({
     <button
       type={type}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3.5 text-[13px] font-semibold leading-none",
+        "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3.5 text-[13px] font-medium leading-none",
         TRANSITION,
         FOCUS_RING,
         "disabled:pointer-events-none disabled:opacity-40",

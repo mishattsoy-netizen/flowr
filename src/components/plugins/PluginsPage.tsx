@@ -139,7 +139,7 @@ export function PluginsPage() {
               <Plug className="h-4 w-4" strokeWidth={2} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[14px] leading-snug text-[var(--bone-100)]">Nothing installed yet</div>
+              <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Nothing installed yet</div>
               <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
                 Connectors and skills you add will be listed here. Installed skills and plugins already live in your vault&apos;s{" "}
                 <span className="font-mono text-[11.5px]">skills</span> and <span className="font-mono text-[11.5px]">plugins</span> folders.

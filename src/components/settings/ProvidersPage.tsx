@@ -350,7 +350,7 @@ export function ProvidersPage() {
         <Monogram id={opts.monogram} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate text-[14px] leading-snug text-[var(--bone-100)]">{opts.title}</span>
+            <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{opts.title}</span>
             <Dot tone={test?.status === "testing" ? "pulse" : opts.tone} />
           </div>
           <div className="mt-0.5 break-words text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
@@ -468,7 +468,7 @@ export function ProvidersPage() {
                     <div key="duckduckgo" className="flex items-center gap-3 px-4 py-3">
                       <Monogram id="duckduckgo" />
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] leading-snug text-[var(--bone-100)]">DuckDuckGo</div>
+                        <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">DuckDuckGo</div>
                         <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
                           Free web search — built in, no key needed.
                         </div>
@@ -499,7 +499,7 @@ export function ProvidersPage() {
                     <div className="flex items-center gap-3 px-4 py-3">
                       <Monogram id={isKey ? item.key : item.kind === "local" ? item.id : "searxng"} />
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] leading-snug text-[var(--bone-100)]">{label}</div>
+                        <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{label}</div>
                         <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
                           {isKey ? DESCRIPTIONS[item.key] : isLocal ? DESCRIPTIONS[item.id] : DESCRIPTIONS.searxng}
                         </div>
