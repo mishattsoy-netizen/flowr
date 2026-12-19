@@ -57,13 +57,13 @@ export function NewSpaceModal() {
           <X strokeWidth={2} className="w-3 h-3 text-[var(--bone-60)]" />
         </button>
 
-        <h2 className="font-display font-normal text-xl leading-tight text-[var(--bone-100)] pr-8">New Space</h2>
+        <h2 className="font-display font-normal text-xl leading-tight text-[var(--bone-100)] pr-8">New Vault</h2>
 
         <div className="relative group mt-5 mb-5">
           <input
             autoFocus
             type="text"
-            placeholder="Space name"
+            placeholder="Vault name"
             value={name}
             onChange={e => setName(e.target.value)}
             onKeyDown={handleKeyDown}

@@ -1219,7 +1219,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             {[
               { type: 'note' as const, label: 'Note', icon: FileText },
               { type: 'canvas' as const, label: 'Canvas', icon: Frame },
-              { type: 'folder' as const, label: 'Folder', icon: Folder },
+              { type: 'folder' as const, label: 'Group', icon: Folder },
             ].map(opt => (
               <button
                 key={opt.type}

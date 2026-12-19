@@ -570,7 +570,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
               <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-white/[0.01] rounded-[12px] text-center">
                 <div className="text-center max-w-[320px]">
                   <p className="text-base font-semibold text-bone-100 opacity-40">No recent documents</p>
-                  <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this Folder will appear here.</p>
+                  <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this group will appear here.</p>
                 </div>
               </div>
             )}
@@ -671,8 +671,8 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                   ) : (
                     <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-white/[0.01] rounded-[12px] text-center">
                       <div className="text-center max-w-[320px]">
-                        <p className="text-base font-semibold text-bone-100 opacity-40">Empty folder</p>
-                        <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">No items inside this folder yet. Use the + button to create a Note or Canvas.</p>
+                        <p className="text-base font-semibold text-bone-100 opacity-40">Empty group</p>
+                        <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">No items in this group yet. Use the + button to create a note or canvas.</p>
                       </div>
                     </div>
                   )}

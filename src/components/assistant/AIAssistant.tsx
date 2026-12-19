@@ -6,7 +6,7 @@ import { useStore, getChatSessionId } from '@/data/store';
 import type { AIAttachment, EditorBlock } from '@/data/store';
 import { generateId, blocksToMarkdown } from '@/data/store';
 import type { BotMode } from '@/data/store.types';
-import { X, ArrowUp, Trash2, Key, PanelRight, PanelLeft, Plus, ChevronUp, Image as ImageIcon, Paperclip, Square, Mic, Settings2, Slash, Globe, FileText, CheckSquare, Cloud, Coins, TrendingUp, Eraser, Command, ArrowRight, Frame, Zap, AtSign, SquareSlash, Telescope, Terminal, Brain, Sparkles, ExternalLink, History, Clock, MessageCircleDashed, Bookmark, Pen } from 'lucide-react';
+import { X, ArrowUp, Trash2, Key, PanelRight, PanelLeft, Plus, ChevronUp, Image as ImageIcon, Paperclip, Square, Mic, Settings2, Slash, Globe, FileText, CheckSquare, Cloud, Coins, TrendingUp, Eraser, Command, ArrowRight, Frame, Zap, AtSign, SquareSlash, Telescope, Terminal, ExternalLink, History, Clock, MessageCircleDashed, Bookmark, Pen } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { ChatPlusMenu } from '@/components/chat/ChatPlusMenu';
 import { useState, useRef, useEffect, memo, useCallback, useMemo } from 'react';
@@ -862,7 +862,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-7 h-7 rounded-full bg-[var(--bone-5)] border border-[var(--bone-12)] flex items-center justify-center text-bone-70 group-hover:text-accent group-hover:border-accent/30 transition-all shrink-0">
-                    <Brain className="w-3.5 h-3.5" />
+                    <AIAvatar className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-col items-start text-left min-w-0">
                     <span className="text-[11px] font-semibold text-bone-90 group-hover:text-bone-100 tracking-tight leading-none">Conversation Condensed</span>
@@ -1264,7 +1264,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                           : "text-bone-70 hover:text-foreground hover:bg-dark"
                       )}
                     >
-                      <Brain className="w-3.5 h-3.5" />
+                      <AIAvatar className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline text-[13px] font-normal tracking-wide">
                         {brains.find(b => b.id === activeBrainId)?.title ?? 'Main'}
                       </span>
@@ -1405,7 +1405,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                                 }}
                                 className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100"
                               >
-                                <Brain className="w-4 h-4 shrink-0 opacity-60 text-accent animate-pulse" strokeWidth={2} />
+                                <AIAvatar className="h-4 w-4 shrink-0 animate-pulse" />
                                 <div className="flex flex-col items-start">
                                   <span className="tracking-wide text-accent font-semibold">View Memory Summary</span>
                                   <span className="text-[12px] tracking-[0.06em] opacity-30 leading-none mt-0.5">Preview condensed history</span>

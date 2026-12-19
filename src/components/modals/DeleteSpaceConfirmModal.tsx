@@ -1,75 +1,65 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { AlertTriangle } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Popup, PopupButton } from '@/components/ui/popup';
 
+/** Deleting a vault needs the name typed out — Flowr popup style. */
 export function DeleteSpaceConfirmModal() {
   const { modal, spaces, closeModal, deleteSpace } = useStore();
   const [inputValue, setInputValue] = useState('');
 
   if (!modal || modal.kind !== 'deleteSpaceConfirm') return null;
 
-  const space = spaces.find(w => w.id === modal.spaceId);
-  if (!space) return null;
+  const vault = spaces.find(w => w.id === modal.spaceId);
+  if (!vault) return null;
 
-  const isMatch = inputValue === space.name;
+  const isMatch = inputValue === vault.name;
 
   const handleDelete = () => {
     if (isMatch) {
-      deleteSpace(space.id);
+      deleteSpace(vault.id);
       closeModal();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-overlay" onClick={closeModal}>
-      <div
-        className="bg-panel border border-[var(--bone-12)] rounded-[1.25rem] p-5 w-[420px]"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-full bg-danger/10 flex-shrink-0">
-            <AlertTriangle strokeWidth={2} className="w-4.5 h-4.5 text-danger" />
-          </div>
-          <h2 className="text-lg font-semibold text-foreground leading-tight">Delete Space "{space.name}"?</h2>
-        </div>
-
-        <p className="text-sm text-fade mb-4">
-          This will permanently delete this space, including all its spaces, folders, notes, canvases, and chats. 
-          <strong className="text-foreground block mt-2">This action cannot be undone.</strong>
-        </p>
-
-        <div className="mb-6">
-          <label className="block text-xs font-semibold text-fade mb-1.5">
-            Type <span className="text-foreground font-bold select-all">{space.name}</span> to confirm
-          </label>
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            className="w-full h-9 px-3 bg-dark border border-[var(--bone-12)] rounded-[var(--radius-medium)] text-sm text-foreground focus:outline-none focus:border-accent"
-            placeholder={space.name}
-            autoFocus
-          />
-        </div>
-
-        <div className="flex justify-end gap-2 mt-2">
-          <button
-            onClick={closeModal}
-            className="px-4 py-2 text-sm font-semibold text-fade hover:text-foreground hover:bg-[var(--app-dark)] rounded-full transition-colors"
-          >
+    <Popup
+      icon={<Trash2 className="text-[#e0796f]" strokeWidth={1.75} />}
+      title={`Delete vault "${vault.name}"?`}
+      description="This removes the vault and everything inside it — workspaces, groups, notes, canvases and chats. This can't be undone."
+      onClose={closeModal}
+      width={460}
+      actions={
+        <>
+          <PopupButton variant="secondary" onClick={closeModal}>
             Cancel
-          </button>
-          <button
-            onClick={handleDelete}
-            disabled={!isMatch}
-            className="px-4 py-2 text-sm font-semibold bg-danger text-white rounded-full hover:bg-danger/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Delete Space
-          </button>
-        </div>
-      </div>
-    </div>
+          </PopupButton>
+          <PopupButton variant="danger" onClick={handleDelete} disabled={!isMatch}>
+            Delete vault
+          </PopupButton>
+        </>
+      }
+    >
+      <label className="block">
+        <span className="mb-2 block text-[13px] text-[var(--bone-60)]">
+          Type <span className="font-semibold text-[var(--bone-100)] select-all">{vault.name}</span> to confirm
+        </span>
+        <input
+          type="text"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleDelete();
+          }}
+          placeholder={vault.name}
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          className="h-11 w-full rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]"
+        />
+      </label>
+    </Popup>
   );
 }

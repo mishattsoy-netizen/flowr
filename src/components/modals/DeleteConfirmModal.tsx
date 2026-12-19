@@ -1,18 +1,20 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { AlertTriangle } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { Popup, PopupButton } from '@/components/ui/popup';
 
+/** Note / canvas / group / workspace / chat deletion confirmation — Flowr popup style. */
 export function DeleteConfirmModal() {
   const { modal, entities, closeModal, deleteEntity, clearSelectedSidebarIds, chatConversations, deleteChatConversation, activeChatId, startTempChat } = useStore();
 
   if (!modal || modal.kind !== 'deleteConfirm') return null;
 
   const isMulti = !!modal.entityIds && modal.entityIds.length > 0;
-  
+
   const entity = modal.entityId && !modal.isChat ? entities.find(e => e.id === modal.entityId) : null;
   const chat = modal.entityId && modal.isChat ? chatConversations.find(c => c.id === modal.entityId) : null;
-  
+
   if (!isMulti && !entity && !chat) return null;
 
   const handleDelete = () => {
@@ -37,50 +39,48 @@ export function DeleteConfirmModal() {
     closeModal();
   };
 
-  const title = isMulti 
+  const whatFor = (type: string | undefined): string => {
+    switch (type) {
+      case 'canvas':
+        return 'This canvas';
+      case 'folder':
+        return 'This group and everything inside it';
+      case 'workspace':
+        return 'This workspace and everything inside it';
+      default:
+        return 'This note';
+    }
+  };
+
+  const title = isMulti
     ? `Delete ${modal.entityIds!.length} ${modal.isChat ? 'chats' : 'items'}?`
     : `Delete "${entity?.title || chat?.title || 'Chat'}"?`;
 
   const description = isMulti
-    ? `This will permanently delete ${modal.entityIds!.length} ${modal.isChat ? 'conversations' : 'items and all of their contents'}. This action cannot be undone.`
+    ? modal.isChat
+      ? `${modal.entityIds!.length} chats and all their messages will be removed from your vault. This can't be undone.`
+      : `${modal.entityIds!.length} items and everything inside them will be removed from your vault. This can't be undone.`
     : chat
-      ? `This will permanently delete this conversation and all its messages. This action cannot be undone.`
-      : `This will permanently delete this item and all of its contents. This action cannot be undone.`;
+      ? "This chat and all its messages will be removed from your vault. This can't be undone."
+      : `${whatFor(entity?.type)} will be removed from your vault. This can't be undone.`;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-overlay" onClick={closeModal}>
-      <div
-        className="bg-panel border border-[var(--bone-12)] rounded-[1.25rem] p-5 w-[360px]"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-full bg-danger/10">
-            <AlertTriangle strokeWidth={2} className="w-4.5 h-4.5 text-danger" />
-          </div>
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        </div>
-
-        <p className="text-sm text-muted-foreground mb-6">
-          {description}
-        </p>
-
-        <div className="flex items-center justify-end gap-3">
-          <button
-            onClick={closeModal}
-            className="px-4 py-2 border border-[var(--bone-6)] text-sm rounded-full text-muted-foreground hover:text-foreground hover:bg-hover "
-          >
+    <Popup
+      icon={<Trash2 className="text-[#e0796f]" strokeWidth={1.75} />}
+      title={title}
+      description={description}
+      onClose={closeModal}
+      width={440}
+      actions={
+        <>
+          <PopupButton variant="secondary" onClick={closeModal}>
             Cancel
-          </button>
-          <button
-            onClick={handleDelete}
-            className="px-4 py-2 text-sm rounded-full bg-danger hover:bg-danger/80 text-white font-medium "
-          >
+          </PopupButton>
+          <PopupButton variant="danger" onClick={handleDelete}>
             Delete
-          </button>
-        </div>
-      </div>
-    </div>
+          </PopupButton>
+        </>
+      }
+    />
   );
 }
-
-

@@ -1,10 +1,12 @@
 "use client";
 
-import { useStore } from '@/data/store';
-import { AlertTriangle, Trash2, ChevronDown } from 'lucide-react';
+import { Trash2, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { useStore } from '@/data/store';
 import { cn } from '@/lib/utils';
+import { Popup, PopupButton } from '@/components/ui/popup';
 
+/** Wipe-everything-in-a-vault dialog — Flowr popup style. */
 export function DeleteAllDataModal() {
   const { modal, spaces, closeModal, deleteAllSpaceData, activeSpaceId } = useStore();
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(activeSpaceId || spaces[0]?.id || '');
@@ -26,97 +28,71 @@ export function DeleteAllDataModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-overlay" onClick={closeModal}>
-      <div
-        className="bg-panel border border-[var(--bone-12)] rounded-[1.25rem] p-5 w-[420px]"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-full bg-danger/10 flex-shrink-0">
-            <Trash2 strokeWidth={2} className="w-4.5 h-4.5 text-danger" />
-          </div>
-          <h2 className="text-lg font-semibold text-foreground leading-tight">Delete All Data</h2>
+    <Popup
+      icon={<Trash2 className="text-[#e0796f]" strokeWidth={1.75} />}
+      title="Erase all data in this vault?"
+      description="Every task, note, canvas, group, chat and shortcut in the selected vault will be permanently deleted, along with the vault itself. This can't be undone."
+      onClose={closeModal}
+      width={460}
+      actions={
+        <>
+          <PopupButton variant="secondary" onClick={closeModal} disabled={isDeleting}>
+            Cancel
+          </PopupButton>
+          <PopupButton variant="danger" onClick={() => void handleDelete()} disabled={!isMatch || isDeleting}>
+            {isDeleting ? 'Deleting…' : 'Delete everything'}
+          </PopupButton>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="relative">
+          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Vault to wipe</span>
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            className="flex h-11 w-full items-center justify-between rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors hover:border-[var(--bone-30)]"
+          >
+            <span>{selectedSpace?.name || 'Select a vault'}</span>
+            <ChevronDown strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-180')} />
+          </button>
+          {isOpen && (
+            <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-15)] bg-[var(--app-panel)] py-1 shadow-lg">
+              {spaces.map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => { setSelectedSpaceId(s.id); setIsOpen(false); setInputValue(''); }}
+                  className={cn(
+                    'w-full px-3.5 py-2 text-left text-[14px] transition-colors',
+                    s.id === selectedSpaceId
+                      ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
+                      : 'text-[var(--bone-60)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]',
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <p className="text-sm text-fade mb-4">
-          This will permanently delete all tasks, notes, canvases, folders, chat sessions, shortcuts,
-          and the space itself for the selected workspace.
-          <strong className="text-foreground block mt-2">This action cannot be undone.</strong>
-        </p>
-
-        {/* Space Selector */}
-        <div className="mb-4">
-          <label className="block text-xs font-semibold text-fade mb-1.5">
-            Select workspace to wipe
-          </label>
-          <div className="relative">
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="w-full h-9 px-3 bg-dark border border-[var(--bone-12)] rounded-[var(--radius-medium)] text-sm text-foreground flex items-center justify-between"
-            >
-              <span>{selectedSpace?.name || 'Select a workspace'}</span>
-              <ChevronDown strokeWidth={2} className={cn("w-3.5 h-3.5 text-fade transition-transform", isOpen && "rotate-180")} />
-            </button>
-            {isOpen && (
-              <div className="absolute top-full mt-1 left-0 right-0 bg-panel border border-[var(--bone-12)] rounded-[var(--radius-medium)] shadow-lg z-10 overflow-hidden">
-                {spaces.map(s => (
-                  <button
-                    key={s.id}
-                    onClick={() => { setSelectedSpaceId(s.id); setIsOpen(false); setInputValue(''); }}
-                    className={cn(
-                      "w-full px-3 py-2 text-sm text-left transition-colors",
-                      s.id === selectedSpaceId
-                        ? "bg-accent/10 text-accent font-semibold"
-                        : "text-fade hover:text-foreground hover:bg-[var(--bone-6)]"
-                    )}
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Type to confirm */}
-        <div className="mb-6">
-          <label className="block text-xs font-semibold text-fade mb-1.5">
-            Type <span className="text-foreground font-bold select-all">{selectedSpace?.name}</span> to confirm
-          </label>
+        <label className="block">
+          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">
+            Type <span className="font-semibold text-[var(--bone-100)] select-all">{selectedSpace?.name}</span> to confirm
+          </span>
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            className="w-full h-9 px-3 bg-dark border border-[var(--bone-12)] rounded-[var(--radius-medium)] text-sm text-foreground focus:outline-none focus:border-danger/60"
             placeholder={selectedSpace?.name}
             autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            className="h-11 w-full rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]"
           />
-        </div>
-
-        <div className="flex justify-end gap-2 mt-2">
-          <button
-            onClick={closeModal}
-            disabled={isDeleting}
-            className="px-4 py-2 text-sm font-semibold text-fade hover:text-foreground hover:bg-[var(--app-dark)] rounded-full transition-colors disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleDelete}
-            disabled={!isMatch || isDeleting}
-            className="px-4 py-2 text-sm font-semibold bg-danger text-white rounded-full hover:bg-danger/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {isDeleting ? (
-              <>Deleting...</>
-            ) : (
-              <>
-                <Trash2 strokeWidth={2} className="w-3.5 h-3.5" />
-                Delete Everything
-              </>
-            )}
-          </button>
-        </div>
+        </label>
       </div>
-    </div>
+    </Popup>
   );
 }

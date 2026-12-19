@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Check, FolderOpen, FolderPlus, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
+import { AIAvatar } from "@/components/assistant/components/AIAvatar";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { vaultClient } from "@/data/vaultClient";
@@ -211,40 +212,43 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           </PopupButton>
         }
       >
-        <div className="flex items-center gap-2.5">
-          <div className="relative min-w-0 flex-1">
-            <FolderOpen
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-60)]"
+        <div className="relative">
+          <FolderOpen
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-60)]"
+            strokeWidth={1.75}
+          />
+          <input
+            value={pathValue}
+            onChange={(e) => {
+              setPathValue(e.target.value);
+              if (error) setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleInit();
+            }}
+            onClick={hasPicker ? () => void handleBrowse() : undefined}
+            readOnly={hasPicker}
+            title={hasPicker ? "Click to choose a folder" : undefined}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="~/Flowr"
+            aria-label="Vault folder path"
+            className={cn(
+              "h-12 w-full rounded-[14px] border border-[var(--bone-15)] bg-[var(--bone-3)] pl-10 font-mono text-[13px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]",
+              hasPicker ? "cursor-pointer pr-10 hover:border-[var(--bone-30)]" : "pr-3.5",
+            )}
+          />
+          {hasPicker ? (
+            <ChevronDown
+              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-60)]"
               strokeWidth={1.75}
             />
-            <input
-              value={pathValue}
-              onChange={(e) => {
-                setPathValue(e.target.value);
-                if (error) setError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleInit();
-              }}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="~/Flowr"
-              aria-label="Vault folder path"
-              className="h-12 w-full rounded-[14px] border border-[var(--bone-15)] bg-[var(--bone-3)] pl-10 pr-3.5 font-mono text-[13px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]"
-            />
-          </div>
-          {hasPicker ? (
-            <button
-              type="button"
-              onClick={() => void handleBrowse()}
-              className="h-12 shrink-0 rounded-[14px] border border-[var(--bone-15)] bg-[var(--bone-5)] px-4 text-[14px] font-semibold text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]"
-            >
-              Browse…
-            </button>
           ) : null}
         </div>
         <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--bone-60)]">
-          Plain files only — nothing leaves this computer. Existing notes in the folder are picked up as they are.
+          {hasPicker
+            ? "Click the path to pick a folder in Finder or Explorer. Plain files only — nothing leaves this computer."
+            : "Plain files only — nothing leaves this computer. Existing notes in the folder are picked up as they are."}
         </p>
         {error ? (
           <p role="alert" className="mt-3 text-[13px] leading-snug text-[#e0796f]">
@@ -259,7 +263,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   if (step === "providers") {
     return (
       <Popup
-        icon={<Sparkles strokeWidth={1.75} />}
+        icon={<AIAvatar className="h-6 w-6" />}
         title="Connect your AI"
         description="Optional — Flowr works without it. Pick a model running on this computer, or paste an API key. You can change this any time in Settings."
         headerRight={<StepDots index={1} />}
@@ -410,7 +414,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   return (
     <Popup
       icon={<Check strokeWidth={1.75} />}
-      title="You're all set"
+      title="You're all set!"
       description={
         <>
           Your vault is ready in{" "}

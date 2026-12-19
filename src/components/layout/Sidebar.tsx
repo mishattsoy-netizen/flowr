@@ -2056,7 +2056,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         </div>
         <div className={cn("flex items-center gap-0.5 shrink-0", effectiveCollapsed && "flex-col gap-2 py-4 h-auto")}>
           <InstallButton collapsed={effectiveCollapsed} />
-          <Tooltip content="Spaces">
+          <Tooltip content="Vaults">
             <button
               onClick={(e) => {
                 e.stopPropagation();

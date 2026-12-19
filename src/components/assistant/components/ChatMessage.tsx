@@ -2,7 +2,7 @@
 
 import React, { memo, useState, useRef, useEffect, useMemo, useCallback, createContext, useContext } from 'react';
 import { useTheme } from '@/components/ThemeProvider';
-import { Layout, Copy, ThumbsUp, ThumbsDown, RotateCcw, Paperclip, CornerUpLeft, FileText, File, ClipboardCopy, ChevronDown, ChevronRight, ChevronLeft, Sparkles, CheckCircle2, Brain, Check, ExternalLink, Folder, Frame, Box, Hash, Globe, Telescope, Image as ImageIcon } from 'lucide-react';
+import { Layout, Copy, ThumbsUp, ThumbsDown, RotateCcw, Paperclip, CornerUpLeft, FileText, File, ClipboardCopy, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, Check, ExternalLink, Folder, Frame, Box, Hash, Globe, Telescope, Image as ImageIcon } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '../../ui/popover';
 import { useStore, generateId } from '@/data/store';
 import type { AIMessage, AIAttachment, EditorBlock } from '@/data/store';
@@ -585,7 +585,7 @@ const ApplyNoteCard = ({ content }: { content: string }) => {
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                <AIAvatar className="h-3.5 w-3.5 animate-pulse" />
                 <span>Apply Changes</span>
               </>
             )}
@@ -695,7 +695,7 @@ const ApplyCanvasCard = ({ content }: { content: string }) => {
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                <AIAvatar className="h-3.5 w-3.5 animate-pulse" />
                 <span>Apply Changes</span>
               </>
             )}
@@ -1023,7 +1023,7 @@ const AdvisorCard = ({ content, state, compact = false }: { content: string; sta
     <div className="w-full">
       <div className="flex items-center gap-1.5 mb-2 select-none">
         <div className="w-4 h-4 rounded-full bg-[var(--brand-blue)]/20 flex items-center justify-center">
-          <Brain strokeWidth={2} className="w-2.5 h-2.5 text-[var(--brand-blue)]" />
+          <AIAvatar className="h-2.5 w-2.5" />
         </div>
         <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--bone-40)]">
           Advisor {state?.phase === 'ready' ? '· Ready' : `· Round ${state?.round || 1}`}
@@ -1920,7 +1920,7 @@ export const ChatMessage = memo(({
                               : "bg-[var(--bone-5)] hover:bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-90)]"
                           )}
                         >
-                          <Brain className={cn("w-3.5 h-3.5", isAILoading && isLast ? "text-bone-100 animate-pulse" : "text-bone-70")} />
+                          <AIAvatar className={cn("h-3.5 w-3.5", isAILoading && isLast && "animate-pulse")} />
                           <span className="font-semibold tracking-tight">{isAILoading && isLast ? 'Thinking...' : 'Reasoning'}</span>
                           <ChevronDown className={cn("w-3.5 h-3.5 opacity-50 transition-transform duration-300", showThinking && "rotate-180")} />
                         </button>
@@ -2041,7 +2041,7 @@ export const ChatMessage = memo(({
                             >
                               <div className={cn("flex items-center text-bone-80 opacity-30 shrink-0 transition-all group-hover/card:opacity-80")}>
                                 {actionName === 'manage_brain' ? (
-                                  <Brain strokeWidth={1.5} className="w-8 h-8" />
+                                  <AIAvatar className="h-8 w-8 opacity-80" />
                                 ) : isTask ? (
                                   <CheckCircle2 strokeWidth={1.5} className="w-8 h-8" />
                                 ) : isCanvas ? (

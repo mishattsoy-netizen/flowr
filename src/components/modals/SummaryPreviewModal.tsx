@@ -1,7 +1,8 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { X, Brain, Copy, Check, Info, FileText } from 'lucide-react';
+import { X, Copy, Check, Info, FileText } from 'lucide-react';
+import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -53,7 +54,7 @@ export function SummaryPreviewModal() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[var(--bone-5)] border border-[var(--bone-12)] flex items-center justify-center text-accent shadow-inner">
-              <Brain className="w-5 h-5 text-accent animate-pulse" />
+              <AIAvatar className="h-5 w-5 animate-pulse" />
             </div>
             <div className="flex flex-col">
               <h2 className="text-base font-bold text-[var(--bone-100)] tracking-tight">Condensed Memory Summary</h2>

@@ -5,7 +5,7 @@ import type { Entity, EntityType } from '@/data/store';
 import { getEntityIcon } from '@/data/icons';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
-  Search, FileText, Frame, Layers, Folder, Sparkles, ArrowRight,
+  Search, FileText, Frame, Layers, Folder, ArrowRight,
   CornerDownLeft, ArrowUp, ArrowDown, X, Plus, ListTodo, Command,
   Hash, Clock
 } from 'lucide-react';

@@ -331,7 +331,7 @@ export function ContextMenu() {
         })),
         { isDivider: true },
         {
-          label: 'New space',
+          label: 'New vault',
           icon: <Plus strokeWidth={2} className="w-4 h-4" />,
           onClick: () => { openModal({ kind: 'newWorkspace' }); closeContextMenu(); }
         }
