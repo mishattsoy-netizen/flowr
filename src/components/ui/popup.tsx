@@ -22,7 +22,7 @@ export function PopupButton({ variant = "secondary", className, type = "button",
     <button
       type={type}
       className={cn(
-        "inline-flex h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[15px] font-semibold leading-none transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out",
+        "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] px-4 text-[13.5px] font-medium leading-none transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bone-30)] disabled:pointer-events-none disabled:opacity-50",
         variant === "secondary" &&
           "border border-[var(--bone-15)] bg-[var(--bone-5)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]",
@@ -92,29 +92,29 @@ export function Popup({
           aria-modal="true"
           aria-labelledby={titleId}
           className={cn(
-            "flowr-popup-card relative w-full rounded-[28px] border border-[var(--bone-10)] bg-[var(--sys-color)] p-7 shadow-[0_28px_70px_rgba(0,0,0,0.55)]",
+            "flowr-popup-card relative w-full rounded-[24px] border border-[var(--bone-10)] bg-[var(--sys-color)] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)]",
             className,
           )}
-          style={{ maxWidth: width }}
+          style={{ maxWidth: Math.round(width * 0.86) }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
             {icon ? (
-              <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)] [&_svg]:h-6 [&_svg]:w-6">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)] [&_svg]:h-5 [&_svg]:w-5">
                 {icon}
               </div>
             ) : null}
-            <h2 id={titleId} className="min-w-0 flex-1 font-display text-[27px] leading-[1.14] tracking-[-0.01em] text-[var(--bone-100)]">
+            <h2 id={titleId} className="min-w-0 flex-1 font-display text-[22px] leading-[1.15] tracking-[-0.01em] text-[var(--bone-100)]">
               {title}
             </h2>
             {headerRight ? <div className="shrink-0">{headerRight}</div> : null}
           </div>
 
-          {description ? <p className="mt-4 text-[15px] leading-[1.55] text-[var(--bone-60)]">{description}</p> : null}
+          {description ? <p className="mt-3 text-[13.5px] leading-[1.55] text-[var(--bone-60)]">{description}</p> : null}
 
-          {children ? <div className={cn("mt-6", bodyClassName)}>{children}</div> : null}
+          {children ? <div className={cn("mt-5", bodyClassName)}>{children}</div> : null}
 
-          {actions ? <div className="mt-7 flex items-stretch gap-3">{actions}</div> : null}
+          {actions ? <div className="mt-5 flex items-stretch gap-2.5">{actions}</div> : null}
         </div>
       </div>
     </Portal>
