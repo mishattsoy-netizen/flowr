@@ -1,0 +1,1824 @@
+@import url('https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@400;700&family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&display=swap');
+@import "tailwindcss";
+
+/* Unified letter-spacing: dark mode 0.03em, light mode -0.01em (DM Sans only, mono excluded) */
+.dark body,
+.dark body *:not(code):not(pre):not(kbd):not(samp):not(.font-mono) {
+  letter-spacing: 0.04em;
+}
+
+:root body,
+:root body *:not(code):not(pre):not(kbd):not(samp):not(.font-mono) {
+  letter-spacing: -0.01em;
+}
+
+/* Prevent accidental transitions and flying elements during page load/hydration */
+.preload,
+.preload * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Suppress all CSS transitions during View Transition theme switching.
+   Without this, real DOM elements fire their own transitions when the
+   VT pseudo-elements are removed, causing a flash. */
+.vt-transitioning,
+.vt-transitioning *,
+.vt-transitioning *::before,
+.vt-transitioning *::after {
+  transition-duration: 0s !important;
+}
+
+:root {
+  --expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --expo-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --app-background: #ebebeb;
+  background-color: var(--app-background);
+  --app-panel: #e0e0e2;
+  --app-dark: #d3d3d8;
+  --card-bg: #e9e9ec;
+  --sys-color: #e1e1e2;
+  --slider-pill: var(--app-panel);
+  --slider-track: var(--sys-color);
+  --slider-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  --popup-shadow-color: rgba(0, 0, 0, 0.1);
+
+  /* Dynamic Font Weights for Light Mode (Bolder) */
+  --weight-medium: 600;
+  --weight-semibold: 700;
+
+  /* Black-based overlays for light mode */
+  --bone-5: rgba(0, 0, 0, 0.05);
+  --bone-2: rgba(0, 0, 0, 0.02);
+  --bone-3: rgba(0, 0, 0, 0.03);
+  --bone-6: rgba(0, 0, 0, 0.06);
+  --bone-10: rgba(0, 0, 0, 0.10);
+  --bone-12: rgba(0, 0, 0, 0.12);
+  --bone-15: rgba(0, 0, 0, 0.15);
+  --bone-30: rgba(0, 0, 0, 0.30);
+  --bone-35: rgba(0, 0, 0, 0.35);
+  --bone-60: rgba(0, 0, 0, 0.60);
+  --bone-70: rgba(0, 0, 0, 0.70);
+  --bone-90: rgba(0, 0, 0, 0.90);
+  --bone-100: #242423;
+  /* Dark text on light background */
+
+  --white-overlay: rgba(255, 255, 255, 0.6);
+  /* Needs adjusting for light mode buttons */
+  --black-overlay: rgba(0, 0, 0, 0.06);
+
+  --border-inner: var(--bone-10);
+  --border-outer: var(--bone-12);
+  --border-hover: var(--bone-30);
+  --icon-default: var(--bone-30);
+  --icon-active: var(--bone-70);
+  --dim-foreground: var(--bone-70);
+  --foreground: var(--bone-100);
+
+  --accent: #FA6A2B;
+  --on-accent: #FFFFFF;
+  --color-danger: #b8433c;
+
+  --radius-big: 24px;
+  --radius-regular: 12px;
+  --radius-medium: 8px;
+  --radius-small: 6px;
+  --radius-tiny: 4px;
+
+  --brand-blue: #2A78D6;
+  --brand-blue-rgb: 42, 120, 214;
+  color-scheme: light;
+
+  /* PDF export tokens: fixed light/dark pairs (unlike --bone-*, which flips with .dark on
+     <html> and reflects the APP's current theme). The export modal has its own independent
+     light/dark toggle, so its content needs colors that resolve the same way regardless of
+     which theme the app happens to be in right now - read via getComputedStyle from
+     PdfExportModal.tsx's buildContentCss(), not by class-scoping like the rest of this file. */
+  --export-text-light: #111111;
+  --export-text-dark: #f5f5f5;
+  --export-page-bg-light: #ffffff;
+  --export-page-bg-dark: #111111;
+  --export-chrome-border-light: rgba(0, 0, 0, 0.22);
+  --export-chrome-border-dark: rgba(255, 255, 255, 0.24);
+  --export-chrome-bg-light: rgba(0, 0, 0, 0.06);
+  --export-chrome-bg-dark: rgba(255, 255, 255, 0.09);
+  --export-list-marker-light: #5a5a5a;
+  --export-list-marker-dark: #a8a8a8;
+}
+
+.dark {
+  --app-background: #1b1b1a;
+  background-color: var(--app-background);
+  --app-panel: #2A2A28;
+  --app-dark: #121212;
+  --card-bg: #363633;
+  --sys-color: #1E1E1D;
+  --slider-pill: var(--bone-12);
+  --slider-track: var(--sys-color);
+  --slider-pill-shadow: none;
+  --popup-shadow-color: rgba(0, 0, 0, 0.3);
+
+  /* Standard Font Weights for Dark Mode */
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --bone-5: rgba(233, 233, 226, 0.05);
+  --bone-2: rgba(233, 233, 226, 0.02);
+  --bone-3: rgba(233, 233, 226, 0.03);
+  --bone-6: rgba(233, 233, 226, 0.06);
+  --bone-10: rgba(233, 233, 226, 0.10);
+  --bone-12: rgba(233, 233, 226, 0.12);
+  --bone-15: rgba(233, 233, 226, 0.15);
+  --bone-30: rgba(233, 233, 226, 0.30);
+  --bone-35: rgba(233, 233, 226, 0.35);
+  --bone-60: rgba(233, 233, 226, 0.60);
+  --bone-70: rgba(233, 233, 226, 0.70);
+  --bone-90: rgba(233, 233, 226, 0.90);
+  --bone-100: #eeeee8;
+  --white-overlay: rgba(255, 255, 255, 0.03);
+  --black-overlay: rgba(0, 0, 0, 0.06);
+  --border-inner: var(--bone-10);
+  --border-outer: var(--bone-12);
+  --border-hover: var(--bone-30);
+  --icon-default: var(--bone-30);
+  --icon-active: var(--bone-70);
+  --dim-foreground: var(--bone-70);
+  --foreground: var(--bone-100);
+  --accent: #e48921;
+  --on-accent: #242423;
+  --color-danger: #b8433c;
+  --radius-big: 24px;
+  --radius-regular: 12px;
+  --radius-medium: 8px;
+  --radius-small: 6px;
+  --radius-tiny: 4px;
+  --brand-blue: #2A78D6;
+  color-scheme: dark;
+}
+
+/* Scoped transition styles for all canvas floating panels to guarantee unified hover effects */
+.canvas-floating-panel button,
+.canvas-floating-panel input,
+.canvas-floating-panel select,
+.canvas-floating-panel .color-swatch-trigger,
+.canvas-floating-panel [class*="cursor-pointer"]:not(.pointer-events-none),
+.canvas-floating-panel [role="button"] {
+  transition: background-color 150ms ease-in-out, border-color 150ms ease-in-out, opacity 150ms ease-in-out, fill 150ms ease-in-out, stroke 150ms ease-in-out, color 150ms ease-in-out !important;
+}
+
+@layer base {
+  body {
+    background-color: var(--app-background);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Font weight overrides — outside @layer so they beat Tailwind's @layer utilities */
+:root .font-medium {
+  font-weight: 600 !important;
+}
+
+:root .font-weight-medium {
+  font-weight: 500 !important;
+}
+
+:root .font-semibold {
+  font-weight: 700 !important;
+}
+
+.dark .font-medium {
+  font-weight: 500 !important;
+}
+
+.dark .font-semibold {
+  font-weight: 600 !important;
+}
+
+/* Mono: always 0 letter-spacing, no weight changes */
+code,
+pre,
+kbd,
+samp,
+.font-mono {
+  letter-spacing: 0 !important;
+}
+
+.toggle-switch:checked {
+  background-color: var(--brand-blue);
+}
+
+.is-dragging-widget {
+  cursor: grabbing !important;
+}
+
+.is-dragging-widget .group\/widget,
+.is-dragging-widget .group\/widget-container,
+.is-dragging-widget .group\/item,
+.is-dragging-widget [role="button"] {
+  pointer-events: none !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  transition: none !important;
+}
+
+html[data-interface-size="small"] {
+  font-size: 14px;
+}
+
+html[data-interface-size="regular"] {
+  font-size: 16px;
+}
+
+html[data-interface-size="big"] {
+  font-size: 18px;
+}
+
+/* Legacy light mode removed to enforce provided palette strictly */
+
+@theme inline {
+  --color-background: var(--app-background);
+  --color-sidebar: var(--sys-color);
+  --color-panel: var(--app-panel);
+  --color-dark: var(--app-dark);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--dim-foreground);
+  --color-border: var(--border-outer);
+  --color-hover: var(--app-dark);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-semibold);
+
+  --color-bone-2: var(--bone-2);
+  --color-bone-3: var(--bone-3);
+  --color-bone-5: var(--bone-5);
+  --color-bone-6: var(--bone-6);
+  --color-bone-10: var(--bone-10);
+  --color-bone-12: var(--bone-12);
+  --color-bone-15: var(--bone-15);
+  --color-bone-30: var(--bone-30);
+  --color-bone-60: var(--bone-60);
+  --color-bone-70: var(--bone-70);
+  --color-bone-90: var(--bone-90);
+  --color-bone-100: var(--bone-100);
+  --color-bone-hover: var(--bone-5);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--color-danger);
+  --color-brand-blue: var(--brand-blue);
+
+  --radius-sm: var(--radius-small);
+  --radius-8: var(--radius-medium);
+  --radius-medium: var(--radius-medium);
+  --radius-regular: var(--radius-regular);
+  --radius-small: var(--radius-small);
+  --radius-big: var(--radius-big);
+  --radius-lg: var(--radius-big);
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
+
+}
+
+@utility widget {
+  @apply bg-panel border border-[var(--bone-10)] rounded-big p-6;
+  box-shadow: none;
+}
+
+@utility widget-accent {
+  @apply bg-accent/5 border border-accent/20 rounded-big p-6;
+  box-shadow: none;
+}
+
+@utility instrument-hover {
+  @apply duration-0;
+
+  &:hover {
+    box-shadow: none;
+  }
+}
+
+@utility font-instrument {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  font-optical-sizing: auto;
+}
+
+@utility font-ui {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+@utility font-ui-label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+@utility text-chromatic {
+  text-shadow: 1px 1px 0px rgba(66, 133, 244, 0.3), -1px -1px 0px rgba(234, 67, 53, 0.3);
+}
+
+@utility font-serif {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-optical-sizing: auto;
+}
+
+/* Global Serif Override — Libertinus Serif */
+[style*="var(--font-display)"],
+.font-display,
+.font-serif {
+  letter-spacing: -0.01em !important;
+  font-optical-sizing: auto !important;
+  /* Remap weight 500 (medium) to 600 — Libertinus only has 400/600/700 */
+  font-synthesis: weight !important;
+}
+
+/* Weight remapping: Serif = regular (400) or semibold (600) only
+   font-medium (500) → 400, font-bold (700+) → 600 */
+.font-display.font-medium,
+.font-serif.font-medium,
+[style*="var(--font-display)"].font-medium {
+  font-weight: 400 !important;
+}
+
+.font-display.font-bold,
+.font-serif.font-bold,
+.font-display .font-bold,
+.font-serif .font-bold,
+[style*="var(--font-display)"].font-bold,
+.font-display.font-extrabold,
+.font-serif.font-extrabold,
+.font-display .font-extrabold,
+.font-serif .font-extrabold,
+.font-display.font-black,
+.font-serif.font-black,
+.font-display .font-black,
+.font-serif .font-black {
+  font-weight: 600 !important;
+}
+
+/* Size compensation: Libertinus has a shorter x-height than Literata.
+   Scale up using font-size-adjust on ALL serif elements.
+   This is the reliable cross-browser approach. */
+[style*="var(--font-display)"],
+.font-display,
+.font-serif {
+  font-size-adjust: 0.50;
+}
+
+@utility text-fade {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip !important;
+}
+
+/* Global override for tailwind truncate to use fade-out instead of ellipsis */
+.truncate,
+.text-ellipsis {
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+
+/* Apply fade-out only when text overflows (detected by FadeTextObserver) */
+.text-fade[data-overflow="true"],
+.truncate[data-overflow="true"],
+.text-ellipsis[data-overflow="true"] {
+  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%) !important;
+}
+
+
+@utility font-widget-header {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+
+@utility font-mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+@utility btn-icon-toggle {
+  @apply flex items-center justify-center bg-[var(--bone-5)] text-[var(--bone-30)];
+
+  &:hover {
+    @apply bg-[var(--bone-5)] text-[var(--bone-100)];
+  }
+
+  &:active,
+  &[data-active="true"] {
+    @apply bg-dark text-[var(--bone-100)];
+  }
+}
+
+@utility btn-regular {
+  @apply flex items-center justify-center gap-2.5 bg-transparent text-[var(--bone-30)];
+
+  &:hover {
+    @apply bg-[var(--bone-6)] text-[var(--bone-100)];
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility btn-message {
+  @apply flex items-center gap-2.5 bg-[var(--white-overlay)] text-[var(--bone-30)];
+
+  &:active,
+  &[data-active="true"] {
+    @apply text-[var(--bone-100)];
+  }
+}
+
+@utility btn-options {
+  @apply flex items-center gap-2.5 bg-transparent text-[var(--bone-30)];
+
+  &:hover {
+    @apply bg-[var(--bone-6)] text-[var(--bone-100)];
+  }
+}
+
+@utility btn-accent {
+  @apply flex items-center justify-center gap-2 bg-[var(--accent)] text-[var(--on-accent)] px-3 h-7 rounded-[var(--radius-medium)] font-bold text-xs tracking-wide;
+
+  &:hover {
+    @apply opacity-90;
+  }
+}
+
+@utility btn-task {
+  @apply flex items-center justify-center gap-2 bg-[var(--accent)] text-[var(--bone-100)] px-3 h-7 rounded-[var(--radius-medium)] font-bold text-xs tracking-wide;
+
+  &:hover {
+    @apply opacity-90;
+  }
+}
+
+@utility btn-bento {
+  @apply flex items-center gap-2 px-3 h-7 rounded-[var(--radius-medium)] text-xs font-bold tracking-wide border border-[var(--bone-15)] text-[var(--bone-70)] bg-[var(--white-overlay)];
+
+  &:hover {
+    @apply border-[var(--bone-30)] text-[var(--bone-100)] bg-[var(--bone-6)];
+  }
+
+  svg {
+    @apply w-4 h-4;
+  }
+}
+
+@utility btn-bento-active {
+  @apply flex items-center gap-2 px-3 h-7 rounded-[var(--radius-medium)] text-xs font-bold tracking-wide border border-[var(--bone-100)] text-[var(--bone-100)] bg-transparent;
+
+  svg {
+    @apply w-4 h-4;
+  }
+}
+
+@utility btn-bento-danger {
+  @apply flex items-center gap-2 px-3 h-7 rounded-[var(--radius-medium)] text-xs font-bold tracking-wide border border-[var(--bone-15)] text-[var(--bone-30)] bg-transparent;
+
+  &:hover {
+    @apply border-danger/30 text-danger bg-danger/5;
+  }
+
+  svg {
+    @apply w-4 h-4;
+  }
+}
+
+@utility btn-bone-5 {
+  @apply flex items-center justify-center bg-[var(--bone-5)] text-[var(--bone-70)] px-3 py-1.5 rounded-[var(--radius-medium)];
+
+  &:hover {
+    @apply bg-[var(--bone-10)] text-[var(--bone-100)];
+  }
+}
+
+/* Sidebar item rows active scale and styles are defined in the consolidated block below */
+
+@utility btn-sidebar-utility {
+  @apply w-[26px] h-[26px] flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--app-dark)] transition-none;
+}
+
+@utility popup-glass-big {
+  background-color: var(--color-panel);
+  @apply border border-[var(--bone-12)] rounded-[var(--radius-big)];
+  box-shadow: 0 8px 24px var(--popup-shadow-color);
+}
+
+@utility popup-glass-small {
+  background-color: var(--color-panel);
+  @apply border border-[var(--bone-12)] rounded-[var(--radius-regular)] transition-none p-1;
+  box-shadow: 0 4px 12px var(--popup-shadow-color);
+}
+
+@utility popup-item {
+  @apply flex items-center gap-3 w-full px-3 py-[4px] text-[13.5px] cursor-pointer whitespace-nowrap text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] rounded-[var(--radius-medium)] transition-none;
+}
+
+@utility popup-divider {
+  @apply h-px bg-[var(--bone-6)] my-[2px] mx-1.5;
+}
+
+@utility popup-item-danger {
+  @apply popup-item !text-danger;
+
+  &:hover {
+    @apply !bg-danger/10 !text-danger;
+  }
+}
+
+@utility widget-shadow {
+  box-shadow: none;
+}
+
+.group\/widget {}
+
+.group\/widget h2 {}
+
+.group\/widget:hover {
+  /* border-color: var(--bone-30) !important; */
+}
+
+@utility image-pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@utility panel-glass {
+  background-color: var(--color-panel);
+}
+
+/* â”€â”€â”€ Nested Widget Handling â”€â”€â”€ */
+.nested-in-stack section,
+.nested-in-stack .group\/widget {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* Hide child headers if they exist inside a stack */
+.nested-in-stack section>div:first-child:not(.flex-1),
+.nested-in-stack .group\/widget>div:first-child:not(.flex-1) {
+  display: none !important;
+}
+
+/* Ensure child content fills the stack */
+.nested-in-stack section,
+.nested-in-stack .group\/widget {
+  height: 100% !important;
+  padding: 0 !important;
+}
+
+
+/* === Sidebar Item Styles === */
+.sidebar-item-row {
+  position: relative;
+  transform-origin: center center;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  transition: none;
+}
+
+.sidebar-item-row:active {
+  transform: scale(0.995) translate3d(0, 0, 0);
+}
+
+
+/* Row interaction logic moved to TreeItem.tsx for more granular control (color-only) */
+.sidebar-item-row svg {
+  color: inherit;
+  transition: none;
+}
+
+.sidebar-list {
+  position: relative;
+}
+
+
+/* All buttons and interactive roles get pointer cursor */
+button,
+[role="button"],
+.cursor-pointer,
+select,
+input[type="checkbox"],
+input[type="radio"],
+a {
+  cursor: pointer;
+}
+
+.editor-block a:not(.link-block-btn):not(.inline-link-btn):not(.entity-pill),
+.chat-standard-link,
+.prose a.chat-standard-link,
+.prose a:not(.inline-link-btn):not(.link-block-btn):not(.entity-pill) {
+  color: var(--bone-100) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  text-decoration-thickness: 1px !important;
+  text-decoration-color: var(--bone-30) !important;
+  transition: all 0.15s ease !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+}
+
+.editor-block a:not(.link-block-btn):not(.inline-link-btn):not(.entity-pill):hover,
+.chat-standard-link:hover,
+.prose a.chat-standard-link:hover,
+.prose a:not(.inline-link-btn):not(.link-block-btn):not(.entity-pill):hover {
+  color: var(--bone-100) !important;
+  text-decoration-color: var(--bone-100) !important;
+  background-color: transparent !important;
+}
+
+html {
+  font-size: 100%;
+  overscroll-behavior-x: contain;
+}
+
+/* Minimalist Custom Scrollbars - Universal */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+/* Firefox only (Webkit will use the rules above) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bone-15) transparent;
+  }
+}
+
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+  border-radius: 10px;
+  cursor: grab;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
+  cursor: grab;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--bone-35);
+  cursor: grabbing;
+}
+
+::-webkit-scrollbar-corner {
+  display: none !important;
+}
+
+/* Scrollbar Utilities */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-thin {
+  /* Removed scrollbar-width: thin to allow full -webkit customization in Chrome */
+}
+
+.scrollbar-thin::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: var(--bone-6);
+  border-radius: 10px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+  border-radius: 10px;
+  cursor: grab;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
+  cursor: grab;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:active {
+  background: var(--bone-35);
+  cursor: grabbing;
+}
+
+/* Reveal modifier — compose with `scrollbar-thin` to keep its exact style
+   (4px, --bone-15 thumb, radius 10px) but hide the thumb until the container is
+   hovered or actively scrolling (`.is-scrolling`), fading in and out. */
+.scrollbar-reveal::-webkit-scrollbar-thumb {
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+.scrollbar-reveal:hover::-webkit-scrollbar-thumb,
+.scrollbar-reveal.is-scrolling::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+}
+
+.scrollbar-reveal::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
+}
+
+.scrollbar-hover::-webkit-scrollbar {
+  width: 4px !important;
+  background: transparent !important;
+}
+
+.scrollbar-hover::-webkit-scrollbar-track {
+  background: transparent !important;
+  border: none !important;
+}
+
+.scrollbar-hover::-webkit-scrollbar-thumb {
+  background: transparent !important;
+  border-radius: 10px !important;
+  transition: background 0.15s ease !important;
+}
+
+.scrollbar-hover:hover::-webkit-scrollbar-thumb,
+.scrollbar-hover.is-scrolling::-webkit-scrollbar-thumb {
+  background: var(--bone-20) !important;
+}
+
+.scrollbar-hover::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-40) !important;
+}
+
+.scrollbar-hover {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.scrollbar-hover.is-scrolling {
+  scrollbar-color: var(--bone-20) transparent;
+}
+
+.custom-scrollbar {
+  /* Removed scrollbar-width: thin to allow full -webkit customization in Chrome */
+}
+
+.custom-scrollbar::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animation definitions removed for instant UI */
+
+
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+
+/* â”€â”€â”€ Editor Utilities â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-small);
+  /* Fully rounded */
+  color: var(--color-muted-foreground);
+  transition: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toolbar-btn-active {
+  background-color: var(--bone-15) !important;
+  color: var(--bone-100) !important;
+}
+
+
+.editor-block:focus-within {
+  background-color: transparent;
+}
+
+.editor-block [contenteditable] {
+  outline: none;
+  min-height: 1.5em;
+}
+
+.editor-block [contenteditable]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* Database block styles */
+.db-cell {
+  padding: 6px 10px;
+  border-right: 1px solid var(--bone-6);
+  border-bottom: 1px solid var(--bone-6);
+  font-size: 13px;
+  outline: none;
+  min-height: 34px;
+}
+
+.db-cell:last-child {
+  border-right: none;
+}
+
+.db-header-cell {
+  padding: 6px 10px;
+  border-right: 1px solid var(--bone-6);
+  border-bottom: 1px solid var(--bone-12);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.04em;
+  background-color: var(--color-panel);
+}
+
+.db-header-cell:last-child {
+  border-right: none;
+}
+
+/* Highlight colors removed to enforce monochromatic palette */
+.highlight {
+  background-color: var(--bone-15);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* ─── Sidebar Layout Transitions ─────────────────────── */
+/* shell-container grid layout removed to support flex flex-col layout in Shell.tsx */
+
+/* --- Drag & Drop ----------------------------------------- */
+
+.dragging-active *,
+.dragging-active .editor-block,
+.dragging-active .controls,
+.dragging-active button,
+.dragging-active [data-tooltip],
+.dragging-active .slash-trigger,
+.dragging-active [contenteditable] {
+  pointer-events: none !important;
+  user-select: none !important;
+  transition: none !important;
+}
+
+.dragging-active .controls {
+  opacity: 0 !important;
+}
+
+.drop-gap {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.drop-gap.active {
+  height: 48px;
+  opacity: 1;
+}
+
+.drop-gap.active.horizontal {
+  height: 100%;
+  width: 24px;
+  opacity: 1;
+}
+
+.drop-gap-line {
+  position: absolute;
+  left: 56px;
+  right: 12px;
+  top: 50%;
+  height: 2px;
+  background-color: var(--bone-30);
+  transform: translateY(-50%);
+  border-radius: 9999px;
+}
+
+/* Fix bullet alignment to first row in prose */
+.prose ul>li {
+  position: relative;
+}
+
+.prose ul>li::before,
+.prose ul>li>svg,
+.prose ul>li>span[aria-hidden="true"] {
+  margin-top: 0.45em !important;
+  /* Aligned with first row cap-height */
+}
+
+.drop-gap.horizontal .drop-gap-line {
+  left: 50%;
+  right: auto;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  height: auto;
+  transform: translateX(-50%);
+}
+
+.editor-content-container {
+  transition: none;
+}
+
+/* --- Column Redesign ------------------------------------ */
+
+.column-container {
+  border: 1px solid transparent;
+  transition: none;
+}
+
+.column-container:hover {
+  border-color: var(--border-outer);
+}
+
+.column-container.empty:not(:hover) {
+  opacity: 0.3;
+}
+
+
+
+@keyframes typewriter {
+  from {
+    width: 0;
+  }
+
+  to {
+    width: 11ch;
+  }
+}
+
+@keyframes blinkTextCursor {
+  from {
+    border-right-color: var(--bone-100);
+  }
+
+  to {
+    border-right-color: transparent;
+  }
+}
+
+@keyframes ai-cursor-blink {
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* AI Streaming Cursor Styling */
+.ai-cursor-inline {
+  display: inline-block;
+  animation: ai-cursor-blink 1s step-end infinite;
+  color: var(--bone-100);
+  margin-left: 2px;
+  font-size: 0.9em;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+
+
+.anim-typewriter {
+  font-family: 'Anonymous Pro', Consolas, Monaco, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  animation:
+    typewriter 2s steps(11) infinite,
+    blinkTextCursor 500ms steps(11) infinite normal;
+}
+
+@keyframes thinking-pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.animate-thinking-pulse {
+  animation: thinking-pulse 2s ease-in-out infinite;
+}
+
+/* â”€â”€â”€ Toggle Switch (Uiverse.io by ClawHack1) adapted for Flowr â”€â”€â”€ */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.toggle-switch .toggle-input {
+  display: none !important;
+}
+
+.toggle-switch .toggle-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bone-15);
+  border: 1px solid transparent;
+  border-radius: 34px;
+  cursor: pointer;
+  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggle-switch .toggle-label::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  top: 2px;
+  left: 2px;
+  background-color: #ffffff;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggle-switch .toggle-input:checked+.toggle-label {
+  background-color: var(--brand-blue);
+  border-color: var(--brand-blue);
+}
+
+.toggle-switch .toggle-input:checked+.toggle-label::before {
+  transform: translateX(16px);
+  background-color: #ffffff;
+}
+
+/* Small variant */
+.toggle-switch.toggle-sm {
+  width: 30px;
+  height: 18px;
+}
+
+.toggle-switch.toggle-sm .toggle-label::before {
+  width: 12px;
+  height: 12px;
+  top: 2px;
+  left: 2px;
+}
+
+.toggle-switch.toggle-sm .toggle-input:checked+.toggle-label::before {
+  transform: translateX(12px);
+}
+
+
+.toggle-switch .toggle-input:disabled+.toggle-label {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Disable hover effects while dragging in the sidebar */
+.is-dragging .sidebar-item-row:hover,
+.is-dragging button:hover {
+  background-color: transparent !important;
+  color: var(--bone-70) !important;
+}
+
+/* Ensure active/selected items keep their state but don't react to hover */
+.is-dragging .sidebar-item-row[data-selected="true"]:hover,
+.is-dragging button[data-selected="true"]:hover {
+  background-color: var(--bone-6) !important;
+  color: var(--bone-100) !important;
+}
+
+/* Hide buttons and icons that appear on hover (like chevrons and plus buttons) */
+.is-dragging .group:hover .group-hover\:opacity-100 {
+  opacity: 0 !important;
+}
+
+/* Keep icons visible if they were supposed to be hidden on hover */
+.is-dragging .group:hover .group-hover\:opacity-0 {
+  opacity: 1 !important;
+}
+
+/* Lock cursor during drag */
+.is-dragging * {
+  cursor: grabbing !important;
+}
+
+/* Sidebar spacer hit target drag-active override */
+.sidebar-spacer-hit-target {
+  pointer-events: none;
+}
+
+.is-dragging .sidebar-spacer-hit-target {
+  pointer-events: auto;
+}
+
+/* The pointer is held down throughout a drag, so `:active` stays true. The
+   active scale-down compounds with dnd-kit's translate transform and makes the
+   dragged row jitter — suppress it while dragging. */
+.is-dragging .sidebar-item-row {
+  scale: 1 !important;
+}
+
+.is-dragging .sidebar-item-row.sidebar-folder-drop-target,
+.is-dragging .sidebar-item-row.sidebar-folder-drop-target:hover {
+  background-color: var(--bone-12) !important;
+  color: var(--bone-100) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Tint the folder icon to mono so the nest cue is minimalistic and clean. */
+.is-dragging .sidebar-item-row.sidebar-folder-drop-target svg {
+  color: var(--bone-100) !important;
+}
+
+/* â”€â”€â”€ Widget Dragging Lock â”€â”€â”€ */
+body.is-dragging-widget {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+body.is-dragging-widget * {
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+/* Allow interaction with the grid and the floating clone */
+body.is-dragging-widget .grid,
+body.is-dragging-widget .fixed.z-50 {
+  pointer-events: auto !important;
+}
+
+/* But suppress interactions inside widgets while dragging */
+body.is-dragging-widget [data-widget-id] * {
+  pointer-events: none !important;
+}
+
+/* Disable bento transitions by default to prevent load-time "flying" widgets */
+.bento-widget-cell {
+  transition: none;
+}
+
+/* Enable transitions ONLY in edit mode */
+.bento-edit-mode .bento-widget-cell {
+  transition: flex 200ms ease, height 200ms ease, opacity 200ms ease;
+}
+
+/* Suppress all transitions during initial load */
+.bento-no-transitions,
+.bento-no-transitions * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Edit mode entry/exit: flash widget borders to bone-30 then back */
+[data-border-flash="true"] .group\/widget {
+  border-color: var(--bone-30) !important;
+  transition: border-color 200ms ease !important;
+}
+
+/* --- Calendar Fixes --- */
+.rdp-months {
+  display: flex !important;
+  flex-direction: row !important;
+}
+
+.rdp-month {
+  margin: 0 !important;
+}
+
+.rdp-table {
+  width: 100% !important;
+  max-width: none !important;
+  border-collapse: collapse !important;
+}
+
+.rdp-head_row,
+.rdp-row {
+  display: flex !important;
+  flex-direction: row !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+}
+
+.rdp-cell,
+.rdp-head_cell {
+  width: 36px !important;
+  height: 36px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+/* â”€â”€â”€ Multi-Block Selection & Dragging â”€â”€â”€ */
+
+.note-editor-bg {
+  cursor: text;
+  direction: ltr !important;
+}
+
+::selection {
+  background-color: #195ab6;
+  color: #ffffff;
+}
+
+::highlight(disjoint-selection) {
+  background-color: #195ab6;
+  color: #ffffff;
+}
+
+.selected-block>.flex-1.flex.items-start,
+.selected-block>.relative.w-full {
+  background-color: var(--bone-6);
+  box-shadow: none;
+  user-select: none;
+}
+
+.editor-block.dragging-ghost {
+  scale: 0.98;
+  z-index: 1000;
+}
+
+/* Reordering siblings get their position transition from dnd-kit's inline
+   `transition` style. The actively dragged item sets `transition: none` inline
+   (see BlockRenderer) so it tracks the pointer 1:1 — do NOT add a transform
+   transition here or the drag will rubber-band. */
+
+/* Selection Box Styles */
+.selection-box {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  pointer-events: none;
+  z-index: 10000;
+  border-radius: 4px;
+}
+
+/*
+ * Edge-fade mask for scroll containers. The fade is a STATIC gradient (fixed
+ * 20px bands) toggled per-edge by the `data-fade-top` / `data-fade-bottom`
+ * attributes, which the scroller sets only when it crosses the top/bottom
+ * threshold — NOT on every scroll event. A mask that changes per scroll tick
+ * forces the browser to re-rasterize the whole scrolling layer each frame
+ * (defeating compositor scrolling → stutter); a static mask is rasterized once
+ * and scrolls cheaply. We switch between four precomputed masks (none / top /
+ * bottom / both) instead of recomputing gradient stops continuously.
+ */
+@utility scroll-fade {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom,
+      transparent 0%,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom,
+      transparent 0%,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent 100%);
+}
+
+.scroll-fade[data-fade-top="true"] {
+  --fade-top: 40px;
+}
+
+.scroll-fade[data-fade-bottom="true"] {
+  --fade-bottom: 28px;
+}
+
+@utility horizontal-scroll-fade {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  mask-image: linear-gradient(to right,
+      transparent 0%,
+      #000 var(--fade-left),
+      #000 calc(100% - var(--fade-right)),
+      transparent 100%);
+  -webkit-mask-image: linear-gradient(to right,
+      transparent 0%,
+      #000 var(--fade-left),
+      #000 calc(100% - var(--fade-right)),
+      transparent 100%);
+}
+
+.horizontal-scroll-fade[data-fade-left="true"] {
+  --fade-left: 24px;
+}
+
+.horizontal-scroll-fade[data-fade-right="true"] {
+  --fade-right: 24px;
+}
+
+/* Command Palette Animations */
+.palette-enter {
+  animation: palette-enter-fade 0.2s ease-out forwards,
+    palette-enter-zoom 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    palette-enter-slide 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.palette-exit {
+  animation: palette-exit-fade 0.2s ease-in forwards,
+    palette-exit-zoom 0.2s ease-in forwards,
+    palette-exit-slide 0.2s ease-in forwards;
+}
+
+.backdrop-enter {
+  animation: backdrop-fade-in 0.2s ease-out forwards;
+}
+
+.backdrop-exit {
+  animation: backdrop-fade-out 0.2s ease-in forwards;
+}
+
+@keyframes palette-enter-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes palette-exit-fade {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes palette-enter-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes palette-exit-zoom {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes palette-enter-slide {
+  from {
+    transform: translateY(-20px);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes palette-exit-slide {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes backdrop-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdrop-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* Task drop settle — the just-dropped card eases from its lifted drag/hover
+   background back to idle. Color only (no transform/scale). `!important` on the
+   animation shorthand so it beats the global `.preload * { animation: none
+   !important }` reset. A running animation already overrides the element's
+   normal `background-color` for the animated property, so the keyframes must
+   NOT use `!important` — WebKit/Safari silently drops `!important` declarations
+   inside @keyframes, which killed the whole animation there. */
+.task-drop-settle {
+  animation: task-drop-settle 0.7s ease-out forwards !important;
+}
+
+@keyframes task-drop-settle {
+  from {
+    background-color: var(--app-dark);
+  }
+
+  to {
+    background-color: var(--bone-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-drop-settle {
+    animation: none;
+  }
+}
+
+/* Shortcut card drop-settle — same feel as task-drop-settle in kanban */
+.shortcut-drop-settle {
+  animation: shortcut-drop-settle 0.7s ease-out forwards !important;
+}
+
+@keyframes shortcut-drop-settle {
+  from {
+    background-color: var(--app-dark);
+  }
+
+  to {
+    background-color: var(--card-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-drop-settle {
+    animation: none;
+  }
+}
+
+/* Shimmer Animation */
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@utility skeleton-shimmer-container {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bone-5);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        var(--bone-10) 50%,
+        transparent 100%);
+    animation: skeleton-shimmer 2s infinite linear;
+  }
+}
+
+@utility skeleton-shimmer-fast {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bone-5);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        var(--bone-10) 50%,
+        transparent 100%);
+    animation: skeleton-shimmer 1.2s infinite linear;
+  }
+}
+
+@utility transparency-grid {
+  background-image: repeating-conic-gradient(var(--bone-10) 0% 25%, transparent 0% 50%);
+  background-size: 8px 8px;
+  background-color: var(--bone-5);
+}
+
+.widget-skeleton {
+  @apply skeleton-shimmer-container rounded-big bg-[var(--bone-5)];
+}
+
+/* Table Style Overrides: bone 6 for row/column dividers, bone 10 for header divider, no row hover highlights */
+table:not(.rdp-table) {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  width: 100% !important;
+}
+
+table:not(.rdp-table) th,
+table:not(.rdp-table) td {
+  border-bottom: 1px solid var(--bone-6) !important;
+  border-right: 1px solid var(--bone-6) !important;
+  border-top: none !important;
+  border-left: none !important;
+}
+
+/* Header divider separating header row from body is bone 12 */
+table:not(.rdp-table) thead th,
+table:not(.rdp-table) thead td {
+  border-bottom: 1px solid var(--bone-12) !important;
+}
+
+/* Note tables (no <thead>): first row acts as header, gets bone-12 divider */
+table:not(.rdp-table):not(:has(thead)) tbody tr:first-child td {
+  border-bottom: 1px solid var(--bone-12) !important;
+}
+
+/* Remove outer right column border */
+table:not(.rdp-table) th:last-child,
+table:not(.rdp-table) td:last-child {
+  border-right: none !important;
+}
+
+/* Remove outer bottom row border on the last row */
+table:not(.rdp-table) tbody tr:last-child td,
+table:not(.rdp-table) tr:last-child td {
+  border-bottom: none !important;
+}
+
+/* Sidebar Detail Drawer Slide-in Animation */
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawer-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Mono Pill SVG stroke optimization to avoid overlapping/stacked strokes.
+   The "stacked stroke" artifact is NOT a width issue: Lucide icons are a single
+   <svg> of multiple stroke segments sharing currentColor. When the icon color is a
+   translucent value (e.g. --bone-30 = rgba(0,0,0,0.30)), overlapping segments
+   composite twice (0.30 over 0.30 ≈ 0.51), so seams read as doubled lines.
+   Fix: paint the icon with an OPAQUE color so overlaps flatten at 100%, then fade
+   the whole element uniformly via opacity (set on the wrapper as --mono-pill-icon-opacity). */
+/* Keep glyph metrics identical regardless of the pill background. When the bg goes
+   transparent -> opaque on hover, the browser can switch text antialiasing modes
+   (grayscale <-> subpixel), which subtly changes glyph advance widths; in a
+   justify-center flex row that recenters the row and makes the icon appear to "shift"
+   on hover. Pinning antialiasing keeps the label width constant across states. */
+.mono-pill {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mono-pill svg {
+  stroke-width: 1.5px !important;
+}
+
+/* Inline Link Button Styling */
+.inline-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  margin: 0 4px;
+  background-color: var(--app-panel);
+  border: 1px solid var(--bone-10);
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+  color: var(--bone-70) !important;
+  text-decoration: none !important;
+  user-select: none;
+  transition: all 0.2s ease-in-out;
+  vertical-align: middle;
+}
+
+.inline-link-btn:hover {
+  background-color: var(--bone-5);
+  color: var(--bone-100) !important;
+}
+
+.inline-link-btn>span:last-child {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chat citation pills: darker, quieter idle state; border-only hover (no bg change) */
+.inline-link-btn.chat-citation-pill {
+  background-color: var(--app-dark);
+  border: 1px solid var(--bone-6);
+  color: var(--bone-30) !important;
+}
+
+.inline-link-btn.chat-citation-pill:hover {
+  background-color: rgba(var(--brand-blue-rgb), 0.3);
+  border-color: var(--brand-blue);
+  color: var(--bone-100) !important;
+}
+
+.inline-link-btn.chat-citation-pill>span:last-child {
+  max-width: 100px;
+}
+
+/* Suppress focus rings on click/programmatic focus, but preserve them for keyboard navigation */
+:focus:not(:focus-visible),
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+[role="button"]:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Crawling dashed guide lines for alignment snapping */
+@keyframes guide-dash-crawl {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.snap-guide-line {
+  stroke-dasharray: 4 3;
+  animation: guide-dash-crawl 0.8s linear infinite;
+}
+
+/* Hide native scrollbars for custom OverlayScrollbar component */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* Cross-block selection: the native text highlight remains, and every block the
+   selection touches gets a faint tint so the span is obvious at a glance. */
+.editor-block:not(.selected-block):has(::selection) {
+  background-color: var(--bone-3, rgba(255, 255, 255, 0.03));
+  border-radius: var(--radius-medium);
+  transition: background-color 80ms ease-out;
+}
+
+/* ── Entity mention pills inside note blocks ──
+   [data-mention="1"] matches current pills, whose href is "#" (kept off
+   flowr: on purpose so the browser's native status-bar link preview never
+   shows the raw id). [href^="flowr:"] additionally upgrades legacy plain
+   <a> links saved before the data-mention-ref split existed. */
+[data-block-content] a[data-mention="1"],
+[data-block-content] a[href^="flowr:"] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px !important;
+  margin: 0 1px !important;
+  border-radius: 8px !important;
+  background: var(--bone-6) !important;
+  color: var(--bone-100) !important;
+  font-family: var(--font-sans) !important;
+  font-style: normal !important;
+  font-weight: 500;
+  font-size: 0.925em;
+  letter-spacing: -0.01em;
+  text-decoration: none !important;
+  cursor: pointer;
+  user-select: all;
+  transition: background-color 0.15s ease !important;
+  vertical-align: baseline;
+}
+
+[data-block-content] a[data-mention="1"]:hover,
+[data-block-content] a[href^="flowr:"]:hover {
+  background: var(--bone-10) !important;
+}
