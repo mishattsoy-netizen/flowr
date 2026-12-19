@@ -61,12 +61,6 @@
   "build": {
     "appId": "com.flowr.app",
     "productName": "Flowr",
-    "protocols": {
-      "name": "Flowr Deep Link",
-      "schemes": [
-        "flowr"
-      ]
-    },
     "directories": {
       "output": "dist"
     },

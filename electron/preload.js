@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
     ipcRenderer.on('window:fullscreen-change', listener);
     return () => ipcRenderer.removeListener('window:fullscreen-change', listener);
   },
-  isFullscreen: () => ipcRenderer.invoke('window:is-fullscreen')
+  isFullscreen: () => ipcRenderer.invoke('window:is-fullscreen'),
+  // Reveal a file or folder inside the vault in the OS file manager.
+  revealItem: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath)
 });
 
 contextBridge.exposeInMainWorld('flowrPdf', {

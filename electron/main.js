@@ -90,45 +90,20 @@ if (process.platform === 'win32') {
 }
 
 let mainWindow;
-let nextPort = 3000;
-
-function handleDeepLink(url) {
-  debugLog('Received deep link: ' + url);
-  if (mainWindow) {
-    if (url.startsWith('flowr://')) {
-      const targetUrl = url.replace('flowr://', `http://127.0.0.1:${nextPort}/`);
-      mainWindow.loadURL(targetUrl);
-    }
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
-}
+// Dev mode loads an already-running dev server (override with PORT=); packaged
+// builds pick a free port and start the forked Next server themselves.
+let nextPort = Number(process.env.PORT) || 3000;
 
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
-  app.on('second-instance', (event, commandLine, workingDirectory) => {
+  app.on('second-instance', () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
-    const url = commandLine.find(arg => arg.startsWith('flowr://'));
-    if (url) handleDeepLink(url);
   });
-}
-
-app.on('open-url', (event, url) => {
-  event.preventDefault();
-  handleDeepLink(url);
-});
-
-if (process.defaultApp) {
-  if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient('flowr', process.execPath, [path.resolve(process.argv[1])]);
-  }
-} else {
-  app.setAsDefaultProtocolClient('flowr');
 }
 
 function getFreePort() {
@@ -153,6 +128,33 @@ function getFreePort() {
 // depends on large ASAR-backed packages.
 let nextServer;
 
+// ── Desktop config (userData/flowr.json) ────────────────────────────────────
+// Only the vault location lives here; settings are in flowr.yaml and secrets in
+// <vault>/.flowr/.env. Tiny on purpose: the vault path must be known before any
+// vault file can be read.
+function desktopConfigPath() {
+  return path.join(app.getPath('userData'), 'flowr.json');
+}
+function readDesktopConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(desktopConfigPath(), 'utf8')) || {};
+  } catch (_) {
+    return {};
+  }
+}
+// Wired to the vault picker in Slice 2 (first-run wizard).
+// eslint-disable-next-line no-unused-vars
+function writeDesktopConfig(patch) {
+  const next = { ...readDesktopConfig(), ...patch };
+  try {
+    fs.mkdirSync(path.dirname(desktopConfigPath()), { recursive: true });
+    fs.writeFileSync(desktopConfigPath(), JSON.stringify(next, null, 2), 'utf8');
+  } catch (e) {
+    debugLog('desktop config write failed: ' + e.message);
+  }
+  return next;
+}
+
 async function startNextServer(port) {
   const isPackaged = app.isPackaged;
   const appPath = app.getAppPath();
@@ -170,33 +172,10 @@ async function startNextServer(port) {
       ? path.join(standalonePath, 'server.js')
       : path.join(appPath, 'node_modules/next/dist/bin/next');
 
-    // Load .env file for the standalone server
-    // Check multiple potential locations (inside app.asar, next to app.asar in resources/, or in userData/)
-    const possibleEnvPaths = [
-      path.join(appPath, '.env'),
-      path.join(appPath, '..', '.env'),
-      path.join(app.getPath('userData'), '.env')
-    ];
-    let envVars = {};
-    for (const envPath of possibleEnvPaths) {
-      if (fs.existsSync(envPath)) {
-        try {
-          const envFile = fs.readFileSync(envPath, 'utf8');
-          envFile.split('\n').forEach(line => {
-            const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
-            if (match) {
-              let val = match[2] || '';
-              val = val.trim().replace(/(^['"]|['"]$)/g, '');
-              envVars[match[1]] = val;
-            }
-          });
-          debugLog('Loaded .env variables from: ' + envPath);
-          break; // Stop at first successfully loaded .env file
-        } catch (e) {
-          debugLog('Failed to load .env from ' + envPath + ': ' + e.message);
-        }
-      }
-    }
+    // Secrets and settings live in the vault (<vault>/.flowr/.env, flowr.yaml).
+    // The desktop config (userData/flowr.json) only remembers where the vault is.
+    const desktopConfig = readDesktopConfig();
+    if (desktopConfig.vaultPath) debugLog('Vault: ' + desktopConfig.vaultPath);
 
     const STDERR_LOG = path.join(os.tmpdir(), 'flowr-server-stderr.log');
     let resolved = false;
@@ -205,12 +184,12 @@ async function startNextServer(port) {
       cwd: isPackaged ? standalonePath : appPath,
       env: {
         ...process.env,
-        ...envVars,
         PORT: port.toString(),
         HOSTNAME: '127.0.0.1',
         NODE_ENV: 'production',
         ELECTRON_RUN_AS_NODE: '1',
-        FLOWR_DESKTOP: '1'
+        FLOWR_DESKTOP: '1',
+        ...(desktopConfig.vaultPath ? { FLOWR_VAULT: desktopConfig.vaultPath } : {}),
       },
       stdio: 'pipe'
     });
@@ -393,18 +372,6 @@ async function createWindow() {
     debugLog(`[PAGE-ERROR] did-fail-load: ${errorCode} ${errorDescription} on ${validatedURL}`);
   });
 
-  // Intercept Supabase OAuth login URLs and Google accounts sign-in
-  const handleOauthRedirect = (event, url) => {
-    if (url.includes('/auth/v1/authorize') || url.includes('accounts.google.com')) {
-      event.preventDefault();
-      const { shell } = require('electron');
-      shell.openExternal(url);
-    }
-  };
-
-  mainWindow.webContents.on('will-navigate', handleOauthRedirect);
-  mainWindow.webContents.on('will-redirect', handleOauthRedirect);
-
   mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
     debugLog(`[RENDERER CONSOLE] ${message} (${sourceId}:${line})`);
   });
@@ -432,7 +399,7 @@ async function createWindow() {
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* ws://127.0.0.1:* https://*.supabase.co wss://*.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com https://js.pusher.com https: data: blob:",
+          "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* ws://127.0.0.1:* https://fonts.googleapis.com https://fonts.gstatic.com https: data: blob:",
         ],
       },
     });
@@ -475,6 +442,13 @@ app.whenReady().then(() => {
 
   ipcMain.handle('window:is-fullscreen', async () => {
     return mainWindow ? mainWindow.isFullScreen() : false;
+  });
+
+  // Reveal a file/folder inside the vault in the OS file manager.
+  ipcMain.handle('shell:reveal', async (_event, targetPath) => {
+    if (typeof targetPath !== 'string' || !targetPath) return false;
+    shell.showItemInFolder(targetPath);
+    return true;
   });
 
   // Generates a PDF via Electron's native printToPDF, then prompts a save location - no OS
