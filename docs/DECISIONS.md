@@ -43,3 +43,6 @@ The custom block editor stays because it is close to done and defines the `Edito
 
 ## 2026-12 — Agent parity with Hermes is the target, in two waves
 v0.1 delivers the core loop, providers, tools over all content, Hermes-style web tools, Brain injection, context file, skills, MCP, connectors. v0.2+ adds cron, sub-agents, hooks, browser automation, session_search, history compaction, Brain auto-capture. The engine/registry/connector interfaces are designed so these are additions, not rewrites.
+
+## 2026-12 — Canvas engine: fork Excalidraw, Flowr UI on top
+The custom canvas (slices A–F, most of it unstarted) is abandoned for v0.1; the code stays in the old private repo. Excalidraw (MIT) is vendored into `vendor/excalidraw/` at a pinned commit so its toolbar, menus and panels can be replaced outright with Flowr's chrome and design tokens — embedding the npm package would only allow CSS reskinning of the in-canvas UI. Upstream is copied once, not tracked; upgrades are a deliberate re-vendor. Scene files stay ours: `{formatVersion:1, id, title, background, scene}` in `.flowr.json`.

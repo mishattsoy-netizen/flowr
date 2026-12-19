@@ -462,7 +462,7 @@ export default {
 **UI (keep, adapt I/O only)**
 - Design system + dark editorial look (`DESIGN.md`, `supabase/PREFERENCES.md`, icons, typography)
 - Note editor (custom block editor — slash menu, tables, checklists; markdown via the single `lib/vault/noteFormat.ts` converter). Kept, feature-frozen for v0.1: fix only what the §17.3 round-trip needs
-- Canvas → stored inside the `notes/` tree as `.flowr.json` (engine choice: see decision #19)
+- Canvas → **forked Excalidraw engine** (MIT, vendored under `vendor/excalidraw/`, Flowr chrome + Flowr theme, our own panels/toolbar) → stored inside the `notes/` tree as `.flowr.json` (decision #19). The old custom canvas code is not carried over (stays in the old repo)
 - Kanban/tracker UI (drag between columns, subtasks, tags, priorities, due dates, inspector) → stored as `tasks/*.md`
 - Dashboard bento grid (`lib/bento-engine.ts`) and local widgets (clock, timer, calendar, recent files, tasks, shortcuts, goals/routines) → served from vault data
 - Tabs + split view, command palette, sidebar entity tree (now backed by folders + frontmatter), DnD
@@ -511,7 +511,7 @@ export default {
 | **Watcher + index** | `chokidar` watch (ignore `.flowr/`, `.git/`); parse markdown + frontmatter; upsert into `.flowr/index.sqlite` (FTS5 across notes, tasks, chats, brain); external-edit detection → refresh store; conflicts (dirty file in editor) → last save wins with a toast |
 | **Notes as `.md`** | Editor ↔ markdown round-trip; title = frontmatter `title` (+ matcher to filename); folders = sidebar tree; tags; workspace = top-level folder |
 | **Tasks as `.md`** | One file per task; board = status grouping; drag = rewrite frontmatter `status`; due/overdue computed; inspector writes frontmatter |
-| **Canvas as `.flowr.json`** | Canvas doc serialized/deserialized; thumbnails not stored |
+| **Canvas as `.flowr.json` (forked Excalidraw)** | Excalidraw engine vendored at `vendor/excalidraw/` (MIT, pinned upstream commit), their app chrome stripped, toolbar/panels replaced with Flowr UI, palette/type mapped to Flowr tokens; scene saved as `{formatVersion:1, id, title, background, scene:{elements, appState, files}}` in `.flowr.json` inside the notes tree; image files → `assets/canvas/<sha1>.<ext>`; thumbnails not stored; agent read tool `canvas_read` (element summary) |
 | **Brain as `.md` + graph** | Nodes = files (`brain/<brain>/<slug>.md`), links = frontmatter; existing compiler → prompt; agent tools `brain_context`, `brain_add_node`, `brain_link` |
 | **Chats as `.md`** | Conversation transcript file; resume chat = load file; temp chat = no file |
 | **Agent loop** | `AgentEngine` interface; built-in loop; tool registry; OpenAI-compatible streaming client (tool calls); system prompt builder (identity + AGENTS.md + Brain + skills index); hop caps + repeat guard |
@@ -607,7 +607,7 @@ export default {
 | 16 | Connectors | **Telegram connector ships in v0.1** — in-process, long polling, allow-listed chat IDs, same agent loop; a generic `Connector` interface from day one; plugin-provided connectors later |
 | 17 | Note editor | **Keep the custom block editor, feature-freeze for v0.1** — fix only what §17.3 round-trip needs; swapping to TipTap/BlockNote rejected (would rewrite the note format) |
 | 18 | Agent parity target | Hermes-like agent: v0.1 = loop, tools, web, Brain, skills, MCP, connector; v0.2+ = cron, sub-agents, hooks, browser, session_search, compaction, auto-capture |
-| 19 | Canvas engine | **Pending owner choice** — A) embed Excalidraw (recommended), B) freeze custom canvas as beta for v0.1, C) finish custom canvas (slices B–F) |
+| 19 | Canvas engine | **Fork Excalidraw (choice B, decided 2026-12-19)** — vendor the MIT monorepo packages (`element`, `math`, `common`, `utils`, `excalidraw`) into `vendor/excalidraw/` at a pinned commit; delete their app; replace toolbar/menus/panels with Flowr UI and Flowr theme tokens; scene in our `.flowr.json` envelope; old custom canvas deleted (kept in the old private repo) |
 
 ---
 

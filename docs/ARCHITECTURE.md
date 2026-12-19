@@ -31,6 +31,7 @@ Full format contract: `docs/vault-format.md`. Design rationale: `docs/mvp.md`. T
 | Vault | `src/lib/vault` | node stdlib, `yaml`, `zod`, `chokidar`, `better-sqlite3` | React, Next, `src/components`, `src/app` |
 | Agent | `src/lib/agent` | `lib/vault`, `lib/mcp`, node stdlib, `fetch` | React, Next |
 | MCP / Sync | `src/lib/mcp`, `src/lib/sync` | node stdlib, SDKs | React, Next |
+| Canvas engine (fork) | `vendor/excalidraw/packages/{element,math,common,utils,excalidraw}` | its own runtime deps listed in its package.json files | `src/app`, `src/components`, `src/data` — UI wrappers live in `src/components/canvas` |
 | Electron | `electron/` | Electron, Node | app code |
 
 Rules: `src/lib/*` never imports from `components/` or `app/`. UI never imports from `src/lib/vault/*` runtime modules (types only) — go through `data/vaultClient.ts`.
@@ -52,6 +53,8 @@ Added for Flowr Local (all free, all used in `lib/` layers only):
 | `@modelcontextprotocol/sdk` | MCP server + client |
 
 Anything else requires an entry in this table with a reason, in the same commit.
+
+Vendored: **Excalidraw** (MIT) at `vendor/excalidraw/` — npm workspaces under `vendor/excalidraw/packages/*`; its own deps (roughjs, perfect-freehand, points-on-curve, jotai, pako, …) come from its package.json files. Never edited via `node_modules`; every Flowr change to the fork is a normal commit inside `vendor/excalidraw/` with the upstream SHA recorded in `vendor/excalidraw/README.flowr.md`.
 
 ## Key invariants
 
