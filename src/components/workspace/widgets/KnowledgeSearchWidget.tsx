@@ -32,7 +32,7 @@ export function KnowledgeSearchWidget() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bone-2)] group/widget overflow-hidden border border-[var(--bone-10)] transition-all">
+    <div className="flex flex-col h-full bg-[var(--bone-2)] group/widget overflow-hidden transition-all">
       <div className="flex items-center px-4 py-3 border-b border-[var(--bone-5)] bg-[var(--bone-2)]">
         <Search className="w-4 h-4 text-muted-foreground mr-2" />
         <input

@@ -5,7 +5,6 @@ import { Plus, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'l
 import { cn } from '@/lib/utils';
 import { SearchFieldButton } from '@/components/ui/search-field';
 import { useStore, Entity, EditorBlock, generateId } from '@/data/store';
-import { useTheme } from '@/components/ThemeProvider';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
 import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bentoLocal';
@@ -283,7 +282,6 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   const setCommandPaletteOpen = useStore(state => state.setCommandPaletteOpen);
   const addEntity = useStore(state => state.addEntity);
   const now = new Date();
-  const { resolvedTheme } = useTheme();
 
   // Recents state
   const recentEntityIds = useStore(state => state.recentEntityIds);
@@ -415,9 +413,10 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             <button
               ref={plusButtonRef}
               onClick={() => setShowPlusPopup(!showPlusPopup)}
-              className="group flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
+              New page
             </button>
 
             {/* Quick add popup */}
@@ -459,7 +458,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
         <section
           className={cn(
             "relative rounded-[var(--radius-big)] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
-            "bg-[var(--bone-2)] border border-[var(--bone-10)]"
+            "bg-[var(--bone-2)]"
           )}
           style={{ flexGrow: 261 }}
         >
@@ -545,7 +544,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <button
                     key={entity.id}
                     onClick={() => handleCardClick(entity)}
-                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[8px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
+                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[12px] text-left flex flex-col hover:bg-[var(--surface-nested-hover)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}
@@ -572,7 +571,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                         <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entity.id)} />
                       )}
                       {isNote && (
-                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] transition-colors duration-200" />
+                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] group-hover:to-[var(--surface-nested-hover)] transition-colors duration-200" />
                       )}
                     </div>
 
@@ -589,10 +588,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                 </div>
               )}
 
-          <div
-            className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-            style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-          />
+          <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
         </section>
 
         {/* Bottom widgets grid */}
@@ -605,10 +601,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             <div className="flex-1 min-h-0">
               <SmartTaskStackWidget contextId="dashboard" isLoading={isLoading} />
             </div>
-            <div
-              className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-              style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-            />
+            <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
           </div>
 
           {/* Shortcuts (1/3 width) */}
@@ -616,10 +609,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             <div className="flex-1 min-h-0">
               <ShortcutsWidget contextId="dashboard" isLoading={isLoading} />
             </div>
-            <div
-              className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-              style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-            />
+            <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
           </div>
         </div>
       </div>

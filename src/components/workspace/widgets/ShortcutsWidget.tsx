@@ -104,7 +104,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
   };
 
   return (
-    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 border border-[var(--bone-10)] h-full flex flex-col relative">
+    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col relative">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">
           Shortcuts

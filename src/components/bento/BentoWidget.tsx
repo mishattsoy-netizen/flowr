@@ -82,7 +82,7 @@ export function BentoWidget({ item, contextId, editMode, isLoading, onRemove, on
           isEditing={editMode}
         />
       </div>
-      <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-10)]" />
+      <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
       {editMode && (
         <button
           onPointerDown={e => e.stopPropagation()}

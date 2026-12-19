@@ -82,16 +82,16 @@ export function TaskCardUI({
         openTaskContextMenu(task.id, columnId ?? '', e.clientX, e.clientY);
       }}
       className={cn(
-        "group relative p-3 rounded-[8px] border border-[var(--bone-10)] shrink-0 touch-none select-none flex flex-col gap-2 transition-colors duration-200 ease-in-out",
+        "group relative p-3 rounded-[12px] border border-[var(--bone-10)] shrink-0 touch-none select-none flex flex-col gap-2 transition-colors duration-200 ease-in-out",
         isDragging
           // Dragging = same look as hover: just a bg change, no border. Dark mode
           // is the default (the app adds `.light` for light mode), so drop the
           // border by default and restore it only under `.light`.
-          ? "bg-[var(--bone-6)] border-[var(--bone-15)] cursor-grabbing"
+          ? "bg-[var(--surface-nested-hover)] border-[var(--bone-15)] cursor-grabbing"
           // Selected = persistent hover fill (no ring); otherwise plain with hover fill.
           : isSelected
-            ? "bg-[var(--bone-6)] border-[var(--bone-15)] cursor-pointer active:cursor-grabbing"
-            : "bg-[var(--bone-5)] cursor-pointer active:cursor-grabbing hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)]",
+            ? "bg-[var(--surface-nested-hover)] border-[var(--bone-15)] cursor-pointer active:cursor-grabbing"
+            : "bg-[var(--surface-nested)] cursor-pointer active:cursor-grabbing hover:bg-[var(--surface-nested-hover)] hover:border-[var(--bone-15)]",
         justDropped && "task-drop-settle"
       )}
     >

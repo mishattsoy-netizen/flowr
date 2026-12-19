@@ -57,7 +57,7 @@ export function AllFilesWidget({ data, onUpdateData, contextId }: AllFilesWidget
   };
 
   return (
-    <section className="bg-[var(--bone-2)] group/widget px-4 pb-4 pt-4 border border-[var(--bone-10)] h-full flex flex-col">
+    <section className="bg-[var(--bone-2)] group/widget px-4 pb-4 pt-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">All Files</h2>
         {onUpdateData && (

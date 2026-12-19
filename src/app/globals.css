@@ -111,6 +111,8 @@
   --surface-card: color-mix(in srgb, var(--bone-100) 2%, var(--app-background));
   --surface-nested: color-mix(in srgb, var(--bone-100) 6%, var(--app-background));
   --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
+  --surface-nested: color-mix(in srgb, var(--bone-100) 5%, var(--app-background));
+  --surface-nested-hover: color-mix(in srgb, var(--bone-100) 9%, var(--app-background));
   background-color: var(--app-background);
   --app-panel: #2A2A28;
   --app-dark: #121212;

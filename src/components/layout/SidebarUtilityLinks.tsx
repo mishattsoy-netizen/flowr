@@ -30,7 +30,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
 
   if (collapsed) {
     return (
-      <div className="mt-auto flex w-full flex-col items-center gap-[2px] px-[10px] pb-1">
+      <div className="mt-auto flex w-full flex-col items-center gap-[2px] border-t border-[var(--bone-6)] px-[10px] pb-1 pt-2">
         <button
           type="button"
           title={`Search (${searchHint})`}
@@ -57,7 +57,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
   }
 
   return (
-    <div className="mt-auto flex flex-col gap-[1px] px-[10px] pb-1">
+    <div className="mx-[10px] mb-1 mt-auto flex flex-col gap-[1px] border-t border-[var(--bone-6)] pb-1 pt-2">
       <button type="button" onClick={() => toggleCommandPalette()} className={ROW} aria-label={`Search (${searchHint})`}>
         <span className="flex w-[14px] shrink-0 items-center justify-center">
           <Search strokeWidth={2} className="h-3.5 w-3.5" />

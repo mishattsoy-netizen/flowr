@@ -559,9 +559,10 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => setShowNewItemPopup(p => !p)}
-                      className="group flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
                     >
                       <Plus className="h-4 w-4" strokeWidth={2} />
+                      New page
                     </button>
 
                     {showNewItemPopup && (
@@ -605,7 +606,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
           <section
             className={cn(
               "relative rounded-[var(--radius-big)] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
-              "bg-panel widget-shadow"
+              "bg-[var(--bone-2)]"
             )}
             style={{ flexGrow: 261 }}
           >
@@ -619,7 +620,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 </div>
                 <div className="flex gap-4 pb-1.5 overflow-hidden flex-1">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex-shrink-0 w-[280px] h-full bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl flex flex-col p-4">
+                    <div key={i} className="flex-shrink-0 w-[280px] h-full bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[12px] flex flex-col p-4">
                       <div className="flex justify-between items-center mb-3">
                         <Skeleton className="h-3 w-16 bg-[var(--bone-5)] rounded-sm" />
                         <Skeleton className="h-3 w-10 bg-[var(--bone-5)] rounded-sm" />
@@ -694,14 +695,12 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 {recentEntities.map(entityItem => {
                   const isNote = entityItem.type === 'note';
                   const Icon = isNote ? FileText : Frame;
-                  const parentEntity = entityItem.parentId ? entities.find(e => e.id === entityItem.parentId) : null;
-                  const locationLabel = parentEntity?.title || 'Unsorted';
 
                   return (
                     <button
                       key={entityItem.id}
                       onClick={() => handleCardClick(entityItem)}
-                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[8px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
+                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[12px] text-left flex flex-col hover:bg-[var(--surface-nested-hover)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
                       {/* Card Header */}
@@ -709,8 +708,6 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                         <div className="flex items-center gap-1.5">
                           <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-30" />
                           <span>{isNote ? 'Note' : 'Canvas'}</span>
-                          <span>·</span>
-                          <span className="truncate max-w-[85px]">{locationLabel}</span>
                         </div>
                         <span>{formatAge(entityItem.lastModified)}</span>
                       </div>
@@ -728,7 +725,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                           <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entityItem.id)} />
                         )}
                         {isNote && (
-                          <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] transition-colors duration-200" />
+                          <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] group-hover:to-[var(--surface-nested-hover)] transition-colors duration-200" />
                         )}
                       </div>
                     </button>
@@ -745,10 +742,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
             )}
           </>
         )}
-        <div
-          className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-          style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-        />
+        <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
       </section>
 
           {/* Bottom widgets grid */}
@@ -757,7 +751,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
             style={{ flexGrow: 485 }}
           >
             {/* Tasks (2/3 width) */}
-          <div className={cn("md:col-span-2 flex flex-col relative rounded-[var(--radius-big)] overflow-hidden", isLoading && "bg-panel widget-shadow p-5")}>
+          <div className={cn("md:col-span-2 flex flex-col relative rounded-[var(--radius-big)] overflow-hidden", isLoading && "bg-[var(--bone-2)] p-5")}>
             <div className="flex-1 min-h-0">
               {isLoading ? (
                 <>
@@ -778,14 +772,11 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 <SmartTaskStackWidget contextId={entity.id} />
               )}
             </div>
-              <div
-                className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-                style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-              />
+              <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
             </div>
 
             {/* Shortcuts (1/3 width) */}
-          <div className={cn("flex flex-col relative rounded-[var(--radius-big)] overflow-hidden", isLoading && "bg-panel widget-shadow p-5")}>
+          <div className={cn("flex flex-col relative rounded-[var(--radius-big)] overflow-hidden", isLoading && "bg-[var(--bone-2)] p-5")}>
             <div className="flex-1 min-h-0">
               {isLoading ? (
                 <>
@@ -806,10 +797,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 <ShortcutsWidget contextId={entity.id} />
               )}
             </div>
-              <div
-                className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border"
-                style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
-              />
+              <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-6)]" />
             </div>
           </div>
         </div>

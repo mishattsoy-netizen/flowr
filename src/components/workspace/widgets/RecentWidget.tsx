@@ -132,7 +132,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
   if (!mounted) return null;
 
   return (
-    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 border border-[var(--bone-10)] h-full flex flex-col">
+    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4 h-8 shrink-0 gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Recent</h2>

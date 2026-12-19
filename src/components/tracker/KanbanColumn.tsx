@@ -99,7 +99,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
 
   return (
     <div
-      className="flex flex-col w-[300px] shrink-0 h-full rounded-[var(--radius-big)] p-4 bg-[var(--bone-2)] border border-[var(--bone-10)]"
+      className="flex flex-col w-[300px] shrink-0 h-full rounded-[var(--radius-big)] p-4 bg-[var(--bone-2)] border border-[var(--bone-6)]"
     >
       <div className="flex items-center justify-between mb-4 px-1">
         <div className="flex items-center gap-2">

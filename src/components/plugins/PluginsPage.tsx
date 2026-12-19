@@ -52,7 +52,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
 
 function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-12)] hover:bg-[var(--surface-hover)]">
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--surface-nested-hover)]">
       <div className="flex items-start gap-3">
         <PluginIcon item={item} />
         <div className="min-w-0 flex-1 pt-0.5">

@@ -17,7 +17,7 @@ export function TagIndexWidget() {
   }, [state.entities]);
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bone-2)] group/widget overflow-hidden border border-[var(--bone-10)] transition-all">
+    <div className="flex flex-col h-full bg-[var(--bone-2)] group/widget overflow-hidden transition-all">
       <div className="px-5 py-4 border-b border-[var(--bone-5)] flex items-center justify-between bg-[var(--bone-2)]">
         <h3 className="font-widget-header text-[15px] font-semibold text-[var(--bone-70)]">Tag Index</h3>
       </div>
