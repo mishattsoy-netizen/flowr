@@ -387,7 +387,7 @@ export function BrainLeftPanel({
     <div
       className={cn(
         "w-[288px] flex flex-col gap-[12px] px-[13px] py-[14px] select-none canvas-floating-panel",
-        "bg-[var(--app-panel)] backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.28)] rounded-[15px]",
+        "bg-[var(--surface-nested)] shadow-[0_8px_28px_rgba(0,0,0,0.28)] rounded-[15px]",
         "border border-[var(--bone-10)]"
       )}
       onPointerDown={(e) => e.stopPropagation()}

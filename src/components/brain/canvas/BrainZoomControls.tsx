@@ -19,7 +19,7 @@ export function BrainZoomControls({ viewportScale, onZoomOut, onZoomReset, onZoo
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center h-8 bg-panel/98 backdrop-blur-xl border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[8px] p-[3px] canvas-floating-panel">
+      <div className="flex items-center h-8 bg-[var(--surface-nested)] border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[8px] p-[3px] canvas-floating-panel">
         <Tooltip content="Zoom Out">
           <button
             type="button"

@@ -43,7 +43,7 @@ export interface BrainDetailsPanelProps {
  *  floating panels stacked in a transparent column, per the approved mockup.
  *  1px border (not outline): outline gets painted over by opaque child fills. */
 const cardChrome = cn(
-  "canvas-floating-panel bg-[var(--app-panel)] backdrop-blur-xl",
+  "canvas-floating-panel bg-[var(--surface-nested)]",
   "border border-[var(--bone-12)]",
   "shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
 );
@@ -105,7 +105,7 @@ function SelectedNodeCard({
       <div
         className={cn(
           "relative z-10 flex items-center h-full pl-3.5 pr-9 rounded-[12px]",
-          "bg-[var(--app-panel)] group-hover:bg-[var(--card-bg)]",
+          "bg-[var(--app-panel)] group-hover:bg-[var(--hover-bg)]",
           "transition-[width,background-color] duration-150 ease-out w-full peer-hover/zone:w-[calc(100%-44px)] peer-hover/zone:pr-3.5"
         )}
       >

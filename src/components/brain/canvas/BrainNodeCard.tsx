@@ -146,12 +146,11 @@ export function BrainNodeCard({
     && Date.parse(display.activeUntil) < Date.now());
   // Rest: soft tag tint (or plain card). Hover/select: dark only (no tag wash).
   // Same value drives card fill + preview fade so they stay consistent.
-  const useDarkSurface = darkSelectFill || cardHover;
-  const nodeSurface = useDarkSurface
-    ? 'var(--app-dark)'
+  const nodeSurface = cardHover
+    ? 'var(--hover-bg)'
     : tagColor
-      ? `color-mix(in srgb, ${tagColor} 11%, var(--card-bg))`
-      : 'var(--card-bg)';
+      ? `color-mix(in srgb, ${tagColor} 11%, var(--surface-nested))`
+      : 'var(--surface-nested)';
 
   // Preview fade when text spans 3+ lines (not only when clamp overflows).
   const { ref: previewRef, overflowing: previewOverflows } = useOverflowFade([

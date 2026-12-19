@@ -20,7 +20,7 @@ export function BrainStatsPanel({
   const isNearBudget = !isOverBudget && pct >= 80;
 
   return (
-    <div className="flex items-center gap-4 px-4 py-2.5 bg-panel/98 backdrop-blur-xl border border-[var(--bone-12)] shadow-[0_4px_16px_rgba(0,0,0,0.14)] rounded-[14px] select-none canvas-floating-panel">
+    <div className="flex items-center gap-4 px-4 py-2.5 bg-[var(--surface-nested)] border border-[var(--bone-12)] shadow-[0_4px_16px_rgba(0,0,0,0.14)] rounded-[14px] select-none canvas-floating-panel">
       <div className="flex items-center gap-2">
         <StickyNote className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-40" strokeWidth={2} />
         <span className="font-display font-medium text-[15px] text-[var(--bone-100)] tabular-nums leading-none">{nodeCount}</span>
