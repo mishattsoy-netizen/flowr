@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronDown, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
 import { AIAvatar } from "@/components/assistant/components/AIAvatar";
 import { Popup, PopupButton } from "@/components/ui/popup";
+import { BluePill } from "@/components/ui/blue-pill";
 import { cn } from "@/lib/utils";
 import { vaultClient } from "@/data/vaultClient";
 import {
@@ -72,7 +73,6 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   const [cfg, setCfg] = useState<LocalConfigState | null>(null);
   const [loadingCfg, setLoadingCfg] = useState(false);
   const [cfgFailed, setCfgFailed] = useState(false);
-  const [savingModel, setSavingModel] = useState<string | null>(null);
   const [keyInputs, setKeyInputs] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -148,16 +148,17 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   };
 
   const selectModel = async (provider: "ollama" | "lmstudio", model: string) => {
-    if (savingModel) return;
-    setSavingModel(`${provider}:${model}`);
+    const previous = cfg?.model;
+    if (!previous || (previous.provider === provider && previous.model === model)) return;
     setError(null);
+    // optimistic: the pill turns blue immediately, no "saving" state in the UI
+    setCfg((prev) => (prev ? { ...prev, model: { ...prev.model, provider, model } } : prev));
     try {
       const res = await localClient.patchConfig({ model: { provider, model } });
       setCfg((prev) => (prev ? { ...prev, model: res.model } : prev));
     } catch (err) {
+      setCfg((prev) => (prev ? { ...prev, model: previous } : prev));
       setError(friendlyError(err));
-    } finally {
-      setSavingModel(null);
     }
   };
 
@@ -263,7 +264,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   if (step === "providers") {
     return (
       <Popup
-        icon={<AIAvatar className="h-6 w-6" />}
+        icon={<AIAvatar className="h-7 w-7" />}
         title="Connect your AI"
         description="Optional — Flowr works without it. Pick a model running on this computer, or paste an API key. You can change this any time in Settings."
         headerRight={<StepDots index={1} />}
@@ -274,7 +275,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
             <PopupButton variant="secondary" onClick={() => setStep("done")} disabled={busy === "save"}>
               Skip for now
             </PopupButton>
-            <PopupButton variant="primary" onClick={() => void handleFinish()} disabled={busy === "save" || Boolean(savingModel)}>
+            <PopupButton variant="primary" onClick={() => void handleFinish()} disabled={busy === "save"}>
               {busy === "save" ? "Finishing…" : "Finish setup"}
             </PopupButton>
           </>
@@ -328,27 +329,16 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
                       </div>
                       {probe.reachable && models.length > 0 ? (
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {modelsShown.map((m) => {
-                            const active = activeHere && cfg.model.model === m;
-                            const saving = savingModel === `${server.id}:${m}`;
-                            return (
-                              <button
-                                key={m}
-                                type="button"
-                                onClick={() => void selectModel(server.id, m)}
-                                disabled={Boolean(savingModel)}
-                                aria-pressed={active}
-                                className={cn(
-                                  "h-7 max-w-full truncate rounded-full border px-3 font-mono text-[12px] transition-colors disabled:opacity-60",
-                                  active
-                                    ? "border-[var(--accent)] bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                    : "border-[var(--bone-12)] text-[var(--bone-60)] hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]",
-                                )}
-                              >
-                                {saving ? "Saving…" : m}
-                              </button>
-                            );
-                          })}
+                          {modelsShown.map((m) => (
+                            <BluePill
+                              key={m}
+                              selected={activeHere && cfg.model.model === m}
+                              onClick={() => void selectModel(server.id, m)}
+                              className="max-w-[230px] font-mono"
+                            >
+                              <span className="truncate">{m}</span>
+                            </BluePill>
+                          ))}
                           {models.length > modelsShown.length ? (
                             <span className="flex h-7 items-center text-[12px] text-[var(--bone-60)]">
                               +{models.length - modelsShown.length} more

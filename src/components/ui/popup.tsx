@@ -22,7 +22,7 @@ export function PopupButton({ variant = "secondary", className, type = "button",
     <button
       type={type}
       className={cn(
-        "inline-flex h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[15px] font-semibold leading-none transition-colors duration-150",
+        "inline-flex h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[15px] font-semibold leading-none transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bone-30)] disabled:pointer-events-none disabled:opacity-50",
         variant === "secondary" &&
           "border border-[var(--bone-15)] bg-[var(--bone-5)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]",

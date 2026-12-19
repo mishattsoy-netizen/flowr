@@ -456,7 +456,23 @@ app.whenReady().then(() => {
   ipcMain.handle('dialog:pickFolder', async (_event, opts) => {
     const options = { title: 'Choose a folder', properties: ['openDirectory', 'createDirectory'] };
     if (opts && typeof opts.title === 'string' && opts.title) options.title = opts.title;
-    if (opts && typeof opts.defaultPath === 'string' && opts.defaultPath) options.defaultPath = opts.defaultPath;
+    // The wizard may pass a folder that does not exist yet (e.g. ~/Flowr).
+    // Windows then shows "The folder name is not valid." — walk up to the
+    // nearest existing directory so the picker always opens somewhere valid.
+    if (opts && typeof opts.defaultPath === 'string' && opts.defaultPath) {
+      let candidate = path.resolve(opts.defaultPath);
+      let usable = false;
+      for (let i = 0; i < 40; i++) {
+        try {
+          if (fs.statSync(candidate).isDirectory()) { usable = true; break; }
+        } catch (_) { /* keep walking up */ }
+        const parent = path.dirname(candidate);
+        if (parent === candidate) break;
+        candidate = parent;
+      }
+      if (usable) options.defaultPath = candidate;
+    }
+    if (!options.defaultPath) options.defaultPath = os.homedir();
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, options);
     return { canceled, path: canceled ? null : (filePaths && filePaths[0]) || null };
   });
@@ -498,18 +514,8 @@ app.whenReady().then(() => {
   ipcMain.handle('updater:checkForUpdates', async () => {
     debugLog('Updater: checkForUpdates invoked');
     if (!app.isPackaged) {
-      debugLog('Updater: Skip checking in dev mode');
-      // Mock update-available and update-downloaded in dev mode for UI testing if user triggers check
-      setTimeout(() => {
-        if (mainWindow) {
-          mainWindow.webContents.send('updater:update-available', { version: '1.15962.1' });
-          setTimeout(() => {
-            if (mainWindow) {
-              mainWindow.webContents.send('updater:update-downloaded', { version: '1.15962.1' });
-            }
-          }, 3000);
-        }
-      }, 1000);
+      // Dev mode has no releases to check; never fake an available update.
+      debugLog('Updater: skipped in dev mode (no releases)');
       return null;
     }
     try {
@@ -523,9 +529,7 @@ app.whenReady().then(() => {
   ipcMain.handle('updater:installUpdate', async () => {
     debugLog('Updater: installUpdate invoked');
     if (!app.isPackaged) {
-      debugLog('Updater: simulating relaunch in dev mode');
-      app.relaunch();
-      app.exit(0);
+      debugLog('Updater: skipped in dev mode (no releases)');
       return;
     }
     autoUpdater.quitAndInstall();
