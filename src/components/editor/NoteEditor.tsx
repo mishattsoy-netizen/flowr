@@ -182,6 +182,8 @@ function TagItem({
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number; width: number } | null>(null);
 
   const suggestions = useMemo(() => {
     if (!editValue) return [];
@@ -189,6 +191,32 @@ function TagItem({
       .filter(t => t.toLowerCase().includes(editValue.toLowerCase()) && t !== editValue)
       .slice(0, 5);
   }, [editValue, allTags]);
+
+  const suggestionsOpen = isEditing && showSuggestions && suggestions.length > 0;
+
+  useEffect(() => {
+    if (!suggestionsOpen) {
+      setMenuPos(null);
+      return;
+    }
+    const update = () => {
+      const r = wrapperRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.max(168, Math.round(r.width));
+      setMenuPos({
+        left: Math.min(r.left, window.innerWidth - width - 8),
+        top: Math.round(r.bottom + 4),
+        width,
+      });
+    };
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [suggestionsOpen, editValue]);
 
   useEffect(() => {
     if (isEditing) {
@@ -252,7 +280,7 @@ function TagItem({
   const colors = getTagColors(tag);
 
   return (
-    <div className="relative flex items-center group">
+    <div ref={wrapperRef} className="relative flex items-center group">
       <div
         onClick={(!isEditing && !disabled) ? () => onEdit(index) : undefined}
         className={cn(
@@ -299,25 +327,36 @@ function TagItem({
         )}
       </div>
 
-      {isEditing && showSuggestions && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 mt-1 z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[3px]">
-          {suggestions.map((s, idx) => (
-            <button
-              key={s}
-              onMouseDown={() => {
-                onUpdate(tag, s);
-                onEdit(-1);
-              }}
-              className={cn(
-                "popup-item border-none w-full text-left px-3 py-1.5 text-xs ",
-                selectedIndex === idx ? "bg-accent text-accent-foreground" : "hover:bg-hover"
-              )}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
+      {suggestionsOpen && menuPos ? (
+        <Portal>
+          <div
+            role="listbox"
+            aria-label="Tag suggestions"
+            style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width }}
+            className="fixed z-[600] flex flex-col gap-[1px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+          >
+            {suggestions.map((s, idx) => (
+              <button
+                key={s}
+                type="button"
+                role="option"
+                aria-selected={selectedIndex === idx}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onUpdate(tag, s);
+                  onEdit(-1);
+                }}
+                className={cn(
+                  "w-full rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] transition-colors duration-75",
+                  selectedIndex === idx ? "bg-[var(--hover-bg)] text-[var(--bone-100)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)]",
+                )}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </Portal>
+      ) : null}
     </div>
   );
 }

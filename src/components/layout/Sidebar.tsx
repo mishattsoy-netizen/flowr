@@ -69,13 +69,13 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
       data-tour-id={`nav-${tab.id}`}
       onClick={onClick}
       className={cn(
-        "relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-[7px] transition-colors duration-300 font-semibold text-[11px] tracking-wide",
+        "relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-[8px] transition-colors duration-300 font-semibold text-[12px] tracking-wide",
         isActive
           ? "text-[var(--bone-100)]"
           : "text-[var(--bone-60)] hover:text-[var(--bone-100)]"
       )}
     >
-      <tab.icon className="w-3.5 h-3.5" strokeWidth={2} />
+      <tab.icon className="w-4 h-4" strokeWidth={2} />
       <span>{tab.label}</span>
     </button>
   );
@@ -1140,7 +1140,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           </div>
         ) : (
           <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
-            <div className="relative flex items-center p-[2px] rounded-[8px] no-drag w-full bg-[var(--bone-6)]">
+            <div className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]">
               {/* Sliding Pill */}
               {(() => {
                 const mainTabs = showChatNav
@@ -1177,17 +1177,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   return (
                     <>
                       <div
-                        className="absolute top-[2px] bottom-[2px] rounded-[6px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
+                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
                         style={{
-                          width: `calc((100% - 4px) * 2 / ${numTabs})`,
-                          left: `calc(2px + (${tabsArray[0]} * (100% - 4px) / ${numTabs}))`,
+                          width: `calc((100% - 6px) * 2 / ${numTabs})`,
+                          left: `calc(3px + (${tabsArray[0]} * (100% - 6px) / ${numTabs}))`,
                         }}
                       />
                       <div
-                        className="absolute top-[2px] bottom-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
+                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
                         style={{
-                          width: `calc((100% - 4px) / ${numTabs})`,
-                          left: `calc(2px + (${getTabForId(effectiveEntityId)} * (100% - 4px) / ${numTabs}))`,
+                          width: `calc((100% - 6px) / ${numTabs})`,
+                          left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
                           boxShadow: 'var(--slider-pill-shadow)'
                         }}
                       />
@@ -1199,18 +1199,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       {tabsArray.length > 1 && tabsArray.map(tabIndex => (
                         <div
                           key={`bg-${tabIndex}`}
-                          className="absolute top-[2px] bottom-[2px] rounded-[6px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
+                          className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
                           style={{
-                            width: `calc((100% - 4px) / ${numTabs})`,
-                            left: `calc(2px + (${tabIndex} * (100% - 4px) / ${numTabs}))`,
+                            width: `calc((100% - 6px) / ${numTabs})`,
+                            left: `calc(3px + (${tabIndex} * (100% - 6px) / ${numTabs}))`,
                           }}
                         />
                       ))}
                       <div
-                        className="absolute top-[2px] bottom-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
+                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
                         style={{
-                          width: `calc((100% - 4px) / ${numTabs})`,
-                          left: `calc(2px + (${getTabForId(effectiveEntityId)} * (100% - 4px) / ${numTabs}))`,
+                          width: `calc((100% - 6px) / ${numTabs})`,
+                          left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
                           boxShadow: 'var(--slider-pill-shadow)'
                         }}
                       />
