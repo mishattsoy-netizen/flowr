@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Plus, Search, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { Plus, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SearchFieldButton } from '@/components/ui/search-field';
 import { useStore, Entity, EditorBlock, generateId } from '@/data/store';
 import { useTheme } from '@/components/ThemeProvider';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
@@ -403,24 +404,20 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             </p>
           </div>
 
-          <div className="flex-1 max-w-[280px] mx-4 relative">
-            <button
-              onClick={() => setCommandPaletteOpen(true)}
-              className="group w-full flex items-center gap-2 px-3 h-9 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] text-[var(--bone-100)] text-xs text-left transition-all duration-200"
-            >
-              <Search className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 transition-opacity" />
-              <span className="opacity-60 group-hover:opacity-100 transition-opacity">Search...</span>
-            </button>
+          <div className="flex-1 max-w-[280px] mx-4">
+            <SearchFieldButton onClick={() => setCommandPaletteOpen(true)} aria-label="Search">
+              <span className="truncate text-[var(--bone-35)]">Search...</span>
+            </SearchFieldButton>
           </div>
 
-          {/* Action on the right side: round plus button */}
+          {/* Action on the right side: square blue add button */}
           <div className="relative">
             <button
               ref={plusButtonRef}
               onClick={() => setShowPlusPopup(!showPlusPopup)}
-              className="group w-9 h-9 flex items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 shadow-none"
+              className="group flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
             >
-              <Plus className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" strokeWidth={2} />
+              <Plus className="h-4 w-4" strokeWidth={2} />
             </button>
 
             {/* Quick add popup */}
@@ -461,8 +458,8 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
         {/* Recents Widget */}
         <section
           className={cn(
-            "relative rounded-[var(--radius-big)] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
-            "bg-panel widget-shadow"
+            "relative rounded-[16px] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
+            "bg-[var(--bone-2)] border border-[var(--bone-10)]"
           )}
           style={{ flexGrow: 261 }}
         >
@@ -548,7 +545,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <button
                     key={entity.id}
                     onClick={() => handleCardClick(entity)}
-                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl text-left flex flex-col hover:bg-[var(--app-dark)] transition-all duration-200 cursor-pointer overflow-hidden"
+                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[10px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}
@@ -575,7 +572,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                         <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entity.id)} />
                       )}
                       {isNote && (
-                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--card-bg)] group-hover:to-[var(--app-dark)] transition-colors duration-200" />
+                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--bone-5)] group-hover:to-[var(--bone-6)] transition-colors duration-200" />
                       )}
                     </div>
 

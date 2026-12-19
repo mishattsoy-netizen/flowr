@@ -104,7 +104,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
   };
 
   return (
-    <section className="bg-panel group/widget px-5 pb-5 pt-4 widget-shadow h-full flex flex-col relative">
+    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 border border-[var(--bone-10)] h-full flex flex-col relative">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">
           Shortcuts
@@ -191,7 +191,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
           </div>
         ) : (
           <div className={cn(
-            "h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-2)] rounded-[12px] min-h-[140px] transition-opacity duration-200",
+            "h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] transition-opacity duration-200",
             isAdding && "opacity-20 pointer-events-none"
           )}>
             <div className="text-center max-w-[320px]">
@@ -211,7 +211,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
       {isAdding && (
         <div className="absolute inset-0 bg-transparent flex items-center justify-center p-5 z-40 transition-all duration-200 ease-in-out">
-          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--bone-10)] relative shadow-2xl">
+          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[12px] border border-[var(--bone-10)] relative shadow-2xl">
             <div className="flex p-[3px] rounded-[8px]" style={{ background: 'var(--slider-track)' }}>
               <button
                 type="button"
@@ -482,7 +482,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
             "w-full h-full flex flex-col items-start p-3 rounded-[10px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
             isDragOver
               ? "bg-[var(--app-dark)] border-[var(--bone-30)]"
-              : "bg-[var(--card-bg)] border-[var(--bone-10)] hover:bg-[var(--app-dark)]",
+              : "bg-[var(--bone-5)] border-[var(--bone-10)] hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)]",
             dropNonce > 0 && "shortcut-drop-settle"
           )}
         >

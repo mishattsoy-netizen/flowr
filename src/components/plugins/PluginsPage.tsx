@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileText, Globe, Link2, Plug, Search, Sun } from "lucide-react";
+import { FileText, Globe, Link2, Plug, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
+import { SearchField } from "@/components/ui/search-field";
 import { BrandIcon } from "./BrandIcon";
 import { PLUGIN_CATALOG, type PluginCatalogItem, type PluginKind } from "./pluginCatalog";
 
@@ -51,7 +52,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
 
 function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)]">
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--bone-3)]">
       <div className="flex items-start gap-3">
         <PluginIcon item={item} />
         <div className="min-w-0 flex-1 pt-0.5">
@@ -108,17 +109,13 @@ export function PluginsPage() {
               Connectors, skills and add-ons that give Flowr new abilities — your accounts, your apps, your workflows.
             </p>
           </div>
-          <label className="relative block w-[260px] shrink-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]" strokeWidth={2} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search plugins…"
-              aria-label="Search plugins"
-              className="h-10 w-full rounded-[8px] bg-[var(--bone-6)] pl-9 pr-3 text-[13.5px] text-[var(--bone-100)] outline-none transition-colors duration-150 placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:ring-1 focus:ring-[var(--brand-blue)]"
-            />
-          </label>
+          <SearchField
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search plugins…"
+            aria-label="Search plugins"
+            className="w-[260px] shrink-0"
+          />
         </header>
 
         {/* Filters */}
@@ -133,7 +130,7 @@ export function PluginsPage() {
         <section className="mt-8">
           <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Your plugins</div>
           <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-60)]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
               <Plug className="h-4 w-4" strokeWidth={2} />
             </span>
             <div className="min-w-0 flex-1">

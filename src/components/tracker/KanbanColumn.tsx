@@ -6,7 +6,6 @@ import { OverlayScrollbar } from './OverlayScrollbar';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { useTheme } from '@/components/ThemeProvider';
 import { Plus, MoreHorizontal, Trash2, ArrowUpDown, Check } from 'lucide-react';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { shouldShowEmptyState } from './dragLogic';
@@ -66,7 +65,6 @@ interface KanbanColumnProps {
 }
 
 function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, isLoading }: KanbanColumnProps) {
-  const { resolvedTheme } = useTheme();
   const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -101,8 +99,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
 
   return (
     <div
-      className="flex flex-col w-[300px] shrink-0 h-full rounded-[var(--radius-big)] p-4 bg-[var(--color-panel)] border border-[var(--bone-3)]"
-      style={{ borderColor: resolvedTheme === 'dark' ? 'var(--bone-3)' : 'var(--bone-6)' }}
+      className="flex flex-col w-[300px] shrink-0 h-full rounded-[16px] p-4 bg-[var(--bone-2)] border border-[var(--bone-10)]"
     >
       <div className="flex items-center justify-between mb-4 px-1">
         <div className="flex items-center gap-2">

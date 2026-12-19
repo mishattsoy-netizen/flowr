@@ -268,7 +268,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
   }, []);
 
   return (
-    <section className="bg-panel group/widget px-5 pb-5 pt-4 widget-shadow h-full flex flex-col">
+    <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 border border-[var(--bone-10)] h-full flex flex-col">
       <div className="flex items-center justify-between mb-4 h-8 shrink-0 gap-2">
 
         {/* Tab switcher */}
@@ -471,7 +471,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
             )}
           </div>
         ) : !adding ? (
-          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-2)] rounded-[12px] min-h-[140px] transition-[background-color,color] duration-200">
+          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] transition-[background-color,color] duration-200">
             <div className="text-center max-w-[320px]">
               <p className="text-base font-semibold text-bone-100 opacity-40">All caught up!</p>
               <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">No tasks to display in {activeTabDef.label}. Enjoy your day!</p>
