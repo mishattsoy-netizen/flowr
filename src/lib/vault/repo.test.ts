@@ -1,0 +1,326 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import { createRepo, initVault, type VaultRepo } from './repo';
+import { parseMd, serializeMd } from './frontmatter';
+import { FlowrConfig, NoteFrontmatter } from './schemas';
+import { parseCanvas } from './canvasFormat';
+
+let vaultDir: string;
+let repo: VaultRepo;
+
+const abs = (rel: string) => path.join(vaultDir, rel);
+const read = (rel: string) => fs.readFile(abs(rel), 'utf8');
+const exists = (rel: string) =>
+  fs.access(abs(rel)).then(
+    () => true,
+    () => false,
+  );
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 4000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) return;
+    await sleep(30);
+  }
+  throw new Error('waitFor timed out');
+}
+
+beforeEach(async () => {
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-repo-'));
+  await initVault(vaultDir);
+  repo = createRepo(vaultDir, { debounceMs: 5 });
+});
+
+afterEach(async () => {
+  await repo.close();
+  await fs.rm(vaultDir, { recursive: true, force: true });
+});
+
+describe('initVault', () => {
+  it('creates the full skeleton and default files', async () => {
+    for (const d of ['notes', 'tasks', 'chats', 'brain/main', 'skills', 'plugins', 'assets', '.flowr/cache/web', '.flowr/logs', '.flowr/backups']) {
+      expect(await exists(d)).toBe(true);
+    }
+    expect(await read('AGENTS.md')).toContain('# Flowr vault');
+    expect(await read('.gitignore')).toBe('.flowr/\n.DS_Store\nThumbs.db\n');
+    const cfg = FlowrConfig.parse(parseYaml(await read('flowr.yaml')));
+    expect(cfg.model.provider).toBe('ollama');
+    expect(cfg.version).toBe(1);
+  });
+
+  it('is idempotent and never overwrites user-edited files', async () => {
+    await fs.writeFile(abs('AGENTS.md'), 'my own rules\n', 'utf8');
+    await fs.writeFile(abs('flowr.yaml'), 'version: 1\nvault:\n  name: Mine\n', 'utf8');
+    await initVault(vaultDir);
+    expect(await read('AGENTS.md')).toBe('my own rules\n');
+    expect((await repo.getConfig()).vault.name).toBe('Mine');
+  });
+});
+
+describe('notes and canvases', () => {
+  it('createNote writes notes/<ws>/<slug>.md with valid frontmatter and markdown body', async () => {
+    const note = await repo.createNote({
+      title: 'Project Kickoff',
+      parentPath: 'notes/Flowr',
+      tags: ['flowr', 'ui'],
+      icon: 'Folder',
+      blocks: [
+        { id: 'a', type: 'text', style: 'title', content: 'Kickoff' },
+        { id: 'b', type: 'text', style: 'body', content: 'Hello <strong>world</strong>' },
+      ],
+    });
+    expect(note.path).toBe('notes/Flowr/project-kickoff.md');
+    const raw = await read(note.path);
+    expect(raw.startsWith('---\n')).toBe(true);
+    expect(raw).toContain('Hello **world**');
+    const { data, body } = parseMd(raw, NoteFrontmatter, note.path);
+    expect(data).toMatchObject({ id: note.id, title: 'Project Kickoff', tags: ['flowr', 'ui'], icon: 'Folder' });
+    expect(data.id).toMatch(/^n_[0-9a-f]{8}$/);
+    expect(body).toBe('# Kickoff\nHello **world**\n');
+
+    const ent = await repo.getEntity(note.id);
+    expect(ent && 'blocks' in ent && ent.blocks.map((b) => [b.type, b.style, b.content])).toEqual([
+      ['text', 'title', 'Kickoff'],
+      ['text', 'body', 'Hello <strong>world</strong>'],
+    ]);
+    const tree = repo.listTree();
+    expect(tree).toContainEqual({ path: 'notes/Flowr', parent: 'notes', kind: 'folder', id: null, title: 'Flowr' });
+    expect(tree.find((t) => t.path === note.path)).toMatchObject({ kind: 'note', id: note.id, title: 'Project Kickoff' });
+  });
+
+  it('suffixes duplicate titles instead of overwriting', async () => {
+    const a = await repo.createNote({ title: 'Same' });
+    const b = await repo.createNote({ title: 'Same' });
+    expect(a.path).toBe('notes/same.md');
+    expect(b.path).toBe('notes/same-2.md');
+  });
+
+  it('updateNote changes blocks, tags and icon in place', async () => {
+    const note = await repo.createNote({ title: 'Edit me', blocks: [{ id: 'x', type: 'text', style: 'body', content: 'old' }] });
+    const upd = await repo.updateNote(note.id, {
+      blocks: [{ id: 'y', type: 'text', style: 'body', content: 'new <em>text</em>' }],
+      tags: ['t1'],
+      icon: 'Star',
+    });
+    expect(upd.path).toBe(note.path);
+    expect(upd.icon).toBe('Star');
+    const raw = await read(note.path);
+    expect(raw).toContain('new *text*');
+    expect(raw).not.toContain('old');
+  });
+
+  it('renameEntity renames the file but keeps the id in frontmatter', async () => {
+    const note = await repo.createNote({ title: 'First Name', parentPath: 'notes/Flowr' });
+    const newPath = await repo.renameEntity(note.id, 'Second Name');
+    expect(newPath).toBe('notes/Flowr/second-name.md');
+    expect(await exists(note.path)).toBe(false);
+    const { data } = parseMd(await read(newPath), NoteFrontmatter, newPath);
+    expect(data.id).toBe(note.id);
+    expect(data.title).toBe('Second Name');
+    const ent = await repo.getEntity(note.id);
+    expect(ent?.path).toBe(newPath);
+    expect(repo.listTree().some((t) => t.path === note.path)).toBe(false);
+  });
+
+  it('moveEntity changes the folder and leaves nothing behind', async () => {
+    const note = await repo.createNote({ title: 'Movable', parentPath: 'notes/Flowr' });
+    const moved = await repo.moveEntity(note.id, 'notes/Personal');
+    expect(moved).toBe('notes/Personal/movable.md');
+    expect(await exists('notes/Flowr/movable.md')).toBe(false);
+    expect(await exists(moved)).toBe(true);
+    expect((await repo.getEntity(note.id))?.path).toBe(moved);
+  });
+
+  it('createCanvas / updateCanvas / getEntity round-trip a .flowr.json file', async () => {
+    const canvas = await repo.createCanvas({ title: 'Map', parentPath: 'notes/Flowr' });
+    expect(canvas.path).toBe('notes/Flowr/map.flowr.json');
+    const initial = parseCanvas(await read(canvas.path));
+    expect(initial).toMatchObject({ formatVersion: 1, id: canvas.id, title: 'Map', scene: { elements: [], files: {} } });
+
+    const upd = await repo.updateCanvas(canvas.id, {
+      title: 'System Map',
+      elements: [{ id: 'e1', type: 'rectangle', x: 10, y: 20, custom: { keep: true } }],
+      background: { pattern: 'grid' },
+    });
+    expect(upd.path).toBe('notes/Flowr/system-map.flowr.json');
+    expect(await exists(canvas.path)).toBe(false);
+    const ent = await repo.getEntity(canvas.id);
+    expect(ent && 'scene' in ent && ent.scene.elements[0]).toEqual({ id: 'e1', type: 'rectangle', x: 10, y: 20, custom: { keep: true } });
+    expect(ent && 'background' in ent && ent.background.pattern).toBe('grid');
+  });
+
+  it('deleteEntity removes a note file, or a whole notes folder', async () => {
+    const a = await repo.createNote({ title: 'A', parentPath: 'notes/Flowr' });
+    const b = await repo.createNote({ title: 'B', parentPath: 'notes/Flowr' });
+    await repo.deleteEntity(a.id);
+    expect(await exists(a.path)).toBe(false);
+    expect(await repo.getEntity(a.id)).toBeNull();
+    await repo.deleteEntity('notes/Flowr');
+    expect(await exists('notes/Flowr')).toBe(false);
+    expect(await repo.getEntity(b.id)).toBeNull();
+    expect(repo.listTree().some((t) => t.path.startsWith('notes/Flowr'))).toBe(false);
+  });
+});
+
+describe('tasks', () => {
+  it('full lifecycle: create, done ⇄ completed_at, status, rename, delete', async () => {
+    const t = await repo.createTask({ title: 'Ship vault core', priority: 'high', due: '2026-12-25', tags: ['vault'], body: 'Checklist\n' });
+    expect(t.path).toBe('tasks/ship-vault-core.md');
+    expect(t).toMatchObject({ status: 'todo', priority: 'high', due: '2026-12-25' });
+    expect(t.id).toMatch(/^t_[0-9a-f]{8}$/);
+    expect(await read(t.path)).toContain('tags:');
+
+    const done = await repo.updateTask(t.id, { done: true });
+    expect(done.status).toBe('done');
+    expect(typeof done.completed_at).toBe('string');
+    expect(parseMd(await read(t.path), (await import('./schemas')).TaskFrontmatter).data.status).toBe('done');
+
+    const reopened = await repo.updateTask(t.id, { done: false });
+    expect(reopened.status).toBe('todo');
+    expect(reopened.completed_at).toBeNull();
+
+    const inProgress = await repo.updateTask(t.id, { status: 'in-progress', priority: 'low', body: 'new body' });
+    expect(inProgress).toMatchObject({ status: 'in-progress', priority: 'low', body: 'new body' });
+
+    const renamed = await repo.updateTask(t.id, { title: 'Ship core v2' });
+    expect(renamed.path).toBe('tasks/ship-core-v2.md');
+    expect(await exists(t.path)).toBe(false);
+
+    const list = await repo.listTasks();
+    expect(list.map((x) => x.id)).toEqual([t.id]);
+    await repo.deleteTask(t.id);
+    expect(await repo.listTasks()).toEqual([]);
+    expect(await exists(renamed.path)).toBe(false);
+  });
+});
+
+describe('brain', () => {
+  it('nodes, links → edges, link sync, dangling-link cleanup', async () => {
+    expect(await repo.listBrains()).toEqual(['main']);
+    const a = await repo.addBrainNode('main', {
+      type: 'memory',
+      label: 'Personal Identity',
+      content: 'I value craft and honesty.',
+      position: { x: 10, y: 20 },
+      tag_name: 'identity',
+      tag_color: '#3d7a5a',
+    });
+    const b = await repo.addBrainNode('main', { type: 'memory', label: 'Tech Stack' });
+    expect(a.path).toBe('brain/main/personal-identity.md');
+    expect(a.id).toMatch(/^b_[0-9a-f]{8}$/);
+
+    let graph = await repo.getBrainGraph('main');
+    expect(graph.nodes).toHaveLength(2);
+    expect(graph.edges).toEqual([]);
+
+    await repo.linkNodes(a.id, b.id, { label: 'relates to', from_side: 'right', to_side: 'left' });
+    await repo.linkNodes(a.id, b.id); // idempotent
+    graph = await repo.getBrainGraph('main');
+    expect(graph.edges).toEqual([
+      { id: `${a.id}__${b.id}`, from: a.id, to: b.id, label: 'relates to', from_side: 'right', to_side: 'left' },
+    ]);
+    expect(await read(a.path)).toContain(`to: ${b.id}`);
+
+    await repo.unlinkNodes(a.id, b.id);
+    expect((await repo.getBrainGraph('main')).edges).toEqual([]);
+
+    await repo.linkNodes(a.id, b.id, { label: 'uses' });
+    await repo.removeBrainNode(b.id);
+    graph = await repo.getBrainGraph('main');
+    expect(graph.nodes.map((n) => n.id)).toEqual([a.id]);
+    expect(graph.edges).toEqual([]); // dangling link removed from a
+    expect(await read(a.path)).not.toContain(b.id);
+
+    const renamed = await repo.updateBrainNode(a.id, { label: 'Who I Am', content: 'updated memory' });
+    expect(renamed.path).toBe('brain/main/who-i-am.md');
+    expect(await exists(a.path)).toBe(false);
+    expect(renamed.content).toBe('updated memory');
+  });
+});
+
+describe('chats', () => {
+  it('create, append turns, rename with date prefix, delete', async () => {
+    const chat = await repo.createChat({ title: 'Best cars under 3k', model: 'ollama/qwen3:8b' });
+    expect(chat.path).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-best-cars-under-3k\.md$/);
+    expect(chat.id).toMatch(/^k_[0-9a-f]{8}$/);
+
+    await repo.appendTurn(chat.id, { role: 'user', content: 'which cars?' });
+    const afterAi = await repo.appendTurn(chat.id, {
+      role: 'assistant',
+      content: 'A few options…',
+      toolLog: 'web_search("cars under 3k")',
+    });
+    expect(afterAi.body).toContain('## User\n\nwhich cars?');
+    expect(afterAi.body).toContain('## Flowr\n\nA few options…');
+    expect(afterAi.body).toContain('<!-- tool: web_search("cars under 3k") -->');
+    expect(afterAi.body.indexOf('## User')).toBeLessThan(afterAi.body.indexOf('## Flowr'));
+
+    expect((await repo.listChats()).map((c) => c.title)).toEqual(['Best cars under 3k']);
+    expect((await repo.getChat(chat.id))?.model).toBe('ollama/qwen3:8b');
+
+    const renamed = await repo.renameChat(chat.id, 'Cars 2026');
+    expect(renamed.path).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-cars-2026\.md$/);
+    expect(await exists(chat.path)).toBe(false);
+    expect((await read(renamed.path)).includes('title: Cars 2026')).toBe(true);
+
+    await repo.deleteChat(chat.id);
+    expect(await repo.listChats()).toEqual([]);
+    expect(await exists(renamed.path)).toBe(false);
+  });
+});
+
+describe('config and env', () => {
+  it('getConfig/updateConfig deep-merge and persist across instances', async () => {
+    const defaults = await repo.getConfig();
+    expect(defaults.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7 });
+
+    const upd = await repo.updateConfig({ model: { provider: 'openrouter', model: 'deepseek/x' }, ui: { density: 'compact' } });
+    expect(upd.model).toEqual({ provider: 'openrouter', model: 'deepseek/x', temperature: 0.7 });
+    expect(upd.web.backend).toBe('ddgs');
+
+    const raw = await read('flowr.yaml');
+    expect(raw).toContain('provider: openrouter');
+
+    await repo.close();
+    repo = createRepo(vaultDir, { debounceMs: 5 });
+    const again = await repo.getConfig();
+    expect(again.model.provider).toBe('openrouter');
+    expect((again as unknown as Record<string, unknown>).ui).toEqual({ density: 'compact' });
+  });
+
+  it('env keys: names only from getEnvKeys, values live in .flowr/.env', async () => {
+    expect(await repo.getEnvKeys()).toEqual([]);
+    await repo.setEnvKey('OPENROUTER_API_KEY', 'sk-test-123');
+    await repo.setEnvKey('BRAVE_SEARCH_API_KEY', 'value with spaces #and hash');
+    expect((await repo.getEnvKeys()).sort()).toEqual(['BRAVE_SEARCH_API_KEY', 'OPENROUTER_API_KEY']);
+    const raw = await read('.flowr/.env');
+    expect(raw).toContain('OPENROUTER_API_KEY=sk-test-123');
+    expect(raw).toContain('BRAVE_SEARCH_API_KEY="value with spaces #and hash"');
+
+    await repo.clearEnvKey('OPENROUTER_API_KEY');
+    expect(await repo.getEnvKeys()).toEqual(['BRAVE_SEARCH_API_KEY']);
+    expect(await read('.flowr/.env')).not.toContain('OPENROUTER_API_KEY');
+
+    await expect(repo.setEnvKey('bad name', 'x')).rejects.toThrow(/invalid env key/);
+  });
+});
+
+describe('watcher wiring', () => {
+  it('an external file write shows up in listTree via the watcher → index', async () => {
+    await repo.close();
+    repo = createRepo(vaultDir, { watch: true, debounceMs: 5 });
+    await sleep(400);
+    const md = serializeMd(
+      NoteFrontmatter.parse({ id: 'n_ext1', title: 'External', created: 'c', updated: 'u' }),
+      'hello\n',
+    );
+    await fs.writeFile(abs('notes/external.md'), md, 'utf8');
+    await waitFor(() => repo.listTree().some((t) => t.path === 'notes/external.md' && t.id === 'n_ext1'));
+    const ent = await repo.getEntity('n_ext1');
+    expect(ent?.title).toBe('External');
+  });
+});

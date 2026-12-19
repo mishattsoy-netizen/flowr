@@ -1,0 +1,137 @@
+import { z } from 'zod';
+import { parseMd, serializeMd } from '../frontmatter';
+import { newId, slugify } from '../schemas';
+import { docFromFile } from '../index';
+import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext } from './util';
+import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
+
+const LooseFrontmatter = z.object({}).passthrough();
+type Loose = Record<string, unknown>;
+
+function indexChat(ctx: RepoContext, rel: string, raw: string): void {
+  try {
+    const doc = docFromFile(rel, raw, Date.now());
+    if (doc) ctx.index.upsertDoc(doc);
+  } catch {
+    // written; rebuild will flag as broken
+  }
+}
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length ? v : undefined);
+
+export function chatsOps(ctx: RepoContext) {
+  function toSummary(data: Loose, pathRel: string, body: string): ChatEntity {
+    return {
+      id: str(data.id) ?? `chat:${pathRel}`,
+      title: str(data.title) ?? relBasename(pathRel).replace(/\.md$/, ''),
+      model: str(data.model),
+      created: str(data.created) ?? '',
+      updated: str(data.updated) ?? '',
+      workspace: str(data.workspace),
+      favorite: typeof data.favorite === 'boolean' ? data.favorite : undefined,
+      archived: typeof data.archived === 'boolean' ? data.archived : undefined,
+      path: pathRel,
+      body,
+    };
+  }
+
+  async function readChat(pathRel: string): Promise<ChatEntity> {
+    const raw = await readText(ctx, pathRel);
+    if (raw === null) throw new Error(`chat not found: ${pathRel}`);
+    const { data, body } = parseMd(raw, LooseFrontmatter, pathRel);
+    return toSummary(data as Loose, pathRel, body);
+  }
+
+  async function findChatPath(id: string): Promise<string | null> {
+    return ctx.index.listDocs('chat').find((d) => d.id === id && !d.broken)?.path ?? null;
+  }
+
+  async function listChats(): Promise<ChatSummary[]> {
+    const out: ChatSummary[] = [];
+    for (const d of ctx.index.listDocs('chat')) {
+      if (d.broken) continue;
+      try {
+        const { body: _body, ...summary } = await readChat(d.path);
+        out.push(summary);
+      } catch {
+        // skip unreadable chat
+      }
+    }
+    return out;
+  }
+
+  async function getChat(id: string): Promise<ChatEntity | null> {
+    const path = await findChatPath(id);
+    return path ? readChat(path) : null;
+  }
+
+  async function uniqueChatPath(title: string, datePrefix: string, ignoreRel?: string): Promise<string> {
+    const slug = slugify(title);
+    for (let n = 1; ; n++) {
+      const base = `${datePrefix}-${slug}${n === 1 ? '' : `-${n}`}`;
+      const rel = `chats/${base}.md`;
+      if (rel === ignoreRel || !(await fileExists(ctx, rel))) return rel;
+    }
+  }
+
+  async function createChat(input: { title?: string; model?: string; workspace?: string } = {}): Promise<ChatEntity> {
+    const title = input.title?.trim() || 'New chat';
+    const now = nowIso();
+    const rel = await uniqueChatPath(title, now.slice(0, 10));
+    const fm: Loose = { id: newId('k'), title, ...(input.model ? { model: input.model } : {}), ...(input.workspace ? { workspace: input.workspace } : {}), created: now, updated: now };
+    const raw = serializeMd(fm, '');
+    await ctx.writer.write(rel, raw);
+    indexChat(ctx, rel, raw);
+    return toSummary(fm, rel, '');
+  }
+
+  async function appendTurn(chatId: string, turn: AppendTurnInput): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const heading = turn.role === 'user' ? '## User' : '## Flowr';
+    const section = `${heading}\n\n${turn.content.trim()}\n${turn.toolLog ? `\n<!-- tool: ${turn.toolLog} -->\n` : ''}`;
+    const nextBody = body.trim() ? `${body.trimEnd()}\n\n${section}` : section;
+    const next = { ...(data as Loose), updated: nowIso() };
+    const content = serializeMd(next, nextBody);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, nextBody);
+  }
+
+  async function renameChat(chatId: string, title: string): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const base = relBasename(path);
+    const dateMatch = /^(\d{4}-\d{2}-\d{2})-/.exec(base);
+    const datePrefix = dateMatch ? dateMatch[1] : nowIso().slice(0, 10);
+    let target = path;
+    if (base !== `${datePrefix}-${slugify(title)}.md`) {
+      target = await uniqueChatPath(title, datePrefix, path);
+    }
+    const next = { ...(data as Loose), title, updated: nowIso() };
+    const content = serializeMd(next, body);
+    await ctx.writer.write(target, content);
+    if (target !== path) {
+      await ctx.writer.remove(path);
+      ctx.index.removeDoc(chatId);
+    }
+    indexChat(ctx, target, content);
+    return toSummary(next, target, body);
+  }
+
+  async function deleteChat(chatId: string): Promise<void> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    await ctx.writer.remove(path);
+    ctx.index.removeDoc(chatId);
+  }
+
+  return { listChats, getChat, createChat, appendTurn, renameChat, deleteChat };
+}
+
+export type ChatsOps = ReturnType<typeof chatsOps>;
+export { relDirname };

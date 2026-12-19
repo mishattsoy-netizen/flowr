@@ -1,0 +1,150 @@
+import type { EditorBlock } from '@/data/store.types';
+import type { BrainNodeFrontmatter, NoteFrontmatter, TaskFrontmatter } from '../schemas';
+import type { CanvasFile } from '../canvasFormat';
+
+/** Typed views over vault files returned by the repository (see ./index.ts). */
+
+export interface NoteEntity {
+  id: string;
+  title: string;
+  path: string;
+  icon?: string;
+  tags: string[];
+  created: string;
+  updated: string;
+  blocks: EditorBlock[];
+}
+
+export interface CanvasEntity {
+  id: string;
+  title: string;
+  path: string;
+  background: CanvasFile['background'];
+  scene: CanvasFile['scene'];
+}
+
+export interface TaskEntity extends TaskFrontmatter {
+  path: string;
+  body: string;
+}
+
+export interface BrainNode extends BrainNodeFrontmatter {
+  path: string;
+  content: string;
+}
+
+export interface BrainEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  from_side?: 'top' | 'right' | 'bottom' | 'left' | null;
+  to_side?: 'top' | 'right' | 'bottom' | 'left' | null;
+}
+
+export interface BrainGraph {
+  nodes: BrainNode[];
+  edges: BrainEdge[];
+}
+
+export interface ChatSummary {
+  id: string;
+  title: string;
+  path: string;
+  model?: string;
+  created: string;
+  updated: string;
+  workspace?: string;
+  favorite?: boolean;
+  archived?: boolean;
+}
+
+export interface ChatEntity extends ChatSummary {
+  body: string;
+}
+
+export interface TreeEntry {
+  path: string;
+  parent: string | null;
+  kind: 'folder' | 'note' | 'canvas';
+  id: string | null;
+  title: string;
+}
+
+export interface CreateNoteInput {
+  title: string;
+  /** e.g. "notes/Flowr" — defaults to "notes" */
+  parentPath?: string;
+  blocks?: EditorBlock[];
+  tags?: string[];
+  icon?: string;
+}
+
+export interface UpdateNotePatch {
+  title?: string;
+  blocks?: EditorBlock[];
+  tags?: string[];
+  icon?: string;
+}
+
+export interface CreateTaskInput {
+  title: string;
+  status?: 'todo' | 'in-progress' | 'done';
+  priority?: 'low' | 'medium' | 'high' | null;
+  due?: string | null;
+  end_date?: string | null;
+  workspace?: string | null;
+  tag?: string | null;
+  tags?: string[];
+  body?: string;
+}
+
+export interface UpdateTaskPatch {
+  title?: string;
+  status?: 'todo' | 'in-progress' | 'done';
+  /** shorthand: true → status 'done' + completed_at, false → status 'todo' + no completed_at */
+  done?: boolean;
+  priority?: 'low' | 'medium' | 'high' | null;
+  due?: string | null;
+  end_date?: string | null;
+  workspace?: string | null;
+  tag?: string | null;
+  body?: string;
+}
+
+export interface CreateBrainNodeInput {
+  type: BrainNodeFrontmatter['type'];
+  label: string;
+  content?: string;
+  priority?: number;
+  pinned?: boolean;
+  enabled?: boolean;
+  position?: { x: number; y: number } | null;
+  links?: BrainNodeFrontmatter['links'];
+  tag_name?: string;
+  tag_color?: string;
+  ref?: string;
+  section_id?: string;
+}
+
+export interface UpdateBrainNodePatch {
+  label?: string;
+  content?: string;
+  priority?: number;
+  pinned?: boolean;
+  enabled?: boolean;
+  position?: { x: number; y: number } | null;
+  links?: BrainNodeFrontmatter['links'];
+  tag_name?: string | null;
+  tag_color?: string | null;
+  ref?: string | null;
+  section_id?: string | null;
+}
+
+export interface AppendTurnInput {
+  role: 'user' | 'assistant';
+  content: string;
+  toolLog?: string;
+}
+
+export type { NoteFrontmatter };

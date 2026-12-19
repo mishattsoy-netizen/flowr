@@ -1,0 +1,217 @@
+import { promises as fs } from 'node:fs';
+import { parseMd, serializeMd } from '../frontmatter';
+import { NoteFrontmatter, newId } from '../schemas';
+import { parseCanvas, serializeCanvas, type CanvasFile } from '../canvasFormat';
+import { blocksToMarkdown, markdownToBlocks } from '../noteFormat';
+import { docFromFile, type VaultIndex } from '../index';
+import { absPath, fileExists, normalizeParent, nowIso, readText, relBasename, relDirname, uniquePath, type RepoContext } from './util';
+import type { CanvasEntity, CreateNoteInput, NoteEntity, TreeEntry, UpdateNotePatch } from './types';
+import type { EditorBlock } from '@/data/store.types';
+
+function indexDoc(ctx: RepoContext, rel: string, raw: string): void {
+  try {
+    const doc = docFromFile(rel, raw, Date.now());
+    if (doc) ctx.index.upsertDoc(doc);
+  } catch {
+    // the file is written; the watcher/rebuild will surface it as broken
+  }
+}
+
+async function findDoc(ctx: RepoContext, id: string, kinds: Array<'note' | 'canvas'>): Promise<{ path: string; kind: 'note' | 'canvas' } | null> {
+  const hit = ctx.index
+    .listDocs()
+    .find((d) => d.id === id && !d.broken && (kinds as string[]).includes(d.kind));
+  return hit ? { path: hit.path, kind: hit.kind as 'note' | 'canvas' } : null;
+}
+
+export function notesOps(ctx: RepoContext) {
+  async function readNote(pathAbsRel: string): Promise<NoteEntity> {
+    const raw = await readText(ctx, pathAbsRel);
+    if (raw === null) throw new Error(`note not found: ${pathAbsRel}`);
+    const { data, body } = parseMd(raw, NoteFrontmatter, pathAbsRel);
+    return {
+      id: data.id,
+      title: data.title,
+      path: pathAbsRel,
+      icon: data.icon,
+      tags: data.tags,
+      created: data.created,
+      updated: data.updated,
+      blocks: markdownToBlocks(body),
+    };
+  }
+
+  async function readCanvas(pathAbsRel: string): Promise<CanvasEntity> {
+    const raw = await readText(ctx, pathAbsRel);
+    if (raw === null) throw new Error(`canvas not found: ${pathAbsRel}`);
+    const c = parseCanvas(raw, pathAbsRel);
+    return { id: c.id, title: c.title, path: pathAbsRel, background: c.background, scene: c.scene };
+  }
+
+  async function getEntity(id: string): Promise<NoteEntity | CanvasEntity | null> {
+    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    if (!doc) return null;
+    try {
+      return doc.kind === 'note' ? await readNote(doc.path) : await readCanvas(doc.path);
+    } catch {
+      return null;
+    }
+  }
+
+  async function createNote(input: CreateNoteInput): Promise<NoteEntity> {
+    const parent = normalizeParent(input.parentPath, 'notes');
+    const rel = await uniquePath(ctx, parent, input.title, '.md');
+    const now = nowIso();
+    const fm = NoteFrontmatter.parse({
+      id: newId('n'),
+      title: input.title,
+      ...(input.icon ? { icon: input.icon } : {}),
+      tags: input.tags ?? [],
+      created: now,
+      updated: now,
+    });
+    const blocks = input.blocks ?? [];
+    const raw = serializeMd(fm, blocksToMarkdown(blocks));
+    await ctx.writer.write(rel, raw);
+    indexDoc(ctx, rel, raw);
+    return { id: fm.id, title: fm.title, path: rel, icon: fm.icon, tags: fm.tags, created: now, updated: now, blocks };
+  }
+
+  async function createCanvas(input: { title: string; parentPath?: string }): Promise<CanvasEntity> {
+    const parent = normalizeParent(input.parentPath, 'notes');
+    const rel = await uniquePath(ctx, parent, input.title, '.flowr.json');
+    const file: CanvasFile = {
+      formatVersion: 1,
+      id: newId('c'),
+      title: input.title,
+      background: {},
+      scene: { elements: [], appState: {}, files: {} },
+    };
+    const raw = serializeCanvas(file);
+    await ctx.writer.write(rel, raw);
+    indexDoc(ctx, rel, raw);
+    return { id: file.id, title: file.title, path: rel, background: file.background, scene: file.scene };
+  }
+
+  async function updateNote(id: string, patch: UpdateNotePatch): Promise<NoteEntity> {
+    const doc = await findDoc(ctx, id, ['note']);
+    if (!doc) throw new Error(`note not found: ${id}`);
+    const raw = (await readText(ctx, doc.path))!;
+    const { data, body } = parseMd(raw, NoteFrontmatter, doc.path);
+    const now = nowIso();
+    const next = { ...data, ...(patch.title !== undefined ? { title: patch.title } : {}), ...(patch.tags !== undefined ? { tags: patch.tags } : {}), updated: now };
+    if (patch.icon !== undefined) next.icon = patch.icon;
+    const blocks = patch.blocks ?? markdownToBlocks(body);
+    const content = serializeMd(next, blocksToMarkdown(blocks));
+
+    let target = doc.path;
+    if (patch.title !== undefined && patch.title !== data.title) {
+      target = await uniquePath(ctx, relDirname(doc.path), patch.title, '.md', doc.path);
+    }
+    if (target !== doc.path) {
+      await ctx.writer.write(target, content);
+      await ctx.writer.remove(doc.path);
+      ctx.index.removeDoc(id);
+      indexDoc(ctx, target, content);
+    } else {
+      await ctx.writer.write(doc.path, content);
+      indexDoc(ctx, doc.path, content);
+    }
+    return { id, title: next.title, path: target, icon: next.icon, tags: next.tags, created: next.created, updated: now, blocks };
+  }
+
+  async function updateCanvas(id: string, patch: { title?: string; elements?: Record<string, unknown>[]; background?: CanvasFile['background'] }): Promise<CanvasEntity> {
+    const doc = await findDoc(ctx, id, ['canvas']);
+    if (!doc) throw new Error(`canvas not found: ${id}`);
+    const c = parseCanvas((await readText(ctx, doc.path))!, doc.path);
+    const next: CanvasFile = {
+      ...c,
+      title: patch.title ?? c.title,
+      background: patch.background ? { ...c.background, ...patch.background } : c.background,
+      scene: patch.elements ? { ...c.scene, elements: patch.elements } : c.scene,
+    };
+    const content = serializeCanvas(next);
+    let target = doc.path;
+    if (patch.title !== undefined && patch.title !== c.title) {
+      target = await uniquePath(ctx, relDirname(doc.path), patch.title, '.flowr.json', doc.path);
+    }
+    await ctx.writer.write(target, content);
+    if (target !== doc.path) {
+      await ctx.writer.remove(doc.path);
+      ctx.index.removeDoc(id);
+    }
+    indexDoc(ctx, target, content);
+    return { id, title: next.title, path: target, background: next.background, scene: next.scene };
+  }
+
+  async function moveEntity(id: string, parentPath: string): Promise<string> {
+    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    if (!doc) throw new Error(`entity not found: ${id}`);
+    const parent = parentPath.replace(/\\/g, '/').replace(/\/+$/, '');
+    const target = `${parent}/${relBasename(doc.path)}`;
+    if (target === doc.path) return target;
+    if (await fileExists(ctx, target)) throw new Error(`target already exists: ${target}`);
+    const raw = (await readText(ctx, doc.path))!;
+    await ctx.writer.write(target, raw);
+    await ctx.writer.remove(doc.path);
+    ctx.index.removeDoc(id);
+    indexDoc(ctx, target, raw);
+    return target;
+  }
+
+  async function renameEntity(id: string, newTitle: string): Promise<string> {
+    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    if (!doc) throw new Error(`entity not found: ${id}`);
+    if (doc.kind === 'note') return (await updateNote(id, { title: newTitle })).path;
+    return (await updateCanvas(id, { title: newTitle })).path;
+  }
+
+  async function deleteEntity(idOrPath: string): Promise<void> {
+    const doc = await findDoc(ctx, idOrPath, ['note', 'canvas']);
+    if (doc) {
+      await ctx.writer.remove(doc.path);
+      ctx.index.removeDoc(idOrPath);
+      return;
+    }
+    if (idOrPath.startsWith('notes/')) {
+      const folder = idOrPath.replace(/\/+$/, '');
+      for (const d of ctx.index.listDocs()) {
+        if (d.path === folder || d.path.startsWith(`${folder}/`)) ctx.index.removeDoc(d.id);
+      }
+      await fs.rm(absPath(ctx, folder), { recursive: true, force: true });
+      return;
+    }
+    throw new Error(`entity not found: ${idOrPath}`);
+  }
+
+  function listTree(): TreeEntry[] {
+    const docs = ctx.index.listDocs().filter((d) => (d.kind === 'note' || d.kind === 'canvas') && !d.broken);
+    const docPaths = new Set(docs.map((d) => d.path));
+    const entries: TreeEntry[] = [];
+    for (const t of ctx.index.listTreePaths()) {
+      if (!(t.path === 'notes' || t.path.startsWith('notes/'))) continue;
+      if (docPaths.has(t.path)) continue;
+      if (t.path === 'notes') continue;
+      entries.push({ path: t.path, parent: t.parent, kind: 'folder', id: null, title: relBasename(t.path) });
+    }
+    for (const d of docs) {
+      if (!d.path.startsWith('notes/')) continue;
+      entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas', id: d.id, title: d.title });
+    }
+    return entries.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  return {
+    getEntity,
+    createNote,
+    createCanvas,
+    updateNote,
+    updateCanvas,
+    moveEntity,
+    renameEntity,
+    deleteEntity,
+    listTree,
+  };
+}
+
+export type NotesOps = ReturnType<typeof notesOps>;
