@@ -9,6 +9,7 @@ import { SpacePage } from './workspace/SpacePage';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
 import { BrainCanvasPage } from '@/components/brain/canvas/BrainCanvasPage';
+import { PluginsPage } from '@/components/plugins/PluginsPage';
 
 import { ChatMainSkeleton } from './chat/ChatSkeleton';
 import { TrackerSkeleton } from './tracker/TrackerSkeleton';
@@ -44,6 +45,10 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
 
   if (entityId === 'brain') {
     return <BrainCanvasPage />;
+  }
+
+  if (entityId === 'plugins') {
+    return <PluginsPage />;
   }
 
   if (entityId === 'settings') {

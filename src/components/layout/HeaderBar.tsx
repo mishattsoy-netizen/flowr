@@ -5,7 +5,7 @@ import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, RotateCcw, Home, MessageCircle,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, Plus, PanelLeft, Columns2,
-  File, Frame, Folder, Search, Pin, ArrowLeftRight,
+  File, Frame, Folder, Search, Pin, ArrowLeftRight, Plug,
   MoreVertical, BookOpen, Pencil
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -72,7 +72,7 @@ const EntityHeaderControls = ({ entityId }: { entityId: string | null }) => {
 
   const isDesktopEnv = isDesktop();
 
-  if (!entityId || entityId === 'dashboard' || entityId === 'chat' || entityId === 'tracker') return null;
+  if (!entityId || entityId === 'dashboard' || entityId === 'chat' || entityId === 'tracker' || entityId === 'plugins') return null;
 
   const isNote = entities.find(e => e.id === entityId)?.type === 'note';
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
@@ -127,6 +127,7 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
       return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle };
     }
     if (id === 'tracker') return { title: 'Tasks', Icon: ListTodo };
+    if (id === 'plugins') return { title: 'Plugins', Icon: Plug };
     const entity = entities.find(e => e.id === id);
     if (entity) {
       const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File;
@@ -136,7 +137,7 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
   };
 
   const { title, Icon } = getTabMeta(tabId);
-  if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker') return null;
+  if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker' && tabId !== 'plugins') return null;
 
   return (
     <Tooltip content={stripHtml(title || '')} position="bottom">
@@ -499,6 +500,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     if (!id || id === 'dashboard') return [];
     if (id === 'chat') return [{ id: 'chat', title: 'Chat', icon: 'MessageCircle' }];
     if (id === 'tracker') return [{ id: 'tracker', title: 'Tasks', icon: 'ListTodo' }];
+    if (id === 'plugins') return [{ id: 'plugins', title: 'Plugins', icon: 'Plug' }];
     const entity = entities.find(e => e.id === id);
     if (!entity) return [];
     const parts: any[] = [{ id: entity.id, title: entity.title, icon: entity.icon }];
@@ -517,6 +519,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     if (tabId === 'dashboard') { title = 'Home'; Icon = Home; }
     else if (tabId === 'chat') { title = isTempChat ? 'Temporary Chat' : 'Chat'; Icon = MessageCircle; }
     else if (tabId === 'tracker') { title = 'Tasks'; Icon = ListTodo; }
+    else if (tabId === 'plugins') { title = 'Plugins'; Icon = Plug; }
     else if (entity) { Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File; }
     return { title, Icon };
   };

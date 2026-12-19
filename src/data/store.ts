@@ -106,7 +106,7 @@ const DEFAULT_DASHBOARD_LAYOUT: WidgetConfig[] = [
 // System surfaces that are not note/entity-scoped chat sessions.
 // Include 'brain' so temp/new chat while on the brain canvas shares the same
 // bucket as the chat page (not a separate sid keyed by "brain").
-const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain'];
+const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain', 'plugins'];
 
 export const getChatSessionId = (
   activeChatId: string | null,

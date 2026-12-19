@@ -19,6 +19,7 @@ import { useDeferredLoading } from '@/hooks/use-deferred-loading';
 import { TreeItem, AfterFolderSpacer } from './TreeItem';
 import { ScrollArea } from './ScrollArea';
 import { Tooltip } from './Tooltip';
+import { SidebarUtilityLinks } from './SidebarUtilityLinks';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useTooltipSuppression } from './TooltipOverlayContext';
 import { SpaceSwitcher } from './SpaceSwitcher';
@@ -2006,6 +2007,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         </div>
       </div>
       {!effectiveCollapsed && <UpdateBanner />}
+      <SidebarUtilityLinks collapsed={effectiveCollapsed} />
       <div
         onClick={(e) => {
           if (effectiveCollapsed) {
