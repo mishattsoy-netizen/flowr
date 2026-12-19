@@ -45,7 +45,10 @@ export const EXIT_STUB = 20;
 /** Extra cost per interior corner, so a straight/L route beats a wigglier one of equal length. */
 const BEND_PENALTY = 18;
 /** Extra cost when a candidate route cuts through a connected card. */
-const BLOCK_PENALTY = 100000;
+const BLOCK_PENALTY = 1000;
+/** Soft preference: a route should keep ~one stub of breathing room from cards. */
+const PROXIMITY_PAD = EXIT_STUB - 1;
+const PROXIMITY_PENALTY = 260;
 /** A leg that merely touches a card border is not a hit; it has to cross the interior. */
 const BORDER_EPS = 1;
 
@@ -139,6 +142,17 @@ function routeHitsBoxes(pts: [number, number][], boxes: NodeBox[]): boolean {
     }
   }
   return false;
+}
+
+/** Count legs that pass inside `pad` of any card (soft penalty, not a block). */
+function routeProximity(pts: [number, number][], boxes: NodeBox[], pad: number = PROXIMITY_PAD): number {
+  let n = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (const box of boxes) {
+      if (segmentHitsBox(pts[i], pts[i + 1], box, pad)) n++;
+    }
+  }
+  return n;
 }
 
 /**
@@ -255,9 +269,12 @@ export function routeBetweenStubs(
   // Classic Z through the midpoint of the longer axis (old elbow fallback).
   candidates.push(computeElbowPoints([[a.x, a.y], [b.x, b.y]]));
 
-  // Last resort only when every simple candidate cuts through a card:
-  // route around the combined bounding box.
-  if (boxes.length > 0 && candidates.every((pts) => routeHitsBoxes(pts, boxes))) {
+  // Only when no simple candidate keeps clear of both cards (neither cutting
+  // through one nor squeezing inside its stub-clearance) add the wrap-around
+  // route around the combined bounding box as a competing candidate.
+  const isClean = (pts: [number, number][]) =>
+    !routeHitsBoxes(pts, boxes) && routeProximity(pts, boxes) === 0;
+  if (boxes.length > 0 && !candidates.some(isClean)) {
     candidates.push(computeAvoidanceRoute(a, fromSide, b, toSide, boxes));
   }
 
@@ -267,7 +284,10 @@ export function routeBetweenStubs(
   for (const pts of candidates) {
     const blocked = boxes.length > 0 && routeHitsBoxes(pts, boxes);
     const cost =
-      polylineLength(pts) + countBends(pts) * BEND_PENALTY + (blocked ? BLOCK_PENALTY : 0);
+      polylineLength(pts) +
+      countBends(pts) * BEND_PENALTY +
+      routeProximity(pts, boxes) * PROXIMITY_PENALTY +
+      (blocked ? BLOCK_PENALTY : 0);
     const dir = directionalScore(pts, fromSide, toSide);
     if (cost < bestCost - 0.5 || (Math.abs(cost - bestCost) <= 0.5 && dir > bestDir)) {
       best = pts;
@@ -387,7 +407,12 @@ export function buildEdgePath(
 /** Cost of a full edge route: length + bend penalty + blocking penalty. */
 function edgeRouteCost(pts: [number, number][], boxes: NodeBox[]): number {
   const blocked = boxes.length > 0 && routeHitsBoxes(pts, boxes);
-  return polylineLength(pts) + countBends(pts) * BEND_PENALTY + (blocked ? BLOCK_PENALTY : 0);
+  return (
+    polylineLength(pts) +
+    countBends(pts) * BEND_PENALTY +
+    routeProximity(pts, boxes) * PROXIMITY_PENALTY +
+    (blocked ? BLOCK_PENALTY : 0)
+  );
 }
 
 /** Pick the pair of sides on two boxes that face each other most directly. */
@@ -424,7 +449,9 @@ export function resolveEdgeSides(
   // route would cut through a card; with both ends auto we may pick whichever
   // facing pair gives the cleanest route.
   const autoBoth = !fromSide && !toSide;
-  if (!autoBoth && bestCost < BLOCK_PENALTY) return defaultPair;
+  if (!autoBoth && !routeHitsBoxes(edgeRoutePoints(fromBox, defaultPair[0], toBox, defaultPair[1]), boxes)) {
+    return defaultPair;
+  }
   for (const fs of fromOpts) {
     for (const ts of toOpts) {
       if (fs === defaultPair[0] && ts === defaultPair[1]) continue;
