@@ -521,15 +521,14 @@ export interface ModelClient {
 
 ### Task 5.4: `loop.ts` — the built-in agent loop
 
-**Files:** `src/lib/agent/loop.ts`, test `src/lib/agent/loop.test.ts`; `guards.ts` = inherited `toolLoopConfig.ts` (hop caps, `checkRepeatedFailure`, `toolCallKey`).
+**Files:** `src/lib/agent/loop.ts`, `context.ts`, tests; `guards.ts` extended; full design in `docs/agent-loop.md`.
+- `createBuiltinEngine({ model, tools, systemPrompt, maxHops = 50, autoCompressAt = 0.9, contextWindow })`; events per design (`status`, `text`, `tool_call`, `tool_result`, `usage`, `compressed`, `done`, `error`).
+- Parallel-safe reads (cap 4, order preserved), per-tool timeout, 20k result cap with spill to `.flowr/cache/tool-results/`, unknown-tool / bad-JSON / truncated-args / exception / timeout → error string results.
+- Guards lite: repeat-failed short-circuit, same tool failing 4× → warning, 8× → halt, identical successful call 3× → stub; `maxHops` default 50 → forced no-tools final call.
+- `context.ts`: `estimateTokens`, `pruneMessages(messages, limit)` (dedupe → old results to stubs → shorten old args → drop oldest rounds; never system/user/latest round); compression step before each call: over 70% prune → still ≥ `autoCompressAt` (default 0.90) → summarise all but last 2 rounds in-loop, emit `compressed`, continue the turn; hard trim as last resort.
+- Retry policy: 2 retries on 408/425/429/5xx/network/empty stream, 1s/3s abort-aware backoff, `Retry-After` ≤ 10s; non-retryable → `error`. Abort → `done {aborted}` with every pending call given a cancelled result.
 
-```ts
-export function createBuiltinEngine(deps: { model: ModelClient; tools: ToolRegistry; systemPrompt: (turn: AgentTurn) => Promise<string>; maxHops?: number }): AgentEngine
-```
-
-Behaviour: system+history+user → model (text deltas yielded live) → if tool calls: for each, `tool_call` event, execute, error→`{error}` string as result (no throw), repeat of a failed identical call short-circuited by `checkRepeatedFailure`, `tool_result` event, append tool message → next hop; final → `done`. Unknown tool → error fed back. Hops exhausted → `done` with text (or short note). Cancellation via `turn.signal`.
-
-**Test:** scripted fake model (tool_call then text) → event order + repo side effect; always-failing-call model stops within 2 hops; unknown tool; abort mid-stream. **Commit** `feat(agent): built-in tool-calling loop`.
+**Test:** scripted fake model covering the 13 loop cases + context prune + auto-compress trigger at 0.90 + compression failure fallback (`docs/agent-loop.md` §8). **Commit** `feat(agent): built-in tool-calling loop`.
 
 ### Task 5.5: `prompt.ts` — the system prompt
 
@@ -557,16 +556,20 @@ Behaviour: system+history+user → model (text deltas yielded live) → if tool 
 - Transcript write: on final answer, `appendTurn(chatId, {role:'user', content, images?})` + `appendTurn(chatId, {role:'assistant', content, toolLog})`; tool log as `<!-- tool: name {args} → ok|error -->` comments under the assistant section; chat file created lazily on first saved message (`chats/YYYY-MM-DD-<slug>.md`); temp chat → no file.
 - Route: POST `{ prompt, chatId?, history?, images?, isTempChat? }` → resolve config+keys → build model client → registry (vault tools + web tools + brain tools + MCP tools) → engine stream → SSE frames compatible with the existing AIAssistant consumer (`{status}`, `{content: delta}` streaming, final `{content:'', final: text, model, toolResults}`, `[DONE]`); errors → `{error}` frame + HTTP 200 (stream already started) or 4xx before start; `abort` via request signal.
 - Chat list/history from `chats/*.md` via vault API + SSE refresh.
+- **Compression (persistent)**: chat md frontmatter gets `summary:` + `summary_covers:`; history builder returns summary + messages after the covered prefix, original messages stay in the file below `<!-- flowr:summary-end -->`. `POST /api/ai/chat/compress { chatId }` summarises all but the last 2 rounds (same model, no tools), validates non-empty & smaller, writes the summary, returns `{ tokensBefore, tokensAfter, summary }`. Auto-compression from the loop persists its summary on `done`. Temp chats compress in memory only.
 
-**Test:** route with fake engine (injected via a `?fake=1` test seam or module mock) → SSE frames; transcript file content matches format; temp chat creates nothing; error path emits `{error}`. **Commit** `feat(chat): agent-loop chat route and markdown transcripts`.
+**Test:** route with fake engine (injected via a `?fake=1` test seam or module mock) → SSE frames; transcript file content matches format; temp chat creates nothing; error path emits `{error}`; `/compress` round-trip (summary in frontmatter, originals kept, history = summary + tail); summary rejected when not smaller; auto-compress persist. **Commit** `feat(chat): agent-loop chat route and markdown transcripts`.
 
 ### Task 5.9: Chat UI adaptation
 
 **Files:** `src/components/assistant/AIAssistant.tsx`, `src/components/chat/ChatPage.tsx`, `src/data/store.ts` chat slice.
 - Conversations list = chats from `/api/vault/chats`; open → messages parsed from the md; sending → POST `/api/ai/chat`; tool chips rendered from `tool_call`/`tool_result` frames (existing components); remove Supabase chat helpers (`lib/chat.ts` deleted) and `<!-- ATTACHMENTS_JSON -->` logic; attachments: uploads saved to `assets/` (API `POST /api/vault/assets` → returns relative link) and passed to the model as images/files.
 - Message model trimmed: drop `pipelineSteps/classification_trace/routing_trace`; keep `model`, `citations`, `toolResults`.
+- **`/compress` command** in the chat input (alias `/compact`): calls `/api/ai/chat/compress`, covered messages collapse into a chip `Conversation compressed · 18.2k → 4.1k tokens` (expandable to read the summary), input clears, errors shown inline.
+- **`ContextMeter`** rounded bar above the composer (spec in `docs/agent-loop.md` §7b): 6px pill track 96px wide, fill = used ÷ context window, colours bone-50 <70% · amber 70–89% · red ≥90%, updates from `usage` events (estimate "≈" before the first call), hover popover with numbers + breakdown + **Compress now** + link to the setting; `role="meter"`.
+- Settings → Models: **Auto-compress at** slider (70–95%, default 90%) + context-window field per model, written to `flowr.yaml` (`agent.auto_compress_at`).
 
-**Verify (real, the acceptance of the whole slice):** with Ollama running, in the app: "create a task to review my trading notes tomorrow" → reply reports the task → `tasks/review-trading-notes.md` exists; "what's in my brain?" → lists nodes; "search the web for the best free local LLM runners and save a note" → tool calls visible, note created with sources; transcript md written. **Commit** `feat(chat-ui): vault-backed chats and tool activity`.
+**Verify (real, the acceptance of the whole slice):** with Ollama running, in the app: "create a task to review my trading notes tomorrow" → reply reports the task → `tasks/review-trading-notes.md` exists; "what's in my brain?" → lists nodes; "search the web for the best free local LLM runners and save a note" → tool calls visible, note created with sources; transcript md written; type `/compress` → summary written to the chat file and history stays small; set the slider to 70% and fill the context → bar turns amber then auto-compress fires and drops it. **Commit** `feat(chat-ui): vault-backed chats and tool activity`.
 
 ### Task 5.10: Bundle the deep-research skill
 

@@ -43,6 +43,8 @@ export type AgentEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'usage'; promptTokens: number; completionTokens: number }   // after every model call
+  | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }
   | { type: 'error'; message: string }
 export interface AgentEngine { stream(turn: AgentTurn): AsyncIterable<AgentEvent> }
@@ -177,12 +179,45 @@ Prompt is a pure function with fixture tests (order, omission of empty parts, no
 
 `POST /api/ai/chat` resolves config+keys → builds client → registry (builtin vault tools now; web/brain tools by 5.6–5.7; MCP in 6.2) → `createBuiltinEngine` → SSE frames `{event: AgentEvent}`. History reloaded from `chats/<id>.md` (user/assistant text only). Transcript append: user turn on send, assistant turn on `done` with final text + `<!-- tool: name {args} → ok|error -->` comment lines from the tool events; `isTempChat` writes nothing. Errors → `error` frame; the route never throws HTML.
 
+## 7b. Context compression, `/compress` and the context bar
+
+Three different mechanisms — keep them separate in code and in the UI copy:
+
+| Layer | When | Cost | Persisted? |
+|---|---|---|---|
+| **Pruning** (in-memory) | before every model call, if over 70% of window | free | no — transcript stays whole; pruned parts are already spilled files |
+| **Compression** (summary) | `/compress` command, or auto at the threshold | one model call | **yes** — written into the chat `.md` as a summary block; original turns stay in the file |
+| **Hard trim** (last resort) | still over window after pruning + compression (e.g. one giant result) | free | no |
+
+### Chat file summary block
+- Chat md frontmatter gains `summary:` (the summary text, folded) and `summary_covers: <n>` (number of leading messages it replaces).
+- History for a new turn = `[system, summary-as-context, ...messages after the covered prefix]`. The original user/assistant messages remain in the file below a `<!-- flowr:summary-end -->` marker, so nothing is ever lost on disk.
+- Compression prompt (no tools, low temperature): keep decisions, open questions, file paths touched, task state, user preferences; drop chatter; ≤ 15% of the context window; output plain markdown.
+
+### `/compress` command (must work — first-class, tested)
+- Typed in chat input: `/compress` (alias `/compact`) → `POST /api/ai/chat/compress { chatId }` → route loads the chat md, summarises all but the last 2 rounds with the selected model, validates the summary is non-empty and smaller than what it replaces, writes `summary`/`summary_covers`, returns `{ tokensBefore, tokensAfter, summary }`.
+- UI: the covered messages collapse into a single chip — `Conversation compressed · 18.2k → 4.1k tokens` (expandable to read the summary); input clears; errors show as an inline notice (no silent failure). Temp chats compress in memory only.
+- Also available from the context bar popover ("Compress now").
+
+### Auto-compression
+- Setting: `agent.auto_compress_at`, default **0.90** (90% of the model's context window), editable in Settings → Models with a slider (70–95%) and a context-window field per model (default 8 192 for local models; overrides the built-in table).
+- Checked in the loop before every model call: estimate/usage ≥ threshold → **first prune; if still ≥ threshold → compress** older rounds (summarise all but the last 2 rounds, emit `status('compressing…')` and the `compressed` event, keep going in the same turn — never ask the user to retry). The chat route persists the resulting summary on `done`.
+- After compression the bar drops visibly; the model continues with summary + recent rounds. If even the tail exceeds the window after hard trim, the request still fits: the loop trims tool results first, then the oldest kept rounds, never the system prompt or the user's message.
+
+### Context bar (rounded) — `ContextMeter`
+- Lives directly above the chat composer, same row as the model pill (right-aligned): a **rounded pill track** (`h-1.5` = 6px, `rounded-full`, `w-24` = 96px, `bg-[var(--bone-10)]`) with a fill bar (`rounded-full`, width = used ÷ window, transition 200ms).
+- Fill colours: `var(--bone-50)` under 70% · amber `#D9A441` 70–89% · red `#E5484D` at ≥ 90% (same moment auto-compression would kick in).
+- Real numbers: after each model call `usage` event → promptTokens + completionTokens vs the model's context window; before the first call of a chat → estimate (chars ÷ 4, prefixed "≈"). Unknown window → hide the bar rather than lie.
+- Hover / click popover (menu style): `Context 14.2k / 32.7k (43%)`, a 4-row breakdown (system · history · tool results · this turn), `Compress now` button (= `/compress`), and a link to the auto-compress setting. Same hover token as everything else.
+- Accessibility: `role="meter"`, `aria-valuenow/min/max`.
+
 ## 8. Test plan (TDD, scripted fake model)
 
 - `loop.test.ts`: (1) text-only reply → status, deltas, done; (2) tool_call → tool_result → second model call sees assistant+tool messages → text → done; event order exact; (3) assistant emitted text **and** tool call → both preserved; (4) unknown tool → error result fed back, model then answers; (5) invalid JSON args → no execution; (6) truncated tool call → not executed; (7) repeated identical failing call → second attempt short-circuited with guard nudge, handler called once; (8) always-failing call stops at hop cap with forced no-tools final call; (9) two parallel-safe calls run together and results keep call order, a write tool is a barrier; (10) tool throws → error string; timeout → error string; (11) abort mid-stream and mid-tool → done {aborted} and every call has a result; (12) empty reply → one retry then done; (13) model error retryable ×3 then error event; non-retryable → immediate error.
 - `registry.test.ts`: register, duplicate rejected, name regex, prefixed tools, `resolve`, schema list.
 - `models/*.test.ts`: scripted SSE/NDJSON chunk sequences per provider — text deltas order, tool-call accumulation including index-reuse + repeated-name + argument-parts quirks, usage, finish_reason, truncated args, malformed line skipped, HTTP error mapping (429/404/500), Gemini alternating-role merging.
 - `context.test.ts`: under limit → untouched; four prune stages in order; system prompt/user message/latest round never pruned; duplicate results deduped keeping newest.
+- `compress.test.ts`: summariser prompt build; `/compress` on a fixture chat → summary written to frontmatter, `summary_covers` set, original messages still in file, history builder returns summary + tail; auto-compress triggers at 0.90 (not at 0.89), runs after pruning, emits `compressed`; summariser error → turn continues with pruned context and an inline notice; oversized summary rejected (falls back to hard trim).
 - `guards.test.ts` (extend existing): same tool 4 failures → warning, 8 → halt; identical successful call 3× → stub result; existing repeat-failure tests stay green.
 - `prompt.test.ts`: section order + omissions.
 
@@ -192,4 +227,6 @@ With LM Studio (or Ollama) running, in the app: "create a task to review my trad
 
 ## 10. Deliberate differences from Hermes (summary)
 
-Configurable hop budget (default 50, 0 = unlimited — Hermes is unlimited by default; its protection is guards + context management, ours too) · simple parallel reads (cap 4) · 20k in-line cap with spill to `.flowr/cache/tool-results/` · context pruning before every call · guardrails lite (repeat-failure, streak 4/8, repeated-success 3) · no JSON bracket repair · no reasoning-content replay · no model failover in v0.1 · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b).
+Context pruning before every call + persistent summary compression (auto at 90%, `/compress` command, context bar) · guardrails lite (repeat-failure, streak 4/8, repeated-success 3; Hermes additionally has steering/warn tiers, no-progress cycle detection and per-turn tool caps) · no JSON bracket repair · no tool-name fuzzy repair · no reasoning-content replay · no model failover in v0.1 · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b).
+
+Hermes remains ahead in: parallel batch planning (8 workers, tool classes, write barriers), per-tool deadline floors, guardrail policy tiers, provider quirk handling (reasoning carriers, thought signatures), error classification with automatic fallback across models, and per-turn caps. Flowr is ahead in: small-model-first design (tighter budgets, visible context bar, auto-compress), file-based transcripts with summaries, and a much smaller surface to keep bug-free.
