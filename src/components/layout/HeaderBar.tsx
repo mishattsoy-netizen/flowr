@@ -318,7 +318,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
     <Portal>
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        className="fixed z-[9999] w-[268px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
+        className="fixed z-[9999] w-[248px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
         style={{ left: anchor.x, top: anchor.y }}
         onClick={e => e.stopPropagation()}
       >
@@ -919,7 +919,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             style={{ height: BAR_H }}
           >
             <button
-              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
+              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
               className={cn(
                 `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-opacity shrink-0 [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
                 newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
@@ -948,7 +948,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
@@ -976,7 +976,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
