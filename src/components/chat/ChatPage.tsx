@@ -179,7 +179,7 @@ export default function ChatPage({ isLoading }: { isLoading?: boolean }) {
                       e.stopPropagation();
                       useStore.getState().clearAIChat();
                     }}
-                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--bone-6)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
+                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
                   >
                     <Eraser strokeWidth={2} className="w-5 h-5" />
                   </button>
@@ -190,7 +190,7 @@ export default function ChatPage({ isLoading }: { isLoading?: boolean }) {
                       e.stopPropagation();
                       useStore.getState().saveTempChat();
                     }}
-                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--bone-6)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
+                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
                   >
                     <Bookmark strokeWidth={2} className="w-5 h-5" />
                   </button>
@@ -212,7 +212,7 @@ export default function ChatPage({ isLoading }: { isLoading?: boolean }) {
                       "pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] transition-colors shrink-0 cursor-pointer",
                       activeConv?.is_favorite 
                         ? "text-[var(--accent)] bg-[var(--accent)]/10 hover:bg-[var(--accent)]/20 opacity-100" 
-                        : "text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                        : "text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                     )}
                   >
                     <Star strokeWidth={activeConv?.is_favorite ? 1.5 : 2} strokeLinejoin="round" strokeLinecap="round" className={cn("w-5 h-5", activeConv?.is_favorite && "fill-[var(--accent)]")} />
@@ -224,7 +224,7 @@ export default function ChatPage({ isLoading }: { isLoading?: boolean }) {
                       e.stopPropagation();
                       handleExportTranscript();
                     }}
-                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--bone-6)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
+                    className="pointer-events-auto w-8 h-8 flex items-center justify-center rounded-[8px] hover:bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-60 hover:opacity-100 transition-colors shrink-0 cursor-pointer"
                   >
                     <Download strokeWidth={2} className="w-5 h-5" />
                   </button>

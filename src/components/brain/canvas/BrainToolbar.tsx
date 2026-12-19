@@ -33,7 +33,7 @@ export function BrainToolbar({
     "group w-[34px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out",
     active
       ? "bg-[var(--bone-12)] text-[var(--bone-100)] font-semibold"
-      : "bg-transparent text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
+      : "bg-transparent text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
   );
 
   return (

@@ -739,7 +739,7 @@ export function BrainSidebarContent() {
                   type="button"
                   title={name}
                   onClick={() => handleSetBrainIcon(iconPicker.brainId, name)}
-                  className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                  className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                 >
                   <Ic strokeWidth={2} className="w-4 h-4" />
                 </button>

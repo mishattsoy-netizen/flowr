@@ -469,7 +469,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               <div ref={sortPickerRef} className="relative">
                 <button
                   onClick={() => setShowSortPicker(p => !p)}
-                  className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                  className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                 >
                   {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                   <ChevronDown className="w-3 h-3" />
@@ -496,13 +496,13 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                 <>
                   <button
                     onClick={() => scrollSlider('left')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => scrollSlider('right')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -544,7 +544,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <button
                     key={entity.id}
                     onClick={() => handleCardClick(entity)}
-                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[12px] text-left flex flex-col hover:bg-[var(--surface-nested-hover)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
+                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[12px] text-left flex flex-col hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}

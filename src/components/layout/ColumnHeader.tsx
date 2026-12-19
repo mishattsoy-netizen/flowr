@@ -161,13 +161,13 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           >
             <button
               onClick={toggleSidebar}
-              className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors cursor-pointer shrink-0"
+              className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer shrink-0"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => toggleCommandPalette()}
-              className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors cursor-pointer shrink-0"
+              className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer shrink-0"
             >
               <Search className="w-4 h-4" />
             </button>
@@ -193,7 +193,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   }}
                   className={cn(
                     "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-colors cursor-pointer z-20 shrink-0",
-                    isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                    isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                   )}
                 >
                   <MoreVertical className="w-4 h-4" />
@@ -204,7 +204,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                 <Tooltip content={isReadMode ? "Switch to Edit Mode" : "Switch to Reading Mode"}>
                   <button
                     onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
-                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors cursor-pointer z-20 shrink-0"
+                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer z-20 shrink-0"
                   >
                     {isReadMode ? (
                       <BookOpen className="w-4 h-4" />
@@ -277,7 +277,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   }
                 }}
                 className={cn(
-                  "absolute top-1/2 -translate-y-1/2 hover:bg-[var(--bone-6)] rounded-[4px] flex items-center justify-center shrink-0 opacity-50 hover:opacity-100",
+                  "absolute top-1/2 -translate-y-1/2 hover:bg-[var(--hover-bg)] rounded-[4px] flex items-center justify-center shrink-0 opacity-50 hover:opacity-100",
                   isDesktopEnv ? "right-[12px]" : "right-1.5"
                 )}
                 style={{ width: 18, height: 18 }}
@@ -303,7 +303,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                 }}
                 className={cn(
                   "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-colors shrink-0 ml-[1px]",
-                  newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                  newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                 )}
               >
                 <Plus strokeWidth={2} className="w-4 h-4" />
@@ -321,7 +321,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                 <Tooltip content="Reset ratio">
                   <button
                     onClick={e => { e.stopPropagation(); setSplitViewPosition(50); }}
-                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--bone-6)] z-10 transition-colors"
+                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors"
                   >
                     <RotateCcw strokeWidth={2} className="w-4 h-4" />
                   </button>
@@ -336,7 +336,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                     "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 z-10 transition-colors",
                     splitViewPinned
                       ? "bg-[var(--bone-10)]"
-                      : "hover:bg-[var(--bone-6)]"
+                      : "hover:bg-[var(--hover-bg)]"
                   )}
                 >
                   <Pin
@@ -351,7 +351,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               <Tooltip content="Swap columns">
                 <button
                   onClick={e => { e.stopPropagation(); swapColumns(); }}
-                  className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--bone-6)] z-10 transition-colors"
+                  className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors"
                 >
                   <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
                 </button>
@@ -389,7 +389,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               }}
               className={cn(
                 "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-colors shrink-0 ml-[1px]",
-                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
               <Plus strokeWidth={2} className="w-4 h-4" />
@@ -406,7 +406,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                 <Tooltip content="Reset ratio">
                   <button
                     onClick={e => { e.stopPropagation(); setSplitViewPosition(50); }}
-                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--bone-6)] z-10 transition-colors"
+                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors"
                   >
                     <RotateCcw strokeWidth={2} className="w-4 h-4" />
                   </button>
@@ -417,7 +417,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               <Tooltip content="Swap columns">
                 <button
                   onClick={e => { e.stopPropagation(); swapColumns(); }}
-                  className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--bone-6)] z-10 transition-colors"
+                  className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors"
                 >
                   <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
                 </button>

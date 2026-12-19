@@ -166,7 +166,7 @@ export function ConnectionsMode({
         <button
           type="button"
           onClick={() => onSetMode('details')}
-          className="flex-1 min-w-0 h-8 flex items-center gap-1 px-1.5 rounded-[8px] text-[13px] text-[var(--bone-100)] opacity-60 hover:opacity-90 hover:bg-[var(--bone-6)] border-none outline-none bg-transparent"
+          className="flex-1 min-w-0 h-8 flex items-center gap-1 px-1.5 rounded-[8px] text-[13px] text-[var(--bone-100)] opacity-60 hover:opacity-90 hover:bg-[var(--hover-bg)] border-none outline-none bg-transparent"
         >
           <ChevronLeft className="w-4 h-4 shrink-0" strokeWidth={2} />
           <span className="truncate">Back to details</span>
@@ -174,7 +174,7 @@ export function ConnectionsMode({
         <button
           type="button"
           onClick={onClose}
-          className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--bone-6)] border-none outline-none"
+          className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none"
           aria-label="Close"
         >
           <X className="w-4 h-4" strokeWidth={2} />

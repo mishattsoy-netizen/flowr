@@ -47,7 +47,7 @@ export function AllFilesWidget({ data, onUpdateData, contextId }: AllFilesWidget
     return (
       <div key={entity.id}>
         <button onClick={() => setActiveEntityId(entity.id)} style={{ paddingLeft: `${8 + depth * 16}px` }}
-          className="w-full flex items-center gap-2 pr-2 py-1.5 rounded-[var(--radius-medium)] hover:bg-[var(--bone-6)] transition-all duration-200 ease-in-out group/item text-left">
+          className="w-full flex items-center gap-2 pr-2 py-1.5 rounded-[var(--radius-medium)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out group/item text-left">
           <Icon strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-30 group-hover/item:opacity-100 shrink-0 transition-opacity duration-200 ease-in-out" />
           <span className="text-sm text-foreground truncate flex-1">{stripHtml(entity.title || 'Untitled')}</span>
         </button>

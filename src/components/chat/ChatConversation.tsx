@@ -69,7 +69,7 @@ export function ChatConversation({ isLoading }: { isLoading?: boolean }) {
           {aiSessionContext?.distilled_summary && (
             <div
               onClick={() => openModal({ kind: 'summaryPreview', summary: aiSessionContext.distilled_summary! })}
-              className="my-3 mx-1 p-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-3)] hover:bg-[var(--bone-6)] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between group select-none shadow-sm"
+              className="my-3 mx-1 p-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-3)] hover:bg-[var(--hover-bg)] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between group select-none shadow-sm"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-7 h-7 rounded-full bg-[var(--bone-5)] border border-[var(--bone-12)] flex items-center justify-center text-bone-70 group-hover:text-accent group-hover:border-accent/30 transition-all shrink-0">

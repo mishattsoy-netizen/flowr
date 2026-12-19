@@ -260,7 +260,7 @@ function TagField({
                   key={`${t.tag_color}|${t.tag_name ?? ''}`}
                   type="button"
                   onClick={() => pickKnownTag(t)}
-                  className="w-full shrink-0 h-8 flex items-center gap-2 px-2 rounded-[8px] text-[12px] text-[var(--bone-70)] hover:bg-[var(--bone-6)] border-none outline-none"
+                  className="w-full shrink-0 h-8 flex items-center gap-2 px-2 rounded-[8px] text-[12px] text-[var(--bone-70)] hover:bg-[var(--hover-bg)] border-none outline-none"
                 >
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.tag_color }} />
                   <span className="truncate">{t.tag_name || 'Unnamed'}</span>
@@ -380,7 +380,7 @@ export function DetailsMode({
         <Tooltip content="More">
           <button
             type="button"
-            className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--bone-6)] border-none outline-none"
+            className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none"
             aria-label="More"
           >
             <MoreHorizontal className="w-4 h-4" strokeWidth={2} />
@@ -390,7 +390,7 @@ export function DetailsMode({
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--bone-6)] border-none outline-none"
+            className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none"
             aria-label="Close"
           >
             <X className="w-4 h-4" strokeWidth={2} />

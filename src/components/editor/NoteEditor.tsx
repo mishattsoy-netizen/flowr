@@ -2501,7 +2501,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
           <Tooltip content={isReadMode ? "Switch to Edit Mode" : "Switch to Reading Mode"}>
             <button
               onClick={() => setReadMode(entity.id, !isReadMode)}
-              className="flex items-center justify-center w-8 h-8 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] border border-transparent transition-all cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] border border-transparent transition-all cursor-pointer"
             >
               {isReadMode ? (
                 <BookOpen className="w-4 h-4" />
@@ -2518,7 +2518,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
                 const rect = e.currentTarget.getBoundingClientRect();
                 setOptionsMenuPos({ x: rect.left - 150, y: rect.bottom + 6 });
               }}
-              className="flex items-center justify-center w-8 h-8 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] border border-transparent transition-all cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] border border-transparent transition-all cursor-pointer"
             >
               <MoreVertical className="w-4 h-4" />
             </button>
@@ -2638,7 +2638,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
                       {!isReadMode && (
                         <button
                           onClick={handleAddTag}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-all"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-all"
                         >
                           <Plus strokeWidth={2} className="w-3 h-3" />
                           <span>New</span>

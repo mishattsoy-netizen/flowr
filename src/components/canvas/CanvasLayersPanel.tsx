@@ -821,7 +821,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
                 ? "bg-[var(--app-dark)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isSelected
                   ? "bg-[var(--brand-blue)]/20 font-medium"
-                  : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]",
+                  : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",
               isDropTargetInside && "bg-[var(--brand-blue)]/20 border border-[var(--brand-blue)]"
             )}
             style={{ paddingLeft: 8 + depth * 14 }}
@@ -977,7 +977,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
                 ? "bg-[var(--app-dark)] shadow-md border border-[var(--bone-10)] !mx-0 w-[240px]"
                 : isGroupSelected
                   ? "bg-[var(--brand-blue)]/20 font-medium"
-                  : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]",
+                  : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]",
               isDropTargetInside && "bg-[var(--brand-blue)]/20 border border-[var(--brand-blue)]"
             )}
             style={{ paddingLeft: 8 + depth * 14 }}

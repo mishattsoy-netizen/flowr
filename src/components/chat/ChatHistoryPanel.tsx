@@ -137,7 +137,7 @@ export function ChatHistoryPanel() {
             if (convs.length === 0) return null;
             return (
               <div key={label}>
-                <div className="flex items-center pl-[10px] pr-1.5 h-7 rounded-[var(--radius-small)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]">
+                <div className="flex items-center pl-[10px] pr-1.5 h-7 rounded-[var(--radius-small)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]">
                   <span className="text-[10px] font-ui-label font-medium uppercase tracking-wide">{label}</span>
                 </div>
                 <div className="space-y-0.5">

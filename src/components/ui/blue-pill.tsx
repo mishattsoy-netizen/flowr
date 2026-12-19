@@ -23,7 +23,7 @@ export function BluePill({ selected = false, className, type = "button", ...prop
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none",
         selected
           ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_20%,transparent)] text-white shadow-[inset_0_0_0_0.5px_var(--brand-blue)]"
-          : "border-[var(--bone-12)] bg-transparent text-[var(--bone-60)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+          : "border-[var(--bone-12)] bg-transparent text-[var(--bone-60)] hover:border-[var(--bone-30)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
         className,
       )}
       {...props}

@@ -300,7 +300,7 @@ export function CommandPalette() {
           {query && (
             <button
               onClick={() => { setQuery(''); setActiveIndex(0); inputRef.current?.focus(); }}
-              className="p-1 rounded-[var(--radius-small)] text-[var(--bone-30)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] ml-2"
+              className="p-1 rounded-[var(--radius-small)] text-[var(--bone-30)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] ml-2"
             >
               <X strokeWidth={2} className="w-3.5 h-3.5" />
             </button>

@@ -97,7 +97,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
                 setOpen(false);
                 onAction({ title: a.title, description: a.description });
               }}
-              className="flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+              className="flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               {a.label}
             </button>
@@ -135,7 +135,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
 
 function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--surface-nested-hover)]">
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
       <div className="flex items-start gap-3">
         <PluginIcon item={item} />
         <div className="min-w-0 flex-1 pt-0.5">

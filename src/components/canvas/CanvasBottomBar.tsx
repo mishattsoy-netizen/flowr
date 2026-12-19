@@ -43,7 +43,7 @@ export function CanvasBottomBar({
         <Tooltip content="Zoom Out" position="top" delay={300}>
           <button
             onClick={onZoomOut}
-            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
+            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
           >
             <span className="opacity-70 group-hover:opacity-100"><Minus className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
           </button>
@@ -61,7 +61,7 @@ export function CanvasBottomBar({
         <Tooltip content="Zoom In" position="top" delay={300}>
           <button
             onClick={onZoomIn}
-            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
+            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
           >
             <span className="opacity-70 group-hover:opacity-100"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bone-100)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19" />
@@ -77,7 +77,7 @@ export function CanvasBottomBar({
           <button
             onClick={onUndo}
             disabled={!canUndo}
-            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--bone-70)] cursor-pointer disabled:cursor-not-allowed transition-all duration-150 ease-in-out"
+            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--bone-70)] cursor-pointer disabled:cursor-not-allowed transition-all duration-150 ease-in-out"
           >
             <span className="opacity-70 group-hover:opacity-100"><Undo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
           </button>
@@ -87,7 +87,7 @@ export function CanvasBottomBar({
           <button
             onClick={onRedo}
             disabled={!canRedo}
-            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--bone-70)] cursor-pointer disabled:cursor-not-allowed transition-all duration-150 ease-in-out"
+            className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--bone-70)] cursor-pointer disabled:cursor-not-allowed transition-all duration-150 ease-in-out"
           >
             <span className="opacity-70 group-hover:opacity-100"><Redo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
           </button>

@@ -322,7 +322,7 @@ export function BlockOptionsMenu({
       >
         <button
           type="button"
-          className="flex items-center gap-1.5 mb-2 px-2 py-1.5 w-full rounded-md hover:bg-[var(--bone-6)] transition-colors text-[13px] font-medium text-[var(--bone-100)] opacity-60 hover:opacity-100 cursor-pointer text-left"
+          className="flex items-center gap-1.5 mb-2 px-2 py-1.5 w-full rounded-md hover:bg-[var(--hover-bg)] transition-colors text-[13px] font-medium text-[var(--bone-100)] opacity-60 hover:opacity-100 cursor-pointer text-left"
           onClick={() => setSubMenu(null)}
         >
           <ChevronLeft strokeWidth={2} className="w-4 h-4" />
@@ -373,7 +373,7 @@ export function BlockOptionsMenu({
                       key={item.id}
                       type="button"
                       className={cn(
-                        "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--bone-6)] text-left transition-colors cursor-pointer",
+                        "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--hover-bg)] text-left transition-colors cursor-pointer",
                         isCurrentType && "bg-[var(--bone-6)]"
                       )}
                       onClick={() => {

@@ -131,7 +131,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                     useStore.getState().clearCompletedTasks();
                   }
                 }}
-                className="p-1 rounded-[var(--radius-small)] hover:bg-[var(--bone-6)] hover:text-red-400 transition-none cursor-pointer"
+                className="p-1 rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] hover:text-red-400 transition-none cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={2.5} />
               </button>
@@ -142,7 +142,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
               ref={sortButtonRef}
               onClick={() => setIsSortMenuOpen(prev => !prev)}
               className={cn(
-                "flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--bone-6)] transition-none",
+                "flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] transition-none",
                 isSortMenuOpen ? "text-[var(--bone-100)] bg-[var(--app-dark)]" : "hover:text-[var(--bone-100)]"
               )}
             >
@@ -251,7 +251,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                   }
                   useStore.getState().openTaskPanel(generateId(), presets);
                 }}
-                className="flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-none"
+                className="flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-none"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
               </button>

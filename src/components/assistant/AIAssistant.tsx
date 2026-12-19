@@ -858,7 +858,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
             {aiSessionContext?.distilled_summary && (
               <div
                 onClick={() => openModal({ kind: 'summaryPreview', summary: aiSessionContext.distilled_summary! })}
-                className="my-3 mx-1 p-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-3)] hover:bg-[var(--bone-6)] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between group select-none shadow-sm"
+                className="my-3 mx-1 p-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-3)] hover:bg-[var(--hover-bg)] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between group select-none shadow-sm"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-7 h-7 rounded-full bg-[var(--bone-5)] border border-[var(--bone-12)] flex items-center justify-center text-bone-70 group-hover:text-accent group-hover:border-accent/30 transition-all shrink-0">
@@ -1223,7 +1223,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "p-1.5 rounded-[8px]",
                         showPlusMenu
                           ? "bg-[var(--bone-10)] text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <Plus strokeWidth={2} className="w-4 h-4" />
@@ -1237,7 +1237,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                       }}
                       className={cn(
                         "p-1.5 rounded-[8px] ",
-                        showCommandMenu ? "bg-[var(--bone-10)] text-foreground" : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
+                        showCommandMenu ? "bg-[var(--bone-10)] text-foreground" : "text-bone-70 hover:text-foreground hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <SquareSlash strokeWidth={2} className="w-4 h-4" />
@@ -1261,7 +1261,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "flex items-center gap-1.5 px-2 py-1 rounded-[8px]",
                         showBrainMenu
                           ? "bg-[var(--bone-10)] text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <AIAvatar className="h-3.5 w-3.5" />
@@ -1283,7 +1283,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                             key={b.id}
                             onClick={() => handleSwitchBrain(b.id)}
                             className={cn(
-                              'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
+                              'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100',
                               activeBrainId === b.id && 'bg-[var(--bone-10)] text-bone-100'
                             )}
                           >
@@ -1320,7 +1320,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "flex items-center gap-1.5 px-2 py-1 rounded-[8px]",
                         showModeMenu
                           ? "bg-[var(--bone-10)] text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <span className="hidden sm:inline text-[15px] font-normal tracking-widest pt-0.5">{MODE_OPTIONS.find(m => m.key === activeMode)?.label}</span>
@@ -1344,7 +1344,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                               key={opt.key}
                               onClick={() => { setActiveMode(opt.key); setShowModeMenu(false) }}
                               className={cn(
-                                'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
+                                'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100',
                                 activeMode === opt.key && 'bg-[var(--bone-10)] text-bone-100'
                               )}
                             >
@@ -1360,7 +1360,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                           <button
                             onClick={() => setThinkingEnabled(!thinkingEnabled)}
                             className={cn(
-                              'w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
+                              'w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100',
                               thinkingEnabled && 'text-bone-100'
                             )}
                           >
@@ -1379,7 +1379,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                           <button
                             onClick={() => setAdvisorEnabled(!advisorEnabled)}
                             className={cn(
-                              'w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
+                              'w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100',
                               advisorEnabled && 'text-bone-100'
                             )}
                           >
@@ -1403,7 +1403,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                                   openModal({ kind: 'summaryPreview', summary: aiSessionContext.distilled_summary! });
                                   setShowModeMenu(false);
                                 }}
-                                className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100"
+                                className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100"
                               >
                                 <AIAvatar className="h-4 w-4 shrink-0 animate-pulse" />
                                 <div className="flex flex-col items-start">
@@ -1571,7 +1571,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "w-7 h-7 rounded-[8px] flex items-center justify-center relative shrink-0  group/mic",
                         isRecording
                           ? "bg-red-500 text-white scale-110"
-                          : cn("text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]", showMicSettings && "!bg-[var(--bone-15)] !text-[var(--bone-100)] !opacity-100")
+                          : cn("text-bone-70 hover:text-foreground hover:bg-[var(--hover-bg)]", showMicSettings && "!bg-[var(--bone-15)] !text-[var(--bone-100)] !opacity-100")
                       )}
                     >
                       <Mic strokeWidth={2} className={cn("w-[18px] h-[18px]", isRecording && "animate-pulse")} />
@@ -1618,7 +1618,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-left group transition-none",
                         i === activeCommandIndex
                           ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                          : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                       )}
                     >
                       <div className={cn(
@@ -1673,7 +1673,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-left group transition-none",
                         i === activeCommandIndex
                           ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                          : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                       )}
                     >
                       <div className={cn(

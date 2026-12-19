@@ -473,7 +473,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                 <div ref={sortPickerRef} className="relative">
                   <button
                     onClick={() => setShowSortPicker(p => !p)}
-                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
                     {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                     <ChevronDown className="w-3 h-3" />
@@ -499,13 +499,13 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                   <>
                     <button
                       onClick={() => scrollSlider('left')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => scrollSlider('right')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -535,7 +535,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                     <button
                       key={entityItem.id}
                       onClick={() => handleCardClick(entityItem)}
-                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl text-left flex flex-col hover:bg-[var(--bone-6)] transition-all duration-200 cursor-pointer overflow-hidden"
+                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl text-left flex flex-col hover:bg-[var(--hover-bg)] transition-all duration-200 cursor-pointer overflow-hidden"
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
                       <div className="flex items-center justify-between text-[11px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
@@ -594,7 +594,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                     <div ref={contentSortPickerRef} className="relative">
                       <button
                         onClick={() => setShowContentSortPicker(p => !p)}
-                        className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
+                        className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                       >
                         {contentSort === 'recent' ? 'Recent' : 'Name'}
                         <ChevronDown className="w-3 h-3" />
@@ -635,7 +635,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                           <div
                             key={item.id}
                             onClick={() => setActiveEntityId(item.id)}
-                            className="group flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-[background-color,color,opacity] duration-200 ease-in-out"
+                            className="group flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               {IconComponent ? (

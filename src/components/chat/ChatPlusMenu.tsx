@@ -36,7 +36,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
       {/* Media upload */}
       <button
         onClick={() => { onMediaClick(); onClose(); }}
-        className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100"
+        className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100"
       >
         <ImageIcon className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
         <span className="tracking-wide">Upload Media</span>

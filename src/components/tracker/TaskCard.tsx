@@ -91,7 +91,7 @@ export function TaskCardUI({
           // Selected = persistent hover fill (no ring); otherwise plain with hover fill.
           : isSelected
             ? "bg-[var(--surface-nested-hover)] border-[var(--bone-15)] cursor-pointer active:cursor-grabbing"
-            : "bg-[var(--surface-nested)] cursor-pointer active:cursor-grabbing hover:bg-[var(--surface-nested-hover)] hover:border-[var(--bone-15)]",
+            : "bg-[var(--surface-nested)] cursor-pointer active:cursor-grabbing hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)]",
         justDropped && "task-drop-settle"
       )}
     >
@@ -141,7 +141,7 @@ export function TaskCardUI({
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center flex-shrink-0 border-[var(--bone-30)] bg-[var(--bone-6)] hover:bg-[var(--bone-6)] transition-colors duration-200 ease-in-out cursor-pointer mt-[1px]"
+                  className="w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center flex-shrink-0 border-[var(--bone-30)] bg-[var(--bone-6)] hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out cursor-pointer mt-[1px]"
                 >
                   {sub.completed && <Check className="w-2.5 h-2.5 text-[var(--bone-100)] stroke-[3px]" />}
                 </button>

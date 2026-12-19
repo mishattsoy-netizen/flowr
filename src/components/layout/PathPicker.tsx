@@ -61,7 +61,7 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
                   node.type === 'workspace' ? "text-[14px] font-semibold" : "text-[13px]",
                   isSelected
                     ? "bg-[var(--bone-15)] text-[var(--bone-100)]"
-                    : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                    : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                 )}
                 style={{ paddingLeft: `${depth * 16 + 12}px` }}
               >

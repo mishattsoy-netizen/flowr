@@ -112,7 +112,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
         {shortcuts.length < 12 && (
           <button
             onClick={() => setIsAdding(true)}
-            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all duration-200 ease-in-out"
+            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out"
           >
             <Plus strokeWidth={2} className="w-4 h-4" />
           </button>
@@ -337,7 +337,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 disabled={!newValue.trim()}
                 onClick={handleAdd}
-                className="h-6 text-[10px] px-4 font-semibold rounded-[var(--radius-small)] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--bone-6)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
+                className="h-6 text-[10px] px-4 font-semibold rounded-[var(--radius-small)] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--hover-bg)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
               >
                 {!editingId && <Plus strokeWidth={2.5} className="w-3 h-3" />}
                 {editingId ? 'Save' : 'Add'}
@@ -482,7 +482,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
             "w-full h-full flex flex-col items-start p-3 rounded-[10px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
             isDragOver
               ? "bg-[var(--app-dark)] border-[var(--bone-30)]"
-              : "bg-[var(--bone-5)] border-[var(--bone-10)] hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)]",
+              : "bg-[var(--bone-5)] border-[var(--bone-10)] hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)]",
             dropNonce > 0 && "shortcut-drop-settle"
           )}
         >

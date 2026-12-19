@@ -182,7 +182,7 @@ export function SettingsModal() {
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
                           active
                             ? "bg-[var(--bone-10)] font-medium text-[var(--bone-100)]"
-                            : "text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                            : "text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
                         )}
                       >
                         <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />

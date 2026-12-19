@@ -598,7 +598,7 @@ export function RowMenu({
                     }}
                     className={cn(
                       "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
-                      it.danger ? "text-[#e0796f] hover:bg-[var(--bone-6)]" : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                      it.danger ? "text-[#e0796f] hover:bg-[var(--hover-bg)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
                     )}
                   >
                     {it.label}

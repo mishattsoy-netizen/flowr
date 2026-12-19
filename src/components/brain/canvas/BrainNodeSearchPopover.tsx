@@ -184,7 +184,7 @@ export function BrainNodeSearchPopover({ nodes, onSelect, onClose }: Props) {
               className={
                 active
                   ? 'flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] text-left bg-[var(--app-dark)] text-foreground cursor-pointer'
-                  : 'flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] text-left hover:bg-[var(--bone-6)] text-foreground cursor-pointer'
+                  : 'flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] text-left hover:bg-[var(--hover-bg)] text-foreground cursor-pointer'
               }
             >
               {n.typeIcon ? (

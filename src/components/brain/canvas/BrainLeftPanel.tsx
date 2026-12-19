@@ -405,7 +405,7 @@ export function BrainLeftPanel({
               disabled={!selectedBrainId}
               className={cn(
                 "w-6 h-6 shrink-0 flex items-center justify-center rounded-[6px] border-none outline-none",
-                "text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors",
+                "text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors",
                 "disabled:opacity-40 disabled:pointer-events-none"
               )}
             >
@@ -438,7 +438,7 @@ export function BrainLeftPanel({
                       "w-8 h-8 flex items-center justify-center rounded-[6px] border-none outline-none transition-colors",
                       isActive
                         ? "bg-[var(--app-dark)] text-[var(--bone-100)]"
-                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
+                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
                     )}
                   >
                     <Ic strokeWidth={2} className="w-4 h-4" />
@@ -462,7 +462,7 @@ export function BrainLeftPanel({
               type="button"
               className={cn(
                 "flex-1 min-w-0 flex items-center h-[26px] pr-1 rounded-[8px]",
-                "text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-6)] border-none outline-none"
+                "text-[var(--bone-100)] transition-colors hover:bg-[var(--hover-bg)] border-none outline-none"
               )}
             >
               <span className="font-serif font-normal text-[18px] leading-[18px] truncate flex-1 text-left text-[var(--bone-100)]">
@@ -519,7 +519,7 @@ export function BrainLeftPanel({
                       "group/row w-full flex items-center gap-1 px-1.5 py-1 rounded-[10px] text-[13px] transition-colors",
                       isSelected
                         ? "bg-[var(--app-dark)] text-[var(--bone-100)] font-medium"
-                        : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
                       isBusy && "opacity-60 pointer-events-none"
                     )}
                   >
@@ -551,7 +551,7 @@ export function BrainLeftPanel({
                           e.stopPropagation();
                           startRename(b);
                         }}
-                        className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-40 hover:opacity-100 hover:bg-[var(--bone-6)] border-none outline-none bg-transparent"
+                        className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-40 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none bg-transparent"
                       >
                         <Pencil className="w-3 h-3" strokeWidth={2} />
                       </button>
@@ -564,7 +564,7 @@ export function BrainLeftPanel({
                             e.stopPropagation();
                             void handleSetDefault(b.id);
                           }}
-                          className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-40 hover:opacity-100 hover:bg-[var(--bone-6)] border-none outline-none bg-transparent"
+                          className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-40 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none bg-transparent"
                         >
                           <Star className="w-3 h-3" strokeWidth={2} />
                         </button>

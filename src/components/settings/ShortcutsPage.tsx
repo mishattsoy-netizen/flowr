@@ -28,7 +28,7 @@ function Keycaps({ tokens, platform }: { tokens: string[]; platform: Platform })
 }
 
 const KEYCAP_BUTTON =
-  "flex items-center rounded-[10px] px-1.5 py-1 hover:bg-[var(--bone-6)]";
+  "flex items-center rounded-[10px] px-1.5 py-1 hover:bg-[var(--hover-bg)]";
 
 export function ShortcutsPage() {
   const [platform] = useState<Platform>(() => currentPlatform());

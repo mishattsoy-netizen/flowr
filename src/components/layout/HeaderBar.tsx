@@ -90,7 +90,7 @@ const EntityHeaderControls = ({ entityId }: { entityId: string | null }) => {
           }}
           className={cn(
             btnClasses,
-            isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+            isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
           )}
         >
           <MoreVertical className="w-4 h-4" />
@@ -102,7 +102,7 @@ const EntityHeaderControls = ({ entityId }: { entityId: string | null }) => {
             onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
             className={cn(
               btnClasses,
-              "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+              "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
             )}
           >
             {isReadMode ? <BookOpen className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
@@ -195,7 +195,7 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
           <button
             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
             className={cn(
-              "absolute top-1/2 -translate-y-1/2 hover:bg-[var(--bone-6)] rounded-[4px] flex items-center justify-center shrink-0 opacity-50 hover:opacity-100",
+              "absolute top-1/2 -translate-y-1/2 hover:bg-[var(--hover-bg)] rounded-[4px] flex items-center justify-center shrink-0 opacity-50 hover:opacity-100",
               isDesktopEnv ? "right-[12px]" : "right-1.5"
             )}
             style={{ width: 18, height: 18 }}
@@ -525,7 +525,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   };
 
   const btnCls = (ok: boolean) =>
-    `flex items-center justify-center rounded-[var(--radius-medium)] [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'} ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] cursor-pointer transition-opacity' : 'text-border opacity-30 cursor-default'}`;
+    `flex items-center justify-center rounded-[var(--radius-medium)] [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'} ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-opacity' : 'text-border opacity-30 cursor-default'}`;
   const getSafeRightPadding = () => {
     if (!isDesktopEnv) return undefined;
     const isMacGap = isMac || isFullscreen;
@@ -558,13 +558,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className="flex items-center gap-1 shrink-0 z-10">
           <button
             onClick={toggleSidebar}
-            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <PanelLeft strokeWidth={2} className="w-4 h-4" />
           </button>
           <button
             onClick={toggleCommandPalette}
-            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <Search strokeWidth={2} className="w-4 h-4" />
           </button>
@@ -676,7 +676,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 ) : (
                   <>
                     <div
-                      className="absolute inset-x-0 top-[6px] bottom-[6px] group-hover:bg-[var(--bone-6)] group-hover:backdrop-blur-sm"
+                      className="absolute inset-x-0 top-[6px] bottom-[6px] group-hover:bg-[var(--hover-bg)] group-hover:backdrop-blur-sm"
                       style={{ borderRadius: R_INACTIVE }}
                     />
                     {!isDesktopEnv && (
@@ -736,7 +736,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       onMouseDown={e => e.stopPropagation()}
                       onClick={e => { e.stopPropagation(); removeTab(tabId); }}
                       className={cn(
-                        "absolute right-1.5 top-1/2 -translate-y-1/2 hover:bg-[var(--bone-6)] rounded-[4px] flex items-center justify-center shrink-0",
+                        "absolute right-1.5 top-1/2 -translate-y-1/2 hover:bg-[var(--hover-bg)] rounded-[4px] flex items-center justify-center shrink-0",
                         isActive
                           ? "opacity-50 hover:opacity-100"
                           : "opacity-0 group-hover:opacity-60 hover:!opacity-100"
@@ -765,7 +765,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setNewItemPopup({ x: r.right + 4, y: r.top }); }}
               className={cn(
                 `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-opacity shrink-0 [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
               <Plus strokeWidth={2} className="w-4 h-4" />
@@ -795,7 +795,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <Plus className="w-4 h-4" />
@@ -823,7 +823,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                       )}
                     >
                       <Plus className="w-4 h-4" />
@@ -841,20 +841,20 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className={cn("flex items-center gap-1 shrink-0 z-10 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
           <div className="flex items-center opacity-0 group-hover/header:opacity-100 transition-opacity">
             <Tooltip content="Reset ratio">
-              <button onClick={() => setSplitViewPosition(50)} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
+              <button onClick={() => setSplitViewPosition(50)} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
                 <RotateCcw strokeWidth={2} className="w-4 h-4" />
               </button>
             </Tooltip>
           </div>
           {splitViewLeftId && splitViewRightId && (
             <Tooltip content={splitViewPinned ? "Unpin pair" : "Pin pair"}>
-              <button onClick={togglePin} className={cn(`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`, splitViewPinned ? "bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]")}>
+              <button onClick={togglePin} className={cn(`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`, splitViewPinned ? "bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]")}>
                 <Pin strokeWidth={2} className="w-4 h-4" fill={splitViewPinned ? "currentColor" : "none"} />
               </button>
             </Tooltip>
           )}
           <Tooltip content="Swap columns">
-            <button onClick={swapColumns} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
+            <button onClick={swapColumns} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
               <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
             </button>
           </Tooltip>
@@ -874,7 +874,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               onClick={e => { e.stopPropagation(); toggleSplitView(); }}
               className={cn(
                 `flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                "opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
+                "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
               <Columns2 strokeWidth={2} className="w-4 h-4" />

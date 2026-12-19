@@ -53,7 +53,7 @@ export function BrainPresetPicker({
                   "w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-[13px] text-left transition-colors border-none outline-none",
                   isSelected
                     ? "bg-[var(--app-dark)] text-[var(--bone-100)] font-medium"
-                    : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                    : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <Brain className="w-3.5 h-3.5 shrink-0 text-[var(--bone-100)] opacity-40" strokeWidth={2} />

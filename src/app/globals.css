@@ -45,6 +45,7 @@
   --surface-card: color-mix(in srgb, var(--bone-100) 2%, var(--app-background));
   --surface-nested: color-mix(in srgb, var(--bone-100) 5%, var(--app-background));
   --surface-nested-hover: color-mix(in srgb, var(--bone-100) 9%, var(--app-background));
+  --hover-bg: var(--surface-nested-hover);
   --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
 
   /* Dynamic Font Weights for Light Mode (Bolder) */
@@ -115,6 +116,7 @@
   --surface-card: color-mix(in srgb, var(--bone-100) 2%, var(--app-background));
   --surface-nested: color-mix(in srgb, var(--bone-100) 5%, var(--app-background));
   --surface-nested-hover: color-mix(in srgb, var(--bone-100) 9%, var(--app-background));
+  --hover-bg: var(--surface-nested-hover);
   --surface-hover: color-mix(in srgb, var(--bone-100) 4%, var(--app-background));
   background-color: var(--app-background);
   --app-panel: #2A2A28;
@@ -253,7 +255,7 @@ html[data-interface-size="big"] {
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--dim-foreground);
   --color-border: var(--border-outer);
-  --color-hover: var(--bone-6);
+  --color-hover: var(--hover-bg);
 
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
@@ -530,7 +532,7 @@ html[data-interface-size="big"] {
 /* Sidebar item rows active scale and styles are defined in the consolidated block below */
 
 @utility btn-sidebar-utility {
-  @apply w-[26px] h-[26px] flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-none;
+  @apply w-[26px] h-[26px] flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
 }
 
 @utility popup-glass-big {
@@ -546,7 +548,7 @@ html[data-interface-size="big"] {
 }
 
 @utility popup-item {
-  @apply flex items-center gap-3 w-full px-3 py-[4px] text-[13.5px] cursor-pointer whitespace-nowrap text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] rounded-[var(--radius-medium)] transition-none;
+  @apply flex items-center gap-3 w-full px-3 py-[4px] text-[13.5px] cursor-pointer whitespace-nowrap text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] rounded-[var(--radius-medium)] transition-none;
 }
 
 @utility popup-divider {
