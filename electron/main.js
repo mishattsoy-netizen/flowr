@@ -143,7 +143,6 @@ function readDesktopConfig() {
   }
 }
 // Wired to the vault picker in Slice 2 (first-run wizard).
-// eslint-disable-next-line no-unused-vars
 function writeDesktopConfig(patch) {
   const next = { ...readDesktopConfig(), ...patch };
   try {
