@@ -146,4 +146,40 @@ describe('buildEdgePath', () => {
     expect(coords[1].x).toBe(100);
     expect(coords[1].y).toBeGreaterThan(99.5);
   });
+
+  const pathLength = (path: string) => {
+    const coords = [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => ({ x: parseFloat(m[1]), y: parseFloat(m[2]) }));
+    let len = 0;
+    for (let i = 0; i < coords.length - 1; i++) {
+      len += Math.abs(coords[i + 1].x - coords[i].x) + Math.abs(coords[i + 1].y - coords[i].y);
+    }
+    return len;
+  };
+
+  it('keeps overlapping stacked cards on a short route (no wrap around the bounding box)', () => {
+    // Screenshot case: lower card overlaps the upper card's x-range and starts
+    // just past its bottom edge. The old router hit both L-routes against the
+    // 18px padded boxes and fell back to a loop around both cards.
+    const a: NodeBox = { x: 60, y: 20, width: 250, height: 150 };
+    const b: NodeBox = { x: 170, y: 190, width: 250, height: 150 };
+    const path = buildEdgePath(a, 'bottom', b, 'top');
+    // A short stub-run-elbow path is well under 250px; the wrap-around was >900.
+    expect(pathLength(path)).toBeLessThan(320);
+  });
+
+  it('auto sides pick a short route when cards overlap diagonally', () => {
+    // Screenshot case: A top-left, B lower-right, B overlaps A horizontally.
+    // Auto sides used to pick right→left, which cannot reach B's left port
+    // without looping around both cards.
+    const a: NodeBox = { x: 60, y: 15, width: 250, height: 125 };
+    const b: NodeBox = { x: 290, y: 175, width: 250, height: 125 };
+    const [fs, ts] = resolveEdgeSides(a, b, null, null);
+    expect(pathLength(buildEdgePath(a, fs, b, ts))).toBeLessThan(420);
+  });
+
+  it('auto sides on separated side-by-side cards stay the facing sides', () => {
+    const a: NodeBox = { x: 0, y: 0, width: 200, height: 100 };
+    const b: NodeBox = { x: 400, y: 0, width: 200, height: 100 };
+    expect(resolveEdgeSides(a, b, null, null)).toEqual(['right', 'left']);
+  });
 });

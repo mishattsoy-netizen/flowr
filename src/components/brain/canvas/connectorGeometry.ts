@@ -42,6 +42,12 @@ export function connectorPoint(
 const CORNER_RADIUS = 12;
 /** Perpendicular run out of the node before any elbow may turn. */
 export const EXIT_STUB = 20;
+/** Extra cost per interior corner, so a straight/L route beats a wigglier one of equal length. */
+const BEND_PENALTY = 18;
+/** Extra cost when a candidate route cuts through a connected card. */
+const BLOCK_PENALTY = 100000;
+/** A leg that merely touches a card border is not a hit; it has to cross the interior. */
+const BORDER_EPS = 1;
 
 function outwardUnit(side: ConnectorSide): { x: number; y: number } {
   switch (side) {
@@ -93,20 +99,19 @@ export function collapseColinear(pts: [number, number][]): [number, number][] {
   return out;
 }
 
-/** Check if an axis-aligned segment intersects a rectangle (with padding). */
+/**
+ * Check if an axis-aligned segment crosses a rectangle's interior.
+ * `pad` > 0 expands the rect (unused today); the default tests the card body
+ * itself so a leg hugging or touching the border never counts as blocked.
+ */
 function segmentHitsBox(
   p1: [number, number], p2: [number, number],
-  box: NodeBox, pad: number = EXIT_STUB,
+  box: NodeBox, pad: number = 0,
 ): boolean {
-  // Exit stubs originate from the border midline (inset by up to
-  // NODE_BORDER_WIDTH / 2), so their tip falls that much short of `pad`.
-  // Shrink the padded zone by the same amount, or a stub that legitimately
-  // reaches the pad boundary still reads as "inside" it.
-  const clearance = pad - NODE_BORDER_WIDTH;
-  const left = box.x - clearance;
-  const right = box.x + box.width + clearance;
-  const top = box.y - clearance;
-  const bottom = box.y + box.height + clearance;
+  const left = box.x - pad + BORDER_EPS;
+  const right = box.x + box.width + pad - BORDER_EPS;
+  const top = box.y - pad + BORDER_EPS;
+  const bottom = box.y + box.height + pad - BORDER_EPS;
 
   if (Math.abs(p1[0] - p2[0]) < 1e-6) {
     // Vertical segment
@@ -232,48 +237,91 @@ export function routeBetweenStubs(
   // VH: vertical then horizontal — last leg is horizontal (good for left/right entry)
   const vh: [number, number][] = [[a.x, a.y], [a.x, b.y], [b.x, b.y]];
 
-  // Check both L-routes against shape bounding boxes
   const boxes = [sRect, eRect].filter((r): r is NodeBox => !!r);
-  if (boxes.length > 0) {
-    const hvHit = routeHitsBoxes(hv, boxes);
-    const vhHit = routeHitsBoxes(vh, boxes);
-    if (hvHit && vhHit) {
-      // Both L-routes intersect shapes → route around them
-      return computeAvoidanceRoute(a, fromSide, b, toSide, boxes);
+  const candidates: [number, number][][] = [hv, vh];
+
+  // Mid-channel Z routes: one shared straight run halfway between the stubs.
+  // These are what keep near-aligned / overlapping cards on a short path
+  // instead of wrapping around the combined bounding box.
+  const vertExit = fromSide === 'top' || fromSide === 'bottom';
+  const vertEntry = toSide === 'top' || toSide === 'bottom';
+  if (vertExit && vertEntry) {
+    const midY = (a.y + b.y) / 2;
+    candidates.push([[a.x, a.y], [a.x, midY], [b.x, midY], [b.x, b.y]]);
+  } else if (!vertExit && !vertEntry) {
+    const midX = (a.x + b.x) / 2;
+    candidates.push([[a.x, a.y], [midX, a.y], [midX, b.y], [b.x, b.y]]);
+  }
+  // Classic Z through the midpoint of the longer axis (old elbow fallback).
+  candidates.push(computeElbowPoints([[a.x, a.y], [b.x, b.y]]));
+
+  // Last resort only when every simple candidate cuts through a card:
+  // route around the combined bounding box.
+  if (boxes.length > 0 && candidates.every((pts) => routeHitsBoxes(pts, boxes))) {
+    candidates.push(computeAvoidanceRoute(a, fromSide, b, toSide, boxes));
+  }
+
+  let best: [number, number][] = hv;
+  let bestCost = Infinity;
+  let bestDir = -Infinity;
+  for (const pts of candidates) {
+    const blocked = boxes.length > 0 && routeHitsBoxes(pts, boxes);
+    const cost =
+      polylineLength(pts) + countBends(pts) * BEND_PENALTY + (blocked ? BLOCK_PENALTY : 0);
+    const dir = directionalScore(pts, fromSide, toSide);
+    if (cost < bestCost - 0.5 || (Math.abs(cost - bestCost) <= 0.5 && dir > bestDir)) {
+      best = pts;
+      bestCost = cost;
+      bestDir = dir;
     }
-    // If only one intersects, pick the clean one
-    if (hvHit) return vh;
-    if (vhHit) return hv;
-  }
-
-  // Neither route intersects — use directional scoring to pick the better one
-  const out = outwardUnit(fromSide);
-  const inn = outwardUnit(toSide);
-
-  function score(pts: [number, number][]): number {
-    const first = { x: pts[1][0] - pts[0][0], y: pts[1][1] - pts[0][1] };
-    const last = { x: pts[2][0] - pts[1][0], y: pts[2][1] - pts[1][1] };
-    const fLen = Math.hypot(first.x, first.y) || 1;
-    const lLen = Math.hypot(last.x, last.y) || 1;
-    const fDot = (first.x / fLen) * out.x + (first.y / fLen) * out.y;
-    const lDot = (last.x / lLen) * inn.x + (last.y / lLen) * inn.y;
-    const entryAxis =
-      (toSide === 'left' || toSide === 'right')
-        ? Math.abs(last.x) > Math.abs(last.y) ? 0.1 : 0
-        : Math.abs(last.y) > Math.abs(last.x) ? 0.1 : 0;
-    return fDot - lDot + entryAxis;
-  }
-
-  const hvScore = score(hv);
-  const vhScore = score(vh);
-  const best = hvScore >= vhScore ? hv : vh;
-  const bestScore = Math.max(hvScore, vhScore);
-
-  // Both L-routes reverse out of the exit → use classic Z (two elbows)
-  if (bestScore < -0.5) {
-    return computeElbowPoints([[a.x, a.y], [b.x, b.y]]);
   }
   return best;
+}
+
+/** Total length of an axis-aligned polyline. */
+function polylineLength(pts: [number, number][]): number {
+  let len = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    len += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]);
+  }
+  return len;
+}
+
+/** Number of interior corners (direction changes) in a polyline. */
+function countBends(pts: [number, number][]): number {
+  let bends = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const dx1 = pts[i][0] - pts[i - 1][0];
+    const dy1 = pts[i][1] - pts[i - 1][1];
+    const dx2 = pts[i + 1][0] - pts[i][0];
+    const dy2 = pts[i + 1][1] - pts[i][1];
+    // Colinear same-direction hops are not a bend.
+    const colinear = Math.abs(dx1 * dy2 - dy1 * dx2) < 1e-6 && dx1 * dx2 + dy1 * dy2 > 0;
+    if (!colinear) bends++;
+  }
+  return bends;
+}
+
+/**
+ * Direction-aware preference: reward leaving along the exit side's outward
+ * normal and entering against the entry side's normal.
+ */
+function directionalScore(pts: [number, number][], fromSide: ConnectorSide, toSide: ConnectorSide): number {
+  const n = pts.length;
+  if (n < 2) return 0;
+  const first = { x: pts[1][0] - pts[0][0], y: pts[1][1] - pts[0][1] };
+  const last = { x: pts[n - 1][0] - pts[n - 2][0], y: pts[n - 1][1] - pts[n - 2][1] };
+  const out = outwardUnit(fromSide);
+  const inn = outwardUnit(toSide);
+  const fLen = Math.hypot(first.x, first.y) || 1;
+  const lLen = Math.hypot(last.x, last.y) || 1;
+  const fDot = (first.x / fLen) * out.x + (first.y / fLen) * out.y;
+  const lDot = (last.x / lLen) * inn.x + (last.y / lLen) * inn.y;
+  const entryAxis =
+    toSide === 'left' || toSide === 'right'
+      ? Math.abs(last.x) > Math.abs(last.y) ? 0.1 : 0
+      : Math.abs(last.y) > Math.abs(last.x) ? 0.1 : 0;
+  return fDot - lDot + entryAxis;
 }
 
 /**
@@ -308,10 +356,14 @@ export function roundCorners(pts: [number, number][], radius: number): string {
  * then L-routes between the stubs (one elbow when possible), then enters
  * the target with a matching stub.
  */
-export function buildEdgePath(
+/**
+ * Full axis-aligned polyline of an edge (connector → exit stub → routed
+ * middle → entry stub → connector), before corner rounding.
+ */
+function edgeRoutePoints(
   fromBox: NodeBox, fromSide: ConnectorSide,
   toBox: NodeBox, toSide: ConnectorSide,
-): string {
+): [number, number][] {
   const a = connectorPoint(fromBox, fromSide);
   const b = connectorPoint(toBox, toSide);
   // Shrink stubs if nodes are very close so exits don't cross / overlap.
@@ -322,8 +374,20 @@ export function buildEdgePath(
   const aOut = exitPoint(fromBox, fromSide, stub);
   const bOut = exitPoint(toBox, toSide, stub);
   const mid = routeBetweenStubs(aOut, fromSide, bOut, toSide, fromBox, toBox);
-  const pts = collapseColinear([[a.x, a.y], ...mid, [b.x, b.y]]);
-  return roundCorners(pts, CORNER_RADIUS);
+  return collapseColinear([[a.x, a.y], ...mid, [b.x, b.y]]);
+}
+
+export function buildEdgePath(
+  fromBox: NodeBox, fromSide: ConnectorSide,
+  toBox: NodeBox, toSide: ConnectorSide,
+): string {
+  return roundCorners(edgeRoutePoints(fromBox, fromSide, toBox, toSide), CORNER_RADIUS);
+}
+
+/** Cost of a full edge route: length + bend penalty + blocking penalty. */
+function edgeRouteCost(pts: [number, number][], boxes: NodeBox[]): number {
+  const blocked = boxes.length > 0 && routeHitsBoxes(pts, boxes);
+  return polylineLength(pts) + countBends(pts) * BEND_PENALTY + (blocked ? BLOCK_PENALTY : 0);
 }
 
 /** Pick the pair of sides on two boxes that face each other most directly. */
@@ -346,7 +410,34 @@ export function resolveEdgeSides(
   toSide?: ConnectorSide | null,
 ): [ConnectorSide, ConnectorSide] {
   const [autoFrom, autoTo] = closestSides(fromBox, toBox);
-  return [fromSide ?? autoFrom, toSide ?? autoTo];
+  // Both ends pinned: nothing to choose.
+  if (fromSide && toSide) return [fromSide, toSide];
+
+  const boxes = [fromBox, toBox];
+  const fromOpts: ConnectorSide[] = fromSide ? [fromSide] : [autoFrom, ...VALID_SIDES.filter((s) => s !== autoFrom)];
+  const toOpts: ConnectorSide[] = toSide ? [toSide] : [autoTo, ...VALID_SIDES.filter((s) => s !== autoTo)];
+  const defaultPair: [ConnectorSide, ConnectorSide] = [fromSide ?? autoFrom, toSide ?? autoTo];
+
+  let best = defaultPair;
+  let bestCost = edgeRouteCost(edgeRoutePoints(fromBox, defaultPair[0], toBox, defaultPair[1]), boxes);
+  // With one end pinned the free end keeps its facing-side default unless that
+  // route would cut through a card; with both ends auto we may pick whichever
+  // facing pair gives the cleanest route.
+  const autoBoth = !fromSide && !toSide;
+  if (!autoBoth && bestCost < BLOCK_PENALTY) return defaultPair;
+  for (const fs of fromOpts) {
+    for (const ts of toOpts) {
+      if (fs === defaultPair[0] && ts === defaultPair[1]) continue;
+      const cost = edgeRouteCost(edgeRoutePoints(fromBox, fs, toBox, ts), boxes);
+      // Only switch away from the facing-sides default when the alternative
+      // is clearly shorter/cleaner — avoids twitchy side flips while dragging.
+      if (cost < bestCost - 8) {
+        best = [fs, ts];
+        bestCost = cost;
+      }
+    }
+  }
+  return best;
 }
 
 const VALID_SIDES: readonly ConnectorSide[] = ['top', 'right', 'bottom', 'left'];
