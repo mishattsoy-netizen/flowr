@@ -3,10 +3,9 @@ import { parseMd, serializeMd } from '../frontmatter';
 import { NoteFrontmatter, newId } from '../schemas';
 import { parseCanvas, serializeCanvas, type CanvasFile } from '../canvasFormat';
 import { blocksToMarkdown, markdownToBlocks } from '../noteFormat';
-import { docFromFile, type VaultIndex } from '../index';
+import { docFromFile } from '../index';
 import { absPath, fileExists, normalizeParent, nowIso, readText, relBasename, relDirname, uniquePath, type RepoContext } from './util';
 import type { CanvasEntity, CreateNoteInput, NoteEntity, TreeEntry, UpdateNotePatch } from './types';
-import type { EditorBlock } from '@/data/store.types';
 
 function indexDoc(ctx: RepoContext, rel: string, raw: string): void {
   try {
