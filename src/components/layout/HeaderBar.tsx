@@ -208,6 +208,163 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
   );
 };
 
+/**
+ * "+" popup in the tab bar (Claude-artifacts style): a search field that takes
+ * focus immediately, the 3 most recently opened/edited pages, and the New list.
+ * Arrow keys move the highlight, Enter runs it, Escape closes.
+ */
+function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; onClose: () => void }) {
+  const entities = useStore(s => s.entities);
+  const recentEntityIds = useStore(s => s.recentEntityIds);
+  const setActiveEntityId = useStore(s => s.setActiveEntityId);
+  const addEntity = useStore(s => s.addEntity);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Focus after the click that opened us has settled (rAF wins over the "+"
+    // button keeping focus on mouseup).
+    const raf = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const openPage = (id: string) => {
+    const st = useStore.getState();
+    if (!st.openTabIds.includes(id)) useStore.setState({ openTabIds: [...st.openTabIds, id] });
+    setActiveEntityId(id);
+    onClose();
+  };
+
+  const createPage = (type: "note" | "canvas") => {
+    const newId = generateId();
+    addEntity({
+      id: newId,
+      title: `Untitled ${type === "note" ? "Note" : "Canvas"}`,
+      type,
+      parentId: null,
+      lastModified: Date.now(),
+    });
+    setActiveEntityId(newId);
+    onClose();
+  };
+
+  const pages = entities.filter(e => e.type === "note" || e.type === "canvas");
+
+  // Recent = most recently opened (store.recentEntityIds), topped up with the
+  // most recently edited pages so the list always has 3 entries when possible.
+  const recents: typeof entities = [];
+  const seen = new Set<string>();
+  for (const id of recentEntityIds) {
+    const ent = entities.find(e => e.id === id && (e.type === "note" || e.type === "canvas"));
+    if (ent && !seen.has(ent.id)) { seen.add(ent.id); recents.push(ent); }
+    if (recents.length === 3) break;
+  }
+  if (recents.length < 3) {
+    const byModified = pages.filter(e => !seen.has(e.id)).sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+    for (const ent of byModified) { if (recents.length === 3) break; seen.add(ent.id); recents.push(ent); }
+  }
+
+  const q = query.trim().toLowerCase();
+  const results = q
+    ? pages.filter(e => stripHtml(e.title || "").toLowerCase().includes(q)).sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0)).slice(0, 8)
+    : [];
+
+  type Item = { key: string; label: string; Icon: React.ComponentType<{ strokeWidth?: number; className?: string }>; run: () => void };
+  const pageIcon = (e: (typeof entities)[number]) => (e.icon ? getEntityIcon(e.icon) : e.type === "canvas" ? Frame : File);
+  const recentItems: Item[] = q ? [] : recents.map(e => ({ key: `r-${e.id}`, label: stripHtml(e.title || "Untitled"), Icon: pageIcon(e), run: () => openPage(e.id) }));
+  const resultItems: Item[] = q ? results.map(e => ({ key: `s-${e.id}`, label: stripHtml(e.title || "Untitled"), Icon: pageIcon(e), run: () => openPage(e.id) })) : [];
+  const newItems: Item[] = q
+    ? []
+    : [
+        { key: "new-note", label: "Note", Icon: File, run: () => createPage("note") },
+        { key: "new-canvas", label: "Canvas", Icon: Frame, run: () => createPage("canvas") },
+      ];
+  const listItems: Item[] = q ? resultItems : [...recentItems, ...newItems];
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); onClose(); return; }
+    if (!listItems.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActiveIndex(i => (i + 1) % listItems.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActiveIndex(i => (i - 1 + listItems.length) % listItems.length); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      listItems[Math.min(activeIndex, listItems.length - 1)]?.run();
+    }
+  };
+
+  const rowCls = (active: boolean) =>
+    cn(
+      "flex h-8 w-full items-center gap-2.5 rounded-[8px] px-2 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75",
+      active ? "bg-[var(--hover-bg)] text-[var(--bone-100)]" : "hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
+    );
+  const sectionLabel = (text: string) => (
+    <div className="px-2 pb-1 pt-1.5 text-[12px] font-medium text-[var(--bone-45)]">{text}</div>
+  );
+  const renderRow = (item: Item, index: number) => (
+    <button
+      key={item.key}
+      type="button"
+      onMouseEnter={() => setActiveIndex(index)}
+      onClick={item.run}
+      className={rowCls(index === activeIndex)}
+    >
+      <item.Icon strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-60)]" />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+    </button>
+  );
+
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-[9998]" onClick={onClose} />
+      <div
+        className="fixed z-[9999] w-[288px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
+        style={{ left: anchor.x, top: anchor.y }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Search field — focused on open */}
+        <div className="relative mb-1">
+          <Search strokeWidth={2} className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-50)]" />
+          <input
+            ref={inputRef}
+            autoFocus
+            value={query}
+            onChange={e => { setQuery(e.target.value); setActiveIndex(0); }}
+            onKeyDown={onKeyDown}
+            placeholder="Search pages…"
+            aria-label="Search pages"
+            className="h-9 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[13px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
+          />
+        </div>
+
+        {q ? (
+          <>
+            {sectionLabel("Pages")}
+            {listItems.length === 0 ? (
+              <div className="px-2 py-2 text-[13px] text-[var(--bone-45)]">No matching pages</div>
+            ) : (
+              <div className="flex max-h-[264px] flex-col gap-[1px] overflow-y-auto">{listItems.map(renderRow)}</div>
+            )}
+          </>
+        ) : (
+          <>
+            {recentItems.length > 0 && (
+              <>
+                {sectionLabel("Recent")}
+                <div className="flex flex-col gap-[1px]">{recentItems.map(renderRow)}</div>
+              </>
+            )}
+            <div className="mt-1.5">
+              {sectionLabel("New")}
+              <div className="flex flex-col gap-[1px]">{newItems.map((item, i) => renderRow(item, recentItems.length + i))}</div>
+            </div>
+          </>
+        )}
+      </div>
+    </Portal>
+  );
+}
+
 export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolvedEntityId }: { leftWidth?: number, rightWidth?: number, resolvedEntityId?: string }) {
   const activeEntityId = useStore(s => s.activeEntityId);
   const entities = useStore(s => s.entities);
@@ -762,7 +919,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             style={{ height: BAR_H }}
           >
             <button
-              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setNewItemPopup({ x: r.right + 4, y: r.top }); }}
+              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
               className={cn(
                 `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-opacity shrink-0 [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
                 newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
@@ -791,7 +948,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        setNewItemPopup({ x: rect.left, y: rect.bottom + 6 });
+                        const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
@@ -819,7 +976,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        setNewItemPopup({ x: rect.left, y: rect.bottom + 6 });
+                        const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
@@ -889,43 +1046,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         </div>
       )}
 
-      {/* New-item popup (mimics sidebar "New Page" dropdown) */}
       {newItemPopup && (
-        <Portal>
-          <div className="fixed inset-0 z-[9998]" onClick={() => setNewItemPopup(null)} />
-          <div
-            className="fixed z-[9999] popup-glass-small min-w-[160px] flex flex-col gap-[2px] [-webkit-app-region:no-drag]"
-            style={{ left: newItemPopup.x, top: newItemPopup.y }}
-          >
-            {([
-              { type: 'note' as const, label: 'Note', icon: File },
-              { type: 'canvas' as const, label: 'Canvas', icon: Frame },
-            ] as const).map(opt => (
-              <button
-                key={opt.type}
-                onClick={() => {
-                  const newId = generateId();
-                  addEntity({
-                    id: newId,
-                    title: `Untitled ${opt.label}`,
-                    type: opt.type,
-                    parentId: null,
-                    lastModified: Date.now(),
-                  });
-                  setActiveEntityId(newId);
-                  setNewItemPopup(null);
-                }}
-                className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
-              >
-                <opt.icon strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
-              </button>
-            ))}
-          </div>
-        </Portal>
+        <NewTabPopup anchor={newItemPopup} onClose={() => setNewItemPopup(null)} />
       )}
-
-
     </div>
   );
 });

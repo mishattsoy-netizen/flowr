@@ -392,7 +392,7 @@ Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model l
 
 **Verify:** type in a note → `.md` file updates within ~1.5 s with correct markdown; edit the md in VS Code → editor shows the change (or the toast when dirty). **Commit** `feat(editor): persist notes as markdown files`.
 
-### Task 3.3: Canvas = forked Excalidraw with Flowr chrome ↔ `.flowr.json` ⏸ deferred (own canvas kept — Excalidraw fork not started)
+### Task 3.3: Canvas = whiteboard (tldraw-style chrome) ↔ `.flowr.json` ⏸ scoped, not started — superseded by `docs/whiteboard-scope.md` (Excalidraw fork dropped)
 
 **Decision #19:** fork Excalidraw (MIT) and replace its UI with Flowr's, instead of embedding the npm package or finishing the old custom canvas.
 

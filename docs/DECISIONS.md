@@ -49,3 +49,6 @@ The first Settings window (three tabs, a wall of empty key fields, model picking
 
 ## 2026-12 — Canvas engine: fork Excalidraw, Flowr UI on top
 The custom canvas (slices A–F, most of it unstarted) is abandoned for v0.1; the code stays in the old private repo. Excalidraw (MIT) is vendored into `vendor/excalidraw/` at a pinned commit so its toolbar, menus and panels can be replaced outright with Flowr's chrome and design tokens — embedding the npm package would only allow CSS reskinning of the in-canvas UI. Upstream is copied once, not tracked; upgrades are a deliberate re-vendor. Scene files stay ours: `{formatVersion:1, id, title, background, scene}` in `.flowr.json`.
+
+## 2026-12 — Whiteboard: tldraw-style UX instead of Excalidraw fork (supersedes #19)
+Excalidraw is dropped from the v0.1 scope. Flowr's canvas becomes a tldraw / Claude-Whiteboard-style whiteboard (floating pill toolbars, contextual style bar with shape picker + text-size menu + pen presets, blue connector drag handles with elbow routing and mid-segment waypoints, arrow label popover, "Ask AI" pill). Full feature inventory and the engine choice (tldraw SDK licence vs own engine with tldraw-like chrome) live in `docs/whiteboard-scope.md`. Vault format stays `.flowr.json`; an adapter maps engine state ⇄ `CanvasFile`. Not started — scoped 2026-12-20.
