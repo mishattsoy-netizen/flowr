@@ -131,7 +131,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
           const { data: { session } } = await supabase.auth.getSession()
           if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`
         }
-        const res = await fetch('/api/ai/user-brain', { method: 'POST', headers, body: JSON.stringify({ action: 'list_brains' }) })
+        const res = await fetch('/api/vault/brain', { method: 'POST', headers, body: JSON.stringify({ action: 'list_brains' }) })
         if (res.ok) {
           const data = await res.json()
           setBrains(data.brains ?? [])
@@ -434,7 +434,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
         if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`
       }
       const sessionId = `chat:${activeChatId}`
-      await fetch('/api/ai/user-brain', {
+      await fetch('/api/vault/brain', {
         method: 'POST', headers,
         body: JSON.stringify({ action: 'switch_active_brain', session_id: sessionId, brain_id: brainId }),
       })

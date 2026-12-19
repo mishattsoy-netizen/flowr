@@ -53,7 +53,7 @@ export function BrainSidebarContent() {
     if (fetchingRef.current.has(brainId)) return;
     fetchingRef.current.add(brainId);
     try {
-      const res = await fetch(`/api/ai/user-brain?brain_id=${brainId}&nodes_only=true`, { headers: await authHeaders() });
+      const res = await fetch(`/api/vault/brain?brain_id=${brainId}&nodes_only=true`, { headers: await authHeaders() });
       if (res.ok) {
         const data = await res.json();
         setNodesByBrain(prev => ({ ...prev, [brainId]: (data.nodes ?? []).filter((n: BrainCanvasNode) => n.type !== 'section') }));
@@ -252,7 +252,7 @@ export function BrainSidebarContent() {
       });
       await fetchBrainNodes(brainId);
       // Find new node for inline rename
-      const res = await fetch(`/api/ai/user-brain?brain_id=${brainId}&nodes_only=true`, { headers: await authHeaders() });
+      const res = await fetch(`/api/vault/brain?brain_id=${brainId}&nodes_only=true`, { headers: await authHeaders() });
       if (res.ok) {
         const data = await res.json();
         const nodes = (data.nodes ?? []).filter((n: BrainCanvasNode) => n.type !== 'section') as BrainCanvasNode[];

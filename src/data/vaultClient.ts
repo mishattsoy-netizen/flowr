@@ -2,7 +2,6 @@ import type { CanvasFile } from '@/lib/vault/canvasFormat';
 import type { FlowrConfig } from '@/lib/vault/schemas';
 import type { VaultEvent } from '@/lib/vault/watch';
 import type {
-  BrainGraph,
   ChatEntity,
   ChatSummary,
   CreateNoteInput,
@@ -128,10 +127,6 @@ export const vaultClient = {
   getTask: (id: string) => api<TaskEntity>(`/api/vault/tasks/${enc(id)}`),
   updateTask: (id: string, patch: UpdateTaskPatch) => api<TaskEntity>(`/api/vault/tasks/${enc(id)}`, json('PATCH', patch)),
   deleteTask: (id: string) => api<{ ok: true }>(`/api/vault/tasks/${enc(id)}`, { method: 'DELETE' }),
-
-  // brain
-  getBrainGraph: (brain = 'main') => api<BrainGraph>(`/api/vault/brain?brain=${enc(brain)}`),
-  brainAction: <T = unknown>(payload: Record<string, unknown>) => api<T>('/api/vault/brain', json('POST', payload)),
 
   // chats
   listChats: () => api<{ chats: ChatSummary[] }>('/api/vault/chats'),

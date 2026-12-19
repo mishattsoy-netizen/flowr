@@ -114,6 +114,8 @@ export function brainOps(ctx: RepoContext) {
     if (patch.tag_color !== undefined) next.tag_color = patch.tag_color;
     if (patch.ref !== undefined) next.ref = patch.ref;
     if (patch.section_id !== undefined) next.section_id = patch.section_id;
+    if (patch.active_from !== undefined) next.active_from = patch.active_from;
+    if (patch.active_until !== undefined) next.active_until = patch.active_until;
 
     let target = path;
     if (patch.label !== undefined && patch.label !== cur.label) {

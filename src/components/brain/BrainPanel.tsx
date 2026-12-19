@@ -47,7 +47,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
 
   const load = useCallback(async () => {
     const qs = selectedBrainId ? `?brain_id=${selectedBrainId}` : '';
-    const res = await fetch(`/api/ai/user-brain${qs}`, { headers: await authHeaders() });
+    const res = await fetch(`/api/vault/brain${qs}`, { headers: await authHeaders() });
     if (res.ok) {
       const data = await res.json();
       setState(data);
@@ -68,7 +68,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
   const mutate = async (body: object) => {
     setBusy(true);
     try {
-      await fetch('/api/ai/user-brain', {
+      await fetch('/api/vault/brain', {
         method: 'POST', headers: await authHeaders(),
         body: JSON.stringify({ brain_id: selectedBrainId, ...body }),
       });
@@ -168,7 +168,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
               <button
                 onClick={async () => {
                   if (!confirm('Delete this brain? Its nodes and edges will be removed.')) return;
-                  const res = await fetch('/api/ai/user-brain', {
+                  const res = await fetch('/api/vault/brain', {
                     method: 'POST', headers: await authHeaders(),
                     body: JSON.stringify({ action: 'delete_brain', brain_id: selectedBrainId }),
                   });

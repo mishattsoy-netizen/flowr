@@ -181,7 +181,7 @@ export function BrainLeftPanel({
   ): Promise<boolean> => {
     setStatsLoading(true);
     try {
-      const res = await fetch('/api/ai/user-brain', {
+      const res = await fetch('/api/vault/brain', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({ action: 'brain_usage_stats', brain_id: brainId }),
@@ -272,7 +272,7 @@ export function BrainLeftPanel({
     const brainId = selectedBrainId;
     setResetting(true);
     try {
-      const res = await fetch('/api/ai/user-brain', {
+      const res = await fetch('/api/vault/brain', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({ action: 'reset_brain_usage', brain_id: brainId }),

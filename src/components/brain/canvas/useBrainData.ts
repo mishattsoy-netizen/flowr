@@ -1,9 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-// Cloud brain API was removed in the fork; rewired to the vault API in Slice 4.
-const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
-const isSupabaseEnabled = false;
 import { logger } from '@/lib/logger';
 import { useStore } from '@/data/store';
 
@@ -72,13 +69,9 @@ export interface BrainCanvasState {
   expiredNodeIds?: string[];
 }
 
+/** Local vault API needs no auth — kept as a helper so brain components share one request header set. */
 export async function authHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (isSupabaseEnabled) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
-  }
-  return headers;
+  return { 'Content-Type': 'application/json' };
 }
 
 export function useBrainData() {
@@ -134,7 +127,7 @@ export function useBrainData() {
     if (!opts?.silent) setLoading(true);
     try {
       const qs = brainId ? `?brain_id=${brainId}` : '';
-      const res = await fetch(`/api/ai/user-brain${qs}`, { headers: await authHeaders() });
+      const res = await fetch(`/api/vault/brain${qs}`, { headers: await authHeaders() });
       if (reqId !== requestIdRef.current) {
         return; // a newer request superseded this one
       }
@@ -310,7 +303,7 @@ export function useBrainData() {
     // body.brain_id wins so callers can mutate a non-selected brain (sidebar rows).
     const brainId = (typeof body.brain_id === 'string' && body.brain_id) || selectedBrainId;
     try {
-      const res = await fetch('/api/ai/user-brain', {
+      const res = await fetch('/api/vault/brain', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({ brain_id: brainId, ...body }),

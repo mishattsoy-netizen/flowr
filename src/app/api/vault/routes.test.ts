@@ -208,25 +208,76 @@ describe('task routes', () => {
 });
 
 describe('brain routes', () => {
-  it('add, link, graph, unlink, remove via POST actions', async () => {
+  it('canvas-shaped state: add_node, update_node, connect, update_edge, disconnect, remove_node', async () => {
     await initViaApi();
-    const a = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add', node: { type: 'memory', label: 'First Memory', content: 'one' } })));
-    const b = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add', node: { type: 'memory', label: 'Second Memory' } })));
+    const a = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add_node', type: 'memory', content: 'one' })));
+    const b = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add_node', type: 'memory', label: 'Second Memory', content: 'two' })));
     expect(a.id).toMatch(/^b_[0-9a-f]{8}$/);
+    expect(a.node).toMatchObject({ id: a.id, type: 'memory', ref_id: null, created_by: 'user', enabled: true, pinned: false });
+    expect(a.node.created_at).toBeTruthy();
 
-    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'link', from: a.id, to: b.id, label: 'relates', from_side: 'right', to_side: 'left' }));
-    let graph = await body(await brainRoute.GET(req('/api/vault/brain?brain=main', 'GET')));
-    expect(graph.nodes).toHaveLength(2);
-    expect(graph.edges).toEqual([{ id: `${a.id}__${b.id}`, from: a.id, to: b.id, label: 'relates', from_side: 'right', to_side: 'left' }]);
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_node', node_id: b.id, updates: { priority: 2, pinned: true } }));
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'connect', from: a.id, to: b.id, label: 'relates', from_side: 'right', to_side: 'left' }));
+    let state = await body(await brainRoute.GET(req('/api/vault/brain?brain_id=main', 'GET')));
+    expect(state.brainId).toBe('main');
+    expect(state.brains).toEqual([{ id: 'main', title: 'main', description: null, is_default: true, icon: null }]);
+    expect(state.nodes).toHaveLength(2);
+    expect(state.nodes.find((n: Any) => n.id === b.id)).toMatchObject({ priority: 2, pinned: true });
+    expect(state.edges).toEqual([
+      { id: `${a.id}__${b.id}`, from_node: a.id, to_node: b.id, label: 'relates', from_side: 'right', to_side: 'left' },
+    ]);
+    expect(state.compiledPreview).toContain('one');
+    expect(state.budget.used).toBeGreaterThan(0);
+    expect(state.budget.limit).toBe(2000);
+    expect(state.perNodeCap).toBe(1000);
+    expect(state.availableWorkspaces).toEqual([]);
 
-    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'unlink', from: a.id, to: b.id }));
-    graph = await body(await brainRoute.GET(req('/api/vault/brain?brain=main', 'GET')));
-    expect(graph.edges).toEqual([]);
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_edge', edge_id: `${a.id}__${b.id}`, label: 'supports' }));
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_node', node_id: a.id, updates: { position: { x: 5, y: 6 } } }));
+    state = await body(await brainRoute.GET(req('/api/vault/brain', 'GET')));
+    expect(state.edges[0].label).toBe('supports');
+    expect(state.nodes.find((n: Any) => n.id === a.id).position).toEqual({ x: 5, y: 6 });
+
+    const light = await body(await brainRoute.GET(req('/api/vault/brain?brain_id=main&nodes_only=true', 'GET')));
+    expect(light.nodes).toHaveLength(2);
+    expect(light.compiledPreview).toBeUndefined();
+
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'disconnect', edge_id: `${a.id}__${b.id}` }));
+    state = await body(await brainRoute.GET(req('/api/vault/brain?brain_id=main', 'GET')));
+    expect(state.edges).toEqual([]);
 
     expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'explode' }))).status).toBe(400);
-    expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'remove', id: b.id }))).status).toBe(200);
-    graph = await body(await brainRoute.GET(req('/api/vault/brain', 'GET')));
-    expect(graph.nodes.map((n: Any) => n.id)).toEqual([a.id]);
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'remove_node', node_id: b.id }));
+    state = await body(await brainRoute.GET(req('/api/vault/brain', 'GET')));
+    expect(state.nodes.map((n: Any) => n.id)).toEqual([a.id]);
+  });
+
+  it('brains: create, list, rename (folder move), set_default, delete', async () => {
+    await initViaApi();
+    const created = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'create_brain', title: 'My Trading' })));
+    expect(created.id).toBe('my-trading');
+
+    let list = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'list_brains' })));
+    expect(list.brains.map((b: Any) => b.id)).toEqual(['main', 'my-trading']);
+    expect(list.brains[1].title).toBe('My Trading');
+
+    const renamed = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_brain', brain_id: 'my-trading', title: 'Stocks', icon: '📈' })));
+    expect(renamed.id).toBe('stocks');
+
+    await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'set_default_brain', brain_id: 'stocks' }));
+    list = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'list_brains' })));
+    expect(list.brains.find((b: Any) => b.id === 'stocks')).toMatchObject({ title: 'Stocks', icon: '📈', is_default: true });
+
+    const added = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'add_node', brain_id: 'stocks', type: 'memory', content: 'keep me' })));
+    expect(added.id).toMatch(/^b_/);
+    const state = await body(await brainRoute.GET(req('/api/vault/brain', 'GET')));
+    expect(state.brainId).toBe('stocks');
+    expect(state.nodes.some((n: Any) => (n.content ?? '').trim() === 'keep me')).toBe(true);
+
+    expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'delete_brain', brain_id: 'stocks' }))).status).toBe(200);
+    list = await body(await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'list_brains' })));
+    expect(list.brains.map((b: Any) => b.id)).toEqual(['main']);
+    expect((await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'delete_brain', brain_id: 'main' }))).status).toBe(400);
   });
 });
 

@@ -196,7 +196,7 @@ export function BrainCanvasPage() {
     setUsageStats({ requests: 0, activeDays: 0 });
     (async () => {
       try {
-        const res = await fetch('/api/ai/user-brain', {
+        const res = await fetch('/api/vault/brain', {
           method: 'POST',
           headers: await authHeaders(),
           body: JSON.stringify({ action: 'brain_usage_stats', brain_id: selectedBrainId }),
@@ -253,7 +253,7 @@ export function BrainCanvasPage() {
   const handleResetUsage = useCallback(async () => {
     if (!selectedBrainId) return;
     try {
-      const res = await fetch('/api/ai/user-brain', {
+      const res = await fetch('/api/vault/brain', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({ action: 'brain_usage_stats', brain_id: selectedBrainId }),
@@ -483,7 +483,7 @@ export function BrainCanvasPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/ai/user-brain', {
+        const res = await fetch('/api/vault/brain', {
           method: 'POST',
           headers: await authHeaders(),
           body: JSON.stringify({ action: 'brain_tags' }),

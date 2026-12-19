@@ -148,18 +148,6 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       blocks.push(...sceneToBlocks(ent.id, scene.scene.elements));
     });
 
-    // brain graphs seed the canvas cache (full brain UI port is Slice 4)
-    const brainSeeds: Record<string, Record<string, unknown>> = {};
-    await Promise.all(
-      (boot.brains ?? []).map(async (brain) => {
-        try {
-          brainSeeds[brain] = (await vaultClient.getBrainGraph(brain)) as unknown as Record<string, unknown>;
-        } catch {
-          brainSeeds[brain] = {};
-        }
-      }),
-    );
-
     const current = useStore.getState();
     const idSet = new Set(entities.map((e) => e.id));
     const validSelection = (id: string | null): string | null =>
@@ -176,7 +164,7 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       activeSpaceId: VAULT_SPACE_ID,
       vaultInfo: boot.vault,
       vaultReady: true,
-      brainCanvasStateByBrain: { ...current.brainCanvasStateByBrain, ...brainSeeds },
+      brainCanvasStateByBrain: current.brainCanvasStateByBrain,
       favoriteIds: current.favoriteIds.filter((id) => idSet.has(id)),
       recentEntityIds: current.recentEntityIds.filter((id) => idSet.has(id)),
       openTabIds,

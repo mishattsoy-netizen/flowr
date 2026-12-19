@@ -143,6 +143,8 @@ export interface UpdateBrainNodePatch {
   tag_color?: string | null;
   ref?: string | null;
   section_id?: string | null;
+  active_from?: string | null;
+  active_until?: string | null;
 }
 
 export interface AppendTurnInput {
