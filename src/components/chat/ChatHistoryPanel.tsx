@@ -167,7 +167,7 @@ export function ChatHistoryPanel() {
                         className="flex-1 bg-transparent text-[13px] outline-none border-b border-[var(--bone-15)]"
                       />
                     ) : (
-                      <span className="flex-1 text-[13px] truncate leading-snug" style={{ color: 'inherit' }}>{conv.title}</span>
+                      <span className="flex-1 text-[13px] font-medium truncate leading-snug" style={{ color: 'inherit' }}>{conv.title}</span>
                     )}
                     <div className={cn(
                       "sidebar-actions flex items-center gap-[1px] shrink-0",

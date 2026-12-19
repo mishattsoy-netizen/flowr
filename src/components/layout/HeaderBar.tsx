@@ -544,7 +544,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   return (
     <div
       className={cn(
-        "w-full flex items-center shrink-0 relative z-30 [-webkit-app-region:drag] group/header",
+        "w-full flex items-center shrink-0 relative z-30 [-webkit-app-region:drag] group/header font-medium",
         isDesktopEnv ? "px-2 gap-2 bg-[var(--app-dark)]" : "pr-3 bg-sidebar",
         (!isDesktopEnv && isSidebarCollapsed) ? "pl-3" : ""
       )}

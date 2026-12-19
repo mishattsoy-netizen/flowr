@@ -42,7 +42,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
       ) : (
         (() => {
           const Icon = SKILL_ICONS[item.icon] ?? Plug;
-          return <Icon className="h-[19px] w-[19px] text-[var(--brand-blue)]" strokeWidth={1.75} />;
+          return <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />;
         })()
       )}
     </span>
@@ -62,17 +62,15 @@ function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (it
         </div>
       </div>
       <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
-      <div className="mt-4">
+      <div className="mt-4 flex justify-end">
         <button
           type="button"
           onClick={() => onAction(item)}
           className={cn(
-            "inline-flex h-8 items-center justify-center rounded-[8px] px-3.5 text-[12.5px] font-semibold leading-none",
+            "inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)]",
             "transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
-            item.kind === "connector"
-              ? "bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-110"
-              : "bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]",
+            "hover:bg-[var(--bone-15)]",
           )}
         >
           {item.kind === "connector" ? "Connect" : "Add"}
@@ -133,7 +131,7 @@ export function PluginsPage() {
 
         {/* Your plugins */}
         <section className="mt-8">
-          <div className="mb-2 px-4 text-[15px] font-semibold text-[var(--bone-90)]">Your plugins</div>
+          <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Your plugins</div>
           <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-60)]">
               <Plug className="h-4 w-4" strokeWidth={2} />
@@ -152,7 +150,7 @@ export function PluginsPage() {
         {connectors.length > 0 ? (
           <section className="mt-8">
             <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[15px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
               <div className="text-[12px] text-[var(--bone-35)]">Messaging, email, code and calendars</div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -167,7 +165,7 @@ export function PluginsPage() {
         {skills.length > 0 ? (
           <section className="mt-8">
             <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[15px] font-semibold text-[var(--bone-90)]">Popular skills</div>
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular skills</div>
               <div className="text-[12px] text-[var(--bone-35)]">Ready-made ways the AI can help</div>
             </div>
             <div className="grid grid-cols-2 gap-3">

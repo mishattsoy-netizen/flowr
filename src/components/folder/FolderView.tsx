@@ -171,7 +171,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
             backgroundSize: '8px 8px',
           }}
         />
-        <span className="text-[10px] font-medium text-[var(--bone-40)] select-none">Empty board</span>
+        <span className="text-[10px] font-normal text-[var(--bone-40)] select-none">Empty board</span>
       </div>
     );
   }

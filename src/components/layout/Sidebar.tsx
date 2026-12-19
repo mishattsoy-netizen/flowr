@@ -1042,7 +1042,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         if (!isSidebarPinned && !effectiveCollapsed) toggleSidebar();
       }}
       className={cn(
-        "h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full",
+        "h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-medium",
         activeDragId && "is-dragging"
       )}
     >
@@ -2050,7 +2050,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
               <span className="text-[12px] font-semibold text-[var(--bone-100)] truncate tracking-wide leading-tight">
                 {sidebarDisplayName}
               </span>
-              <span className="text-[10px] text-[var(--bone-30)] truncate tracking-wide leading-tight">
+              <span className="text-[10px] font-normal text-[var(--bone-30)] truncate tracking-wide leading-tight">
                 {activeWorkspace?.name || 'Personal'}
               </span>
             </div>

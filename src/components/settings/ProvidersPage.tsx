@@ -511,7 +511,7 @@ export function ProvidersPage() {
                         </span>
                       ) : null}
                       <SettingsButton
-                        variant={isEditing ? "secondary" : "primary"}
+                        variant="secondary"
                         className="h-8 px-3 text-[12.5px]"
                         disabled={busy !== null}
                         onClick={() => openEditor(item)}

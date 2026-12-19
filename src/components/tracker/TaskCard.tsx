@@ -149,7 +149,7 @@ export function TaskCardUI({
               </div>
             ))}
             {task.subtasks.length > 3 && (
-              <span className="text-[9px] text-[var(--bone-40)] ml-4.5 font-medium">+{task.subtasks.length - 3} more</span>
+              <span className="text-[9px] text-[var(--bone-40)] ml-4.5 font-normal">+{task.subtasks.length - 3} more</span>
             )}
           </div>
         )}
@@ -190,14 +190,14 @@ export function TaskCardUI({
 
           <div className="flex flex-wrap items-center gap-1.5 justify-end">
             {task.attachments && task.attachments.length > 0 && (
-              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[10px] font-medium bg-[var(--bone-10)] text-[var(--bone-70)] shrink-0">
+              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[10px] font-normal bg-[var(--bone-10)] text-[var(--bone-70)] shrink-0">
                 <Paperclip className="w-2.5 h-2.5 opacity-70" />
                 <span>{task.attachments.length}</span>
               </div>
             )}
             {task.priority && (
               <span className={cn(
-                "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium capitalize shrink-0",
+                "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-normal capitalize shrink-0",
                 task.priority === 'high' ? "bg-red-500/15 text-red-400" :
                   task.priority === 'medium' ? "bg-amber-500/15 text-amber-400" :
                     "bg-blue-500/15 text-blue-400"
@@ -207,7 +207,7 @@ export function TaskCardUI({
             )}
             {task.tag && (
               <span 
-                className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium shrink-0 max-w-[80px] bg-[var(--bone-10)] text-[var(--bone-70)]"
+                className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-normal shrink-0 max-w-[80px] bg-[var(--bone-10)] text-[var(--bone-70)]"
                 title={task.tag}
               >
                 <span className="text-fade truncate max-w-full">
@@ -217,7 +217,7 @@ export function TaskCardUI({
             )}
             {workspaceName && (
               <span 
-                className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
+                className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-normal bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
                 title={workspaceName}
               >
                 <span className="text-fade truncate max-w-full">

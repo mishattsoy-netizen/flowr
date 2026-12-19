@@ -218,7 +218,7 @@ export function ModelsPage() {
     "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-35",
   );
   const ADD_BTN = cn(
-    "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-semibold leading-none text-[var(--bone-100)]",
+    "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-end whitespace-nowrap rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium leading-none text-[var(--bone-100)]",
     TRANSITION,
     FOCUS_RING,
     "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-40",

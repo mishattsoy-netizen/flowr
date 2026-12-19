@@ -63,7 +63,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
           <Search strokeWidth={2} className="h-3.5 w-3.5" />
         </span>
         <span className="ml-[6px] flex-1 truncate text-left text-[14px] tracking-wide">Search</span>
-        <span className="shrink-0 pr-1 font-mono text-[10.5px] text-[var(--bone-35)]">{searchHint}</span>
+        <span className="shrink-0 pr-1 font-mono text-[10.5px] font-normal text-[var(--bone-35)]">{searchHint}</span>
       </button>
       <button
         type="button"
