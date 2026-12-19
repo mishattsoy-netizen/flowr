@@ -1,0 +1,677 @@
+# Flowr Local — Implementation Plan (v0.1 MVP)
+
+> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** Build Flowr Local v0.1 — an open-source desktop workspace whose content lives as plain files in a vault folder (markdown + JSON), with a visible Brain, a TypeScript agent loop (Ollama / LM Studio / OpenRouter / Gemini), free web search/extract, MCP both ways, skills, and git sync.
+
+**Architecture:** Fork-clean new repo (`flowr`) built from the current codebase minus every cloud/auth/admin module. Files in the vault are the source of truth; one Next server process (forked by Electron) owns the vault (writer, chokidar watcher, SQLite FTS index, agent, MCP, git) and the renderer talks to it only through `/api/*`. The Zustand store becomes an in-memory view hydrated from the vault and kept in sync by watcher events.
+
+**Tech Stack:** Next.js 16 (App Router), React 19, TypeScript, Zustand, Electron, better-sqlite3, chokidar, yaml, zod, linkedom, @mozilla/readability, turndown, `@modelcontextprotocol/sdk`, Vitest. Node 24.
+
+**Design + contract:** `FLOWR_LOCAL_MVP.md` (§17 is the data-model → vault-file contract). **Supersedes** `docs/superpowers/plans/2026-12-19-flowr-local.md` (dual-mode SQLite plan, abandoned).
+
+---
+
+## Ground rules
+
+- **New repo folder:** `C:\Users\misha\Documents\Dev\flowr` — fresh git history on `main`, public GitHub repo `mishattsoy-netizen/flowr` created in Task 0.8. The old folder `Flowr App Latest` is **read-only source material** from now on (it holds the cloud app + tag `restore-point-pre-local`).
+- Docs carried into the new repo: `docs/mvp.md` (= this repo's `FLOWR_LOCAL_MVP.md`), `docs/plan-v0.1.md` (= this plan), `docs/ARCHITECTURE.md`, `docs/vault-format.md`, `docs/sync.md`, `docs/mcp.md`, `docs/DECISIONS.md`.
+- **Delete-first.** No `isLocalMode()` guards — cloud code is removed, not disabled.
+- **Layers (imports point downward only):** `app → components → data → lib/*`. `lib/*` never imports React or Electron.
+- TDD for every pure module: write the failing test, run `npx vitest run <file>`, implement, run again, commit. Commit style: `feat(vault): …`, `test(vault): …`, `chore: …`.
+- Gates after every slice: `npx tsc --noEmit` clean · `npx vitest run` green · slice smoke step (manual, written in the task).
+- Known-broken things in the inherited tree to resolve in Slice 0: 2 stale failing tests (`connectorGeometry.test.ts`, `SupabaseProvider.bootHydration.test.ts`), ESLint 9 flat-config missing.
+- Dependency policy: approved new deps are exactly `yaml`, `zod`, `chokidar`, `linkedom`, `@mozilla/readability`, `turndown`, `@modelcontextprotocol/sdk`. Anything else needs a reason written in `docs/ARCHITECTURE.md`.
+
+## Target layout (after Slice 0)
+
+```
+src/
+  app/            thin Next routes + pages (app/, api/vault/*, api/ai/chat, api/local/*, api/mcp)
+  components/     layout, editor, canvas, tasks, brain, chat, settings, dashboard
+  data/           Zustand store + selectors + vaultClient (no fs access)
+  lib/
+    vault/        schemas.ts frontmatter.ts noteFormat.ts canvasFormat.ts writer.ts index.ts watch.ts repo.ts env.ts
+    agent/        engine.ts registry.ts loop.ts prompt.ts guards.ts models/ tools/ web/ skills.ts transcripts.ts
+    mcp/          server.ts client.ts
+    sync/         git.ts
+    geometry/     canvas geometry (existing, kept)
+    editor/       existing editor helpers that survive (reattachBlockIds etc.)
+  electron/       main.js preload.js (window, updater, pdf, reveal)
+scripts/          import-flowr-db.ts export-cloud-brain.mjs smoke.mjs
+design/           DESIGN.md TYPOGRAPHY.md CHECKLIST.md components/
+docs/             ARCHITECTURE.md vault-format.md sync.md mcp.md DECISIONS.md mvp.md plan-v0.1.md
+```
+
+---
+
+## Slice 0 — Fork-clean scaffold
+
+### Task 0.1: Create the new repo directory with a curated copy
+
+```bash
+mkdir -p "C:/Users/misha/Documents/Dev/flowr" && cd "C:/Users/misha/Documents/Dev/flowr"
+SRC="C:/Users/misha/Documents/Dev/Flowr App Latest"
+cp -r "$SRC/src" "$SRC/electron" "$SRC/package.json" "$SRC/package-lock.json" \
+      "$SRC/tsconfig.json" "$SRC/next.config.ts" "$SRC/postcss.config.mjs" \
+      "$SRC/vitest.config.ts" "$SRC/build.js" "$SRC/.gitignore" "$SRC/.gitattributes" .
+cp "$SRC/DESIGN.md" "$SRC/TYPOGRAPHY.md" "$SRC/FLOWR_LOCAL_MVP.md" .
+git init -b main
+```
+
+**Verify:** `ls` shows only the copied paths; `git status` is all untracked; nothing from `.env`, `.next`, `node_modules`, `supabase/`, prompt folders was copied. **Commit** `chore: curated fork of flowr-app (cloud modules to be removed)`.
+
+### Task 0.2: Rehome docs, design notes, repo meta
+
+**Files:** create `design/` (`DESIGN.md`, `TYPOGRAPHY.md` moved here; `design/components/*.md` ← the component notes currently in old repo `supabase/`: PREFERENCES, action_button, cancel_button, default_action_popup, default_slider, default_small_icon_button, default_switcher, left_sidebar, manifest, mono_pill, navigation_states_colors, options_popup, page_header; new `design/CHECKLIST.md` with the §15.2 PR checklist), `docs/mvp.md` ← `FLOWR_LOCAL_MVP.md` (keep the root file too or move; root copy stays as `SPEC.md`? → keep `docs/mvp.md` only and delete the root copy), `docs/ARCHITECTURE.md` (layout + data-flow diagram from §11 + "where new code goes" table + approved deps), `docs/vault-format.md` (copy §5 + §17 as the public contract), `docs/DECISIONS.md` (entries: 2026-12 outcompeted by Claude → pivot; fork-clean; files-as-truth; Hermes reference; no keyless vendor ring), `docs/sync.md`, `docs/mcp.md` (stubs to fill in Slices 6–7), `README.md` (stub: one-liner + "v0.1 in development"), `AGENTS.md` (contributor rules: run `npx tsc --noEmit` + `npx vitest run` before done; use design tokens; new file ≤ 400 lines; no new deps without updating ARCHITECTURE.md; commit conventions), `CLAUDE.md` (points to AGENTS.md), `CONTRIBUTING.md`, `CHANGELOG.md` (keep-a-changelog, `0.1.0-alpha.0 — unreleased`), `LICENSE` (MIT, Mikhail Tsoy 2026), `.env.example` (comment-only template: explains keys live in `<vault>/.flowr/.env`, lists `OPENROUTER_API_KEY=`, `GEMINI_API_KEY=`, `BRAVE_SEARCH_API_KEY=`, `EXA_API_KEY=`, `TAVILY_API_KEY=`, `FIRECRAWL_API_KEY=`).
+
+**Commit** `docs: repo meta, design system notes, architecture and vault-format docs`.
+
+### Task 0.3: Delete cloud / dead modules
+
+**Steps** (delete, don't disable; then fix compile by iterative `npx tsc --noEmit`):
+
+1. Delete routes: `src/app/{login,auth,admin,welcome,get-the-app,account-deleted,settings?}` — keep `settings` (settings UI survives) → delete the rest. Delete `src/app/api/{admin,account,auth,telegram,usage,gemini,groq,openrouter,search,images,feedback,upload,og-preview,local? (not existing),ai,dev-*}`. `src/app/api/ai/chat/route.ts` is deleted too — rewritten in Slice 5.
+2. Delete `src/middleware.ts`, `src/utils/supabase/`, `src/lib/supabase.ts`, `src/lib/sync.ts`, `src/lib/canvasSync.ts`, `src/lib/loadFromSQLite.ts`, `src/lib/legacyImport.ts`, `src/lib/tier.ts`, `src/lib/platformGate.ts`, `src/lib/accountDeletion.ts`, `src/lib/encryption.ts`, `src/lib/vault.ts` (Supabase secrets), `src/lib/chat.ts`, `src/lib/router-config.ts`, `src/lib/urls.ts`, `src/lib/env.ts` (replaced by simple `isDesktop()` only).
+3. Delete `src/lib/bot/**` **except** `services/brainCompiler.ts`, `services/brainTypes.ts`, `toolLoopConfig.ts` → move these three to `src/lib/agent/` (`guards.ts` for toolLoopConfig) and fix their imports (they must not import supabase).
+4. Delete `src/lib/canvas/flowrFile.ts` (dead), `src/lib/canvasExport.ts` stays, `src/components/admin/**`, `src/components/auth/**`, `src/components/AuthProvider.tsx`, `src/components/SupabaseProvider.tsx`, landing/pricing/roadmap components, upgrade/account modals, `src/lib/editor/frontmatter.ts`, duplicate markdown modules: `src/lib/utils/markdownToBlocks.ts`, and the markdown helpers in `src/data/store.helpers.ts` (they are replaced by `lib/vault/noteFormat.ts` in Slice 1 — until then comment the call sites or stub a local copy; simplest: keep `markdownBlocks.ts` as the single interim converter and delete the other two).
+5. Simplify `src/app/app/AppClient.tsx` + `src/app/layout.tsx`: no AuthProvider/SupabaseProvider; render the shell straight from the store (empty until Slice 2).
+6. Delete `electron/db.js`; strip `flowrDB` block from `electron/preload.js` and `db:*` handlers from `electron/main.js`.
+7. Delete tests whose modules were deleted. Fix or delete the 2 stale failing tests.
+
+**Verify:** `npx tsc --noEmit` → 0 errors; `npx vitest run` → green; `npm run dev` serves `/app` (no login redirect) with an empty-state shell. **Commit** `refactor: remove cloud, auth, billing, admin and router modules`.
+
+### Task 0.4: package.json + deps
+
+- `name: "flowr"`, `version: "0.1.0-alpha.0"`, `license: "MIT"`, `description` (one-liner), add scripts `typecheck: "tsc --noEmit"`, `test: "vitest run"`, `lint: "eslint ."`.
+- Remove deps of deleted code: `@supabase/*`, `@tiptap/*` (dead), provider SDKs that are no longer imported (run `npx knip --include dependencies --include unused` to get the list; remove what it reports and the build still passes), telegram/email libs, credits-related.
+- Add: `yaml`, `zod`, `chokidar`, `linkedom`, `@mozilla/readability`, `turndown`, `@modelcontextprotocol/sdk`.
+- `npm install` → `npm run build` (via `node build.js`) passes.
+
+**Verify:** `node -e "require('yaml');require('zod');require('chokidar');require('linkedom');require('turndown');require('@mozilla/readability');require('@modelcontextprotocol/sdk/server/mcp.js')"` works (check actual SDK subpath after install). **Commit** `chore(deps): prune cloud deps, add vault/agent deps`.
+
+### Task 0.5: Electron shell = window, updater, PDF, reveal only
+
+**Files:** `electron/main.js`, `electron/preload.js`
+- Fork env: `FLOWR_DESKTOP: '1'`, `FLOWR_VAULT: <vault path from userData config>` (store the chosen path in `app.getPath('userData')/flowr.json`; if missing, leave empty → first-run wizard in Slice 2).
+- Preload: keep `__FLOWR_DESKTOP__`, `flowrDesktop.{isFullscreen, onFullscreenChange}`, `flowrPdf.exportPdf`, `flowrUpdater.*`; add `flowrDesktop.revealItem(path)` → `ipcMain.handle('shell:reveal', (_, p) => shell.showItemInFolder(p))`; remove `flowrDB`.
+- Delete `AppState.flowrDB`-related code in `src/data/store.ts` (the desktop SQLite subscriber block, `pendingModeWrites`, `debouncedPushEntity/Task/Space`, `syncMode` branching) — the store becomes pure in-memory + UI prefs.
+
+**Verify:** `npm run electron:dev` opens the window, devtools clean of IPC errors. **Commit** `refactor(electron): window/updater/pdf/reveal only`.
+
+### Task 0.6: Lint, CI, tests baseline
+
+- Add `eslint.config.mjs` (ESLint 9 flat config, next + typescript presets existing in package.json), fix errors that pre-date the fork only where trivial.
+- `.github/workflows/ci.yml`: node 24, `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` on push/PR.
+- `.github/workflows/release.yml`: on tag `v*`, Windows + macOS `npm run electron:build`, upload artifacts to the GitHub release (uses `softprops/action-gh-release` or `gh release upload`).
+
+**Verify:** `npm run lint`, `npm run typecheck`, `npm test` all pass locally. **Commit** `ci: typecheck, lint and tests on push`.
+
+### Task 0.7: Secret scan + create public repo
+
+```bash
+grep -rInE "sk-[A-Za-z0-9]{10,}|eyJ[A-Za-z0-9_-]{20,}|service_role" --exclude-dir=node_modules --exclude-dir=.next . | head
+gh repo create mishattsoy-netizen/flowr --public --source=. --push --description "Your second brain as a folder of files - notes, canvas, tasks and a visible memory graph, open to any AI agent" --license mit
+gh repo edit mishattsoy-netizen/flowr --add-topic local-first --add-topic ai-agent --add-topic second-brain --add-topic knowledge-management --add-topic mcp --add-topic electron --add-topic nextjs --add-topic notes-app --add-topic privacy
+```
+
+**Verify:** grep returns only docs/plan text (no real keys); `gh repo view mishattsoy-netizen/flowr --json isPrivate` → false; CI green on the first push. **Commit** — (push only).
+
+---
+
+## Slice 1 — Vault core (`src/lib/vault/`)
+
+### Task 1.1: `schemas.ts` — zod contracts + path helpers
+
+**Files:** create `src/lib/vault/schemas.ts`, test `src/lib/vault/schemas.test.ts`
+
+```ts
+import { z } from 'zod'
+
+export const IdPrefix = { note: 'n', canvas: 'c', task: 't', brainNode: 'b', chat: 'k' } as const
+
+export const NoteFrontmatter = z.object({
+  id: z.string(), title: z.string(), icon: z.string().optional(),
+  tags: z.array(z.string()).default([]), order: z.number().optional(),
+  font_family: z.enum(['serif', 'sans']).optional(), brain_only: z.boolean().optional(),
+  created: z.string(), updated: z.string(),
+}).passthrough()                                   // keep unknown fields
+
+export const TaskFrontmatter = z.object({
+  id: z.string(), title: z.string(),
+  status: z.enum(['todo', 'in-progress', 'done']).default('todo'),
+  priority: z.enum(['low', 'medium', 'high']).nullish(),
+  due: z.string().nullish(), end_date: z.string().nullish(), include_time: z.boolean().optional(),
+  reminder: z.string().nullish(), workspace: z.string().nullish(),
+  position: z.number().nullish(), tag: z.string().nullish(), color: z.string().nullish(),
+  difficulty: z.number().nullish(), created: z.string(), completed_at: z.string().nullish(),
+  updated: z.string(),
+}).passthrough()
+
+export const BrainNodeFrontmatter = z.object({
+  id: z.string(), type: z.enum(['memory', 'entity', 'workspace', 'section']),
+  label: z.string(), priority: z.number().default(0), pinned: z.boolean().default(false),
+  enabled: z.boolean().default(true),
+  position: z.object({ x: z.number(), y: z.number() }).nullish(),
+  links: z.array(z.object({
+    to: z.string(), label: z.string().default(''),
+    from_side: z.enum(['top','right','bottom','left']).nullish(),
+    to_side: z.enum(['top','right','bottom','left']).nullish(),
+  })).default([]),
+  ref: z.string().nullish(), section_id: z.string().nullish(),
+  tag_name: z.string().nullish(), tag_color: z.string().nullish(),
+  active_from: z.string().nullish(), active_until: z.string().nullish(),
+  created_by: z.enum(['user', 'bot']).default('user'),
+  created: z.string(), updated: z.string(),
+}).passthrough()
+
+export const FlowrConfig = z.object({
+  version: z.literal(1),
+  vault: z.object({ name: z.string().default('Main') }).default({ name: 'Main' }),
+  model: z.object({
+    provider: z.enum(['ollama', 'lmstudio', 'openrouter', 'gemini']).default('ollama'),
+    model: z.string().default(''), temperature: z.number().default(0.7),
+  }),
+  web: z.object({
+    backend: z.string().default('ddgs'), search_backend: z.string().optional(),
+    extract_backend: z.string().default('local'), extract_char_limit: z.number().default(15000),
+    extract_timeout: z.number().default(120), cache_enabled: z.boolean().default(true),
+    cache_ttl_minutes: z.number().default(20), searxng_url: z.string().optional(),
+  }).default({}),
+  agent: z.object({ max_hops: z.number().default(8), history_messages: z.number().default(30), confirm_writes: z.boolean().default(false) }).default({}),
+  skills: z.object({ dirs: z.array(z.string()).default(['skills']) }).default({ dirs: ['skills'] }),
+  mcp: z.object({ servers: z.array(z.any()).default([]) }).default({ servers: [] }),
+  sync: z.object({ provider: z.string().default('git'), remote: z.string().default('origin'), branch: z.string().default('main'), auto_commit: z.boolean().default(true), interval_min: z.number().default(10) }).default({}),
+}).passthrough()
+
+export function slugify(title: string): string          // lower, ascii-ish, dashes, max 60, fallback 'untitled'
+export function newId(prefix: string): string           // `${prefix}_${8 hex}` via crypto.randomUUID()
+export function vlog(...a: unknown[])                    // date-prefixed logger → console (never logs secrets)
+```
+
+**Test:** parse valid/invalid for each schema, `.passthrough()` keeps unknown keys, `slugify('Hello, World! / test')` → `hello-world-test`, ids unique. **Commit** `feat(vault): zod schemas and path helpers`.
+
+### Task 1.2: `frontmatter.ts`
+
+**Files:** create `src/lib/vault/frontmatter.ts`, test `src/lib/vault/frontmatter.test.ts`
+
+```ts
+export interface ParsedFile<T> { data: T; body: string; raw: string }
+export function parseMd<T>(raw: string, schema: z.ZodType<T>): ParsedFile<T>  // splits leading `---\n…\n---\n` ONLY at file start; YAML.parse; schema.parse; throws VaultParseError with reason
+export function serializeMd<T>(data: T, body: string): string               // `---\n` + YAML.stringify(data) + `---\n\n` + body.trimEnd() + `\n`
+```
+
+Discipline: frontmatter is split **before** block parsing (a body `---` divider is never confused with the fence). Bad frontmatter throws `VaultParseError` (file stays on disk untouched; surfaces in UI/index as `broken`).
+
+**Test:** round-trip with every schema; body starting with `---`; CRLF input; invalid YAML → error carries file path; unknown keys survive round-trip. **Commit** `feat(vault): markdown frontmatter parser/serializer`.
+
+### Task 1.3: `noteFormat.ts` — the single note↔markdown converter
+
+**Files:** create `src/lib/vault/noteFormat.ts`, test `src/lib/vault/noteFormat.test.ts` (fixtures copied from old `markdownBlocks.test.ts`, `ListBlock.roundtrip.test.ts`)
+**Contract:** §17.3 of `docs/mvp.md` (read it before coding).
+
+```ts
+import type { EditorBlock } from '@/data/store.types'
+export function blocksToMarkdown(blocks: EditorBlock[]): string
+export function markdownToBlocks(md: string): EditorBlock[]
+```
+
+Start from old `lib/editor/markdownBlocks.ts` (parser + serializer) and fix it to the contract:
+- inline HTML ↔ markdown via `linkedom` DOM (`<strong>`, `<em>`, `<code>`, `<a>`, `<br>` kept; `<u>`, `<s>`, colour spans dropped; `[@Title](flowr:type:id)` and `[pill:Label](url)` kept as anchor markup)
+- checklist always `- [ ]` / `- [x]`; nested lists by 2-space indent against `children`
+- `#`→title, `##`→heading, `###`→subheading, `####`+→subheading; mono → fenced code; quote → `>`; divider → `---`
+- GFM pipe tables from `tableData: string[][]`; images `![caption](assets/x.png)`; video raw `<video src="…" controls></video>` line; link block → `[Label](url)` paragraph
+- ids regenerated on parse (`generateId`)
+- export `blocksToPlainText(blocks)` (for prompt context and chat tool results) using the same walker.
+
+**Test:** every row of the §17.3 table has a fixture: `markdownToBlocks(blocksToMarkdown(b))` deep-equals `b` for every lossless type (title/heading/sub/mono/quote/divider/bullet/numbered/checklist/table/image/inline-link/mention/pill); lossy types assert the documented degradation (dashedList→bulletList, link block→text link, mediaItems→N images). `blocksToMarkdown` output starts without frontmatter. **Commit** `feat(vault): note markdown converter (blocks <-> md)`.
+
+### Task 1.4: `canvasFormat.ts`
+
+**Files:** create `src/lib/vault/canvasFormat.ts`, test `src/lib/vault/canvasFormat.test.ts`
+
+```ts
+export interface CanvasFile { formatVersion: 1; id: string; title: string
+  background: { color?: string; opacity?: number; pattern?: 'none'|'grid'|'dots'; patternOpacity?: number; patternColor?: string }
+  blocks: EditorBlock[] }            // blocks stored WITHOUT canvasId
+export function serializeCanvas(entity, blocks): string
+export function parseCanvas(raw: string): CanvasFile   // zod; unknown formatVersion → VaultParseError
+```
+
+**Test:** lossless round-trip of a canvas containing rect, ellipse, arrow (points, bindings, arrowheads, pathMode), freedraw (pointRadiuses), frame + child (`parentId`), text label (`containerId`), grouped blocks (`groupId`), zIndex order; bad JSON → error. **Commit** `feat(vault): canvas .flowr.json format`.
+
+### Task 1.5: `writer.ts` — one write path
+
+**Files:** create `src/lib/vault/writer.ts`, test `src/lib/vault/writer.test.ts` (tmp dirs via `fs.mkdtemp`)
+
+```ts
+export interface VaultWriter {
+  write(relPath: string, content: string): Promise<void>   // queued per path, debounce 150ms default
+  remove(relPath: string): Promise<void>
+  flush(): Promise<void>
+  wasWrittenByApp(relPath: string, withinMs?: number): boolean
+  close(): Promise<void>
+}
+export function createVaultWriter(vaultDir: string, opts?: { debounceMs?: number }): VaultWriter
+```
+
+Rules: serialize per path; atomic write (`<file>.tmp-<rand>` then `rename`); coalesce same-path pending writes; `wasWrittenByApp` map (relPath → epoch ms) so the watcher ignores self-echo; `flush()` before quit (exposed via a `/api/vault/flush` call from Electron `before-quit`); all errors reject the promise and the caller surfaces them.
+
+**Test:** 5 quick writes → one final content on disk; concurrent paths both land; `wasWrittenByApp` true within window; `flush()` waits; unwritable dir rejects. **Commit** `feat(vault): atomic queued vault writer`.
+
+### Task 1.6: `index.ts` — disposable SQLite FTS5 index
+
+**Files:** create `src/lib/vault/index.ts`, test `src/lib/vault/index.test.ts`
+
+- DB at `<vault>/.flowr/index.sqlite`; pragmas WAL + busy_timeout 5000.
+- Tables: `meta(key, value)` (schema_version, vault_id), `docs(id TEXT PK, path TEXT UNIQUE, kind TEXT, title TEXT, body TEXT, tags TEXT, updated INTEGER, size INTEGER, mtime INTEGER, broken INTEGER DEFAULT 0)`, `docs_fts USING fts5(title, body, tags, content='docs', content_rowid='rowid')` + triggers, `entities_tree(path PK, parent TEXT)` derived from `docs.path`.
+- API: `openIndex(vaultDir)`, `upsertDoc(doc)`, `removeDoc(id)`, `search(q, limit=20)` → `{id, path, kind, title, snippet}` (FTS5 MATCH with quoted terms; fallback LIKE on 0-char/short queries), `listDocs(kind?)`, `rebuildFromVault(vaultDir)` (walk disk, parse every file, upsert; used when schema_version differs or `--rebuild`), `getMeta/setMeta`.
+
+**Test:** upsert/search/remove on `:memory:`-style tmp DB; rebuild from a 3-file fixture vault; broken file recorded with `broken=1` and not crashing the rebuild; search ranks title hits. **Commit** `feat(vault): SQLite FTS5 index over vault files`.
+
+### Task 1.7: `watch.ts` — chokidar watcher + typed events
+
+**Files:** create `src/lib/vault/watch.ts`, test `src/lib/vault/watch.test.ts`
+
+```ts
+export type VaultEvent =
+  | { type: 'file_changed'; path: string; id: string | null; kind: FileKind }   // add/change after parse+index
+  | { type: 'file_removed'; path: string; id: string | null }
+  | { type: 'file_broken'; path: string; error: string }
+export function createVaultWatcher(deps: { vaultDir: string; writer: VaultWriter; index: VaultIndex; onEvent: (e: VaultEvent) => void }): { close(): Promise<void> }
+```
+
+- Watch `notes/ tasks/ chats/ brain/ skills/ plugins/ assets/ flowr.yaml`; ignore `.flowr/`, `.git/`, `node_modules/`, dotfiles, `*.tmp-*`.
+- `awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 30 }`; skip events where `writer.wasWrittenByApp(path)`; parse → validate → index → emit; parse failure → `file_broken` (never throw).
+- Config changes (`flowr.yaml`) emit `file_changed` with `kind: 'config'` (hot reload).
+
+**Test:** real tmp dir + writer: write via writer → no echo event; write via `fs.writeFile` → event after debounce, index updated; delete → `file_removed`; invalid frontmatter → `file_broken`. **Commit** `feat(vault): watcher with self-write suppression`.
+
+### Task 1.8: `repo.ts` — the vault repository (CRUD + initVault)
+
+**Files:** create `src/lib/vault/repo.ts`, test `src/lib/vault/repo.test.ts`
+
+- `initVault(dir)`: mkdir `notes tasks chats brain/main skills plugins assets .flowr/{cache/web,logs,backups}`; write `AGENTS.md` (§5.2 text), `flowr.yaml` (FlowrConfig defaults), `.gitignore` (`.flowr/\n.DS_Store\nThumbs.db`), `brain/main` empty; idempotent (never overwrites existing files).
+- `createRepo(vaultDir)` returns typed functions (each writes through `VaultWriter` → watcher → index):
+  - notes/canvases: `listTree()` (folders+files from index/tree), `getEntity(id)`, `createNote({title, parentPath, blocks, ...})`, `createCanvas({title, parentPath})`, `updateNote(id, {title?, blocks?, tags?, icon?})`, `updateCanvas(id, {title?, blocks?, background?})`, `moveEntity(id, parentPath)`, `deleteEntity(id)` (file or folder), `renameEntity(id, newTitle)` (filename follows slug of title, id stays in frontmatter)
+  - tasks: `listTasks()`, `createTask(input)`, `updateTask(id, patch)` (status/done ⇄ completed), `deleteTask(id)`
+  - brain: `listBrains()` (folder names under `brain/`), `getBrainGraph(brain)`, `addBrainNode`, `updateBrainNode` (syncs `links` → edges), `removeBrainNode` (removes node + dangling links), `linkNodes`, `unlinkNodes`
+  - chats: `listChats()`, `createChat`, `appendTurn(chatId, {role, content, toolLog?})`, `renameChat`, `deleteChat`
+  - config: `getConfig()`, `updateConfig(patch)` (deep merge → `flowr.yaml`), `getEnvKeys()` (read `.flowr/.env`, returns names only), `setEnvKey(name, value)`, `clearEnvKey(name)` — see Task 2.1 for `.env` file handling
+  - `rebuildIndex()`
+
+**Test:** tmp vault end-to-end — initVault idempotent; create note → `notes/<ws>/<Title>.md` exists with valid frontmatter and body; rename keeps `id`; move changes path; task lifecycle done ⇄ completed; brain node + link → graph; chat append; delete removes file; watcher/index updated (async wait helper). **Commit** `feat(vault): vault repository and initVault`.
+
+---
+
+## Slice 2 — Vault service in the app + Providers settings
+
+### Task 2.1: `env.ts` — `.flowr/.env` handling
+
+**Files:** create `src/lib/vault/env.ts`, test `src/lib/vault/env.test.ts`
+
+```ts
+export function parseEnvFile(raw: string): Record<string, string>
+export function setEnvKey(vaultDir: string, name: string, value: string): void   // preserves order/comments; creates file 0600
+export function clearEnvKey(vaultDir: string, name: string): void
+export function readEnv(vaultDir: string): Record<string, string>               // never logged
+export function maskKey(v: string): { last4: string }
+export const KNOWN_KEY_NAMES = ['OPENROUTER_API_KEY','GEMINI_API_KEY','BRAVE_SEARCH_API_KEY','EXA_API_KEY','TAVILY_API_KEY','FIRECRAWL_API_KEY','MCP_TOKEN'] as const
+```
+
+**Test:** set/clear/round-trip; comments and order preserved; file mode 0600 (POSIX); values with `=` and quotes; API layer (Task 2.5) never returns raw values. **Commit** `feat(vault): .flowr/.env key store`.
+
+### Task 2.2: Vault service singleton + `/api/vault/*` routes
+
+**Files:** create `src/lib/vault/service.ts` (lazy singleton: resolves vault dir from `process.env.FLOWR_VAULT` or config, wires writer+index+watcher+repo, exposes `getVault()`), `src/app/api/vault/route.ts` (GET bootstrap: `{ vault: {path, name, exists}, config, tree, tasks, brains, chats, skills, plugins }`; POST `{ action: 'init', path }` → `initVault` + save path via Electron IPC when desktop), plus routes: `api/vault/notes/route.ts`, `api/vault/notes/[id]/route.ts`, `api/vault/canvases/[id]/route.ts`, `api/vault/tasks/route.ts`, `api/vault/tasks/[id]/route.ts`, `api/vault/brain/route.ts` (GET graph, POST node ops), `api/vault/chats/route.ts`, `api/vault/chats/[id]/route.ts`, `api/vault/events/route.ts` (SSE stream from watcher), `api/vault/rebuild/route.ts`. Tests: route handlers called directly with `Request` (no HTTP server needed) on a tmp vault.
+
+**Verify:** `curl localhost:3000/api/vault` returns the bootstrap JSON for a dev vault (`FLOWR_VAULT=~/Dev/vault-dev npm run dev`). **Commit** `feat(vault): service and API routes`.
+
+### Task 2.3: App hydration — store talks to the vault
+
+**Files:** modify `src/data/store.ts` (persistence layer only — do not touch UI actions' logic), create `src/data/vaultClient.ts` (typed fetch wrappers + SSE subscribe), modify `src/app/app/AppClient.tsx`.
+- Boot: `/api/vault` → map files to store shapes: `tree` → `entities` (folders, notes, canvases; `workspace` type for top-level folders; `content: EditorBlock[]` parsed), `tasks` → `tasks`, `brains` → `brainCanvasStateByBrain` seed. No `spaces` (single implicit space; components reading `spaces` get one static `{id:'vault', name:'Vault'}` — grep and simplify).
+- Store mutations that persisted before now call `vaultClient`: `updateEntityContent` (debounced 1 s → `PATCH note`), `addEntity`/`createNote`/`createCanvas`/`renameEntity`/`moveEntity`/`deleteEntity`, task actions, canvas block actions (canvas page persists whole block list — Task 3.3), prefs stay in zustand persist (IndexedDB) only for UI state (tabs, sidebar, theme) — no content in localStorage.
+- SSE `file_changed`/`file_removed` → refresh that entity in store; `file_broken` → toast.
+- Delete `zustand persist` `partialize` for entities/tasks/blocks (content no longer in IndexedDB) and the old migration code for content.
+
+**Test:** unit tests for the mappers (`tree → entities`, `task → AppTask`, `blocks → entity.content`); manual: run app on tmp vault fixture, open note, edit → file changes on disk. **Commit** `feat(data): hydrate store from vault and persist through vault API`.
+
+### Task 2.4: First-run wizard
+
+**Files:** create `src/app/first-run/page.tsx` (or modal in `AppClient` when `vault.exists === false`), `src/components/onboarding/FirstRunWizard.tsx`.
+Steps: (1) choose folder — text field prefilled `~/Flowr` + "Browse" (Electron `dialog.showOpenDialog` via IPC `flowrDesktop.pickFolder`), calls `POST /api/vault {action:'init', path}`; (2) Providers quick step — "Detect Ollama" (shows models) / "Detect LM Studio" / or paste OpenRouter/Gemini key → saved (reuses Task 2.5 API); "Skip — I'll do it later"; (3) done → `/app`. Local-only defaults; no account language.
+
+**Verify:** fresh `FLOWR_VAULT` unset + no config → wizard appears; pick folder → structure created (list `~/Flowr`), app opens. **Commit** `feat(onboarding): first-run vault + provider wizard`.
+
+### Task 2.5: Settings → Providers page (API + UI)
+
+**Files:** create `src/app/api/local/config/route.ts` (GET: `{ vaultPath, model, web, keys: Record<KnownKey,{configured:boolean,last4:string|null}>, local: { ollama: {url, reachable, models?}, lmstudio: {url, reachable, models?} } }`; PUT: patch `{ model?, web? }` → `updateConfig`; POST: `{ setKeys?: Record<string,string>, clearKeys?: string[] }` → env store; never echoes values), `src/app/api/local/test/route.ts` (POST `{ target: 'ollama'|'lmstudio'|'openrouter'|'gemini'|'brave'|'exa'|'tavily'|'firecrawl'|'searxng' }` → one cheapest real call, `{ ok, detail?, latencyMs }`); UI `src/components/settings/ProvidersPage.tsx` (replaces the old AI settings tab) built from existing primitives (mono pills for status, small icon buttons, switcher, options popup).
+Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model list, no key), LM Studio (URL, Detect, no key), OpenRouter (masked key field, Save/Replace/Clear, Test), Gemini API (same). **Web** rows: Brave Search, Exa, Tavily, Firecrawl (masked key + Test each), SearXNG (URL + Test). Each row shows status dot: gray not set · green test ok · amber set-not-tested · red test failed. Copy uses sentence-case; no marketing text.
+
+**Test:** route unit tests (GET never contains a full key; POST set then file contains it; clear removes; test route returns `ok:false` with message when upstream fails — mock fetch). **Verify:** in the app paste a fake key → saved to `.flowr/.env`; Test shows a red dot with a readable error. **Commit** `feat(settings): Providers page for AI and web keys`.
+
+### Task 2.6: Settings → Model page
+
+**Files:** `src/components/settings/ModelPage.tsx`, `src/app/api/local/detect/route.ts` (GET `?provider=ollama|lms…` → model list from Ollama `/api/tags` or LM Studio `/v1/models`; OpenRouter `/api/v1/models` public list optional). Pick provider → pick model (or free-text when offline) → PUT `/api/local/config { model: { provider, model, temperature } }`. Test button = Task 2.5 test route for the model provider.
+
+**Verify:** choose Ollama model → chat-worthy config stored in `flowr.yaml`. **Commit** `feat(settings): model selection page`.
+
+### Task 2.7: Settings → Vault page
+
+**Files:** `src/components/settings/VaultPage.tsx` — shows vault path, "Reveal in file manager" (`flowrDesktop.revealItem`), "Rebuild index" → `POST /api/vault/rebuild`, index stats (docs count, broken count, last rebuild). **Commit** `feat(settings): vault page`.
+
+---
+
+## Slice 3 — UI on files (notes, canvas, tasks, dashboard)
+
+### Task 3.1: Sidebar from the vault
+
+**Files:** `src/components/layout/Sidebar.tsx`, `TreeItem.tsx`, `src/data/store.ts` selectors.
+- Workspaces = top-level folders of `notes/`; folders/notes/canvases render from store entities (same components). Order = `order` frontmatter (float) else title; drag-drop reorder rewrites `order`/`parentId` via vault API (folders = paths).
+- New **Vault** section (collapsible, below workspaces): entries `Tasks`, `Chats`, `Brain`, `Skills`, `Plugins` each opening its page/folder; context menu "Reveal in file manager" on every tree item; hide `SpaceSwitcher` (single vault; keep component file unused or delete).
+- Remove `divider` entity support; grep for `SpaceSwitcher`, `spaceId` UI usages and simplify.
+
+**Verify:** sidebar matches `notes/` on disk; renaming a file externally renames the sidebar row after watcher; drag a note into a folder → file moves on disk. **Commit** `feat(sidebar): vault-backed tree with Vault section`.
+
+### Task 3.2: Editor ↔ files
+
+**Files:** `src/components/editor/NoteEditor.tsx` (use `blocksToMarkdown/markdownToBlocks` via API payloads — the store already receives `EditorBlock[]` from the parse layer), `src/app/api/vault/notes/[id]/route.ts`.
+- Save path: debounce (existing) → `updateEntityContent` → `PATCH /api/vault/notes/:id { blocks }` → server serializes `blocksToMarkdown` → writer → md file.
+- External edit: SSE `file_changed` for the open note → if editor not dirty, re-seed blocks; if dirty, toast "File changed on disk — Reload / Keep mine".
+- Remove block-id instability issues: editor keys stay client-side; on reload ids regenerate.
+
+**Verify:** type in a note → `.md` file updates within ~1.5 s with correct markdown; edit the md in VS Code → editor shows the change (or the toast when dirty). **Commit** `feat(editor): persist notes as markdown files`.
+
+### Task 3.3: Canvas ↔ `.flowr.json`
+
+**Files:** `src/components/canvas/CanvasPage.tsx`, canvas store actions in `src/data/store.ts`, `src/app/api/vault/canvases/[id]/route.ts`.
+- Canvas page keeps its in-memory `blocks` slice behaviour; persistence: debounced `PUT /api/vault/canvases/:id { blocks, background }` → `serializeCanvas` → file; hydration from bootstrap (canvases come with blocks).
+- Delete cloud `canvasSync` residues and `replaceCanvasBlocks` sync guards; keep drag/z-order/binding logic untouched.
+
+**Verify:** draw shapes/arrow, add frame, reload app → identical canvas from `.flowr.json`; file opens as readable JSON. **Commit** `feat(canvas): persist canvases as .flowr.json`.
+
+### Task 3.4: Tasks ↔ `tasks/*.md`
+
+**Files:** `src/components/tracker/TrackerPage.tsx` (+ `TaskCard`, `TaskInspectorPanel`), `src/app/api/vault/tasks/*`.
+- Keep `buildColumns()` exactly (todo / inProgress / today / overdue / completed) mapped to frontmatter: `todo`, `in-progress`, `done` + `due`.
+- `addTask` → POST creates `tasks/<slug>.md`; edits → PATCH (title/status/priority/due/end_date/note/description/tag/position/workspace/subtasks checklist/attachments links); drag between columns → same writer calls as today's `updateTask`; `completed` ⇄ `status: done`.
+- Workspace filter uses the top-level folder name in `workspace:`; task `position` float preserved.
+
+**Verify:** create task in UI → `tasks/<slug>.md` with frontmatter; drag to Done → `status: done`; edit the md due date externally → card moves to Today/Overdue. **Commit** `feat(tasks): persist tasks as markdown files`.
+
+### Task 3.5: Dashboard on vault
+
+**Files:** `src/components/dashboard/**`.
+- Keep bento layout; widgets read from store (already). Remove widgets that depended on deleted cloud features (grep for `/api/usage`, `tier`, `logWebInteraction`); Recent cards read entities; Tasks widget uses `buildColumns`.
+
+**Verify:** dashboard renders on a seeded vault fixture; no network calls on load (devtools Network shows none besides `/api/vault` + events). **Commit** `feat(dashboard): vault-backed dashboard, drop cloud widgets`.
+
+### Task 3.6: Slice smoke
+
+Manual script run on a fresh vault: create note with a table + checklist + image (upload → `assets/media/<sha1>.png`, md link `assets/…`) → file appears; reload app → identical; edit md externally → app updates; create canvas, task; both files valid. **Commit** `test: slice 3 smoke checklist in docs/RELEASE.md`.
+
+---
+
+## Slice 4 — Brain on files
+
+### Task 4.1: Brain compile from repo
+
+**Files:** `src/lib/vault/brain.ts`, test `src/lib/vault/brain.test.ts`; keep `src/lib/agent/brainTypes.ts` + `brainCompiler.ts` (from the fork; verify no supabase imports).
+- `loadCompileNodes(repo, brain)` → resolve `ref`/`entity`/`workspace` nodes to entity title+markdown (from note blocks via `blocksToPlainText`), broken refs → `resolved: null`.
+- `buildBrainPromptSection(brain)`: compile → markdown section string (same output shape as today's `promptBuilder` brain part); empty brain → `''`.
+
+**Test:** fixture repo: note + entity node + workspace node + broken node + section node → output contains titles, no broken ref crash, `budget` dropped markers. **Commit** `feat(brain): compile brain graph for prompts from files`.
+
+### Task 4.2: Brain API (nodes, edges, positions, brains)
+
+**Files:** `src/app/api/vault/brain/route.ts` (GET `?brain=` → `{ brains: [{id,title,isDefault}], nodes, edges, compiledPreview, budget }`; POST actions: `add_node`, `update_node` (position/tag/label/priority/pinned/enabled/ref/active_*), `remove_node`, `connect`, `disconnect`, `update_edge` (label/sides), `create_brain`, `rename_brain`, `delete_brain`), tests on tmp vault.
+- Edge model: derived from node `links` (id `<from>__<to>`); `connect` adds a link to the `from` node; `disconnect` removes it; `update_edge` rewrites the link's label/sides.
+- Node position updates are debounced client-side, one PATCH each.
+
+**Commit** `feat(brain): API over brain markdown files`.
+
+### Task 4.3: Brain UI wired to the vault API
+
+**Files:** `src/components/brain/canvas/BrainCanvasPage.tsx`, `useBrainData.ts` (replace `/api/ai/user-brain` calls with `/api/vault/brain`; same action names to minimise diff), `BrainDetailsPanel.tsx`. Multi-brain list = folders under `brain/`; default = `main`. Keep the drag/positions/budgets behaviour.
+
+**Verify:** add node, drag it (position persisted in frontmatter `position`), link two nodes (appears in both files' `links`), restart app → graph identical; editing a brain md in an editor updates the graph after watcher event. **Commit** `feat(brain-ui): vault-backed graph`.
+
+### Task 4.4: Brain agent tools (registered in Slice 5)
+
+**Files:** `src/lib/agent/tools/brain.ts` — `brain_context`, `brain_add_node`, `brain_update_node`, `brain_link`, `brain_remove_node` over `repo` + `brain.ts`; tests with tmp vault.
+
+**Commit** `feat(agent): brain tool implementations`.
+
+---
+
+## Slice 5 — Agent loop, chat on files, web tools
+
+### Task 5.1: `engine.ts` — the interface
+
+**Files:** `src/lib/agent/engine.ts`
+
+```ts
+export interface AgentTurn { prompt: string; images?: { mime: string; data: Buffer }[]; history?: { role: 'user' | 'assistant'; content: string }[]; chatId?: string; signal?: AbortSignal }
+export type AgentEvent =
+  | { type: 'status'; label: string } | { type: 'text'; delta: string }
+  | { type: 'tool_call'; name: string; args: unknown } | { type: 'tool_result'; name: string; ok: boolean; summary: string }
+  | { type: 'done'; text: string; steps: number } | { type: 'error'; message: string }
+export interface AgentEngine { stream(turn: AgentTurn): AsyncIterable<AgentEvent> }
+```
+
+**Commit** `feat(agent): AgentEngine interface`.
+
+### Task 5.2: `registry.ts`
+
+**Files:** `src/lib/agent/registry.ts`, test — `ToolDef { name; description; parameters; execute(args, ctx) }`, `ToolRegistry.register`, `registerPrefixed(prefix, tools)`, name regex `^[a-zA-Z0-9_-]{1,64}$`, `list()`, `get()`. **Commit** `feat(agent): tool registry`.
+
+### Task 5.3: Model clients (4 providers)
+
+**Files:** `src/lib/agent/models/types.ts`, `openaiCompat.ts` (LM Studio + OpenRouter), `ollama.ts`, `gemini.ts`, `index.ts` (factory by config), tests with mocked `fetch`.
+
+```ts
+export interface ChatMessage { role: 'system'|'user'|'assistant'|'tool'; content: string; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[]; tool_call_id?: string }
+export interface ToolSchema { name: string; description: string; parameters: Record<string, unknown> }
+export interface ModelClient {
+  label: string
+  chat(req: { messages: ChatMessage[]; tools?: ToolSchema[]; signal?: AbortSignal; onDelta?: (t: string) => void })
+    : Promise<{ text: string; toolCalls: { id: string; name: string; arguments: string }[] }>
+}
+```
+
+- `openaiCompat({ baseUrl, apiKey, model, temperature })`: POST `${baseUrl}/chat/completions`, `stream: true`, parse SSE, accumulate `delta.content` + `delta.tool_calls` by index. Defaults: LM Studio `http://127.0.0.1:1234/v1` (no key), OpenRouter `https://openrouter.ai/api/v1` + `OPENROUTER_API_KEY` (+ `HTTP-Referer`/`X-Title` headers optional).
+- `ollama({ baseUrl = http://127.0.0.1:11434, model })`: `/api/chat` stream, `tools` array in Ollama's OpenAI-like shape; map `message.tool_calls`.
+- `gemini({ apiKey, model })`: `@google/generative-ai` or REST `generateContent` streaming; map functionCall/functionResponse parts; system prompt as `systemInstruction`.
+- `createModelClient(cfg, env)` picks; timeouts 120s; errors: `ModelError { provider, message, status? }` with human-readable text.
+
+**Test:** each client parses a scripted SSE/JSON chunk sequence into `{ text, toolCalls }`; onDelta called in order; HTTP error → `ModelError`. **Commit** `feat(agent): model clients for ollama, lm studio, openrouter, gemini`.
+
+### Task 5.4: `loop.ts` — the built-in agent loop
+
+**Files:** `src/lib/agent/loop.ts`, test `src/lib/agent/loop.test.ts`; `guards.ts` = inherited `toolLoopConfig.ts` (hop caps, `checkRepeatedFailure`, `toolCallKey`).
+
+```ts
+export function createBuiltinEngine(deps: { model: ModelClient; tools: ToolRegistry; systemPrompt: (turn: AgentTurn) => Promise<string>; maxHops?: number }): AgentEngine
+```
+
+Behaviour: system+history+user → model (text deltas yielded live) → if tool calls: for each, `tool_call` event, execute, error→`{error}` string as result (no throw), repeat of a failed identical call short-circuited by `checkRepeatedFailure`, `tool_result` event, append tool message → next hop; final → `done`. Unknown tool → error fed back. Hops exhausted → `done` with text (or short note). Cancellation via `turn.signal`.
+
+**Test:** scripted fake model (tool_call then text) → event order + repo side effect; always-failing-call model stops within 2 hops; unknown tool; abort mid-stream. **Commit** `feat(agent): built-in tool-calling loop`.
+
+### Task 5.5: `prompt.ts` — the system prompt
+
+**Files:** `src/lib/agent/prompt.ts`, test. Contents (in order): core identity/behaviour (a trimmed, rewritten version of the old Flowr system prompt from `Final prompts(active1)/` — short, no router/thinking/advisor talk), `[CURRENT CONTEXT]` date/time, vault `AGENTS.md` (capped 20k chars, same idea as Hermes), Brain section via `buildBrainPromptSection('main')`, skills index (name — description per skill, from `lib/agent/skills.ts`), tool-usage rules. **Test:** contains date, brain text, skill lines; respects caps. **Commit** `feat(agent): system prompt builder`.
+
+### Task 5.6: Vault tools
+
+**Files:** `src/lib/agent/tools/content.ts`, `tasks.ts`, `brain.ts` (4.4), `index.ts` (`registerBuiltinTools(registry)`), tests with tmp vault: `list_content`, `search_content`, `read_content`, `create_content`, `update_content`, `list_tasks`, `create_task`, `update_task` — thin wrappers over `repo` + `repo.search`. **Commit** `feat(agent): vault tools`.
+
+### Task 5.7: Web tools (`web_search` + `web_extract`) — Hermes architecture, free defaults
+
+**Files:** `src/lib/agent/web/types.ts`, `search.ts`, `extract.ts`, `truncate.ts`, `cache.ts`, `index.ts` (`createWebTools(cfg, env)` → `ToolDef[]`), tests with mocked `fetch`.
+
+- `search.ts` providers: `ddgs` (default; POST `https://html.duckduckgo.com/html/` with `q=`, parse result anchors/classes into `{title,url,snippet}`; fall back to `https://lite.duckduckgo.com/lite/` if markup changes), `searxng` (`${url}/search?q=…&format=json`), `brave` (`api.search.brave.com/res/v1/web/search`, `X-Subscription-Token`), `exa` (`api.exa.ai/search`), `tavily` (`api.tavily.com/search`), `firecrawl` (`api.firecrawl.dev/v1/search`). Chain: configured search backend → other providers whose key exists → DDGS. Each provider timeout 20s; retry once on 429/5xx then next in chain; result `{ results: [{title,url,snippet}], provider }`.
+- `extract.ts`: `local` = `fetch(url, {redirect:'follow', headers:{'user-agent': 'Flowr/0.1'}})` (30s) → `linkedom` parse → `@mozilla/readability` → `turndown` → markdown (drop images optionally? no, keep links) ; JS-empty result (< 200 chars) → flagged error "page needs a renderer" ; optional `firecrawl` (`/v1/scrape`, `formats:['markdown']`) / `tavily` (`/extract`) keys; SSRF guard: refuse localhost, 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, `*.local`, `::1`, file://, unless `security.allow_private_urls`.
+- `truncate.ts` (port of Hermes's rule): budget from config (default 15000): ≤ budget → whole; > → 75% head + 25% tail cut on line boundaries + footer naming the cache file and "read more with web_extract(page=…)" ; full text never > 2 MB.
+- `cache.ts`: search cache in-memory (normalized query+provider), extract cache on disk `.flowr/cache/web/<sha1(url)>.md` + meta JSON, TTL `cache_ttl_minutes`; coalesce identical in-flight calls; never cache failures or private URLs; `cache_enabled=false` disables.
+- Tools: `web_search {query, limit?}` → numbered results; `web_extract {url | urls[], char_limit?}` → markdown + footer; results report which provider served them.
+
+**Test:** DDGS fixture HTML → parsed results; provider chain failover on 503; truncation boundaries (exact budget, boundary cut, footer text); cache hit/expiry/coalesce; SSRF refusals; readability fixture page → markdown contains article text, drops nav. **Commit** `feat(agent): web_search and web_extract (free-first, Hermes-style budget + cache)`.
+
+### Task 5.8: Chat transcripts as `.md` + chat API
+
+**Files:** `src/lib/agent/transcripts.ts` (uses `repo` chat fns), `src/app/api/ai/chat/route.ts` (local SSE), tests.
+- Transcript write: on final answer, `appendTurn(chatId, {role:'user', content, images?})` + `appendTurn(chatId, {role:'assistant', content, toolLog})`; tool log as `<!-- tool: name {args} → ok|error -->` comments under the assistant section; chat file created lazily on first saved message (`chats/YYYY-MM-DD-<slug>.md`); temp chat → no file.
+- Route: POST `{ prompt, chatId?, history?, images?, isTempChat? }` → resolve config+keys → build model client → registry (vault tools + web tools + brain tools + MCP tools) → engine stream → SSE frames compatible with the existing AIAssistant consumer (`{status}`, `{content: delta}` streaming, final `{content:'', final: text, model, toolResults}`, `[DONE]`); errors → `{error}` frame + HTTP 200 (stream already started) or 4xx before start; `abort` via request signal.
+- Chat list/history from `chats/*.md` via vault API + SSE refresh.
+
+**Test:** route with fake engine (injected via a `?fake=1` test seam or module mock) → SSE frames; transcript file content matches format; temp chat creates nothing; error path emits `{error}`. **Commit** `feat(chat): agent-loop chat route and markdown transcripts`.
+
+### Task 5.9: Chat UI adaptation
+
+**Files:** `src/components/assistant/AIAssistant.tsx`, `src/components/chat/ChatPage.tsx`, `src/data/store.ts` chat slice.
+- Conversations list = chats from `/api/vault/chats`; open → messages parsed from the md; sending → POST `/api/ai/chat`; tool chips rendered from `tool_call`/`tool_result` frames (existing components); remove Supabase chat helpers (`lib/chat.ts` deleted) and `<!-- ATTACHMENTS_JSON -->` logic; attachments: uploads saved to `assets/` (API `POST /api/vault/assets` → returns relative link) and passed to the model as images/files.
+- Message model trimmed: drop `pipelineSteps/classification_trace/routing_trace`; keep `model`, `citations`, `toolResults`.
+
+**Verify (real, the acceptance of the whole slice):** with Ollama running, in the app: "create a task to review my trading notes tomorrow" → reply reports the task → `tasks/review-trading-notes.md` exists; "what's in my brain?" → lists nodes; "search the web for the best free local LLM runners and save a note" → tool calls visible, note created with sources; transcript md written. **Commit** `feat(chat-ui): vault-backed chats and tool activity`.
+
+### Task 5.10: Bundle the deep-research skill
+
+**Files:** `src/lib/vault/seed/skills/deep-research/SKILL.md` (Agent Skills frontmatter: name `deep-research`, description for when to use; body: plan 3–5 queries → parallel searches → pick 3–5 sources → extract → cross-check → write `notes/<workspace>/<Title>.md` with a Sources list → cite in the reply), copied into the vault by `initVault`. **Commit** `feat(vault): bundle deep-research skill`.
+
+---
+
+## Slice 6 — MCP, skills, plugins
+
+### Task 6.1: MCP server (`/api/mcp`)
+
+**Files:** `src/lib/mcp/server.ts`, `src/app/api/mcp/route.ts`, tests (tool-level).
+- Verify the SDK transport export after install: `node -e "console.log(Object.keys(require('@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js')))"` — use the Web-standard Streamable HTTP transport (Next App Router `Request`/`Response`) or, if absent in the installed version, the Node transport behind a small `http.createServer` mounted from Electron main on `127.0.0.1:8787`. Record which one in `docs/mcp.md`.
+- Bearer token `MCP_TOKEN` auto-generated in `.flowr/.env` on first run (Task 2.1), `timingSafeEqual` check, 401 otherwise.
+- Tools: `search_content`, `read_content`, `write_content` (create/update note), `list_items`, `list_tasks`, `create_task`, `update_task`, `brain_search`, `brain_get_nodes`, `brain_add_node`, `brain_link`, `brain_context` — thin wrappers over `repo` + `brain.ts`.
+
+**Verify:** app running; `claude mcp add --transport http flowr http://127.0.0.1:3000/api/mcp --header "Authorization: Bearer <token>"` → `claude mcp list` shows connected → in Claude Code "use flowr to list my notes" returns notes; POST without token → 401. **Commit** `feat(mcp): Flowr MCP server`.
+
+### Task 6.2: MCP client
+
+**Files:** `src/lib/mcp/client.ts`, test with `scripts/fake-mcp-server.mjs` (20-line stdio server using the SDK, one `echo` tool).
+- `connectMcpServers(cfgs: McpServerConfig[])` → `{ tools: ToolDef[], close() }`; stdio (`command`,`args`,`env`) and Streamable HTTP (`url`,`token`); tool name `${server.id}__${tool.name}`; per-server failure logged + skipped; closes after each chat turn.
+- Wire into chat route registry construction (Task 5.8 factory): built-in tools + connected MCP tools.
+
+**Test:** spawn fake server → `fake__echo` in registry → executes and returns `"echo: hi"`. **Commit** `feat(mcp): MCP client and registry merge`.
+
+### Task 6.3: Skills loader + `/skill` commands
+
+**Files:** `src/lib/agent/skills.ts`, test; API `/api/vault/skills` (list/read).
+- Parse every `skills/*/SKILL.md` with gray-matter-equivalent frontmatter (`lib/vault/frontmatter.ts` + zod: `name`, `description` required, optional `when_to_use`, `allowed-tools`, `argument-hint`, `disable-model-invocation`, `user-invocable`); index `{name, description, dir}`; body loaded on demand.
+- Agent side: system prompt gets index lines; tool `skill_read {name}` returns body (+ tells the model to read sibling `references/` files via `read_vault_file`); user `/name` in chat input → route passes the skill body as a preloaded instruction for the turn (frontmatter `disable-model-invocation` respected: hidden from the model's auto list, still invocable by `/name`).
+- Skills may live inside `~/.hermes/skills/**` or `~/.claude/skills/**` only if the user copies them into the vault (no implicit external dirs in v0.1).
+
+**Test:** fixture skill dir → index line, body read, `/weekly-review` invocation marker in prompt; missing description → skill listed as broken (not crash). **Commit** `feat(skills): Agent Skills loader and /commands`.
+
+### Task 6.4: Plugins — spec + tools-only loader + example
+
+**Files:** `src/lib/agent/plugins.ts` (load `plugins/*/plugin.yaml`, validate with zod `{name, version, description, author?, provides?: {tools?: boolean, hooks?: string[], connector?: boolean}, main}`; if `provides.tools !== false` → dynamic `import(file://<abs main>)`, take `default.tools` array of ToolDef-like objects, validate names, register under `plugin_<name>__<tool>`), test with a fixture plugin (`plugins/example-tool/plugin.yaml` + `plugin.mjs` exporting `hello` tool — seeded by `initVault`), `docs/vault-format.md` plugin section. Hooks/connectors are ignored in v0.1 (documented). **Test:** fixture plugin registers `plugin_example-tool__hello`, executes. **Commit** `feat(plugins): tools-only plugin loader + example`.
+
+### Task 6.5: Settings → Connections + Skills panels
+
+**Files:** `src/components/settings/ConnectionsPage.tsx` (MCP server block: endpoint URL, token (masked, "Regenerate"), copy-snippet buttons for Claude Code + Hermes; MCP clients list: add/edit/remove/toggle → `flowr.yaml mcp.servers`, "Test" lists tools), `SkillsPage.tsx` (list skills from API, open folder, reveal `skills/`). **Verify:** copy snippet works end-to-end. **Commit** `feat(settings): connections and skills panels`.
+
+---
+
+## Slice 7 — Git sync
+
+### Task 7.1: `sync/git.ts` — the engine
+
+**Files:** `src/lib/sync/git.ts`, test `src/lib/sync/git.test.ts` (tmp git repo + local bare remote, git binary).
+
+```ts
+export interface SyncStatus { isRepo: boolean; remote: string | null; branch: string; ahead: number; behind: number; dirty: boolean; lastCommit: { sha: string; date: string; message: string } | null; state: 'synced' | 'pending' | 'syncing' | 'error' | 'no-remote' }
+export function createGitSync(vaultDir: string, opts: { remote?: string; branch?: string; commitMessage?: (n: number) => string; autoCommit?: boolean; intervalMin?: number }): GitSync
+```
+
+- `ensureRepo()` — `git init -b main` if needed + write vault `.gitignore` (`.flowr/`, OS junk) + initial commit.
+- `setRemote(url)` (`git remote add origin …` / `set-url`).
+- `commitAll()` — `git add -A` then commit `"vault backup: <YYYY-MM-DD HH:mm>"` only if `git status --porcelain` non-empty; `--no-verify`.
+- `pull()` — `git pull --rebase --autostash origin <branch>`; on conflict: `git rebase --abort`, `git checkout --theirs -- .`? **No** — never auto-destroy: leave the repo paused, return `{ ok:false, conflicts:[paths] }`; UI tells the user which files conflict and offers Keep local (continue rebase using ours) or discard (abort). Documented in `docs/sync.md`.
+- `push()` — `git push -u origin <branch>`; on non-fast-forward → `pull()` then retry once.
+- `auto` — timer `intervalMin` + debounce on vault git-visible changes (watcher events matching synced dirs) → `commitAll` → `push` when remote exists; state machine above; never runs two operations at once (mutex); logs one line per op to `.flowr/logs/sync.log`.
+- Uses `child_process.execFile('git', args, {cwd: vaultDir, env: {…, GIT_TERMINAL_PROMPT: '0'}})`; `git` binary required (checked on first use, error explains install).
+
+**Test:** temp dirs: init/commit/push to bare remote; second clone pulls; delete a file → propagates; conflict scenario (both edit same file) → returns conflicts and leaves repo recoverable; no changes → no empty commit. **Commit** `feat(sync): git sync engine`.
+
+### Task 7.2: Sync API + Settings → Sync UI + top-bar chip
+
+**Files:** `src/app/api/vault/sync/route.ts` (GET status, POST `{action:'init'|'set_remote'|'commit'|'pull'|'push'|'resolve', …}`), `src/components/settings/SyncPage.tsx` (remote URL field, auto toggle + interval, status, last commit, Push / Pull / Commit now buttons, conflict list UI), top-bar state dot in `Shell`.
+- Auto timer lives in the vault service (started when config `sync.auto_commit` and remote present).
+
+**Verify:** two-machine simulation in one PC (two local folders + bare remote): edit on A → auto-push → pull on B → file appears; manual push/pull buttons work. **Commit** `feat(sync): sync API, settings page, status chip`.
+
+---
+
+## Slice 8 — Migration, polish, release
+
+### Task 8.1: Importer `scripts/import-flowr-db.ts`
+
+**Files:** `scripts/import-flowr-db.ts`, test on a small fixture `flowr.db` (build one in the test with the old schema).
+- Reads old SQLite (`entities`, `tasks`, `spaces`), maps per §17: workspaces → `notes/<title>/`, folders → dirs, notes → md via `blocksToMarkdown`, canvases → `.flowr.json` (blocks from `entities.content` JSON), tasks → `tasks/*.md`; images from base64 data URLs → `assets/media/<sha1>.<ext>` + relative link rewrite; empty tags filtered; `divider`/`tag` entities skipped; report `{notes, canvases, tasks, media}` counts.
+- CLI: `npx tsx scripts/import-flowr-db.ts <flowr.db> <vaultDir>` (confirm counts against DB).
+
+**Commit** `feat(scripts): import legacy flowr.db into a vault`.
+
+### Task 8.2: One-time cloud Brain export `scripts/export-cloud-brain.mjs`
+
+Uses the old Supabase URL + service key from env (run once, never committed) → fetches `brains`, `brain_nodes`, `brain_edges` for the user → writes `brain/<brain>/<slug>.md` per §17.2 (edges → `links`). README note in `docs/migration.md`. **Commit** `feat(scripts): one-time cloud brain export`.
+
+### Task 8.3: Smoke script + release checklist
+
+- `scripts/smoke.mjs`: temp vault → `initVault` → boot service → create note/task/canvas/brain node via repo → restart (new service instance) → assert everything reloaded from files; run with `node scripts/smoke.mjs` (compiled via tsx or vitest integration test `src/lib/vault/smoke.test.ts`).
+- `docs/RELEASE.md`: manual checklist (offline start; external edit; sync 2 machines; MCP from Claude Code; web_search/extract without keys; Ollama + OpenRouter chat; installers on Win + macOS).
+
+**Commit** `test: vault smoke test and release checklist`.
+
+### Task 8.4: Package, tag, publish
+
+- `npm run electron:build` on Windows and macOS; tag `v0.1.0-alpha.1` → release workflow uploads installers; bump `version`.
+- README launch pass (§16.1 order: one-liner → demo GIF → screenshots from a **demo vault** → differentiators → install → build → models → MCP snippet → vault format table → architecture → roadmap → design → license).
+- Repo metadata: description, topics, social preview image, pin. `docs/DECISIONS.md` final. `CHANGELOG.md` entry.
+- LinkedIn post material (draft in `docs/launch.md`, not published by the agent).
+
+**Commit** `chore(release): v0.1.0-alpha.1`.
+
+### Task 8.5: Hardening pass
+
+- `npx knip` → remove unused files/exports/deps; ensure no file > ~400 lines among new lib code (split if needed); grep for leftovers: `supabase`, `isLocalMode`, `syncMode`, `tier`, `telegram`, `spaceId` in `src/` → 0 hits (except migrations docs).
+- Run full gates one more time; verify fresh clone instructions in README work in a clean temp dir.
+
+**Commit** `chore: hardening pass and dead-code cleanup`.
+
+---
+
+## Verification checklist (v0.1 is done when all are true)
+
+- [ ] `npx tsc --noEmit`, `npm run lint`, `npx vitest run` green; CI green on main
+- [ ] Fresh install → first-run wizard → `~/Flowr` created with `AGENTS.md`, `flowr.yaml`, folders; works offline
+- [ ] Settings → Providers: paste keys for OpenRouter/Gemini/Brave/Exa/Tavily/Firecrawl; masked, Test buttons real; keys only in `.flowr/.env`
+- [ ] Notes/canvas/tasks/chats/brain/skills exist as files; external edits appear in the app; app edits appear on disk
+- [ ] Editor round-trip follows §17.3 (checklist, table, code, image→assets, mention)
+- [ ] Chat works on Ollama + LM Studio + OpenRouter + Gemini; tool calls create files; transcript saved as md
+- [ ] web_search works with zero keys (DDGS) and web_extract (local); keys switch providers; cached + truncated per spec
+- [ ] Brain: graph edits persist to md; compile feeds the system prompt
+- [ ] MCP server connects from Claude Code (`claude mcp list`), reads notes, adds a brain node; MCP client connects the fake server
+- [ ] Skills: drop a SKILL.md in → listed + `/name` runs; deep-research skill bundled
+- [ ] Git sync: init, auto commit, push/pull between two vaults, conflict reported not auto-resolved
+- [ ] Importer brings old flowr.db + cloud brain into the vault with counts matching
+- [ ] Installers on the GitHub release (Win + macOS); README launch pass; topics/social image; v0.1.0-alpha.1 tagged
+
+## Assumptions taken (owner may veto)
+
+- Single vault = single space; `SpaceSwitcher` retired; workspaces = top-level folders in `notes/`; canvases stored as `.flowr.json` inside the notes tree; media in `assets/`.
+- Note block ids are not persisted (regenerated on load); only `Entity.id` is a cross-reference target.
+- Accepted markdown losses per §17.3 (inline underline/strike/colors/alignment, dashedList→bullet, link block→inline link, media grid→sequential images).
+- UI prefs (tabs/sidebar/theme) stay in the renderer's zustand persist (IndexedDB); vault `.flowr/` holds only `.env`, `index.sqlite`, `cache/`, `logs/`, `backups/`.
+- Git sync shells out to the system `git` binary (no bundled libgit2); conflicts pause and ask, never auto-resolve.
+- Plugins: tools-only loading in v0.1; hooks/connectors are v0.2.
+- Vault path is stored in the Electron `userData/flowr.json` and passed to the server as `FLOWR_VAULT`; default `~/Flowr`.
+- Chat SSE protocol stays compatible with the existing AIAssistant component (status / content-delta / final / [DONE]).

@@ -1,0 +1,36 @@
+# Decisions
+
+Short records of the choices that shaped Flowr Local. Newest last.
+
+## 2026-12 — Pivot to local-first, open source
+Claude Cowork, Cowork/Code, AFFiNE and AppFlowy closed the "AI + notes + canvas in one app" gap. The SaaS version had no edge left. What survived: a visible, user-editable **Brain graph**, one agent with access to **all** content, and — new — content stored as plain files any agent (Claude Code, Hermes, Cursor) can read without the app. Flowr Local is that. MIT, portfolio-grade.
+
+## 2026-12 — Fork-clean, new repo
+Public `mishattsoy-netizen/flowr` starts with fresh git history from a curated copy of the private `flowr-app`; cloud code (auth, Supabase, billing, admin, Telegram, router) is deleted, not disabled. The private repo keeps the cloud app and tag `restore-point-pre-local`. No `isLocalMode()` branches — there is one mode.
+
+## 2026-12 — Files are the truth, SQLite is only an index
+Vault folder (`~/Flowr`) holds markdown + JSON. `.flowr/index.sqlite` (FTS5) is disposable and rebuilt from files. Sync is git. This is what makes the vault agent-readable and future-proof.
+
+## 2026-12 — Borrow structure, don't invent
+- Hermes: `config.yaml`-style settings (`flowr.yaml`), `AGENTS.md` context file, `skills/<name>/SKILL.md`, plugin folders, web-extract budget (15k chars, 75/25 head-tail) and disk cache with footer.
+- Claude Code: Agent Skills standard (frontmatter), plugin manifest ideas, `/skill` commands, MCP usage.
+- Obsidian (+ obsidian-kanban): markdown-backed boards, files-first vault, plugin manifest style.
+- agents.md: `AGENTS.md` as the cross-tool context convention.
+
+## 2026-12 — Agent engine: TypeScript loop in-app, MCP both ways
+The engine is a TS tool-calling loop over a model client (`AgentEngine.stream()`), with a tool registry. MCP client merges external tools; Flowr itself is an MCP server so Claude Code / Hermes can use the vault + Brain. Hermes (Python) is never imported; it can be reached via MCP or its gateway API later. Engine stays swappable behind the interface.
+
+## 2026-12 — One writer process
+The Next server forked by Electron owns vault, index, watcher, agent, MCP, git. Renderer uses HTTP + SSE only. Electron main = window, updater, PDF export, reveal, folder picker.
+
+## 2026-12 — Free-first web tools, no hardcoded keyless endpoints
+`web_search` defaults to DDGS, `web_extract` to a local fetch → Readability → Markdown pipeline. Optional free-tier keys (Brave, Exa, Tavily, Firecrawl) or self-hosted SearXNG improve reliability; the chain always falls back to the free path. Hermes's ring of vendor keyless endpoints was deliberately not copied (unstable, not ours). SSRF rules and cache as in Hermes.
+
+## 2026-12 — Git sync through the system `git` binary
+No bundled libgit2. Auto-commit + push on change/interval; pull is rebase+autostash. Conflicts are never auto-resolved: rebase aborts, the user picks keep-local or discard.
+
+## 2026-12 — Note markdown: one converter, documented losses
+Three parsers and two serializers inherited from the old editor collapse into `lib/vault/noteFormat.ts` (`blocksToMarkdown` / `markdownToBlocks`). Cosmetics that markdown cannot carry (underline, strike, inline colors, alignment, image grids, blocked link type) degrade as documented in `docs/mvp.md` §17.3. `Entity.id` is the only stable cross-reference.
+
+## 2026-12 — Providers settings page
+One Settings → Providers page for every key and endpoint (AI: Ollama, LM Studio, OpenRouter, Gemini API; Web: Brave, Exa, Tavily, Firecrawl, SearXNG). Keys live in `.flowr/.env`, selection in `flowr.yaml`; API exposes only `configured` + `last4`. Missing keys are a normal state.

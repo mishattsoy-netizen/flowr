@@ -364,11 +364,11 @@ export default {
 
 | Layer | Location | Synced? | Rebuildable? |
 |---|---|---|---|
-| Content | `notes/ canvases/ tasks/ chats/ brain/ skills/ plugins/` | yes (git) | — |
+| Content | `notes/ tasks/ chats/ brain/ skills/ plugins/ assets/` | yes (git) | — |
 | Settings | `flowr.yaml` | yes | — |
 | Keys | `.flowr/.env` | **never** | no (user re-enters) |
 | Search index / parse cache | `.flowr/index.sqlite` (FTS5) | no | yes (watcher full scan) |
-| UI state (tabs, layout, theme) | `.flowr/workspace.json` | no | yes (defaults) |
+| UI prefs (tabs, layout, theme) | renderer storage (IndexedDB) | no | yes (defaults) |
 
 ---
 
