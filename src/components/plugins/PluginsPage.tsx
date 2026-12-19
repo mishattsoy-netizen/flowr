@@ -35,7 +35,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-[var(--bone-6)]"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]"
     >
       {item.kind === "connector" ? (
         <BrandIcon id={item.icon} className="h-[22px] w-[22px]" />
@@ -67,7 +67,7 @@ function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (it
           type="button"
           onClick={() => onAction(item)}
           className={cn(
-            "inline-flex h-8 items-center justify-center rounded-[9px] px-3.5 text-[12.5px] font-semibold leading-none",
+            "inline-flex h-8 items-center justify-center rounded-[8px] px-3.5 text-[12.5px] font-semibold leading-none",
             "transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
             item.kind === "connector"
@@ -118,7 +118,7 @@ export function PluginsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search plugins…"
               aria-label="Search plugins"
-              className="h-10 w-full rounded-[12px] bg-[var(--bone-6)] pl-9 pr-3 text-[13.5px] text-[var(--bone-100)] outline-none transition-colors duration-150 placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:ring-1 focus:ring-[var(--brand-blue)]"
+              className="h-10 w-full rounded-[8px] bg-[var(--bone-6)] pl-9 pr-3 text-[13.5px] text-[var(--bone-100)] outline-none transition-colors duration-150 placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:ring-1 focus:ring-[var(--brand-blue)]"
             />
           </label>
         </header>
@@ -133,7 +133,7 @@ export function PluginsPage() {
 
         {/* Your plugins */}
         <section className="mt-8">
-          <div className="mb-2 px-1 text-[11.5px] font-medium uppercase tracking-[0.09em] text-[var(--bone-60)]">Your plugins</div>
+          <div className="mb-2 px-4 text-[15px] font-semibold text-[var(--bone-90)]">Your plugins</div>
           <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-60)]">
               <Plug className="h-4 w-4" strokeWidth={2} />
@@ -151,8 +151,8 @@ export function PluginsPage() {
         {/* Connectors */}
         {connectors.length > 0 ? (
           <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-1">
-              <div className="text-[11.5px] font-medium uppercase tracking-[0.09em] text-[var(--bone-60)]">Popular connectors</div>
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <div className="text-[15px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
               <div className="text-[12px] text-[var(--bone-35)]">Messaging, email, code and calendars</div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -166,8 +166,8 @@ export function PluginsPage() {
         {/* Skills */}
         {skills.length > 0 ? (
           <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-1">
-              <div className="text-[11.5px] font-medium uppercase tracking-[0.09em] text-[var(--bone-60)]">Popular skills</div>
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <div className="text-[15px] font-semibold text-[var(--bone-90)]">Popular skills</div>
               <div className="text-[12px] text-[var(--bone-35)]">Ready-made ways the AI can help</div>
             </div>
             <div className="grid grid-cols-2 gap-3">

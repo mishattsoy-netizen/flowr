@@ -84,7 +84,7 @@ function Monogram({ id }: { id: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--bone-10)] text-[11.5px] font-semibold leading-none text-[var(--bone-100)]"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[11.5px] font-semibold leading-none text-[var(--bone-100)]"
     >
       {MONOGRAM[id] ?? id.slice(0, 2)}
     </span>
@@ -458,7 +458,7 @@ export function ProvidersPage() {
       <SettingsSection label="Browse all providers">
         {BROWSE_GROUPS.map((group, gi) => (
           <div key={group.label}>
-            <div className={cn("px-4 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]", gi === 0 ? "pt-3.5" : "pt-4")}>
+            <div className={cn("px-4 pb-1 text-[13px] font-semibold text-[var(--bone-60)]", gi === 0 ? "pt-3.5" : "pt-4")}>
               {group.label}
             </div>
             <div>
@@ -521,7 +521,7 @@ export function ProvidersPage() {
                     </div>
 
                     {isEditing ? (
-                      <div className="mx-4 mb-3.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] p-3">
+                      <div className="mx-4 mb-3 rounded-[14px] border border-[var(--bone-10)] bg-[var(--bone-3)] p-1.5">
                         <div className="flex items-center gap-2">
                           <TextInput
                             autoFocus
@@ -550,7 +550,7 @@ export function ProvidersPage() {
                           ) : null}
                           <SettingsButton
                             variant="primary"
-                            className="h-8 px-3 text-[12.5px]"
+                            className="h-9 px-3.5"
                             disabled={busy !== null || !draft.trim()}
                             onClick={() => {
                               if (isKey) void saveKey(item.key, draft);
@@ -562,7 +562,7 @@ export function ProvidersPage() {
                           </SettingsButton>
                         </div>
                         {test && test.status !== "idle" ? (
-                          <p className="mt-2 text-[12px]">
+                          <p className="mb-0.5 mt-1.5 px-2 text-[12px]">
                             {test.status === "ok" ? (
                               <span className="text-[#7fbf92]">{test.detail ?? "Works"}</span>
                             ) : test.status === "fail" ? (

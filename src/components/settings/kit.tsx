@@ -8,9 +8,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * Settings kit — small, consistent primitives every Settings page is built from.
- * Look: uppercase section labels, rounded-16 cards with rows separated by space
- * only (no inner lines), fill-only controls (no strokes — strokes belong to
- * round pills and cards), mono segmented sliders, portal-rendered dropdowns.
+ *
+ * Radius system (concentric nesting: outer = inner + padding):
+ *   - section cards ........ 16px  (rows padded px-4)
+ *   - nested boxes ......... 12px  (padding 4–6px around 8px controls → 8 + 4 = 12)
+ *   - controls ............. 8px   (buttons, inputs, selects, steppers, keycaps)
+ *   - segmented slider ..... 8px track / 6px pill (pill sits 2px inside the track)
+ * Controls are fill-only (no strokes); strokes belong to cards and round pills.
  */
 
 export const FOCUS_RING =
@@ -46,18 +50,21 @@ export function SettingsPage({
 }
 
 export function SettingsNote({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-[12px] leading-relaxed text-[var(--bone-35)]">{children}</p>;
+  return <p className="px-4 text-[12px] leading-relaxed text-[var(--bone-35)]">{children}</p>;
 }
 
 /* ------------------------------------------------------------------ sections */
 
 export function SettingsSection({
   label,
+  description,
   tone = "default",
   action,
   children,
 }: {
   label?: string;
+  /** small dimmed line under the section header, aligned with the header */
+  description?: React.ReactNode;
   tone?: "default" | "danger";
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -65,18 +72,19 @@ export function SettingsSection({
   return (
     <section>
       {label ? (
-        <div className="mb-2 flex items-center justify-between px-1">
+        <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
           <div
             className={cn(
-              "text-[11.5px] font-medium uppercase tracking-[0.09em]",
-              tone === "danger" ? "text-[#d07a70]" : "text-[var(--bone-60)]",
+              "text-[15px] font-semibold leading-snug tracking-[-0.005em]",
+              tone === "danger" ? "text-[#d07a70]" : "text-[var(--bone-90)]",
             )}
           >
             {label}
           </div>
-          {action}
+          {action ? <div className="shrink-0 text-[12.5px] text-[var(--bone-35)]">{action}</div> : null}
         </div>
       ) : null}
+      {description ? <div className="mb-2.5 px-4 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
       <div
         className={cn(
           "overflow-hidden rounded-[16px] border bg-[var(--bone-2)]",
@@ -213,11 +221,11 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn("relative inline-grid auto-cols-fr grid-flow-col rounded-[9px] bg-[var(--bone-6)] p-[2px]", className)}
+      className={cn("relative inline-grid auto-cols-fr grid-flow-col rounded-[8px] bg-[var(--bone-6)] p-[2px]", className)}
     >
       <span
         aria-hidden="true"
-        className="absolute bottom-[2px] top-[2px] rounded-[7px] bg-[var(--slider-pill)] transition-[left,width] duration-200 ease-out"
+        className="absolute bottom-[2px] top-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-[left,width] duration-200 ease-out"
         style={{ width: `calc((100% - 4px) / ${count})`, left: `calc(2px + ${index} * (100% - 4px) / ${count})` }}
       />
       {options.map((o) => {
@@ -230,7 +238,7 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-semibold leading-none tracking-wide",
+              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[6px] px-3 text-[12.5px] font-semibold leading-none tracking-wide",
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
@@ -360,7 +368,10 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-/** Fill-only dropdown whose menu is rendered in a portal (never clipped). */
+/**
+ * Fill-only dropdown whose menu is rendered in a portal. The outer card clips
+ * the scrollbar to the rounded corners; the inner list scrolls on its own.
+ */
 export function Select({
   value,
   onChange,
@@ -368,6 +379,7 @@ export function Select({
   ariaLabel,
   className,
   disabled,
+  tone = "default",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -375,6 +387,8 @@ export function Select({
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
+  /** "raised" sits on a filled box (fallback rows) and uses a lighter fill */
+  tone?: "default" | "raised";
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -450,10 +464,11 @@ export function Select({
         aria-expanded={open}
         onClick={() => (open ? close() : openMenu())}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-[10px] bg-[var(--bone-6)] pl-3 pr-2.5 text-left text-[13px] text-[var(--bone-100)] outline-none",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-[8px] pl-3 pr-2.5 text-left text-[13px] text-[var(--bone-100)] outline-none",
           TRANSITION,
           FOCUS_RING,
-          "hover:bg-[var(--bone-10)] disabled:pointer-events-none disabled:opacity-40",
+          tone === "raised" ? "bg-[var(--bone-10)] hover:bg-[var(--bone-15)]" : "bg-[var(--bone-6)] hover:bg-[var(--bone-10)]",
+          "disabled:pointer-events-none disabled:opacity-40",
           open && "ring-1 ring-[var(--brand-blue)]",
         )}
       >
@@ -468,36 +483,36 @@ export function Select({
         ? createPortal(
             <div
               ref={menuRef}
-              role="listbox"
-              aria-label={ariaLabel}
-              className="fixed z-[520] overflow-y-auto rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+              className="fixed z-[520] overflow-hidden rounded-[12px] border border-[var(--bone-12)] bg-[#242423] shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              {options.map((o, i) => {
-                const isSel = o.value === value;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSel}
-                    disabled={o.disabled}
-                    onMouseEnter={() => setActive(i)}
-                    onClick={() => {
-                      onChange(o.value);
-                      close();
-                    }}
-                    className={cn(
-                      "flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75 disabled:pointer-events-none disabled:opacity-40",
-                      i === active ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
-                      isSel && "font-medium text-[var(--bone-100)]",
-                    )}
-                  >
-                    <span className="truncate">{o.label}</span>
-                    {isSel ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} /> : null}
-                  </button>
-                );
-              })}
+              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto p-1">
+                {options.map((o, i) => {
+                  const isSel = o.value === value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSel}
+                      disabled={o.disabled}
+                      onMouseEnter={() => setActive(i)}
+                      onClick={() => {
+                        onChange(o.value);
+                        close();
+                      }}
+                      className={cn(
+                        "flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75 disabled:pointer-events-none disabled:opacity-40",
+                        i === active ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
+                        isSel && "font-medium text-[var(--bone-100)]",
+                      )}
+                    >
+                      <span className="truncate">{o.label}</span>
+                      {isSel ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} /> : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>,
             document.body,
           )
@@ -512,7 +527,7 @@ export interface RowMenuItem {
   onSelect: () => void;
 }
 
-/** "…" overflow menu rendered in a portal. */
+/** "…" overflow menu rendered in a portal (same shell as Select's menu). */
 export function RowMenu({
   items,
   disabled,
@@ -555,11 +570,11 @@ export function RowMenu({
         disabled={disabled}
         onClick={toggle}
         className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--bone-60)]",
+          "flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-60)]",
           TRANSITION,
           FOCUS_RING,
-          "hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40",
-          open && "bg-[var(--bone-6)] text-[var(--bone-100)]",
+          "hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40",
+          open && "bg-[var(--bone-10)] text-[var(--bone-100)]",
         )}
       >
         <MoreHorizontal className="h-4 w-4" strokeWidth={2} />
@@ -568,27 +583,28 @@ export function RowMenu({
         ? createPortal(
             <div
               ref={menuRef}
-              role="menu"
-              className="fixed z-[520] overflow-y-auto rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+              className="fixed z-[520] overflow-hidden rounded-[12px] border border-[var(--bone-12)] bg-[#242423] shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              {items.map((it) => (
-                <button
-                  key={it.label}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    close();
-                    it.onSelect();
-                  }}
-                  className={cn(
-                    "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
-                    it.danger ? "text-[#e0796f] hover:bg-[var(--bone-6)]" : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
-                  )}
-                >
-                  {it.label}
-                </button>
-              ))}
+              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto p-1">
+                {items.map((it) => (
+                  <button
+                    key={it.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      it.onSelect();
+                    }}
+                    className={cn(
+                      "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
+                      it.danger ? "text-[#e0796f] hover:bg-[var(--bone-6)]" : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                    )}
+                  >
+                    {it.label}
+                  </button>
+                ))}
+              </div>
             </div>,
             document.body,
           )
@@ -600,7 +616,7 @@ export function RowMenu({
 /* --------------------------------------------------------------------- text */
 
 export const inputClass = cn(
-  "h-9 min-w-0 rounded-[10px] bg-[var(--bone-6)] px-3 text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
+  "h-9 min-w-0 rounded-[8px] bg-[var(--bone-6)] px-3 text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
   TRANSITION,
   FOCUS_RING,
   "hover:bg-[var(--bone-10)] focus:bg-[var(--bone-6)] focus-visible:ring-1",
@@ -617,7 +633,7 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
       spellCheck={false}
       {...props}
       className={cn(
-        "w-full resize-y rounded-[12px] bg-[var(--bone-6)] px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
+        "w-full resize-y rounded-[8px] bg-[var(--bone-6)] px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
         TRANSITION,
         FOCUS_RING,
         "hover:bg-[var(--bone-10)] focus:bg-[var(--bone-6)] focus-visible:ring-1",
@@ -642,14 +658,14 @@ export function SettingsButton({
     <button
       type={type}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold leading-none",
+        "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3.5 text-[13px] font-semibold leading-none",
         TRANSITION,
         FOCUS_RING,
         "disabled:pointer-events-none disabled:opacity-40",
-        variant === "secondary" && "bg-[var(--bone-6)] text-[var(--bone-100)] hover:bg-[var(--bone-10)]",
+        variant === "secondary" && "bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]",
         variant === "primary" &&
           "bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-110",
-        variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+        variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
         variant === "danger" && "bg-[#c2493f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-[#cc554b]",
         className,
       )}
@@ -660,7 +676,7 @@ export function SettingsButton({
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex h-[24px] min-w-[24px] items-center justify-center rounded-[7px] bg-[var(--bone-10)] px-1.5 font-mono text-[11px] font-medium leading-none text-[var(--bone-100)]">
+    <kbd className="inline-flex h-[24px] min-w-[24px] items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-1.5 font-mono text-[11px] font-medium leading-none text-[var(--bone-100)]">
       {children}
     </kbd>
   );

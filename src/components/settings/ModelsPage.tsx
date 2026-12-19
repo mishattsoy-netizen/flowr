@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Minus, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BluePill } from "@/components/ui/blue-pill";
 import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
 import {
   FOCUS_RING,
@@ -20,8 +19,8 @@ import {
 } from "./kit";
 
 /**
- * Settings → Models: default model, fallback chain, creativity (temperature),
- * retry behaviour and which models show up in the chat model picker.
+ * Settings → Models: default model picker, fallback chain, creativity
+ * (temperature), retry behaviour and which models show up in the chat picker.
  * Default model + temperature persist in flowr.yaml; the rest is preview UI.
  */
 
@@ -97,7 +96,6 @@ export function ModelsPage() {
   const [switchOnFail, setSwitchOnFail] = useState(true);
   const [favourites, setFavourites] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [favouritesFirst, setFavouritesFirst] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -204,12 +202,26 @@ export function ModelsPage() {
       .filter((o) => o.key !== defaultKey && !fallbacks.some((f, i) => i !== slotIndex && f === o.key))
       .map((o) => ({ value: o.key, label: `${o.label} · ${o.providerLabel}` })),
   ];
+  const canAddFallback =
+    fallbacks.length < 3 && options.some((o) => o.key !== defaultKey && !fallbacks.includes(o.key));
 
-  const stepBtn = cn(
-    "flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--bone-6)] text-[var(--bone-100)]",
+  const ICON_BTN = cn(
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)]",
     TRANSITION,
     FOCUS_RING,
-    "hover:bg-[var(--bone-10)] disabled:pointer-events-none disabled:opacity-35",
+    "hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-30",
+  );
+  const STEP_BTN = cn(
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[var(--bone-100)]",
+    TRANSITION,
+    FOCUS_RING,
+    "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-35",
+  );
+  const ADD_BTN = cn(
+    "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-semibold leading-none text-[var(--bone-100)]",
+    TRANSITION,
+    FOCUS_RING,
+    "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-40",
   );
 
   return (
@@ -218,99 +230,74 @@ export function ModelsPage() {
       lead="How Flowr talks to AI: your default model, a fallback chain when it fails, how creative it should be, and which models appear in the chat picker."
     >
       <SettingsSection label="Default model">
-        {options.length === 0 ? (
-          <div className="px-4 py-6 text-center">
-            <div className="text-[14px] text-[var(--bone-90)]">No models available yet</div>
-            <div className="mx-auto mt-1 max-w-[340px] text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-              Connect a local server or add a cloud key in <span className="text-[var(--bone-90)]">Providers</span>, then come back here to pick your
-              default.
-            </div>
-          </div>
-        ) : (
-          <div className="px-4 py-4">
-            <div className="text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-              Used for new chats unless you pick another model in the chat. Click the selected one again to clear it.
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Default model">
-              {options.map((o) => (
-                <BluePill
-                  key={o.key}
-                  selected={defaultKey === o.key}
-                  disabled={busy !== null}
-                  className="h-8 min-w-0 max-w-[320px] px-3 font-mono text-[12px]"
-                  onClick={() => void saveDefault(defaultKey === o.key ? "" : o.key)}
-                  title={`${o.label} · ${o.providerLabel}`}
-                >
-                  <span className="min-w-0 truncate">{o.label}</span>
-                  <span className="shrink-0 whitespace-nowrap font-sans text-[10.5px] text-[var(--bone-60)]">{o.providerLabel}</span>
-                </BluePill>
-              ))}
-            </div>
-          </div>
-        )}
+        <SettingsRow
+          title={options.length === 0 ? "No models available yet" : "Default model"}
+          description={
+            options.length === 0
+              ? "Connect a local server or add a cloud key in Providers, then come back to pick your default."
+              : "Used for new chats unless you pick another model in the chat."
+          }
+          control={
+            options.length > 0 ? (
+              <Select
+                ariaLabel="Default model"
+                value={defaultKey}
+                onChange={(v) => void saveDefault(v)}
+                disabled={busy !== null}
+                options={[
+                  { value: "", label: "No default model" },
+                  ...options.map((o) => ({ value: o.key, label: `${o.label} · ${o.providerLabel}` })),
+                ]}
+                className="w-[300px]"
+              />
+            ) : undefined
+          }
+        />
       </SettingsSection>
 
       <SettingsSection
         label="Fallback chain"
-        action={
-          <span className="text-[11.5px] normal-case tracking-normal text-[var(--bone-35)]">
-            {fallbacks.length}/3
-          </span>
-        }
+        description="If the default model fails, Flowr tries the next one in order."
+        action={<span>{fallbacks.length} of 3</span>}
       >
-        {fallbacks.length === 0 ? (
-          <div className="px-4 pt-3.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-            If the default model fails, Flowr tries the next one here. Add up to three fallback models.
-          </div>
-        ) : (
-          fallbacks.map((fbKey, i) => (
-            <SettingsRow
-              key={`${fbKey}-${i}`}
-              title={`Fallback ${i + 1}`}
-              control={
-                <div className="flex items-center gap-1.5">
-                  <Select
-                    ariaLabel={`Fallback ${i + 1} model`}
-                    value={optionByKey(fbKey) ? fbKey : ""}
-                    onChange={(v) => setFallbacks((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
-                    options={fallbackSelectOptions(i)}
-                    className="w-[270px]"
-                  />
-                  <button type="button" aria-label={`Move fallback ${i + 1} up`} className={stepBtn} disabled={i === 0} onClick={() => moveFallback(i, -1)}>
-                    <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move fallback ${i + 1} down`}
-                    className={stepBtn}
-                    disabled={i === fallbacks.length - 1}
-                    onClick={() => moveFallback(i, 1)}
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove fallback ${i + 1}`}
-                    className={stepBtn}
-                    onClick={() => setFallbacks((prev) => prev.filter((_, idx) => idx !== i))}
-                  >
-                    <X className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-              }
-            />
-          ))
-        )}
-        <div className="px-4 py-3">
-          <SettingsButton
-            variant="secondary"
-            className="h-8 px-3 text-[12.5px]"
-            disabled={fallbacks.length >= 3 || options.filter((o) => o.key !== defaultKey && !fallbacks.includes(o.key)).length === 0}
-            onClick={addFallback}
-          >
+        <div className="flex flex-col gap-2 p-2">
+          {fallbacks.map((fbKey, i) => (
+            <div key={`${fbKey}-${i}`} className="flex items-center gap-1 rounded-[12px] bg-[var(--bone-6)] p-1 pl-3">
+              <span className="min-w-0 flex-1 truncate text-[13.5px] leading-none text-[var(--bone-100)]">Fallback {i + 1}</span>
+              <Select
+                tone="raised"
+                ariaLabel={`Fallback ${i + 1} model`}
+                value={optionByKey(fbKey) ? fbKey : ""}
+                onChange={(v) => setFallbacks((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
+                options={fallbackSelectOptions(i)}
+                className="w-[236px]"
+              />
+              <button type="button" aria-label={`Move fallback ${i + 1} up`} className={ICON_BTN} disabled={i === 0} onClick={() => moveFallback(i, -1)}>
+                <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                aria-label={`Move fallback ${i + 1} down`}
+                className={ICON_BTN}
+                disabled={i === fallbacks.length - 1}
+                onClick={() => moveFallback(i, 1)}
+              >
+                <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove fallback ${i + 1}`}
+                className={ICON_BTN}
+                onClick={() => setFallbacks((prev) => prev.filter((_, idx) => idx !== i))}
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            </div>
+          ))}
+          <button type="button" className={cn(ADD_BTN, fallbacks.length > 0 && "bg-[var(--bone-6)] hover:bg-[var(--bone-10)]")} disabled={!canAddFallback} onClick={addFallback}>
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
             Add fallback model
-          </SettingsButton>
+          </button>
         </div>
       </SettingsSection>
 
@@ -320,15 +307,7 @@ export function ModelsPage() {
           description={`${temperatureWord(temp)} — ${temp <= 0.35 ? "sticks to the safest answer." : temp <= 0.85 ? "a good balance for everyday chat." : temp <= 1.35 ? "more varied and surprising wording." : "very varied — good for ideas, less for facts."}`}
           control={
             <div>
-              <Slider
-                ariaLabel="Temperature"
-                value={temp}
-                min={0}
-                max={2}
-                step={0.1}
-                onChange={onTempChange}
-                valueText={temp.toFixed(1)}
-              />
+              <Slider ariaLabel="Temperature" value={temp} min={0} max={2} step={0.1} onChange={onTempChange} valueText={temp.toFixed(1)} />
               <div className="mt-2 flex justify-between gap-2 text-[11px] leading-none text-[var(--bone-35)]">
                 {TEMP_LABELS.map((l) => (
                   <span key={l} className={cn(l === temperatureWord(temp) && "text-[var(--bone-70)]")}>
@@ -347,13 +326,13 @@ export function ModelsPage() {
           description="How many times to try a failed request before giving up or falling back."
           control={
             <div className="flex items-center gap-1.5">
-              <button type="button" aria-label="Fewer retries" className={stepBtn} disabled={retries <= 1} onClick={() => setRetries((n) => Math.max(1, n - 1))}>
+              <button type="button" aria-label="Fewer retries" className={STEP_BTN} disabled={retries <= 1} onClick={() => setRetries((n) => Math.max(1, n - 1))}>
                 <Minus className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
               <span className="w-6 text-center text-[13px] tabular-nums text-[var(--bone-100)]" aria-live="polite">
                 {retries}
               </span>
-              <button type="button" aria-label="More retries" className={stepBtn} disabled={retries >= 5} onClick={() => setRetries((n) => Math.min(5, n + 1))}>
+              <button type="button" aria-label="More retries" className={STEP_BTN} disabled={retries >= 5} onClick={() => setRetries((n) => Math.min(5, n + 1))}>
                 <Plus className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             </div>
@@ -405,9 +384,9 @@ export function ModelsPage() {
                     aria-pressed={fav}
                     title={fav ? "Favourite" : "Add to favourites"}
                     onClick={() => toggleSet(setFavourites, o.key)}
-                    className={cn("flex h-8 w-8 items-center justify-center rounded-[9px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-6)]")}
+                    className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
                   >
-                    <Star className={cn("h-4 w-4", fav ? "fill-[#d39440] text-[#d39440]" : "text-[var(--bone-30)]")} strokeWidth={1.75} />
+                    <Star className={cn("h-4 w-4", fav ? "fill-[#d39440] text-[#d39440]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
                   </button>
                   <button
                     type="button"
@@ -424,12 +403,6 @@ export function ModelsPage() {
             );
           })
         )}
-        <SettingsToggleRow
-          title="Show favourites first"
-          description="Favourites appear at the top of the picker inside chats."
-          checked={favouritesFirst}
-          onChange={setFavouritesFirst}
-        />
       </SettingsSection>
 
       {error ? (

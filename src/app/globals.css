@@ -107,12 +107,12 @@
 }
 
 .dark {
-  --app-background: #1b1b1a;
+  --app-background: #141413;
   background-color: var(--app-background);
   --app-panel: #2A2A28;
   --app-dark: #121212;
   --card-bg: #363633;
-  --sys-color: #1E1E1D;
+  --sys-color: #232322;
   --slider-pill: var(--bone-12);
   --slider-track: var(--sys-color);
   --slider-pill-shadow: none;
@@ -1902,4 +1902,19 @@ a:focus:not(:focus-visible),
   background: var(--bone-30);
   border: 3px solid transparent;
   background-clip: padding-box;
+}
+
+/* Floating menu / select list scrollbar — thin, stays inside the rounded card */
+.flowr-menu-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.flowr-menu-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.flowr-menu-scroll::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+  border-radius: 9999px;
+}
+.flowr-menu-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
 }

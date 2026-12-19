@@ -166,7 +166,7 @@ export function SettingsModal() {
 
             {filtered.map((group, gi) => (
               <div key={group.label} className={cn(gi === 0 ? "mt-1" : "mt-4")}>
-                <div className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.09em] text-[var(--bone-35)]">{group.label}</div>
+                <div className="px-3 pb-1.5 text-[12.5px] font-semibold text-[var(--bone-35)]">{group.label}</div>
                 <div className="flex flex-col gap-0.5">
                   {group.items.map((item) => {
                     const Icon = item.icon;

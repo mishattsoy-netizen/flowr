@@ -84,7 +84,7 @@ function usd(n: number): string {
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-4 py-3.5">
-      <div className="text-[11px] font-medium uppercase tracking-[0.09em] text-[var(--bone-60)]">{label}</div>
+      <div className="text-[12.5px] font-medium text-[var(--bone-60)]">{label}</div>
       <div className="mt-2 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">{value}</div>
       {sub ? <div className="mt-1.5 text-[12px] leading-none text-[var(--bone-35)]">{sub}</div> : null}
     </div>
@@ -160,7 +160,7 @@ export function UsagePage() {
       </SettingsSection>
 
       <SettingsSection label="By model" action={<PreviewTag />}>
-        <div className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
+        <div className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[12px] font-medium text-[var(--bone-35)]">
           <span>Model</span>
           <span className="text-right">Requests</span>
           <span className="text-right">Tokens</span>
