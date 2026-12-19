@@ -35,7 +35,7 @@ import {
   robustParseJSON, markdownToBlocks, blocksToMarkdown, getClientTime, getSyncModeCascade,
   resolveAttachmentsForVision
 } from './store.helpers';
-import { isDesktop } from '@/lib/env';
+import { newId } from '@/lib/vault/schemas';
 
 // ---------------------------------------------------------------------------
 // TEMP (Slice 0 fork-clean): cloud persistence was removed with the Supabase
@@ -155,6 +155,8 @@ export const useStore = create<AppState>()(
       entities: [],
       tasks: [],
       blocks: [],
+      vaultReady: false,
+      vaultInfo: null,
       isChatHistoryLoading: false,
       isChatMessagesLoading: false,
       gracePeriodEndsAt: null,
@@ -2620,7 +2622,9 @@ export const useStore = create<AppState>()(
 
         const finalEntity = {
           ...entity,
-          id: entity.id || generateId(),
+          // notes and canvases use vault ids (n_/c_ + 8 hex) from the start, so the
+          // file written on disk keeps the same id the UI already holds
+          id: entity.id || (entity.type === 'note' ? newId('n') : entity.type === 'canvas' ? newId('c') : generateId()),
           parentId: finalParentId,
           spaceId: entity.spaceId || activeSpaceId,
           sortOrder: entity.sortOrder ?? (maxSortOrder + 1),
@@ -3952,22 +3956,10 @@ export const useStore = create<AppState>()(
           },
         };
       })(),
+      // Content (entities, tasks, blocks, spaces) lives in the vault files and is
+      // hydrated from /api/vault — nothing content-shaped is persisted here.
+      // Only UI state (tabs, sidebar, theme, layout…) is kept in storage.
       partialize: (state: AppState) => ({
-        ...(!isDesktop() && {
-          entities: state.entities,
-          tasks: state.tasks,
-          blocks: state.blocks,
-          spaces: state.spaces,
-          chatMessagesMap: state.chatMessagesMap,
-          // Metadata only (title/timestamps/flags) — no message content — so
-          // the sidebar's chat history list renders instantly from cache on
-          // refresh instead of always skeleton-ing while it re-fetches.
-          chatConversations: state.chatConversations,
-          // So the brain canvas and sidebar brain list render instantly from
-          // cache instead of a full-page loader / blank list on every mount,
-          // and switching between already-visited brains is instant too.
-          brainCanvasStateByBrain: state.brainCanvasStateByBrain,
-        }),
         activeSpaceId: state.activeSpaceId,
         syncCursors: state.syncCursors,
         pendingModeWrites: state.pendingModeWrites,

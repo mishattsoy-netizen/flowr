@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from 'next/dynamic';
+import { useEffect } from 'react';
+import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
 
 // The /app interior is rendered client-only (ssr: false) on purpose.
 //
@@ -65,6 +67,39 @@ const WorkspaceRouter = dynamic(
 );
 
 export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
+  // Hydrate the store from the vault files, then mirror store edits back to
+  // disk (vaultSync) and apply external file changes (SSE).
+  useEffect(() => {
+    let cancelled = false;
+    let stopSync: (() => void) | undefined;
+    let stopEvents: (() => void) | undefined;
+
+    (async () => {
+      try {
+        await hydrateFromVault();
+      } catch (err) {
+        console.error('[vault] hydration failed:', err);
+      }
+      if (cancelled) return;
+      stopSync = startVaultSync();
+      stopEvents = startVaultEvents({
+        onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
+      });
+    })();
+
+    const onBeforeUnload = () => {
+      void flushVaultSync();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      stopSync?.();
+      stopEvents?.();
+    };
+  }, []);
+
   return (
     <Shell initialEntityId={initialEntityId}>
       <WorkspaceRouter initialEntityId={initialEntityId} />

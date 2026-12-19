@@ -132,6 +132,21 @@ describe('notes routes', () => {
     // a canvas id is not a note
     expect((await notesRoute.POST(req('/api/vault/notes', 'POST', {}))).status).toBe(400);
   });
+
+  it('accepts a client-chosen vault id and keeps it across renames', async () => {
+    await initViaApi();
+    const created = await body(await notesRoute.POST(req('/api/vault/notes', 'POST', { id: 'n_0badf00d', title: 'Client Id' })));
+    expect(created).toMatchObject({ id: 'n_0badf00d', path: 'notes/client-id.md' });
+    expect(await fs.readFile(path.join(vaultDir, 'notes/client-id.md'), 'utf8')).toContain('id: n_0badf00d');
+
+    const renamed = await body(await noteIdRoute.PATCH(req('/api/vault/notes/n_0badf00d', 'PATCH', { title: 'Client Id Renamed' }), ctx('n_0badf00d')));
+    expect(renamed).toMatchObject({ id: 'n_0badf00d', path: 'notes/client-id-renamed.md' });
+
+    const canvas = await body(await canvasesRoute.POST(req('/api/vault/canvases', 'POST', { id: 'c_0badf00d', title: 'Client Canvas' })));
+    expect(canvas.id).toBe('c_0badf00d');
+    const task = await body(await tasksRoute.POST(req('/api/vault/tasks', 'POST', { id: 't_0badf00d', title: 'Client Task' })));
+    expect(task.id).toBe('t_0badf00d');
+  });
 });
 
 describe('canvas routes', () => {

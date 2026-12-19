@@ -62,7 +62,7 @@ export function notesOps(ctx: RepoContext) {
     const rel = await uniquePath(ctx, parent, input.title, '.md');
     const now = nowIso();
     const fm = NoteFrontmatter.parse({
-      id: newId('n'),
+      id: input.id ?? newId('n'),
       title: input.title,
       ...(input.icon ? { icon: input.icon } : {}),
       tags: input.tags ?? [],
@@ -76,12 +76,12 @@ export function notesOps(ctx: RepoContext) {
     return { id: fm.id, title: fm.title, path: rel, icon: fm.icon, tags: fm.tags, created: now, updated: now, blocks };
   }
 
-  async function createCanvas(input: { title: string; parentPath?: string }): Promise<CanvasEntity> {
+  async function createCanvas(input: { id?: string; title: string; parentPath?: string }): Promise<CanvasEntity> {
     const parent = normalizeParent(input.parentPath, 'notes');
     const rel = await uniquePath(ctx, parent, input.title, '.flowr.json');
     const file: CanvasFile = {
       formatVersion: 1,
-      id: newId('c'),
+      id: input.id ?? newId('c'),
       title: input.title,
       background: {},
       scene: { elements: [], appState: {}, files: {} },

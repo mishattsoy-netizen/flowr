@@ -72,6 +72,8 @@ export interface TreeEntry {
 }
 
 export interface CreateNoteInput {
+  /** Client-chosen vault id (n_ + 8 hex); generated when omitted. */
+  id?: string;
   title: string;
   /** e.g. "notes/Flowr" — defaults to "notes" */
   parentPath?: string;
@@ -88,6 +90,8 @@ export interface UpdateNotePatch {
 }
 
 export interface CreateTaskInput {
+  /** Client-chosen vault id (t_ + 8 hex); generated when omitted. */
+  id?: string;
   title: string;
   status?: 'todo' | 'in-progress' | 'done';
   priority?: 'low' | 'medium' | 'high' | null;

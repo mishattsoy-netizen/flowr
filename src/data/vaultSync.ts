@@ -1,0 +1,634 @@
+import type { UpdateNotePatch, UpdateTaskPatch, TreeEntry } from '@/lib/vault/repo';
+import type { VaultEvent } from '@/lib/vault/watch';
+import type { AppState, AppTask, EditorBlock, Entity } from '@/data/store.types';
+import { newId } from '@/lib/vault/schemas';
+import { useStore } from './store';
+import {
+  vaultClient,
+  subscribeVaultEvents,
+  type CanvasEntity,
+  type VaultBootstrap,
+} from './vaultClient';
+import {
+  VAULT_SPACE,
+  VAULT_SPACE_ID,
+  appTaskDiff,
+  appTaskToCreateInput,
+  applyCanvasBackground,
+  blocksToElements,
+  buildTaskBody,
+  canvasBackgroundOf,
+  folderEntityId,
+  folderPathOf,
+  parentPathOf,
+  sceneToBlocks,
+  taskToAppTask,
+  treeToEntities,
+} from './vaultMappers';
+
+/**
+ * Vault ↔ store synchronisation (Task 2.3).
+ *
+ * - `hydrateFromVault()` fills the store from /api/vault (the files are the truth).
+ * - `startVaultSync()` subscribes to the store and mirrors every content change
+ *   back to the vault API (debounced). It never mutates UI state — it only reads
+ *   the store and calls the API — so UI actions keep their original logic.
+ * - `startVaultEvents()` applies external file changes (SSE) to the store.
+ */
+
+const WRITE_DEBOUNCE_MS = 800;
+const SYSTEM_ENTITY_IDS = new Set(['dashboard', 'chat', 'tracker', 'settings', 'brain']);
+
+let hydrating = false;
+let ownWriteDepth = 0;
+let unsubscribeStore: (() => void) | null = null;
+let unsubscribeEvents: (() => void) | null = null;
+
+let prevEntities = new Map<string, Entity>();
+let prevTasks = new Map<string, AppTask>();
+let prevBlocksRef: EditorBlock[] | null = null;
+let prevCanvasFingerprints = new Map<string, string>();
+
+const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> | void }>();
+
+function logError(context: string, err: unknown): void {
+  console.error(`[vaultSync] ${context}:`, err instanceof Error ? err.message : err);
+}
+
+function byId(entities: Entity[]): Map<string, Entity> {
+  return new Map(entities.map((e) => [e.id, e]));
+}
+
+function schedule(key: string, run: () => Promise<void> | void, delay = WRITE_DEBOUNCE_MS): void {
+  const existing = pending.get(key);
+  if (existing) clearTimeout(existing.timer);
+  // always call the newest closure, so a flush sees the live store state
+  const timer = setTimeout(() => {
+    pending.delete(key);
+    Promise.resolve()
+      .then(run)
+      .catch((err) => logError(key, err));
+  }, delay);
+  pending.set(key, { timer, run });
+}
+
+function cancel(key: string): void {
+  const p = pending.get(key);
+  if (p) {
+    clearTimeout(p.timer);
+    pending.delete(key);
+  }
+}
+
+// ───────────────────────────── hydration ─────────────────────────────
+
+function resetSnapshots(): void {
+  const state = useStore.getState();
+  prevEntities = new Map(state.entities.map((e) => [e.id, e]));
+  prevTasks = new Map(state.tasks.map((t) => [t.id, t]));
+  prevBlocksRef = state.blocks;
+  prevCanvasFingerprints = new Map();
+  for (const b of state.blocks) {
+    if (!b.canvasId) continue;
+    const list = state.blocks.filter((x) => x.canvasId === b.canvasId);
+    prevCanvasFingerprints.set(b.canvasId, JSON.stringify(list));
+    void b;
+  }
+}
+
+type StorePatch = Partial<AppState> | ((state: AppState) => Partial<AppState>);
+
+function setStoreQuietly(patch: StorePatch): void {
+  ownWriteDepth++;
+  try {
+    useStore.setState(patch as Partial<AppState>);
+  } finally {
+    ownWriteDepth--;
+  }
+}
+
+/**
+ * Load the vault into the store. Safe to call again after initialisation.
+ * Returns the bootstrap payload so callers (first-run wizard) can inspect `vault.exists`.
+ */
+export async function hydrateFromVault(): Promise<VaultBootstrap> {
+  const boot = await vaultClient.bootstrap();
+  hydrating = true;
+  try {
+    if (!boot.vault.exists || !boot.config) {
+      useStore.setState({ vaultInfo: boot.vault, vaultReady: true });
+      resetSnapshots();
+      return boot;
+    }
+
+    const entities = treeToEntities(boot.tree);
+    const tasks = boot.tasks.map(taskToAppTask);
+
+    // note bodies: the tree only carries titles — fetch each note's blocks
+    const notes = entities.filter((e) => e.type === 'note');
+    const noteDocs = await Promise.all(notes.map((n) => vaultClient.getNote(n.id).catch(() => null)));
+    noteDocs.forEach((note, i) => {
+      if (!note) return;
+      const idx = entities.findIndex((e) => e.id === notes[i].id);
+      if (idx !== -1) {
+        entities[idx] = { ...entities[idx], content: note.blocks, tags: note.tags, icon: note.icon, title: note.title };
+      }
+    });
+
+    // canvas scenes (opaque elements) → store blocks tagged with canvasId
+    const canvases = entities.filter((e) => e.type === 'canvas');
+    const scenes = await Promise.all(canvases.map((c) => vaultClient.getCanvas(c.id).catch(() => null)));
+    const blocks: EditorBlock[] = [];
+    scenes.forEach((scene, i) => {
+      const ent = canvases[i];
+      if (!scene) return;
+      const idx = entities.findIndex((e) => e.id === ent.id);
+      if (idx !== -1) entities[idx] = applyCanvasBackground(ent, scene.background);
+      blocks.push(...sceneToBlocks(ent.id, scene.scene.elements));
+    });
+
+    // brain graphs seed the canvas cache (full brain UI port is Slice 4)
+    const brainSeeds: Record<string, Record<string, unknown>> = {};
+    await Promise.all(
+      (boot.brains ?? []).map(async (brain) => {
+        try {
+          brainSeeds[brain] = (await vaultClient.getBrainGraph(brain)) as unknown as Record<string, unknown>;
+        } catch {
+          brainSeeds[brain] = {};
+        }
+      }),
+    );
+
+    const current = useStore.getState();
+    const idSet = new Set(entities.map((e) => e.id));
+    const validSelection = (id: string | null): string | null =>
+      id && (idSet.has(id) || SYSTEM_ENTITY_IDS.has(id)) ? id : null;
+    const openTabIds = current.openTabIds.filter((id) => idSet.has(id) || SYSTEM_ENTITY_IDS.has(id));
+    const activeTabId = validSelection(current.activeTabId) ?? 'dashboard';
+    const activeEntityId = validSelection(current.activeEntityId) ?? activeTabId;
+
+    useStore.setState({
+      entities,
+      tasks,
+      blocks,
+      spaces: [VAULT_SPACE],
+      activeSpaceId: VAULT_SPACE_ID,
+      vaultInfo: boot.vault,
+      vaultReady: true,
+      brainCanvasStateByBrain: { ...current.brainCanvasStateByBrain, ...brainSeeds },
+      favoriteIds: current.favoriteIds.filter((id) => idSet.has(id)),
+      recentEntityIds: current.recentEntityIds.filter((id) => idSet.has(id)),
+      openTabIds,
+      activeTabId,
+      activeEntityId,
+      splitViewActive: false,
+      splitViewLeftId: validSelection(current.splitViewLeftId),
+      splitViewRightId: validSelection(current.splitViewRightId),
+    });
+    resetSnapshots();
+    return boot;
+  } finally {
+    hydrating = false;
+  }
+}
+
+// ───────────────────────────── store → vault ─────────────────────────────
+
+// notes/canvases/tasks created by legacy UI actions may carry generateId() ids
+// ("e<ts>_<n>"); the file format wants n_/c_/t_ + 8 hex, so a create with a
+// foreign id writes the vault id and renames the in-store entity to match.
+const vaultIdFor = (prefix: 'n' | 'c' | 't', id: string): string =>
+  new RegExp(`^${prefix}_[0-9a-f]{8}$`).test(id) ? id : newId(prefix);
+
+function remapEntityId(oldId: string, nextId: string): void {
+  const swap = (id: string | null): string | null => (id === oldId ? nextId : id);
+  setStoreQuietly((s) => ({
+    entities: s.entities.map((e) => ({
+      ...e,
+      id: e.id === oldId ? nextId : e.id,
+      parentId: e.parentId === oldId ? nextId : e.parentId,
+    })),
+    blocks: s.blocks.map((b) => (b.canvasId === oldId ? { ...b, canvasId: nextId } : b)),
+    openTabIds: s.openTabIds.map((t) => (t === oldId ? nextId : t)),
+    activeTabId: swap(s.activeTabId),
+    activeEntityId: swap(s.activeEntityId),
+    splitViewLeftId: swap(s.splitViewLeftId),
+    splitViewRightId: swap(s.splitViewRightId),
+    favoriteIds: s.favoriteIds.map((f) => (f === oldId ? nextId : f)),
+    recentEntityIds: s.recentEntityIds.map((r) => (r === oldId ? nextId : r)),
+  }));
+}
+
+function remapTaskId(oldId: string, nextId: string): void {
+  setStoreQuietly((s) => ({
+    tasks: s.tasks.map((t) => (t.id === oldId ? { ...t, id: nextId } : t)),
+  }));
+}
+
+function applyPathToEntity(id: string, path: string): void {
+  if (useStore.getState().entities.find((e) => e.id === id)?.filePath === path) return;
+  setStoreQuietly((s) => ({
+    entities: s.entities.map((e) => (e.id === id ? { ...e, filePath: path } : e)),
+  }));
+}
+
+function notePatchBetween(e: Entity, prev: Entity): UpdateNotePatch {
+  const patch: UpdateNotePatch = {};
+  if (e.title !== prev.title) patch.title = e.title;
+  if (e.content !== prev.content && JSON.stringify(e.content ?? []) !== JSON.stringify(prev.content ?? [])) {
+    patch.blocks = e.content ?? [];
+  }
+  const tags = (e.tags ?? []).filter((t) => t && t.trim());
+  const prevTags = (prev.tags ?? []).filter((t) => t && t.trim());
+  if (e.tags !== prev.tags && JSON.stringify(tags) !== JSON.stringify(prevTags)) patch.tags = tags;
+  if ((e.icon ?? null) !== (prev.icon ?? null)) patch.icon = e.icon ?? '';
+  return patch;
+}
+
+async function flushNote(id: string): Promise<void> {
+  const state = useStore.getState();
+  const e = state.entities.find((x) => x.id === id);
+  const prev = prevEntities.get(id);
+  if (!e || !prev || e.type !== 'note') return;
+  const patch = notePatchBetween(e, prev);
+  if (Object.keys(patch).length === 0) {
+    prevEntities.set(id, e);
+    return;
+  }
+  const res = await vaultClient.updateNote(id, patch);
+  applyPathToEntity(id, res.path);
+  const sent = { ...e, filePath: res.path };
+  prevEntities.set(id, sent);
+  // edits made while the request was in flight are written on the next pass
+  const latest = useStore.getState().entities.find((x) => x.id === id);
+  if (latest && Object.keys(notePatchBetween(latest, sent)).length > 0) {
+    schedule(`note:${id}`, () => flushNote(id));
+  }
+}
+
+async function flushCanvas(id: string): Promise<void> {
+  const state = useStore.getState();
+  const e = state.entities.find((x) => x.id === id);
+  const prev = prevEntities.get(id);
+  if (!e || !prev || e.type !== 'canvas') return;
+  const patch: { title?: string; elements?: Record<string, unknown>[]; background?: ReturnType<typeof canvasBackgroundOf> } = {};
+  if (e.title !== prev.title) patch.title = e.title;
+  if (e.title !== prev.title || JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev))) {
+    const bg = canvasBackgroundOf(e);
+    if (JSON.stringify(bg) !== JSON.stringify(canvasBackgroundOf(prev))) patch.background = bg;
+  }
+  const blocks = state.blocks.filter((b) => b.canvasId === id);
+  const fp = JSON.stringify(blocks);
+  if (prevCanvasFingerprints.get(id) !== fp) patch.elements = blocksToElements(blocks);
+  if (Object.keys(patch).length === 0) {
+    prevEntities.set(id, e);
+    return;
+  }
+  const res = await vaultClient.updateCanvas(id, patch);
+  applyPathToEntity(id, res.path);
+  prevCanvasFingerprints.set(id, fp);
+  const sent = { ...e, filePath: res.path };
+  prevEntities.set(id, sent);
+  const latestBlocks = useStore.getState().blocks.filter((b) => b.canvasId === id);
+  if (JSON.stringify(latestBlocks) !== fp) schedule(`canvas:${id}`, () => flushCanvas(id));
+}
+
+async function flushTask(id: string): Promise<void> {
+  const state = useStore.getState();
+  const t = state.tasks.find((x) => x.id === id);
+  const prev = prevTasks.get(id);
+  if (!t || !prev) return;
+  const patch = appTaskDiff(t, prev);
+  if (Object.keys(patch).length === 0) {
+    prevTasks.set(id, t);
+    return;
+  }
+  await vaultClient.updateTask(id, patch as UpdateTaskPatch);
+  prevTasks.set(id, t);
+  const latest = useStore.getState().tasks.find((x) => x.id === id);
+  if (latest && Object.keys(appTaskDiff(latest, t)).length > 0) schedule(`task:${id}`, () => flushTask(id));
+}
+
+async function createEntityInVault(e: Entity, entitiesById: Map<string, Entity>): Promise<void> {
+  if (e.type === 'note') {
+    const vaultId = vaultIdFor('n', e.id);
+    const res = await vaultClient.createNote({
+      id: vaultId,
+      title: e.title || 'Untitled',
+      parentPath: parentPathOf(e, entitiesById),
+      blocks: e.content ?? [],
+      tags: (e.tags ?? []).filter((t) => t && t.trim()),
+      icon: e.icon,
+    });
+    if (vaultId !== e.id) {
+      remapEntityId(e.id, vaultId);
+      prevEntities.delete(e.id);
+    }
+    applyPathToEntity(vaultId, res.path);
+    prevEntities.set(vaultId, { ...e, id: vaultId, filePath: res.path });
+  } else if (e.type === 'canvas') {
+    const vaultId = vaultIdFor('c', e.id);
+    const res = await vaultClient.createCanvas({ id: vaultId, title: e.title || 'Untitled', parentPath: parentPathOf(e, entitiesById) });
+    if (vaultId !== e.id) {
+      remapEntityId(e.id, vaultId);
+      prevEntities.delete(e.id);
+      prevCanvasFingerprints.delete(e.id);
+    }
+    applyPathToEntity(vaultId, res.path);
+    prevEntities.set(vaultId, { ...e, id: vaultId, filePath: res.path });
+    const blocks = useStore.getState().blocks.filter((b) => b.canvasId === vaultId);
+    prevCanvasFingerprints.set(vaultId, JSON.stringify(blocks));
+  }
+}
+
+async function deleteEntityInVault(e: Entity, deletedFolders: string[]): Promise<void> {
+  if (e.filePath && deletedFolders.some((f) => e.filePath === f || e.filePath!.startsWith(`${f}/`))) return; // covered by folder delete
+  if (e.type === 'note' || e.type === 'canvas') {
+    if (!e.filePath) return; // never reached the disk
+    if (e.type === 'note') await vaultClient.deleteEntity(e.id);
+    else await vaultClient.deleteCanvas(e.id);
+  } else if ((e.type === 'folder' || e.type === 'workspace') && e.filePath?.startsWith('notes/')) {
+    deletedFolders.push(e.filePath);
+    await vaultClient.deleteEntity(e.filePath);
+  }
+}
+
+function diffEntities(entities: Entity[]): void {
+  const entitiesById = byId(entities);
+  const currentIds = new Set<string>();
+
+  for (const e of entities) {
+    currentIds.add(e.id);
+    const prev = prevEntities.get(e.id);
+    if (!prev) {
+      prevEntities.set(e.id, e);
+      if (e.type === 'note' || e.type === 'canvas') {
+        void createEntityInVault(e, entitiesById).catch((err) => logError(`create ${e.id}`, err));
+      }
+      continue;
+    }
+    if (prev === e) continue;
+    if (e.type === 'note') {
+      if (Object.keys(notePatchBetween(e, prev)).length > 0) schedule(`note:${e.id}`, () => flushNote(e.id));
+      else prevEntities.set(e.id, e);
+    } else if (e.type === 'canvas') {
+      const bgChanged = JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev));
+      if (e.title !== prev.title || bgChanged) schedule(`canvas:${e.id}`, () => flushCanvas(e.id));
+      else prevEntities.set(e.id, e);
+    } else {
+      prevEntities.set(e.id, e); // folders/workspaces live only in the tree for now
+    }
+  }
+
+  // removed entities (folders first, deepest path last so a folder delete covers its children)
+  const removed = [...prevEntities.values()].filter((p) => !currentIds.has(p.id));
+  if (!removed.length) return;
+  removed.sort((a, b) => (a.filePath ?? '').length - (b.filePath ?? '').length);
+  const deletedFolders: string[] = [];
+  for (const p of removed) {
+    prevEntities.delete(p.id);
+    cancel(`note:${p.id}`);
+    cancel(`canvas:${p.id}`);
+    prevCanvasFingerprints.delete(p.id);
+    void deleteEntityInVault(p, deletedFolders).catch((err) => logError(`delete ${p.id}`, err));
+  }
+}
+
+function diffTasks(tasks: AppTask[]): void {
+  const currentIds = new Set<string>();
+  for (const t of tasks) {
+    currentIds.add(t.id);
+    const prev = prevTasks.get(t.id);
+    if (!prev) {
+      prevTasks.set(t.id, t);
+      const vaultId = vaultIdFor('t', t.id);
+      void vaultClient
+        .createTask(appTaskToCreateInput(t, vaultId))
+        .then(() => {
+          if (vaultId !== t.id) {
+            remapTaskId(t.id, vaultId);
+            const latest = useStore.getState().tasks.find((x) => x.id === vaultId);
+            prevTasks.delete(t.id);
+            prevTasks.set(vaultId, latest ?? { ...t, id: vaultId });
+          }
+        })
+        .catch((err) => logError(`create task ${t.id}`, err));
+      continue;
+    }
+    if (prev === t) continue;
+    if (Object.keys(appTaskDiff(t, prev)).length > 0) schedule(`task:${t.id}`, () => flushTask(t.id));
+    else prevTasks.set(t.id, t);
+  }
+  for (const [id, p] of [...prevTasks]) {
+    if (currentIds.has(id)) continue;
+    prevTasks.delete(id);
+    cancel(`task:${id}`);
+    if (p.description || p.subtasks?.length) {
+      // tasks that were only in memory never reached disk — nothing to delete
+    }
+    void vaultClient.deleteTask(id).catch(() => {
+      // already gone from the vault (e.g. task created and deleted before the create landed)
+    });
+  }
+}
+
+function diffCanvasBlocks(blocks: EditorBlock[]): void {
+  const byCanvas = new Map<string, EditorBlock[]>();
+  for (const b of blocks) {
+    if (!b.canvasId) continue;
+    const list = byCanvas.get(b.canvasId) ?? [];
+    list.push(b);
+    byCanvas.set(b.canvasId, list);
+  }
+  const ids = new Set([...byCanvas.keys(), ...prevCanvasFingerprints.keys()]);
+  for (const id of ids) {
+    const fp = JSON.stringify(byCanvas.get(id) ?? []);
+    if (prevCanvasFingerprints.get(id) === fp) continue;
+    if (!byCanvas.has(id)) {
+      // blocks were cleared (e.g. canvas deleted) — drop the fingerprint, flushCanvas handles the rest
+      prevCanvasFingerprints.set(id, fp);
+      continue;
+    }
+    schedule(`canvas:${id}`, () => flushCanvas(id), 400);
+  }
+}
+
+function diffState(): void {
+  const state = useStore.getState();
+  diffEntities(state.entities);
+  diffTasks(state.tasks);
+  if (state.blocks !== prevBlocksRef) {
+    prevBlocksRef = state.blocks;
+    diffCanvasBlocks(state.blocks);
+  }
+}
+
+/** Mirror every store content change back to the vault. Returns a stop function. */
+export function startVaultSync(): () => void {
+  unsubscribeStore?.();
+  resetSnapshots();
+  unsubscribeStore = useStore.subscribe(() => {
+    if (hydrating || ownWriteDepth > 0) return;
+    diffState();
+  });
+  return () => {
+    unsubscribeStore?.();
+    unsubscribeStore = null;
+    for (const p of pending.values()) clearTimeout(p.timer);
+    pending.clear();
+  };
+}
+
+// ───────────────────────────── vault → store (SSE) ─────────────────────────────
+
+function applyRemoteEntity(next: Entity, parentPath: string | null): void {
+  setStoreQuietly((s) => {
+    const existing = s.entities.find((e) => e.id === next.id);
+    if (existing) {
+      if (existing.filePath !== next.filePath) {
+        // path changed (external rename/move) — update in place
+      }
+      return { entities: s.entities.map((e) => (e.id === next.id ? { ...e, ...next } : e)) };
+    }
+    // new entity from disk — make sure its ancestor folders exist as folder entities
+    const extra: Entity[] = [];
+    if (parentPath && parentPath !== 'notes') {
+      const segs = parentPath.split('/').slice(1); // drop "notes"
+      let acc = 'notes';
+      for (let i = 0; i < segs.length; i++) {
+        acc = `${acc}/${segs[i]}`;
+        const fid = folderEntityId(acc);
+        if (s.entities.some((e) => e.id === fid) || extra.some((e) => e.id === fid)) continue;
+        extra.push({
+          id: fid,
+          title: segs[i],
+          type: i === 0 ? 'workspace' : 'folder',
+          parentId: i === 0 ? null : folderEntityId(acc.split('/').slice(0, -1).join('/')),
+          lastModified: Date.now(),
+          pairedEntityId: null,
+          syncMode: 'local-only',
+          spaceId: VAULT_SPACE_ID,
+          filePath: acc,
+        });
+      }
+    }
+    return { entities: [...s.entities, ...extra, next] };
+  });
+  prevEntities.set(next.id, next);
+}
+
+async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }>): Promise<void> {
+  const kind = 'kind' in e ? e.kind : null;
+  if (kind === 'note' && e.id) {
+    const note = await vaultClient.getNote(e.id).catch(() => null);
+    if (!note) return;
+    const base: Entity = {
+      id: note.id,
+      title: note.title,
+      type: 'note',
+      parentId: parentPathId(note.path),
+      lastModified: Date.parse(note.updated) || Date.now(),
+      icon: note.icon,
+      tags: note.tags,
+      content: note.blocks,
+      pairedEntityId: null,
+      syncMode: 'local-only',
+      spaceId: VAULT_SPACE_ID,
+      filePath: note.path,
+    };
+    applyRemoteEntity(base, parentDir(note.path));
+  } else if (kind === 'canvas' && e.id) {
+    const c = await vaultClient.getCanvas(e.id).catch(() => null);
+    if (!c) return;
+    const base: Entity = {
+      id: c.id,
+      title: c.title,
+      type: 'canvas',
+      parentId: parentPathId(c.path),
+      lastModified: Date.now(),
+      pairedEntityId: null,
+      syncMode: 'local-only',
+      spaceId: VAULT_SPACE_ID,
+      filePath: c.path,
+    };
+    const ent = applyCanvasBackground(base, c.background);
+    applyRemoteEntity(ent, parentDir(c.path));
+    const newBlocks = sceneToBlocks(c.id, c.scene.elements);
+    const fp = JSON.stringify(newBlocks);
+    prevCanvasFingerprints.set(c.id, fp);
+    setStoreQuietly((s) => ({ blocks: [...s.blocks.filter((b) => b.canvasId !== c.id), ...newBlocks] }));
+  } else if (kind === 'task' && e.id) {
+    const t = await vaultClient.getTask(e.id).catch(() => null);
+    if (!t) return;
+    const mapped = taskToAppTask(t);
+    setStoreQuietly((s) => {
+      const exists = s.tasks.some((x) => x.id === mapped.id);
+      return { tasks: exists ? s.tasks.map((x) => (x.id === mapped.id ? mapped : x)) : [...s.tasks, mapped] };
+    });
+    prevTasks.set(mapped.id, mapped);
+  }
+}
+
+function parentDir(rel: string): string | null {
+  const i = rel.lastIndexOf('/');
+  return i === -1 ? null : rel.slice(0, i);
+}
+
+function parentPathId(rel: string): string | null {
+  const dir = parentDir(rel);
+  if (!dir || dir === 'notes') return null;
+  return folderEntityId(dir);
+}
+
+function handleFileRemoved(path: string, id: string | null): void {
+  cancel(`note:${id ?? ''}`);
+  setStoreQuietly((s) => ({
+    entities: s.entities.filter((e) => e.filePath !== path && !(id && e.id === id)),
+    blocks: s.blocks.filter((b) => !(id && b.canvasId === id)),
+  }));
+  if (id) {
+    prevEntities.delete(id);
+    prevCanvasFingerprints.delete(id);
+  }
+}
+
+/**
+ * Apply external vault changes (SSE) to the store. `onBroken` is called when a
+ * file on disk fails to parse (surface it as a toast).
+ */
+export function startVaultEvents(opts: { onBroken?: (message: string, path: string) => void } = {}): () => void {
+  unsubscribeEvents?.();
+  unsubscribeEvents = subscribeVaultEvents((e) => {
+    if (hydrating) return;
+    if (e.type === 'file_broken') {
+      opts.onBroken?.(e.error, e.path);
+      return;
+    }
+    if (e.type === 'file_removed') {
+      handleFileRemoved(e.path, e.id);
+      return;
+    }
+    void handleFileChanged(e).catch((err) => logError('event', err));
+  });
+  return () => {
+    unsubscribeEvents?.();
+    unsubscribeEvents = null;
+  };
+}
+
+/** Flush pending debounced writes right now (used before closing the window). */
+export async function flushVaultSync(): Promise<void> {
+  const runs = [...pending.entries()];
+  for (const [key, p] of runs) {
+    clearTimeout(p.timer);
+    pending.delete(key);
+    try {
+      await p.run();
+    } catch (err) {
+      logError(key, err);
+    }
+  }
+}
+
+export { VAULT_SPACE_ID, buildTaskBody, folderPathOf };
+export type { CanvasEntity, TreeEntry };

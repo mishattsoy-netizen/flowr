@@ -47,7 +47,7 @@ export function tasksOps(ctx: RepoContext) {
     const rel = await uniquePath(ctx, 'tasks', input.title, '.md');
     const now = nowIso();
     const fm = TaskFrontmatter.parse({
-      id: newId('t'),
+      id: input.id ?? newId('t'),
       title: input.title,
       status: input.status ?? 'todo',
       priority: input.priority ?? null,

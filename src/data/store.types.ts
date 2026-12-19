@@ -201,6 +201,9 @@ export interface Entity {
   content?: EditorBlock[];
   widgetLayout?: WidgetConfig[];
   spaceId?: string | null;
+  /** Vault-relative path: the file for note/canvas, the folder for folder/workspace.
+   *  Set by vault hydration; the vault sync layer uses it for API calls. */
+  filePath?: string;
 
   pairedEntityId: string | null;
   sortOrder?: number;
@@ -453,6 +456,9 @@ export interface AppState {
 
   spaces: Space[];
   activeSpaceId: string | null;
+  /** True once the vault bootstrap has been applied to the store. */
+  vaultReady: boolean;
+  vaultInfo: { path: string; name: string; exists: boolean } | null;
   trackerFilterTags: string[];
   trackerFilterEntityIds: string[];
 
