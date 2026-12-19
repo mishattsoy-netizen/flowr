@@ -2542,7 +2542,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
           <div className="flex flex-col items-center gap-4 mb-4">
             <div
               onDoubleClick={(e) => e.stopPropagation()}
-              className="flex flex-col w-full bg-panel border border-border rounded-3xl widget-shadow overflow-hidden transition-none"
+              className="flex flex-col w-full bg-[var(--bone-2)] border border-border rounded-3xl widget-shadow overflow-hidden transition-none"
             >
               <div
                 className="pr-9 py-6 group relative transition-none duration-0"
