@@ -295,11 +295,11 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
 
   const rowCls = (active: boolean) =>
     cn(
-      "flex h-8 w-full items-center gap-2.5 rounded-[8px] px-2 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75",
+      "flex h-7 w-full items-center gap-2 rounded-[8px] px-2 text-left text-[12.5px] text-[var(--bone-90)] transition-colors duration-75",
       active ? "bg-[var(--hover-bg)] text-[var(--bone-100)]" : "hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
     );
   const sectionLabel = (text: string) => (
-    <div className="px-2 pb-1 pt-1.5 text-[12px] font-medium text-[var(--bone-45)]">{text}</div>
+    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-45)]">{text}</div>
   );
   const renderRow = (item: Item, index: number) => (
     <button
@@ -309,7 +309,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
       onClick={item.run}
       className={rowCls(index === activeIndex)}
     >
-      <item.Icon strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-60)]" />
+      <item.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
     </button>
   );
@@ -318,13 +318,13 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
     <Portal>
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        className="fixed z-[9999] w-[288px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
+        className="fixed z-[9999] w-[268px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
         style={{ left: anchor.x, top: anchor.y }}
         onClick={e => e.stopPropagation()}
       >
         {/* Search field — focused on open */}
         <div className="relative mb-1">
-          <Search strokeWidth={2} className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-50)]" />
+          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-50)]" />
           <input
             ref={inputRef}
             autoFocus
@@ -333,7 +333,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
             onKeyDown={onKeyDown}
             placeholder="Search pages…"
             aria-label="Search pages"
-            className="h-9 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[13px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
+            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
           />
         </div>
 
@@ -341,9 +341,9 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
           <>
             {sectionLabel("Pages")}
             {listItems.length === 0 ? (
-              <div className="px-2 py-2 text-[13px] text-[var(--bone-45)]">No matching pages</div>
+              <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No matching pages</div>
             ) : (
-              <div className="flex max-h-[264px] flex-col gap-[1px] overflow-y-auto">{listItems.map(renderRow)}</div>
+              <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{listItems.map(renderRow)}</div>
             )}
           </>
         ) : (
@@ -919,7 +919,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             style={{ height: BAR_H }}
           >
             <button
-              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
+              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
               className={cn(
                 `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-opacity shrink-0 [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
                 newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
@@ -948,7 +948,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
@@ -976,7 +976,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         e.stopPropagation();
                         if (newItemPopup) { setNewItemPopup(null); return; }
                         const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 288; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        const popW = 268; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
                       }}
                       className={cn(
                         `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
