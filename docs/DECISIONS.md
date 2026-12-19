@@ -34,3 +34,12 @@ Three parsers and two serializers inherited from the old editor collapse into `l
 
 ## 2026-12 — Providers settings page
 One Settings → Providers page for every key and endpoint (AI: Ollama, LM Studio, OpenRouter, Gemini API; Web: Brave, Exa, Tavily, Firecrawl, SearXNG). Keys live in `.flowr/.env`, selection in `flowr.yaml`; API exposes only `configured` + `last4`. Missing keys are a normal state.
+
+## 2026-12 — Connectors: Telegram first, Hermes-style interface
+Telegram is kept and rebuilt as the first connector: in-process module in `src/lib/connectors/`, Bot API long polling (no webhook — works behind NAT on a laptop), token in `.flowr/.env`, allow-list of chat IDs, same agent loop and tools as the in-app chat, transcript in `chats/`. One `Connector` interface from day one so Discord/Slack/email and plugin-provided connectors bolt on later. The old Supabase-account-bound Telegram stack is not ported.
+
+## 2026-12 — Note editor: keep custom, freeze features for v0.1
+The custom block editor stays because it is close to done and defines the `EditorBlock[]` model the note markdown contract builds on. No new block types in v0.1 — only fixes the round-trip tests require.
+
+## 2026-12 — Agent parity with Hermes is the target, in two waves
+v0.1 delivers the core loop, providers, tools over all content, Hermes-style web tools, Brain injection, context file, skills, MCP, connectors. v0.2+ adds cron, sub-agents, hooks, browser automation, session_search, history compaction, Brain auto-capture. The engine/registry/connector interfaces are designed so these are additions, not rewrites.

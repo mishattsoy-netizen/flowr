@@ -391,7 +391,7 @@ export default {
 | **Search** | Supabase queries + in-store filters | SQLite FTS5 over notes/tasks/chats/brain + simple `LIKE` fallback; rebuilt from files |
 | **AI personalization** | Global prompt + memories in cloud, advisor mode, thinking mode, classifier tint, status labels | System prompt = identity/behavior core + `AGENTS.md` + Brain section + skills index; model "thinking" is the provider's own reasoning; no advisor pipeline in MVP |
 | **Image generation** | Pollinations/Puter providers, upload to Supabase Storage | Out of MVP (later: optional plugin/tool) |
-| **Telegram bot** | Dormant stack (`telegram.ts`, webhook, parity work) | Removed |
+| **Telegram bot + connectors** | Dormant stack (`telegram.ts`, webhook, parity work) | Rebuilt as the first **connector**: in-process, Bot API long polling (no webhook, works behind NAT), allow-listed chats, same agent loop + vault tools; `lib/connectors/` interface so Discord/Slack/email bolt on later — see §10.1 Connectors |
 | **Billing / tiers** | `resolveUserTier`, `reserve_credit`/`reconcile_credit`, upsell gates, `usageGuard` | Removed |
 | **Admin panel** | `/admin` 15 routes, model config, cost tracking, logs, Telegram, vault mgmt | Removed (settings live in `flowr.yaml`; `flowr.yaml` is the admin panel) |
 | **Landing / pricing / roadmap / get-the-app** | In-app routes + hosted site | Removed from the app; README is the front door |
@@ -446,7 +446,7 @@ export default {
 - No login / welcome / upgrade / "get the app" screens.
 - Sidebar: keeps Dashboard / Tasks / Chat entry points, workspaces tree, **plus one new section: "Vault"** (a file tree for notes/canvases/tasks/chats/brain/skills/plugins, aggregated in the same sidebar tree as today — folders map to the disk folders).
 - Chat: same side panel + AI page; shows tool activity as before (tool call → tool result chips), now with a small "file changed on disk" toast when an external editor changes an open note.
-- Settings: **Providers** (one page for every key and endpoint — spec below), **Model** (pick provider + model among the configured ones, Test), **Vault** (path, Reveal in file manager, rebuild index), **Connections** (MCP server: URL + token + copy snippet; MCP clients: add/remove/toggle), **Sync** (git remote, auto-sync toggle, status/last commit, Push / Pull buttons — Hermes widget style), **Skills** (list installed skills, open folder).
+- Settings: **Providers** (one page for every key and endpoint — spec below), **Model** (pick provider + model among the configured ones, Test), **Vault** (path, Reveal in file manager, rebuild index), **Connectors** (Telegram bot: token, enable, allowed chat IDs, Test message; more connectors later), **Connections** (MCP server: URL + token + copy snippet; MCP clients: add/remove/toggle), **Sync** (git remote, auto-sync toggle, status/last commit, Push / Pull buttons — Hermes widget style), **Skills** (list installed skills, open folder).
   - **Providers page (decided 2026-12-19):** two groups on one page.
     - *AI models:* Ollama (local URL, "Detect" lists `/api/tags`, no key), LM Studio (local URL `http://127.0.0.1:1234/v1`, "Detect" lists `/v1/models`, no key), OpenRouter (API key + Test), Gemini API (API key + Test).
     - *Web:* Brave Search (API key, free tier), Exa (API key, free tier), Tavily (API key), Firecrawl (API key), SearXNG (instance URL, self-hosted, no key).
@@ -461,8 +461,8 @@ export default {
 
 **UI (keep, adapt I/O only)**
 - Design system + dark editorial look (`DESIGN.md`, `supabase/PREFERENCES.md`, icons, typography)
-- Note editor (TipTap blocks, slash menu, tables, checklists, markdown import/export; serialization ↔ markdown via existing `lib/editor` converters)
-- Infinite canvas + geometry engine (arrows, bindings, layers, groups, export PNG/SVG) → stored as `canvases/*.flowr.json`
+- Note editor (custom block editor — slash menu, tables, checklists; markdown via the single `lib/vault/noteFormat.ts` converter). Kept, feature-frozen for v0.1: fix only what the §17.3 round-trip needs
+- Canvas → stored inside the `notes/` tree as `.flowr.json` (engine choice: see decision #19)
 - Kanban/tracker UI (drag between columns, subtasks, tags, priorities, due dates, inspector) → stored as `tasks/*.md`
 - Dashboard bento grid (`lib/bento-engine.ts`) and local widgets (clock, timer, calendar, recent files, tasks, shortcuts, goals/routines) → served from vault data
 - Tabs + split view, command palette, sidebar entity tree (now backed by folders + frontmatter), DnD
@@ -491,7 +491,7 @@ export default {
 | Credits / billing / usage limits | `reserve_credit`/`reconcile_credit`, `lib/bot/usageGuard.ts`, `docs/superpowers/specs/2026-07-28*` credit work, `api/usage` |
 | Router chains / classifier / pipeline / advisor / thinking-chain | `lib/bot/classifier.ts`, `routerV2.ts`, `chainRouter.ts`, `pipeline.ts`, `advisor.ts`, `thinkChain.ts`, `router-config.ts` DB config, `Final prompts(active)/modes`, `FLOWR AI BOT/@ROUTER VERSIONS`, `router-chains.json`, `pipeline-settings.json` |
 | Admin panel | `src/app/admin/*`, `api/admin/*`, `api/ai/config`, `api/ai/user-brain`, user management, model vault |
-| Telegram bot | `lib/bot/telegram*.ts`, `api/telegram/*`, webhook, parity code |
+| Old Telegram stack | `lib/bot/telegram*.ts`, `api/telegram/*`, webhook, parity code (Supabase-account-bound) — not ported; rebuilt as a connector (`lib/connectors/telegram.ts`, Task 6.6) |
 | Landing / marketing inside repo app | `/` landing, pricing, roadmap, about pages, `Landing Website/`, `docs/superpowers/specs/2026-05…` website handoffs, design handoff for auth |
 | Cloud image generation + generated-image upload | Pollinations/Puter image providers, Supabase Storage upload in chat route, `/api/images` proxy (replaced, if image gen returns: local `assets/` + plugin) |
 | Email (Resend), magic links | `api/email`, templates |
@@ -521,6 +521,7 @@ export default {
 | **`AGENTS.md` + `flowr.yaml` + `.gitignore`** | Generated on vault create; `flowr.yaml` is the single settings source |
 | **MCP server** | `/api/mcp` (Streamable HTTP, bearer token from `.flowr/.env`); tools = content/brain ops; snippet for Claude Code (`claude mcp add --transport http flowr …`) and Hermes in Settings → Connections |
 | **MCP client** | Servers in `flowr.yaml`; tools merged into registry as `server__tool`; stdio + http; failures skipped |
+| **Connectors + Telegram (connector #1)** | `src/lib/connectors/`: `Connector { id, label, start(ctx), stop(), status() }`; Telegram runs inside the server process via Bot API **long polling** (no webhook, works behind NAT); token `TELEGRAM_BOT_TOKEN` in `.flowr/.env`; config in `flowr.yaml` `connectors.telegram { enabled, allowed_chat_ids[] }`; inbound message → the same agent loop with vault/brain tools → reply; one transcript per chat in `chats/`; only allow-listed chat IDs can drive tools (empty list → reply with the chat id and refuse); reply longer than 4096 chars split; Settings → Connectors page with Test message; transcript saved like web chat |
 | **Skills** | Load `skills/*/SKILL.md` (Agent Skills standard); name+description index in system prompt; full body loaded when the agent invokes it or user types `/name`; skills listed in sidebar Vault tree; "Open skills folder" button |
 | **Vault migration** | Import existing `flowr.db` (entities, tasks, brain) → vault files on first run of Local Flowr on his machines |
 | **Git sync (connector #1)** | Settings → Sync: init repo, add remote, branch; auto-commit on change (debounce) + interval; pull on start; push/pull buttons; state chip (synced/pending/failed); engine modeled on `hermes_sync.py`: whitelist, never `.flowr/`, deletions propagate, 3-way per-file merge, lock, run log; uses the `git` binary (Electron detects `git`; no bundled libgit2) |
@@ -537,10 +538,12 @@ export default {
 
 ### 10.3 v0.2+ (explicitly later)
 
-- Plugin runtime: hooks, connectors, UI widgets
-- Connectors beyond git: Google Drive, WebDAV, Notion export/import, RSS/Readwise clippers, browser extension
+- Plugin runtime: hooks, plugin-provided connectors, UI widgets
+- More connectors on the same interface: Discord, Slack, email, Google Drive, WebDAV, Notion export/import, RSS/Readwise clippers
+- Browser extension / web clipper
 - Embedding/vector semantic search (FTS5 only in v0.1)
-- Image generation tool, voice input, scheduled routines/cron (Hermes-style), subagents, multi-vault, chat search UI, plugin/skill marketplace
+- Agent parity leftovers (Hermes-style): scheduled routines/cron, sub-agents/delegation, hooks, browser automation, session_search tool, history compaction, Brain auto-capture (memory growth), approval modes
+- Image generation tool, voice input, multi-vault, chat search UI, plugin/skill marketplace
 - Hermes/Claude engine adapters (use Hermes/Claude Code as the engine behind Flowr's UI)
 
 ---
@@ -601,6 +604,10 @@ export default {
 | 13 | Schema source | zod in `lib/vault/schemas.ts`; TS types derived |
 | 14 | Launch model providers | **Ollama, LM Studio, OpenRouter, Gemini API** |
 | 15 | Settings → Providers page | One page for all AI + web keys/endpoints: masked inputs, Test buttons, status dots; keys only in `.flowr/.env`, selection in `flowr.yaml` (spec in §7.4) |
+| 16 | Connectors | **Telegram connector ships in v0.1** — in-process, long polling, allow-listed chat IDs, same agent loop; a generic `Connector` interface from day one; plugin-provided connectors later |
+| 17 | Note editor | **Keep the custom block editor, feature-freeze for v0.1** — fix only what §17.3 round-trip needs; swapping to TipTap/BlockNote rejected (would rewrite the note format) |
+| 18 | Agent parity target | Hermes-like agent: v0.1 = loop, tools, web, Brain, skills, MCP, connector; v0.2+ = cron, sub-agents, hooks, browser, session_search, compaction, auto-capture |
+| 19 | Canvas engine | **Pending owner choice** — A) embed Excalidraw (recommended), B) freeze custom canvas as beta for v0.1, C) finish custom canvas (slices B–F) |
 
 ---
 

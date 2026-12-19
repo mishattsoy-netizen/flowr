@@ -71,7 +71,7 @@ git init -b main
 
 **Steps** (delete, don't disable; then fix compile by iterative `npx tsc --noEmit`):
 
-1. Delete routes: `src/app/{login,auth,admin,welcome,get-the-app,account-deleted,settings?}` — keep `settings` (settings UI survives) → delete the rest. Delete `src/app/api/{admin,account,auth,telegram,usage,gemini,groq,openrouter,search,images,feedback,upload,og-preview,local? (not existing),ai,dev-*}`. `src/app/api/ai/chat/route.ts` is deleted too — rewritten in Slice 5.
+1. Delete routes: `src/app/{login,auth,admin,welcome,get-the-app,account-deleted,settings?}` — keep `settings` (settings UI survives) → delete the rest. (`api/telegram/*` goes too — the old account-bound bot is not ported; the new connector is Task 6.6.) Delete `src/app/api/{admin,account,auth,telegram,usage,gemini,groq,openrouter,search,images,feedback,upload,og-preview,local? (not existing),ai,dev-*}`. `src/app/api/ai/chat/route.ts` is deleted too — rewritten in Slice 5.
 2. Delete `src/middleware.ts`, `src/utils/supabase/`, `src/lib/supabase.ts`, `src/lib/sync.ts`, `src/lib/canvasSync.ts`, `src/lib/loadFromSQLite.ts`, `src/lib/legacyImport.ts`, `src/lib/tier.ts`, `src/lib/platformGate.ts`, `src/lib/accountDeletion.ts`, `src/lib/encryption.ts`, `src/lib/vault.ts` (Supabase secrets), `src/lib/chat.ts`, `src/lib/router-config.ts`, `src/lib/urls.ts`, `src/lib/env.ts` (replaced by simple `isDesktop()` only).
 3. Delete `src/lib/bot/**` **except** `services/brainCompiler.ts`, `services/brainTypes.ts`, `toolLoopConfig.ts` → move these three to `src/lib/agent/` (`guards.ts` for toolLoopConfig) and fix their imports (they must not import supabase).
 4. Delete `src/lib/canvas/flowrFile.ts` (dead), `src/lib/canvasExport.ts` stays, `src/components/admin/**`, `src/components/auth/**`, `src/components/AuthProvider.tsx`, `src/components/SupabaseProvider.tsx`, landing/pricing/roadmap components, upgrade/account modals, `src/lib/editor/frontmatter.ts`, duplicate markdown modules: `src/lib/utils/markdownToBlocks.ts`, and the markdown helpers in `src/data/store.helpers.ts` (they are replaced by `lib/vault/noteFormat.ts` in Slice 1 — until then comment the call sites or stub a local copy; simplest: keep `markdownBlocks.ts` as the single interim converter and delete the other two).
@@ -385,6 +385,8 @@ Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model l
 
 ### Task 3.3: Canvas ↔ `.flowr.json`
 
+> **Engine pending owner decision (spec decision #19).** If Excalidraw embed is picked, this task becomes: install `@excalidraw/excalidraw`, replace the canvas view with the Excalidraw component, persist `{formatVersion:1, id, title, background, scene:{elements, appState, files}}` to the `.flowr.json` file, drop the custom canvas code (stays in old repo). If the custom canvas is kept, steps below apply.
+
 **Files:** `src/components/canvas/CanvasPage.tsx`, canvas store actions in `src/data/store.ts`, `src/app/api/vault/canvases/[id]/route.ts`.
 - Canvas page keeps its in-memory `blocks` slice behaviour; persistence: debounced `PUT /api/vault/canvases/:id { blocks, background }` → `serializeCanvas` → file; hydration from bootstrap (canvases come with blocks).
 - Delete cloud `canvasSync` residues and `replaceCanvasBlocks` sync guards; keep drag/z-order/binding logic untouched.
@@ -578,6 +580,33 @@ Behaviour: system+history+user → model (text deltas yielded live) → if tool 
 
 **Files:** `src/components/settings/ConnectionsPage.tsx` (MCP server block: endpoint URL, token (masked, "Regenerate"), copy-snippet buttons for Claude Code + Hermes; MCP clients list: add/edit/remove/toggle → `flowr.yaml mcp.servers`, "Test" lists tools), `SkillsPage.tsx` (list skills from API, open folder, reveal `skills/`). **Verify:** copy snippet works end-to-end. **Commit** `feat(settings): connections and skills panels`.
 
+### Task 6.6: Connector interface + Telegram connector
+
+**Files:** create `src/lib/connectors/types.ts`, `src/lib/connectors/telegram.ts`, `src/lib/connectors/index.ts`, `src/app/api/local/connectors/route.ts` (GET status of all connectors; POST `{ id, action: 'enable'|'disable'|'test', token?, chatIds? }`), tests `src/lib/connectors/telegram.test.ts`.
+
+```ts
+export interface ConnectorContext { runAgent(turn: { prompt: string; chatId?: string; connector: string }): AsyncIterable<AgentEvent>; repo: VaultRepo; config: FlowrConfig; log: (line: string) => void }
+export interface Connector { id: string; label: string; start(ctx: ConnectorContext): Promise<void>; stop(): Promise<void>; status(): { running: boolean; info?: string; error?: string } }
+export function createConnectorManager(deps: { list(): Connector[]; ctxFor(c: Connector): ConnectorContext }): { startEnabled(): Promise<void>; reload(): Promise<void>; stopAll(): Promise<void>; statuses(): ... }
+```
+
+**Telegram specifics** (no new dependency — plain `fetch`):
+- Config: `flowr.yaml` → `connectors: { telegram: { enabled: false, allowed_chat_ids: [] } }`; token read from `TELEGRAM_BOT_TOKEN` via `env.ts` (Task 2.1 — add name to `KNOWN_KEY_NAMES`).
+- Long poll loop: `GET https://api.telegram.org/bot<token>/getUpdates?timeout=25&offset=<next>&allowed_updates=["message"]`; keep offset in memory + `.flowr/state/telegram.json`; back off 5 s on network error, 30 s on 409 (another getUpdates watcher); abortable via `AbortSignal` on `stop()`.
+- Inbound text (and photo → download largest `file_id` via `getFile` → pass as image attachment in `AgentTurn.images`): if chat id not in allow-list → reply `"This bot is not authorised for this chat. Chat ID: <id>"` and do NOT run the agent. Otherwise `runAgent({ prompt, chatId: 'tg_<chatId>', connector: 'telegram' })`, stream events, send the final text with `sendMessage` (split at 4096 chars on newline boundaries, plain text, `disable_web_page_preview: true`); on error send the honest error text. Optional `sendChatAction: typing` at start (no spam loop).
+- Transcript: same chat file as the app (`chats/YYYY-MM-DD-<slug>.md`), id prefix `tg_<chatId>` so a Telegram thread maps to one transcript file; tool log comments same as web chat.
+- Test action: `getMe` (+ one `sendMessage` to the first allowed chat) → `{ ok, botUsername }` or a readable error.
+
+**Test:** mocked `fetch` — getUpdates batch → message → fake runAgent stream → sendMessage called with the final text; allow-list refusal path (no runAgent call, reply contains the chat id); 409 backoff; 4096 splitter; `stop()` aborts the in-flight poll. **Commit** `feat(connectors): connector interface and Telegram long-poll connector`.
+
+### Task 6.7: Settings → Connectors page
+
+**Files:** `src/components/settings/ConnectorsPage.tsx`, route from Task 6.6.
+- Row per connector: name, status dot (off · running · error with message), enable switcher (writes `connectors.telegram.enabled`), token field (masked, Save/Replace/Clear → `TELEGRAM_BOT_TOKEN`), allowed chat IDs list (add/remove chips), "Test" button (shows bot username), last inbound time from `status().info`. Copy explains in one sentence how to get a token from @BotFather and that only allow-listed chats can talk.
+- Sidebar entry under Settings; page only shows registered connectors (no placeholders).
+
+**Verify:** real bot: put the token in, enable, message the bot from your Telegram → it replies with the chat id → add the chat id → message "list my tasks" → answer from the vault + transcript file created. **Commit** `feat(settings): connectors page with Telegram`.
+
 ---
 
 ## Slice 7 — Git sync
@@ -660,6 +689,7 @@ Uses the old Supabase URL + service key from env (run once, never committed) →
 - [ ] web_search works with zero keys (DDGS) and web_extract (local); keys switch providers; cached + truncated per spec
 - [ ] Brain: graph edits persist to md; compile feeds the system prompt
 - [ ] MCP server connects from Claude Code (`claude mcp list`), reads notes, adds a brain node; MCP client connects the fake server
+- [ ] Telegram connector: token saved, allow-list enforced (stranger gets chat id, no agent run), message creates a task/answers from the vault, transcript md saved
 - [ ] Skills: drop a SKILL.md in → listed + `/name` runs; deep-research skill bundled
 - [ ] Git sync: init, auto commit, push/pull between two vaults, conflict reported not auto-resolved
 - [ ] Importer brings old flowr.db + cloud brain into the vault with counts matching
@@ -675,3 +705,7 @@ Uses the old Supabase URL + service key from env (run once, never committed) →
 - Plugins: tools-only loading in v0.1; hooks/connectors are v0.2.
 - Vault path is stored in the Electron `userData/flowr.json` and passed to the server as `FLOWR_VAULT`; default `~/Flowr`.
 - Chat SSE protocol stays compatible with the existing AIAssistant component (status / content-delta / final / [DONE]).
+- Connectors: `src/lib/connectors/` interface from day one; Telegram built in for v0.1 (long polling, `TELEGRAM_BOT_TOKEN`, allow-listed chat IDs); other platforms + plugin connectors in v0.2+.
+- Note editor: custom block editor kept and feature-frozen for v0.1.
+- Agent: Hermes-parity items (cron, sub-agents, hooks, browser, session_search, compaction, auto-capture) are v0.2+; interfaces are designed for them now.
+- Canvas engine: pending owner decision (Excalidraw embed recommended; fallback = freeze custom canvas as beta).
