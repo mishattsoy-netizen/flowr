@@ -48,7 +48,7 @@ docs/             ARCHITECTURE.md vault-format.md sync.md mcp.md DECISIONS.md mv
 
 ---
 
-## Slice 0 — Fork-clean scaffold ✅ done ✅ done
+## Slice 0 — Fork-clean scaffold ✅ done
 
 ### Task 0.1: Create the new repo directory with a curated copy ✅ done
 
@@ -122,7 +122,7 @@ gh repo edit mishattsoy-netizen/flowr --add-topic local-first --add-topic ai-age
 
 ---
 
-## Slice 1 — Vault core (`src/lib/vault/`) ✅ done ✅ done
+## Slice 1 — Vault core (`src/lib/vault/`) ✅ done
 
 ### Task 1.1: `schemas.ts` — zod contracts + path helpers ✅ done
 
@@ -313,7 +313,7 @@ export function createVaultWatcher(deps: { vaultDir: string; writer: VaultWriter
 
 ---
 
-## Slice 2 — Vault service in the app + Providers settings ✅ done (UI-only parts wired later in Slice 5/6) ✅ done (UI-only parts wired in Slice 5/6)
+## Slice 2 — Vault service in the app + Providers settings ✅ done (UI-only parts wired in Slice 5/6)
 
 ### Task 2.1: `env.ts` — `.flowr/.env` handling ✅ done
 
@@ -372,7 +372,7 @@ Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model l
 
 ---
 
-## Slice 3 — UI on files (notes, canvas, tasks, dashboard) 🔶 done except 3.3 (deferred) ✅ 🔶 done except 3.3 (deferred)
+## Slice 3 — UI on files (notes, canvas, tasks, dashboard) 🔶 done except 3.3 (deferred)
 
 ### Task 3.1: Sidebar from the vault ✅ done
 
@@ -445,7 +445,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 4 — Brain on files 🔶 in progress 🔶 in progress
+## Slice 4 — Brain on files 🔶 done except 4.4 (brain agent tools land with Slice 5)
 
 ### Task 4.1: Brain compile from repo ✅ done
 
