@@ -1070,13 +1070,13 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             "border border-transparent",
             effectiveMultiSelected
               ? isDraggingLocal
-                ? "bg-[var(--app-dark)] text-[var(--bone-70)]"
-                : "bg-[var(--app-dark)] text-[var(--bone-70)] hover:text-[var(--bone-100)]"
+                ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                : "bg-[var(--bone-10)] text-[var(--bone-100)]"
               : isActive
-                ? "!bg-dark text-[var(--bone-100)] font-normal"
+                ? "!bg-[var(--bone-10)] text-[var(--bone-100)] font-normal"
                 : isDraggingLocal
                   ? "text-[var(--bone-70)] bg-transparent"
-                  : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]",
+                  : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
             isWorkspace && !isActive && !isDraggingLocal && "group-hover/workspace:text-[var(--bone-100)]",
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[14px]",
@@ -1128,7 +1128,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 onClick={handlePlusClick}
                 className={cn(
                   "btn-sidebar-utility",
-                  plusPopupPos && isActive && "!bg-[var(--app-dark)] !text-[var(--bone-100)] !opacity-100"
+                  plusPopupPos && isActive && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                 )}
               >
                 <Plus strokeWidth={2} className="w-3.5 h-3.5" />
@@ -1138,7 +1138,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
               onClick={handleOptionsClick}
               className={cn(
                 "btn-sidebar-utility",
-                contextMenu?.entityId === entity.id && "!bg-[var(--app-dark)] !text-[var(--bone-100)] !opacity-100"
+                contextMenu?.entityId === entity.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
               )}
             >
               <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
@@ -1272,5 +1272,4 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     </div>
   );
 });
-
 

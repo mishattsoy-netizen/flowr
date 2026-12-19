@@ -29,7 +29,7 @@ export function SpaceSwitcher() {
     <div ref={ref} className="relative px-3 mb-1">
       <button
         onClick={() => setOpen(o => !o)}
-        className={cn("flex items-center w-full px-3 py-2 rounded-[var(--radius-medium)] hover:bg-[var(--app-dark)] group", open && "!bg-dark !text-[var(--bone-100)]")}
+        className={cn("flex items-center w-full px-3 py-2 rounded-[var(--radius-medium)] hover:bg-[var(--bone-6)] group", open && "!bg-[var(--bone-10)] !text-[var(--bone-100)]")}
       >
         <span className="flex-1 text-left text-sm font-semibold text-foreground text-fade">
           {active?.name ?? 'Personal'}
@@ -51,8 +51,8 @@ export function SpaceSwitcher() {
                 className={cn(
                   "flex items-center w-full px-3 py-2 text-sm text-left gap-2 group",
                   ws.id === activeSpaceId
-                    ? "bg-dark text-foreground"
-                    : "hover:bg-[var(--app-dark)] text-foreground/80 hover:text-foreground"
+                    ? "bg-[var(--bone-10)] text-foreground"
+                    : "hover:bg-[var(--bone-6)] text-foreground/80 hover:text-foreground"
                 )}
               >
                 <span className="flex-1 text-fade">{ws.name}</span>
@@ -81,7 +81,7 @@ export function SpaceSwitcher() {
                       setOptionsOpenFor(null);
                       setOpen(false);
                     }}
-                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--app-dark)] gap-2"
+                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--bone-6)] gap-2"
                   >
                     <Edit2 strokeWidth={2} className="w-3.5 h-3.5 shrink-0 text-[var(--bone-70)]" />
                     <span>Rename</span>
@@ -98,7 +98,7 @@ export function SpaceSwitcher() {
                       "flex items-center w-full px-3 py-1.5 text-sm gap-2",
                       ws.isDefault
                         ? "opacity-50 cursor-default"
-                        : "hover:bg-[var(--app-dark)]"
+                        : "hover:bg-[var(--bone-6)]"
                     )}
                   >
                     <Star strokeWidth={2} className={cn("w-3.5 h-3.5 shrink-0", ws.isDefault ? "text-accent" : "text-[var(--bone-70)]")} />
@@ -113,7 +113,7 @@ export function SpaceSwitcher() {
                       setOptionsOpenFor(null);
                       setOpen(false);
                     }}
-                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--app-dark)] gap-2 text-red-400"
+                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--bone-6)] gap-2 text-red-400"
                   >
                     <Trash2 strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
                     <span>Delete</span>
@@ -125,7 +125,7 @@ export function SpaceSwitcher() {
           <div className="h-px bg-border mx-3 my-1" />
           <button
             onClick={() => { openModal({ kind: 'newWorkspace' }); setOpen(false); }}
-            className="flex items-center w-full px-3 py-2 text-sm hover:bg-[var(--app-dark)] text-[var(--bone-70)] hover:text-[var(--bone-100)] gap-2"
+            className="flex items-center w-full px-3 py-2 text-sm hover:bg-[var(--bone-6)] text-[var(--bone-70)] hover:text-[var(--bone-100)] gap-2"
           >
             <Plus strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
             New vault

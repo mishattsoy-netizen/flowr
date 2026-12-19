@@ -187,7 +187,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
 
   if (visualBlocks.length === 0) {
     return (
-      <div className="relative w-full h-full bg-[color-mix(in_srgb,black_15%,var(--card-bg))] border border-[var(--bone-6)] rounded-md overflow-hidden flex items-center justify-center">
+      <div className="relative w-full h-full bg-[var(--bone-3)] border border-[var(--bone-6)] rounded-md overflow-hidden flex items-center justify-center">
         <div
           className="absolute inset-0 opacity-[0.01]"
           style={{
@@ -222,7 +222,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
   const offsetY = 6 + (targetH - mapH * scale) / 2;
 
   return (
-    <div className="relative w-full h-full bg-[color-mix(in_srgb,black_15%,var(--card-bg))] border border-[var(--bone-6)] rounded-md overflow-hidden">
+    <div className="relative w-full h-full bg-[var(--bone-3)] border border-[var(--bone-6)] rounded-md overflow-hidden">
       <div
         className="absolute inset-0 opacity-[0.01]"
         style={{
@@ -458,7 +458,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
         {/* Recents Widget */}
         <section
           className={cn(
-            "relative rounded-[16px] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
+            "relative rounded-[var(--radius-big)] overflow-hidden px-5 pb-5 pt-4 flex flex-col min-h-[180px] max-h-[365px] basis-0",
             "bg-[var(--bone-2)] border border-[var(--bone-10)]"
           )}
           style={{ flexGrow: 261 }}
@@ -470,7 +470,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               <div ref={sortPickerRef} className="relative">
                 <button
                   onClick={() => setShowSortPicker(p => !p)}
-                  className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                  className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                 >
                   {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                   <ChevronDown className="w-3 h-3" />
@@ -497,13 +497,13 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                 <>
                   <button
                     onClick={() => scrollSlider('left')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => scrollSlider('right')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -545,7 +545,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <button
                     key={entity.id}
                     onClick={() => handleCardClick(entity)}
-                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[10px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
+                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[8px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}
@@ -572,7 +572,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                         <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entity.id)} />
                       )}
                       {isNote && (
-                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--bone-5)] group-hover:to-[var(--bone-6)] transition-colors duration-200" />
+                        <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] transition-colors duration-200" />
                       )}
                     </div>
 

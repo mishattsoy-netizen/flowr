@@ -1891,7 +1891,7 @@ export const ChatMessage = memo(({
                         <Tooltip content="Reply">
                           <button
                             onClick={() => onReply(msg)}
-                            className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] text-foreground opacity-30 hover:opacity-100 transition-none"
+                            className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] text-foreground opacity-30 hover:opacity-100 transition-none"
                           >
                             <CornerUpLeft strokeWidth={2} className="w-4 h-4" />
                           </button>
@@ -1899,7 +1899,7 @@ export const ChatMessage = memo(({
                         <Tooltip content="Copy">
                           <button
                             onClick={() => navigator.clipboard.writeText(targetContent)}
-                            className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] text-foreground opacity-30 hover:opacity-100 transition-none"
+                            className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] text-foreground opacity-30 hover:opacity-100 transition-none"
                           >
                             <Copy strokeWidth={2} className="w-4 h-4" />
                           </button>
@@ -2111,7 +2111,7 @@ export const ChatMessage = memo(({
                               <Tooltip content="Copy Text">
                                 <button
                                   onClick={() => navigator.clipboard.writeText(displayContent)}
-                                  className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] text-foreground opacity-30 hover:opacity-100 transition-none"
+                                  className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] text-foreground opacity-30 hover:opacity-100 transition-none"
                                 >
                                   <Copy strokeWidth={2} className="w-4 h-4" />
                                 </button>
@@ -2119,7 +2119,7 @@ export const ChatMessage = memo(({
                               <Tooltip content="Good response">
                                 <button
                                   onClick={() => submitFeedback('like')}
-                                  className={cn("w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] transition-none", feedbackState === 'like' ? "text-green-400 opacity-100" : "text-foreground opacity-30 hover:opacity-100")}
+                                  className={cn("w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] transition-none", feedbackState === 'like' ? "text-green-400 opacity-100" : "text-foreground opacity-30 hover:opacity-100")}
                                 >
                                   <ThumbsUp strokeWidth={2} className="w-4 h-4" />
                                 </button>
@@ -2127,7 +2127,7 @@ export const ChatMessage = memo(({
                               <Tooltip content="Bad response">
                                 <button
                                   onClick={() => submitFeedback('dislike')}
-                                  className={cn("w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] transition-none", feedbackState === 'dislike' ? "text-red-400 opacity-100" : "text-foreground opacity-30 hover:opacity-100")}
+                                  className={cn("w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] transition-none", feedbackState === 'dislike' ? "text-red-400 opacity-100" : "text-foreground opacity-30 hover:opacity-100")}
                                 >
                                   <ThumbsDown strokeWidth={2} className="w-4 h-4" />
                                 </button>
@@ -2136,7 +2136,7 @@ export const ChatMessage = memo(({
                                 <Tooltip content="Regenerate">
                                   <button
                                     onClick={onRegenerate}
-                                    className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] text-foreground opacity-30 hover:opacity-100 transition-none"
+                                    className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] text-foreground opacity-30 hover:opacity-100 transition-none"
                                   >
                                     <RotateCcw strokeWidth={2} className="w-4 h-4" />
                                   </button>
@@ -2166,7 +2166,7 @@ export const ChatMessage = memo(({
                               <Tooltip content="Reply">
                                 <button
                                   onClick={() => onReply(msg)}
-                                  className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--app-dark)] text-foreground opacity-30 hover:opacity-100 transition-none"
+                                  className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--bone-6)] text-foreground opacity-30 hover:opacity-100 transition-none"
                                 >
                                   <CornerUpLeft strokeWidth={2} className="w-4 h-4" />
                                 </button>

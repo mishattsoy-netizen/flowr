@@ -130,7 +130,7 @@ export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderPro
                 <button
                   key={entity.id}
                   onClick={() => onOpenEntity(entity.id)}
-                  className="group flex items-center justify-between w-full px-3 py-2.5 rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)] transition-colors"
+                  className="group flex items-center justify-between w-full px-3 py-2.5 rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-colors"
                 >
                   <div className="flex items-center gap-3 truncate">
                     <Icon strokeWidth={2} className="w-5 h-5 text-[var(--bone-100)] opacity-70 shrink-0" />

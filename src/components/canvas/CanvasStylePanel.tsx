@@ -276,7 +276,7 @@ function SidebarInput({ prefix, value, onChange, title, scrub }: SidebarInputPro
         "flex-1 min-w-0 h-7 rounded-[var(--radius-small)] flex items-center px-2 gap-1.5 transition-colors border border-transparent focus-within:border-[var(--brand-blue)]",
         isScrubbing 
           ? "bg-[var(--bone-10)]" 
-          : "bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)] focus-within:bg-[var(--sys-color)]"
+          : "bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)] focus-within:bg-[var(--sys-color)]"
       )}
     >
       {scrub ? (
@@ -339,7 +339,7 @@ function SidebarInput({ prefix, value, onChange, title, scrub }: SidebarInputPro
 function PillInput({ value, onChange }: { value: string | number; onChange: (v: string) => void }) {
   return (
     <input
-      className="flex-1 w-0 h-7 min-w-0 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-center text-[11px] text-[var(--bone-70)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)] focus:bg-[var(--sys-color)] outline-none focus:text-[var(--bone-100)] transition-none"
+      className="flex-1 w-0 h-7 min-w-0 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-center text-[11px] text-[var(--bone-70)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)] focus:bg-[var(--sys-color)] outline-none focus:text-[var(--bone-100)] transition-none"
       value={value}
       onChange={e => onChange(e.target.value)}
     />
@@ -351,7 +351,7 @@ function AlignBtn({ title, children, onClick }: { title: string; children: React
     <Tooltip content={title} position="top" delay={300}>
       <button
         onClick={onClick}
-        className="flex-1 h-7 rounded-[var(--radius-small)] flex items-center justify-center text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-10)] transition-none"
+        className="flex-1 h-7 rounded-[var(--radius-small)] flex items-center justify-center text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-10)] transition-none"
       >
         {children}
       </button>
@@ -471,7 +471,7 @@ function ExportSelect({
           "w-full h-7 rounded-[var(--radius-small)] text-[11px] border outline-none px-2 flex items-center justify-between gap-1 cursor-pointer transition-none",
           open 
             ? "border-[var(--brand-blue)] bg-[var(--sys-color)] text-[var(--bone-100)]" 
-            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)]"
+            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)]"
         )}
       >
         {iconOnly ? (
@@ -506,7 +506,7 @@ function ExportSelect({
               key={optVal}
               onClick={() => { onChange(optVal); setOpen(false); }}
               className={cn(
-                "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-none cursor-pointer border-none outline-none bg-transparent",
+                "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-none cursor-pointer border-none outline-none bg-transparent",
                 optVal === value && "bg-[var(--app-dark)] text-[var(--bone-100)]"
               )}
             >
@@ -619,7 +619,7 @@ function ArrowheadDropdown({
           "w-full h-7 rounded-[var(--radius-small)] border outline-none px-1.5 flex items-center justify-between gap-0.5 cursor-pointer transition-none",
           open 
             ? "border-[var(--brand-blue)] bg-[var(--sys-color)] text-[var(--bone-100)]" 
-            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)]"
+            : "border-transparent bg-[var(--sys-color)] text-[var(--bone-90)] focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)]"
         )}
       >
         <span className={cn("flex items-center justify-center flex-1 min-w-0", align === 'right' && "scale-x-[-1]")}>
@@ -652,7 +652,7 @@ function ArrowheadDropdown({
               key={key}
               onClick={() => { onChange(key); setOpen(false); }}
               className={cn(
-                "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-none cursor-pointer border-none outline-none bg-transparent",
+                "w-full h-[25px] px-2 rounded-[var(--radius-small)] text-[10px] text-left flex items-center gap-1.5 text-[var(--bone-80)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-none cursor-pointer border-none outline-none bg-transparent",
                 key === value && "bg-[var(--app-dark)] text-[var(--bone-100)]"
               )}
             >
@@ -1165,7 +1165,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Distribute horizontally" position="top" delay={300}>
                       <button
                         onClick={onDistributeH}
-                        className="w-6 h-full flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors border-r border-transparent"
+                        className="w-6 h-full flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors border-r border-transparent"
                       >
                         <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
                           <rect x="1.5" y="2" width="1" height="10" rx="0.5" fill="currentColor" opacity="0.6"/>
@@ -1177,7 +1177,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Distribute vertically" position="top" delay={300}>
                       <button
                         onClick={onDistributeV}
-                        className="w-6 h-full flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                        className="w-6 h-full flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                       >
                         <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
                           <rect x="2" y="1.5" width="10" height="1" rx="0.5" fill="currentColor" opacity="0.6"/>
@@ -1197,7 +1197,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align left" position="top" delay={300}>
                       <button
                         onClick={onAlignLeft}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors border-r border-transparent"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors border-r border-transparent"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2" y="3" width="5" height="2.5" rx="0.8" fill="currentColor"/><rect x="2" y="7" width="9" height="2.5" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="1.5" y="2" width="1" height="10" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1205,7 +1205,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align center H" position="top" delay={300}>
                       <button
                         onClick={onAlignCenterH}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors border-r border-transparent"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors border-r border-transparent"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="3.5" y="3" width="7" height="2.5" rx="0.8" fill="currentColor"/><rect x="2" y="7" width="10" height="2.5" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="6.5" y="2" width="1" height="10" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1213,7 +1213,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align right" position="top" delay={300}>
                       <button
                         onClick={onAlignRight}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="7" y="3" width="5" height="2.5" rx="0.8" fill="currentColor"/><rect x="3" y="7" width="9" height="2.5" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="11.5" y="2" width="1" height="10" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1225,7 +1225,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align top" position="top" delay={300}>
                       <button
                         onClick={onAlignTop}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors border-r border-transparent"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors border-r border-transparent"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="3" y="4" width="2.5" height="5" rx="0.8" fill="currentColor"/><rect x="7" y="2.5" width="2.5" height="9" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="2" y="1.5" width="10" height="1" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1233,7 +1233,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align center V" position="top" delay={300}>
                       <button
                         onClick={onAlignCenterV}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors border-r border-transparent"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors border-r border-transparent"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="3" y="4" width="2.5" height="5" rx="0.8" fill="currentColor"/><rect x="7" y="2.5" width="2.5" height="9" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="2" y="6.5" width="10" height="1" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1241,7 +1241,7 @@ export function CanvasStylePanel({
                     <Tooltip content="Align bottom" position="top" delay={300}>
                       <button
                         onClick={onAlignBottom}
-                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                        className="flex-1 flex items-center justify-center text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="3" y="4" width="2.5" height="5" rx="0.8" fill="currentColor"/><rect x="7" y="2.5" width="2.5" height="9" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="2" y="11.5" width="10" height="1" rx="0.5" fill="currentColor" opacity="0.5"/></svg>
                       </button>
@@ -1315,7 +1315,7 @@ export function CanvasStylePanel({
                           "w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent transition-colors flex-shrink-0",
                           style.aspectRatioLocked 
                             ? "bg-[var(--brand-blue)] text-white" 
-                            : "bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
+                            : "bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
                         )}
                       >
                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -1431,7 +1431,7 @@ export function CanvasStylePanel({
                             "w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent transition-colors flex-shrink-0",
                             style.aspectRatioLocked 
                               ? "bg-[var(--brand-blue)] text-white" 
-                              : "bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
+                              : "bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-50)] hover:text-[var(--bone-80)]"
                           )}
                         >
                           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -1565,7 +1565,7 @@ export function CanvasStylePanel({
                     "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-colors",
                     currentFontSize === p.size
                       ? "bg-[var(--bone-15)] text-[var(--bone-100)]"
-                      : "bg-[var(--sys-color)] text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                      : "bg-[var(--sys-color)] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                   )}
                 >
                   {p.label}
@@ -1605,7 +1605,7 @@ export function CanvasStylePanel({
                 "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
                 activePicker === 'border'
                   ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)]"
+                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)]"
               )}>
                 <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
                   <button
@@ -1649,7 +1649,7 @@ export function CanvasStylePanel({
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'fill'
                 ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)]",
+                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)]",
               hiddenColors['fill'] && "opacity-40"
             )}>
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -1712,7 +1712,7 @@ export function CanvasStylePanel({
                   }
                   setHiddenColors(prev => ({ ...prev, fill: isNowHidden }));
                 }}
-                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
+                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
               >
                 {hiddenColors['fill'] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
@@ -1743,7 +1743,7 @@ export function CanvasStylePanel({
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'border'
                 ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)]",
+                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)]",
               hiddenColors['border'] && "opacity-40"
             )}>
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -1806,7 +1806,7 @@ export function CanvasStylePanel({
                   }
                   setHiddenColors(prev => ({ ...prev, border: isNowHidden }));
                 }}
-                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
+                className="w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center border border-transparent bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-30)] hover:text-[var(--bone-100)] flex-shrink-0"
               >
                 {hiddenColors['border'] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
@@ -1899,7 +1899,7 @@ export function CanvasStylePanel({
                     }
                     updateBlockFields({ pointRadiuses: newRadii });
                   }}
-                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)] outline-none px-2"
+                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)] outline-none px-2"
                 />
               </PropRow>
             ) : hasMixed ? (
@@ -1917,7 +1917,7 @@ export function CanvasStylePanel({
                     const v = Math.max(0, Math.min(100, Number(e.target.value) || 0));
                     updateBlockFields({ pointRadiuses: Array(radii.length).fill(v) });
                   }}
-                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)] outline-none px-2"
+                  className="flex-1 h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] text-[11px] text-[var(--bone-90)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)] outline-none px-2"
                 />
               </PropRow>
             ) : null}
@@ -1934,7 +1934,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center transition-none cursor-pointer",
                 style.locked
                   ? "bg-[var(--brand-blue)] text-white"
-                  : "bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--app-dark)]"
+                  : "bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--bone-6)]"
               )}
             >
               {style.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -1944,7 +1944,7 @@ export function CanvasStylePanel({
           <Tooltip content="Duplicate" position="top" delay={300}>
             <button
               onClick={onDuplicateSelection}
-              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--app-dark)] transition-none cursor-pointer"
+              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--sys-color)] text-[var(--bone-100)] opacity-60 hover:opacity-100 hover:bg-[var(--bone-6)] transition-none cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
             </button>
@@ -1985,7 +1985,7 @@ export function CanvasStylePanel({
               "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
               activePicker === 'bg'
                 ? "border-[var(--brand-blue)] bg-[var(--sys-color)]"
-                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)]"
+                : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)]"
             )}>
               {/* Color swatch square */}
               <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -2041,7 +2041,7 @@ export function CanvasStylePanel({
           <div className="flex items-center gap-2 mt-1.5">
             <button
               onClick={() => onCaptureBgChange(!captureBg)}
-              className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--sys-color)] hover:bg-[var(--app-dark)] transition-colors duration-200 ease-in-out"
+              className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--sys-color)] hover:bg-[var(--bone-6)] transition-colors duration-200 ease-in-out"
             >
               {captureBg && <Check className="w-[10px] h-[10px] text-[var(--bone-100)] stroke-[3px]" />}
             </button>
@@ -2089,7 +2089,7 @@ export function CanvasStylePanel({
                 "flex-1 flex items-center h-7 rounded-[var(--radius-small)] border px-2 gap-2 relative transition-all duration-150 focus-within:border-[var(--brand-blue)]",
                 activePicker === 'pattern'
                   ? "border-[var(--bone-30)] bg-[var(--app-dark)]"
-                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--app-dark)]"
+                  : "border-transparent bg-[var(--sys-color)] [&:not(:focus-within)]:hover:bg-[var(--bone-6)]"
               )}>
                 {/* Color swatch square */}
                 <div className="relative w-3.5 h-3.5 rounded-[3px] border border-[var(--bone-15)] flex-shrink-0 cursor-pointer color-swatch-trigger overflow-hidden">
@@ -2189,7 +2189,7 @@ export function CanvasStylePanel({
               type="text"
               value={fileName}
               onChange={e => onFileNameChange(e.target.value)}
-              className="flex-[2] h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--app-dark)] px-2 text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] outline-none transition-none"
+              className="flex-[2] h-7 bg-[var(--sys-color)] rounded-[var(--radius-small)] border border-transparent focus:border-[var(--brand-blue)] [&:not(:focus)]:hover:bg-[var(--bone-6)] px-2 text-[11px] text-[var(--bone-90)] focus:text-[var(--bone-100)] outline-none transition-none"
             />
             <ExportSelect
               value={exportFormat}
@@ -2269,7 +2269,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center gap-1",
                 copySuccess
                   ? "bg-[#22c55e1a] text-[#22c55e]"
-                  : "bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                  : "bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
               )}
             >
               {copySuccess ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -2291,7 +2291,7 @@ export function CanvasStylePanel({
                 "flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center gap-1",
                 downloadSuccess
                   ? "bg-[#22c55e1a] text-[#22c55e]"
-                  : "bg-[var(--sys-color)] hover:bg-[var(--app-dark)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                  : "bg-[var(--sys-color)] hover:bg-[var(--bone-6)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
               )}
             >
               {downloadSuccess ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}

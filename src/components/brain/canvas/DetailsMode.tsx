@@ -260,7 +260,7 @@ function TagField({
                   key={`${t.tag_color}|${t.tag_name ?? ''}`}
                   type="button"
                   onClick={() => pickKnownTag(t)}
-                  className="w-full shrink-0 h-8 flex items-center gap-2 px-2 rounded-[8px] text-[12px] text-[var(--bone-70)] hover:bg-[var(--app-dark)] border-none outline-none"
+                  className="w-full shrink-0 h-8 flex items-center gap-2 px-2 rounded-[8px] text-[12px] text-[var(--bone-70)] hover:bg-[var(--bone-6)] border-none outline-none"
                 >
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.tag_color }} />
                   <span className="truncate">{t.tag_name || 'Unnamed'}</span>

@@ -58,7 +58,7 @@ function ToolGroup({ tools, activeTool, setActiveTool }: {
               "group w-[34px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out",
               activeTool === t.id
                 ? "bg-[var(--bone-12)] text-[var(--bone-100)] font-semibold"
-                : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
             )}
           >
             <span className={activeTool === t.id ? "" : "opacity-60 group-hover:opacity-100"}>{t.icon}</span>
@@ -84,7 +84,7 @@ function TbBtn({ onClick, active, title, children }: {
           "group w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out",
           active
             ? "bg-[var(--bone-12)] text-[var(--bone-100)]"
-            : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+            : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
         )}
       >
         <span className={active ? "" : "opacity-60 group-hover:opacity-100"}>{children}</span>

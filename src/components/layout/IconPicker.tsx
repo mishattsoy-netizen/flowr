@@ -153,7 +153,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
                       className={cn(
                         "w-10 h-10 rounded-[var(--radius-small)]  flex items-center justify-center",
                         currentIcon === iconName
-                          ? "bg-dark text-[var(--bone-100)] ring-1 ring-inset ring-[var(--bone-30)]"
+                          ? "bg-[var(--bone-10)] text-[var(--bone-100)] ring-1 ring-inset ring-[var(--bone-30)]"
                           : "opacity-40 hover:opacity-100 hover:bg-hover text-[var(--bone-100)]"
                       )}
                     >
@@ -183,7 +183,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
                           className={cn(
                             "w-8 h-8 rounded-[var(--radius-small)]  flex items-center justify-center",
                             currentIcon === iconName
-                              ? "bg-dark text-[var(--bone-100)] ring-1 ring-inset ring-[var(--bone-30)]"
+                              ? "bg-[var(--bone-10)] text-[var(--bone-100)] ring-1 ring-inset ring-[var(--bone-30)]"
                               : "opacity-40 hover:opacity-100 hover:bg-hover text-[var(--bone-100)]"
                           )}
                         >

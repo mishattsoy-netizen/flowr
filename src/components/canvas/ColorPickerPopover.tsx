@@ -347,7 +347,7 @@ export function ColorPickerPopover({
         <span className="text-[11px] font-semibold text-[var(--bone-100)] tracking-wide">Custom Color</span>
         <button
           onClick={onClose}
-          className="p-0.5 rounded-[var(--radius-small)] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)]"
+          className="p-0.5 rounded-[var(--radius-small)] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
         >
           <X className="w-3.5 h-3.5" />
         </button>

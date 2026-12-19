@@ -438,7 +438,7 @@ export function BrainLeftPanel({
                       "w-8 h-8 flex items-center justify-center rounded-[6px] border-none outline-none transition-colors",
                       isActive
                         ? "bg-[var(--app-dark)] text-[var(--bone-100)]"
-                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)]"
+                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]"
                     )}
                   >
                     <Ic strokeWidth={2} className="w-4 h-4" />
@@ -519,7 +519,7 @@ export function BrainLeftPanel({
                       "group/row w-full flex items-center gap-1 px-1.5 py-1 rounded-[10px] text-[13px] transition-colors",
                       isSelected
                         ? "bg-[var(--app-dark)] text-[var(--bone-100)] font-medium"
-                        : "text-[var(--bone-70)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]",
+                        : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                       isBusy && "opacity-60 pointer-events-none"
                     )}
                   >

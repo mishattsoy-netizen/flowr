@@ -82,7 +82,7 @@ export function TaskCardUI({
         openTaskContextMenu(task.id, columnId ?? '', e.clientX, e.clientY);
       }}
       className={cn(
-        "group relative p-3 rounded-[10px] border border-[var(--bone-10)] shrink-0 touch-none select-none flex flex-col gap-2 transition-colors duration-200 ease-in-out",
+        "group relative p-3 rounded-[8px] border border-[var(--bone-10)] shrink-0 touch-none select-none flex flex-col gap-2 transition-colors duration-200 ease-in-out",
         isDragging
           // Dragging = same look as hover: just a bg change, no border. Dark mode
           // is the default (the app adds `.light` for light mode), so drop the
@@ -141,7 +141,7 @@ export function TaskCardUI({
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center flex-shrink-0 border-[var(--bone-30)] bg-[var(--bone-6)] hover:bg-[var(--app-dark)] transition-colors duration-200 ease-in-out cursor-pointer mt-[1px]"
+                  className="w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center flex-shrink-0 border-[var(--bone-30)] bg-[var(--bone-6)] hover:bg-[var(--bone-6)] transition-colors duration-200 ease-in-out cursor-pointer mt-[1px]"
                 >
                   {sub.completed && <Check className="w-2.5 h-2.5 text-[var(--bone-100)] stroke-[3px]" />}
                 </button>

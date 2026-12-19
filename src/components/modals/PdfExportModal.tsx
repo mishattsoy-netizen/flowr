@@ -802,7 +802,7 @@ export function PdfExportModal() {
           <div className="absolute bottom-6 right-[21rem] z-[210] flex items-center h-8 bg-panel/98 backdrop-blur-xl border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[8px] p-[3px]">
             <button
               onClick={() => applyZoomCentered(prev => prev - 0.1)}
-              className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
+              className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
               title="Zoom Out"
             >
               <span className="opacity-70 group-hover:opacity-100"><Minus className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
@@ -816,7 +816,7 @@ export function PdfExportModal() {
             </button>
             <button
               onClick={() => applyZoomCentered(prev => prev + 0.1)}
-              className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
+              className="group w-7 h-[26px] rounded-[6px] flex items-center justify-center text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] cursor-pointer transition-all duration-150 ease-in-out"
               title="Zoom In"
             >
               <span className="opacity-70 group-hover:opacity-100"><Plus className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
@@ -903,7 +903,7 @@ export function PdfExportModal() {
             <div className="p-5 border-t border-[var(--bone-6)] flex items-center gap-2 shrink-0">
               <button
                 onClick={closeModal}
-                className="flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center bg-[var(--bone-6)] hover:bg-[var(--app-dark)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                className="flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center bg-[var(--bone-6)] hover:bg-[var(--bone-6)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
               >
                 Cancel
               </button>
@@ -974,7 +974,7 @@ function ExportSelect({
           "w-full h-7 rounded-[var(--radius-small)] text-[11px] border-none outline-none px-2 flex items-center justify-between gap-1 cursor-pointer transition-none",
           open
             ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-            : "bg-[var(--bone-6)] text-[var(--bone-90)] hover:bg-[var(--app-dark)]"
+            : "bg-[var(--bone-6)] text-[var(--bone-90)] hover:bg-[var(--bone-6)]"
         )}
       >
         {iconOnly ? (

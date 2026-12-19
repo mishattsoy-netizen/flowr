@@ -334,7 +334,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                         key={tab.id}
                         onPointerDown={e => e.stopPropagation()}
                         onClick={e => { e.stopPropagation(); showTab(tab.id); }}
-                        className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-[var(--app-dark)] transition-colors duration-200 ease-in-out"
+                        className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-[var(--bone-6)] transition-colors duration-200 ease-in-out"
                       >
                         <tab.icon strokeWidth={2} className={cn("w-3 h-3", tab.color)} />
                         {tab.label}
@@ -359,7 +359,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
           </div>
           <button
             onClick={handleToggleAdding}
-            className="no-drag w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--app-dark)] transition-[background-color,opacity] duration-200 ease-in-out"
+            className="no-drag w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--bone-6)] transition-[background-color,opacity] duration-200 ease-in-out"
             title="Add task"
           >
             <Plus strokeWidth={2} className="w-4 h-4" />
@@ -387,13 +387,13 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   key={t.id}
                   onClick={() => openTaskPanel(t.id)}
                   className={cn(
-                    "group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-[background-color,color,opacity] duration-200 ease-in-out cursor-pointer",
+                    "group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-[background-color,color,opacity] duration-200 ease-in-out cursor-pointer",
                     t.completed && "opacity-35 line-through decoration-[var(--bone-30)]"
                   )}
                 >
                   <button
                     onClick={e => { e.stopPropagation(); toggleTask(t.id); }}
-                    className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--bone-6)] hover:bg-[var(--app-dark)] transition-colors duration-200 ease-in-out"
+                    className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--bone-6)] hover:bg-[var(--bone-6)] transition-colors duration-200 ease-in-out"
                   >
                     {t.completed && <Check className="w-[10px] h-[10px] text-[var(--bone-100)] stroke-[3px]" />}
                   </button>
@@ -461,7 +461,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
             {totalTasks > renderCount && (
               <button
                 onClick={() => addTab('tracker')}
-                className="w-full text-left group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-[background-color,color] duration-200 ease-in-out cursor-pointer"
+                className="w-full text-left group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-[background-color,color] duration-200 ease-in-out cursor-pointer"
               >
                 <div className="w-4 h-4 flex items-center justify-center shrink-0 text-[var(--bone-40)] group-hover:text-[var(--bone-100)] transition-colors">
                   <ArrowUpRight className="w-3.5 h-3.5" />

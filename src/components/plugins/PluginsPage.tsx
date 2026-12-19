@@ -52,7 +52,7 @@ function PluginIcon({ item }: { item: PluginCatalogItem }) {
 
 function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--bone-3)]">
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-12)] hover:bg-[var(--surface-hover)]">
       <div className="flex items-start gap-3">
         <PluginIcon item={item} />
         <div className="min-w-0 flex-1 pt-0.5">
@@ -102,28 +102,26 @@ export function PluginsPage() {
     <div className="flowr-settings-scroll h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-[980px] px-10 py-9">
         {/* Header */}
-        <header className="flex flex-wrap items-start justify-between gap-5">
-          <div className="min-w-0">
-            <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
-            <p className="mt-2 max-w-[520px] text-[14px] leading-[1.55] text-[var(--bone-60)]">
-              Connectors, skills and add-ons that give Flowr new abilities — your accounts, your apps, your workflows.
-            </p>
-          </div>
-          <SearchField
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search plugins…"
-            aria-label="Search plugins"
-            className="w-[260px] shrink-0"
-          />
+        <header>
+          <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
         </header>
 
-        {/* Filters */}
-        <div className="mt-6 flex items-center justify-between gap-4">
+        {/* Filters + search on one row, same height */}
+        <div className="mt-5 flex items-center justify-between gap-4">
           <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={FILTERS} />
-          <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
-            {items.length} of {PLUGIN_CATALOG.length}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
+              {items.length} of {PLUGIN_CATALOG.length}
+            </span>
+            <SearchField
+              size="sm"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search plugins…"
+              aria-label="Search plugins"
+              className="w-[220px]"
+            />
+          </div>
         </div>
 
         {/* Your plugins */}

@@ -74,7 +74,7 @@ export function ClockWidget({ data, onUpdateData, isEditing }: ClockWidgetProps)
                 className={cn(
                   'px-2.5 py-0.5 text-[10px] font-semibold rounded-[4px] transition-all duration-200 ease-in-out',
                   style === s.key
-                    ? 'bg-dark text-[var(--bone-100)]'
+                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
                     : 'text-[var(--bone-30)] hover:text-[var(--bone-100)]'
                 )}
               >

@@ -378,6 +378,12 @@ async function createWindow() {
 
   mainWindow.webContents.on('did-finish-load', () => {
     debugLog(`[WEB-CONTENTS] did-finish-load`);
+    // App-wide UI scale — the interface reads a bit small at 100%.
+    try {
+      mainWindow.webContents.setZoomFactor(1.08);
+    } catch (err) {
+      debugLog(`Zoom factor failed: ${err.message}`);
+    }
     if (app.isPackaged) {
       autoUpdater.checkForUpdatesAndNotify().catch(err => {
         debugLog('Updater: initial check failed: ' + err.message);

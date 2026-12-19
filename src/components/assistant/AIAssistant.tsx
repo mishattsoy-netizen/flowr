@@ -1222,8 +1222,8 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                       className={cn(
                         "p-1.5 rounded-[8px]",
                         showPlusMenu
-                          ? "bg-dark text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-dark"
+                          ? "bg-[var(--bone-10)] text-foreground"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
                       )}
                     >
                       <Plus strokeWidth={2} className="w-4 h-4" />
@@ -1237,7 +1237,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                       }}
                       className={cn(
                         "p-1.5 rounded-[8px] ",
-                        showCommandMenu ? "bg-dark text-foreground" : "text-bone-70 hover:text-foreground hover:bg-dark"
+                        showCommandMenu ? "bg-[var(--bone-10)] text-foreground" : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
                       )}
                     >
                       <SquareSlash strokeWidth={2} className="w-4 h-4" />
@@ -1260,8 +1260,8 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                       className={cn(
                         "flex items-center gap-1.5 px-2 py-1 rounded-[8px]",
                         showBrainMenu
-                          ? "bg-dark text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-dark"
+                          ? "bg-[var(--bone-10)] text-foreground"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
                       )}
                     >
                       <AIAvatar className="h-3.5 w-3.5" />
@@ -1284,7 +1284,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                             onClick={() => handleSwitchBrain(b.id)}
                             className={cn(
                               'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
-                              activeBrainId === b.id && 'bg-dark text-bone-100'
+                              activeBrainId === b.id && 'bg-[var(--bone-10)] text-bone-100'
                             )}
                           >
                             <div className="flex flex-col">
@@ -1319,8 +1319,8 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                       className={cn(
                         "flex items-center gap-1.5 px-2 py-1 rounded-[8px]",
                         showModeMenu
-                          ? "bg-dark text-foreground"
-                          : "text-bone-70 hover:text-foreground hover:bg-dark"
+                          ? "bg-[var(--bone-10)] text-foreground"
+                          : "text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]"
                       )}
                     >
                       <span className="hidden sm:inline text-[15px] font-normal tracking-widest pt-0.5">{MODE_OPTIONS.find(m => m.key === activeMode)?.label}</span>
@@ -1345,7 +1345,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                               onClick={() => { setActiveMode(opt.key); setShowModeMenu(false) }}
                               className={cn(
                                 'w-full flex items-center px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-left group transition-none text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-bone-100',
-                                activeMode === opt.key && 'bg-dark text-bone-100'
+                                activeMode === opt.key && 'bg-[var(--bone-10)] text-bone-100'
                               )}
                             >
                               <div className="flex flex-col">
@@ -1571,7 +1571,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                         "w-7 h-7 rounded-[8px] flex items-center justify-center relative shrink-0  group/mic",
                         isRecording
                           ? "bg-red-500 text-white scale-110"
-                          : cn("text-bone-70 hover:text-foreground hover:bg-dark", showMicSettings && "!bg-[var(--bone-15)] !text-[var(--bone-100)] !opacity-100")
+                          : cn("text-bone-70 hover:text-foreground hover:bg-[var(--bone-6)]", showMicSettings && "!bg-[var(--bone-15)] !text-[var(--bone-100)] !opacity-100")
                       )}
                     >
                       <Mic strokeWidth={2} className={cn("w-[18px] h-[18px]", isRecording && "animate-pulse")} />

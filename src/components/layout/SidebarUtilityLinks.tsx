@@ -13,7 +13,7 @@ import { currentPlatform, formatShortcut, type Platform } from "@/lib/platform";
  */
 
 const ROW =
-  "sidebar-item-row flex h-7 w-full cursor-pointer select-none items-center rounded-[var(--radius-small)] pl-[8px] pr-[3px] text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]";
+  "sidebar-item-row flex h-7 w-full cursor-pointer select-none items-center rounded-[var(--radius-small)] pl-[8px] pr-[3px] text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]";
 
 export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
   const toggleCommandPalette = useStore((s) => s.toggleCommandPalette);
@@ -36,7 +36,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
           title={`Search (${searchHint})`}
           aria-label="Search"
           onClick={() => toggleCommandPalette()}
-          className="sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[var(--radius-8)] border border-transparent text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+          className="sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[var(--radius-8)] border border-transparent text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
         >
           <Search strokeWidth={2} className="h-4 w-4" />
         </button>
@@ -46,8 +46,8 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
           aria-label="Plugins"
           onClick={() => setActiveEntityId("plugins")}
           className={cn(
-            "sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[var(--radius-8)] border border-transparent transition-colors duration-100 hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]",
-            pluginsActive ? "bg-[var(--app-dark)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
+            "sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[var(--radius-8)] border border-transparent transition-colors duration-100 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+            pluginsActive ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
           )}
         >
           <Plug strokeWidth={2} className="h-4 w-4" />
@@ -69,7 +69,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
         type="button"
         onClick={() => setActiveEntityId("plugins")}
         aria-current={pluginsActive ? "page" : undefined}
-        className={cn(ROW, pluginsActive && "bg-[var(--app-dark)] text-[var(--bone-100)]")}
+        className={cn(ROW, pluginsActive && "bg-[var(--bone-10)] text-[var(--bone-100)]")}
       >
         <span className="flex w-[14px] shrink-0 items-center justify-center">
           <Plug strokeWidth={2} className="h-3.5 w-3.5" />

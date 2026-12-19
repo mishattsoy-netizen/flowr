@@ -158,7 +158,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
 
   if (visualBlocks.length === 0) {
     return (
-      <div className="relative w-full h-full bg-[color-mix(in_srgb,black_15%,var(--card-bg))] border border-[var(--bone-6)] rounded-md overflow-hidden flex items-center justify-center">
+      <div className="relative w-full h-full bg-[var(--bone-3)] border border-[var(--bone-6)] rounded-md overflow-hidden flex items-center justify-center">
         <div
           className="absolute inset-0 opacity-[0.01]"
           style={{
@@ -193,7 +193,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
   const offsetY = 6 + (targetH - mapH * scale) / 2;
 
   return (
-    <div className="relative w-full h-full bg-[color-mix(in_srgb,black_15%,var(--card-bg))] border border-[var(--bone-6)] rounded-md overflow-hidden">
+    <div className="relative w-full h-full bg-[var(--bone-3)] border border-[var(--bone-6)] rounded-md overflow-hidden">
       <div
         className="absolute inset-0 opacity-[0.01]"
         style={{
@@ -559,9 +559,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => setShowNewItemPopup(p => !p)}
-                      className="group w-9 h-9 flex items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 shadow-none"
+                      className="group flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
                     >
-                      <Plus className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" strokeWidth={2} />
+                      <Plus className="h-4 w-4" strokeWidth={2} />
                     </button>
 
                     {showNewItemPopup && (
@@ -643,7 +643,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 <div ref={sortPickerRef} className="relative">
                   <button
                     onClick={() => setShowSortPicker(p => !p)}
-                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                   >
                     {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                     <ChevronDown className="w-3 h-3" />
@@ -670,13 +670,13 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => scrollSlider('left')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => scrollSlider('right')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -701,7 +701,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                     <button
                       key={entityItem.id}
                       onClick={() => handleCardClick(entityItem)}
-                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl text-left flex flex-col hover:bg-[var(--app-dark)] transition-all duration-200 cursor-pointer overflow-hidden"
+                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--bone-5)] border border-[var(--bone-10)] rounded-[8px] text-left flex flex-col hover:bg-[var(--bone-6)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
                       {/* Card Header */}
@@ -728,7 +728,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                           <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entityItem.id)} />
                         )}
                         {isNote && (
-                          <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--card-bg)] group-hover:to-[var(--app-dark)] transition-colors duration-200" />
+                          <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] transition-colors duration-200" />
                         )}
                       </div>
                     </button>

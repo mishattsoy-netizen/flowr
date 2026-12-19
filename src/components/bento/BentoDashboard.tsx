@@ -498,8 +498,8 @@ export function BentoDashboard({ contextId, title, actions }: BentoDashboardProp
                   className={cn(
                     "mono-pill group flex items-center gap-1.5 px-3 h-7 rounded-[var(--radius-medium)] text-[12px] font-medium tracking-tight active:scale-[0.98] shrink-0",
                     editMode
-                      ? "bg-[var(--app-dark)] border border-transparent"
-                      : "bg-transparent border border-[var(--bone-10)] hover:bg-[var(--app-dark)] hover:border-transparent"
+                      ? "bg-[var(--bone-10)] border border-transparent"
+                      : "bg-transparent border border-[var(--bone-10)] hover:bg-[var(--bone-6)] hover:border-transparent"
                   )}
                 >
                   {editMode ? (

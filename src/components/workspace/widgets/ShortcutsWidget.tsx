@@ -112,7 +112,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
         {shortcuts.length < 12 && (
           <button
             onClick={() => setIsAdding(true)}
-            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--app-dark)] transition-all duration-200 ease-in-out"
+            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all duration-200 ease-in-out"
           >
             <Plus strokeWidth={2} className="w-4 h-4" />
           </button>
@@ -211,7 +211,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
       {isAdding && (
         <div className="absolute inset-0 bg-transparent flex items-center justify-center p-5 z-40 transition-all duration-200 ease-in-out">
-          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[12px] border border-[var(--bone-10)] relative shadow-2xl">
+          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[8px] border border-[var(--bone-10)] relative shadow-2xl">
             <div className="flex p-[3px] rounded-[8px]" style={{ background: 'var(--slider-track)' }}>
               <button
                 type="button"
@@ -264,7 +264,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                             value={entitySearch}
                             onChange={e => setEntitySearch(e.target.value)}
                             onClick={e => e.stopPropagation()}
-                            className="w-full bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                            className="w-full bg-[var(--bone-6)] border border-[var(--bone-10)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
                           />
                         </div>
                         <div className="max-h-[200px] overflow-y-auto p-1 flex flex-col gap-[2px]">
@@ -337,7 +337,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 disabled={!newValue.trim()}
                 onClick={handleAdd}
-                className="h-6 text-[10px] px-4 font-semibold rounded-[var(--radius-small)] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--app-dark)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
+                className="h-6 text-[10px] px-4 font-semibold rounded-[var(--radius-small)] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--bone-6)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
               >
                 {!editingId && <Plus strokeWidth={2.5} className="w-3 h-3" />}
                 {editingId ? 'Save' : 'Add'}

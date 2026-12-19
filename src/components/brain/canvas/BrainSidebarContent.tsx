@@ -398,7 +398,7 @@ export function BrainSidebarContent() {
                   "sidebar-item-row group relative flex w-full select-none items-center h-7 rounded-[var(--radius-small)]",
                   "border border-transparent text-[14px] cursor-pointer outline-none focus:outline-none focus-visible:outline-none",
                   isBrainActive
-                    ? "!bg-dark text-[var(--bone-100)] font-normal"
+                    ? "!bg-[var(--bone-10)] text-[var(--bone-100)] font-normal"
                     : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
                 )}
                 style={{ paddingLeft: '8px', paddingRight: '3px', userSelect: 'none' }}
@@ -739,7 +739,7 @@ export function BrainSidebarContent() {
                   type="button"
                   title={name}
                   onClick={() => handleSetBrainIcon(iconPicker.brainId, name)}
-                  className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--app-dark)]"
+                  className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)]"
                 >
                   <Ic strokeWidth={2} className="w-4 h-4" />
                 </button>

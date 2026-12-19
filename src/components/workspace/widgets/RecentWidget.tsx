@@ -190,7 +190,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
                 setActiveEntityId(entity.id);
               }
             }}
-              className="w-full flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] transition-all duration-200 ease-in-out group/item text-left text-[14px]">
+              className="w-full flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] transition-all duration-200 ease-in-out group/item text-left text-[14px]">
               <div className="w-4 shrink-0 flex items-center justify-center text-[var(--bone-100)] opacity-30 group-hover/item:opacity-100 transition-opacity duration-200 ease-in-out">
                 <Icon strokeWidth={2} className="w-4 h-4" />
               </div>

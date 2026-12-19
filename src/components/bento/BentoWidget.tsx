@@ -43,11 +43,11 @@ export function BentoWidget({ item, contextId, editMode, isLoading, onRemove, on
       <div
         ref={ref}
         className={cn(
-          'h-full relative transition-all duration-300 rounded-[16px]',
+          'h-full relative transition-all duration-300 rounded-[var(--radius-big)]',
           'overflow-hidden'
         )}
       >
-        <Skeleton className="h-full w-full rounded-[16px] bg-[var(--bone-5)]" />
+        <Skeleton className="h-full w-full rounded-[var(--radius-big)] bg-[var(--bone-5)]" />
       </div>
     );
   }
@@ -67,14 +67,14 @@ export function BentoWidget({ item, contextId, editMode, isLoading, onRemove, on
       ref={ref}
       data-border-flash={borderFlash ? 'true' : undefined}
       className={cn(
-        'h-full relative group/bento-widget transition-all duration-300 rounded-[16px]',
+        'h-full relative group/bento-widget transition-all duration-300 rounded-[var(--radius-big)]',
         editMode ? 'overflow-visible' : 'overflow-hidden',
         editMode && 'cursor-grab active:cursor-grabbing select-none',
         isSwapTarget && 'ring-2 ring-[var(--bone-100)] scale-[1.02] shadow-lg',
         isStackTarget && 'ring-2 ring-accent bg-accent/5 scale-105 z-20'
       )}
     >
-      <div className="h-full rounded-[16px] overflow-hidden">
+      <div className="h-full rounded-[var(--radius-big)] overflow-hidden">
         <WidgetComponent
           contextId={contextId}
           data={item.data}
@@ -82,7 +82,7 @@ export function BentoWidget({ item, contextId, editMode, isLoading, onRemove, on
           isEditing={editMode}
         />
       </div>
-      <div className="pointer-events-none absolute inset-0 rounded-[16px] border border-[var(--bone-10)]" />
+      <div className="pointer-events-none absolute inset-0 rounded-[var(--radius-big)] border border-[var(--bone-10)]" />
       {editMode && (
         <button
           onPointerDown={e => e.stopPropagation()}

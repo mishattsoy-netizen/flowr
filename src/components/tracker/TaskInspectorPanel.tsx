@@ -1003,7 +1003,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             </button>
           )}
           <button onClick={closePanel}
-            className="px-5 py-2 rounded-[8px] bg-[var(--bone-12)] text-[var(--bone-100)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)] text-sm font-semibold transition-all cursor-pointer">
+            className="px-5 py-2 rounded-[8px] bg-[var(--bone-12)] text-[var(--bone-100)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] text-sm font-semibold transition-all cursor-pointer">
             Done
           </button>
         </div>

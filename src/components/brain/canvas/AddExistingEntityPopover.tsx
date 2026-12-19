@@ -82,7 +82,7 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
               key={e.id}
               type="button"
               onClick={() => { onAddEntity(e.id, e.type === 'workspace' ? 'workspace' : 'entity'); onClose(); }}
-              className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--app-dark)] text-left transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--bone-6)] text-left transition-colors cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-60 shrink-0" strokeWidth={2} />
               <span className="truncate text-foreground">{e.title || 'Untitled'}</span>

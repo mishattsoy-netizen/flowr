@@ -1976,7 +1976,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <Tooltip content="Duplicate (Ctrl+D)" position="top" delay={300}>
                         <button
                           onClick={handleDuplicateSelection}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] active:bg-[var(--bone-15)] transition-none"
+                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] transition-none"
                         >
                           <span className="opacity-60 group-hover:opacity-100"><Copy className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
                         </button>
@@ -1986,7 +1986,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <Tooltip content="Bring to Front" position="top" delay={300}>
                         <button
                           onClick={() => handleLayerOrder('front')}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] active:bg-[var(--bone-15)] transition-none"
+                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] transition-none"
                         >
                           <span className="opacity-60 group-hover:opacity-100"><ArrowUp className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
                         </button>
@@ -1996,7 +1996,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <Tooltip content="Send to Back" position="top" delay={300}>
                         <button
                           onClick={() => handleLayerOrder('back')}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)] active:bg-[var(--bone-15)] transition-none"
+                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)] active:bg-[var(--bone-15)] transition-none"
                         >
                           <span className="opacity-60 group-hover:opacity-100"><ArrowDown className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
                         </button>
@@ -2077,7 +2077,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
                   showStylePanel
                     ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <span className={showStylePanel ? "" : "opacity-60 group-hover:opacity-100"}><PanelRight className="w-4 h-4 text-[var(--bone-100)]" /></span>
@@ -2092,7 +2092,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
                   showLayers
                     ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <span className={showLayers ? "" : "opacity-60 group-hover:opacity-100"}><Layers className="w-4 h-4 text-[var(--bone-100)]" /></span>
@@ -2107,7 +2107,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
                   snapEnabled
                     ? "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <span className={snapEnabled ? "" : "opacity-60 group-hover:opacity-100"}><Magnet className="w-4 h-4 text-[var(--bone-100)]" /></span>
@@ -2139,7 +2139,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
                   exportSuccess
                     ? "bg-[#22c55e1a] text-[#22c55e]"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <span>{exportSuccess ? <Check className="w-4 h-4 text-[#22c55e]" /> : <Download className="w-4 h-4 text-[var(--bone-100)]" />}</span>
@@ -2171,7 +2171,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
                   copySuccess
                     ? "bg-[#22c55e1a] text-[#22c55e]"
-                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--app-dark)] hover:text-[var(--bone-100)]"
+                    : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
                 )}
               >
                 <span>{copySuccess ? <Check className="w-4 h-4 text-[#22c55e]" /> : <Copy className="w-4 h-4 text-[var(--bone-100)]" />}</span>

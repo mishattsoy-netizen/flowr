@@ -373,7 +373,7 @@ export function BlockOptionsMenu({
                       key={item.id}
                       type="button"
                       className={cn(
-                        "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--app-dark)] text-left transition-colors cursor-pointer",
+                        "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--bone-6)] text-left transition-colors cursor-pointer",
                         isCurrentType && "bg-[var(--bone-6)]"
                       )}
                       onClick={() => {

@@ -137,7 +137,7 @@ export function ChatHistoryPanel() {
             if (convs.length === 0) return null;
             return (
               <div key={label}>
-                <div className="flex items-center pl-[10px] pr-1.5 h-7 rounded-[var(--radius-small)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--app-dark)]">
+                <div className="flex items-center pl-[10px] pr-1.5 h-7 rounded-[var(--radius-small)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-6)]">
                   <span className="text-[10px] font-ui-label font-medium uppercase tracking-wide">{label}</span>
                 </div>
                 <div className="space-y-0.5">
@@ -147,8 +147,8 @@ export function ChatHistoryPanel() {
                     className={cn(
                       "group flex items-center h-7 rounded-[var(--radius-small)] cursor-pointer select-none transition-colors",
                       activeChatId === conv.id
-                        ? "bg-dark text-[var(--bone-100)]"
-                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
+                        ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                        : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                     )}
                     style={{ paddingLeft: '10px', paddingRight: '3px' }}
                     onClick={() => loadConversation(conv.id)}
@@ -182,7 +182,7 @@ export function ChatHistoryPanel() {
                         }}
                         className={cn(
                           "btn-sidebar-utility",
-                          menuOpenId === conv.id && "!bg-[var(--app-dark)] !text-[var(--bone-100)] !opacity-100"
+                          menuOpenId === conv.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                         )}
                       >
                         <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
