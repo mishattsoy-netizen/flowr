@@ -25,11 +25,11 @@ export const WorkspaceRouter = memo(function WorkspaceRouter({ initialEntityId }
 
   useEffect(() => {
     if (containerRef.current) {
-      if (resolvedEntityId === 'tracker' || resolvedEntityId === 'chat') {
-        gsap.set(containerRef.current, { autoAlpha: 1, y: 0, x: 0, clearProps: 'transform' });
-      } else {
-        gsap.set(containerRef.current, { autoAlpha: 1, y: 0 });
-      }
+      // Always clear the transform afterwards: any inline `transform` (even an
+      // identity matrix) turns this wrapper into the containing block for
+      // `position: fixed` descendants, which displaces in-page popups
+      // (e.g. the brain node context menu) by the sidebar/header offset.
+      gsap.set(containerRef.current, { autoAlpha: 1, y: 0, clearProps: 'transform' });
     }
   }, [resolvedEntityId]);
 
@@ -42,4 +42,3 @@ export const WorkspaceRouter = memo(function WorkspaceRouter({ initialEntityId }
     </div>
   );
 });
-

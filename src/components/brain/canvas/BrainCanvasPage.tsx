@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useMemo, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '@/data/store';
 import { useCanvasViewport, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from '@/hooks/useCanvasViewport';
 import { cn } from '@/lib/utils';
@@ -1494,13 +1495,16 @@ export function BrainCanvasPage() {
         })}
       </div>
 
-      {/* Right-click node menu */}
-      {nodeContextMenu && (
+      {/* Right-click node menu (portaled to <body> so no transformed ancestor can shift it) */}
+      {nodeContextMenu && createPortal(
         <>
           <div className="fixed inset-0 z-[299]" onClick={() => setNodeContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setNodeContextMenu(null); }} />
           <div
             className="fixed z-[300] popup-glass-small min-w-[180px] flex flex-col gap-[2px]"
-            style={{ left: nodeContextMenu.x, top: nodeContextMenu.y }}
+            style={{
+              left: Math.max(8, Math.min(nodeContextMenu.x, window.innerWidth - 196)),
+              top: Math.max(8, Math.min(nodeContextMenu.y, window.innerHeight - 84)),
+            }}
           >
             {(() => {
               const n = state.nodes.find(x => x.id === nodeContextMenu.nodeId);
@@ -1535,7 +1539,8 @@ export function BrainCanvasPage() {
               );
             })()}
           </div>
-        </>
+        </>,
+        document.body,
       )}
 
       {/* ── Right: details panel (mutually exclusive with editor column) ── */}

@@ -933,18 +933,13 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {
-    if (e.button === 1) { // Middle click
+    if (e.button === 1) { // Middle click — add to opened tabs (like a browser background tab)
       e.preventDefault();
       e.stopPropagation();
-
+      if (entity.type !== 'note' && entity.type !== 'canvas') return;
       const state = useStore.getState();
-
-      if (state.splitViewActive && !state.splitViewRightId && entity.type !== 'workspace' && entity.type !== 'folder') {
-        state.setColumnEntity('right', entity.id);
-      } else {
-        if (!state.openTabIds.includes(entity.id)) {
-          useStore.setState({ openTabIds: [...state.openTabIds, entity.id] });
-        }
+      if (!state.openTabIds.includes(entity.id)) {
+        useStore.setState({ openTabIds: [...state.openTabIds, entity.id] });
       }
     }
   };

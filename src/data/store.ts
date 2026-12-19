@@ -459,7 +459,9 @@ export const useStore = create<AppState>()(
             selectedSidebarIds: [],
           });
         } else {
-          if (state.activeTabId === 'chat') return; // Chat cannot be in split view
+          // Chat itself cannot sit in a split column, but the Brain view (shown
+          // inside the chat tab) can: it always opens split with the canvas left.
+          if (state.activeTabId === 'chat' && state.activeEntityId !== 'brain') return;
 
           // Enter split
           let leftId: string;
@@ -486,15 +488,18 @@ export const useStore = create<AppState>()(
               if (!nextTabs.includes(id)) nextTabs.push(id);
             }
           } else {
-            // Default: active entity → left, paired entity → right (or empty)
-            leftId = state.activeTabId ?? state.openTabIds[0] ?? 'dashboard';
+            // Default: current view → left, paired entity → right (or empty)
+            leftId = state.activeEntityId === 'brain' ? 'brain' : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
+            if (leftId === 'brain' && !nextTabs.includes('brain')) nextTabs.push('brain');
             const leftEntity = state.entities.find(e => e.id === leftId);
             rightId = leftEntity?.pairedEntityId ?? null;
             isPinned = !!(leftEntity?.pairedEntityId);
           }
 
-          const leftIsReal = leftId && (leftId === 'dashboard' || leftId === 'tracker' || state.entities.some(e => e.id === leftId));
-          const rightIsReal = rightId && (rightId === 'dashboard' || rightId === 'tracker' || state.entities.some(e => e.id === rightId));
+          const isColumnId = (id: string | null) =>
+            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || state.entities.some(e => e.id === id));
+          const leftIsReal = isColumnId(leftId);
+          const rightIsReal = isColumnId(rightId);
           if (!leftIsReal && !rightIsReal) {
             return; // Prevent entering split view with two empty columns
           }
