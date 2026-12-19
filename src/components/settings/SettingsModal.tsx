@@ -1,32 +1,81 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cpu, FolderOpen, KeyRound, X } from "lucide-react";
+import {
+  Bell,
+  Cpu,
+  HardDrive,
+  KeyRound,
+  Keyboard,
+  Palette,
+  Settings2,
+  X,
+} from "lucide-react";
 import { useStore } from "@/data/store";
 import { Portal } from "@/components/layout/Portal";
 import { cn } from "@/lib/utils";
+import { AppearancePage } from "./AppearancePage";
+import { GeneralPage } from "./GeneralPage";
+import { NotificationsPage } from "./NotificationsPage";
+import { ShortcutsPage } from "./ShortcutsPage";
 import { ProvidersPage } from "./ProvidersPage";
 import { ModelPage } from "./ModelPage";
 import { VaultPage } from "./VaultPage";
+import { DEFAULT_SETTINGS_TAB } from "./catalog";
+import type { SettingsTab } from "@/data/store.types";
 
-/** Settings window — same look as Flowr popups, laid out as a big card with a left nav. */
+/**
+ * Settings window — a large popup-style card: left nav grouped into
+ * General / AI / Vault / App, page content on the right.
+ */
 
-type Tab = "providers" | "model" | "vault";
+interface NavItem {
+  id: SettingsTab;
+  label: string;
+  icon: typeof Settings2;
+  Page: () => React.ReactNode;
+}
 
-const TABS: Array<{ id: Tab; label: string; icon: typeof KeyRound }> = [
-  { id: "providers", label: "Providers", icon: KeyRound },
-  { id: "model", label: "Model", icon: Cpu },
-  { id: "vault", label: "Vault", icon: FolderOpen },
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const NAV: NavGroup[] = [
+  {
+    label: "General",
+    items: [
+      { id: "general", label: "General", icon: Settings2, Page: GeneralPage },
+      { id: "appearance", label: "Appearance", icon: Palette, Page: AppearancePage },
+      { id: "notifications", label: "Notifications", icon: Bell, Page: NotificationsPage },
+      { id: "shortcuts", label: "Shortcuts", icon: Keyboard, Page: ShortcutsPage },
+    ],
+  },
+  {
+    label: "AI",
+    items: [
+      { id: "models", label: "Model", icon: Cpu, Page: ModelPage },
+      { id: "providers", label: "Providers", icon: KeyRound, Page: ProvidersPage },
+    ],
+  },
+  {
+    label: "Vault",
+    items: [{ id: "system", label: "Vault", icon: HardDrive, Page: VaultPage }],
+  },
 ];
+
+const ALL_ITEMS = NAV.flatMap((g) => g.items);
+
+function isTab(id: unknown): id is SettingsTab {
+  return ALL_ITEMS.some((i) => i.id === id);
+}
 
 export function SettingsModal() {
   const modal = useStore((s) => s.modal);
   const closeModal = useStore((s) => s.closeModal);
-  const [tab, setTab] = useState<Tab>(() => {
-    if (modal && modal.kind === "settings" && (modal.tab === "providers" || modal.tab === "model" || modal.tab === "vault")) {
-      return modal.tab;
-    }
-    return "providers";
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    if (modal && modal.kind === "settings" && isTab(modal.tab)) return modal.tab;
+    return isTab(DEFAULT_SETTINGS_TAB) ? DEFAULT_SETTINGS_TAB : "general";
   });
 
   const open = !!modal && modal.kind === "settings";
@@ -34,13 +83,16 @@ export function SettingsModal() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape" && !e.defaultPrevented) closeModal();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, closeModal]);
 
   if (!open) return null;
+
+  const current = ALL_ITEMS.find((i) => i.id === tab) ?? ALL_ITEMS[0];
+  const Page = current.Page;
 
   return (
     <Portal>
@@ -50,30 +102,39 @@ export function SettingsModal() {
           role="dialog"
           aria-modal="true"
           aria-label="Settings"
-          className="flowr-popup-card relative flex h-[min(690px,calc(100vh-40px))] w-full max-w-[940px] overflow-hidden rounded-[28px] border border-[var(--bone-10)] bg-[var(--sys-color)] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
+          className="flowr-popup-card relative flex h-[min(700px,calc(100vh-40px))] w-full max-w-[1000px] overflow-hidden rounded-[28px] border border-[var(--bone-10)] bg-[var(--sys-color)] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
         >
-          <nav className="flex w-[200px] shrink-0 flex-col gap-1 border-r border-[var(--bone-8)] p-4">
-            <div className="px-3 pb-4 pt-2 font-display text-[22px] leading-none text-[var(--bone-100)]">Settings</div>
-            {TABS.map((t) => {
-              const Icon = t.icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[14px] transition-colors duration-150",
-                    active
-                      ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                      : "text-[var(--bone-60)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  {t.label}
-                </button>
-              );
-            })}
+          <nav className="flex w-[220px] shrink-0 flex-col overflow-y-auto border-r border-[var(--bone-8)] px-3.5 pb-4 pt-6">
+            <div className="px-3 pb-3 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">Settings</div>
+            {NAV.map((group) => (
+              <div key={group.label} className="mt-4 first-of-type:mt-2">
+                <div className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.09em] text-[var(--bone-35)]">{group.label}</div>
+                <div className="flex flex-col gap-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.id === tab;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setTab(item.id)}
+                        className={cn(
+                          "flex h-9 w-full items-center gap-2.5 rounded-[10px] border px-3 text-left text-[13.5px] leading-none transition-[background-color,border-color,color] duration-150 ease-out",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
+                          active
+                            ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_20%,transparent)] font-medium text-white shadow-[inset_0_0_0_0.5px_var(--brand-blue)]"
+                            : "border-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
 
           <div className="relative min-w-0 flex-1">
@@ -81,14 +142,12 @@ export function SettingsModal() {
               type="button"
               onClick={closeModal}
               aria-label="Close settings"
-              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-60)] transition-colors duration-150 hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
+              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-60)] transition-[background-color,border-color,color] duration-150 ease-out hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
             >
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
-            <div className="h-full overflow-y-auto p-7 pr-12">
-              {tab === "providers" ? <ProvidersPage /> : null}
-              {tab === "model" ? <ModelPage /> : null}
-              {tab === "vault" ? <VaultPage /> : null}
+            <div key={tab} className="h-full overflow-y-auto px-8 py-7 pr-14">
+              <Page />
             </div>
           </div>
         </div>

@@ -268,23 +268,17 @@ export interface AppTask {
 }
 
 export type SettingsTab =
-  | 'providers'
-  | 'model'
-  | 'vault'
-  | 'profile'
-  | 'interface'
-  | 'account'
-  | 'notifications'
-  | 'integrations'
-  | 'subscription'
-  | 'security'
-  | 'admin'
-  | 'logs'
-  | 'updates'
-  | 'ai'
   | 'general'
+  | 'appearance'
+  | 'notifications'
+  | 'shortcuts'
+  | 'models'
+  | 'providers'
+  | 'personalization'
   | 'usage'
-  | 'connectors';
+  | 'system'
+  | 'machines'
+  | 'about';
 
 export interface PendingModeWrite {
   entityIds: string[];
@@ -809,4 +803,3 @@ export interface Shortcut {
   value: string;
   icon?: string;
 }
-

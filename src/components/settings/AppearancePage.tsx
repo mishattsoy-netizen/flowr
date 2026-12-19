@@ -1,0 +1,158 @@
+"use client";
+
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  FOCUS_RING,
+  Segmented,
+  SettingsNote,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+  SettingsToggleRow,
+  Slider,
+  TRANSITION,
+} from "./kit";
+
+/** Settings → Appearance: theme, accent, scale, text size, density. */
+
+const ACCENTS: Array<{ id: string; label: string; swatch: string }> = [
+  { id: "blue", label: "Flowr blue", swatch: "#2A78D6" },
+  { id: "violet", label: "Violet", swatch: "#7C5CD6" },
+  { id: "teal", label: "Teal", swatch: "#2F9E8F" },
+  { id: "amber", label: "Amber", swatch: "#D08A2E" },
+  { id: "rose", label: "Rose", swatch: "#C75B7A" },
+  { id: "graphite", label: "Graphite", swatch: "#8A8A85" },
+];
+
+export function AppearancePage() {
+  const [theme, setTheme] = useState<"auto" | "dark" | "light">("dark");
+  const [accent, setAccent] = useState("blue");
+  const [scale, setScale] = useState(100);
+  const [textSize, setTextSize] = useState(15);
+  const [font, setFont] = useState<"sans" | "serif">("sans");
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  return (
+    <SettingsPage title="Appearance" lead="How Flowr looks and feels. Colour themes and custom fonts are on the way.">
+      <SettingsSection label="Theme">
+        <SettingsRow
+          title="Colour mode"
+          description="Auto follows your computer's light or dark setting."
+          control={
+            <Segmented
+              ariaLabel="Colour mode"
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: "auto", label: "Auto" },
+                { value: "dark", label: "Dark" },
+                { value: "light", label: "Light" },
+              ]}
+            />
+          }
+        />
+        <SettingsRow
+          title="Accent colour"
+          description="Used for buttons, switches and selections."
+          control={
+            <div className="flex items-center gap-2" role="group" aria-label="Accent colour">
+              {ACCENTS.map((a) => {
+                const active = accent === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    title={a.label}
+                    aria-label={a.label}
+                    aria-pressed={active}
+                    onClick={() => setAccent(a.id)}
+                    className={cn(
+                      "flex h-[26px] w-[26px] items-center justify-center rounded-full",
+                      TRANSITION,
+                      FOCUS_RING,
+                      active
+                        ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--sys-color)]"
+                        : "opacity-75 hover:opacity-100",
+                    )}
+                    style={{ backgroundColor: a.swatch }}
+                  >
+                    {active ? <Check className="h-3.5 w-3.5 text-white" strokeWidth={2.5} /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection label="Size">
+        <SettingsRow
+          title="Interface scale"
+          description="Makes the whole interface larger or smaller."
+          control={<Slider ariaLabel="Interface scale" value={scale} min={90} max={125} step={5} onChange={setScale} valueText={`${scale}%`} />}
+        />
+        <SettingsRow
+          title="Text size"
+          description="Size of text in notes, lists and the sidebar."
+          control={<Slider ariaLabel="Text size" value={textSize} min={12} max={20} step={1} onChange={setTextSize} valueText={`${textSize}px`} />}
+        />
+        <SettingsRow
+          title="Preview"
+          description="How your notes will read."
+          control={
+            <p
+              className={cn("max-w-[300px] leading-[1.5] text-[var(--bone-90)]", font === "serif" ? "font-display" : "font-sans")}
+              style={{ fontSize: `${textSize}px` }}
+            >
+              The quick brown fox jumps over the lazy dog.
+            </p>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection label="Interface">
+        <SettingsRow
+          title="App font"
+          description="Typeface used across the interface."
+          control={
+            <Segmented
+              ariaLabel="App font"
+              value={font}
+              onChange={setFont}
+              options={[
+                { value: "sans", label: "Sans" },
+                { value: "serif", label: "Serif" },
+              ]}
+            />
+          }
+        />
+        <SettingsRow
+          title="Sidebar density"
+          description="How much space each row in the sidebar takes."
+          control={
+            <Segmented
+              ariaLabel="Sidebar density"
+              value={density}
+              onChange={setDensity}
+              options={[
+                { value: "comfortable", label: "Comfortable" },
+                { value: "compact", label: "Compact" },
+              ]}
+            />
+          }
+        />
+        <SettingsToggleRow
+          title="Reduce motion"
+          description="Turn off popup and sidebar animations."
+          checked={reduceMotion}
+          onChange={setReduceMotion}
+        />
+      </SettingsSection>
+
+      <SettingsNote>These options are a preview — they don&apos;t change the app yet.</SettingsNote>
+    </SettingsPage>
+  );
+}

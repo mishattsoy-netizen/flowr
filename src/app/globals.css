@@ -1844,3 +1844,41 @@ a:focus:not(:focus-visible),
     animation: none;
   }
 }
+
+/* Settings kit range slider — thin track, round handle, blue fill set inline */
+.flowr-slider {
+  outline: none;
+}
+.flowr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--bone-100);
+  border: 1px solid var(--bone-30);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.flowr-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+.flowr-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-blue) 45%, transparent);
+}
+.flowr-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--bone-100);
+  border: 1px solid var(--bone-30);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.flowr-slider::-moz-range-track {
+  background: transparent;
+}
+.flowr-slider:disabled {
+  opacity: 0.45;
+}
