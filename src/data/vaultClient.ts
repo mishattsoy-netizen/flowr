@@ -90,6 +90,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 const enc = encodeURIComponent;
 
+export interface VaultStats {
+  vaultBytes: number;
+  indexBytes: number;
+  freeBytes: number;
+  totalBytes: number;
+}
+
 export const vaultClient = {
   bootstrap: () => api<VaultBootstrap>('/api/vault'),
   initVault: (path: string) => api<VaultBootstrap>('/api/vault', json('POST', { action: 'init', path })),
@@ -138,6 +145,7 @@ export const vaultClient = {
 
   // maintenance
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),
+  stats: () => api<VaultStats>('/api/vault/stats'),
   flush: () => api<{ ok: true }>('/api/vault/flush', { method: 'POST' }),
 };
 

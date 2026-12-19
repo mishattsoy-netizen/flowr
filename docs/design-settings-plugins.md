@@ -76,10 +76,10 @@ Files: `src/components/settings/kit.tsx` (primitives) + `src/components/settings
 ### Models (AI preferences — no provider clutter)
 - **Default model**: list/pills of currently available models (connected providers only); click selects; clicking the theme-selected pill again clears it. If nothing available → "No model chosen — connect a provider in Providers →".
 - **Fallback chain**: ordered slots (max 3) each with a model select, up/down reorder, remove; **+ Add fallback model**.
-- **Creativity (temperature)**: friendly slider from Precise → Balanced → Creative → Unpredictable, explanatory sentence, value shown small on the right (0–2 scale).
+- **Creativity (temperature)**: friendly slider from Precise → Balanced → Creative → Unpredictable, explanatory sentence, value shown small on the right (0–2 scale). Saved to `flowr.yaml` (`model.temperature`) shortly after you let go.
 - **Reliability**: Max retries (stepper 1–5) · Wait before retrying (select 1s/2s/5s/10s) · "Switch to the fallback model when retries fail" toggle.
 - **Model picker in chats**: every known model listed with two controls: ★ Favourite and "Show in the chat picker" toggle; plus "Show favourites first" toggle.
-- Persists into `flowr.yaml` as `model` preferences (default model already exists as `model.provider/model`; fallback chain, temperature, retries, delay, visibility and favourites are schema additions defined in `src/lib/local/settingsModel.ts`).
+- Persists into `flowr.yaml`: default model (`model.provider` / `model.model`) and `model.temperature`. Fallback chain, retries, delay, visibility and favourites keep page-local state until the agent loop lands.
 
 ### Personalization
 - **Custom instructions** — textarea: standing instructions sent with every chat and agent run.
@@ -96,10 +96,10 @@ Files: `src/components/settings/kit.tsx` (primitives) + `src/components/settings
 - Nothing tracks usage yet → real empty state + a clearly labelled **Preview** with sample numbers; the Preview tag disappears once data is real.
 
 ### System (was Vault)
-- **Files**: vault path + Reveal in file manager (desktop) · Open `flowr.yaml` · Open `.flowr` data folder.
-- **Storage**: Vault size / Index size / Free disk as slim bars · Clear cache button (UI only for now).
+- **Files**: vault path + Reveal in file manager (desktop) · Show `flowr.yaml` in folder · Reveal `.flowr` data folder.
+- **Storage** (real numbers from `GET /api/vault/stats`): vault files size / search index size / free disk space with a slim usage bar.
 - **Search index**: Rebuild index (wired, existing endpoint) + last result.
-- **Danger zone** (red-tinted card): Reset settings to defaults · Erase all data (opens the existing type-to-confirm popup).
+- **Danger zone** (red-tinted card): Erase all data… (opens the existing type-to-confirm popup). "Reset settings to defaults" is left out until settings actually persist.
 
 ### Machines (sync — UI only, nothing wired)
 - Lead: "Keep the same vault in sync across your computers."
@@ -134,8 +134,8 @@ Above the profile box (below a hairline), two rows in sidebar item style:
 - **Settings stays a centered window**; only Plugins is a full page.
 - **Models are chosen per chat session**; Settings never picks "the one model" for a chat, only the default + fallbacks + picker visibility.
 - **Shortcuts and all shortcut hints are OS-aware** (no `⌘` on Windows).
-- **Wired now**: Providers (detect / save / test / clear keys), Models persistence in `flowr.yaml`, Rebuild index, Reveal in file manager, Erase all data, Search → command palette, Plugins → page.
-- **Visual only for now** (page-local state, typed shape in `settingsModel.ts` ready to wire): General, Appearance, Notifications, Shortcuts, Personalization, Usage, System extras, Machines, About buttons, Plugins catalog actions. Nothing writes to `flowr.yaml` except the live pieces above.
+- **Wired now**: Providers (detect / save / test / clear keys, connected-first layout), Models default model + temperature persisted in `flowr.yaml`, Search index rebuild, vault storage numbers (`/api/vault/stats`), Reveal in file manager, Erase all data popup, Open Brain link from Personalization, Search → command palette, Plugins → page.
+- **Visual only for now** (page-local state, typed shape ready to wire): General, Appearance, Notifications, Shortcuts bindings, Personalization fields + memory mode, Usage, Machines, About updates, Plugins catalog actions, Models fallback chain / retries / picker visibility + favourites. Nothing else writes to `flowr.yaml` yet.
 - Hard-coded sample data is always visually tagged (Preview) so nothing looks like a real measurement.
 
 ## 8. Order of work

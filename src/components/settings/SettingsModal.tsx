@@ -2,25 +2,33 @@
 
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
   Bell,
   Cpu,
   HardDrive,
+  Info,
   KeyRound,
   Keyboard,
+  Monitor,
   Palette,
   Settings2,
+  User,
   X,
 } from "lucide-react";
 import { useStore } from "@/data/store";
 import { Portal } from "@/components/layout/Portal";
 import { cn } from "@/lib/utils";
+import { AboutPage } from "./AboutPage";
 import { AppearancePage } from "./AppearancePage";
 import { GeneralPage } from "./GeneralPage";
+import { MachinesPage } from "./MachinesPage";
+import { ModelsPage } from "./ModelsPage";
 import { NotificationsPage } from "./NotificationsPage";
-import { ShortcutsPage } from "./ShortcutsPage";
+import { PersonalizationPage } from "./PersonalizationPage";
 import { ProvidersPage } from "./ProvidersPage";
-import { ModelPage } from "./ModelPage";
-import { VaultPage } from "./VaultPage";
+import { ShortcutsPage } from "./ShortcutsPage";
+import { SystemPage } from "./SystemPage";
+import { UsagePage } from "./UsagePage";
 import { DEFAULT_SETTINGS_TAB } from "./catalog";
 import type { SettingsTab } from "@/data/store.types";
 
@@ -54,13 +62,22 @@ const NAV: NavGroup[] = [
   {
     label: "AI",
     items: [
-      { id: "models", label: "Model", icon: Cpu, Page: ModelPage },
+      { id: "models", label: "Models", icon: Cpu, Page: ModelsPage },
       { id: "providers", label: "Providers", icon: KeyRound, Page: ProvidersPage },
+      { id: "personalization", label: "Personalization", icon: User, Page: PersonalizationPage },
+      { id: "usage", label: "Usage", icon: BarChart3, Page: UsagePage },
     ],
   },
   {
     label: "Vault",
-    items: [{ id: "system", label: "Vault", icon: HardDrive, Page: VaultPage }],
+    items: [
+      { id: "system", label: "System", icon: HardDrive, Page: SystemPage },
+      { id: "machines", label: "Machines", icon: Monitor, Page: MachinesPage },
+    ],
+  },
+  {
+    label: "App",
+    items: [{ id: "about", label: "About", icon: Info, Page: AboutPage }],
   },
 ];
 
@@ -106,8 +123,8 @@ export function SettingsModal() {
         >
           <nav className="flex w-[220px] shrink-0 flex-col overflow-y-auto border-r border-[var(--bone-8)] px-3.5 pb-4 pt-6">
             <div className="px-3 pb-3 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">Settings</div>
-            {NAV.map((group) => (
-              <div key={group.label} className="mt-4 first-of-type:mt-2">
+            {NAV.map((group, gi) => (
+              <div key={group.label} className={cn(gi === 0 ? "mt-2" : "mt-4")}>
                 <div className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.09em] text-[var(--bone-35)]">{group.label}</div>
                 <div className="flex flex-col gap-0.5">
                   {group.items.map((item) => {
