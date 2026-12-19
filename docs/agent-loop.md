@@ -159,9 +159,9 @@ Shared: `ModelClient.chat({messages, tools, signal, onDelta}) → {text, toolCal
 ### Retry policy (in `loop.ts`, applies to every client)
 
 - Retryable: network error, timeout, HTTP 408/425/429/500/502/503/504/529, empty stream, aborted-by-provider stream.
-- Non-retryable: 400/401/403/404/422 and local config errors — fail immediately, readable text.
-- Max **2 retries** per model call, backoff 1 s then 3 s, sleeps are abort-aware. Between retries emit `status('retrying (n/2)')`. On `429` honour `Retry-After` if ≤ 10 s.
-- No automatic model fallback in v0.1 (the Models page fallback chain is wired in wave 2b). The error message names the model and provider so the user knows what to switch.
+- Non-retryable: 400/422 (bad request — the prompt/tools are at fault), 401/403 (bad key — tell the user which provider), 404 `model not found` on a local provider.
+- Max **2 retries** per model call on the current model, backoff 1 s then 3 s, sleeps are abort-aware. Between retries emit `status('retrying (n/2)')`. On `429` honour `Retry-After` if ≤ 10 s.
+- **Failover (wired to the Models page fallback list)**: when retries on the current model are exhausted (or 404 model-not-found), move to the next model in `model.fallbacks` and start its retry budget; emit `status('switching to <model>')`; the `done` frame carries the model that actually answered. A model that returned 429 is skipped for 60 s (cool-down map in memory). All fallbacks failing → `error {message}` naming each model and its error. Bad-key errors do **not** switch (the user must fix the key). Off in the *Light* preset, 1 fallback in *Default*, full chain in *Max* (see §11).
 
 ## 6. System prompt (5.5)
 
@@ -227,6 +227,48 @@ With LM Studio (or Ollama) running, in the app: "create a task to review my trad
 
 ## 10. Deliberate differences from Hermes (summary)
 
-Context pruning before every call + persistent summary compression (auto at 90%, `/compress` command, context bar) · guardrails lite (repeat-failure, streak 4/8, repeated-success 3; Hermes additionally has steering/warn tiers, no-progress cycle detection and per-turn tool caps) · no JSON bracket repair · no tool-name fuzzy repair · no reasoning-content replay · no model failover in v0.1 · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b).
+Context pruning before every call + persistent summary compression (auto at 90%, `/compress` command, context bar) · failover wired to the Models fallback list · guardrails lite (repeat-failure, streak 4/8, repeated-success 3; Hermes additionally has steering/warn tiers, no-progress cycle detection and per-turn tool caps) · no JSON bracket repair · no tool-name fuzzy repair · no reasoning-content replay · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b) · three presets (§11) bundle the knobs.
 
-Hermes remains ahead in: parallel batch planning (8 workers, tool classes, write barriers), per-tool deadline floors, guardrail policy tiers, provider quirk handling (reasoning carriers, thought signatures), error classification with automatic fallback across models, and per-turn caps. Flowr is ahead in: small-model-first design (tighter budgets, visible context bar, auto-compress), file-based transcripts with summaries, and a much smaller surface to keep bug-free.
+Hermes remains ahead in: parallel batch planning (8 workers, tool classes, write barriers — *Max* preset), per-tool deadline floors, guardrail policy tiers (*Max*), provider quirk handling (*Max*: reasoning carriers, thought signatures), per-turn caps. Flowr is ahead in: small-model-first design (tighter budgets, visible context bar, auto-compress), three capability presets from one engine, file-based transcripts with summaries, and a much smaller surface to keep bug-free.
+
+## 11. Agent presets — Light · Default · Max
+
+**One engine, one config object — presets are bundles of knobs, never three forked loops.** A preset only changes numbers, which tools are registered and which optional behaviours are on. The schema lands with 5.4; capabilities switch on as later slices (5b shell, 6 MCP/skills/plugins, wave-2 routines/plugins/browser) land — `Max` becomes Hermes-class gradually, not in one commit.
+
+```ts
+export type AgentPresetId = 'light' | 'default' | 'max'
+export interface AgentPresetConfig {
+  maxHops: number                  // 0 = unlimited
+  parallelWorkers: number          // concurrent read-only tools
+  toolTimeoutMs: number
+  resultCapChars: number           // spill threshold
+  pruneAt: number                  // start pruning at this share of window
+  autoCompressAt: number           // compress at this share
+  retries: number
+  failover: 'off' | 'one' | 'chain'
+  jsonRepair: boolean
+  reasoningReplay: boolean
+  guardrails: 'lite' | 'strict' | 'full'   // strict = lite + tighter thresholds; full = Hermes tiers + cycle detection + per-tool caps
+  capabilities: { web; shell; mcp; skills; plugins; routines; delegation } // booleans
+}
+```
+
+| Knob | **Light** — non-technical, in-vault only | **Default** — daily driver, some coding | **Max** — Hermes-class, heavy coding/agent work |
+|---|---|---|---|
+| Models assumed | local / small | any (local or paid) | strongest paid models |
+| Hop budget | 15, forced final answer | 50 | 0 (unlimited; guardrails + context budget are the safety) |
+| Parallel read workers | 2 | 4 | 8 (segmented planner, write barriers) |
+| Tool timeout / result cap | 20 s / 12k in-line | 30 s / 20k + spill | 120 s (deadline floors) / 100k or 15% window + spill |
+| Prune at / auto-compress at | 60% / **75%** | 70% / **90%** | 80% / **85%** (changeable in Settings → Models) |
+| Retries / failover | 1 / off | 2 / one fallback | 2 / full chain + error classification + cooldown |
+| Tool-error JSON repair | off | on | on |
+| Reasoning replay (thinking models) | off | off | on |
+| Guardrails | strict-lite: repeat-failed, success-repeat 2, streak 3/6 | lite: repeat-failed, success-repeat 3, streak 4/8, cycle detection | full: steer tiers, cycle detection, per-tool per-turn caps, halt |
+| Tools | vault + brain + tasks (no web, no shell) | vault + brain + tasks + web + shell (ask/allowlist) + MCP (connected) + skills + `/compress` | all of Default + plugins (tools, hooks, widgets, UI slots) + routines + delegation (subagents) + browser-via-MCP presets + approvals |
+| Coding | not supported (no shell) — stated in UI | small/medium edits via shell `ask` | full |
+
+- **Settings**: Settings → Models gets an **Agent** card row of three preset tiles (name, one-line description, what it is good for) — *Light: "Fast and safe for everyday vault work. Can't run commands."* · *Default: "Balanced — tools, web and shell with approvals."* · *Max: "Full power: unlimited steps, plugins, routines, subagents."* Choosing one writes `agent.preset` + expands the values into `flowr.yaml`; individual knobs can then be overridden (`agent.overrides`), and overriding marks the tile "Customised".
+- **Per-chat override**: the model pill popover in chat gets an `Agent` row to switch the preset for that chat only (stored in the chat's localStorage entry, not the vault).
+- **Capability gating**: tools not in the preset's capabilities are simply not registered → the model says it can't do that; no hidden mid-task refusal. The Light UI shows a subtle "Light agent" pill.
+- **Upgrade path**: turning a preset up takes effect on the next turn; turning *Max* on while a feature is not built yet (routines, plugins) doesn't pretend — those rows only appear once wired.
+- **Tests**: `presets.test.ts` — Light registers no shell/web/MCP tools; Default registers shell (mode from policy) + web; Max adds `parallelWorkers: 8`, unlimited hops, full guardrail thresholds; overrides merge; unknown preset falls back to Default; failover 'off' never switches models.

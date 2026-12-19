@@ -571,7 +571,17 @@ export interface ModelClient {
 
 **Verify (real, the acceptance of the whole slice):** with Ollama running, in the app: "create a task to review my trading notes tomorrow" → reply reports the task → `tasks/review-trading-notes.md` exists; "what's in my brain?" → lists nodes; "search the web for the best free local LLM runners and save a note" → tool calls visible, note created with sources; transcript md written; type `/compress` → summary written to the chat file and history stays small; set the slider to 70% and fill the context → bar turns amber then auto-compress fires and drops it. **Commit** `feat(chat-ui): vault-backed chats and tool activity`.
 
-### Task 5.10: Bundle the deep-research skill
+### Task 5.10: Agent presets — Light / Default / Max (`src/lib/agent/presets.ts`)
+
+**Files:** `src/lib/agent/presets.ts` + `presets.test.ts`; `flowr.yaml` → `agent: { preset: 'default', overrides: {...}, auto_compress_at }`; settings + per-chat override per `docs/agent-loop.md` §11.
+- One `AgentPresetConfig` read by the loop and the registry (hop budget, workers, timeouts, caps, prune/compress thresholds, retries, failover mode, jsonRepair, reasoningReplay, guardrail level, capability booleans: web, shell, mcp, skills, plugins, routines, delegation). Presets = bundles + `overrides` merge; unknown preset → default.
+- Registry builder takes the preset: capability off → tool not registered (Light has no shell/web/MCP tools; Default adds web + shell + MCP; Max adds everything wired so far).
+- Settings → Models: three preset tiles (Light — "Fast and safe for everyday vault work. Can't run commands."; Default — "Balanced — tools, web and shell with approvals."; Max — "Full power: unlimited steps, plugins, routines, subagents."), overrides mark "Customised". Chat model-pill popover gets an `Agent` row (per-chat override, localStorage). Light chats show a subtle "Light agent" pill.
+- **Test:** Light registers no shell/web/MCP tools; Default does; Max gets workers 8 / hops 0 / full guardrails; overrides merge; failover 'off' never switches model; settings round-trip.
+
+**Commit** `feat(agent): Light / Default / Max presets`.
+
+### Task 5.11: Bundle the deep-research skill
 
 **Files:** `src/lib/vault/seed/skills/deep-research/SKILL.md` (Agent Skills frontmatter: name `deep-research`, description for when to use; body: plan 3–5 queries → parallel searches → pick 3–5 sources → extract → cross-check → write `notes/<workspace>/<Title>.md` with a Sources list → cite in the reply), copied into the vault by `initVault`. **Commit** `feat(vault): bundle deep-research skill`.
 
