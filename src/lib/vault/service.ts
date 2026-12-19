@@ -34,6 +34,44 @@ export function vaultExists(dir: string): boolean {
   return fs.existsSync(path.join(dir, 'flowr.yaml')) || fs.existsSync(path.join(dir, 'AGENTS.md'));
 }
 
+const IGNORED_DIR_ENTRIES = new Set(['.DS_Store', 'Thumbs.db']);
+
+export interface VaultPathInfo {
+  path: string;
+  exists: boolean;
+  isDirectory: boolean;
+  isVault: boolean;
+  isEmpty: boolean;
+  entryCount: number;
+}
+
+/** Inspect a candidate vault folder (first-run wizard, init safety checks). */
+export function inspectVaultPath(input: string): VaultPathInfo {
+  const resolved = path.resolve(expandHome(input));
+  let stat: fs.Stats | null = null;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    stat = null;
+  }
+  if (!stat) return { path: resolved, exists: false, isDirectory: false, isVault: false, isEmpty: false, entryCount: 0 };
+  if (!stat.isDirectory()) return { path: resolved, exists: true, isDirectory: false, isVault: false, isEmpty: false, entryCount: 0 };
+  let entries: string[] = [];
+  try {
+    entries = fs.readdirSync(resolved).filter((n) => !IGNORED_DIR_ENTRIES.has(n));
+  } catch {
+    entries = [];
+  }
+  return {
+    path: resolved,
+    exists: true,
+    isDirectory: true,
+    isVault: vaultExists(resolved),
+    isEmpty: entries.length === 0,
+    entryCount: entries.length,
+  };
+}
+
 let service: VaultService | null = null;
 let serviceDir: string | null = null;
 

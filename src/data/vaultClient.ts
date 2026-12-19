@@ -43,6 +43,15 @@ export interface VaultBootstrap {
   plugins: LocalSkillInfo[];
 }
 
+export interface VaultInspect {
+  path: string;
+  exists: boolean;
+  isDirectory: boolean;
+  isVault: boolean;
+  isEmpty: boolean;
+  entryCount: number;
+}
+
 export interface CanvasEntity {
   id: string;
   title: string;
@@ -84,6 +93,11 @@ const enc = encodeURIComponent;
 export const vaultClient = {
   bootstrap: () => api<VaultBootstrap>('/api/vault'),
   initVault: (path: string) => api<VaultBootstrap>('/api/vault', json('POST', { action: 'init', path })),
+  inspectVault: (path: string) => api<VaultInspect>(`/api/vault/inspect?path=${enc(path)}`),
+
+  // folders (groups/workspaces on disk)
+  createFolder: (path: string) => api<{ path: string }>('/api/vault/folders', json('POST', { path })),
+  renameFolder: (from: string, to: string) => api<{ path: string }>('/api/vault/folders', json('PATCH', { from, to })),
 
   // notes
   createNote: (input: CreateNoteInput) => api<NoteEntity>('/api/vault/notes', json('POST', input)),

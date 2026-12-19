@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
 import { AIAvatar } from "@/components/assistant/components/AIAvatar";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { BluePill } from "@/components/ui/blue-pill";
 import { cn } from "@/lib/utils";
-import { vaultClient } from "@/data/vaultClient";
+import { vaultClient, type VaultInspect } from "@/data/vaultClient";
 import {
   KEY_PROVIDERS,
   LOCAL_SERVERS,
@@ -75,6 +75,11 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   const [cfgFailed, setCfgFailed] = useState(false);
   const [keyInputs, setKeyInputs] = useState<Record<string, string>>({});
 
+  // folder validation (new folder → create, empty folder → create, existing Flowr vault → open, anything else → blocked)
+  const [inspect, setInspect] = useState<VaultInspect | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const inspectSeq = useRef(0);
+
   useEffect(() => {
     setHasPicker(Boolean(getPickFolder()));
     // Show the server's resolved default path (works for custom FLOWR_VAULT too)
@@ -109,6 +114,33 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
     if (step === "providers" && !cfg) void loadConfig();
   }, [step, cfg, loadConfig]);
 
+  // Check the typed/picked folder as it changes so the button + hint always match reality.
+  useEffect(() => {
+    if (step !== "folder") return;
+    const wanted = pathValue.trim();
+    const seq = ++inspectSeq.current;
+    setInspect(null);
+    if (!wanted) {
+      setInspecting(false);
+      return;
+    }
+    setInspecting(true);
+    const timer = setTimeout(() => {
+      vaultClient
+        .inspectVault(wanted)
+        .then((res) => {
+          if (inspectSeq.current === seq) setInspect(res);
+        })
+        .catch(() => {
+          if (inspectSeq.current === seq) setInspect(null);
+        })
+        .finally(() => {
+          if (inspectSeq.current === seq) setInspecting(false);
+        });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [pathValue, step]);
+
   const handleBrowse = async () => {
     const pick = getPickFolder();
     if (!pick) return;
@@ -133,13 +165,14 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
       return;
     }
     if (busy) return;
+    const wasVault = folderState === "existing-vault";
     setBusy("init");
     setError(null);
     try {
       const boot = await vaultClient.initVault(wanted);
       setTarget(boot.vault.path);
       setPathValue(boot.vault.path);
-      setStep("providers");
+      setStep(wasVault ? "done" : "providers");
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -149,12 +182,15 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
 
   const selectModel = async (provider: "ollama" | "lmstudio", model: string) => {
     const previous = cfg?.model;
-    if (!previous || (previous.provider === provider && previous.model === model)) return;
+    if (!previous) return;
+    // clicking the active pill again clears the choice (models are optional)
+    const isSelected = previous.provider === provider && previous.model === model;
+    const nextModel = isSelected ? "" : model;
     setError(null);
-    // optimistic: the pill turns blue immediately, no "saving" state in the UI
-    setCfg((prev) => (prev ? { ...prev, model: { ...prev.model, provider, model } } : prev));
+    // optimistic: the pill turns blue/plain immediately, no "saving" state in the UI
+    setCfg((prev) => (prev ? { ...prev, model: { ...prev.model, provider, model: nextModel } } : prev));
     try {
-      const res = await localClient.patchConfig({ model: { provider, model } });
+      const res = await localClient.patchConfig({ model: { provider, model: nextModel } });
       setCfg((prev) => (prev ? { ...prev, model: res.model } : prev));
     } catch (err) {
       setCfg((prev) => (prev ? { ...prev, model: previous } : prev));
@@ -198,6 +234,41 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
   };
 
   // ── Step 1: folder ────────────────────────────────────────────────────────
+  const folderState: "empty-input" | "checking" | "new" | "empty-dir" | "existing-vault" | "blocked" | "file" | "unknown" =
+    !pathValue.trim()
+      ? "empty-input"
+      : inspecting
+        ? "checking"
+        : !inspect
+          ? "unknown"
+          : inspect.exists && !inspect.isDirectory
+            ? "file"
+            : inspect.exists && inspect.isVault
+              ? "existing-vault"
+              : inspect.exists && !inspect.isEmpty
+                ? "blocked"
+                : inspect.exists
+                  ? "empty-dir"
+                  : "new";
+
+  const folderProblem = folderState === "blocked" || folderState === "file";
+  const folderHint =
+    folderState === "existing-vault"
+      ? "This is already a Flowr vault — it will be opened as it is."
+      : folderState === "blocked"
+        ? "This folder already has files in it. Pick an empty folder or create a new one."
+        : folderState === "file"
+          ? "That path is a file, not a folder."
+          : folderState === "new"
+            ? "A new folder will be created here."
+            : folderState === "empty-dir"
+              ? "Empty folder — the vault will be set up here."
+              : folderState === "checking"
+                ? "Checking folder…"
+                : hasPicker
+                  ? "Click the path to pick a folder in Finder or Explorer."
+                  : "Plain files only — nothing leaves this computer.";
+
   if (step === "folder") {
     return (
       <Popup
@@ -207,8 +278,18 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
         headerRight={<StepDots index={0} />}
         dismissible={false}
         actions={
-          <PopupButton variant="primary" onClick={handleInit} disabled={busy === "init"}>
-            {busy === "init" ? "Creating folder…" : "Create vault"}
+          <PopupButton
+            variant="primary"
+            onClick={handleInit}
+            disabled={busy === "init" || folderState === "checking" || folderProblem}
+          >
+            {busy === "init"
+              ? folderState === "existing-vault"
+                ? "Opening…"
+                : "Creating folder…"
+              : folderState === "existing-vault"
+                ? "Open vault"
+                : "Create vault"}
             {busy === "init" ? null : <ArrowRight className="h-4 w-4" strokeWidth={2} />}
           </PopupButton>
         }
@@ -246,10 +327,17 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
             />
           ) : null}
         </div>
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--bone-60)]">
-          {hasPicker
-            ? "Click the path to pick a folder in Finder or Explorer. Plain files only — nothing leaves this computer."
-            : "Plain files only — nothing leaves this computer. Existing notes in the folder are picked up as they are."}
+        <p
+          className={cn(
+            "mt-3 text-[12.5px] leading-relaxed",
+            folderProblem
+              ? "text-[#e0796f]"
+              : folderState === "existing-vault"
+                ? "text-[var(--bone-90)]"
+                : "text-[var(--bone-60)]",
+          )}
+        >
+          {folderHint}
         </p>
         {error ? (
           <p role="alert" className="mt-3 text-[13px] leading-snug text-[#e0796f]">

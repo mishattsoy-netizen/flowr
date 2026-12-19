@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, readdirSync } from 'node:fs';
 import { parseMd, serializeMd } from '../frontmatter';
 import { NoteFrontmatter, newId } from '../schemas';
 import { parseCanvas, serializeCanvas, type CanvasFile } from '../canvasFormat';
@@ -183,21 +183,65 @@ export function notesOps(ctx: RepoContext) {
     throw new Error(`entity not found: ${idOrPath}`);
   }
 
+  /** Notes/ walk on disk: folders are real directories, empty groups/workspaces included. */
+  function walkFolders(relDir: string, out: TreeEntry[]): void {
+    let dirents: import('node:fs').Dirent[];
+    try {
+      dirents = readdirSync(absPath(ctx, relDir), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const d of dirents.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!d.isDirectory() || d.name.startsWith('.')) continue;
+      const rel = `${relDir}/${d.name}`;
+      out.push({ path: rel, parent: relDir, kind: 'folder', id: null, title: d.name });
+      walkFolders(rel, out);
+    }
+  }
+
   function listTree(): TreeEntry[] {
     const docs = ctx.index.listDocs().filter((d) => (d.kind === 'note' || d.kind === 'canvas') && !d.broken);
-    const docPaths = new Set(docs.map((d) => d.path));
     const entries: TreeEntry[] = [];
-    for (const t of ctx.index.listTreePaths()) {
-      if (!(t.path === 'notes' || t.path.startsWith('notes/'))) continue;
-      if (docPaths.has(t.path)) continue;
-      if (t.path === 'notes') continue;
-      entries.push({ path: t.path, parent: t.parent, kind: 'folder', id: null, title: relBasename(t.path) });
-    }
+    walkFolders('notes', entries);
+    const folderPaths = new Set(entries.map((e) => e.path));
     for (const d of docs) {
-      if (!d.path.startsWith('notes/')) continue;
+      if (!d.path.startsWith('notes/') || folderPaths.has(d.path)) continue;
       entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas', id: d.id, title: d.title });
     }
     return entries.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  function normalizeVaultFolder(input: string): string {
+    const rel = input.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const segs = rel.split('/');
+    if (segs.length < 2 || segs[0] !== 'notes' || segs.some((s) => s === '' || s === '.' || s === '..')) {
+      throw new Error('invalid folder path');
+    }
+    return rel;
+  }
+
+  /** mkdir -p for a group/workspace folder (already exists → no-op). */
+  async function createFolder(folderPath: string): Promise<string> {
+    const rel = normalizeVaultFolder(folderPath);
+    await fs.mkdir(absPath(ctx, rel), { recursive: true });
+    return rel;
+  }
+
+  /** Rename/move a group folder on disk; the index is rebuilt so descendant paths stay right. */
+  async function renameFolder(from: string, to: string): Promise<string> {
+    const src = normalizeVaultFolder(from);
+    const dst = normalizeVaultFolder(to);
+    if (src === dst) return dst;
+    if (dst.startsWith(`${src}/`)) throw new Error('invalid folder move');
+    const srcAbs = absPath(ctx, src);
+    const dstAbs = absPath(ctx, dst);
+    const srcStat = await fs.stat(srcAbs).catch(() => null);
+    if (!srcStat || !srcStat.isDirectory()) throw new Error(`folder not found: ${src}`);
+    if (await fileExists(ctx, dst)) throw new Error(`target already exists: ${dst}`);
+    await fs.mkdir(absPath(ctx, relDirname(dst)), { recursive: true });
+    await fs.rename(srcAbs, dstAbs);
+    ctx.index.rebuildFromVault();
+    return dst;
   }
 
   return {
@@ -210,6 +254,8 @@ export function notesOps(ctx: RepoContext) {
     renameEntity,
     deleteEntity,
     listTree,
+    createFolder,
+    renameFolder,
   };
 }
 

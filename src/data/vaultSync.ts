@@ -19,6 +19,7 @@ import {
   buildTaskBody,
   canvasBackgroundOf,
   folderEntityId,
+  folderPathForTitle,
   folderPathOf,
   parentPathOf,
   sceneToBlocks,
@@ -353,6 +354,55 @@ async function deleteEntityInVault(e: Entity, deletedFolders: string[]): Promise
   }
 }
 
+function applyFolderRename(folderId: string, from: string, to: string): void {
+  void folderId;
+  const state = useStore.getState();
+  const changed: Entity[] = [];
+  const entities = state.entities.map((e) => {
+    const p = e.filePath;
+    if (p && (p === from || p.startsWith(`${from}/`))) {
+      const next = { ...e, filePath: to + p.slice(from.length) };
+      changed.push(next);
+      return next;
+    }
+    return e;
+  });
+  if (changed.length) setStoreQuietly({ entities });
+  for (const c of changed) prevEntities.set(c.id, c);
+}
+
+/** A group/workspace was renamed (or moved): rename its folder on disk to match. */
+function syncFolderEntity(e: Entity, prev: Entity, entitiesById: Map<string, Entity>): void {
+  const prevPath = prev.filePath;
+  if (!prevPath) {
+    prevEntities.set(e.id, e);
+    return;
+  }
+  // The folder dir is being created (or was just created) — keep its known path in the snapshot.
+  if (!e.filePath) {
+    prevEntities.set(e.id, { ...e, filePath: prevPath });
+    return;
+  }
+  if (e.title === prev.title && e.parentId === prev.parentId) {
+    prevEntities.set(e.id, e);
+    return;
+  }
+  const desired = folderPathForTitle(e, entitiesById);
+  if (desired === prevPath) {
+    prevEntities.set(e.id, e);
+    return;
+  }
+  prevEntities.set(e.id, { ...e, filePath: desired });
+  void vaultClient
+    .renameFolder(prevPath, desired)
+    .then((res) => applyFolderRename(e.id, prevPath, res.path))
+    .catch((err) => {
+      logError(`rename folder ${e.id}`, err);
+      const current = useStore.getState().entities.find((x) => x.id === e.id);
+      prevEntities.set(e.id, { ...(current ?? e), filePath: prevPath });
+    });
+}
+
 function diffEntities(entities: Entity[]): void {
   const entitiesById = byId(entities);
   const currentIds = new Set<string>();
@@ -361,6 +411,19 @@ function diffEntities(entities: Entity[]): void {
     currentIds.add(e.id);
     const prev = prevEntities.get(e.id);
     if (!prev) {
+      if (e.type === 'folder' || e.type === 'workspace') {
+        // New group/workspace → real directory on disk so Explorer/Finder mirrors the sidebar.
+        const desired = folderPathOf(e, entitiesById);
+        prevEntities.set(e.id, { ...e, filePath: desired });
+        void vaultClient
+          .createFolder(desired)
+          .then(() => applyPathToEntity(e.id, desired))
+          .catch((err) => {
+            logError(`create folder ${e.id}`, err);
+            prevEntities.set(e.id, e);
+          });
+        continue;
+      }
       prevEntities.set(e.id, e);
       if (e.type === 'note' || e.type === 'canvas') {
         void createEntityInVault(e, entitiesById).catch((err) => logError(`create ${e.id}`, err));
@@ -375,8 +438,10 @@ function diffEntities(entities: Entity[]): void {
       const bgChanged = JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev));
       if (e.title !== prev.title || bgChanged) schedule(`canvas:${e.id}`, () => flushCanvas(e.id));
       else prevEntities.set(e.id, e);
+    } else if (e.type === 'folder' || e.type === 'workspace') {
+      syncFolderEntity(e, prev, entitiesById);
     } else {
-      prevEntities.set(e.id, e); // folders/workspaces live only in the tree for now
+      prevEntities.set(e.id, e);
     }
   }
 

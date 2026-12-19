@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { getVault, initVaultAt, listPlugins, listSkills, resolveVaultDir, vaultExists } from '@/lib/vault/service';
+import { getVault, initVaultAt, inspectVaultPath, listPlugins, listSkills, resolveVaultDir, vaultExists } from '@/lib/vault/service';
 import { fail, fromError, ok, readJson } from '@/lib/vault/http';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +42,11 @@ export async function POST(req: Request): Promise<Response> {
     const body = await readJson<{ action?: string; path?: string }>(req);
     if (body.action !== 'init') return fail(400, 'unknown action');
     if (!body.path || !body.path.trim()) return fail(400, 'path is required');
+    const info = inspectVaultPath(body.path.trim());
+    if (info.exists && !info.isDirectory) return fail(400, 'that path is a file, not a folder');
+    if (info.exists && info.isDirectory && !info.isVault && !info.isEmpty) {
+      return fail(400, 'that folder already has files in it — choose an empty folder or a new one');
+    }
     await initVaultAt(body.path.trim());
     return await bootstrap();
   } catch (err) {

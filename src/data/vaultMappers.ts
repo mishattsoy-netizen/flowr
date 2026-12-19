@@ -106,6 +106,11 @@ export function folderPathOf(entity: Entity, byId: Map<string, Entity>): string 
   return `${parentPathOf(entity, byId)}/${slugify(entity.title || 'folder')}`;
 }
 
+/** Disk path a folder/workspace should have for its current title + parent (ignores its own stale filePath). */
+export function folderPathForTitle(entity: Pick<Entity, 'parentId' | 'title'>, byId: Map<string, Entity>): string {
+  return `${parentPathOf(entity, byId)}/${slugify(entity.title || 'folder')}`;
+}
+
 export function applyCanvasBackground(entity: Entity, background: CanvasFile['background']): Entity {
   const next: Entity = { ...entity };
   if (background.color !== undefined) next.canvasBgColor = background.color;

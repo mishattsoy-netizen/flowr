@@ -19,6 +19,8 @@ import * as chatIdRoute from './chats/[id]/route';
 import * as eventsRoute from './events/route';
 import * as rebuildRoute from './rebuild/route';
 import * as flushRoute from './flush/route';
+import * as inspectRoute from './inspect/route';
+import * as foldersRoute from './folders/route';
 
 let vaultDir: string;
 let prevVault: string | undefined;
@@ -303,5 +305,109 @@ describe('events route (SSE)', () => {
     expect(seen).toContain('"path":"notes/sse-note.md"');
     expect(seen).toContain('"id":"n_sse1"');
     await reader.cancel();
+  });
+});
+
+describe('first-run folder validation', () => {
+  const inspect = (p: string) => inspectRoute.GET(new Request(`http://localhost/api/vault/inspect?path=${encodeURIComponent(p)}`));
+
+  it('inspect reports missing / file / empty / vault / non-empty folders', async () => {
+    await initViaApi();
+    // missing
+    expect(await body(await inspect(path.join(vaultDir, 'new-vault')))).toMatchObject({
+      exists: false, isDirectory: false, isVault: false, isEmpty: false,
+    });
+    // a file
+    const file = path.join(vaultDir, 'plain.txt');
+    await fs.writeFile(file, 'x');
+    expect(await body(await inspect(file))).toMatchObject({ exists: true, isDirectory: false, isVault: false });
+    // empty dir
+    const empty = path.join(vaultDir, 'empty');
+    await fs.mkdir(empty);
+    expect(await body(await inspect(empty))).toMatchObject({ exists: true, isDirectory: true, isVault: false, isEmpty: true, entryCount: 0 });
+    // non-empty, not a vault
+    await fs.writeFile(path.join(empty, 'photo.jpg'), 'x');
+    expect(await body(await inspect(empty))).toMatchObject({ exists: true, isDirectory: true, isVault: false, isEmpty: false, entryCount: 1 });
+    // vault
+    expect(await body(await inspect(vaultDir))).toMatchObject({ exists: true, isDirectory: true, isVault: true });
+    expect((await inspectRoute.GET(new Request('http://localhost/api/vault/inspect'))).status).toBe(400);
+  });
+
+  it('init refuses non-empty folders and files, accepts empty folders and existing vaults', async () => {
+    const full = path.join(vaultDir, 'real-folder');
+    await fs.mkdir(full);
+    await fs.writeFile(path.join(full, 'taxes.pdf'), 'x');
+    const rejected = await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init', path: full }));
+    expect(rejected.status).toBe(400);
+    expect((await body(rejected)).error).toContain('already has files');
+    expect(await exists('real-folder/flowr.yaml')).toBe(false);
+
+    const filePath = path.join(vaultDir, 'note.txt');
+    await fs.writeFile(filePath, 'x');
+    expect((await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init', path: filePath }))).status).toBe(400);
+
+    const empty = path.join(vaultDir, 'fresh');
+    await fs.mkdir(empty);
+    const okRes = await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init', path: empty }));
+    expect(okRes.status).toBe(200);
+    expect(await exists('fresh/flowr.yaml')).toBe(true);
+    expect(await exists('fresh/AGENTS.md')).toBe(true);
+
+    // pointing at an existing vault opens it, never wipes or re-creates files
+    const again = await vaultRoute.POST(req('/api/vault', 'POST', { action: 'init', path: empty }));
+    expect(again.status).toBe(200);
+    expect((await body(again)).vault.exists).toBe(true);
+  });
+});
+
+describe('folders route (groups/workspaces on disk)', () => {
+  it('creates a folder on disk and lists it in the tree even when empty', async () => {
+    await initViaApi();
+    const created = await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Clients' }));
+    expect(created.status).toBe(201);
+    expect(await body(created)).toEqual({ path: 'notes/Clients' });
+    expect(await exists('notes/Clients')).toBe(true);
+
+    const nested = await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Clients/VIP' }));
+    expect(nested.status).toBe(201);
+    expect(await exists('notes/Clients/VIP')).toBe(true);
+
+    const boot = await body(await vaultRoute.GET());
+    const paths = boot.tree.map((t: Any) => `${t.kind}:${t.path}`);
+    expect(paths).toContain('folder:notes/Clients');
+    expect(paths).toContain('folder:notes/Clients/VIP');
+
+    // creating again is a harmless no-op; bad paths are rejected
+    expect((await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Clients' }))).status).toBe(201);
+    expect((await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/../escape' }))).status).toBe(400);
+    expect((await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'chats/x' }))).status).toBe(400);
+    expect((await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes' }))).status).toBe(400);
+  });
+
+  it('renaming a folder moves the directory and its notes, keeping ids', async () => {
+    await initViaApi();
+    await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Untitled' }));
+    const note = await body(
+      await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Inside', parentPath: 'notes/Untitled' })),
+    );
+    expect(note.path).toBe('notes/Untitled/inside.md');
+
+    const res = await foldersRoute.PATCH(req('/api/vault/folders', 'PATCH', { from: 'notes/Untitled', to: 'notes/Project X' }));
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual({ path: 'notes/Project X' });
+    expect(await exists('notes/Untitled')).toBe(false);
+    expect(await exists('notes/Project X/inside.md')).toBe(true);
+
+    const got = await body(await noteIdRoute.GET(req(`/api/vault/notes/${note.id}`, 'GET'), ctx(note.id)));
+    expect(got).toMatchObject({ id: note.id, path: 'notes/Project X/inside.md', title: 'Inside' });
+    const boot = await body(await vaultRoute.GET());
+    expect(boot.tree.some((t: Any) => t.kind === 'folder' && t.path === 'notes/Project X')).toBe(true);
+    expect(boot.tree.some((t: Any) => t.kind === 'note' && t.path === 'notes/Project X/inside.md' && t.id === note.id)).toBe(true);
+
+    // renaming onto an existing folder is refused; missing source is 404
+    await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Taken' }));
+    expect((await foldersRoute.PATCH(req('/api/vault/folders', 'PATCH', { from: 'notes/Project X', to: 'notes/Taken' }))).status).toBe(400);
+    expect((await foldersRoute.PATCH(req('/api/vault/folders', 'PATCH', { from: 'notes/Ghost', to: 'notes/Ghost2' }))).status).toBe(404);
+    expect((await foldersRoute.PATCH(req('/api/vault/folders', 'PATCH', { from: 'notes/Project', to: 'notes/Project/sub' }))).status).toBe(400);
   });
 });
