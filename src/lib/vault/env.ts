@@ -91,7 +91,10 @@ export function setEnvKey(vaultDir: string, name: string, value: string): void {
     return m !== null && m[1] === name;
   });
   if (idx !== -1) lines[idx] = entry;
-  else lines.push(entry);
+  else {
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    lines.push(entry);
+  }
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   writeEnvFile(file, lines.length ? lines.join('\n') + '\n' : '');
 }
