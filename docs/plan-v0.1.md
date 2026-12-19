@@ -574,6 +574,44 @@ Behaviour: system+history+user → model (text deltas yielded live) → if tool 
 
 ---
 
+## Slice 5b — Shell tool: `run_command` (Hermes parity 2a — right after Slice 5)
+
+> Scope + safety model: `docs/hermes-parity.md` §2a. Needs the Slice 5 registry + loop.
+
+### Task 5b.1: Approval policy (`src/lib/agent/shell/policy.ts`)
+
+**Files:** `src/lib/agent/shell/policy.ts`, test `policy.test.ts`; config in `flowr.yaml` → `shell: { mode: 'ask' | 'allowlist' | 'auto', allow: string[], deny: string[], timeout_s: number }` (defaults: `ask`, empty lists, 60).
+- `classifyCommand(command, policy)` → `{ decision: 'allow' | 'ask' | 'deny', reason, prefix? }`: `deny` prefixes always win (e.g. `rm -rf /`, `format`, `shutdown`, `curl … | sh`, `git push --force`), then `auto` → allow, then `allowlist` → first program token in `allow` → allow else ask; `ask` → ask. Prefix = first two tokens (e.g. `git status`).
+- Pure function, no I/O; tests for each branch + traversal/`workdir` guard (`resolveWorkdir(vaultDir, workdir)` must stay inside the vault).
+
+**Commit** `feat(agent): shell command approval policy`.
+
+### Task 5b.2: `run_command` tool (`src/lib/agent/tools/shell.ts`)
+
+**Files:** `src/lib/agent/tools/shell.ts`, test with tmp dir. Tool `run_command { command, workdir?, timeout_s? }` → `{ exit_code, stdout, stderr, truncated }`.
+- `spawn` through the OS shell (`cmd /c` on Windows, `/bin/sh -c` elsewhere), `cwd` = vault root or validated `workdir`, env stripped of `KNOWN_KEY_NAMES`; merged output capped (head 8 KB + tail 4 KB + `truncated: true`); timeout kill (default policy `timeout_s`, max 600); no stdin (closed immediately).
+- Approval hook: `execute(args, ctx)` receives `ctx.requestApproval(command, prefix)` → resolves `'allow_once' | 'allow_always' | 'deny'`; in `ask`/`allowlist` modes, `deny` returns `{ error: 'User denied: …' }` text for the model (no throw). `allow_always` writes the prefix into `flowr.yaml` `shell.allow`.
+- Audit log append to `.flowr/logs/shell.log` (JSON lines: time, command, cwd, exit, decision). Tests: exit codes, stderr capture, timeout kill, truncation, denied command, workdir escape rejected.
+
+**Commit** `feat(agent): run_command tool`.
+
+### Task 5b.3: Approval bridge in chat + Telegram
+
+**Files:** `src/lib/agent/loop.ts` (emit `{ type: 'approval_request', id, command, prefix }` and await a resolver), `src/app/api/ai/chat/route.ts` (SSE event + `POST /api/ai/chat/approval { id, decision }`), chat UI approval card (Run once · Always allow `<prefix>` · Deny), Telegram inline keyboard when the turn comes from a connector.
+- Abort/close → pending approval resolves `deny`. Two pending approvals in one turn run sequentially (no parallel prompts).
+
+**Verify:** with LM Studio/Ollama: "list the files in the vault" → approval card → Run once → `run_command` output in the tool chip → model answers. "Always allow `git status`" → second `git status` runs without a card → `flowr.yaml` contains the prefix.
+
+**Commit** `feat(agent): approval bridge for run_command`.
+
+### Task 5b.4: Settings → System → Shell
+
+**Files:** `src/components/settings/SystemPage.tsx` — Shell section: mode segmented (Ask first · Allowlist · Auto with warning), allow list + deny list editors (chips add/remove), timeout field, "Open shell log" hint; writes `flowr.yaml` through the config API. Test: route round-trip.
+
+**Commit** `feat(settings): shell section`.
+
+---
+
 ## Slice 6 — MCP, skills, plugins
 
 ### Task 6.1: MCP server (`/api/mcp`)
@@ -602,7 +640,7 @@ Behaviour: system+history+user → model (text deltas yielded live) → if tool 
 
 **Test:** fixture skill dir → index line, body read, `/weekly-review` invocation marker in prompt; missing description → skill listed as broken (not crash). **Commit** `feat(skills): Agent Skills loader and /commands`.
 
-### Task 6.4: Plugins — spec + tools-only loader + example
+### Task 6.4: Plugins — spec + tools-only loader + example (full model — widgets, hooks, UI slots — is wave-2 scope in `docs/hermes-parity.md` §2d)
 
 **Files:** `src/lib/agent/plugins.ts` (load `plugins/*/plugin.yaml`, validate with zod `{name, version, description, author?, provides?: {tools?: boolean, hooks?: string[], connector?: boolean}, main}`; if `provides.tools !== false` → dynamic `import(file://<abs main>)`, take `default.tools` array of ToolDef-like objects, validate names, register under `plugin_<name>__<tool>`), test with a fixture plugin (`plugins/example-tool/plugin.yaml` + `plugin.mjs` exporting `hello` tool — seeded by `initVault`), `docs/vault-format.md` plugin section. Hooks/connectors are ignored in v0.1 (documented). **Test:** fixture plugin registers `plugin_example-tool__hello`, executes. **Commit** `feat(plugins): tools-only plugin loader + example`.
 
