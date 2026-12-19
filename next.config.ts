@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react', 'gsap'],
   },
   output: 'standalone',
+  // The desktop dev mode (PORT=3200 npx electron electron/main.js) loads the
+  // dev server at http://127.0.0.1:<port>. Next 16 blocks /_next/* dev
+  // resources from origins it doesn't know, which left the Electron window on
+  // a black screen (chunks 403). Allow the loopback hosts explicitly.
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   // Next 16 appends an "agent rules" block to CLAUDE.md on every `next dev` start,
   // which would leave the working tree dirty. Our rules live in AGENTS.md.
   agentRules: false,
