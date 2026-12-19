@@ -7,6 +7,7 @@ import { useAppReady } from '@/hooks/useAppReady';
 import { HeaderBar } from './HeaderBar';
 import { ContextMenu } from './ContextMenu';
 import { NewSpaceModal } from '../modals/NewSpaceModal';
+import { SettingsModal } from '../settings/SettingsModal';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { DeleteSpaceConfirmModal } from '../modals/DeleteSpaceConfirmModal';
 import { DeleteAllDataModal } from '../modals/DeleteAllDataModal';
@@ -515,6 +516,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         {modal?.kind === 'pdfExport' && <PdfExportModal key={modalKey} />}
         <MediaViewerModal key="media-viewer" />
         <NewSpaceModal key="new-workspace" />
+        <SettingsModal key={modal?.kind === 'settings' ? `settings-${modal.tab ?? ''}` : 'settings-none'} />
         <SummaryPreviewModal key="summary-preview" />
         <CommandPalette key="command-palette" />
 

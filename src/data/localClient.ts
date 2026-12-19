@@ -61,8 +61,26 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export type TestTarget = 'ollama' | 'lmstudio' | 'openrouter' | 'gemini' | 'brave' | 'exa' | 'tavily' | 'firecrawl' | 'searxng';
+
+export interface TestResult {
+  ok: boolean;
+  detail?: string;
+  latencyMs: number;
+}
+
+export const KEY_TEST_TARGET: Partial<Record<ProviderKeyName, TestTarget>> = {
+  OPENROUTER_API_KEY: 'openrouter',
+  GEMINI_API_KEY: 'gemini',
+  BRAVE_SEARCH_API_KEY: 'brave',
+  EXA_API_KEY: 'exa',
+  TAVILY_API_KEY: 'tavily',
+  FIRECRAWL_API_KEY: 'firecrawl',
+};
+
 export const localClient = {
   getConfig: () => api<LocalConfigState>('/api/local/config'),
+  testProvider: (target: TestTarget) => api<TestResult>('/api/local/test', { method: 'POST', body: JSON.stringify({ target }) }),
   patchConfig: (patch: { model?: Partial<LocalConfigState['model']>; web?: Record<string, unknown>; local?: Partial<LocalConfigState['localUrls']> }) =>
     api<{ model: LocalConfigState['model']; web: LocalConfigState['web']; localUrls: LocalConfigState['localUrls'] }>(
       '/api/local/config',
