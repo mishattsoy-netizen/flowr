@@ -18,7 +18,8 @@ src/lib/agent/
   models/gemini.ts     Gemini REST streamGenerateContent                     (5.3)
   models/index.ts      createModelClient(cfg, env)                           (5.3)
   loop.ts              createBuiltinEngine(...) → AgentEngine                (5.4)
-  guards.ts            (exists) hop ceiling + checkRepeatedFailure          (5.4)
+  guards.ts            (exists) repeat-failure guard + streak/no-progress rules (5.4)
+  context.ts           context budget estimate + pruneMessages()            (5.4)
   prompt.ts            buildSystemPrompt(parts) → string                     (5.5)
   tools/content.ts, tasks.ts, brain.ts, index.ts    vault tools              (5.6, 4.4)
   web/{search,extract,truncate,cache,index}.ts      web tools                (5.7)
@@ -93,7 +94,7 @@ done {text: final assistant text, steps}
 |---|---|
 | Model returns text, no tool calls | `done {text}` — the normal end. |
 | Model returns **empty text and no tool calls** | Nudge once: re-call the model with the same messages but the system message extended by one line — `Your previous reply was empty. Answer the user's last message.` If still empty → `done {text: ''}`. (Hermes retries empty replies; one retry is enough here.) |
-| Hop budget (`maxHops`, default **12** model calls) nearly exhausted | At the last allowed hop the model is called **without tools** so it must answer in text. If it still returns nothing → `done {text: 'I stopped after N steps without a final answer.'}`. |
+| Hop budget (`maxHops`, `flowr.yaml` `agent.max_hops`, default **50**, 0 = unlimited) exhausted | At the last allowed hop the model is called **without tools** so it must answer in text. If it still returns nothing → `done {text: 'I stopped after N steps without a final answer.'}`. A new user turn ("continue") starts a fresh budget. Safety comes from the guards and the context budget (§4.6), not from a small cap. |
 | Tool call with unknown name | No execution. Result text: `Unknown tool "x". Available tools: a, b, c.` (Hermes: `_invalid_tool_name_error_content`). Counts as a failure for the repeat guard. |
 | Tool args are not valid JSON / not an object | No execution. Result: `Invalid tool arguments: <parse error>. Arguments must be a JSON object.` (no auto-repair in v0.1 — the model retries; Hermes repairs, we keep it simple). |
 | Stream dropped mid-arguments | Client returns the call with `truncated: true`; loop does **not** execute it, result: `Tool arguments arrived incomplete (the stream ended early). Call the tool again.` Never repair truncated JSON (Hermes: `chat_completion_helpers.py:3171`). |
@@ -109,10 +110,19 @@ done {text: final assistant text, steps}
 2. **Parallel reads** — tools with `parallelSafe: true` that appear consecutively run together via `Promise.all` (cap 4 concurrent); the first non-parallel-safe call is a barrier. Every built-in vault/web read tool sets `parallelSafe: true`; write tools and `run_command` never. (Hermes: `tool_dispatch_helpers.py:215-261`.)
 3. **Timeouts** — per tool `timeoutMs ?? 30_000` (web_extract 60_000, run_command its own). Timeout → error string, `ctx.signal` aborted, worker abandoned (never awaited forever).
 4. **Argument validation** — light: args must be a JSON object; required fields missing → `<tool> is missing required argument(s): x. The tool was NOT invoked. Valid parameters: …`. No schema-guided type coercion in v0.1 (tools coerce themselves where obvious, e.g. numeric strings).
-5. **Result caps** — per tool result: max **20 000 chars** kept by the loop; over → head 14 000 + `\n… [truncated N chars]` + tail 4 000. (Hermes spills to disk at 100k; v0.1 keeps it in-line and small — tokens are the cost.) `web_extract` applies its own richer 15k budget (`truncate.ts`, task 5.7) before reaching this.
+5. **Result caps + spill** — per tool result: max **20 000 chars** in-line; over → full text written to `.flowr/cache/tool-results/<turnId>-<n>.txt` (2 MB hard cap) and the model gets `Tool result too large (N chars) — full output saved to: <path>. Preview: <first 2 000 chars>`. The model can `read_file` the path for more. If the write fails → head 14 000 + `\n… [truncated N chars]` + tail 4 000. (Hermes: 100k / 15% of window → spill; same idea, smaller.) `web_extract` applies its own 15k budget (`truncate.ts`, task 5.7) before this.
 6. **Failure classification** (for guards): result starts with `Error` / `Unknown tool` / `Invalid tool arguments` / `timed out` or the tool returned `{error: …}` JSON → failure; otherwise success.
-7. **Guardrails kept from the old app** (`guards.ts`) — `toolCallKey`, `checkRepeatedFailure`, `recordToolFailure`; hop ceiling now `maxHops = 12` (single budget — no smart/light tiers; `resolveMaxToolHops` removed).
-8. **Not in v0.1** (Hermes has, we don't): segmented batch planner, per-tool deadline floors, spill-to-disk results, turn budget accounting, tool-name fuzzy repair, guardrail steering/warn/halt policy, mid-stream tool-name UI signalling.
+7. **Guardrails lite** (`guards.ts`, extended):
+   - identical call (name + canonical args) that already **failed** this turn → short-circuit with the nudge text (existing `checkRepeatedFailure`);
+   - same tool failing **4 times in a row** → warning appended to the result: `Note: <tool> has failed N times in a row — change approach or stop.`; **8 in a row** → turn halts with `done {text: 'I stopped because <tool> kept failing. Last error: …'}`;
+   - the exact same **successful** call repeated **3 times** in the turn → result replaced by `You already ran <tool> with these arguments and got: <first 300 chars>.` (does not run again);
+   - hop ceiling = `maxHops` (default 50); the old smart/light tier helpers (`resolveMaxToolHops`) are removed.
+8. **Context budget & pruning** (`src/lib/agent/context.ts`) — runs before **every** model call:
+   - estimate tokens = total chars ÷ 4; limit = 70% of the model's context window (table of known local/API windows + user-editable value in Settings → Models; default 8 192);
+   - if over, prune in this fixed order: (1) drop duplicate identical tool results, keep newest; (2) replace tool results older than the last 6 messages with `[Earlier <name> result omitted (N chars) — <path or "not saved">]`; (3) shorten old assistant `tool_calls[].function.arguments` to 200 chars; (4) drop the oldest complete tool rounds (assistant + its tool messages);
+   - **never** pruned: the system prompt, the user's message, anything in the latest round;
+   - pure function `pruneMessages(messages, limit)` with fixture tests; the loop calls it and counts pruned items into `status` (`trimmed old tool results`) only when something changed.
+9. **Not in v0.1** (Hermes has, we don't): segmented 8-worker batch planner, per-tool deadline floors, turn-total budget accounting, tool-name fuzzy repair, JSON bracket repair, guardrail warn/halt policy tiers, reasoning-content replay hacks, model failover, mid-stream tool-name UI signalling.
 
 ## 5. Model clients (5.3) — exact provider rules
 
@@ -172,6 +182,8 @@ Prompt is a pure function with fixture tests (order, omission of empty parts, no
 - `loop.test.ts`: (1) text-only reply → status, deltas, done; (2) tool_call → tool_result → second model call sees assistant+tool messages → text → done; event order exact; (3) assistant emitted text **and** tool call → both preserved; (4) unknown tool → error result fed back, model then answers; (5) invalid JSON args → no execution; (6) truncated tool call → not executed; (7) repeated identical failing call → second attempt short-circuited with guard nudge, handler called once; (8) always-failing call stops at hop cap with forced no-tools final call; (9) two parallel-safe calls run together and results keep call order, a write tool is a barrier; (10) tool throws → error string; timeout → error string; (11) abort mid-stream and mid-tool → done {aborted} and every call has a result; (12) empty reply → one retry then done; (13) model error retryable ×3 then error event; non-retryable → immediate error.
 - `registry.test.ts`: register, duplicate rejected, name regex, prefixed tools, `resolve`, schema list.
 - `models/*.test.ts`: scripted SSE/NDJSON chunk sequences per provider — text deltas order, tool-call accumulation including index-reuse + repeated-name + argument-parts quirks, usage, finish_reason, truncated args, malformed line skipped, HTTP error mapping (429/404/500), Gemini alternating-role merging.
+- `context.test.ts`: under limit → untouched; four prune stages in order; system prompt/user message/latest round never pruned; duplicate results deduped keeping newest.
+- `guards.test.ts` (extend existing): same tool 4 failures → warning, 8 → halt; identical successful call 3× → stub result; existing repeat-failure tests stay green.
 - `prompt.test.ts`: section order + omissions.
 
 ## 9. Acceptance at the end of Slice 5 (task 5.9)
@@ -180,4 +192,4 @@ With LM Studio (or Ollama) running, in the app: "create a task to review my trad
 
 ## 10. Deliberate differences from Hermes (summary)
 
-Single 12-hop budget · sequential-by-default with simple parallel reads (cap 4) · 20k result cap in-line (no spill files) · no JSON bracket repair · no guardrail steer/halt tiers beyond the repeated-failure guard · no model failover in v0.1 · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b).
+Configurable hop budget (default 50, 0 = unlimited — Hermes is unlimited by default; its protection is guards + context management, ours too) · simple parallel reads (cap 4) · 20k in-line cap with spill to `.flowr/cache/tool-results/` · context pruning before every call · guardrails lite (repeat-failure, streak 4/8, repeated-success 3) · no JSON bracket repair · no reasoning-content replay · no model failover in v0.1 · retries 2 with 1s/3s backoff · prompt trimmed to 6 sections · tool approvals only for `run_command` (Slice 5b).
