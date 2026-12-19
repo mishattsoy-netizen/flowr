@@ -2584,7 +2584,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
                         }
                       }}
                       className={cn(
-                        "text-5xl font-display outline-none cursor-text select-text text-foreground flex-1 break-words leading-tight block transition-none duration-0 transform-none",
+                        "text-[40px] font-display outline-none cursor-text select-text text-foreground flex-1 break-words leading-tight block transition-none duration-0 transform-none",
                         entity.fontFamily === 'sans' ? "font-semibold" : "font-medium"
                       )}
                     >
@@ -2603,7 +2603,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
               </div>
 
               <div
-                className="pr-9 py-5 bg-[var(--bone-2)] flex items-start justify-between"
+                className="pr-9 py-5 bg-transparent flex items-start justify-between"
                 style={{ paddingLeft: '44px' }}
               >
                 <div className="flex items-start gap-x-12 gap-y-4 flex-wrap">
