@@ -6,10 +6,13 @@ import { Plus, Pencil, Folder, FileText, Frame, Layers, Cloud, CloudOff, Loader2
 import { WorkspaceDescriptionPopup } from '@/components/brain/canvas/WorkspaceDescriptionPopup';
 import { applyWorkspaceDescription } from '@/data/workspaceDescription';
 import { isDesktop } from '@/lib/env';
-import { getAvailableSyncModes, type SyncModeId } from '@/lib/syncModeOptions';
-import { isPaidTier } from '@/lib/tier';
-import { useAuth } from '@/components/AuthProvider';
-import { PRICING_URL } from '@/components/ProGate';
+// Cloud sync modes / tiers were removed in the fork; local placeholders keep the
+// old picker compiling until the workspace header is rebuilt (Slice 2-3).
+type SyncModeId = 'full-sync' | 'local-only' | 'cloud-only';
+const getAvailableSyncModes = (_isDesktop: boolean, _canSync: boolean): SyncModeId[] => ['local-only'];
+const isPaidTier = (_tier: string) => true;
+const useAuth = () => ({ tier: 'max' as any });
+const PRICING_URL = '';
 import { getEntityIcon } from '@/data/icons';
 import { IconPicker } from '@/components/layout/IconPicker';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -17,7 +20,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
 import { HorizontalOverlayScrollbar } from '@/components/tracker/HorizontalOverlayScrollbar';
-import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bento-sync';
+import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bentoLocal';
 import type { BentoLayoutItem } from '@/components/bento/types';
 import { cn, stripHtml } from '@/lib/utils';
 import { getDescendantIds } from '@/data/store.helpers';

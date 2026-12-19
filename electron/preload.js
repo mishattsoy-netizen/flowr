@@ -11,20 +11,6 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
   isFullscreen: () => ipcRenderer.invoke('window:is-fullscreen')
 });
 
-contextBridge.exposeInMainWorld('flowrDB', {
-  upsertEntity: (row) => ipcRenderer.invoke('db:upsertEntity', row),
-  deleteEntity: (id) => ipcRenderer.invoke('db:deleteEntity', id),
-  getAllEntities: () => ipcRenderer.invoke('db:getAllEntities'),
-  upsertTask: (row) => ipcRenderer.invoke('db:upsertTask', row),
-  deleteTask: (id) => ipcRenderer.invoke('db:deleteTask', id),
-  getAllTasks: () => ipcRenderer.invoke('db:getAllTasks'),
-  upsertSpace: (row) => ipcRenderer.invoke('db:upsertSpace', row),
-  deleteSpace: (id) => ipcRenderer.invoke('db:deleteSpace', id),
-  getAllSpaces: () => ipcRenderer.invoke('db:getAllSpaces'),
-  isLegacyImportDone: () => ipcRenderer.invoke('db:isLegacyImportDone'),
-  markLegacyImportDone: () => ipcRenderer.invoke('db:markLegacyImportDone'),
-});
-
 contextBridge.exposeInMainWorld('flowrPdf', {
   exportPdf: (options) => ipcRenderer.invoke('pdf:export', options),
 });

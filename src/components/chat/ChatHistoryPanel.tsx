@@ -5,7 +5,7 @@ import { Plus, Clock, ChevronLeft, Trash2, Pencil, MoreHorizontal, MessageCircle
 import { useEffect, useState, useRef } from 'react';
 import { BrainPanel } from '@/components/brain/BrainPanel';
 import { cn } from '@/lib/utils';
-import type { ChatConversation } from '@/lib/chat';
+import type { ChatConversation } from '@/data/store.types';
 
 function groupByDate(convs: ChatConversation[]): Record<string, ChatConversation[]> {
   const now = Date.now();
@@ -17,7 +17,7 @@ function groupByDate(convs: ChatConversation[]): Record<string, ChatConversation
     Older: [],
   };
   for (const c of convs) {
-    const age = now - new Date(c.updated_at).getTime();
+    const age = now - new Date(c.updated_at || 0).getTime();
     if (age < oneDayMs) groups['Today'].push(c);
     else if (age < oneDayMs * 2) groups['Yesterday'].push(c);
     else if (age < oneDayMs * 7) groups['Last 7 days'].push(c);

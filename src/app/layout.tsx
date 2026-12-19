@@ -1,18 +1,8 @@
 import { Libertinus_Serif, DM_Sans, DM_Mono } from "next/font/google";
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
-import SupabaseProvider from "@/components/SupabaseProvider";
-import AuthProvider from "@/components/AuthProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import FadeTextObserver from "@/components/ui/FadeTextObserver"
-import WelcomeTransition from "@/components/WelcomeTransition";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import ServiceWorkerRegistrar from "@/components/pwa/ServiceWorkerRegistrar";
-import StoragePersistRequester from "@/components/StoragePersistRequester";
-import OnboardingRoot from "@/components/onboarding/OnboardingRoot";
-import { DowngradeBanner } from "@/components/DowngradeBanner";
+import FadeTextObserver from "@/components/ui/FadeTextObserver";
 
 const literata = Libertinus_Serif({
   variable: "--font-display",
@@ -108,25 +98,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        <DowngradeBanner />
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <AuthProvider>
-            <SupabaseProvider>
-              {children}
-              <FadeTextObserver />
-              <WelcomeTransition />
-              <Analytics />
-              <SpeedInsights />
-              <ServiceWorkerRegistrar />
-              <StoragePersistRequester />
-              <OnboardingRoot />
-            </SupabaseProvider>
-          </AuthProvider>
+          {children}
+          <FadeTextObserver />
         </ThemeProvider>
-        <Script
-          src="https://js.puter.com/v2/"
-          strategy="lazyOnload"
-        />
       </body>
     </html>
   );

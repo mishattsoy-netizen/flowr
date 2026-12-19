@@ -4,11 +4,10 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Plus, Search, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStore, Entity, EditorBlock, generateId } from '@/data/store';
-import { useAuth } from '@/components/AuthProvider';
 import { useTheme } from '@/components/ThemeProvider';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
-import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bento-sync';
+import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bentoLocal';
 import { HorizontalOverlayScrollbar } from '@/components/tracker/HorizontalOverlayScrollbar';
 import type { BentoLayoutItem } from '@/components/bento/types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -266,7 +265,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
 }
 
 export function Dashboard({ isLoading }: { isLoading?: boolean }) {
-  const { user } = useAuth();
+  const user: any = null; // cloud auth removed in the fork (single local user)
   const cachedDisplayName = useStore(state => state.cachedDisplayName);
   const setCachedDisplayName = useStore(state => state.setCachedDisplayName);
   const displayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || cachedDisplayName || '';

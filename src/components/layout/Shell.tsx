@@ -10,13 +10,10 @@ import { NewSpaceModal } from '../modals/NewSpaceModal';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { DeleteSpaceConfirmModal } from '../modals/DeleteSpaceConfirmModal';
 import { DeleteAllDataModal } from '../modals/DeleteAllDataModal';
-import { DeleteAccountModal } from '../modals/DeleteAccountModal';
 import { MoveToModal } from '../modals/MoveToModal';
 import { RenameModal } from '../modals/RenameModal';
-import { SettingsModal } from '../modals/SettingsModal';
 import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
-import { LocalOnlyConfirmModal } from '../modals/LocalOnlyConfirmModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
 
@@ -29,8 +26,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { SmoothScroll } from './SmoothScroll';
 import { TooltipOverlayProvider } from './TooltipOverlayContext';
-import { useAuth } from '@/components/AuthProvider';
-import { isPaidTier } from '@/lib/tier';
 import { Tooltip } from './Tooltip';
 
 export function Shell({ children, initialEntityId }: { children: React.ReactNode, initialEntityId?: string }) {
@@ -63,8 +58,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const isTaskPanelOpen = useStore(state => state.isTaskPanelOpen);
   const toggleCommandPalette = useStore(state => state.toggleCommandPalette);
   const toggleAIAssistant = useStore(state => state.toggleAIAssistant);
-  const { tier } = useAuth();
-  const isPaid = isPaidTier(tier ?? '');
   const isInternalNavRef = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
   const [storeHydrated, setStoreHydrated] = useState(false);
@@ -517,19 +510,16 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <DeleteConfirmModal key={modal?.kind === 'deleteConfirm' ? modalKey : 'delete-none'} />
         <DeleteSpaceConfirmModal key={modal?.kind === 'deleteSpaceConfirm' ? modalKey : 'delete-space-none'} />
         <DeleteAllDataModal key={modal?.kind === 'deleteAllDataConfirm' ? modalKey : 'delete-all-none'} />
-        <DeleteAccountModal key={modal?.kind === 'deleteAccountConfirm' ? modalKey : 'delete-account-none'} />
         <MoveToModal key={modal?.kind === 'moveTo' ? modalKey : 'move-none'} />
         <RenameModal key={modal?.kind === 'rename' ? modalKey : 'rename-none'} />
         {modal?.kind === 'pdfExport' && <PdfExportModal key={modalKey} />}
-                <SettingsModal key="settings-modal" />
         <MediaViewerModal key="media-viewer" />
         <NewSpaceModal key="new-workspace" />
         <SummaryPreviewModal key="summary-preview" />
         <CommandPalette key="command-palette" />
-        <LocalOnlyConfirmModal key="local-only-confirm" />
 
-        {/* Floating AI Star Button — Pro & Max users only */}
-        {isPaid && !isAiPanelOpen && !isTaskPanelVisible && activeEntityId !== 'chat' && (
+        {/* Floating assistant button */}
+        {!isAiPanelOpen && !isTaskPanelVisible && activeEntityId !== 'chat' && (
           <div className="fixed bottom-6 right-6 z-[900]">
             <Tooltip content="Open Flowr AI" position="left" delay={200}>
               <button

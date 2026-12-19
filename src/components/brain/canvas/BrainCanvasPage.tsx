@@ -18,7 +18,7 @@ import { AddExistingEntityPopover } from './AddExistingEntityPopover';
 import { BrainNodeSearchPopover, toSearchItems } from './BrainNodeSearchPopover';
 import { logger } from '@/lib/logger';
 import { formatAge } from '@/lib/brain/formatAge';
-import { hasEdgeBetween } from '@/lib/bot/services/brainEdgeUtils';
+import { hasEdgeBetween } from '@/lib/brain/brainEdgeUtils';
 import { closestSides, resolveEdgeSides, type ConnectorSide } from './connectorGeometry';
 import { blocksToMarkdown } from '@/lib/editor/markdownBlocks';
 import type { EditorBlock } from '@/data/store.types';
@@ -26,8 +26,8 @@ import { isDesktop } from '@/lib/env';
 import { getEntityIcon } from '@/data/icons';
 import { FileText, Folder, Brain, Trash2, PanelRightOpen } from 'lucide-react';
 import { Tooltip } from '@/components/layout/Tooltip';
-import { useAuth } from '@/components/AuthProvider';
-import ProGate from '@/components/ProGate';
+const useAuth = () => ({ tier: 'max' as any, tierLoading: false });
+const ProGate = (_props: any) => null;
 
 /** Survives BrainCanvasPage remount so edges keep last measured card heights
  *  instead of redrawing at CARD_H and sliding when ResizeObserver fires. */
@@ -1047,8 +1047,7 @@ export function BrainCanvasPage() {
       // the optimistic paint above.
       const entity = useStore.getState().entities.find(en => en.id === entityId);
       if (entity) {
-        const { upsertEntity } = await import('@/lib/sync');
-        await upsertEntity(entity);
+        // entity push to the removed cloud API is gone with the fork
       }
       const result = await mutate(
         { action: 'add_node', type: 'entity', ref_id: entityId, position: { x, y } },

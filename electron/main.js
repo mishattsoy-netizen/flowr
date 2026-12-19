@@ -471,32 +471,10 @@ app.whenReady().then(() => {
   // leaving the user staring at a window whose server is gone.
   if (!gotTheLock) return;
 
-  const flowrDb = require('./db');
-  flowrDb.initDb(app);
-
   debugLog('app.whenReady');
 
-  ipcMain.handle('db:upsertEntity', async (_, row) => flowrDb.upsertEntity(app, row));
-  ipcMain.handle('db:deleteEntity', async (_, id) => flowrDb.deleteEntity(app, id));
-  ipcMain.handle('db:getAllEntities', async () => flowrDb.getAllEntities(app));
-  
   ipcMain.handle('window:is-fullscreen', async () => {
     return mainWindow ? mainWindow.isFullScreen() : false;
-  });
-
-  ipcMain.handle('db:upsertTask', async (_, row) => flowrDb.upsertTask(app, row));
-  ipcMain.handle('db:deleteTask', async (_, id) => flowrDb.deleteTask(app, id));
-  ipcMain.handle('db:getAllTasks', async () => flowrDb.getAllTasks(app));
-
-  ipcMain.handle('db:upsertSpace', async (_, row) => flowrDb.upsertSpace(app, row));
-  ipcMain.handle('db:deleteSpace', async (_, id) => flowrDb.deleteSpace(app, id));
-  ipcMain.handle('db:getAllSpaces', async () => flowrDb.getAllSpaces(app));
-
-  const LEGACY_IMPORT_FLAG = path.join(app.getPath('userData'), 'legacy-import-done.flag');
-  ipcMain.handle('db:isLegacyImportDone', async () => fs.existsSync(LEGACY_IMPORT_FLAG));
-  ipcMain.handle('db:markLegacyImportDone', async () => {
-    fs.writeFileSync(LEGACY_IMPORT_FLAG, String(Date.now()), 'utf-8');
-    return true;
   });
 
   // Generates a PDF via Electron's native printToPDF, then prompts a save location - no OS

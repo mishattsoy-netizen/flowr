@@ -236,10 +236,7 @@ export function BrainSidebarContent() {
     openBrainNode(entityId);
 
     const entity = useStore.getState().entities.find(en => en.id === entityId);
-    if (entity) {
-      const { upsertEntity } = await import('@/lib/sync');
-      await upsertEntity(entity);
-    }
+    void entity; // cloud upsert removed with the fork
 
     const n = brainNodes.length;
     const x = 40 + (n % 5) * (CARD_W + 40);
@@ -284,10 +281,7 @@ export function BrainSidebarContent() {
     if (!newId) return;
 
     const entity = useStore.getState().entities.find(en => en.id === newId);
-    if (entity) {
-      const { upsertEntity } = await import('@/lib/sync');
-      await upsertEntity(entity);
-    }
+    void entity; // cloud upsert removed with the fork
 
     const brainNodes = nodesByBrain[brainId] ?? [];
     const n = brainNodes.length;

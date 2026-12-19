@@ -16,7 +16,7 @@ import { ChatAudioPlayer } from './ChatAudioPlayer';
 import { useWordReveal } from '../hooks/useWordReveal';
 import { deferIncompleteBlock } from '../utils/deferIncompleteBlock';
 import { cn } from '@/lib/utils';
-import { DEFAULT_STATUS_MESSAGES } from '@/lib/router-config';
+import { DEFAULT_STATUS_MESSAGES } from '@/lib/statusMessages';
 import { getEntityIcon } from '@/data/icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1743,7 +1743,7 @@ export const ChatMessage = memo(({
     const logId = msg.logId || (msg as any).log_id;
     if (!logId) return
     try {
-      const { supabase } = await import('@/lib/supabase')
+      const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } }
       const { data: { session } } = await supabase.auth.getSession()
       const authUserId = session?.user?.id || '00000000-0000-0000-0000-000000000000'
 

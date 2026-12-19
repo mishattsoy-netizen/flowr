@@ -4,7 +4,6 @@ import { useStore } from '@/data/store';
 import { ChatConversation } from './ChatConversation';
 import { AIAssistant } from '@/components/assistant/AIAssistant';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
-import { useAuth } from '@/components/AuthProvider';
 import { Eraser, Trash2, Bookmark, Image as ImageIcon, Globe, Telescope, CheckSquare, MessageCircleDashed, Download, Star } from 'lucide-react';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { cn } from '@/lib/utils';
@@ -27,7 +26,7 @@ export default function ChatPage({ isLoading }: { isLoading?: boolean }) {
   const isAILoading = useStore(s => s.isAILoading);
   const isChatMessagesLoading = useStore(s => s.isChatMessagesLoading);
   const tempChatGreeting = useStore(s => s.tempChatGreeting);
-  const { user } = useAuth();
+  const user: any = null; // cloud auth removed in the fork (single local user)
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editTitleValue, setEditTitleValue] = useState("");

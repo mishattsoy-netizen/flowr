@@ -26,15 +26,23 @@ import { FlowPreview } from './FlowPreview';
 import { buildArrowBlock } from '@/lib/canvas/arrowCreate';
 import { resolveArrowStroke, constrainToAngle } from '@/lib/canvas/arrowDraw';
 import { exportCanvasToPng, copyCanvasToClipboard } from '@/lib/canvasExport';
+// Cloud sharing / canvas sync / Supabase were removed in the fork; local stubs
+// keep the legacy custom canvas page compiling until it is replaced (Slice 3.3).
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
 import { computeBlocksBoundingBox, computeCenteredViewport } from '@/lib/canvas/canvasBounds';
-import { copyShareLinkToClipboard } from '@/lib/canvasShare';
+const copyShareLinkToClipboard = async (..._a: any[]): Promise<any> => false;
 import { Tooltip } from '@/components/layout/Tooltip';
-import { loadCanvasBlocks, subscribeCanvasBlocks, flushPendingCanvasUpserts } from '@/lib/canvasSync';
+const loadCanvasBlocks = async (..._a: any[]): Promise<any[]> => [];
+const subscribeCanvasBlocks = (
+  _id: string,
+  _get: () => any[],
+  _onUpdate: (updated: any[]) => void
+): (() => void) => () => undefined;
+const flushPendingCanvasUpserts = async (..._a: any[]): Promise<void> => undefined;
 import { useDragState, activeDragOffsets } from '@/lib/canvasDragState';
-import { supabase } from '@/lib/supabase';
+const supabase: any = null;
 import { cn } from '@/lib/utils';
 import type { HandlePosition } from './ResizeHandle';
 import { classifyBindingAt, findBindableBlockAt, sideCenterBinding, nearestBindDotSide, rectOf, resolveBindingAt } from '@/lib/canvas/classifyBinding';

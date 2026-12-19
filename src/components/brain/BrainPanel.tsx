@@ -2,10 +2,13 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { X, Pin, Eye, EyeOff, Trash2, Plus, Brain, AlertTriangle, RefreshCw, ChevronUp, ChevronDown, Undo2 } from 'lucide-react';
-import { supabase, isSupabaseEnabled } from '@/lib/supabase';
+// Cloud brain API / auth were removed in the fork; the brain graph is rewired to
+// the vault API in Slice 4. Local stubs keep this panel compiling until then.
+const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
+const isSupabaseEnabled = false;
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/components/AuthProvider';
-import ProGate from '@/components/ProGate';
+const useAuth = () => ({ tier: 'max' as any, tierLoading: false });
+const ProGate = (_props: any) => null;
 
 interface BrainNode {
   id: string; type: string; label: string | null; ref_id: string | null;

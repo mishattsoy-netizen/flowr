@@ -19,11 +19,8 @@ import { ChatAudioPlayer } from './components/ChatAudioPlayer';
 import { ChatMessage, getEntityIconReact } from './components/ChatMessage';
 import { ChatInputEditable } from './components/ChatInputEditable';
 import { StatusTyping } from './components/StatusTyping';
-import { useAuth } from '@/components/AuthProvider';
-import { isSupabaseEnabled } from '@/lib/supabase';
-import { createClient as createSupabaseBrowserClient } from '@/utils/supabase/client';
 import { cn } from '@/lib/utils';
-import { DEFAULT_STATUS_MESSAGES } from '@/lib/router-config';
+import { DEFAULT_STATUS_MESSAGES } from '@/lib/statusMessages';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { Toggle } from '@/components/ui/Toggle';
 
@@ -61,12 +58,12 @@ const ContextMeter = ({ usage, limit, threshold = 0.8, size = 30 }: { usage: num
 const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceVisible = false }: { isFloating?: boolean; chatPageMode?: boolean; forceVisible?: boolean }) => {
   const { resolvedTheme } = useTheme();
   const pathname = usePathname();
-  const { user } = useAuth();
-  // AuthProvider's session lives in the SSR-cookie-backed browser client.
-  // The plain `@/lib/supabase` export is a SEPARATE, unauthenticated client —
-  // calling .auth.getSession() on it always returns null, silently. Must use
-  // the same client AuthProvider uses for anything session-dependent.
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  // Cloud auth (session-backed Supabase client) was removed with the fork.
+  // Local placeholders keep the chat panel compiling until the agent wiring is
+  // rebuilt on the vault + agent loop (Slice 5).
+  const user: any = null;
+  const isSupabaseEnabled = false;
+  const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
   const isAIAssistantOpen = useStore(state => state.isAIAssistantOpen);
   const isAIAssistantExtended = useStore(state => state.isAIAssistantExtended);
   const setAIAssistantOpen = useStore(state => state.setAIAssistantOpen);

@@ -1,8 +1,10 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
-import { useAuth } from '@/components/AuthProvider';
-import SignOutDialog from '@/components/auth/SignOutDialog';
+// Cloud auth, sign-out dialog and PWA install button were removed in the fork.
+const useAuth = () => ({ user: null as any, tier: 'max' as any });
+const SignOutDialog = (_props: any) => null;
+const InstallButton = (_props: any) => null;
 import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
@@ -20,7 +22,6 @@ import { Tooltip } from './Tooltip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useTooltipSuppression } from './TooltipOverlayContext';
 import { SpaceSwitcher } from './SpaceSwitcher';
-import InstallButton from '@/components/pwa/InstallButton';
 import UpdateBanner from './UpdateBanner';
 import { SidebarSkeleton } from './SidebarSkeleton';
 import { ChatHistorySkeleton } from '../chat/ChatSkeleton';
@@ -537,7 +538,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
     const oneDayMs = 86400000;
     const groups: Record<string, typeof convs> = { Today: [], 'Last 7 days': [], 'Last 30 days': [], Older: [] };
     for (const c of convs) {
-      const age = now - new Date(c.updated_at).getTime();
+      const age = now - new Date(c.updated_at || 0).getTime();
       if (age < oneDayMs) groups['Today'].push(c);
       else if (age < oneDayMs * 7) groups['Last 7 days'].push(c);
       else if (age < oneDayMs * 30) groups['Last 30 days'].push(c);

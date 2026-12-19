@@ -7,7 +7,7 @@ import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { useRef, useEffect, useCallback } from 'react';
 import { Brain, ArrowRight, Image as ImageIcon, Globe, Telescope, Terminal, CheckSquare, MessageCircleDashed } from 'lucide-react';
 import { StatusTyping } from '@/components/assistant/components/StatusTyping';
-import { DEFAULT_STATUS_MESSAGES } from '@/lib/router-config';
+import { DEFAULT_STATUS_MESSAGES } from '@/lib/statusMessages';
 import { ChatMainSkeleton } from './ChatSkeleton';
 
 

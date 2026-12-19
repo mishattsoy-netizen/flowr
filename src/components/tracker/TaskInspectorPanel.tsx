@@ -15,8 +15,17 @@ import {
 } from "@/components/ui/popover";
 import { Tooltip } from '@/components/layout/Tooltip';
 import { isDesktop } from '@/lib/env';
-import { useAuth } from '@/components/AuthProvider';
-import { createClient as createSupabaseBrowserClient } from '@/utils/supabase/client';
+// Cloud auth and Supabase Storage uploads were removed in the fork; local asset
+// uploads arrive with the vault API (Slice 2).
+const useAuth = () => ({ user: { id: 'local' } as any });
+const createSupabaseBrowserClient = (): any => ({
+  storage: {
+    from: () => ({
+      upload: async () => ({ error: new Error('Local attachments are not wired yet') }),
+      getPublicUrl: () => ({ data: { publicUrl: '' } }),
+    }),
+  },
+});
 
 const parseLocalDate = (dateStr: string) => {
   if (!dateStr) return undefined;

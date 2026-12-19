@@ -1,5 +1,21 @@
 // No imports — this is the foundation layer.
-import type { ChatConversation, ChatMessage as ChatMessageRecord } from '@/lib/chat';
+// Cloud chat types were removed with lib/chat; local transcript types land in Slice 5.
+export interface ChatConversation {
+  id: string;
+  title: string;
+  space_id?: string | null;
+  is_favorite?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: any;
+}
+export interface ChatMessageRecord {
+  id: string;
+  conversation_id?: string;
+  role: string;
+  content: string;
+  [key: string]: any;
+}
 
 // Life types removed in M1
 // Knowledge types removed in M1

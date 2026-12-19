@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { BentoLayoutItem, BentoLayout } from '@/components/bento/types';
 import { widgetRegistry } from '@/components/bento/registry';
-import { loadBentoLayout, saveBentoLayout } from '@/lib/bento-sync';
+import { loadBentoLayout, saveBentoLayout } from '@/lib/bentoLocal';
 import {
   findFirstFit,
   rebalanceAll,

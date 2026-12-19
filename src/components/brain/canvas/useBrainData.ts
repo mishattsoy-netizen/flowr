@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase, isSupabaseEnabled } from '@/lib/supabase';
+// Cloud brain API was removed in the fork; rewired to the vault API in Slice 4.
+const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
+const isSupabaseEnabled = false;
 import { logger } from '@/lib/logger';
 import { useStore } from '@/data/store';
 

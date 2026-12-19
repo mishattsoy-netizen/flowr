@@ -8,7 +8,6 @@ import { FolderView } from './folder/FolderView';
 import { SpacePage } from './workspace/SpacePage';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
-import { SettingsPage } from './settings/SettingsPage';
 import { BrainCanvasPage } from '@/components/brain/canvas/BrainCanvasPage';
 
 import { ChatMainSkeleton } from './chat/ChatSkeleton';
@@ -16,8 +15,6 @@ import { TrackerSkeleton } from './tracker/TrackerSkeleton';
 import { NoteSkeleton } from './editor/NoteSkeleton';
 
 import { useAppReady } from '@/hooks/useAppReady';
-import { useAuth } from './AuthProvider';
-import ProGate from './ProGate';
 
 
 /**
@@ -27,7 +24,6 @@ import ProGate from './ProGate';
 export function EntityPageRenderer({ entityId }: { entityId: string }) {
   const entities = useStore(state => state.entities);
   const { isReady, storeHydrated } = useAppReady();
-  const { tier, tierLoading } = useAuth();
 
   // Determine entity based on either state or persist data if possible
   const entity = storeHydrated ? entities.find(e => e.id === entityId) : undefined;
@@ -43,10 +39,6 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
   }
 
   if (entityId === 'chat') {
-    if (tierLoading) return <ChatPage isLoading={true} />;
-    if (tier !== null && tier !== 'pro' && tier !== 'max') {
-      return <ProGate headline="Flowr AI is part of Pro" variant="ai" />;
-    }
     return <ChatPage isLoading={isLoading} />;
   }
 
@@ -55,7 +47,12 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
   }
 
   if (entityId === 'settings') {
-    return <SettingsPage />;
+    // Settings UI is rebuilt in Slice 2 (Providers / Model / Vault / Connectors).
+    return (
+      <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+        Settings are part of the next build step.
+      </div>
+    );
   }
 
   if (!entity) {

@@ -108,7 +108,50 @@ export function getAllDescendants(entities: Entity[], parentId: string): Entity[
   }, [] as Entity[]);
 }
 
-import { inlineMarkdownToHtml } from '@/lib/utils/markdownToBlocks';
+// Inline markdown → HTML for the interim block parser (moved here from the
+// deleted lib/utils/markdownToBlocks.ts; replaced by lib/vault/noteFormat.ts in Slice 1).
+export function inlineMarkdownToHtml(text: string): string {
+  if (!text) return '';
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  let s = escaped
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__(.*?)__/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/_(.*?)_/g, '<em>$1</em>')
+    .replace(/~~(.*?)~~/g, '<s>$1</s>')
+    .replace(/`(.*?)`/g, '<code class="font-mono bg-white/10 px-1 rounded text-[0.9em]">$1</code>')
+    .replace(/\[(.*?)\]\((.*?)\)/g, (_match, label, url) => {
+      const ensureAbsoluteUrl = (urlStr: string): string => {
+        if (!urlStr) return '';
+        if (
+          urlStr.startsWith('http://') ||
+          urlStr.startsWith('https://') ||
+          urlStr.startsWith('mailto:') ||
+          urlStr.startsWith('tel:') ||
+          urlStr.startsWith('/') ||
+          urlStr.startsWith('#')
+        ) {
+          return urlStr;
+        }
+        return `https://${urlStr}`;
+      };
+      const absoluteUrl = ensureAbsoluteUrl(url);
+      const isPill = label.startsWith('pill:');
+      const displayLabel = isPill ? label.slice(5) : label;
+      if (isPill) {
+        return `<a href="${absoluteUrl}" contenteditable="false" data-url="${absoluteUrl}" data-label="${displayLabel}">${displayLabel}</a>`;
+      }
+      return `<a href="${absoluteUrl}" class="chat-standard-link" target="_blank">${displayLabel}</a>`;
+    });
+
+  s = s.replace(/(?<!href=")(?<!")\b(https?:\/\/[^\s<>'")]+?)(?=[.,?!]?(?:\s|$))/gi, '<a href="$1" class="chat-standard-link" target="_blank">$1</a>');
+
+  return s;
+}
 
 export function markdownToBlocks(markdown: string): EditorBlock[] {
   if (!markdown) return [{ id: generateId(), type: 'text', style: 'body', content: '', align: 'left' }];

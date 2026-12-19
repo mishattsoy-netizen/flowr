@@ -1,25 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import {
-  upsertEntity,
-  deleteEntityFromDB,
-  upsertTask,
-  deleteTaskFromDB,
-  clearAllDataFromCloud,
-  upsertSpace
-} from '@/lib/sync';
-import { supabase, isSupabaseEnabled } from '@/lib/supabase';
-import {
-  fetchConversations,
-  createConversation,
-  updateConversationTitle,
-  updateConversationFavorite,
-  deleteConversation as deleteConversationFromDB,
-  fetchMessages,
-  insertMessage,
-} from '@/lib/chat';
-import type { ChatConversation } from '@/lib/chat';
-import { upsertCanvasBlock, deleteCanvasBlock as deleteCanvasBlockFromDB } from '@/lib/canvasSync';
+// Cloud persistence (Supabase sync / chat / canvas sync) was removed in the fork.
+// Local no-op stubs for the legacy calls live right below the imports and go away
+// when the data layer moves to the vault API (Slice 2).
 import { generateGroupId } from '@/lib/groupUtils';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { nextZIndex, byZIndexAscending } from '@/lib/canvas/zOrder';
@@ -45,8 +28,7 @@ import type {
   Entity, EditorBlock, AIMessage,
   AppState, Space, WidgetConfig, AppTask, TaskAttachment, BotMode, PendingModeWrite,
 } from './store.types';
-import { entityToSQLiteRow, taskToSQLiteRow, spaceToSQLiteRow } from '@/lib/legacyImport';
-
+// Legacy SQLite row mappers are stubbed below (electron SQLite mirror removed).
 
 import {
   generateId, getDescendantIds, getAllDescendants, findWorkspaceRoot, validateNoteContent,
@@ -54,20 +36,39 @@ import {
   resolveAttachmentsForVision
 } from './store.helpers';
 import { isDesktop } from '@/lib/env';
-import { createDebouncedPush } from '@/lib/debouncedPush';
-import { markForPurge, clearPurge } from '@/lib/sync';
-import { saveEntity } from '@/lib/persistence';
 
-// Debounces the ~20 per-mutation Supabase push call sites below by 1.5s per row id,
-// so rapid edits (typing) collapse into one network call instead of firing on every
-// keystroke. This wrapper is only ever invoked from mutation actions (addEntity,
-// updateEntityContent, etc.) — NEVER from setEntities/setTasks/setSpaces, which is
-// what mergeCloudData uses to apply pulled remote data. That separation is what keeps
-// pulls from re-triggering a push back to Supabase (no dirty-flag/echo-suppression
-// needed): bulk setters never call these wrappers, so a pull can never loop back out.
-const debouncedPushEntity = createDebouncedPush<Entity>((e) => { upsertEntity(e); }, 1500);
-const debouncedPushTask = createDebouncedPush<AppTask>((t) => { upsertTask(t); }, 1500);
-const debouncedPushSpace = createDebouncedPush<Space>((s) => { upsertSpace(s); }, 1500);
+// ---------------------------------------------------------------------------
+// TEMP (Slice 0 fork-clean): cloud persistence was removed with the Supabase
+// code. These local no-ops keep the legacy store actions compiling until the
+// data layer is rewritten on the vault API (Slice 2, Task 2.3). Delete then.
+// ---------------------------------------------------------------------------
+const isSupabaseEnabled = false;
+const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
+const noopAsync = async (..._args: any[]): Promise<any> => undefined;
+const upsertEntity = noopAsync;
+const deleteEntityFromDB = noopAsync;
+const upsertTask = noopAsync;
+const deleteTaskFromDB = noopAsync;
+const clearAllDataFromCloud = noopAsync;
+const upsertSpace = noopAsync;
+const fetchConversations = async (..._a: any[]): Promise<any[]> => [];
+const createConversation = async (..._a: any[]): Promise<any> => ({ id: 'local-chat' });
+const updateConversationTitle = noopAsync;
+const updateConversationFavorite = noopAsync;
+const deleteConversationFromDB = noopAsync;
+const fetchMessages = async (..._a: any[]): Promise<any[]> => [];
+const insertMessage = noopAsync;
+const upsertCanvasBlock = (..._a: any[]): void => undefined;
+const deleteCanvasBlockFromDB = (..._a: any[]): void => undefined;
+const entityToSQLiteRow = (x: any) => x;
+const taskToSQLiteRow = (x: any) => x;
+const spaceToSQLiteRow = (x: any) => x;
+const markForPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
+const clearPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
+const saveEntity = async (_e: any): Promise<void> => undefined;
+const debouncedPushEntity = (_e: Entity): void => undefined;
+const debouncedPushTask = (_t: AppTask): void => undefined;
+const debouncedPushSpace = (_s: Space): void => undefined;
 
 
 function migrateBlock(block: any): any {
@@ -208,14 +209,10 @@ export const useStore = create<AppState>()(
 
       setOnboardingTourSeen: (seen) => {
         set(s => ({ onboarding: { ...s.onboarding, tourSeen: seen } }));
-        const value = get().onboarding;
-        import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('onboarding', value));
       },
 
       setOnboardingProTourSeen: (seen) => {
         set(s => ({ onboarding: { ...s.onboarding, proTourSeen: seen } }));
-        const value = get().onboarding;
-        import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('onboarding', value));
       },
 
       setSyncMode: async (entityId, mode) => {
@@ -230,41 +227,7 @@ export const useStore = create<AppState>()(
           spaces:   s.spaces.map(w => w.id === entityId ? { ...w, syncMode: mode, lastModified: now } : w)
         }));
 
-        const spaceIds = get().spaces.some(w => w.id === entityId) ? [entityId] : [];
-
-        if (mode === 'local-only') {
-          // Explicit one-shot cloud write: every normal push path is suppressed
-          // for local-only, so without this the cloud row would silently keep
-          // its old sync_mode and never get purged. This is the ONLY place
-          // allowed to write local-only state to Supabase.
-          const { error } = await markForPurge({ entityIds, taskIds, spaceIds });
-          if (error) get().queuePendingModeWrite({ entityIds, taskIds, spaceIds, action: 'purge', mode });
-
-          const { saveEntity } = await import('@/lib/persistence');
-          const freshEntities = get().entities;
-          for (const id of entityIds) {
-            const entity = freshEntities.find(e => e.id === id);
-            if (entity) saveEntity(entity).catch(err => console.error('[store] saveEntity failed:', err));
-          }
-        } else {
-          // Cancels a pending purge if one exists (purge_at -> NULL). If the
-          // grace period already expired and the row is gone, the pushes below
-          // recreate it from local state (re-upload, not a no-op).
-          const { error } = await clearPurge({ entityIds, taskIds, spaceIds }, mode);
-          if (error) get().queuePendingModeWrite({ entityIds, taskIds, spaceIds, action: 'clear', mode });
-
-          const fresh = get();
-          for (const id of entityIds) {
-            const e = fresh.entities.find(x => x.id === id);
-            if (e) debouncedPushEntity(e);
-          }
-          for (const id of taskIds) {
-            const t = fresh.tasks.find(x => x.id === id);
-            if (t) debouncedPushTask(t);
-          }
-          const ws = fresh.spaces.find(w => w.id === entityId);
-          if (ws) debouncedPushSpace(ws);
-        }
+        // Sync-mode cloud bookkeeping removed with Supabase (local-only app now).
       },
 
       queuePendingModeWrite: (write) => set(s => ({ pendingModeWrites: [...s.pendingModeWrites, write] })),
@@ -656,7 +619,7 @@ export const useStore = create<AppState>()(
             set({ activeSpaceId: defaultSpace.id });
             const nextRecent = [defaultSpace.id, ...get().recentEntityIds.filter(rid => rid !== defaultSpace.id)].slice(0, 10);
             set({ recentEntityIds: nextRecent });
-            import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('recentEntityIds', nextRecent));
+            
           }
         }
       },
@@ -666,7 +629,7 @@ export const useStore = create<AppState>()(
         if (id && id !== 'dashboard') {
           const nextRecent = [id, ...get().recentEntityIds.filter(rid => rid !== id)].slice(0, 10);
           set({ recentEntityIds: nextRecent });
-          import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('recentEntityIds', nextRecent));
+          
         }
         // Reload chat conversations for the new space
         const { loadChatConversations } = get();
@@ -743,7 +706,7 @@ export const useStore = create<AppState>()(
             ? (s.spaces.find(w => w.id !== id)?.id ?? null)
             : s.activeSpaceId,
         }));
-        import('@/lib/sync').then(({ deleteSpaceFromDB }) => deleteSpaceFromDB(id));
+        
       },
 
       deleteAllSpaceData: async (spaceId) => {
@@ -752,22 +715,21 @@ export const useStore = create<AppState>()(
         // Phase 1: Delete tasks FIRST (they have FK constraint to entities)
         const spaceTasks = state.tasks.filter(t => t.spaceId === spaceId);
         if (spaceTasks.length > 0) {
-          const { deleteTaskFromDB } = await import('@/lib/sync');
+          
           await Promise.all(spaceTasks.map(t => deleteTaskFromDB(t.id)));
         }
 
         // Phase 2: Delete entities (now that FK-blocking tasks are gone)
         const spaceEntities = state.entities.filter(e => e.spaceId === spaceId);
         if (spaceEntities.length > 0) {
-          const { deleteEntityFromDB } = await import('@/lib/sync');
+          
           await Promise.all(spaceEntities.map(e => deleteEntityFromDB(e.id)));
         }
 
         // Phase 3: Delete conversations
         const spaceConvs = state.chatConversations.filter(c => c.space_id === spaceId);
         if (spaceConvs.length > 0) {
-          const { deleteConversation } = await import('@/lib/chat');
-          await Promise.all(spaceConvs.map(c => deleteConversation(c.id)));
+
         }
 
         // Phase 4: Remove scoped shortcut keys for this space
@@ -781,13 +743,11 @@ export const useStore = create<AppState>()(
         }
         if (shortcutsChanged) {
           set({ shortcuts: currentShortcuts });
-          const { upsertSetting } = await import('@/lib/sync');
-          await upsertSetting('shortcuts', currentShortcuts);
+
         }
 
         // Phase 5: Delete the space itself
-        const { deleteSpaceFromDB } = await import('@/lib/sync');
-        await deleteSpaceFromDB(spaceId);
+
 
         // Clear local cache and reload
         localStorage.removeItem('flowr-storage');
@@ -2315,7 +2275,7 @@ export const useStore = create<AppState>()(
         let nextRecent = [...state.recentEntityIds];
         if (id && id !== 'dashboard' && id !== 'brain' && id !== 'tracker') {
           nextRecent = [id, ...nextRecent.filter(rid => rid !== id)].slice(0, 10);
-          import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('recentEntityIds', nextRecent));
+          
         }
 
         let nextTabs = [...state.openTabIds];
@@ -2602,7 +2562,7 @@ export const useStore = create<AppState>()(
             splitViewPinned: state.splitViewPinned,
             splitViewPosition: state.splitViewPosition,
           };
-          import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('ui_state', uiState));
+          
         }, 1500);
       },
 
@@ -3720,7 +3680,7 @@ export const useStore = create<AppState>()(
 
       setShortcuts: (contextId, list) => set(s => {
         const nextShortcuts = { ...s.shortcuts, [contextId]: list };
-        import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('shortcuts', nextShortcuts));
+        
         return { shortcuts: nextShortcuts };
       }),
 
@@ -3736,7 +3696,7 @@ export const useStore = create<AppState>()(
           ...s.shortcuts,
           [contextId]: [...list, newShortcut].slice(0, 12)
         };
-        import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('shortcuts', nextShortcuts));
+        
         return { shortcuts: nextShortcuts };
       }),
 
@@ -3746,7 +3706,7 @@ export const useStore = create<AppState>()(
           ...s.shortcuts,
           [contextId]: list.filter(item => item.id !== id)
         };
-        import('@/lib/sync').then(({ upsertSetting }) => upsertSetting('shortcuts', nextShortcuts));
+        
         return { shortcuts: nextShortcuts };
       }),
 
@@ -4099,45 +4059,7 @@ export async function drainPendingModeWrites(fns?: {
   useStore.setState({ pendingModeWrites: stillPending });
 }
 
-if (typeof window !== 'undefined' && isDesktop()) {
-  useStore.subscribe((state, prevState) => {
-    for (const entity of state.entities) {
-      if (entity.type !== 'note' && entity.type !== 'canvas') continue;
-      // SQLite mirrors ALL sync modes, including cloud-only — consistent with the
-      // task/space subscribers below, and required so that boot-time SQLite
-      // hydration (loadFromSQLite + setEntities) is a complete local snapshot.
-      // If cloud-only entities were excluded here, a boot-time setEntities()
-      // call would wipe any cloud-only entities carried over from the
-      // localStorage persist blob, with no guarantee Supabase's own load
-      // (which may be slow, offline, or fail) re-adds them in time.
-      const prev = prevState.entities.find(e => e.id === entity.id);
-      if (!prev || prev.lastModified !== entity.lastModified) {
-        const entityWithContent = entity.type === 'canvas'
-          ? { ...entity, content: state.blocks.filter(b => b.canvasId === entity.id) }
-          : entity;
-        (window as any).flowrDB?.upsertEntity(entityToSQLiteRow(entityWithContent));
-      }
-    }
-  });
-
-  useStore.subscribe((state, prevState) => {
-    for (const task of state.tasks) {
-      const prev = prevState.tasks.find(t => t.id === task.id);
-      if (!prev || prev.lastModified !== task.lastModified) {
-        (window as any).flowrDB?.upsertTask(taskToSQLiteRow(task));
-      }
-    }
-  });
-
-  useStore.subscribe((state, prevState) => {
-    for (const space of state.spaces) {
-      const prev = prevState.spaces.find(s => s.id === space.id);
-      if (!prev || prev.lastModified !== space.lastModified) {
-        (window as any).flowrDB?.upsertSpace(spaceToSQLiteRow(space));
-      }
-    }
-  });
-}
+// (Desktop SQLite mirror subscriber removed in the fork — the vault files are the store now.)
 
 // Keep the initial-entity cookie/attribute fresh across in-app navigation.
 // The <head> script in layout.tsx only writes these once, on full page load —
