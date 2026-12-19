@@ -1,0 +1,94 @@
+/**
+ * Browser-side client for /api/local/* (provider keys + model/web settings).
+ * Never receives raw keys — only { configured, last4 } per key name.
+ */
+
+export type ProviderKeyName =
+  | 'OPENROUTER_API_KEY'
+  | 'GEMINI_API_KEY'
+  | 'BRAVE_SEARCH_API_KEY'
+  | 'EXA_API_KEY'
+  | 'TAVILY_API_KEY'
+  | 'FIRECRAWL_API_KEY';
+
+export type AIProviderId = 'ollama' | 'lmstudio' | 'openrouter' | 'gemini';
+export type LocalProviderId = 'ollama' | 'lmstudio';
+
+export interface LocalProbe {
+  url: string;
+  reachable: boolean;
+  models?: string[];
+}
+
+export interface KeyState {
+  configured: boolean;
+  last4: string | null;
+}
+
+export type KeysState = Record<ProviderKeyName, KeyState>;
+
+export interface LocalConfigState {
+  vaultPath: string;
+  model: { provider: AIProviderId; model: string; temperature: number };
+  web: { backend: string; searxng_url?: string; [k: string]: unknown };
+  localUrls: { ollama_url: string; lmstudio_url: string };
+  local: { ollama: LocalProbe; lmstudio: LocalProbe };
+  keys: KeysState;
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(init?.headers ?? {}),
+    },
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`invalid response from ${path} (${res.status})`);
+  }
+  if (!res.ok) {
+    const message =
+      data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : `request failed: ${res.status}`;
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+export const localClient = {
+  getConfig: () => api<LocalConfigState>('/api/local/config'),
+  patchConfig: (patch: { model?: Partial<LocalConfigState['model']>; web?: Record<string, unknown>; local?: Partial<LocalConfigState['localUrls']> }) =>
+    api<{ model: LocalConfigState['model']; web: LocalConfigState['web']; localUrls: LocalConfigState['localUrls'] }>(
+      '/api/local/config',
+      { method: 'PUT', body: JSON.stringify(patch) },
+    ),
+  saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>
+    api<{ keys: KeysState }>('/api/local/config', { method: 'POST', body: JSON.stringify(payload) }),
+};
+
+/** Display metadata for the provider rows (wizard quick step + Settings → Providers). */
+export const KEY_PROVIDERS: Array<{
+  key: ProviderKeyName;
+  label: string;
+  ai: boolean;
+  placeholder: string;
+  helpUrl?: string;
+}> = [
+  { key: 'OPENROUTER_API_KEY', label: 'OpenRouter', ai: true, placeholder: 'sk-or-v1-…', helpUrl: 'https://openrouter.ai/keys' },
+  { key: 'GEMINI_API_KEY', label: 'Gemini API', ai: true, placeholder: 'AIza…', helpUrl: 'https://aistudio.google.com/apikey' },
+  { key: 'BRAVE_SEARCH_API_KEY', label: 'Brave Search', ai: false, placeholder: 'BSA…', helpUrl: 'https://api-dashboard.search.brave.com/app/keys' },
+  { key: 'EXA_API_KEY', label: 'Exa', ai: false, placeholder: 'exa-…', helpUrl: 'https://dashboard.exa.ai/api-keys' },
+  { key: 'TAVILY_API_KEY', label: 'Tavily', ai: false, placeholder: 'tvly-…', helpUrl: 'https://app.tavily.com/home' },
+  { key: 'FIRECRAWL_API_KEY', label: 'Firecrawl', ai: false, placeholder: 'fc-…', helpUrl: 'https://www.firecrawl.dev/app/api-keys' },
+];
+
+export const LOCAL_SERVERS: Array<{ id: LocalProviderId; label: string; urlKey: 'ollama_url' | 'lmstudio_url' }> = [
+  { id: 'ollama', label: 'Ollama', urlKey: 'ollama_url' },
+  { id: 'lmstudio', label: 'LM Studio', urlKey: 'lmstudio_url' },
+];

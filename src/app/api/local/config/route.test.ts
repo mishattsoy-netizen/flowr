@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { closeVaultService } from '@/lib/vault/service';
+import { initVault } from '@/lib/vault/repo';
+import { PROVIDER_KEY_NAMES } from '@/lib/local/providerKeys';
+
+import * as configRoute from './route';
+
+let vaultDir: string;
+let prevVault: string | undefined;
+
+type Any = any;
+const req = (method: string, body: unknown) =>
+  new Request('http://localhost/api/local/config', {
+    method,
+    ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  });
+const body = (r: Response) => r.json() as Promise<Any>;
+
+const jsonResponse = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+
+function stubFetch(handlers: { ollama?: () => Response; lmstudio?: () => Response } = {}) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/api/tags')) {
+      return handlers.ollama ? handlers.ollama() : jsonResponse({ models: [{ name: 'llama3.2:latest' }, { name: 'qwen2.5:7b' }] });
+    }
+    if (url.includes('/v1/models')) {
+      return handlers.lmstudio ? handlers.lmstudio() : jsonResponse({ data: [{ id: 'qwen2.5-7b-instruct' }] });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+beforeEach(async () => {
+  prevVault = process.env.FLOWR_VAULT;
+  delete process.env.FLOWR_DESKTOP;
+  delete process.env.FLOWR_CONFIG_PATH;
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-local-'));
+  process.env.FLOWR_VAULT = vaultDir;
+  stubFetch();
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await closeVaultService();
+  await fs.rm(vaultDir, { recursive: true, force: true });
+  if (prevVault === undefined) delete process.env.FLOWR_VAULT;
+  else process.env.FLOWR_VAULT = prevVault;
+});
+
+describe('/api/local/config', () => {
+  it('answers 503 while the vault does not exist', async () => {
+    expect((await configRoute.GET()).status).toBe(503);
+    expect((await configRoute.POST(req('POST', { setKeys: { OPENROUTER_API_KEY: 'x' } }))).status).toBe(503);
+    expect((await configRoute.PUT(req('PUT', { model: { provider: 'ollama' } }))).status).toBe(503);
+  });
+
+  it('GET reports config, masked keys and probed local models', async () => {
+    await initVault(vaultDir);
+    const res = await configRoute.GET();
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.vaultPath).toBe(vaultDir);
+    expect(j.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7 });
+    expect(j.web.backend).toBe('ddgs');
+    expect(j.localUrls).toEqual({ ollama_url: 'http://127.0.0.1:11434', lmstudio_url: 'http://127.0.0.1:1234' });
+    expect(j.local.ollama).toEqual({ url: 'http://127.0.0.1:11434', reachable: true, models: ['llama3.2:latest', 'qwen2.5:7b'] });
+    expect(j.local.lmstudio).toEqual({ url: 'http://127.0.0.1:1234', reachable: true, models: ['qwen2.5-7b-instruct'] });
+    for (const name of PROVIDER_KEY_NAMES) {
+      expect(j.keys[name]).toEqual({ configured: false, last4: null });
+    }
+    expect(j.keys).not.toHaveProperty('MCP_TOKEN');
+  });
+
+  it('GET marks unreachable local servers without failing', async () => {
+    await initVault(vaultDir);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('ECONNREFUSED');
+      }),
+    );
+    const j = await body(await configRoute.GET());
+    expect(j.local.ollama).toEqual({ url: 'http://127.0.0.1:11434', reachable: false });
+    expect(j.local.lmstudio).toEqual({ url: 'http://127.0.0.1:1234', reachable: false });
+  });
+
+  it('POST stores a key in .flowr/.env and only returns masked state', async () => {
+    await initVault(vaultDir);
+    const secret = 'sk-or-v1-abcdef1234567890wxyz';
+    const res = await configRoute.POST(req('POST', { setKeys: { OPENROUTER_API_KEY: `  ${secret}  ` } }));
+    expect(res.status).toBe(200);
+    const text = await res.clone().text();
+    expect(text).not.toContain(secret);
+    const j = JSON.parse(text);
+    expect(j.keys.OPENROUTER_API_KEY).toEqual({ configured: true, last4: 'wxyz' });
+    expect(j.keys.GEMINI_API_KEY).toEqual({ configured: false, last4: null });
+
+    const envFile = await fs.readFile(path.join(vaultDir, '.flowr/.env'), 'utf8');
+    expect(envFile).toContain(`OPENROUTER_API_KEY=${secret}`);
+
+    // a second set replaces in place, clear removes it
+    await configRoute.POST(req('POST', { setKeys: { OPENROUTER_API_KEY: 'sk-or-v1-newkey9999' } }));
+    let env = await fs.readFile(path.join(vaultDir, '.flowr/.env'), 'utf8');
+    expect(env).toContain('OPENROUTER_API_KEY=sk-or-v1-newkey9999');
+    expect(env).not.toContain(secret);
+
+    const cleared = await body(await configRoute.POST(req('POST', { clearKeys: ['OPENROUTER_API_KEY'] })));
+    expect(cleared.keys.OPENROUTER_API_KEY).toEqual({ configured: false, last4: null });
+    env = await fs.readFile(path.join(vaultDir, '.flowr/.env'), 'utf8');
+    expect(env).not.toContain('OPENROUTER_API_KEY');
+  });
+
+  it('POST rejects unknown key names and empty values', async () => {
+    await initVault(vaultDir);
+    const unknown = await configRoute.POST(req('POST', { setKeys: { TELEGRAM_BOT_TOKEN: 'x' } }));
+    expect(unknown.status).toBe(400);
+    expect((await body(unknown)).error).toContain('unknown key: TELEGRAM_BOT_TOKEN');
+    expect((await configRoute.POST(req('POST', { clearKeys: ['RESEND_KEY'] }))).status).toBe(400);
+    const empty = await configRoute.POST(req('POST', { setKeys: { GEMINI_API_KEY: '   ' } }));
+    expect(empty.status).toBe(400);
+    expect((await body(empty)).error).toBe('value for GEMINI_API_KEY is required');
+  });
+
+  it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
+    await initVault(vaultDir);
+    const res = await configRoute.PUT(
+      req('PUT', { model: { provider: 'ollama', model: 'qwen2.5:7b' }, local: { ollama_url: 'http://192.168.1.50:11434' } }),
+    );
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.model).toEqual({ provider: 'ollama', model: 'qwen2.5:7b', temperature: 0.7 });
+    expect(j.web.backend).toBe('ddgs');
+    expect(j.localUrls.ollama_url).toBe('http://192.168.1.50:11434');
+    expect(j.localUrls.lmstudio_url).toBe('http://127.0.0.1:1234');
+
+    const yaml = await fs.readFile(path.join(vaultDir, 'flowr.yaml'), 'utf8');
+    expect(yaml).toContain('qwen2.5:7b');
+    expect(yaml).toContain('http://192.168.1.50:11434');
+
+    const bad = await configRoute.PUT(req('PUT', { model: { provider: 'not-a-provider' } }));
+    expect(bad.status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', {}))).status).toBe(400);
+  });
+});

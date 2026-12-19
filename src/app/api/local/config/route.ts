@@ -1,0 +1,89 @@
+import { getVault, type VaultService } from '@/lib/vault/service';
+import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http';
+import { probeLocalProvider, type LocalProbeResult } from '@/lib/local/providers';
+import { PROVIDER_KEY_SET, readKeyStates, type KeyState, type ProviderKeyName } from '@/lib/local/providerKeys';
+import type { FlowrConfig } from '@/lib/vault/schemas';
+
+export const dynamic = 'force-dynamic';
+
+interface LocalState {
+  vaultPath: string;
+  model: FlowrConfig['model'];
+  web: FlowrConfig['web'];
+  localUrls: FlowrConfig['local'];
+  local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
+  keys: Record<ProviderKeyName, KeyState>;
+}
+
+async function buildState(svc: VaultService): Promise<LocalState> {
+  const config = await svc.repo.getConfig();
+  const [ollama, lmstudio] = await Promise.all([
+    probeLocalProvider('ollama', config.local.ollama_url),
+    probeLocalProvider('lmstudio', config.local.lmstudio_url),
+  ]);
+  return {
+    vaultPath: svc.vaultDir,
+    model: config.model,
+    web: config.web,
+    localUrls: config.local,
+    local: { ollama, lmstudio },
+    keys: readKeyStates(svc.vaultDir),
+  };
+}
+
+/** GET /api/local/config — settings + masked key states + local server probes. Never returns raw keys. */
+export async function GET(): Promise<Response> {
+  try {
+    const svc = await getVault();
+    if (!svc) return noVault();
+    return ok(await buildState(svc));
+  } catch (err) {
+    return fromError(err);
+  }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** PUT /api/local/config — patch flowr.yaml sections { model?, web?, local? }. */
+export async function PUT(req: Request): Promise<Response> {
+  try {
+    const svc = await getVault();
+    if (!svc) return noVault();
+    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown }>(req);
+    const patch: Record<string, unknown> = {};
+    if (isObject(body.model)) patch.model = body.model;
+    if (isObject(body.web)) patch.web = body.web;
+    if (isObject(body.local)) patch.local = body.local;
+    if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
+    const config = await svc.repo.updateConfig(patch);
+    return ok({ model: config.model, web: config.web, localUrls: config.local });
+  } catch (err) {
+    return fromError(err);
+  }
+}
+
+/** POST /api/local/config — set/clear keys in .flowr/.env; answers with masked key states only. */
+export async function POST(req: Request): Promise<Response> {
+  try {
+    const svc = await getVault();
+    if (!svc) return noVault();
+    const body = await readJson<{ setKeys?: unknown; clearKeys?: unknown }>(req);
+    const setKeys = isObject(body.setKeys) ? body.setKeys : {};
+    const clearKeys = Array.isArray(body.clearKeys) ? body.clearKeys : [];
+
+    for (const name of [...Object.keys(setKeys), ...clearKeys.map(String)]) {
+      if (!PROVIDER_KEY_SET.has(name)) return fail(400, `unknown key: ${name}`);
+    }
+    const toSet: Array<[ProviderKeyName, string]> = [];
+    for (const [name, raw] of Object.entries(setKeys)) {
+      const value = typeof raw === 'string' ? raw.trim() : '';
+      if (!value) return fail(400, `value for ${name} is required`);
+      toSet.push([name as ProviderKeyName, value]);
+    }
+    for (const [name, value] of toSet) await svc.repo.setEnvKey(name, value);
+    for (const name of clearKeys) await svc.repo.clearEnvKey(String(name));
+    return ok({ keys: readKeyStates(svc.vaultDir) });
+  } catch (err) {
+    return fromError(err);
+  }
+}

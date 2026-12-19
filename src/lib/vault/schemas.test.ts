@@ -185,6 +185,8 @@ describe('FlowrConfig', () => {
     const c = FlowrConfig.parse({ version: 1 });
     expect(c.vault.name).toBe('Main');
     expect(c.model.provider).toBe('ollama');
+    expect(c.local.ollama_url).toBe('http://127.0.0.1:11434');
+    expect(c.local.lmstudio_url).toBe('http://127.0.0.1:1234');
     expect(c.model.model).toBe('');
     expect(c.model.temperature).toBe(0.7);
     expect(c.web.backend).toBe('ddgs');

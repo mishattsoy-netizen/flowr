@@ -99,6 +99,12 @@ export const FlowrConfig = z
         temperature: z.number().default(0.7),
       })
       .default({ provider: 'ollama', model: '', temperature: 0.7 }),
+    local: z
+      .object({
+        ollama_url: z.string().default('http://127.0.0.1:11434'),
+        lmstudio_url: z.string().default('http://127.0.0.1:1234'),
+      })
+      .default({ ollama_url: 'http://127.0.0.1:11434', lmstudio_url: 'http://127.0.0.1:1234' }),
     web: z
       .object({
         backend: z.string().default('ddgs'),
