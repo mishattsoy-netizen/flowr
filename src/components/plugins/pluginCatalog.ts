@@ -1,6 +1,7 @@
 /**
  * Static catalog for the Plugins page. Connectors and skills are preview data
  * for now — one file to replace when a real registry / vault scan lands.
+ * Connector icons are official brand marks (see BrandIcon); skills use line icons.
  */
 
 export type PluginKind = "connector" | "skill";
@@ -9,7 +10,8 @@ export interface PluginCatalogItem {
   id: string;
   name: string;
   kind: PluginKind;
-  monogram: string;
+  /** connector: brand id for BrandIcon; skill: key in SKILL_ICONS */
+  icon: string;
   description: string;
   author: string;
 }
@@ -19,7 +21,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "github",
     name: "GitHub",
     kind: "connector",
-    monogram: "GH",
+    icon: "github",
     description: "Read repositories, issues and pull requests — and open new ones — right from a chat.",
     author: "GitHub",
   },
@@ -27,7 +29,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "gmail",
     name: "Gmail",
     kind: "connector",
-    monogram: "GM",
+    icon: "gmail",
     description: "Search and summarise mail, and draft replies without leaving Flowr.",
     author: "Google",
   },
@@ -35,7 +37,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "google-calendar",
     name: "Google Calendar",
     kind: "connector",
-    monogram: "GC",
+    icon: "googlecalendar",
     description: "See what's next and create events from a note or a chat.",
     author: "Google",
   },
@@ -43,7 +45,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "slack",
     name: "Slack",
     kind: "connector",
-    monogram: "SL",
+    icon: "slack",
     description: "Search channels and send messages to your team.",
     author: "Slack",
   },
@@ -51,7 +53,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "telegram",
     name: "Telegram",
     kind: "connector",
-    monogram: "TG",
+    icon: "telegram",
     description: "Chat with Flowr and capture notes from your phone through Telegram.",
     author: "Telegram",
   },
@@ -59,7 +61,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "notion",
     name: "Notion",
     kind: "connector",
-    monogram: "NO",
+    icon: "notion",
     description: "Import Notion pages and keep the ones you choose in sync with your vault.",
     author: "Notion",
   },
@@ -67,7 +69,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "web-research",
     name: "Web research",
     kind: "skill",
-    monogram: "WR",
+    icon: "globe",
     description: "Search the web, read pages and bring back answers with sources.",
     author: "Flowr",
   },
@@ -75,7 +77,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "daily-brief",
     name: "Daily brief",
     kind: "skill",
-    monogram: "DB",
+    icon: "sun",
     description: "A short morning summary of your tasks, upcoming dates and notes that need you.",
     author: "Flowr",
   },
@@ -83,7 +85,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "meeting-notes",
     name: "Meeting notes",
     kind: "skill",
-    monogram: "MN",
+    icon: "notes",
     description: "Turn a transcript or rough notes into decisions, owners and tasks.",
     author: "Flowr",
   },
@@ -91,7 +93,7 @@ export const PLUGIN_CATALOG: PluginCatalogItem[] = [
     id: "note-linker",
     name: "Note linker",
     kind: "skill",
-    monogram: "NL",
+    icon: "link",
     description: "Find related notes in your vault as you write and suggest links between them.",
     author: "Flowr",
   },

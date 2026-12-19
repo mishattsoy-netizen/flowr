@@ -1856,7 +1856,6 @@ a:focus:not(:focus-visible),
   height: 15px;
   border-radius: 9999px;
   background: var(--bone-100);
-  border: 1px solid var(--bone-30);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 120ms ease-out;
@@ -1872,7 +1871,6 @@ a:focus:not(:focus-visible),
   height: 15px;
   border-radius: 9999px;
   background: var(--bone-100);
-  border: 1px solid var(--bone-30);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
@@ -1881,4 +1879,27 @@ a:focus:not(:focus-visible),
 }
 .flowr-slider:disabled {
   opacity: 0.45;
+}
+
+/* Settings window scroll container — quiet custom scrollbar, no scroll anchoring jitter */
+.flowr-settings-scroll {
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+.flowr-settings-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.flowr-settings-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.flowr-settings-scroll::-webkit-scrollbar-thumb {
+  background: var(--bone-15);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+.flowr-settings-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--bone-30);
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }

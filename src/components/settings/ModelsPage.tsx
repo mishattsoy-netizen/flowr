@@ -206,10 +206,10 @@ export function ModelsPage() {
   ];
 
   const stepBtn = cn(
-    "flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--bone-12)] bg-[var(--bone-5)] text-[var(--bone-90)]",
+    "flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--bone-6)] text-[var(--bone-100)]",
     TRANSITION,
     FOCUS_RING,
-    "hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)] disabled:pointer-events-none disabled:opacity-35",
+    "hover:bg-[var(--bone-10)] disabled:pointer-events-none disabled:opacity-35",
   );
 
   return (
@@ -274,7 +274,7 @@ export function ModelsPage() {
                     value={optionByKey(fbKey) ? fbKey : ""}
                     onChange={(v) => setFallbacks((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
                     options={fallbackSelectOptions(i)}
-                    className="w-[230px]"
+                    className="w-[270px]"
                   />
                   <button type="button" aria-label={`Move fallback ${i + 1} up`} className={stepBtn} disabled={i === 0} onClick={() => moveFallback(i, -1)}>
                     <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />

@@ -1,14 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
  * Settings kit — small, consistent primitives every Settings page is built from.
- * Look: uppercase section labels, rounded-16 cards with hairline-separated rows,
- * title + muted description left, one control right. Switches, sliders, selects
- * and segmented pills feel native instead of raw form fields.
+ * Look: uppercase section labels, rounded-16 cards with rows separated by space
+ * only (no inner lines), fill-only controls (no strokes — strokes belong to
+ * round pills and cards), mono segmented sliders, portal-rendered dropdowns.
  */
 
 export const FOCUS_RING =
@@ -81,7 +83,7 @@ export function SettingsSection({
           tone === "danger" ? "border-[color-mix(in_srgb,#c2493f_35%,transparent)]" : "border-[var(--bone-10)]",
         )}
       >
-        <div className="divide-y divide-[var(--bone-6)]">{children}</div>
+        <div>{children}</div>
       </div>
     </section>
   );
@@ -103,7 +105,7 @@ export function SettingsRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center justify-between gap-6 px-4 py-3.5", className)}>
+    <div className={cn("flex items-center justify-between gap-6 px-4 py-4", className)}>
       <div className="min-w-0 flex-1">
         <div className="text-[14px] leading-snug text-[var(--bone-100)]">{title}</div>
         {description ? <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
@@ -122,14 +124,14 @@ export function Switch({ checked }: { checked: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full border",
+        "relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full",
         TRANSITION,
-        checked ? "border-[var(--brand-blue)] bg-[var(--brand-blue)]" : "border-[var(--bone-12)] bg-[var(--bone-6)]",
+        checked ? "bg-[var(--brand-blue)]" : "bg-[var(--bone-12)]",
       )}
     >
       <span
         className={cn(
-          "absolute left-[2px] h-[16px] w-[16px] rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
+          "absolute left-[3px] h-[16px] w-[16px] rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
           TRANSITION,
           checked ? "translate-x-[16px] bg-white" : "translate-x-0 bg-[var(--bone-70)]",
         )}
@@ -172,7 +174,7 @@ export function SettingsToggleRow({
             }
       }
       className={cn(
-        "flex select-none items-center justify-between gap-6 px-4 py-3.5",
+        "flex select-none items-center justify-between gap-6 px-4 py-4",
         disabled ? "opacity-45" : "cursor-pointer hover:bg-[var(--bone-3)]",
         FOCUS_RING,
         TRANSITION,
@@ -188,6 +190,10 @@ export function SettingsToggleRow({
   );
 }
 
+/**
+ * Mono sliding-pill segmented control — same look as the Home / Tasks / Chat
+ * switch in the sidebar: quiet track, no strokes, the selected pill glides.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -201,12 +207,19 @@ export function Segmented<T extends string>({
   ariaLabel?: string;
   className?: string;
 }) {
+  const count = Math.max(1, options.length);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn("inline-flex items-center gap-0.5 rounded-full border border-[var(--bone-10)] bg-[var(--bone-3)] p-[3px]", className)}
+      className={cn("relative inline-grid auto-cols-fr grid-flow-col rounded-[9px] bg-[var(--bone-6)] p-[2px]", className)}
     >
+      <span
+        aria-hidden="true"
+        className="absolute bottom-[2px] top-[2px] rounded-[7px] bg-[var(--slider-pill)] transition-[left,width] duration-200 ease-out"
+        style={{ width: `calc((100% - 4px) / ${count})`, left: `calc(2px + ${index} * (100% - 4px) / ${count})` }}
+      />
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -217,13 +230,11 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-[28px] whitespace-nowrap rounded-full border px-3 text-[12.5px] leading-none",
+              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-semibold leading-none tracking-wide",
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
-              active
-                ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] font-medium text-white shadow-[inset_0_0_0_0.5px_var(--brand-blue)]"
-                : "border-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+              active ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] hover:text-[var(--bone-100)]",
             )}
           >
             {o.label}
@@ -288,6 +299,68 @@ export function Slider({
   );
 }
 
+/* -------------------------------------------------------- portal menus/select */
+
+interface FloatingMenuPos {
+  left: number;
+  top: number;
+  width: number;
+  maxHeight: number;
+}
+
+/** Closes a portal menu on outside click, scroll, resize. */
+function useFloatingDismiss(
+  open: boolean,
+  close: () => void,
+  anchorRef: React.RefObject<HTMLElement | null>,
+  menuRef: React.RefObject<HTMLElement | null>,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (anchorRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      close();
+    };
+    const onScroll = (e: Event) => {
+      const t = e.target as Node | null;
+      if (t && menuRef.current && menuRef.current.contains(t)) return;
+      close();
+    };
+    window.addEventListener("mousedown", onDown, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, close, anchorRef, menuRef]);
+}
+
+/** Escape closes the floating layer only (never the Settings window). */
+function useEscapeClose(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      close();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, close]);
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+/** Fill-only dropdown whose menu is rendered in a portal (never clipped). */
 export function Select({
   value,
   onChange,
@@ -298,44 +371,239 @@ export function Select({
 }: {
   value: string;
   onChange: (v: string) => void;
-  options: Array<{ value: string; label: string; disabled?: boolean }>;
+  options: SelectOption[];
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [pos, setPos] = useState<FloatingMenuPos | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const selectedIndex = options.findIndex((o) => o.value === value);
+  const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+
+  const close = useCallback(() => setOpen(false), []);
+  useFloatingDismiss(open, close, btnRef, menuRef);
+  useEscapeClose(open, close);
+
+  const openMenu = () => {
+    if (disabled || !btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const itemH = 32;
+    const fullH = options.length * itemH + 8;
+    const spaceBelow = window.innerHeight - r.bottom - 12;
+    const spaceAbove = r.top - 12;
+    const maxHeight = Math.max(96, Math.min(320, fullH, Math.max(spaceBelow, spaceAbove)));
+    const height = Math.min(fullH, maxHeight);
+    const up = spaceBelow < fullH && spaceAbove > spaceBelow;
+    setPos({
+      left: Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, 170) - 8)),
+      width: Math.max(r.width, 170),
+      top: up ? r.top - height - 4 : r.bottom + 4,
+      maxHeight,
+    });
+    setActive(selectedIndex >= 0 ? selectedIndex : 0);
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        const dir = e.key === "ArrowDown" ? 1 : -1;
+        setActive((i) => {
+          let n = i;
+          for (let k = 0; k < options.length; k++) {
+            n = (n + dir + options.length) % options.length;
+            if (!options[n]?.disabled) break;
+          }
+          return n;
+        });
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        const o = options[active];
+        if (o && !o.disabled) {
+          onChange(o.value);
+          close();
+        }
+      } else if (e.key === "Tab") {
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, active, options, onChange, close]);
+
   return (
-    <div className={cn("relative inline-flex", className)}>
-      <select
-        aria-label={ariaLabel}
-        value={value}
+    <div className={cn("inline-flex", className)}>
+      <button
+        ref={btnRef}
+        type="button"
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => (open ? close() : openMenu())}
         className={cn(
-          "h-9 w-full cursor-pointer appearance-none rounded-[10px] border border-[var(--bone-12)] bg-[var(--bone-3)] pl-3 pr-8 text-[13px] text-[var(--bone-100)] outline-none",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-[10px] bg-[var(--bone-6)] pl-3 pr-2.5 text-left text-[13px] text-[var(--bone-100)] outline-none",
           TRANSITION,
-          "hover:border-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]",
-          "disabled:pointer-events-none disabled:opacity-40",
+          FOCUS_RING,
+          "hover:bg-[var(--bone-10)] disabled:pointer-events-none disabled:opacity-40",
+          open && "ring-1 ring-[var(--brand-blue)]",
         )}
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled} className="bg-[#1f1f1e] text-[#eeeee8]">
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-60)]"
-        strokeWidth={1.75}
-      />
+        <span className="min-w-0 flex-1 truncate">{selected?.label ?? "Choose…"}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-150", open && "rotate-180")}
+          strokeWidth={2}
+        />
+      </button>
+      {open && pos
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="listbox"
+              aria-label={ariaLabel}
+              className="fixed z-[520] overflow-y-auto rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+              style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
+            >
+              {options.map((o, i) => {
+                const isSel = o.value === value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSel}
+                    disabled={o.disabled}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => {
+                      onChange(o.value);
+                      close();
+                    }}
+                    className={cn(
+                      "flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75 disabled:pointer-events-none disabled:opacity-40",
+                      i === active ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
+                      isSel && "font-medium text-[var(--bone-100)]",
+                    )}
+                  >
+                    <span className="truncate">{o.label}</span>
+                    {isSel ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} /> : null}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
 
+export interface RowMenuItem {
+  label: string;
+  danger?: boolean;
+  onSelect: () => void;
+}
+
+/** "…" overflow menu rendered in a portal. */
+export function RowMenu({
+  items,
+  disabled,
+  ariaLabel = "More options",
+}: {
+  items: RowMenuItem[];
+  disabled?: boolean;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<FloatingMenuPos | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useFloatingDismiss(open, close, btnRef, menuRef);
+  useEscapeClose(open, close);
+
+  const toggle = () => {
+    if (open) return close();
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const width = 184;
+    setPos({
+      left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)),
+      top: r.bottom + 6,
+      width,
+      maxHeight: items.length * 32 + 8,
+    });
+    setOpen(true);
+  };
+
+  return (
+    <div className="relative">
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={toggle}
+        className={cn(
+          "flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--bone-60)]",
+          TRANSITION,
+          FOCUS_RING,
+          "hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-40",
+          open && "bg-[var(--bone-6)] text-[var(--bone-100)]",
+        )}
+      >
+        <MoreHorizontal className="h-4 w-4" strokeWidth={2} />
+      </button>
+      {open && pos
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              className="fixed z-[520] overflow-y-auto rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+              style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
+            >
+              {items.map((it) => (
+                <button
+                  key={it.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    close();
+                    it.onSelect();
+                  }}
+                  className={cn(
+                    "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
+                    it.danger ? "text-[#e0796f] hover:bg-[var(--bone-6)]" : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                  )}
+                >
+                  {it.label}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- text */
+
 export const inputClass = cn(
-  "h-9 min-w-0 rounded-[10px] border border-[var(--bone-12)] bg-[var(--bone-3)] px-3 text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
+  "h-9 min-w-0 rounded-[10px] bg-[var(--bone-6)] px-3 text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
   TRANSITION,
-  "hover:border-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]",
+  FOCUS_RING,
+  "hover:bg-[var(--bone-10)] focus:bg-[var(--bone-6)] focus-visible:ring-1",
   "disabled:pointer-events-none disabled:opacity-40",
 );
 
@@ -349,15 +617,18 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
       spellCheck={false}
       {...props}
       className={cn(
-        "w-full resize-y rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-3)] px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
+        "w-full resize-y rounded-[12px] bg-[var(--bone-6)] px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]",
         TRANSITION,
-        "hover:border-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]",
+        FOCUS_RING,
+        "hover:bg-[var(--bone-10)] focus:bg-[var(--bone-6)] focus-visible:ring-1",
         "disabled:pointer-events-none disabled:opacity-40",
         className,
       )}
     />
   );
 }
+
+/* ------------------------------------------------------------------ buttons */
 
 export type SettingsButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -375,8 +646,7 @@ export function SettingsButton({
         TRANSITION,
         FOCUS_RING,
         "disabled:pointer-events-none disabled:opacity-40",
-        variant === "secondary" &&
-          "border border-[var(--bone-15)] bg-[var(--bone-5)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]",
+        variant === "secondary" && "bg-[var(--bone-6)] text-[var(--bone-100)] hover:bg-[var(--bone-10)]",
         variant === "primary" &&
           "bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-110",
         variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
@@ -390,7 +660,7 @@ export function SettingsButton({
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex h-[24px] min-w-[24px] items-center justify-center rounded-[7px] border border-[var(--bone-12)] bg-[var(--bone-5)] px-1.5 font-mono text-[11px] font-medium leading-none text-[var(--bone-90)] shadow-[inset_0_-1px_0_var(--bone-6)]">
+    <kbd className="inline-flex h-[24px] min-w-[24px] items-center justify-center rounded-[7px] bg-[var(--bone-10)] px-1.5 font-mono text-[11px] font-medium leading-none text-[var(--bone-100)]">
       {children}
     </kbd>
   );

@@ -160,7 +160,7 @@ export function UsagePage() {
       </SettingsSection>
 
       <SettingsSection label="By model" action={<PreviewTag />}>
-        <div className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 border-b border-[var(--bone-6)] px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
+        <div className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
           <span>Model</span>
           <span className="text-right">Requests</span>
           <span className="text-right">Tokens</span>

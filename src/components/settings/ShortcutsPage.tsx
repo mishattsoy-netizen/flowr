@@ -28,7 +28,7 @@ function Keycaps({ tokens, platform }: { tokens: string[]; platform: Platform })
 }
 
 const KEYCAP_BUTTON =
-  "flex items-center rounded-[10px] border border-transparent px-1.5 py-1 hover:border-[var(--bone-12)] hover:bg-[var(--bone-5)]";
+  "flex items-center rounded-[10px] px-1.5 py-1 hover:bg-[var(--bone-6)]";
 
 export function ShortcutsPage() {
   const [platform] = useState<Platform>(() => currentPlatform());
@@ -81,7 +81,7 @@ export function ShortcutsPage() {
                     type="button"
                     aria-label={`Change shortcut for ${def.label}`}
                     onClick={() => setEditing(active ? null : def.id)}
-                    className={cn(KEYCAP_BUTTON, TRANSITION, FOCUS_RING, active && "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_12%,transparent)]")}
+                    className={cn(KEYCAP_BUTTON, TRANSITION, FOCUS_RING, active && "bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)]")}
                   >
                     {active ? (
                       <span className="px-1 text-[12px] font-medium leading-none text-[var(--brand-blue)] animate-pulse">Press keys…</span>

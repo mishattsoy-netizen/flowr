@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, MoreHorizontal } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   KEY_PROVIDERS,
@@ -15,12 +15,11 @@ import {
   type ProviderKeyName,
 } from "@/data/localClient";
 import {
-  FOCUS_RING,
+  RowMenu,
   SettingsButton,
   SettingsNote,
   SettingsPage,
   SettingsSection,
-  TRANSITION,
   TextInput,
 } from "./kit";
 
@@ -85,84 +84,10 @@ function Monogram({ id }: { id: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--bone-10)] bg-[var(--bone-5)] text-[11.5px] font-semibold leading-none text-[var(--bone-90)]"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--bone-10)] text-[11.5px] font-semibold leading-none text-[var(--bone-100)]"
     >
       {MONOGRAM[id] ?? id.slice(0, 2)}
     </span>
-  );
-}
-
-function RowMenu({
-  items,
-  disabled,
-}: {
-  items: Array<{ label: string; danger?: boolean; onSelect: () => void }>;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="More options"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-[9px] border border-transparent text-[var(--bone-60)]",
-          TRANSITION,
-          FOCUS_RING,
-          "hover:border-[var(--bone-12)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]",
-          "disabled:pointer-events-none disabled:opacity-40",
-        )}
-      >
-        <MoreHorizontal className="h-4 w-4" strokeWidth={2} />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          className="absolute right-0 top-[calc(100%+6px)] z-30 w-[184px] overflow-hidden rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
-        >
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                it.onSelect();
-              }}
-              className={cn(
-                "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px]",
-                TRANSITION,
-                it.danger ? "text-[#e0796f] hover:bg-[var(--bone-6)]" : "text-[var(--bone-90)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
-              )}
-            >
-              {it.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -536,7 +461,7 @@ export function ProvidersPage() {
             <div className={cn("px-4 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]", gi === 0 ? "pt-3.5" : "pt-4")}>
               {group.label}
             </div>
-            <div className="divide-y divide-[var(--bone-6)]">
+            <div>
               {group.items.map((item) => {
                 if (item.kind === "duckduckgo") {
                   return (

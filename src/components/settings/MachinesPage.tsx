@@ -32,7 +32,7 @@ export function MachinesPage() {
     >
       <SettingsSection label="Your computers">
         <div className="flex items-center gap-3 px-4 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-90)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-90)]">
             <Monitor className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export function MachinesPage() {
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4">
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-90)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-90)]">
                 <GitBranch className="h-4 w-4" strokeWidth={1.75} />
               </span>
               <span className="rounded-full border border-[var(--bone-12)] px-2 py-[3px] text-[10.5px] font-medium uppercase tracking-[0.06em] text-[var(--bone-60)]">
@@ -79,7 +79,7 @@ export function MachinesPage() {
           </div>
           <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4">
             <div className="flex items-start justify-between gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-90)]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-90)]">
                 <Cloud className="h-4 w-4" strokeWidth={1.75} />
               </span>
             </div>

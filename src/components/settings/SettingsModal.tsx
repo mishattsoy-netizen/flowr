@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -11,6 +11,7 @@ import {
   Keyboard,
   Monitor,
   Palette,
+  Search,
   Settings2,
   User,
   X,
@@ -33,8 +34,9 @@ import { DEFAULT_SETTINGS_TAB } from "./catalog";
 import type { SettingsTab } from "@/data/store.types";
 
 /**
- * Settings window — a large popup-style card: left nav grouped into
- * General / AI / Vault / App, page content on the right.
+ * Settings window — a large popup-style card. Left column is darker than the
+ * page: title, search field, grouped nav (General / AI / Vault / App). Right
+ * column scrolls the active page.
  */
 
 interface NavItem {
@@ -42,6 +44,8 @@ interface NavItem {
   label: string;
   icon: typeof Settings2;
   Page: () => React.ReactNode;
+  /** extra search terms so "memory", "temperature", "key"… find their page */
+  keywords: string;
 }
 
 interface NavGroup {
@@ -53,31 +57,31 @@ const NAV: NavGroup[] = [
   {
     label: "General",
     items: [
-      { id: "general", label: "General", icon: Settings2, Page: GeneralPage },
-      { id: "appearance", label: "Appearance", icon: Palette, Page: AppearancePage },
-      { id: "notifications", label: "Notifications", icon: Bell, Page: NotificationsPage },
-      { id: "shortcuts", label: "Shortcuts", icon: Keyboard, Page: ShortcutsPage },
+      { id: "general", label: "General", icon: Settings2, Page: GeneralPage, keywords: "name language launch startup opening delete confirm" },
+      { id: "appearance", label: "Appearance", icon: Palette, Page: AppearancePage, keywords: "theme colour color accent dark light scale text size font density motion" },
+      { id: "notifications", label: "Notifications", icon: Bell, Page: NotificationsPage, keywords: "desktop alerts reminders task due" },
+      { id: "shortcuts", label: "Shortcuts", icon: Keyboard, Page: ShortcutsPage, keywords: "keys keyboard hotkeys bindings keycaps" },
     ],
   },
   {
     label: "AI",
     items: [
-      { id: "models", label: "Models", icon: Cpu, Page: ModelsPage },
-      { id: "providers", label: "Providers", icon: KeyRound, Page: ProvidersPage },
-      { id: "personalization", label: "Personalization", icon: User, Page: PersonalizationPage },
-      { id: "usage", label: "Usage", icon: BarChart3, Page: UsagePage },
+      { id: "models", label: "Models", icon: Cpu, Page: ModelsPage, keywords: "default fallback temperature creativity retries delay favourite picker" },
+      { id: "providers", label: "Providers", icon: KeyRound, Page: ProvidersPage, keywords: "api key ollama lm studio openrouter gemini brave exa tavily firecrawl searxng connected web search" },
+      { id: "personalization", label: "Personalization", icon: User, Page: PersonalizationPage, keywords: "instructions about you memory brain persona ai" },
+      { id: "usage", label: "Usage", icon: BarChart3, Page: UsagePage, keywords: "spending cost tokens requests budget chart model usage" },
     ],
   },
   {
     label: "Vault",
     items: [
-      { id: "system", label: "System", icon: HardDrive, Page: SystemPage },
-      { id: "machines", label: "Machines", icon: Monitor, Page: MachinesPage },
+      { id: "system", label: "System", icon: HardDrive, Page: SystemPage, keywords: "files folder storage disk space index rebuild reveal erase data vault" },
+      { id: "machines", label: "Machines", icon: Monitor, Page: MachinesPage, keywords: "sync computers git icloud dropbox onedrive devices" },
     ],
   },
   {
     label: "App",
-    items: [{ id: "about", label: "About", icon: Info, Page: AboutPage }],
+    items: [{ id: "about", label: "About", icon: Info, Page: AboutPage, keywords: "version updates github bug report licence license docs" }],
   },
 ];
 
@@ -94,6 +98,7 @@ export function SettingsModal() {
     if (modal && modal.kind === "settings" && isTab(modal.tab)) return modal.tab;
     return isTab(DEFAULT_SETTINGS_TAB) ? DEFAULT_SETTINGS_TAB : "general";
   });
+  const [query, setQuery] = useState("");
 
   const open = !!modal && modal.kind === "settings";
 
@@ -106,6 +111,12 @@ export function SettingsModal() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, closeModal]);
 
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return NAV;
+    return NAV.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.keywords}`.toLowerCase().includes(q)) })).filter((g) => g.items.length > 0);
+  }, [query]);
+
   if (!open) return null;
 
   const current = ALL_ITEMS.find((i) => i.id === tab) ?? ALL_ITEMS[0];
@@ -114,17 +125,47 @@ export function SettingsModal() {
   return (
     <Portal>
       <div className="fixed inset-0 z-[400] flex items-center justify-center p-5">
-        <div className="flowr-popup-backdrop absolute inset-0 bg-black/55 backdrop-blur-[3px]" onClick={closeModal} />
+        <div className="flowr-popup-backdrop absolute inset-0 bg-black/60" onClick={closeModal} />
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Settings"
           className="flowr-popup-card relative flex h-[min(700px,calc(100vh-40px))] w-full max-w-[1000px] overflow-hidden rounded-[28px] border border-[var(--bone-10)] bg-[var(--sys-color)] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
         >
-          <nav className="flex w-[220px] shrink-0 flex-col overflow-y-auto border-r border-[var(--bone-8)] px-3.5 pb-4 pt-6">
-            <div className="px-3 pb-3 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">Settings</div>
-            {NAV.map((group, gi) => (
-              <div key={group.label} className={cn(gi === 0 ? "mt-2" : "mt-4")}>
+          <nav className="flex w-[232px] shrink-0 flex-col overflow-y-auto bg-[color-mix(in_srgb,#000_32%,var(--sys-color))] px-3 pb-4 pt-6">
+            <div className="px-3 pb-1 font-display text-[24px] leading-none tracking-[-0.01em] text-[var(--bone-100)]">Settings</div>
+
+            <label className="relative mx-1 mb-3 mt-4 block">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
+                strokeWidth={2}
+              />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
+                    setQuery("");
+                  }
+                }}
+                placeholder="Search settings"
+                aria-label="Search settings"
+                spellCheck={false}
+                autoComplete="off"
+                className="h-9 w-full rounded-[10px] bg-[var(--bone-6)] pl-8 pr-2.5 text-[13px] text-[var(--bone-100)] outline-none transition-colors duration-75 placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:ring-1 focus:ring-[var(--brand-blue)]"
+              />
+            </label>
+
+            {filtered.length === 0 ? (
+              <div className="px-3 py-3 text-[13px] leading-[1.5] text-[var(--bone-35)]">No settings match “{query.trim()}”.</div>
+            ) : null}
+
+            {filtered.map((group, gi) => (
+              <div key={group.label} className={cn(gi === 0 ? "mt-1" : "mt-4")}>
                 <div className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.09em] text-[var(--bone-35)]">{group.label}</div>
                 <div className="flex flex-col gap-0.5">
                   {group.items.map((item) => {
@@ -137,14 +178,14 @@ export function SettingsModal() {
                         aria-current={active ? "page" : undefined}
                         onClick={() => setTab(item.id)}
                         className={cn(
-                          "flex h-9 w-full items-center gap-2.5 rounded-[10px] border px-3 text-left text-[13.5px] leading-none transition-[background-color,border-color,color] duration-150 ease-out",
+                          "flex h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left text-[14px] leading-none transition-colors duration-75 ease-out",
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
                           active
-                            ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_20%,transparent)] font-medium text-white shadow-[inset_0_0_0_0.5px_var(--brand-blue)]"
-                            : "border-transparent text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                            ? "bg-[var(--bone-10)] font-medium text-[var(--bone-100)]"
+                            : "text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
                         )}
                       >
-                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
                         {item.label}
                       </button>
                     );
@@ -159,11 +200,11 @@ export function SettingsModal() {
               type="button"
               onClick={closeModal}
               aria-label="Close settings"
-              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--bone-5)] text-[var(--bone-60)] transition-[background-color,border-color,color] duration-150 ease-out hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
+              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors duration-100 ease-out hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
             >
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
-            <div key={tab} className="h-full overflow-y-auto px-8 py-7 pr-14">
+            <div key={tab} className="flowr-settings-scroll h-full overflow-y-auto overscroll-contain px-8 py-7 pr-14">
               <Page />
             </div>
           </div>
