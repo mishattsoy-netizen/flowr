@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FileText, Globe, Link2, Plug, Plus, Sun } from "lucide-react";
+import { ChevronDown, FileText, Globe, Link2, Plug, Plus, Sun, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
@@ -26,6 +26,8 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
 const KIND_LABEL: Record<PluginKind, string> = { connector: "Connector", skill: "Skill" };
 
 /** Items of the blue "+" menu in the Plugins toolbar. */
+const ACTION_ICONS: Record<string, typeof Plus> = { create: Plus, upload: Upload, connector: Plug };
+
 const ADD_ACTIONS: Array<{ id: string; label: string; title: string; description: string }> = [
   {
     id: "create",
@@ -78,7 +80,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-8 items-center justify-center gap-0.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+        className="inline-flex h-8 items-center justify-center gap-0.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-180")} strokeWidth={2} />
@@ -88,20 +90,24 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
           role="menu"
           className="absolute right-0 top-[calc(100%+6px)] z-30 w-[210px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
         >
-          {ADD_ACTIONS.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onAction({ title: a.title, description: a.description });
-              }}
-              className="flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-            >
-              {a.label}
-            </button>
-          ))}
+          {ADD_ACTIONS.map((a) => {
+            const Icon = ACTION_ICONS[a.id] ?? Plus;
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onAction({ title: a.title, description: a.description });
+                }}
+                className="flex h-8 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                {a.label}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -151,12 +157,13 @@ function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (it
           type="button"
           onClick={() => onAction(item)}
           className={cn(
-            "inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)]",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)]",
             "transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
             "hover:bg-[var(--bone-15)]",
           )}
         >
+          {item.kind === "connector" ? <Plug className="h-3.5 w-3.5" strokeWidth={2} /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}
           {item.kind === "connector" ? "Connect" : "Add"}
         </button>
       </div>

@@ -27,9 +27,9 @@ export function PopupButton({ variant = "secondary", className, type = "button",
         variant === "secondary" &&
           "border border-[var(--bone-15)] bg-[var(--bone-5)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]",
         variant === "primary" &&
-          "bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_10px_rgba(0,0,0,0.25)] hover:brightness-110",
+          "bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "danger" &&
-          "bg-[#c2493f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_2px_10px_rgba(0,0,0,0.25)] hover:bg-[#cc554b]",
+          "bg-[#c2493f] text-white hover:bg-[#cc554b]",
         className,
       )}
       {...props}

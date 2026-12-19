@@ -559,7 +559,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => setShowNewItemPopup(p => !p)}
-                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
                     >
                       <Plus className="h-4 w-4" strokeWidth={2} />
                       New page

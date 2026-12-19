@@ -664,9 +664,9 @@ export function SettingsButton({
         "disabled:pointer-events-none disabled:opacity-40",
         variant === "secondary" && "bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]",
         variant === "primary" &&
-          "bg-[var(--brand-blue)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-110",
+          "bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
-        variant === "danger" && "bg-[#c2493f] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-[#cc554b]",
+        variant === "danger" && "bg-[#c2493f] text-white hover:bg-[#cc554b]",
         className,
       )}
       {...props}
