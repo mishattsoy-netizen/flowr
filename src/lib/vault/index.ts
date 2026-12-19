@@ -58,6 +58,7 @@ export interface VaultIndex {
   search(q: string, limit?: number): SearchHit[];
   listDocs(kind?: DocKind): DocSummary[];
   listTreePaths(): Array<{ path: string; parent: string | null }>;
+  findByPath(relPath: string): { id: string; kind: DocKind; broken: boolean } | null;
   rebuildFromVault(): { indexed: number; broken: number };
   getMeta(key: string): string | null;
   setMeta(key: string, value: string): void;
@@ -104,7 +105,7 @@ function frontmatterOf(raw: string): { data: Loose; body: string } | null {
   return { data: parsed.data as Loose, body: parsed.body };
 }
 
-function kindForPath(rel: string): DocKind | null {
+export function kindForPath(rel: string): DocKind | null {
   if (rel === 'flowr.yaml') return 'config';
   if (rel.startsWith('notes/')) {
     if (rel.endsWith('.flowr.json')) return 'canvas';
@@ -119,7 +120,7 @@ function kindForPath(rel: string): DocKind | null {
   return null;
 }
 
-function docFromFile(rel: string, raw: string, mtime: number): DocInput | null {
+export function docFromFile(rel: string, raw: string, mtime: number): DocInput | null {
   const kind = kindForPath(rel);
   if (!kind) return null;
   const base = { path: rel, kind, size: Buffer.byteLength(raw), mtime };
@@ -199,7 +200,7 @@ function docFromFile(rel: string, raw: string, mtime: number): DocInput | null {
   }
 }
 
-function brokenDocFor(rel: string, raw: string | null, mtime: number): DocInput {
+export function brokenDocFor(rel: string, raw: string | null, mtime: number): DocInput {
   return {
     id: `broken:${rel}`,
     path: rel,
@@ -403,6 +404,13 @@ export function openIndex(vaultDir: string): VaultIndex {
     return { indexed, broken };
   }
 
+  function findByPath(relPath: string): { id: string; kind: DocKind; broken: boolean } | null {
+    const row = db.prepare('SELECT id, kind, broken FROM docs WHERE path = ?').get(relPath) as
+      | { id: string; kind: DocKind; broken: number }
+      | undefined;
+    return row ? { id: row.id, kind: row.kind, broken: row.broken === 1 } : null;
+  }
+
   if (getMetaStmt.get('schema_version') === undefined) setMetaStmt.run('schema_version', SCHEMA_VERSION);
 
   return {
@@ -411,6 +419,7 @@ export function openIndex(vaultDir: string): VaultIndex {
     search,
     listDocs,
     listTreePaths,
+    findByPath,
     rebuildFromVault,
     getMeta: (key) => {
       const row = getMetaStmt.get(key) as { value: string } | undefined;

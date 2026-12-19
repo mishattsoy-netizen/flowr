@@ -105,7 +105,8 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
           await fs.unlink(st.abs).catch((err: NodeJS.ErrnoException) => {
             if (err.code !== 'ENOENT') throw err;
           });
-          writeTimes.delete(st.rel);
+          // remember the removal too, so the watcher ignores our own unlink echo
+          writeTimes.set(st.rel, Date.now());
         }
         for (const w of waiters) w.resolve();
       } catch (err) {
