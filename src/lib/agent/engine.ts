@@ -36,6 +36,7 @@ export interface AgentTurn {
 
 export type AgentEvent =
   | { type: 'status'; label: string; progress?: boolean }
+  | { type: 'progress'; phase: 'load' | 'prompt'; pct: number }
   | { type: 'text'; delta: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }

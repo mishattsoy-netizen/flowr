@@ -258,6 +258,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               deltaEmitted = true
               emit({ type: 'text', delta: t })
             },
+            onProgress: (fraction, phase) => {
+              emit({ type: 'progress', phase: phase ?? 'prompt', pct: Math.round(Math.min(1, Math.max(0, fraction)) * 100) })
+            },
             onReasoning: (t) => {
               if (!thinkingSeen || warned) {
                 thinkingSeen = true

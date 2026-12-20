@@ -53,6 +53,8 @@ export interface UiMessage {
   durationMs?: number
   /** True while the current status is a blocking wait (e.g. "Loading local model"). */
   statusProgress?: boolean
+  /** Real progress 0..100 for the current blocking status, when the provider reports it. */
+  progressPct?: number | null
 }
 
 export interface ChatDisplaySettings {
@@ -365,6 +367,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       let currentChatId = s.mode === 'chat' ? s.activeChatId : null
       let streamErrored = false
       let doneSeen = false
+      let statusLocked = !!opts?.initialStatus
 
       try {
         const res = await fetch('/api/ai/chat', {
@@ -391,27 +394,60 @@ export const useChatStore = create<ChatState>()((set, get) => {
               streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
               status: null,
               error: frame.error as string,
+              statusProgress: false,
+              progressPct: null,
               model: typeof frame.model === 'string' ? frame.model : m.model,
             }))
             return
           }
           if (typeof frame.status === 'string') {
-            patchMessage(aId, (m) => ({ ...m, status: frame.status as string, statusProgress: frame.progress === true }))
+            if (!statusLocked) {
+              patchMessage(aId, (m) => ({
+                ...m,
+                status: frame.status as string,
+                statusProgress: frame.progress === true,
+                progressPct: null,
+              }))
+            }
+            return
+          }
+          if (frame.type === 'progress' && typeof frame.pct === 'number') {
+            if (!statusLocked) {
+              const pct = Math.max(0, Math.min(100, frame.pct as number))
+              patchMessage(aId, (m) => ({ ...m, progressPct: pct }))
+            }
             return
           }
           if (typeof frame.content === 'string' && frame.content.length > 0) {
+            statusLocked = false
             const delta = frame.content
-            patchMessage(aId, (m) => ({ ...m, content: m.content + delta, status: null, statusProgress: false }))
+            patchMessage(aId, (m) => ({
+              ...m,
+              content: m.content + delta,
+              status: null,
+              statusProgress: false,
+              progressPct: null,
+            }))
             return
           }
           switch (frame.type) {
             case 'thinking':
-              patchMessage(aId, (m) => ({ ...m, reasoning: (m.reasoning ?? '') + String(frame.delta ?? '') }))
+              statusLocked = false
+              patchMessage(aId, (m) => ({
+                ...m,
+                reasoning: (m.reasoning ?? '') + String(frame.delta ?? ''),
+                status: null,
+                statusProgress: false,
+                progressPct: null,
+              }))
               break
             case 'tool_call':
+              statusLocked = false
               patchMessage(aId, (m) => ({
                 ...m,
                 status: null,
+                statusProgress: false,
+                progressPct: null,
                 tools: [
                   ...m.tools,
                   { id: String(frame.id), name: String(frame.name), args: frame.args, state: 'running' as const },

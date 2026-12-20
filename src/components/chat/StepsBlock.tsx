@@ -71,7 +71,18 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
  * Live status line: shimmering label that slides the old status up and out
  * while the new one slides in from below, followed by the elapsed timer.
  */
-export function StatusLine({ label, progress, startedAt }: { label: string; progress?: boolean; startedAt?: number }) {
+export function StatusLine({
+  label,
+  progress,
+  startedAt,
+  pct,
+}: {
+  label: string
+  progress?: boolean
+  startedAt?: number
+  /** Real progress 0..100 when the provider reports it (otherwise an estimate fills the bar). */
+  pct?: number | null
+}) {
   const [current, setCurrent] = useState(label)
   const [leaving, setLeaving] = useState<string | null>(null)
   const [fill, setFill] = useState(0)
@@ -90,6 +101,10 @@ export function StatusLine({ label, progress, startedAt }: { label: string; prog
       setFill(0)
       return
     }
+    if (typeof pct === 'number') {
+      setFill(Math.max(0, Math.min(100, pct)))
+      return
+    }
     const start = Date.now()
     const expected = current.startsWith('Loading') ? 20_000 : current.startsWith('Processing') ? 35_000 : 12_000
     const tick = () => {
@@ -99,7 +114,7 @@ export function StatusLine({ label, progress, startedAt }: { label: string; prog
     tick()
     const timer = setInterval(tick, 200)
     return () => clearInterval(timer)
-  }, [progress, current])
+  }, [progress, current, pct])
 
   return (
     <span className="inline-flex max-w-full flex-col gap-1">
@@ -382,6 +397,8 @@ interface StepsBlockProps {
   status?: string | null
   /** True when the current status is a blocking wait (shows a progress bar). */
   progress?: boolean
+  /** Real progress 0..100 for the blocking status, when available. */
+  progressPct?: number | null
   /** Epoch ms when the reply started (drives the live elapsed timer). */
   startedAt?: number
   /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
@@ -392,7 +409,16 @@ interface StepsBlockProps {
  * All process steps for one reply (thinking + tool calls) tucked into one
  * quiet disclosure above the final answer.
  */
-export function StepsBlock({ reasoning, tools, streaming, status, progress, startedAt, durationMs }: StepsBlockProps) {
+export function StepsBlock({
+  reasoning,
+  tools,
+  streaming,
+  status,
+  progress,
+  progressPct,
+  startedAt,
+  durationMs,
+}: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
   const runningTool = tools.find((t) => t.state === 'running')
   const total = tools.length + (reasoning ? 1 : 0)
@@ -415,7 +441,12 @@ export function StepsBlock({ reasoning, tools, streaming, status, progress, star
         className="flex min-h-7 w-fit items-center gap-1.5 py-0.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
-          <StatusLine label={liveLabel} progress={progress && !runningTool} startedAt={startedAt} />
+          <StatusLine
+            label={liveLabel}
+            progress={progress && !runningTool}
+            pct={progress && !runningTool ? (progressPct ?? null) : null}
+            startedAt={startedAt}
+          />
         ) : (
           <span>{settledLabel}</span>
         )}

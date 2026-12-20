@@ -51,6 +51,8 @@ export interface ModelRequest {
   thinking?: boolean
   /** Streaming reasoning text, when the provider returns it separately. */
   onReasoning?: (text: string) => void
+  /** Real local progress: fraction 0..1 of prompt processing (llama-server `return_progress`). */
+  onProgress?: (fraction: number, phase?: 'load' | 'prompt') => void
 }
 
 export interface ModelResponse {

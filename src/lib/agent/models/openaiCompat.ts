@@ -38,6 +38,8 @@ interface StreamChunk {
     finish_reason?: string | null
   }>
   usage?: { prompt_tokens?: number; completion_tokens?: number }
+  prompt_progress?: { total?: number; processed?: number; progress?: number } | null
+
 }
 
 function cleanMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {
@@ -76,6 +78,9 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
         body.tool_choice = 'auto'
       }
       if (opts.includeUsage) body.stream_options = { include_usage: true }
+      // llama-server (and LM Studio, which ignores it) returns prompt-processing progress chunks for this.
+      if (provider === 'lmstudio' && !opts.includeUsage) body.return_progress = true
+      else if (provider === 'lmstudio') body.return_progress = true
       // OpenRouter reasoning controls (docs: reasoning.effort = max|xhigh|high|medium|low|minimal|none).
       // LM Studio ignores effort via the API, so nothing is sent there.
       if (provider === 'openrouter') {
@@ -145,6 +150,18 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
             usage = {
               promptTokens: Number(chunk.usage.prompt_tokens) || 0,
               completionTokens: Number(chunk.usage.completion_tokens) || 0,
+            }
+          }
+          const pp = chunk.prompt_progress
+          if (pp && typeof pp === 'object') {
+            const frac =
+              typeof pp.progress === 'number'
+                ? pp.progress
+                : typeof pp.processed === 'number' && typeof pp.total === 'number' && pp.total > 0
+                  ? pp.processed / pp.total
+                  : undefined
+            if (typeof frac === 'number' && Number.isFinite(frac)) {
+              req.onProgress?.(Math.min(1, Math.max(0, frac)), 'prompt')
             }
           }
           const choice = chunk.choices?.[0]

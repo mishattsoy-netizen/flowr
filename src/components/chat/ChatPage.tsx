@@ -101,13 +101,19 @@ function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDispl
           streaming={!!m.streaming}
           status={m.status}
           progress={!!m.statusProgress}
+          progressPct={m.progressPct ?? null}
           startedAt={m.startedAt}
           durationMs={m.durationMs}
         />
       ) : null}
       {showStatus ? (
         <div className="flex items-center py-0.5">
-          <StatusLine label={m.status as string} progress={!!m.statusProgress} startedAt={m.startedAt} />
+          <StatusLine
+            label={m.status as string}
+            progress={!!m.statusProgress}
+            pct={m.progressPct ?? null}
+            startedAt={m.startedAt}
+          />
         </div>
       ) : null}
       {isLast && !m.streaming && deleteItems.length > 0 ? <DeleteConfirmCard items={deleteItems} /> : null}

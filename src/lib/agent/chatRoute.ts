@@ -16,6 +16,7 @@ import {
   type TranscriptTurn,
 } from './transcripts'
 import { localModelState } from './localModelState'
+import { lmStudioPromptProgress } from './localProgress'
 import { readEnv as readVaultEnv } from '@/lib/vault/env'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
 import type { FlowrConfig } from '@/lib/vault/schemas'
@@ -329,26 +330,38 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             send({ status: label, ...(progress ? { progress: true } : {}) })
           }
           const localProvider = cfg.model.provider === 'ollama' || cfg.model.provider === 'lmstudio'
+          const streamStartedAt = Date.now()
           if (localProvider) {
             const prov = cfg.model.provider as 'ollama' | 'lmstudio'
             const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
             const st = await localModelState(prov, baseUrl, cfg.model.model)
-            if (st && !st.loaded && st.loading) {
-              sendStatus('Loading local model…', true)
-              pollTimer = setInterval(() => {
-                void (async () => {
+            const wasLoading = !!(st && !st.loaded && st.loading)
+            if (wasLoading) sendStatus('Loading local model…', true)
+            else sendStatus('Processing…', true)
+
+            let lastPct: number | null = null
+            let lastStateCheck = Date.now()
+            pollTimer = setInterval(() => {
+              void (async () => {
+                if (!pollTimer) return
+                // Model load state (cheap check every ~1.5s while still loading)
+                if (lastStatus === 'Loading local model…' && Date.now() - lastStateCheck > 1400) {
+                  lastStateCheck = Date.now()
                   const s2 = await localModelState(prov, baseUrl, cfg.model.model)
-                  if (s2?.loaded && pollTimer) {
-                    stopPoll()
-                    if (lastStatus === 'Loading local model…') sendStatus('Processing prompt…', true)
+                  if (s2?.loaded) sendStatus('Processing…', true)
+                }
+                // Real prompt-processing progress (LM Studio server log; llama-server sends its own frames)
+                if (prov === 'lmstudio' && (lastStatus === 'Processing…' || lastStatus === null)) {
+                  const pct = await lmStudioPromptProgress(cfg.model.model, streamStartedAt)
+                  if (pct !== null && pct !== lastPct && pollTimer) {
+                    lastPct = pct
+                    send({ type: 'progress', phase: 'prompt', pct })
                   }
-                })()
-              }, 1500)
-            } else {
-              sendStatus('Processing prompt…', true)
-            }
+                }
+              })()
+            }, 400)
           } else {
-            sendStatus('Processing prompt…', true)
+            sendStatus('Processing…', true)
           }
 
           for await (const ev of engine.stream({
@@ -368,6 +381,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 if (!(ev.label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer)) {
                   lastStatus = ev.label
                   send({ status: ev.label, ...(ev.progress ? { progress: true } : {}) })
+                }
+                break
+              case 'progress':
+                if (lastStatus === 'Processing…' || lastStatus === 'Loading local model…') {
+                  send({ type: 'progress', phase: ev.phase, pct: ev.pct })
                 }
                 break
               case 'text':
