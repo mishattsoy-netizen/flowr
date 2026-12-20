@@ -477,9 +477,9 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 5 — Agent loop, chat on files, web tools
+## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.5 done)
 
-### Task 5.1: `engine.ts` — the interface
+### Task 5.1: `engine.ts` — the interface ✅ done
 
 **Files:** `src/lib/agent/engine.ts`
 
@@ -494,11 +494,11 @@ export interface AgentEngine { stream(turn: AgentTurn): AsyncIterable<AgentEvent
 
 **Commit** `feat(agent): AgentEngine interface`.
 
-### Task 5.2: `registry.ts`
+### Task 5.2: `registry.ts` ✅ done
 
 **Files:** `src/lib/agent/registry.ts`, test — `ToolDef { name; description; parameters; execute(args, ctx) }`, `ToolRegistry.register`, `registerPrefixed(prefix, tools)`, name regex `^[a-zA-Z0-9_-]{1,64}$`, `list()`, `get()`. **Commit** `feat(agent): tool registry`.
 
-### Task 5.3: Model clients (4 providers)
+### Task 5.3: Model clients (4 providers) ✅ done
 
 **Files:** `src/lib/agent/models/types.ts`, `openaiCompat.ts` (LM Studio + OpenRouter), `ollama.ts`, `gemini.ts`, `index.ts` (factory by config), tests with mocked `fetch`.
 
@@ -519,7 +519,7 @@ export interface ModelClient {
 
 **Test:** each client parses a scripted SSE/JSON chunk sequence into `{ text, toolCalls }`; onDelta called in order; HTTP error → `ModelError`. **Commit** `feat(agent): model clients for ollama, lm studio, openrouter, gemini`.
 
-### Task 5.4: `loop.ts` — the built-in agent loop
+### Task 5.4: `loop.ts` — the built-in agent loop ✅ done
 
 **Files:** `src/lib/agent/loop.ts`, `context.ts`, tests; `guards.ts` extended; full design in `docs/agent-loop.md`.
 - `createBuiltinEngine({ model, tools, systemPrompt, maxHops = 50, autoCompressAt = 0.9, contextWindow })`; events per design (`status`, `text`, `tool_call`, `tool_result`, `usage`, `compressed`, `done`, `error`).
@@ -530,7 +530,7 @@ export interface ModelClient {
 
 **Test:** scripted fake model covering the 13 loop cases + context prune + auto-compress trigger at 0.90 + compression failure fallback (`docs/agent-loop.md` §8). **Commit** `feat(agent): built-in tool-calling loop`.
 
-### Task 5.5: `prompt.ts` — the system prompt
+### Task 5.5: `prompt.ts` — the system prompt ✅ done
 
 **Files:** `src/lib/agent/prompt.ts`, test. Contents (in order): core identity/behaviour (a trimmed, rewritten version of the old Flowr system prompt from `Final prompts(active1)/` — short, no router/thinking/advisor talk), `[CURRENT CONTEXT]` date/time, vault `AGENTS.md` (capped 20k chars, same idea as Hermes), Brain section via `buildBrainPromptSection('main')`, skills index (name — description per skill, from `lib/agent/skills.ts`), tool-usage rules. **Test:** contains date, brain text, skill lines; respects caps. **Commit** `feat(agent): system prompt builder`.
 
