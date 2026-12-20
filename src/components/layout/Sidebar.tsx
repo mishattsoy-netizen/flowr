@@ -2059,20 +2059,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           "select-none transition-all duration-200 flex items-center mt-auto",
           effectiveCollapsed
             ? "border-t border-[var(--bone-6)] flex-col items-center py-4 h-auto gap-4 px-0 w-full cursor-pointer"
-            : "mx-[10px] mb-3 rounded-[10px] bg-[var(--app-panel)] p-[4px] pr-2 justify-between cursor-pointer hover:bg-[var(--slider-pill)] border border-[var(--bone-3)] hover:border-[var(--bone-15)]",
+            : "mx-[10px] mb-3 rounded-[10px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] px-3 py-1.5 pr-1.5 gap-2 justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
           (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
         )}
       >
-        <div
-          className={cn(
-            "flex items-center text-left transition-all no-drag group/profile outline-none",
-            effectiveCollapsed
-              ? cn("w-10 h-10 justify-center rounded-full hover:bg-[var(--hover-bg)]", activeEntityId === 'settings' && "bg-[var(--app-dark)] text-[var(--bone-100)]")
-              : "flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1"
-          )}
-        >
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--bone-15)] to-[var(--bone-6)] flex items-center justify-center shrink-0 overflow-hidden relative">
-            <span className="text-[10px] font-bold text-[var(--bone-70)] tracking-wide group-hover/profile:text-[var(--bone-100)] transition-colors">{sidebarInitial}</span>
+        {effectiveCollapsed ? (
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--bone-15)] to-[var(--bone-6)] flex items-center justify-center shrink-0 overflow-hidden relative">
+            <span className="text-[10px] font-bold text-[var(--bone-70)] tracking-wide">{sidebarInitial}</span>
             {sidebarAvatarUrl && (
               <img
                 src={sidebarAvatarUrl}
@@ -2082,20 +2075,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
               />
             )}
           </div>
-          {!effectiveCollapsed && (
-            <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-[12px] font-semibold text-[var(--bone-100)] truncate tracking-wide leading-tight">
-                {sidebarDisplayName}
-              </span>
-              <span className="text-[10px] font-normal text-[var(--bone-30)] truncate tracking-wide leading-tight">
-                {activeWorkspace?.name || 'Personal'}
-              </span>
-            </div>
-          )}
-        </div>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-wide text-[var(--bone-70)]">
+            {activeWorkspace?.name || 'Vault'}
+          </span>
+        )}
         <div className={cn("flex items-center gap-0.5 shrink-0", effectiveCollapsed && "flex-col gap-2 py-4 h-auto")}>
-          <InstallButton collapsed={effectiveCollapsed} />
-          <Tooltip content="Vaults">
+          {effectiveCollapsed ? <InstallButton collapsed /> : null}
+          <Tooltip content="Switch vault">
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -2106,9 +2093,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 effectiveCollapsed
                   ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors border border-transparent"
                   : cn(
-                    "btn-sidebar-utility rounded-[7px] w-7 h-7 flex items-center justify-center hover:!bg-[var(--slider-pill)] hover:text-[var(--bone-100)] transition-colors duration-200 text-[var(--bone-70)]",
-                    contextMenu?.source === 'spaces' && "!bg-[var(--slider-pill)] !text-[var(--bone-100)] opacity-100"
-                  )
+                      "flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors duration-200",
+                      contextMenu?.source === 'spaces' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
+                    )
               )}
             >
               <ChevronsUpDown strokeWidth={2} className="w-3.5 h-3.5" />
