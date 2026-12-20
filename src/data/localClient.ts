@@ -29,10 +29,17 @@ export type KeysState = Record<ProviderKeyName, KeyState>;
 
 export interface LocalConfigState {
   vaultPath: string;
-  model: { provider: AIProviderId; model: string; temperature: number };
+  model: {
+    provider: AIProviderId
+    model: string
+    temperature: number
+    effort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    thinking?: boolean
+  };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
   agent: { auto_compress_at: number };
+  ui?: { chat: { show_thinking: boolean; tool_display: 'compact' | 'extended'; process_after: 'show' | 'collapse' | 'hide' } };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   keys: KeysState;
 }

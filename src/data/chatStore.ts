@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { vaultClient } from '@/data/vaultClient'
 import { localClient } from '@/data/localClient'
+import type { EffortLevel } from '@/lib/agent/models/types'
 import { pumpSse } from '@/lib/chat/sse'
 import { parseChatTurns, type TranscriptTurn } from '@/lib/chat/transcript'
 import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
@@ -52,6 +53,15 @@ export interface ChatDisplaySettings {
   processAfter: 'show' | 'collapse' | 'hide'
 }
 
+export interface ModelSelection {
+  provider: string
+  model: string
+  /** null = use the model's/provider's default */
+  effort: EffortLevel | null
+  /** null = model default; false/true = explicit */
+  thinking: boolean | null
+}
+
 export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
   showThinking: true,
   toolDisplay: 'compact',
@@ -86,6 +96,7 @@ export interface ChatState {
   notice: ChatNotice | null
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
+  modelSelection: ModelSelection | null
   lastUsage: { promptTokens: number; completionTokens: number } | null
   tempSummary: UiSummary | null
 
@@ -102,6 +113,7 @@ export interface ChatState {
   setFavorite: (id: string, favorite: boolean) => Promise<void>
   clearNotice: () => void
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
+  setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
 }
 
 let controller: AbortController | null = null
@@ -205,6 +217,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     notice: null,
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
+    modelSelection: null,
     lastUsage: null,
     tempSummary: null,
 
@@ -224,6 +237,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const cfg = await localClient.getConfig()
         set({
           modelLabel: modelLabelFor(cfg.model),
+          modelSelection: {
+            provider: cfg.model.provider,
+            model: cfg.model.model,
+            effort: cfg.model.effort ?? null,
+            thinking: typeof cfg.model.thinking === 'boolean' ? cfg.model.thinking : null,
+          },
           chatSettings: chatSettingsFromConfig((cfg as unknown as { ui?: unknown }).ui),
         })
       } catch {
@@ -310,6 +329,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           signal: ctrl.signal,
           body: JSON.stringify({
             prompt: text,
+            ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
+            ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
             ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
           }),
@@ -520,5 +541,26 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     clearNotice: () => set({ notice: null }),
     setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
+
+    setModelSelection: async (patch) => {
+      const cur: ModelSelection = get().modelSelection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
+      const next: ModelSelection = { ...cur, ...patch }
+      set({
+        modelSelection: next,
+        modelLabel: modelLabelFor({ provider: next.provider as never, model: next.model }),
+      })
+      try {
+        await localClient.patchConfig({
+          model: {
+            provider: next.provider as never,
+            model: next.model,
+            ...(next.effort ? { effort: next.effort } : {}),
+            ...(typeof next.thinking === 'boolean' ? { thinking: next.thinking } : {}),
+          } as never,
+        })
+      } catch {
+        /* optimistic: keep the choice in memory even if the save failed */
+      }
+    },
   }
 })

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
-  ArrowUp,
   ChevronDown,
   Download,
   Eraser,
@@ -11,10 +10,6 @@ import {
   Loader2,
   MessageCircleDashed,
   Minimize2,
-  Plus,
-  Sparkles,
-  Square,
-  Wrench,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip } from '@/components/layout/Tooltip'
@@ -28,7 +23,7 @@ import {
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { ToolChips } from './ToolChips'
-import { ContextMeter } from './ContextMeter'
+import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
 
 const MAX_ATTACHMENT_CHARS = 20_000
@@ -150,7 +145,6 @@ export default function ChatPage() {
   const isStreaming = useChatStore((s) => s.isStreaming)
   const isCompressing = useChatStore((s) => s.isCompressing)
   const notice = useChatStore((s) => s.notice)
-  const modelLabel = useChatStore((s) => s.modelLabel)
   const chatSettings = useChatStore((s) => s.chatSettings)
   const lastUsage = useChatStore((s) => s.lastUsage)
   const loadConversations = useChatStore((s) => s.loadConversations)
@@ -282,132 +276,37 @@ export default function ChatPage() {
   }
 
   const composer = (
-    <div className="w-full max-w-3xl mx-auto px-6 pb-6">
-      {attachments.length > 0 ? (
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {attachments.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
-              title="Remove attachment"
-              className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2.5 text-[11.5px] font-medium text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-            >
-              {a.name}
-              <span className="opacity-60">×</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div
-        className={cn(
-          'rounded-[20px] border border-[var(--bone-8)] bg-[var(--surface-card)] px-3 pb-2 pt-2.5 transition-colors',
-          'focus-within:border-[var(--bone-12)]',
-        )}
-      >
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={input}
-          readOnly={isCompressing}
-          onChange={(e) => {
-            setInput(e.target.value)
-            if (notice) clearNotice()
-          }}
-          onKeyDown={onKeyDown}
-          placeholder={isCompressing ? 'Compressing the conversation…' : 'Ask Flowr AI'}
-          aria-label="Message Flowr AI"
-          className="max-h-[200px] w-full resize-none bg-transparent px-1.5 pt-1 text-[14px] leading-[1.5] text-[var(--bone-100)] placeholder:text-[var(--bone-40)] outline-none"
-        />
-        <div className="mt-1.5 flex items-center gap-1">
-          <Tooltip content="Attach a text file">
-            <button
-              type="button"
-              aria-label="Attach files"
-              disabled={isBusy}
-              onClick={() => fileRef.current?.click()}
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
-          <input ref={fileRef} type="file" multiple accept=".txt,.md,.markdown,.json,.csv,.yaml,.yml,.log,text/*" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
-          <Tooltip content="Tools & skills — coming soon">
-            <button
-              type="button"
-              aria-label="Tools and skills"
-              disabled
-              className="flex h-7 w-7 cursor-default items-center justify-center rounded-[8px] text-[var(--bone-70)] opacity-50"
-            >
-              <Wrench className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
-          <div className="ml-0.5 flex items-center gap-1.5 px-1.5 text-[13px] font-medium tracking-wide text-[var(--bone-70)]">
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={2} />
-            main
-          </div>
-
-          <div className="flex-1" />
-
-          <ContextMeter
-            promptTokens={lastUsage?.promptTokens}
-            completionTokens={lastUsage?.completionTokens}
-            estimateTokens={estimate}
-            window={DEFAULT_CONTEXT_WINDOW}
-            onCompress={() => void compress()}
-            compressing={isCompressing}
-            disabled={isStreaming || messages.length === 0}
-          />
-          <div
-            className="ml-1.5 h-7 max-w-[200px] truncate rounded-full bg-[var(--bone-6)] px-2.5 text-[12px] font-medium leading-7 text-[var(--bone-80)]"
-            title={modelLabel ?? 'No model selected'}
-          >
-            {modelLabel ?? 'No model selected'}
-          </div>
-          {isStreaming ? (
-            <button
-              type="button"
-              aria-label="Stop generating"
-              onClick={stop}
-              className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#E5484D] text-white transition-opacity hover:opacity-90"
-            >
-              <Square className="h-3 w-3 fill-current" strokeWidth={0} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label="Send message"
-              disabled={isBusy || (!input.trim() && attachments.length === 0)}
-              onClick={() => void submit()}
-              className={cn(
-                'ml-0.5 flex h-8 w-8 items-center justify-center rounded-full transition-colors',
-                isBusy || (!input.trim() && attachments.length === 0)
-                  ? 'cursor-default bg-[var(--bone-8)] text-[var(--bone-40)]'
-                  : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
-              )}
-            >
-              {isCompressing ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} /> : <ArrowUp className="h-4 w-4" strokeWidth={2.4} />}
-            </button>
-          )}
-        </div>
+    <div className="mx-auto w-full max-w-3xl">
+    <Composer
+      input={input}
+      onInput={(v) => {
+        setInput(v)
+        if (notice) clearNotice()
+      }}
+      onKeyDown={onKeyDown}
+      onSend={() => void submit()}
+      onStop={stop}
+      isStreaming={isStreaming}
+      isCompressing={isCompressing}
+      sendDisabled={isBusy || (!input.trim() && attachments.length === 0)}
+      attachments={attachments}
+      onRemoveAttachment={(id) => setAttachments((prev) => prev.filter((x) => x.id !== id))}
+      fileInputRef={fileRef}
+      onFilesAdded={(files) => void onFiles(files)}
+      usage={lastUsage}
+      estimateTokens={estimate}
+      window={DEFAULT_CONTEXT_WINDOW}
+      onCompress={() => void compress()}
+    />
+    {notice ? (
+      <div className="-mt-2 flex items-start gap-1.5 px-6 pb-3 text-[12px] leading-relaxed text-danger">
+        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <span className="flex-1">{notice.text}</span>
+        <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-50)] hover:text-[var(--bone-100)]">
+          Dismiss
+        </button>
       </div>
-
-      {notice ? (
-        <div className="mt-2 flex items-start gap-1.5 text-[12px] leading-relaxed text-danger">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-          <span className="flex-1">{notice.text}</span>
-          <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-50)] hover:text-[var(--bone-100)]">
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-
-      {!empty ? (
-        <p className="mt-2 text-center text-[11.5px] tracking-wide text-[var(--bone-40)]">
-          Flowr AI can make mistakes. Please verify important information.
-        </p>
-      ) : null}
+    ) : null}
     </div>
   )
 
