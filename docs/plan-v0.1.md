@@ -920,3 +920,7 @@ Uses the old Supabase URL + service key from env (run once, never committed) →
 
 ### 5c polish — memory UX pass ✅ done (2026-12-21)
 Popup memory details/editor replacing inline editing (node-details hierarchy: percentage bar, serif title, coloured icon rows), mandatory end date for temporary memories (default TTL setting removed), manageable groups (add/remove, reassign to Other), plain-language budget labels (Always included / When relevant), visible Ask Flowr card, stats grid removed, solid dimmed empty states, per-memory Ask Flowr change strip backed by `target_memory_id`.
+
+
+### 5c polish 2 — cards, popup spacing, calendar, tooltips, colored tabs ✅ done (2026-12-21)
+Sans card titles, dim last edited, group counts beside titles, budget bar includes stored memories as When relevant, boxed larger popup with tighter rows, custom start/end calendar, 3+ tags pill, red-tinted delete hover, Flowr Tooltips replacing native titles, colored Segmented tabs (saving/budget) and icons in Appearance segmented controls.

@@ -85,3 +85,9 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 - Groups are user-manageable (add / remove any except `Other`, memories reassigned to `Other`, removed defaults restorable via `.groups.json` `removed` list).
 - Labels: Always included (replaces pinned/core profile) and When relevant (replaces On demand); stats grid removed; page lead shortened; Ask card made visible; no dashed empty states and From you empty state dimmed; no personal placeholder examples.
 - `POST /api/memory/ask` accepts `target_memory_id` for the per-memory change request strip.
+
+
+## 2026-12-21 — Memory polish pass
+- Cards: sans titles, dim last-edited line, counts next to group headings; popup enlarged with boxed title/body, tighter label→control grid, optional Starts + required Ends on via custom Calendar popover, 3+ tags in pill, red delete hover; custom Flowr Tooltips throughout memory UI.
+- Memory page budget bar reflects all active stored memories (Always included = pinned/core; When relevant = the rest).
+- Segmented supports option icon/color; saving and budget tabs coloured; Appearance theme/context-meter/font/density tabs show icons.
