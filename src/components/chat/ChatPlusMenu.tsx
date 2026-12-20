@@ -44,7 +44,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
 
       {/* Extensions — stubs */}
       <div className="flex flex-col gap-[2px]">
-        <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-40)] cursor-not-allowed opacity-50">
+        <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-35)] cursor-not-allowed opacity-50">
           <Plug className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
           <div className="flex flex-col">
             <p className="tracking-wide text-[var(--bone-70)]">Extensions</p>
@@ -56,7 +56,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
       <div className="popup-divider" />
 
       {/* Design Mode — stub */}
-      <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-40)] cursor-not-allowed opacity-50">
+      <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-35)] cursor-not-allowed opacity-50">
         <Wand2 className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
         <div className="flex flex-col">
           <p className="tracking-wide text-[var(--bone-70)]">Design Mode</p>

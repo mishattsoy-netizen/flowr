@@ -63,7 +63,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(beforeTokens)} tokens</span>
           <span className="text-[11px] text-[var(--bone-60)]">{beforeMsgs} messages</span>
         </div>
-        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--bone-45)]" strokeWidth={2} />
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
         <div className="flex flex-col gap-0.5">
           <span className="text-[11px] font-medium text-[var(--bone-70)]">After</span>
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(afterTokens)} tokens</span>
@@ -121,7 +121,7 @@ function MessageActions({ message }: { message: UiMessage }) {
     }
   }
   const btn =
-    'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-45)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
+    'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
   return (
     <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
       <button type="button" aria-label="Copy message" title="Copy" className={btn} onClick={() => void copy()}>
@@ -455,7 +455,7 @@ export default function ChatPage() {
       <div className="-mt-2 flex items-start gap-1.5 px-6 pb-3 text-[12px] leading-relaxed text-danger">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
         <span className="flex-1">{notice.text}</span>
-        <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-50)] hover:text-[var(--bone-100)]">
+        <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-60)] hover:text-[var(--bone-100)]">
           Dismiss
         </button>
       </div>
@@ -544,7 +544,7 @@ export default function ChatPage() {
             <div className="relative z-10 flex flex-col items-center text-center">
               {mode === 'temp' ? (
                 <>
-                  <MessageCircleDashed className="mb-4 h-10 w-10 text-[var(--bone-40)]" strokeWidth={1.5} />
+                  <MessageCircleDashed className="mb-4 h-10 w-10 text-[var(--bone-35)]" strokeWidth={1.5} />
                   <h1 className="mb-1 font-display text-[32px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
                     {greeting()}
                   </h1>
@@ -594,7 +594,7 @@ export default function ChatPage() {
               window.getSelection()?.removeAllRanges()
               setSelPopup(null)
             }}
-            className="flex items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="flex items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[12px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
           >
             <Reply className="h-3 w-3" strokeWidth={2} />
             Reply

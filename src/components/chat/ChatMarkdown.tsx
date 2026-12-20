@@ -108,7 +108,7 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
               {children}
             </pre>
           ),
-          hr: () => <hr className="my-3 border-[var(--bone-8)]" />,
+          hr: () => <hr className="my-3 border-[var(--bone-6)]" />,
           table: ({ children }) => (
             <div className="mb-2.5 overflow-x-auto">
               <table className="w-full border-collapse text-[13px]">{children}</table>

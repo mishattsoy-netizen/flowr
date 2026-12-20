@@ -212,6 +212,16 @@ function ContextRing({
               title={`Auto-compress at ${threshold}%`}
             />
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              useStore.getState().openModal({ kind: 'settings', tab: 'models' })
+            }}
+            className="block w-full px-2.5 pb-2 text-left text-[10.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+          >
+            Auto-compress at {threshold}%
+          </button>
           {info.tone !== 'ok' ? (
             <p className={cn('px-2.5 pb-1.5 text-[11px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
               {info.tone === 'danger'
@@ -239,20 +249,10 @@ function ContextRing({
             </button>
           </div>
           {!canCompress ? (
-            <p className="px-2.5 pb-1 text-[10.5px] leading-relaxed text-[var(--bone-40)]">
+            <p className="px-2 pb-1.5 pt-1 text-center text-[11px] leading-relaxed text-[var(--bone-35)]">
               Needs at least 5% of context used.
             </p>
           ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              useStore.getState().openModal({ kind: 'settings', tab: 'models' })
-            }}
-            className="w-full px-2.5 pb-1.5 pt-1 text-left text-[10.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
-          >
-            Auto-compress at {threshold}% · Settings → Models
-          </button>
         </div>
       ) : null}
     </div>
@@ -391,18 +391,18 @@ export function Composer(props: ComposerProps) {
       <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2 py-1.5 transition-colors hover:border-[var(--bone-15)] focus-within:border-[var(--bone-15)]">
         {replyTo ? (
           <div className="mb-1.5 flex items-center gap-2 rounded-[10px] bg-[var(--bone-6)] py-1.5 pl-2.5 pr-1.5">
-            <Reply className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium tracking-wide text-[var(--bone-85)]">
+            <Reply className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium tracking-wide text-[var(--bone-90)]">
               “{replyTo.text.replace(/\s+/g, ' ')}”
             </span>
-            <span className="shrink-0 rounded-[6px] bg-[var(--bone-8)] px-1.5 py-[1px] text-[10.5px] font-medium text-[var(--bone-55)]">
+            <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[10.5px] font-medium text-[var(--bone-60)]">
               {replyTo.author === 'you' ? 'You' : 'Flowr'}
             </span>
             <button
               type="button"
               aria-label="Cancel reply"
               onClick={() => setReplyTo(null)}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-55)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
@@ -489,7 +489,7 @@ export function Composer(props: ComposerProps) {
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
           ) : isCompressing ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-8)] text-[var(--bone-35)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-35)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (
@@ -501,7 +501,7 @@ export function Composer(props: ComposerProps) {
               className={cn(
                 'flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors',
                 sendDisabled
-                  ? 'cursor-default bg-[var(--bone-8)] text-[var(--bone-35)]'
+                  ? 'cursor-default bg-[var(--bone-6)] text-[var(--bone-35)]'
                   : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
               )}
             >
