@@ -38,7 +38,7 @@ const keyOf = (i: DeleteItem) => `${i.kind}:${i.id}`
  * red Delete / Cancel at the bottom. Deleting goes through the vault API, then
  * the chat sends a follow-up turn so the agent can confirm.
  */
-export function DeleteConfirmCard({ items }: { items: DeleteItem[] }) {
+export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; startedAt?: number }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(items.map(keyOf)))
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'cancelled'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +84,7 @@ export function DeleteConfirmCard({ items }: { items: DeleteItem[] }) {
       ]
       void useChatStore.getState().send(
         `Confirmed: delete ${names}. ${chosen.length === 1 ? 'It is' : 'They are'} removed from the vault — confirm briefly.`,
-        { preSteps: steps, initialStatus: 'Deleting files…' },
+        { preSteps: steps, initialStatus: 'Deleting files…', startedAt: startedAt ?? Date.now() },
       )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

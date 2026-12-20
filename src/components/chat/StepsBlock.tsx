@@ -84,15 +84,10 @@ export function StatusLine({
   pct?: number | null
 }) {
   const [current, setCurrent] = useState(label)
-  const [leaving, setLeaving] = useState<string | null>(null)
   const [fill, setFill] = useState(0)
 
   useEffect(() => {
-    if (label === current) return
-    setLeaving(current)
-    setCurrent(label)
-    const timer = setTimeout(() => setLeaving(null), 190)
-    return () => clearTimeout(timer)
+    if (label !== current) setCurrent(label)
   }, [label, current])
 
   // Determinate-looking blue fill for blocking statuses (0 → ~94%, no number shown).
@@ -119,13 +114,8 @@ export function StatusLine({
   return (
     <span className="inline-flex max-w-full flex-col gap-1">
       <span className="inline-flex items-center gap-1.5">
-        <span className="relative inline-grid h-[18px] items-center overflow-hidden align-middle">
-          {leaving && leaving !== current ? (
-            <span className="status-leave col-start-1 row-start-1 inline-flex pointer-events-none">
-              <StatusText label={leaving} />
-            </span>
-          ) : null}
-          <span key={current} className="status-enter col-start-1 row-start-1 inline-flex">
+        <span className="relative inline-flex h-[18px] items-center overflow-hidden align-middle">
+          <span key={current} className="status-enter inline-flex">
             <StatusText label={current} />
           </span>
         </span>

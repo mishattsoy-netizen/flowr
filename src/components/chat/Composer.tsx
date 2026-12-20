@@ -14,6 +14,7 @@ import {
   Minimize2,
   Plus,
   RefreshCw,
+  Reply,
   Search,
   Settings2,
   Square,
@@ -30,8 +31,11 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 
 const PANEL =
   'absolute z-50 overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
-const ROW =
-  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
+const ROW_PLAIN =
+  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide transition-colors'
+/** Menu/popup row hover: a translucent highlight so it reads as a highlight over the glass panel, not a solid slab. */
+const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]'
+const ROW = `${ROW_PLAIN} text-[var(--bone-70)] ${ROW_HOVER} hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`
 const ICON = 'h-3.5 w-3.5 shrink-0 opacity-60'
 
 export interface ComposerAttachment {
@@ -180,7 +184,7 @@ function ContextRing({
           </span>
         )}
         {!open ? (
-          <span className="pointer-events-none absolute bottom-full right-0 z-50 mb-1.5 hidden whitespace-nowrap rounded-[6px] border border-[var(--bone-10)] bg-[var(--color-panel)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.25)] group-hover:block">
+          <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-[var(--bone-10)] bg-[var(--color-panel)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.25)] group-hover:block">
             {info.compact}
           </span>
         ) : null}
@@ -221,10 +225,10 @@ function ContextRing({
             onClick={onCompress}
             disabled={compressOff}
             className={cn(
-              ROW,
+              ROW_PLAIN,
               canCompress && !disabled && !compressing
-                ? 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]'
-                : 'cursor-not-allowed opacity-45 hover:bg-transparent',
+                ? `text-[var(--brand-blue)] ${ROW_HOVER}`
+                : 'cursor-not-allowed text-[var(--bone-70)] opacity-40',
             )}
           >
             {compressing ? (
@@ -232,8 +236,13 @@ function ContextRing({
             ) : (
               <Minimize2 className={ICON} strokeWidth={2} />
             )}
-            {compressing ? 'Compressing…' : canCompress ? 'Compress now' : 'Compress now · needs 5%'}
+            {compressing ? 'Compressing…' : 'Compress now'}
           </button>
+          {!canCompress ? (
+            <p className="px-2.5 pb-1 text-[10.5px] leading-relaxed text-[var(--bone-40)]">
+              Needs at least 5% of context used.
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -268,6 +277,13 @@ export function Composer(props: ComposerProps) {
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
+  const replyTo = useChatStore((s) => s.replyTo)
+  const setReplyTo = useChatStore((s) => s.setReplyTo)
+
+  // Jump into the input as soon as the user picks Reply.
+  useEffect(() => {
+    if (replyTo) taRef.current?.focus()
+  }, [replyTo])
   const { isRecording, volume, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
 
   const loadCfg = useCallback(async (spinner = false) => {
@@ -373,6 +389,25 @@ export function Composer(props: ComposerProps) {
 
       {/* Bar: + · text · mic/send on one row */}
       <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2 py-1.5 transition-colors hover:border-[var(--bone-15)] focus-within:border-[var(--bone-15)]">
+        {replyTo ? (
+          <div className="mb-1.5 flex items-center gap-2 rounded-[10px] bg-[var(--bone-6)] py-1.5 pl-2.5 pr-1.5">
+            <Reply className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium tracking-wide text-[var(--bone-85)]">
+              “{replyTo.text.replace(/\s+/g, ' ')}”
+            </span>
+            <span className="shrink-0 rounded-[6px] bg-[var(--bone-8)] px-1.5 py-[1px] text-[10.5px] font-medium text-[var(--bone-55)]">
+              {replyTo.author === 'you' ? 'You' : 'Flowr'}
+            </span>
+            <button
+              type="button"
+              aria-label="Cancel reply"
+              onClick={() => setReplyTo(null)}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-55)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
         <div className="flex items-end gap-1">
           <div className="relative">
             <button

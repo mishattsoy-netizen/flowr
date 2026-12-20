@@ -55,6 +55,8 @@ export interface UiMessage {
   statusProgress?: boolean
   /** Real progress 0..100 for the current blocking status, when the provider reports it. */
   progressPct?: number | null
+  /** Quoted message this message replies to (selection reply / whole-message reply). */
+  quote?: { author: 'you' | 'flowr'; text: string }
   /** Before/after card shown on the summary message after a compression. */
   compression?: {
     beforeTokens?: number
@@ -77,6 +79,31 @@ export interface SendOptions {
   preSteps?: UiToolCall[]
   /** Status shown immediately while the request starts (e.g. "Deleting files…"). */
   initialStatus?: string
+  /** Backdated start for the reply's timer so it continues from the previous turn's elapsed time. */
+  startedAt?: number
+}
+
+export interface ReplyTarget {
+  messageId: string
+  author: 'you' | 'flowr'
+  text: string
+}
+
+/** Quote line the model sees (and that is persisted in the transcript, parsed back into `quote`). */
+export function formatQuotePrompt(reply: { author: 'you' | 'flowr'; text: string }): string {
+  const who = reply.author === 'you' ? 'You' : 'Flowr'
+  const clean = reply.text.replace(/\s+/g, ' ').trim().slice(0, 600)
+  return `> ${who}: "${clean}"`
+}
+
+const QUOTE_LINE_RE = /^>\s*(You|Flowr):\s*"(.*)"\s*$/
+function splitQuote(content: string): { quote?: { author: 'you' | 'flowr'; text: string }; content: string } {
+  const lines = content.split('\n')
+  const m = QUOTE_LINE_RE.exec((lines[0] ?? '').trim())
+  if (!m) return { content }
+  const rest = lines.slice(1)
+  if (rest.length && rest[0].trim() === '') rest.shift()
+  return { quote: { author: m[1] === 'You' ? 'you' : 'flowr', text: m[2] }, content: rest.join('\n').trim() }
 }
 
 export interface ModelSelection {
@@ -127,6 +154,8 @@ export interface ChatState {
   modelSelection: ModelSelection | null
   /** Real context window reported by the server for the current model (null = default). */
   contextWindow: number | null
+  /** Message the composer is currently replying to (quote strip above the input). */
+  replyTo: ReplyTarget | null
   /** Auto-compress threshold from flowr.yaml `agent.auto_compress_at` (0..1), for the meter popup. */
   autoCompressAt: number
   lastUsage: { promptTokens: number; completionTokens: number } | null
@@ -144,6 +173,7 @@ export interface ChatState {
   renameChat: (id: string, title: string) => Promise<void>
   setFavorite: (id: string, favorite: boolean) => Promise<void>
   clearNotice: () => void
+  setReplyTo: (target: ReplyTarget | null) => void
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
 }
@@ -202,11 +232,13 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
 function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
   const id = turn.role === 'user' ? 'u' : 'a'
   const meta = turn.meta
+  const parsed = turn.role === 'user' ? splitQuote(turn.content) : { content: turn.content }
   return {
     id: `md-${id}-${idx}`,
     role: turn.role,
-    content: turn.content,
+    content: parsed.content,
     tools: turn.tools.map(toolFromLogLine),
+    ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
@@ -279,7 +311,12 @@ function offlineMeterFromChat(chat: ChatEntity): {
 function tempTurns(messages: UiMessage[]): { role: 'user' | 'assistant'; content: string }[] {
   return messages
     .filter((m) => !m.summary && (m.content.trim() || m.tools.length))
-    .map((m) => ({ role: m.role, content: m.content.trim() || (m.tools.length ? '[tool calls only]' : '') }))
+    .map((m) => ({
+      role: m.role,
+      content: [m.quote ? formatQuotePrompt(m.quote) : '', m.content.trim() || (m.tools.length ? '[tool calls only]' : '')]
+        .filter(Boolean)
+        .join('\n\n'),
+    }))
     .filter((m) => m.content.length > 0)
 }
 
@@ -316,6 +353,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
     contextWindow: null,
+    replyTo: null,
     autoCompressAt: 0.9,
     lastUsage: null,
     tempSummary: null,
@@ -414,8 +452,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({ notice: null })
 
       const prev = s.messages
+      const reply = s.replyTo
+      const promptForModel = reply ? `${formatQuotePrompt(reply)}\n\n${text}` : text
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
-      const userMsg: UiMessage = { id: nextId('u'), role: 'user', content: text, tools: [] }
+      const userMsg: UiMessage = {
+        id: nextId('u'),
+        role: 'user',
+        content: text,
+        tools: [],
+        ...(reply ? { quote: { author: reply.author, text: reply.text } } : {}),
+      }
       const aId = nextId('a')
       const assistant: UiMessage = {
         id: aId,
@@ -425,9 +471,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         streaming: true,
         status: opts?.initialStatus ?? 'thinking',
         statusProgress: !!opts?.initialStatus,
-        startedAt: Date.now(),
+        startedAt: opts?.startedAt ?? Date.now(),
       }
-      set({ messages: [...prev, userMsg, assistant], isStreaming: true })
+      set({ messages: [...prev, userMsg, assistant], isStreaming: true, replyTo: null })
 
       const ctrl = new AbortController()
       controller = ctrl
@@ -442,7 +488,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           headers: { 'content-type': 'application/json' },
           signal: ctrl.signal,
           body: JSON.stringify({
-            prompt: text,
+            prompt: promptForModel,
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
@@ -704,6 +750,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     clearNotice: () => set({ notice: null }),
+    setReplyTo: (target) => set({ replyTo: target }),
     setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
 
     setModelSelection: async (patch) => {

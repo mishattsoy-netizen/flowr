@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { Plus, Clock, ChevronLeft, Trash2, Pencil, MoreHorizontal, MessageCircleDashed, Pen, Brain } from 'lucide-react';
+import { ChevronLeft, Trash2, Pencil, MoreHorizontal, MessageCircleDashed, Pen, Brain } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { BrainPanel } from '@/components/brain/BrainPanel';
 import { cn } from '@/lib/utils';
@@ -216,7 +216,7 @@ export function ChatHistoryPanel() {
         <>
           <div className="fixed inset-0 z-[299]" onClick={() => setMenuOpenId(null)} />
           <div
-            className="fixed z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
+            className="fixed z-[300] w-[168px] overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
             style={{ left: menuPos.x, top: menuPos.y }}
           >
             <button
@@ -225,16 +225,16 @@ export function ChatHistoryPanel() {
                 setEditTitle(chatConversations.find(c => c.id === menuOpenId)?.title ?? '');
                 setMenuOpenId(null);
               }}
-              className="popup-item"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)] hover:text-[var(--bone-100)]"
             >
-              <Pencil strokeWidth={2} className="w-4 h-4 shrink-0" />
+              <Pencil strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-60" />
               Rename
             </button>
             <button
               onClick={() => { setConfirmDeleteId(menuOpenId); setMenuOpenId(null); }}
-              className="popup-item-danger"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[#E5484D] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]"
             >
-              <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
+              <Trash2 strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-80" />
               Delete
             </button>
           </div>

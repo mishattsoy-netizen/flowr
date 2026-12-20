@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatTurnMeta, parseChatTurns } from './transcript'
+import { formatQuotePrompt, messagesFromTranscript } from '@/data/chatStore'
 
 describe('turn meta comments', () => {
   it('round-trips reasoning, duration, usage and context window', () => {
@@ -40,5 +41,29 @@ describe('turn meta comments', () => {
     const turns = parseChatTurns('## Flowr\n\nok\n\n<!-- turn: {not json} -->\n')
     expect(turns[0].content).toBe('ok')
     expect(turns[0].meta).toBeUndefined()
+  })
+})
+
+describe('reply quotes', () => {
+  it('round-trips a quoted reply through the transcript', () => {
+    const body = [
+      '## User',
+      '',
+      formatQuotePrompt({ author: 'flowr', text: 'base model, this is a fair swap.' }),
+      '',
+      'what do you mean?',
+      '',
+      '## Flowr',
+      '',
+      'I mean the smaller quant loses quality.',
+    ].join('\n')
+    const msgs = messagesFromTranscript({ body })
+    expect(msgs[0].quote).toEqual({ author: 'flowr', text: 'base model, this is a fair swap.' })
+    expect(msgs[0].content).toBe('what do you mean?')
+    expect(msgs[1].content).toBe('I mean the smaller quant loses quality.')
+  })
+
+  it('collapses whitespace inside the quoted text', () => {
+    expect(formatQuotePrompt({ author: 'you', text: 'line one\n\nline   two' })).toBe('> You: "line one line two"')
   })
 })

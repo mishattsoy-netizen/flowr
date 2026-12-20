@@ -2,6 +2,7 @@
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { cn } from '@/lib/utils'
 import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 
@@ -63,9 +64,9 @@ export function normalizeRefLinks(text: string): string {
   )
 }
 
-export function ChatMarkdown({ text }: { text: string }) {
+export function ChatMarkdown({ text, className }: { text: string; className?: string }) {
   return (
-    <div className="text-[14px] leading-[1.65] text-[var(--bone-100)]">
+    <div className={cn('text-[14px] leading-[1.65] text-[var(--bone-100)]', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         urlTransform={(url) => url}
