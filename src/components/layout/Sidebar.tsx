@@ -9,6 +9,7 @@ const InstallButton = (_props: any) => null;
 import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
+import { IconPicker } from './IconPicker';
 
 import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, Brain } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
@@ -487,6 +488,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const [chatMenuPos, setChatMenuPos] = useState({ x: 0, y: 0 });
   const [newPagePopupPos, setNewPagePopupPos] = useState<{ x: number, y: number } | null>(null);
   const [profilePopupPos, setProfilePopupPos] = useState<{ x: number, y?: number, bottom?: number, width: number } | null>(null);
+  const [vaultIconAnchor, setVaultIconAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState<Record<string, boolean>>({});
   const chatEditInputRef = useRef<HTMLInputElement>(null);
   // These previously started false to match the server's render (the /app
@@ -2076,9 +2078,28 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             )}
           </div>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-left text-[14px] tracking-wide text-[var(--bone-70)]">
-            {activeWorkspace?.name || 'Vault'}
-          </span>
+          <>
+            <button
+              type="button"
+              aria-label="Change vault icon"
+              title="Change vault icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!activeWorkspace?.id) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                setVaultIconAnchor({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+              }}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            >
+              {(() => {
+                const VaultIcon = getEntityIcon(activeWorkspace?.icon);
+                return <VaultIcon strokeWidth={2} className="w-3.5 h-3.5" />;
+              })()}
+            </button>
+            <span className="min-w-0 flex-1 truncate text-left text-[14px] tracking-wide text-[var(--bone-70)]">
+              {activeWorkspace?.name || 'Vault'}
+            </span>
+          </>
         )}
         <div className={cn("flex items-center gap-0.5 shrink-0", effectiveCollapsed && "flex-col gap-2 py-4 h-auto")}>
           {effectiveCollapsed ? <InstallButton collapsed /> : null}
@@ -2201,6 +2222,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             ))}
           </div>
         </>
+      )}
+      {vaultIconAnchor && activeWorkspace?.id && (
+        <IconPicker
+          entityId={activeWorkspace.id}
+          anchorRect={vaultIconAnchor}
+          onClose={() => setVaultIconAnchor(null)}
+        />
       )}
       {profilePopupPos && (
         <>

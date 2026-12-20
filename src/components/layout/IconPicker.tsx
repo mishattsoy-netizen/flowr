@@ -44,8 +44,8 @@ const ICON_CATEGORIES: { label: string; icons: IconName[] }[] = [
 const ALL_ICONS = ICON_CATEGORIES.flatMap(c => c.icons);
 
 export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
-  const { setEntityIcon, entities } = useStore();
-  const entity = entities.find(e => e.id === entityId);
+  const { setEntityIcon, entities, spaces } = useStore();
+  const entity = entities.find(e => e.id === entityId) ?? spaces.find(w => w.id === entityId);
   const [search, setSearch] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
