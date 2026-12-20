@@ -47,6 +47,9 @@ export interface UiMessage {
   contextCompressed?: { tokensBefore: number; tokensAfter: number }
   /** Streamed reasoning text (5.9b), shown in the collapsible Thinking block. */
   reasoning?: string
+  /** When the assistant turn started (ms epoch) and how long it took. */
+  startedAt?: number
+  durationMs?: number
 }
 
 export interface ChatDisplaySettings {
@@ -315,7 +318,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
       const userMsg: UiMessage = { id: nextId('u'), role: 'user', content: text, tools: [] }
       const aId = nextId('a')
-      const assistant: UiMessage = { id: aId, role: 'assistant', content: '', tools: [], streaming: true, status: 'thinking' }
+      const assistant: UiMessage = { id: aId, role: 'assistant', content: '', tools: [], streaming: true, status: 'thinking', startedAt: Date.now() }
       set({ messages: [...prev, userMsg, assistant], isStreaming: true })
 
       const ctrl = new AbortController()
@@ -346,7 +349,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             streamErrored = true
             patchMessage(aId, (m) => ({
               ...m,
-              streaming: false,
+              streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
               status: null,
               error: frame.error as string,
               model: typeof frame.model === 'string' ? frame.model : m.model,
@@ -418,7 +421,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               const final = typeof frame.final === 'string' ? frame.final : ''
               patchMessage(aId, (m) => ({
                 ...m,
-                streaming: false,
+                streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                 status: null,
                 content: m.content || final,
                 model: typeof frame.model === 'string' ? frame.model : m.model,
@@ -429,15 +432,15 @@ export const useChatStore = create<ChatState>()((set, get) => {
           }
         })
         if (!streamErrored && !doneSeen) {
-          patchMessage(aId, (m) => (m.streaming ? { ...m, streaming: false, status: null } : m))
+          patchMessage(aId, (m) => (m.streaming ? { ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null } : m))
         }
       } catch (e) {
         const name = (e as { name?: string } | null)?.name
         if (name === 'AbortError') {
-          patchMessage(aId, (m) => ({ ...m, streaming: false, status: null }))
+          patchMessage(aId, (m) => ({ ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null }))
         } else {
           const message = e instanceof Error ? e.message : String(e)
-          patchMessage(aId, (m) => ({ ...m, streaming: false, status: null, error: message }))
+          patchMessage(aId, (m) => ({ ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null, error: message }))
         }
       } finally {
         if (controller === ctrl) controller = null

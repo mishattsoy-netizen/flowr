@@ -89,6 +89,7 @@ function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettin
           tools={m.tools}
           streaming={!!m.streaming}
           status={m.status}
+          durationMs={m.durationMs}
         />
       ) : null}
       {showStatus ? (

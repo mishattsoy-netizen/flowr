@@ -211,6 +211,7 @@ export function Composer(props: ComposerProps) {
   const [refreshing, setRefreshing] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const taRef = useRef<HTMLTextAreaElement>(null)
 
   const selection = useChatStore((s) => s.modelSelection)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
@@ -231,6 +232,15 @@ export function Composer(props: ComposerProps) {
   useEffect(() => {
     void loadCfg()
   }, [loadCfg])
+
+  // Grow with the message (multi-line like Claude), capped, then scroll.
+  useEffect(() => {
+    const el = taRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    const next = Math.min(el.scrollHeight, 200)
+    el.style.height = `${Math.max(32, next)}px`
+  }, [input])
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -359,6 +369,7 @@ export function Composer(props: ComposerProps) {
           />
 
           <textarea
+            ref={taRef}
             rows={1}
             value={input}
             readOnly={isCompressing}
@@ -366,7 +377,7 @@ export function Composer(props: ComposerProps) {
             onKeyDown={onKeyDown}
             placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
             aria-label="Message Flowr AI"
-            className="max-h-[200px] min-h-[32px] flex-1 resize-none bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+            className="min-h-[32px] flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
           />
 
           {isRecording ? (
