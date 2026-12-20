@@ -225,7 +225,7 @@ function TrackerWorkspaceItem({
         style={{ paddingLeft: '8px', paddingRight: '3px' }}
       >
         {/* Icon & Hover Chevron Overlay */}
-        <div className="relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-[var(--bone-100)]">
+        <div className="relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100">
           <div className={cn(
             "flex items-center justify-center w-full h-full",
             hasTags && "group-hover:opacity-0"
@@ -1718,7 +1718,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                           </button>
                         </div>
                       </div>
-                      <DroppableZone id="tracker-spaces-container" className="flex flex-col gap-[1px]">
+                      <DroppableZone id="tracker-spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
                         {spacesBase.map(ws => (
                           <TrackerWorkspaceItem
                             key={ws.id}
