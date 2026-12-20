@@ -342,7 +342,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               case 'tool_result':
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
-                send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
+                send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
                 break
               case 'usage':
                 usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }

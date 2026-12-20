@@ -1928,3 +1928,17 @@ a:focus:not(:focus-visible),
 .flowr-menu-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--bone-30);
 }
+
+/* Chat status text shimmer (5.9b) */
+@keyframes flowr-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@utility shimmer-text {
+  background-image: linear-gradient(90deg, var(--bone-35) 0%, var(--bone-100) 50%, var(--bone-35) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: flowr-shimmer 2s linear infinite;
+}

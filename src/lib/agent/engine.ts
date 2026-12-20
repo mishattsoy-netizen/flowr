@@ -35,7 +35,7 @@ export type AgentEvent =
   | { type: 'text'; delta: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
-  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string }
   | { type: 'usage'; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }

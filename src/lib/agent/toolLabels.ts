@@ -1,0 +1,247 @@
+/**
+ * Human-friendly labels for agent tool calls (task 5.9b — steps redesign).
+ * Pure module: used by the agent loop (live status text) and the chat UI (step list).
+ */
+
+type Args = Record<string, unknown>
+
+function asArgs(args: unknown): Args {
+  if (typeof args === 'string') {
+    try {
+      const parsed = JSON.parse(args) as unknown
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Args) : {}
+    } catch {
+      return {}
+    }
+  }
+  return args && typeof args === 'object' && !Array.isArray(args) ? (args as Args) : {}
+}
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v : ''
+}
+
+function clip(s: string, max = 44): string {
+  const one = s.replace(/\s+/g, ' ').trim()
+  return one.length > max ? `${one.slice(0, max - 1)}…` : one
+}
+
+export function urlHost(url: string): string {
+  try {
+    const u = new URL(url.startsWith('http') ? url : `https://${url}`)
+    return u.host.replace(/^www\./, '')
+  } catch {
+    return clip(url, 32)
+  }
+}
+
+function urlLabel(url: string): string {
+  try {
+    const u = new URL(url.startsWith('http') ? url : `https://${url}`)
+    const path = u.pathname && u.pathname !== '/' ? u.pathname : ''
+    return clip(`${u.host.replace(/^www\./, '')}${path}`, 52)
+  } catch {
+    return clip(url, 44)
+  }
+}
+
+function fileName(path: string): string {
+  const parts = path.split('/').filter(Boolean)
+  return parts.length ? parts[parts.length - 1].replace(/\.md$/, '') : path
+}
+
+/** Present-tense status line shown while a step runs. */
+export function toolStatusLabel(name: string, args?: unknown): string {
+  const a = asArgs(args)
+  switch (name) {
+    case 'web_search': {
+      const q = clip(str(a.query), 48)
+      return q ? `Searching the web for “${q}”` : 'Searching the web'
+    }
+    case 'web_extract': {
+      const u = str(a.url)
+      return u ? `Reading ${urlHost(u)}` : 'Reading a page'
+    }
+    case 'list_content':
+      return 'Looking through the vault'
+    case 'search_content': {
+      const q = clip(str(a.query), 40)
+      return q ? `Searching notes for “${q}”` : 'Searching notes'
+    }
+    case 'read_content': {
+      const p = str(a.path) || str(a.id)
+      return p ? `Reading ${p.includes('/') ? fileName(p) : p}` : 'Reading a note'
+    }
+    case 'create_content': {
+      const t = clip(str(a.title), 40)
+      return t ? `Writing “${t}”` : 'Writing a note'
+    }
+    case 'update_content': {
+      const p = str(a.path) || str(a.id)
+      return p ? `Editing ${p.includes('/') ? fileName(p) : p}` : 'Editing a note'
+    }
+    case 'list_tasks':
+      return 'Checking tasks'
+    case 'create_task': {
+      const t = clip(str(a.title), 40)
+      return t ? `Creating task “${t}”` : 'Creating a task'
+    }
+    case 'update_task': {
+      const t = clip(str(a.title), 40)
+      return t ? `Updating task “${t}”` : 'Updating a task'
+    }
+    case 'brain_context':
+      return 'Looking into memory'
+    case 'brain_add_node':
+    case 'brain_update_node':
+    case 'brain_link':
+    case 'brain_remove_node':
+      return 'Updating the brain'
+    default:
+      return `Running ${name}`
+  }
+}
+
+/** Past-tense step title (expansion of the step list). */
+export function toolTitle(name: string, _args?: unknown): string {
+  switch (name) {
+    case 'web_search':
+      return 'Searched the web'
+    case 'web_extract':
+      return 'Read a page'
+    case 'list_content':
+      return 'Listed the vault'
+    case 'search_content':
+      return 'Searched notes'
+    case 'read_content':
+      return 'Read a note'
+    case 'create_content':
+      return 'Wrote a note'
+    case 'update_content':
+      return 'Edited a note'
+    case 'list_tasks':
+      return 'Listed tasks'
+    case 'create_task':
+      return 'Created a task'
+    case 'update_task':
+      return 'Updated a task'
+    case 'brain_context':
+      return 'Consulted memory'
+    case 'brain_add_node':
+      return 'Added a memory'
+    case 'brain_update_node':
+      return 'Updated a memory'
+    case 'brain_link':
+      return 'Linked memories'
+    case 'brain_remove_node':
+      return 'Removed a memory'
+    default:
+      return name.replace(/_/g, ' ')
+  }
+}
+
+/** Short dim hint next to the step title (the useful argument, never raw JSON). */
+export function toolArgHint(name: string, args?: unknown): string {
+  const a = asArgs(args)
+  switch (name) {
+    case 'web_search':
+    case 'search_content':
+      return clip(str(a.query), 52)
+    case 'web_extract':
+      return urlLabel(str(a.url))
+    case 'read_content':
+    case 'update_content':
+      return clip(str(a.path) || str(a.id), 52)
+    case 'create_content':
+      return clip(str(a.title), 52)
+    case 'create_task':
+    case 'update_task':
+      return clip(str(a.title) || str(a.id), 52)
+    case 'brain_context':
+      return clip(str(a.query) || str(a.node) || str(a.id), 52)
+    case 'brain_add_node':
+    case 'brain_update_node':
+      return clip(str(a.title) || str(a.label) || str(a.id), 52)
+    case 'brain_link':
+    case 'brain_remove_node':
+      return clip(str(a.from) || str(a.source) || str(a.id), 52)
+    default:
+      return ''
+  }
+}
+
+/** Tools whose arguments/result are only shown behind a "Raw data" toggle. */
+export function showsRawData(name: string): boolean {
+  return [
+    'create_content',
+    'update_content',
+    'create_task',
+    'update_task',
+    'brain_add_node',
+    'brain_update_node',
+    'brain_link',
+    'brain_remove_node',
+    'read_content',
+    'list_content',
+    'search_content',
+    'list_tasks',
+    'brain_context',
+  ].includes(name)
+}
+
+/** Tool kinds drive the step icon. */
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'other'
+export function toolKind(name: string): ToolKind {
+  if (name.startsWith('web_')) return 'web'
+  if (name.startsWith('brain_')) return 'brain'
+  if (name.includes('task')) return 'task'
+  if (name.includes('content')) return 'note'
+  return 'other'
+}
+
+export interface WebResultItem {
+  title: string
+  url: string
+  snippet?: string
+}
+
+/**
+ * Parse the text `web_search` returns:
+ *   1. Title
+ *      https://url
+ *      snippet (optional)
+ */
+export function parseSearchResults(text: string): WebResultItem[] {
+  const out: WebResultItem[] = []
+  const lines = text.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^\s*\d+\.\s+(.*\S)\s*$/.exec(lines[i])
+    if (!m) continue
+    let title = m[1]
+    let url = ''
+    let snippet = ''
+    let j = i + 1
+    for (; j < lines.length; j++) {
+      const l = lines[j]
+      if (!l.trim()) break
+      if (/^\s*\d+\.\s+/.test(l)) break
+      const t = l.trim()
+      if (!url && /^https?:\/\//.test(t)) {
+        url = t
+      } else if (t) {
+        snippet = snippet ? `${snippet} ${t}` : t
+      }
+    }
+    // "1. Title — https://url" single-line style
+    if (!url) {
+      const inline = /^(.*\S)\s+[—-]\s+(https?:\/\/\S+)$/.exec(title)
+      if (inline) {
+        title = inline[1]
+        url = inline[2]
+      }
+    }
+    if (title) out.push({ title, url, ...(snippet ? { snippet } : {}) })
+    i = j - 1
+  }
+  return out
+}

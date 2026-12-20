@@ -6,8 +6,6 @@ import {
   ChevronDown,
   Download,
   Eraser,
-  Lightbulb,
-  Loader2,
   MessageCircleDashed,
   Minimize2,
 } from 'lucide-react'
@@ -22,7 +20,7 @@ import {
   type UiSummary,
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
-import { ToolChips } from './ToolChips'
+import { StepsBlock, StatusText } from './StepsBlock'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -34,15 +32,6 @@ function greeting(): string {
   if (h >= 5 && h < 12) return 'Morning'
   if (h >= 12 && h < 17) return 'Afternoon'
   return 'Evening'
-}
-
-function StatusChip({ label }: { label: string }) {
-  return (
-    <div className="inline-flex h-6 w-fit items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2 text-[11.5px] font-medium text-[var(--bone-60)]">
-      <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.2} />
-      {label}
-    </div>
-  )
 }
 
 function SummaryChip({ summary }: { summary: UiSummary }) {
@@ -71,30 +60,6 @@ function SummaryChip({ summary }: { summary: UiSummary }) {
   )
 }
 
-function ThinkingBlock({ text, live }: { text: string; live?: boolean }) {
-  const [open, setOpen] = useState(!!live)
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0
-  return (
-    <div className="rounded-[10px] bg-[var(--surface-nested)]">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-left text-[11.5px] font-medium text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)]"
-      >
-        <Lightbulb className="h-3 w-3 shrink-0" strokeWidth={2} />
-        <span>{live ? 'Thinking…' : 'Thought process'}</span>
-        {words > 0 ? <span className="font-normal text-[var(--bone-40)]">{words} words</span> : null}
-        <ChevronDown className={cn('ml-auto h-3 w-3 transition-transform', open && 'rotate-180')} strokeWidth={2} />
-      </button>
-      {open ? (
-        <div className="max-h-[220px] overflow-y-auto whitespace-pre-wrap break-words px-2.5 pb-2 text-[12px] leading-relaxed text-[var(--bone-50)]">
-          {text}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettings }) {
   if (m.summary) return <SummaryChip summary={m.summary} />
   if (m.role === 'user') {
@@ -106,28 +71,32 @@ function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettin
       </div>
     )
   }
-  const toolsRunning = m.tools.some((t) => t.state === 'running')
+  const hasSteps = !!m.reasoning || m.tools.length > 0
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
+  const showSteps = hasSteps && !hideProcess
+  const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
   return (
     <div className="flex flex-col gap-2">
       {m.contextCompressed ? (
-        <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--bone-50)]">
+        <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--bone-60)]">
           <Minimize2 className="h-3 w-3" strokeWidth={2} />
-          Context compressed · {formatTokens(m.contextCompressed.tokensBefore)} → {formatTokens(m.contextCompressed.tokensAfter)} tokens
+          Context compressed · {formatTokens(m.contextCompressed.tokensBefore)} → {formatTokens(m.contextCompressed.tokensAfter)}
         </div>
       ) : null}
-      {m.reasoning && settings.showThinking && !hideProcess ? (
-        <ThinkingBlock text={m.reasoning} live={!!m.streaming && !m.content && !toolsRunning} />
+      {showSteps ? (
+        <StepsBlock
+          reasoning={settings.showThinking ? m.reasoning : undefined}
+          tools={m.tools}
+          streaming={!!m.streaming}
+          status={m.status}
+        />
       ) : null}
-      {m.tools.length > 0 && !hideProcess ? <ToolChips tools={m.tools} /> : null}
-      {m.streaming && m.status && !m.content && !toolsRunning ? <StatusChip label={m.status} /> : null}
+      {showStatus ? (
+        <div className="flex items-center py-0.5">
+          <StatusText label={m.status as string} />
+        </div>
+      ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
-      {m.streaming && m.status && m.content && !toolsRunning ? (
-        <div className="flex items-center gap-1.5 text-[11px] text-[var(--bone-40)]">
-          <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} />
-          {m.status}
-        </div>
-      ) : null}
       {m.error ? (
         <div className="rounded-[10px] border border-danger/25 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
           {m.error}

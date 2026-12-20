@@ -20,6 +20,8 @@ export interface UiToolCall {
   args: unknown
   state: 'running' | 'ok' | 'error'
   summary?: string
+  /** Bounded result text for the expandable step details (5.9b). */
+  detail?: string
 }
 
 export interface UiSummary {
@@ -383,6 +385,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                         ...t,
                         state: frame.ok === false ? ('error' as const) : ('ok' as const),
                         summary: typeof frame.summary === 'string' ? frame.summary : undefined,
+                        detail: typeof frame.detail === 'string' ? frame.detail : undefined,
                       }
                     : t,
                 ),

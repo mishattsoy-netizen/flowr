@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Cpu,
   FileUp,
   FolderOpen,
   GitBranch,
@@ -17,13 +16,14 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings2,
   Square,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { BluePill } from '@/components/ui/blue-pill'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
 import { useChatStore, type ModelSelection } from '@/data/chatStore'
+import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
 import type { EffortLevel } from '@/lib/agent/models/types'
 import { DANGER_AT, WARN_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
@@ -32,7 +32,8 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 const PANEL =
   'absolute z-50 overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
 const ROW =
-  'flex w-full items-center gap-3 rounded-[var(--radius-medium)] px-3 py-[5px] text-left text-[13.5px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
+  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
+const ICON = 'h-3.5 w-3.5 shrink-0 opacity-60'
 
 export interface ComposerAttachment {
   id: string
@@ -67,8 +68,7 @@ const PROVIDER_LABEL: Record<string, string> = {
 }
 
 function shortModel(id: string): string {
-  const s = id.split('/').pop() || id
-  return s.length > 26 ? `${s.slice(0, 25)}…` : s
+  return id.split('/').pop() || id
 }
 
 function modelOptions(cfg: LocalConfigState | null): Array<{ key: string; provider: AIProviderId; model: string }> {
@@ -128,11 +128,7 @@ function ContextRing({
   const threshold = Math.round((info.tone === 'danger' ? DANGER_AT : WARN_AT) * 100)
 
   return (
-    <div
-      className="relative flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <div className="relative flex items-center" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
         type="button"
         role="meter"
@@ -143,7 +139,7 @@ function ContextRing({
         aria-valuetext={info.compact}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-60)] outline-none transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+        className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
           <circle cx="8" cy="8" r={r} fill="none" stroke="var(--bone-12)" strokeWidth="2.5" />
@@ -163,37 +159,38 @@ function ContextRing({
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[236px] p-3')}>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
+        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[236px] p-1')}>
+          <div className="flex items-baseline justify-between gap-2 px-2.5 pb-1 pt-2">
+            <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
               {formatTokens(info.used)} / {formatTokens(info.window)}
             </span>
           </div>
-          <div className="mt-0.5 text-[11px] text-[var(--bone-35)]">
+          <div className="px-2.5 pb-2 text-[11px] text-[var(--bone-60)]">
             {Math.round(info.pct)}% used · {info.exact ? 'measured' : 'estimated'}
           </div>
           {info.tone !== 'ok' ? (
-            <p className={cn('mt-1.5 text-[11px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
+            <p className={cn('px-2.5 pb-1.5 text-[11px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
               {info.tone === 'danger'
                 ? `Auto-compress kicks in at ${threshold}% — older rounds are summarised.`
                 : `Shortening older tool results above ${threshold}%.`}
             </p>
           ) : null}
+          <div className="popup-divider" />
           <button
             type="button"
             onClick={onCompress}
             disabled={!onCompress || disabled || compressing}
-            className={cn(ROW, 'mt-2 bg-[var(--bone-6)]')}
+            className={ROW}
           >
             {compressing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+              <Loader2 className={cn(ICON, 'animate-spin')} strokeWidth={2} />
             ) : (
-              <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+              <Minimize2 className={ICON} strokeWidth={2} />
             )}
             {compressing ? 'Compressing…' : 'Compress now'}
           </button>
-          <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--bone-35)]">
+          <p className="px-2.5 pb-1.5 pt-1 text-[10.5px] leading-relaxed text-[var(--bone-35)]">
             Auto-compress at {threshold}% · Settings → Models
           </p>
         </div>
@@ -207,7 +204,8 @@ function ContextRing({
 export function Composer(props: ComposerProps) {
   const { input, onInput, onKeyDown, onSend, onStop, isStreaming, isCompressing, sendDisabled } = props
   const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
-  const [modelView, setModelView] = useState<'main' | 'models' | 'effort'>('main')
+  const [modelView, setModelView] = useState<'main' | 'models'>('main')
+  const [effortOpen, setEffortOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -236,7 +234,10 @@ export function Composer(props: ComposerProps) {
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpenMenu(null)
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpenMenu(null)
+        setEffortOpen(false)
+      }
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -259,12 +260,12 @@ export function Composer(props: ComposerProps) {
     return options.filter((o) => `${o.model} ${PROVIDER_LABEL[o.provider] ?? o.provider}`.toLowerCase().includes(q))
   }, [options, query])
 
-  const pillModel = shortModel(sel.model) || cfg?.model.model || 'No model'
-  const pillLabel = cap.supported && effort && thinkingOn ? `${pillModel} · ${effortLabel(effort)}` : pillModel
+  const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
   const toggleMenu = (menu: 'plus' | 'model') => {
     setVoiceNote(null)
+    setEffortOpen(false)
     setOpenMenu((cur) => {
       const next = cur === menu ? null : menu
       if (next === 'model') setModelView('main')
@@ -297,7 +298,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               onClick={() => props.onRemoveAttachment(a.id)}
               title="Remove attachment"
-              className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)]"
+              className="inline-flex h-6 items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)]"
             >
               {a.name}
               <X className="h-3 w-3 opacity-70" strokeWidth={2} />
@@ -306,19 +307,9 @@ export function Composer(props: ComposerProps) {
         </div>
       ) : null}
 
-      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-2 transition-colors focus-within:border-[var(--bone-15)]">
-        <textarea
-          rows={1}
-          value={input}
-          readOnly={isCompressing}
-          onChange={(e) => onInput(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
-          aria-label="Message Flowr AI"
-          className="max-h-[200px] w-full resize-none bg-transparent px-2.5 pt-1.5 pb-1 text-[14px] leading-[1.5] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
-        />
-        <div className="flex items-center gap-1 px-0.5 pb-0.5">
-          {/* + menu */}
+      {/* Bar: + · text · mic/send on one row */}
+      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2 py-1.5 transition-colors hover:border-[var(--bone-15)] focus-within:border-[var(--bone-15)]">
+        <div className="flex items-end gap-1">
           <div className="relative">
             <button
               type="button"
@@ -333,18 +324,25 @@ export function Composer(props: ComposerProps) {
               <Plus className={cn('h-4 w-4 transition-transform', openMenu === 'plus' && 'rotate-45')} strokeWidth={2} />
             </button>
             {openMenu === 'plus' ? (
-              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[232px] p-1')}>
-                <button type="button" className={ROW} onClick={() => { setOpenMenu(null); props.fileInputRef.current?.click() }}>
-                  <FileUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px] p-1')}>
+                <button
+                  type="button"
+                  className={ROW}
+                  onClick={() => {
+                    setOpenMenu(null)
+                    props.fileInputRef.current?.click()
+                  }}
+                >
+                  <FileUp className={ICON} strokeWidth={2} />
                   Upload file
                 </button>
                 <button type="button" className={ROW} disabled>
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                  <FolderOpen className={ICON} strokeWidth={2} />
                   <span className="flex-1">Attach from vault</span>
                   <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
                 <button type="button" className={ROW} disabled>
-                  <GitBranch className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                  <GitBranch className={ICON} strokeWidth={2} />
                   <span className="flex-1">Add from GitHub</span>
                   <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
@@ -360,17 +358,26 @@ export function Composer(props: ComposerProps) {
             onChange={(e) => props.onFilesAdded(e.target.files)}
           />
 
-          <div className="flex-1" />
+          <textarea
+            rows={1}
+            value={input}
+            readOnly={isCompressing}
+            onChange={(e) => onInput(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
+            aria-label="Message Flowr AI"
+            className="max-h-[200px] min-h-[32px] flex-1 resize-none bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+          />
 
           {isRecording ? (
             <button
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="flex h-8 items-center gap-2 rounded-[8px] bg-[#E5484D]/15 px-3 text-[12px] font-medium text-[#E5484D]"
+              className="flex h-8 items-center gap-2 rounded-[8px] bg-[#E5484D]/15 px-2.5 text-[12px] font-medium text-[#E5484D]"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-[#E5484D]" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
-              Recording… stop
+              Stop
             </button>
           ) : isStreaming ? (
             <button
@@ -382,7 +389,7 @@ export function Composer(props: ComposerProps) {
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
           ) : isCompressing ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-35)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-8)] text-[var(--bone-35)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (
@@ -394,7 +401,7 @@ export function Composer(props: ComposerProps) {
               className={cn(
                 'flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors',
                 sendDisabled
-                  ? 'cursor-default bg-[var(--bone-6)] text-[var(--bone-35)]'
+                  ? 'cursor-default bg-[var(--bone-8)] text-[var(--bone-35)]'
                   : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
               )}
             >
@@ -413,8 +420,8 @@ export function Composer(props: ComposerProps) {
         </div>
       </div>
 
-      {/* Under the bar: context ring + model · effort pill */}
-      <div className="mt-2 flex items-center justify-end gap-1 pr-0.5">
+      {/* Under the bar: context ring + model · effort */}
+      <div className="mt-1.5 flex items-center justify-end gap-0.5">
         <ContextRing
           usage={props.usage}
           estimateTokens={props.estimateTokens}
@@ -424,36 +431,40 @@ export function Composer(props: ComposerProps) {
           disabled={isStreaming}
         />
         <div className="relative">
-          <BluePill
+          <button
+            type="button"
             onClick={() => toggleMenu('model')}
             title={sel.model || 'No model selected'}
-            selected={openMenu === 'model'}
-            className="max-w-[300px] gap-1.5 font-medium"
+            className={cn(
+              'flex h-7 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
+              openMenu === 'model' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
+            )}
           >
-            <span className="truncate">{pillLabel}</span>
+            <span className="truncate">{modelName}</span>
+            {cap.supported && effort && thinkingOn ? (
+              <span className="shrink-0 font-normal text-[var(--bone-60)]">{effortLabel(effort)}</span>
+            ) : null}
             <ChevronDown
-              className={cn('h-3 w-3 shrink-0 opacity-70 transition-transform', openMenu === 'model' && 'rotate-180')}
+              className={cn('h-3 w-3 shrink-0 opacity-60 transition-transform', openMenu === 'model' && 'rotate-180')}
               strokeWidth={2}
             />
-          </BluePill>
+          </button>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-2 w-[272px] p-1')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[264px] p-1')}>
               {modelView === 'main' ? (
                 <>
-                  <button type="button" className={ROW} onClick={() => setModelView('models')}>
-                    <Cpu className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                    <span className="flex-1 truncate">{sel.model || 'Choose a model'}</span>
-                    <span className="text-[10.5px] font-normal text-[var(--bone-35)]">
-                      {PROVIDER_LABEL[sel.provider] ?? sel.provider}
+                  <button type="button" className={ROW} onClick={() => { setModelView('models'); setQuery('') }}>
+                    <span className="flex-1">Model</span>
+                    <span className="max-w-[150px] truncate text-[11.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
+                      {modelName}
                     </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
+                    <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
 
                   {cap.supported ? (
                     <>
-                      <div className="popup-divider" />
-                      <div className={cn(ROW, 'cursor-default hover:bg-transparent')}>
+                      <div className={cn(ROW, 'cursor-default hover:bg-transparent hover:text-[var(--bone-70)]')}>
                         <span className="flex-1">Thinking</span>
                         <button
                           type="button"
@@ -468,43 +479,89 @@ export function Composer(props: ComposerProps) {
                             })
                           }
                           className={cn(
-                            'relative h-[18px] w-[30px] rounded-full transition-colors',
-                            thinkingOn ? 'bg-[var(--brand-blue)]' : 'bg-[var(--bone-12)]',
+                            'relative h-[16px] w-[28px] rounded-full transition-colors',
+                            thinkingOn ? 'bg-[var(--brand-blue)]' : 'bg-[var(--bone-15)]',
                             !cap.canDisable && 'cursor-default opacity-60',
                           )}
                         >
                           <span
                             className={cn(
-                              'absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white transition-all',
+                              'absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white transition-all',
                               thinkingOn ? 'left-[14px]' : 'left-[2px]',
                             )}
                           />
                         </button>
                       </div>
                       {!cap.toggleOnly ? (
-                        <button
-                          type="button"
-                          className={ROW}
-                          disabled={!thinkingOn}
-                          onClick={() => setModelView('effort')}
-                        >
-                          <span className="flex-1">Effort</span>
-                          <span className="text-[var(--bone-35)]">{effort ? effortLabel(effort) : '—'}</span>
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
-                        </button>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            className={cn(ROW, effortOpen && 'bg-[var(--surface-nested-hover)] text-[var(--bone-100)]')}
+                            disabled={!thinkingOn}
+                            onClick={() => setEffortOpen((v) => !v)}
+                          >
+                            <span className="flex-1">Effort</span>
+                            <span className="text-[11.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
+                            <ChevronRight className={ICON} strokeWidth={2} />
+                          </button>
+                          {effortOpen && thinkingOn ? (
+                            <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[172px] p-1')}>
+                              {cap.levels.map((lvl) => {
+                                const active = lvl === effort
+                                return (
+                                  <button
+                                    key={lvl}
+                                    type="button"
+                                    className={ROW}
+                                    onClick={() => {
+                                      void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
+                                      setEffortOpen(false)
+                                      setOpenMenu(null)
+                                    }}
+                                  >
+                                    <span className="flex-1">{effortLabel(lvl)}</span>
+                                    {lvl === cap.recommendedLevel ? (
+                                      <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Default</span>
+                                    ) : null}
+                                    {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
                       ) : null}
                     </>
                   ) : null}
 
                   <div className="popup-divider" />
-                  <button type="button" className={ROW} onClick={() => setModelView('models')}>
-                    <span className="flex-1">More models…</span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
+                  <button
+                    type="button"
+                    className={ROW}
+                    onClick={() => {
+                      setOpenMenu(null)
+                      useStore.getState().openModal({ kind: 'settings', tab: 'models' })
+                    }}
+                  >
+                    <Settings2 className={ICON} strokeWidth={2} />
+                    <span className="flex-1">Model settings</span>
+                    <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
                 </>
-              ) : modelView === 'models' ? (
+              ) : (
                 <>
-                  <div className="relative mb-1">
+                  <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
+                    <button
+                      type="button"
+                      aria-label="Back"
+                      onClick={() => { setModelView('main'); setQuery('') }}
+                      className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    >
+                      <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
+                  </div>
+                  <div className="relative mb-1 px-1">
                     <Search
                       className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]"
                       strokeWidth={2}
@@ -515,24 +572,19 @@ export function Composer(props: ComposerProps) {
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search models"
                       aria-label="Search models"
-                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-8 pr-2.5 text-[13px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
+                      className="h-7 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[12.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
-                  <div className="max-h-[260px] overflow-y-auto">
+                  <div className="max-h-[240px] overflow-y-auto">
                     {filtered.length === 0 ? (
-                      <p className="px-2.5 py-2 text-[11.5px] text-[var(--bone-35)]">
+                      <p className="px-2.5 py-2 text-[12px] leading-relaxed text-[var(--bone-60)]">
                         No models found. Check your providers in Settings → Providers.
                       </p>
                     ) : (
                       filtered.map((o) => {
                         const active = o.provider === sel.provider && o.model === sel.model
                         return (
-                          <button
-                            key={o.key}
-                            type="button"
-                            className={ROW}
-                            onClick={() => pickModel(o.provider, o.model)}
-                          >
+                          <button key={o.key} type="button" className={ROW} onClick={() => pickModel(o.provider, o.model)}>
                             <span className="flex-1 truncate" title={o.model}>
                               {o.model}
                             </span>
@@ -546,51 +598,12 @@ export function Composer(props: ComposerProps) {
                     )}
                   </div>
                   <div className="popup-divider" />
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center">
                     <button type="button" className={ROW} onClick={() => void loadCfg(true)}>
-                      <RefreshCw className={cn('h-3.5 w-3.5 shrink-0', refreshing && 'animate-spin')} strokeWidth={2} />
+                      <RefreshCw className={cn(ICON, refreshing && 'animate-spin')} strokeWidth={2} />
                       Refresh
                     </button>
-                    <button type="button" className={cn(ROW, 'justify-end')} disabled>
-                      <span className="flex-1">Add custom</span>
-                      <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
-                    </button>
                   </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
-                    <button
-                      type="button"
-                      aria-label="Back"
-                      onClick={() => setModelView('main')}
-                      className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                    >
-                      <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-                    </button>
-                    <span className="text-[12px] font-medium text-[var(--bone-100)]">Effort</span>
-                    <span className="ml-auto truncate pl-2 text-[11px] text-[var(--bone-35)]">{shortModel(sel.model)}</span>
-                  </div>
-                  {cap.levels.map((lvl) => {
-                    const active = lvl === effort
-                    return (
-                      <button
-                        key={lvl}
-                        type="button"
-                        className={ROW}
-                        onClick={() => {
-                          void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
-                          setOpenMenu(null)
-                        }}
-                      >
-                        <span className="flex-1">{effortLabel(lvl)}</span>
-                        {lvl === cap.recommendedLevel ? (
-                          <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Recommended</span>
-                        ) : null}
-                        {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
-                      </button>
-                    )
-                  })}
                 </>
               )}
             </div>
@@ -604,4 +617,3 @@ export function Composer(props: ComposerProps) {
     </div>
   )
 }
-

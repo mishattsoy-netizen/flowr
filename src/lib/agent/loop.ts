@@ -1,6 +1,7 @@
 import type { AgentEngine, AgentEvent, AgentTurn, ToolContext, ToolDef } from './engine'
 import type { ChatMessage, ModelClient, ModelResponse, ModelToolCall } from './models/types'
 import { ModelError } from './models/types'
+import { toolStatusLabel } from './toolLabels'
 import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
 import {
@@ -119,6 +120,13 @@ function createEventQueue<E>() {
 function summarizeForEvent(text: string): string {
   const one = text.replace(/\s+/g, ' ').trim()
   return one.length > 200 ? `${one.slice(0, 200)}…` : one
+}
+
+const DETAIL_MAX_CHARS = 6000
+/** Result text kept for the expandable step details (structure/newlines preserved). */
+function detailForEvent(text: string): string {
+  const trimmed = text.trim()
+  return trimmed.length > DETAIL_MAX_CHARS ? `${trimmed.slice(0, DETAIL_MAX_CHARS)}\n… [truncated]` : trimmed
 }
 
 function eventArgs(call: ModelToolCall): unknown {
@@ -460,7 +468,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           if (g.note) text += g.note
           if (g.halt) halted = g.halt
         }
-        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text) })
+        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(text) })
         messages.push({ role: 'tool', tool_call_id: item.call.id, name: item.call.name, content: text })
       }
 
@@ -490,7 +498,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           for (const k of batch) {
             emit({ type: 'tool_call', id: items[k].call.id, name: items[k].call.name, args: eventArgs(items[k].call) })
           }
-          emit({ type: 'status', label: `running ${batch.map((k) => items[k].call.name).join(', ')}` })
+          emit({ type: 'status', label: batch.map((k) => toolStatusLabel(items[k].call.name, eventArgs(items[k].call))).join(' · ') })
           const settled = await Promise.all(batch.map((k) => runTool(items[k].exec!.def, items[k].exec!.args)))
           for (let n = 0; n < batch.length; n++) {
             await finalizeItem(batch[n], settled[n].text)
@@ -500,7 +508,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         }
         // write / non-parallel-safe tool — a barrier
         emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
-        emit({ type: 'status', label: `running ${item.call.name}` })
+        emit({ type: 'status', label: toolStatusLabel(item.call.name, eventArgs(item.call)) })
         const out = await runTool(item.exec.def, item.exec.args)
         await finalizeItem(i, out.text)
         i++
