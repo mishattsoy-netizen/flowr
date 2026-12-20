@@ -8,7 +8,7 @@
 
 | # | Area | When |
 |---|------|------|
-| 2a | Shell tool `run_command` with approvals | **right after Slice 5** — `Slice 5b` in the plan |
+| 2a | Shell tool `run_command` with approvals | ✅ done — Slice 5b (`policy.ts`, `run_command`, approval bridge + card, Settings → System → Shell) |
 | 2b | More providers + failover + usage/cost | after 2a |
 | 2c | Routines (cron jobs) | after 2b |
 | 2d | Flowr plugins + interactive widgets | after 2c (extends Slice 6.4 tools-only loader) |
