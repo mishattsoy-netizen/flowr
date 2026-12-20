@@ -71,3 +71,6 @@ One memory store per vault; multi-brain retired; Brain canvas kept as Map view. 
 
 ## 2026-12-21 — Reliability workstream queued right after Memory
 After Slice 5c the next slice is **5d — Reliability & real-product scenarios** (`docs/reliability-scope.md`), before Slice 6: quit/crash recovery + durable turn journal, stop→continue, error/quota/limit cards with fixing actions, concurrent chat sessions, resilient background jobs, preflight health checks, backups/undo/safe mode, process cleanup, subagent visualization foundation, failure-UX polish + fault-injection tests. Principle: persist before needed, every failure has a next step, prevent before repair, isolate failure.
+
+## 2026-12-21 — Attachments & rich input queued as Slice 5e
+Chat input becomes attachment-first: Ctrl+V images/files, drag & drop, multi-file upload; large pastes (> ~3,000 chars / >60 lines) become Text attachment cards instead of flooding the textarea; PDFs/text extract server-side; images/videos only sent when the selected model's capabilities allow (OpenRouter/Gemini/Ollama/LM Studio registry), otherwise Send is blocked with a "Switch to a vision model" hint — never garbled binary or silent drops. Attachments persist in vault `assets/chat/` for saved chats, temp cache for temp chats; transcript stores metadata. Scope: `docs/attachments-scope.md`; plan Slice 5e (after 5d).

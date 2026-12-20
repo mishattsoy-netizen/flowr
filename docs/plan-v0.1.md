@@ -728,7 +728,31 @@ export interface ModelClient {
 
 ---
 
-## Slice 6 — MCP, skills, plugins (after 5c/5d)
+## Slice 5e — Attachments & rich input (after 5d, before Slice 6)
+
+> **Scope:** `docs/attachments-scope.md`. Goal: Ctrl+V images/files, drag & drop, multi-file upload, large pasted text becoming a Text attachment, PDF/text extraction, model-capability gating for images/videos (no garbled binary, no silent drops), persisted attachments in transcript + vault assets.
+
+### Task 5e.1: Attachment store, metadata & API
+**Files:** `src/lib/vault/attachments.ts` (content-addressed `assets/chat/<hash>.<ext>`, MIME sniff, name sanitize, executable/binary reject, size/count caps, temp store `.flowr/cache/attachments/tmp`), repo/service helpers + cleanup orphan/temp, `/api/vault/attachments` upload/serve routes, `src/data/vaultClient.ts`; tests with fixtures (dedupe, caps, reject exe, temp cleanup, path safety).
+
+### Task 5e.2: Extraction pipeline
+**Files:** `src/lib/attachments/extract.ts` (text/code/csv/json UTF-8; PDF text extraction — new dependency needed, owner approval e.g. `pdfjs-dist`; page/char caps + head/tail 75/25; scanned-PDF notice; image metadata/thumbnail; video metadata; unknown binary notice; per-file errors never block), cache of extracted preview/text, tests with small fixtures.
+
+### Task 5e.3: Model capability registry
+**Files:** `src/lib/agent/modelCapabilities.ts` (`supportsVision`, `supportsVideo`, `maxImageCount`, `maxImageBytes`, provider limits; OpenRouter `architecture.input_modalities`, Gemini fixed rules, Ollama `/api/show` capabilities, LM Studio metadata; cached; unknown = no vision); composer/send validation helper + tests (mock provider responses).
+
+### Task 5e.4: Multimodal ModelRequest / AgentTurn + adapters
+**Files:** `src/lib/agent/engine.ts` (`AgentTurn.attachments`), `models/types.ts` content parts, `openaiCompat.ts` (`image_url` data URLs; only vision models), `ollama.ts` (`images` base64 when vision), `gemini.ts` (`inlineData` image; video/PDF native where advertised), `loop.ts`/`chatRoute.ts` wiring, token estimation for images/text; adapter fixture tests + capability-gated rejection.
+
+### Task 5e.5: Composer input UX (paste / drop / upload / large text)
+**Files:** `src/components/chat/Composer.tsx` (paste handler: clipboard images/files → attachments; drag-drop overlay; multi-file `+` upload; large pasted text > ~3,000 chars or >60 lines → automatic Text attachment card with notice; attachment chips with thumbnail/kind/size/error/remove/preview; capability state chip "sent as image / extracted text / unsupported by model"; Send disabled + "Switch to vision model" hint when unsupported), `ChatPage.tsx`; browser/Electron verification.
+
+### Task 5e.6: Transcript persistence, bubble rendering & live verification
+**Files:** `src/lib/chat/transcript.ts` (attachment metadata in user turn; keep old `[Attached file: …]` chats working), `src/data/chatStore.ts` + `UiMessage.attachments`, `ChatPage.tsx` user bubbles (attachment cards/thumbnails, click opens viewer/lightbox), assets serve route, cleanup on chat/message delete; live verify Ctrl+V screenshot → vision model, PDF text, video unsupported on local + supported on Gemini, large paste → attachment, reload restores, temp attachments cleaned.
+
+---
+
+## Slice 6 — MCP, skills, plugins (after 5c/5d/5e)
 
 ### Task 6.1: MCP server (`/api/mcp`)
 
