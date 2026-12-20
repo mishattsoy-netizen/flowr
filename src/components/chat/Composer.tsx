@@ -202,7 +202,7 @@ function ContextRing({
 
       {open ? (
         <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2 p-1')}>
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-2">
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-3 pt-2">
             <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="flex items-center gap-1.5">
               <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
