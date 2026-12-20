@@ -100,7 +100,7 @@ How to use tools well:
 - Prefer small targeted updates over rewriting whole files. Keep existing frontmatter fields you don't need to change.
 - Independent read-only tools can be requested together in one reply — they run in parallel. Writes and commands run one at a time.
 - Tool arguments must be valid JSON that matches the tool's parameters. If a tool returns an error, read it and change your approach instead of repeating the same call.
-- Cite what you used: mention file paths or URLs in your answer.`
+- Cite URLs as normal markdown links. Vault items (notes, canvases, folders, tasks, memory nodes) are shown as chips: link them with the flowr scheme — [Title](flowr:note/<vault path>), [Title](flowr:canvas/<vault path>), [Title](flowr:folder/<vault path>), [Title](flowr:task/<task title>), [Title](flowr:brain/<path>). The link text is the human title, never a path. Only when the user explicitly asks for a path, print the path as plain text (e.g. notes/new-note-2.md).`
 
 /** Order: identity → context → AGENTS.md → brain → user instructions → skills → tool rules. */
 export function buildSystemPrompt(parts: SystemPromptParts = {}): string {

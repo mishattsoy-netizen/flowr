@@ -23,6 +23,8 @@ export interface AgentTurn {
   effort?: import('./models/types').EffortLevel | null
   /** Thinking on/off for reasoning models (5.9b). */
   thinking?: boolean
+  /** Caller already sent the initial status (e.g. "Loading local model"). */
+  suppressInitialStatus?: boolean
   context?: {
     vaultDir?: string
     /** Approval bridge for guarded tools (run_command) — resolves once the user decides. */
@@ -31,7 +33,7 @@ export interface AgentTurn {
 }
 
 export type AgentEvent =
-  | { type: 'status'; label: string }
+  | { type: 'status'; label: string; progress?: boolean }
   | { type: 'text'; delta: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }

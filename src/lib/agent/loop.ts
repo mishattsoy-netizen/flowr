@@ -210,7 +210,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     let halted: string | null = null
     let aborted = false
 
-    emit({ type: 'status', label: 'thinking' })
+    if (!turn.suppressInitialStatus) emit({ type: 'status', label: 'Thinking' })
 
     async function callModel(
       tools: typeof toolSchemas,
@@ -220,6 +220,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         if (signal?.aborted) return { res: null, aborted: true, hopText: '' }
         let hopText = ''
         let deltaEmitted = false
+        let answered = false
+        const slowTimer = setTimeout(() => {
+          if (!answered) emit({ type: 'status', label: 'Taking longer than usual…' })
+        }, 20_000)
         try {
           const res = await deps.model.chat({
             messages,
@@ -228,18 +232,28 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             effort: turn.effort,
             thinking: turn.thinking,
             onDelta: (t) => {
+              if (!answered) {
+                answered = true
+                clearTimeout(slowTimer)
+                emit({ type: 'status', label: 'Answering' })
+              }
               hopText += t
               deltaEmitted = true
               emit({ type: 'text', delta: t })
             },
-            onReasoning: (t) => emit({ type: 'thinking', delta: t }),
+            onReasoning: (t) => {
+              clearTimeout(slowTimer)
+              emit({ type: 'thinking', delta: t })
+            },
           })
+          clearTimeout(slowTimer)
           if (!deltaEmitted && res.text) {
             hopText = res.text
             emit({ type: 'text', delta: res.text })
           }
           return { res: { ...res, text: res.text || hopText }, aborted: false, hopText }
         } catch (err) {
+          clearTimeout(slowTimer)
           if (signal?.aborted) return { res: null, aborted: true, hopText }
           const me =
             err instanceof ModelError
@@ -251,7 +265,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             return { res: null, aborted: false, hopText }
           }
           attempt++
-          emit({ type: 'status', label: `retrying (${attempt}/${maxRetries})` })
+          emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${maxRetries})` })
           const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)] ?? 3000
           await sleep(delay, signal)
         }

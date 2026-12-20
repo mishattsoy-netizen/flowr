@@ -20,7 +20,8 @@ import {
   type UiSummary,
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
-import { StepsBlock, StatusText } from './StepsBlock'
+import { StepsBlock, StatusText, WordsLabel } from './StepsBlock'
+import { countWords } from '@/lib/agent/toolLabels'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -89,12 +90,15 @@ function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettin
           tools={m.tools}
           streaming={!!m.streaming}
           status={m.status}
+          progress={!!m.statusProgress}
+          words={countWords(`${m.content} ${m.reasoning ?? ''}`)}
           durationMs={m.durationMs}
         />
       ) : null}
       {showStatus ? (
-        <div className="flex items-center py-0.5">
-          <StatusText label={m.status as string} />
+        <div className="flex items-center gap-2 py-0.5">
+          <StatusText label={m.status as string} progress={!!m.statusProgress} />
+          <WordsLabel words={countWords(m.content)} />
         </div>
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}

@@ -50,6 +50,8 @@ export interface UiMessage {
   /** When the assistant turn started (ms epoch) and how long it took. */
   startedAt?: number
   durationMs?: number
+  /** True while the current status is a blocking wait (e.g. "Loading local model"). */
+  statusProgress?: boolean
 }
 
 export interface ChatDisplaySettings {
@@ -377,12 +379,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
             return
           }
           if (typeof frame.status === 'string') {
-            patchMessage(aId, (m) => ({ ...m, status: frame.status as string }))
+            patchMessage(aId, (m) => ({ ...m, status: frame.status as string, statusProgress: frame.progress === true }))
             return
           }
           if (typeof frame.content === 'string' && frame.content.length > 0) {
             const delta = frame.content
-            patchMessage(aId, (m) => ({ ...m, content: m.content + delta, status: null }))
+            patchMessage(aId, (m) => ({ ...m, content: m.content + delta, status: null, statusProgress: false }))
             return
           }
           switch (frame.type) {

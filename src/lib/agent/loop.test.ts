@@ -81,7 +81,7 @@ describe('built-in loop — plain answers', () => {
   it('streams text deltas live and ends with done {text, steps}', async () => {
     const { client, calls } = scriptedModel([{ deltas: ['Hel', 'lo'], usage: { promptTokens: 10, completionTokens: 2 } }])
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'hi' })
-    expect(events.map((e) => e.type)).toEqual(['status', 'text', 'text', 'usage', 'done'])
+    expect(events.map((e) => e.type)).toEqual(['status', 'status', 'text', 'text', 'usage', 'done'])
     expect(events.filter((e) => e.type === 'text').map((e) => (e.type === 'text' ? e.delta : ''))).toEqual(['Hel', 'lo'])
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Hello', steps: 1 })
     expect(calls).toHaveLength(1)
@@ -131,7 +131,7 @@ describe('built-in loop — tool round-trips', () => {
     expect(second[2].tool_calls).toEqual([{ id: 'c1', type: 'function', function: { name: 'read_content', arguments: '{"path":"notes/a.md"}' } }])
     expect(second[3]).toEqual({ role: 'tool', tool_call_id: 'c1', name: 'read_content', content: 'CONTENT:notes/a.md' })
 
-    expect(events.map((e) => e.type)).toEqual(['status', 'tool_call', 'status', 'tool_result', 'text', 'done'])
+    expect(events.map((e) => e.type)).toEqual(['status', 'tool_call', 'status', 'tool_result', 'status', 'text', 'done'])
     expect(events.find((e) => e.type === 'tool_call')).toEqual({ type: 'tool_call', id: 'c1', name: 'read_content', args: { path: 'notes/a.md' } })
     expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ id: 'c1', name: 'read_content', ok: true })
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 2 })
@@ -466,7 +466,7 @@ describe('built-in loop — retries and errors', () => {
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
     expect(calls).toHaveLength(3)
     const statuses = events.filter((e) => e.type === 'status').map((e) => (e.type === 'status' ? e.label : ''))
-    expect(statuses).toEqual(['thinking', 'retrying (1/2)', 'retrying (2/2)'])
+    expect(statuses).toEqual(['Thinking', 'Connection problem — retrying (1/2)', 'Connection problem — retrying (2/2)', 'Answering'])
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 1 })
   })
 

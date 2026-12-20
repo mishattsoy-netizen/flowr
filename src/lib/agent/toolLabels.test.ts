@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  countWords,
+  parseNoteResult,
   parseSearchResults,
+  parseVaultRefs,
   taskPillsFor,
   showsRawData,
   toolArgHint,
@@ -83,5 +86,45 @@ describe('toolLabels', () => {
     ])
     expect(taskPillsFor('list_tasks', {}, 'No tasks yet.')).toEqual([])
     expect(taskPillsFor('web_search', { query: 'x' })).toEqual([])
+  })
+
+  it('parseVaultRefs turns vault listings into pills', () => {
+    const text = [
+      '[note] notes/new-note-2.md — New Note',
+      '[folder] notes/untitled/',
+      '[note] notes/untitled/untitled-note.md — Untitled Note',
+      '[canvas] canvases/board.excalidraw — Mood board',
+      '[note] notes/x.md "X note" — some snippet here',
+      '[note] notes/plain.md',
+      'not a ref',
+    ].join('\n')
+    expect(parseVaultRefs(text)).toEqual([
+      { kind: 'note', title: 'New Note', path: 'notes/new-note-2.md' },
+      { kind: 'folder', title: 'untitled', path: 'notes/untitled' },
+      { kind: 'note', title: 'Untitled Note', path: 'notes/untitled/untitled-note.md' },
+      { kind: 'canvas', title: 'Mood board', path: 'canvases/board.excalidraw' },
+      { kind: 'note', title: 'X note', path: 'notes/x.md', snippet: 'some snippet here' },
+      { kind: 'note', title: 'plain', path: 'notes/plain.md' },
+    ])
+  })
+
+  it('parseNoteResult reads created/updated note text', () => {
+    expect(parseNoteResult('Created note "Trading Journal" at notes/Journal/trading-journal.md.')).toEqual({
+      kind: 'note',
+      title: 'Trading Journal',
+      path: 'notes/Journal/trading-journal.md',
+    })
+    expect(parseNoteResult('Updated note "Draft" at notes/draft.md.')).toEqual({
+      kind: 'note',
+      title: 'Draft',
+      path: 'notes/draft.md',
+    })
+    expect(parseNoteResult('No results for "x".')).toBeNull()
+  })
+
+  it('countWords counts streamed words', () => {
+    expect(countWords('')).toBe(0)
+    expect(countWords('  ')).toBe(0)
+    expect(countWords('one two  three\nfour')).toBe(4)
   })
 })

@@ -2,6 +2,38 @@
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import type { VaultRefKind } from '@/lib/agent/toolLabels'
+import { VaultRefPill } from './VaultRefPill'
+
+const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin']
+
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/** Render a flowr:<kind>/<target> markdown link as a vault pill; null when it isn't one. */
+function flowrRef(href: string | undefined, children: React.ReactNode) {
+  if (!href || !href.startsWith('flowr:')) return null
+  const rest = href.slice('flowr:'.length)
+  const slash = rest.indexOf('/')
+  const kindRaw = (slash >= 0 ? rest.slice(0, slash) : rest).toLowerCase()
+  const target = safeDecode(slash >= 0 ? rest.slice(slash + 1) : '')
+  const kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : 'note'
+  const childText =
+    typeof children === 'string'
+      ? children
+      : Array.isArray(children)
+        ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
+        : ''
+  const fallback = target.split('/').filter(Boolean).pop() ?? target
+  const title = childText.trim() || fallback.replace(/\.md$/, '')
+  const path = kind === 'task' ? undefined : target || undefined
+  return <VaultRefPill kind={kind} title={title} path={path} />
+}
 
 /** Minimal markdown rendering for chat answers (GFM, code blocks, links). */
 export function ChatMarkdown({ text }: { text: string }) {
@@ -11,16 +43,20 @@ export function ChatMarkdown({ text }: { text: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           p: ({ children }) => <p className="mb-2.5 whitespace-pre-wrap break-words last:mb-0">{children}</p>,
-          a: ({ href, children }) => (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[var(--brand-blue)] underline underline-offset-2"
-            >
-              {children}
-            </a>
-          ),
+          a: ({ href, children }) => {
+            const pill = flowrRef(href, children)
+            if (pill) return pill
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--brand-blue)] underline underline-offset-2"
+              >
+                {children}
+              </a>
+            )
+          },
           ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5">{children}</ol>,
           li: ({ children }) => <li className="break-words">{children}</li>,

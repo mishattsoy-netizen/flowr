@@ -15,6 +15,7 @@ import {
   parseChatTurns,
   type TranscriptTurn,
 } from './transcripts'
+import { localModelState } from './localModelState'
 import { readEnv as readVaultEnv } from '@/lib/vault/env'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
 import type { FlowrConfig } from '@/lib/vault/schemas'
@@ -315,6 +316,41 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let errored: string | null = null
           let usage: { promptTokens: number; completionTokens: number } | null = null
 
+          // Initial status + real "Loading local model" polling for local providers (task 5.9b).
+          let lastStatus: string | null = null
+          let pollTimer: ReturnType<typeof setInterval> | null = null
+          const stopPoll = () => {
+            if (pollTimer) clearInterval(pollTimer)
+            pollTimer = null
+          }
+          const sendStatus = (label: string, progress = false) => {
+            if (lastStatus === label) return
+            lastStatus = label
+            send({ status: label, ...(progress ? { progress: true } : {}) })
+          }
+          const localProvider = cfg.model.provider === 'ollama' || cfg.model.provider === 'lmstudio'
+          if (localProvider) {
+            const prov = cfg.model.provider as 'ollama' | 'lmstudio'
+            const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
+            const st = await localModelState(prov, baseUrl, cfg.model.model)
+            if (st && !st.loaded && st.loading) {
+              sendStatus('Loading local model', true)
+              pollTimer = setInterval(() => {
+                void (async () => {
+                  const s2 = await localModelState(prov, baseUrl, cfg.model.model)
+                  if (s2?.loaded && pollTimer) {
+                    stopPoll()
+                    if (lastStatus === 'Loading local model') sendStatus('Thinking')
+                  }
+                })()
+              }, 1500)
+            } else {
+              sendStatus('Thinking')
+            }
+          } else {
+            sendStatus('Thinking')
+          }
+
           for await (const ev of engine.stream({
             prompt,
             history: toAgentHistory(history),
@@ -322,11 +358,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             signal: req.signal,
             effort,
             thinking,
+            suppressInitialStatus: true,
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
+            if (ev.type !== 'status') stopPoll()
             switch (ev.type) {
               case 'status':
-                send({ status: ev.label })
+                if (!(ev.label === 'Thinking' && lastStatus === 'Loading local model' && pollTimer)) {
+                  lastStatus = ev.label
+                  send({ status: ev.label, ...(ev.progress ? { progress: true } : {}) })
+                }
                 break
               case 'text':
                 text += ev.delta
@@ -395,6 +436,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               }
             }
           }
+          stopPoll()
 
           send({
             type: 'done',

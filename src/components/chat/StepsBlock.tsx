@@ -15,23 +15,17 @@ import {
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
 import {
+  parseNoteResult,
   parseSearchResults,
+  parseVaultRefs,
   showsRawData,
   taskPillsFor,
   toolArgHint,
   toolKind,
   toolTitle,
-  type TaskPill,
-  type TaskStatus,
   type ToolKind,
 } from '@/lib/agent/toolLabels'
-
-/** Status colours mirrored from the app's task columns (KanbanColumn DOT_CLASSES). */
-const STATUS_PILL: Record<TaskStatus, string> = {
-  todo: 'bg-blue-500 text-white',
-  'in-progress': 'bg-amber-500 text-[#1f1f1d]',
-  done: 'bg-emerald-500 text-white',
-}
+import { VaultRefPill } from './VaultRefPill'
 
 const KIND_ICON: Record<ToolKind, LucideIcon> = {
   web: Globe,
@@ -43,8 +37,19 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
 }
 
 /** Shimmer status text — colour animation only, never a background box. */
-export function StatusText({ label, className }: { label: string; className?: string }) {
-  return <span className={cn('shimmer-text text-[13px] font-medium leading-[18px]', className)}>{label}</span>
+export function StatusText({ label, progress, className }: { label: string; progress?: boolean; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-2', className)}>
+      <span className="shimmer-text text-[13px] font-medium leading-[18px]">{label}</span>
+      {progress ? <span className="status-progress" aria-hidden /> : null}
+    </span>
+  )
+}
+
+/** Word counter shown next to a status while the model streams. */
+export function WordsLabel({ words }: { words: number }) {
+  if (!words) return null
+  return <span className="text-[12px] tabular-nums text-[var(--bone-35)]">{words} words</span>
 }
 
 /** Collapsed arrow points right, expanded points down. */
@@ -91,20 +96,6 @@ function formatDuration(ms: number): string {
   return s > 0 ? `${m}m ${s}s` : `${m}m`
 }
 
-function TaskChip({ pill }: { pill: TaskPill }) {
-  return (
-    <span
-      title={pill.title}
-      className={cn(
-        'inline-flex h-[18px] max-w-[260px] items-center truncate rounded-[6px] px-1.5 text-[11px] font-medium leading-none',
-        STATUS_PILL[pill.status] ?? 'bg-[var(--bone-15)] text-[var(--bone-100)]',
-      )}
-    >
-      {pill.title}
-    </span>
-  )
-}
-
 function RawData({ args, detail }: { args: unknown; detail?: string }) {
   const [open, setOpen] = useState(false)
   return (
@@ -147,10 +138,24 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const title = toolTitle(tool.name, tool.args)
   const failed = tool.state === 'error'
   const running = tool.state === 'running'
+  const text = tool.detail ?? tool.summary ?? ''
+
   const results = tool.name === 'web_search' && tool.detail ? parseSearchResults(tool.detail) : []
-  const pills = !running ? taskPillsFor(tool.name, tool.args, tool.detail ?? tool.summary) : []
+  const pills = !running ? taskPillsFor(tool.name, tool.args, text) : []
   const singleTask = (tool.name === 'create_task' || tool.name === 'update_task') && pills.length === 1
   const taskList = tool.name === 'list_tasks'
+  const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
+  const vaultRefs =
+    !running && (tool.name === 'list_content' || tool.name === 'search_content') && tool.detail ? parseVaultRefs(tool.detail) : []
+
+  const showGenericText =
+    !failed &&
+    !(taskList && pills.length > 0) &&
+    vaultRefs.length === 0 &&
+    tool.name !== 'web_search' &&
+    tool.name !== 'web_extract' &&
+    !singleTask &&
+    !noteRef
 
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
@@ -168,7 +173,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={cn('text-[13px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
             {hint ? <span className="text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
-            {singleTask ? <TaskChip pill={pills[0]} /> : null}
+            {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
+            {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
             <Arrow open={open} />
           </span>
         )}
@@ -182,10 +188,22 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
           ) : taskList && pills.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {pills.slice(0, 40).map((p, i) => (
-                <TaskChip key={i} pill={p} />
+                <VaultRefPill key={i} kind="task" title={p.title} status={p.status} />
               ))}
               {pills.length > 40 ? (
                 <span className="self-center text-[12px] text-[var(--bone-35)]">and {pills.length - 40} more</span>
+              ) : null}
+            </div>
+          ) : vaultRefs.length > 0 ? (
+            <div className="flex flex-col gap-1.5">
+              {vaultRefs.slice(0, 20).map((r, i) => (
+                <span key={i} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <VaultRefPill kind={r.kind} title={r.title} path={r.path} />
+                  {r.snippet ? <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-60)]">{r.snippet}</span> : null}
+                </span>
+              ))}
+              {vaultRefs.length > 20 ? (
+                <span className="text-[12px] text-[var(--bone-35)]">and {vaultRefs.length - 20} more</span>
               ) : null}
             </div>
           ) : tool.name === 'web_search' ? (
@@ -214,7 +232,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             <p className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'No text extracted.'}
             </p>
-          ) : !singleTask ? (
+          ) : showGenericText ? (
             <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}
             </p>
@@ -252,6 +270,10 @@ interface StepsBlockProps {
   streaming?: boolean
   /** Live status label from the server while streaming (falls back to tool state). */
   status?: string | null
+  /** True when the current status is a blocking wait (shows a progress bar). */
+  progress?: boolean
+  /** Live word count of the streamed text so far. */
+  words?: number
   /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
   durationMs?: number
 }
@@ -260,7 +282,7 @@ interface StepsBlockProps {
  * All process steps for one reply (thinking + tool calls) tucked into one
  * quiet disclosure above the final answer.
  */
-export function StepsBlock({ reasoning, tools, streaming, status, durationMs }: StepsBlockProps) {
+export function StepsBlock({ reasoning, tools, streaming, status, progress, words, durationMs }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
   const runningTool = tools.find((t) => t.state === 'running')
   const total = tools.length + (reasoning ? 1 : 0)
@@ -280,9 +302,16 @@ export function StepsBlock({ reasoning, tools, streaming, status, durationMs }: 
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="flex h-7 w-fit items-center gap-1 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex h-7 w-fit items-center gap-1.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
-        {streaming ? <StatusText label={liveLabel} /> : <span>{settledLabel}</span>}
+        {streaming ? (
+          <>
+            <StatusText label={liveLabel} progress={progress && !runningTool} />
+            <WordsLabel words={words ?? 0} />
+          </>
+        ) : (
+          <span>{settledLabel}</span>
+        )}
         <Arrow open={openAll} />
       </button>
 

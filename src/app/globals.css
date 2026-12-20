@@ -1937,3 +1937,33 @@ a:focus:not(:focus-visible),
 .shimmer-text {
   animation: flowr-shimmer-text 1.9s ease-in-out infinite;
 }
+
+/* Icons: draw the stroke behind the fill so overlapping paths never stack strokes */
+svg.lucide, svg.lucide * {
+  paint-order: stroke fill;
+}
+
+/* Indeterminate progress bar next to a shimmer status (e.g. Loading local model) */
+.status-progress {
+  position: relative;
+  display: inline-block;
+  width: 56px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--bone-12);
+  overflow: hidden;
+}
+.status-progress::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--bone-60);
+  animation: flowr-progress 1.2s ease-in-out infinite;
+}
+@keyframes flowr-progress {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}

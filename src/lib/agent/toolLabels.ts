@@ -63,7 +63,7 @@ export function toolStatusLabel(name: string, args?: unknown): string {
       return u ? `Reading ${urlHost(u)}` : 'Reading a page'
     }
     case 'list_content':
-      return 'Looking through the vault'
+      return 'Listing the vault'
     case 'search_content': {
       const q = clip(str(a.query), 40)
       return q ? `Searching notes for “${q}”` : 'Searching notes'
@@ -81,13 +81,13 @@ export function toolStatusLabel(name: string, args?: unknown): string {
       return p ? `Editing ${p.includes('/') ? fileName(p) : p}` : 'Editing a note'
     }
     case 'list_tasks':
-      return 'Checking tasks'
+      return 'Listing tasks'
     case 'create_task': {
       const t = clip(str(a.title), 40)
       return t ? `Creating task “${t}”` : 'Creating a task'
     }
     case 'update_task': {
-      const t = clip(str(a.title), 40)
+      const t = clip(str(a.title) || str(a.task), 40)
       return t ? `Updating task “${t}”` : 'Updating a task'
     }
     case 'brain_context':
@@ -296,4 +296,88 @@ export function parseSearchResults(text: string): WebResultItem[] {
     i = j - 1
   }
   return out
+}
+
+
+// ── Vault references (pills) ────────────────────────────────────────────────
+
+export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin'
+
+export interface VaultRef {
+  kind: VaultRefKind
+  title: string
+  path?: string
+  snippet?: string
+  status?: TaskStatus
+}
+
+function refKind(k: string): VaultRefKind | null {
+  const n = k.toLowerCase()
+  if (n === 'note' || n === 'canvas' || n === 'folder' || n === 'workspace' || n === 'skill' || n === 'plugin') return n
+  if (n === 'brain' || n === 'memory') return 'brain'
+  if (n === 'task') return 'task'
+  return null
+}
+
+function titleFromPath(p: string): string {
+  const base = fileName(p)
+  return base || p
+}
+
+/**
+ * Parse vault listing output into pills.
+ *   `[note] notes/x.md — Title`
+ *   `[note] notes/x.md "Title" — snippet`
+ *   `[canvas] canvases/y.excalidraw — Board`
+ *   `[folder] notes/sub/`
+ */
+export function parseVaultRefs(text: string): VaultRef[] {
+  const out: VaultRef[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    const m = /^\[([a-z]+)\]\s+(\S+)(.*)$/.exec(line)
+    if (!m) continue
+    const kind = refKind(m[1])
+    if (!kind) continue
+    const path = m[2].replace(/\/+$/, '')
+    const rest = m[3].trim()
+    let title = ''
+    let snippet: string | undefined
+    const dash = rest.indexOf(' — ')
+    const quoted = /^"([^"]+)"/.exec(rest)
+    if (quoted) {
+      title = quoted[1]
+      const after = rest.slice(quoted[0].length).replace(/^\s*—\s*/, '').trim()
+      snippet = after || undefined
+    } else if (dash >= 0) {
+      const before = rest.slice(0, dash).trim()
+      const after = rest.slice(dash + 3).trim()
+      if (before) {
+        title = before
+        snippet = after || undefined
+      } else {
+        title = after
+      }
+    } else if (rest.startsWith('—')) {
+      title = rest.replace(/^—\s*/, '').trim()
+    } else if (rest) {
+      snippet = rest.trim()
+    }
+    out.push({ kind, title: title || titleFromPath(path), path, ...(snippet ? { snippet } : {}) })
+  }
+  return out
+}
+
+/** Parse single-note results: `Created note "Title" at notes/x.md.` */
+export function parseNoteResult(text: string): VaultRef | null {
+  const m = /(?:Created|Updated) note "([^"]+)"(?: at (\S+)\.)?/.exec(text)
+  if (!m) return null
+  return { kind: 'note', title: m[1], ...(m[2] ? { path: m[2] } : {}) }
+}
+
+/** Word count for the live "N words" counter next to the status. */
+export function countWords(text: string): number {
+  const s = text.trim()
+  if (!s) return 0
+  return s.split(/\s+/).length
 }
