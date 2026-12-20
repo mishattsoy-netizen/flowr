@@ -136,6 +136,7 @@ export const vaultClient = {
   appendTurn: (id: string, turn: { role: 'user' | 'assistant'; content: string; toolLog?: string }) =>
     api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('POST', turn)),
   renameChat: (id: string, title: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { title })),
+  setChatFavorite: (id: string, favorite: boolean) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { favorite })),
   deleteChat: (id: string) => api<{ ok: true }>(`/api/vault/chats/${enc(id)}`, { method: 'DELETE' }),
 
   // maintenance

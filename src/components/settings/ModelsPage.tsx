@@ -89,6 +89,10 @@ export function ModelsPage() {
   const tempSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tempPersisted = useRef(0.7);
 
+  const [autoCompress, setAutoCompress] = useState(0.9);
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoPersisted = useRef(0.9);
+
   // Preview-only state (not persisted yet)
   const [fallbacks, setFallbacks] = useState<string[]>([]);
   const [retries, setRetries] = useState(2);
@@ -105,6 +109,9 @@ export function ModelsPage() {
       setCfg(c);
       setTemp(c.model.temperature);
       tempPersisted.current = c.model.temperature;
+      const ac = typeof c.agent?.auto_compress_at === "number" ? c.agent.auto_compress_at : 0.9;
+      setAutoCompress(ac);
+      autoPersisted.current = ac;
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -119,6 +126,7 @@ export function ModelsPage() {
   useEffect(() => {
     return () => {
       if (tempSaveTimer.current) clearTimeout(tempSaveTimer.current);
+      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     };
   }, []);
 
@@ -154,6 +162,24 @@ export function ModelsPage() {
         .then((res) => {
           tempPersisted.current = res.model.temperature;
           setCfg((prev) => (prev ? { ...prev, model: res.model } : prev));
+        })
+        .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+    }, 450);
+  };
+
+  const onAutoCompressChange = (pct: number) => {
+    const v = Math.min(0.95, Math.max(0.7, pct / 100));
+    setAutoCompress(v);
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(() => {
+      if (Math.abs(v - autoPersisted.current) < 0.001) return;
+      localClient
+        .patchConfig({ agent: { auto_compress_at: v } })
+        .then((res) => {
+          const saved = typeof res.agent?.auto_compress_at === "number" ? res.agent.auto_compress_at : v;
+          autoPersisted.current = saved;
+          setAutoCompress(saved);
+          setCfg((prev) => (prev ? { ...prev, agent: { ...prev.agent, auto_compress_at: saved } } : prev));
         })
         .catch((err) => setError(err instanceof Error ? err.message : String(err)));
     }, 450);
@@ -314,6 +340,30 @@ export function ModelsPage() {
                     {l}
                   </span>
                 ))}
+              </div>
+            </div>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection label="Context">
+        <SettingsRow
+          title="Auto-compress at"
+          description={`When a conversation fills ${Math.round(autoCompress * 100)}% of the model's context window, older rounds are summarised automatically so the chat keeps going. Higher keeps more detail, but runs longer prompts.`}
+          control={
+            <div>
+              <Slider
+                ariaLabel="Auto-compress threshold"
+                value={Math.round(autoCompress * 100)}
+                min={70}
+                max={95}
+                step={1}
+                onChange={onAutoCompressChange}
+                valueText={`${Math.round(autoCompress * 100)}%`}
+              />
+              <div className="mt-2 flex justify-between gap-2 text-[11px] leading-none text-[var(--bone-35)]">
+                <span>70% · earlier</span>
+                <span>95% · later</span>
               </div>
             </div>
           }

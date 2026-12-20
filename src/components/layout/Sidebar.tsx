@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
 const useAuth = () => ({ user: null as any, tier: 'max' as any });
 const SignOutDialog = (_props: any) => null;
@@ -399,7 +400,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const storeWorkspaces = useStore(state => state.spaces);
   const allTasks = useStore(state => state.tasks);
   const activeSpaceId = useStore(state => state.activeSpaceId);
-  const isChatHistoryLoading = useStore(state => state.isChatHistoryLoading);
   const reorderEntities = useStore(state => state.reorderEntities);
   const sidebarSectionSettings = useStore(state => state.sidebarSectionSettings);
   const hiddenEntityIds = useStore(state => state.hiddenEntityIds);
@@ -433,17 +433,47 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const sidebarAvatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || '';
 
   const effectiveCollapsed = forceFull ? false : isSidebarCollapsed;
-  const chatConversations = useStore(state => state.chatConversations);
-  const loadChatConversations = useStore(state => state.loadChatConversations);
-  const activeChatId = useStore(state => state.activeChatId);
-  const loadConversation = useStore(state => state.loadConversation);
-  const startNewChat = useStore(state => state.startNewChat);
-  const startTempChat = useStore(state => state.startTempChat);
-  const isTempChat = useStore(state => state.isTempChat);
-  const pendingNewChat = useStore(state => state.pendingNewChat);
-  const deleteChatConversation = useStore(state => state.deleteChatConversation);
-  const renameChatConversation = useStore(state => state.renameChatConversation);
-  const toggleFavoriteChatConversation = useStore(state => state.toggleFavoriteChatConversation);
+  // Chat slice now lives in the vault-backed chat store (task 5.9); keep the same
+  // view-model field names below so the existing list/actions JSX stays unchanged.
+  const rawChatConversations = useChatStore(state => state.conversations);
+  const chatConversations = React.useMemo(
+    () =>
+      rawChatConversations.map((c) => ({
+        id: c.id,
+        title: c.title,
+        updated_at: c.updated,
+        created_at: c.created,
+        is_favorite: c.favorite === true,
+      })),
+    [rawChatConversations],
+  );
+  const loadChatConversations = useChatStore(state => state.loadConversations);
+  const activeChatId = useChatStore(state => state.activeChatId);
+  const chatMode = useChatStore(state => state.mode);
+  const isTempChat = chatMode === 'temp';
+  const pendingNewChat = chatMode === 'new';
+  const isChatHistoryLoading = useChatStore(state => state.conversationsLoading);
+  const loadConversation = (id: string) => {
+    void useChatStore.getState().openChat(id);
+    useStore.getState().setActiveEntityId('chat');
+  };
+  const startNewChat = () => {
+    useChatStore.getState().newChat();
+    useStore.getState().setActiveEntityId('chat');
+  };
+  const startTempChat = () => {
+    useChatStore.getState().startTempChat();
+    useStore.getState().setActiveEntityId('chat');
+  };
+  const deleteChatConversation = (id: string) => {
+    void useChatStore.getState().removeChat(id);
+  };
+  const renameChatConversation = (id: string, title: string) => {
+    void useChatStore.getState().renameChat(id, title);
+  };
+  const toggleFavoriteChatConversation = (id: string, favorite: boolean) => {
+    void useChatStore.getState().setFavorite(id, favorite);
+  };
   const addTab = useStore(state => state.addTab);
 
   const [isFavoritesCollapsed, setIsFavoritesCollapsed] = useState(false);

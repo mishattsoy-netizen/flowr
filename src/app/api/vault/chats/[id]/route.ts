@@ -29,15 +29,21 @@ export async function POST(req: Request, ctx: IdContext): Promise<Response> {
   }
 }
 
-/** Rename: { title } */
+/** Rename: { title } and/or favourite: { favorite: boolean } */
 export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
   const svc = await getVault();
   if (!svc) return noVault();
   const { id } = await ctx.params;
   try {
-    const body = await readJson<{ title?: string }>(req);
-    if (!body.title || !body.title.trim()) return fail(400, 'title is required');
-    return ok(await svc.repo.renameChat(id, body.title.trim()));
+    const body = await readJson<{ title?: string; favorite?: boolean }>(req);
+    const hasFavorite = body.favorite !== undefined;
+    const hasTitle = typeof body.title === 'string' && body.title.trim().length > 0;
+    if (!hasFavorite && !hasTitle) return fail(400, 'title or favorite is required');
+    if (hasFavorite && typeof body.favorite !== 'boolean') return fail(400, 'favorite must be a boolean');
+    let chat = hasTitle ? await svc.repo.renameChat(id, body.title!.trim()) : await svc.repo.getChat(id);
+    if (!chat) return fail(404, `chat not found: ${id}`);
+    if (hasFavorite) chat = await svc.repo.setChatFavorite(id, body.favorite as boolean);
+    return ok(chat);
   } catch (err) {
     return fromError(err);
   }

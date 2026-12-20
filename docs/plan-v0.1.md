@@ -477,7 +477,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.8 done)
+## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.9 done; 5.9b next)
 
 ### Task 5.1: `engine.ts` — the interface ✅ done
 
@@ -560,7 +560,7 @@ export interface ModelClient {
 
 **Test:** route with fake engine (injected via a `?fake=1` test seam or module mock) → SSE frames; transcript file content matches format; temp chat creates nothing; error path emits `{error}`; `/compress` round-trip (summary in frontmatter, originals kept, history = summary + tail); summary rejected when not smaller; auto-compress persist. **Commit** `feat(chat): agent-loop chat route and markdown transcripts`.
 
-### Task 5.9: Chat UI adaptation
+### Task 5.9: Chat UI adaptation ✅ done
 
 **Files:** `src/components/assistant/AIAssistant.tsx`, `src/components/chat/ChatPage.tsx`, `src/data/store.ts` chat slice.
 - Conversations list = chats from `/api/vault/chats`; open → messages parsed from the md; sending → POST `/api/ai/chat`; tool chips rendered from `tool_call`/`tool_result` frames (existing components); remove Supabase chat helpers (`lib/chat.ts` deleted) and `<!-- ATTACHMENTS_JSON -->` logic; attachments: uploads saved to `assets/` (API `POST /api/vault/assets` → returns relative link) and passed to the model as images/files.

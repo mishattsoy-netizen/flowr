@@ -40,7 +40,7 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
   }
 
   if (entityId === 'chat') {
-    return <ChatPage isLoading={isLoading} />;
+    return <ChatPage />;
   }
 
   if (entityId === 'brain') {

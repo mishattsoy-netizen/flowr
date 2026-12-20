@@ -32,6 +32,7 @@ export interface LocalConfigState {
   model: { provider: AIProviderId; model: string; temperature: number };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
+  agent: { auto_compress_at: number };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   keys: KeysState;
 }
@@ -81,11 +82,18 @@ export const KEY_TEST_TARGET: Partial<Record<ProviderKeyName, TestTarget>> = {
 export const localClient = {
   getConfig: () => api<LocalConfigState>('/api/local/config'),
   testProvider: (target: TestTarget) => api<TestResult>('/api/local/test', { method: 'POST', body: JSON.stringify({ target }) }),
-  patchConfig: (patch: { model?: Partial<LocalConfigState['model']>; web?: Record<string, unknown>; local?: Partial<LocalConfigState['localUrls']> }) =>
-    api<{ model: LocalConfigState['model']; web: LocalConfigState['web']; localUrls: LocalConfigState['localUrls'] }>(
-      '/api/local/config',
-      { method: 'PUT', body: JSON.stringify(patch) },
-    ),
+  patchConfig: (patch: {
+    model?: Partial<LocalConfigState['model']>;
+    web?: Record<string, unknown>;
+    local?: Partial<LocalConfigState['localUrls']>;
+    agent?: Partial<LocalConfigState['agent']>;
+  }) =>
+    api<{
+      model: LocalConfigState['model'];
+      web: LocalConfigState['web'];
+      localUrls: LocalConfigState['localUrls'];
+      agent: LocalConfigState['agent'];
+    }>('/api/local/config', { method: 'PUT', body: JSON.stringify(patch) }),
   saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>
     api<{ keys: KeysState }>('/api/local/config', { method: 'POST', body: JSON.stringify(payload) }),
 };

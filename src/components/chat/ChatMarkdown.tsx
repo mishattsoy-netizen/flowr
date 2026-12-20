@@ -1,0 +1,60 @@
+'use client'
+
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
+/** Minimal markdown rendering for chat answers (GFM, code blocks, links). */
+export function ChatMarkdown({ text }: { text: string }) {
+  return (
+    <div className="text-[14px] leading-[1.65] text-[var(--bone-100)]">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => <p className="mb-2.5 whitespace-pre-wrap break-words last:mb-0">{children}</p>,
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[var(--brand-blue)] underline underline-offset-2"
+            >
+              {children}
+            </a>
+          ),
+          ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5">{children}</ul>,
+          ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5">{children}</ol>,
+          li: ({ children }) => <li className="break-words">{children}</li>,
+          h1: ({ children }) => <h3 className="mb-2 mt-3 text-[16px] font-medium first:mt-0">{children}</h3>,
+          h2: ({ children }) => <h3 className="mb-2 mt-3 text-[15px] font-medium first:mt-0">{children}</h3>,
+          h3: ({ children }) => <h3 className="mb-1.5 mt-2.5 text-[14px] font-medium first:mt-0">{children}</h3>,
+          strong: ({ children }) => <strong className="font-medium">{children}</strong>,
+          blockquote: ({ children }) => (
+            <blockquote className="mb-2.5 border-l-2 border-[var(--bone-12)] pl-3 text-[var(--bone-70)]">{children}</blockquote>
+          ),
+          code: ({ className, children }) => {
+            const block = typeof className === 'string' && className.startsWith('language-')
+            if (block) return <code className={className}>{children}</code>
+            return (
+              <code className="rounded-[5px] bg-[var(--bone-6)] px-1 py-0.5 font-mono text-[12.5px]">{children}</code>
+            )
+          },
+          pre: ({ children }) => (
+            <pre className="mb-2.5 overflow-x-auto rounded-[10px] bg-[var(--surface-nested)] p-3 font-mono text-[12.5px] leading-relaxed">
+              {children}
+            </pre>
+          ),
+          hr: () => <hr className="my-3 border-[var(--bone-8)]" />,
+          table: ({ children }) => (
+            <div className="mb-2.5 overflow-x-auto">
+              <table className="w-full border-collapse text-[13px]">{children}</table>
+            </div>
+          ),
+          th: ({ children }) => <th className="border-b border-[var(--bone-10)] px-2 py-1.5 text-left font-medium">{children}</th>,
+          td: ({ children }) => <td className="border-b border-[var(--bone-6)] px-2 py-1.5 align-top">{children}</td>,
+        }}
+      >
+        {text}
+      </ReactMarkdown>
+    </div>
+  )
+}

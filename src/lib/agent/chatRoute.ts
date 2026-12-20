@@ -295,6 +295,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             systemPrompt: () => systemPrompt,
             persistResult,
             compactor,
+            autoCompressAt: cfg.agent.auto_compress_at,
             ...(deps.engineOptions ?? {}),
           })
 

@@ -1,0 +1,490 @@
+'use client'
+
+import { create } from 'zustand'
+import { vaultClient } from '@/data/vaultClient'
+import { localClient } from '@/data/localClient'
+import { pumpSse } from '@/lib/chat/sse'
+import { parseChatTurns, type TranscriptTurn } from '@/lib/chat/transcript'
+import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
+
+/**
+ * Vault-backed chat store (task 5.9). Replaces the legacy Supabase-era chat slice
+ * for the chat surface: conversations come from /api/vault/chats, turns come from
+ * the chat .md, sending streams POST /api/ai/chat (SSE).
+ */
+
+export interface UiToolCall {
+  id: string
+  name: string
+  args: unknown
+  state: 'running' | 'ok' | 'error'
+  summary?: string
+}
+
+export interface UiSummary {
+  text: string
+  covers: number
+  tokensBefore?: number
+  tokensAfter?: number
+}
+
+export interface UiMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  tools: UiToolCall[]
+  status?: string | null
+  error?: string | null
+  model?: string | null
+  streaming?: boolean
+  tokens?: { promptTokens: number; completionTokens: number } | null
+  /** Persisted summary chip (from /compress) replacing the first `covers` turns. */
+  summary?: UiSummary
+  /** In-loop auto-compression notice for this reply. */
+  contextCompressed?: { tokensBefore: number; tokensAfter: number }
+}
+
+export type ChatMode = 'new' | 'temp' | 'chat'
+
+export interface ChatNotice {
+  kind: 'error' | 'info'
+  text: string
+}
+
+export interface ChatState {
+  conversations: ChatSummary[]
+  conversationsLoading: boolean
+  activeChatId: string | null
+  mode: ChatMode
+  messages: UiMessage[]
+  isStreaming: boolean
+  isCompressing: boolean
+  notice: ChatNotice | null
+  modelLabel: string | null
+  lastUsage: { promptTokens: number; completionTokens: number } | null
+  tempSummary: UiSummary | null
+
+  loadConversations: () => Promise<void>
+  loadModelLabel: () => Promise<void>
+  newChat: () => void
+  startTempChat: () => void
+  openChat: (id: string) => Promise<void>
+  send: (prompt: string) => Promise<void>
+  stop: () => void
+  compress: () => Promise<void>
+  removeChat: (id: string) => Promise<void>
+  renameChat: (id: string, title: string) => Promise<void>
+  setFavorite: (id: string, favorite: boolean) => Promise<void>
+  clearNotice: () => void
+}
+
+let controller: AbortController | null = null
+let seq = 0
+const nextId = (prefix: string) => `${prefix}-${++seq}`
+
+const PROVIDER_LABELS: Record<string, string> = {
+  ollama: 'Ollama',
+  lmstudio: 'LM Studio',
+  openrouter: 'OpenRouter',
+  gemini: 'Gemini',
+}
+
+export function modelLabelFor(model: { provider: string; model: string }): string {
+  if (!model.model?.trim()) return 'No model selected'
+  const p = PROVIDER_LABELS[model.provider] ?? model.provider
+  return `${p} · ${model.model.trim()}`
+}
+
+const TOOL_LINE_RE = /^(\S+)\s+(.*?)\s+→\s+(ok|error)$/
+
+function toolFromLogLine(line: string, idx: number): UiToolCall {
+  const m = TOOL_LINE_RE.exec(line.trim())
+  if (!m) return { id: `md-${idx}`, name: line.trim().split(' ')[0] || 'tool', args: '', state: 'ok' }
+  let args: unknown = m[2]
+  try {
+    if (m[2].trim().startsWith('{') && !m[2].includes('…')) args = JSON.parse(m[2])
+  } catch {
+    args = m[2]
+  }
+  return { id: `md-${idx}`, name: m[1], args, state: m[3] === 'error' ? 'error' : 'ok', summary: undefined }
+}
+
+function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
+  const id = turn.role === 'user' ? 'u' : 'a'
+  return {
+    id: `md-${id}-${idx}`,
+    role: turn.role,
+    content: turn.content,
+    tools: turn.tools.map(toolFromLogLine),
+  }
+}
+
+function summaryMessage(summary: UiSummary): UiMessage {
+  return { id: nextId('sum'), role: 'assistant', content: '', tools: [], summary }
+}
+
+/** Turns from the markdown body → UI messages; a persisted summary collapses the covered prefix. */
+export function messagesFromTranscript(input: {
+  body: string
+  summary?: string | null
+  summary_covers?: number | null
+}): UiMessage[] {
+  const turns = parseChatTurns(input.body)
+  const summary = input.summary?.trim() ?? ''
+  const covers = summary ? Math.max(0, Math.min(turns.length, Math.trunc(input.summary_covers ?? 0))) : 0
+  const rest = turns.slice(covers).map((t, i) => turnToUi(t, i + covers))
+  if (summary) return [summaryMessage({ text: summary, covers }), ...rest]
+  return rest
+}
+
+function messagesFromChat(chat: ChatEntity): UiMessage[] {
+  return messagesFromTranscript({ body: chat.body, summary: chat.summary, summary_covers: chat.summary_covers })
+}
+
+function tempTurns(messages: UiMessage[]): { role: 'user' | 'assistant'; content: string }[] {
+  return messages
+    .filter((m) => !m.summary && (m.content.trim() || m.tools.length))
+    .map((m) => ({ role: m.role, content: m.content.trim() || (m.tools.length ? '[tool calls only]' : '') }))
+    .filter((m) => m.content.length > 0)
+}
+
+/** Rough live token estimate for the context meter before the first usage frame. */
+export function estimateHistoryTokens(messages: UiMessage[]): number {
+  let chars = 0
+  for (const m of messages) {
+    chars += m.content.length
+    if (m.summary) chars += m.summary.text.length
+    for (const t of m.tools) chars += t.name.length + JSON.stringify(t.args ?? '').length + (t.summary?.length ?? 0)
+  }
+  return Math.ceil(chars / 4)
+}
+
+export const useChatStore = create<ChatState>()((set, get) => {
+  const patchMessage = (id: string, patch: (m: UiMessage) => UiMessage) =>
+    set((st) => ({ messages: st.messages.map((m) => (m.id === id ? patch(m) : m)) }))
+
+  const abortStream = () => {
+    controller?.abort()
+    controller = null
+  }
+
+  return {
+    conversations: [],
+    conversationsLoading: false,
+    activeChatId: null,
+    mode: 'new',
+    messages: [],
+    isStreaming: false,
+    isCompressing: false,
+    notice: null,
+    modelLabel: null,
+    lastUsage: null,
+    tempSummary: null,
+
+    loadConversations: async () => {
+      if (get().conversations.length === 0) set({ conversationsLoading: true })
+      try {
+        const { chats } = await vaultClient.listChats()
+        const sorted = [...chats].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
+        set({ conversations: sorted, conversationsLoading: false })
+      } catch {
+        set({ conversationsLoading: false })
+      }
+    },
+
+    loadModelLabel: async () => {
+      try {
+        const cfg = await localClient.getConfig()
+        set({ modelLabel: modelLabelFor(cfg.model) })
+      } catch {
+        if (!get().modelLabel) set({ modelLabel: 'No model selected' })
+      }
+    },
+
+    newChat: () => {
+      abortStream()
+      set({
+        mode: 'new',
+        activeChatId: null,
+        messages: [],
+        isStreaming: false,
+        notice: null,
+        lastUsage: null,
+        tempSummary: null,
+      })
+    },
+
+    startTempChat: () => {
+      abortStream()
+      set({
+        mode: 'temp',
+        activeChatId: null,
+        messages: [],
+        isStreaming: false,
+        notice: null,
+        lastUsage: null,
+        tempSummary: null,
+      })
+    },
+
+    openChat: async (id) => {
+      abortStream()
+      set({
+        mode: 'chat',
+        activeChatId: id,
+        messages: [],
+        isStreaming: false,
+        notice: null,
+        lastUsage: null,
+        tempSummary: null,
+      })
+      try {
+        const chat = await vaultClient.getChat(id)
+        if (get().activeChatId !== id) return
+        set({
+          messages: messagesFromChat(chat),
+          modelLabel: chat.model ?? get().modelLabel,
+        })
+      } catch (e) {
+        set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      }
+    },
+
+    send: async (raw) => {
+      const text = raw.trim()
+      const s = get()
+      if (!text || s.isStreaming || s.isCompressing) return
+      if (text === '/compress' || text === '/compact') {
+        await get().compress()
+        return
+      }
+      set({ notice: null })
+
+      const prev = s.messages
+      const history = s.mode === 'temp' ? tempTurns(prev) : undefined
+      const userMsg: UiMessage = { id: nextId('u'), role: 'user', content: text, tools: [] }
+      const aId = nextId('a')
+      const assistant: UiMessage = { id: aId, role: 'assistant', content: '', tools: [], streaming: true, status: 'thinking' }
+      set({ messages: [...prev, userMsg, assistant], isStreaming: true })
+
+      const ctrl = new AbortController()
+      controller = ctrl
+      let currentChatId = s.mode === 'chat' ? s.activeChatId : null
+      let streamErrored = false
+      let doneSeen = false
+
+      try {
+        const res = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            prompt: text,
+            ...(currentChatId ? { chatId: currentChatId } : {}),
+            ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
+          }),
+        })
+        if (!res.ok) {
+          const j = (await res.json().catch(() => null)) as { error?: string } | null
+          throw new Error(j?.error || `Request failed (${res.status})`)
+        }
+        await pumpSse(res, (frame) => {
+          if (typeof frame.error === 'string') {
+            streamErrored = true
+            patchMessage(aId, (m) => ({
+              ...m,
+              streaming: false,
+              status: null,
+              error: frame.error as string,
+              model: typeof frame.model === 'string' ? frame.model : m.model,
+            }))
+            return
+          }
+          if (typeof frame.status === 'string') {
+            patchMessage(aId, (m) => ({ ...m, status: frame.status as string }))
+            return
+          }
+          if (typeof frame.content === 'string' && frame.content.length > 0) {
+            const delta = frame.content
+            patchMessage(aId, (m) => ({ ...m, content: m.content + delta, status: null }))
+            return
+          }
+          switch (frame.type) {
+            case 'tool_call':
+              patchMessage(aId, (m) => ({
+                ...m,
+                status: null,
+                tools: [
+                  ...m.tools,
+                  { id: String(frame.id), name: String(frame.name), args: frame.args, state: 'running' as const },
+                ],
+              }))
+              break
+            case 'tool_result':
+              patchMessage(aId, (m) => ({
+                ...m,
+                tools: m.tools.map((t) =>
+                  t.id === frame.id
+                    ? {
+                        ...t,
+                        state: frame.ok === false ? ('error' as const) : ('ok' as const),
+                        summary: typeof frame.summary === 'string' ? frame.summary : undefined,
+                      }
+                    : t,
+                ),
+              }))
+              break
+            case 'usage': {
+              const usage = {
+                promptTokens: Number(frame.promptTokens) || 0,
+                completionTokens: Number(frame.completionTokens) || 0,
+              }
+              patchMessage(aId, (m) => ({ ...m, tokens: usage }))
+              set({ lastUsage: usage })
+              break
+            }
+            case 'compressed': {
+              const cc = {
+                tokensBefore: Number(frame.tokensBefore) || 0,
+                tokensAfter: Number(frame.tokensAfter) || 0,
+              }
+              patchMessage(aId, (m) => ({ ...m, contextCompressed: cc }))
+              break
+            }
+            case 'done': {
+              doneSeen = true
+              const chatId = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
+              if (s.mode !== 'temp' && chatId) {
+                currentChatId = chatId
+                set({ activeChatId: chatId, mode: 'chat' })
+              }
+              const final = typeof frame.final === 'string' ? frame.final : ''
+              patchMessage(aId, (m) => ({
+                ...m,
+                streaming: false,
+                status: null,
+                content: m.content || final,
+                model: typeof frame.model === 'string' ? frame.model : m.model,
+              }))
+              if (typeof frame.model === 'string' && frame.model) set({ modelLabel: frame.model })
+              break
+            }
+          }
+        })
+        if (!streamErrored && !doneSeen) {
+          patchMessage(aId, (m) => (m.streaming ? { ...m, streaming: false, status: null } : m))
+        }
+      } catch (e) {
+        const name = (e as { name?: string } | null)?.name
+        if (name === 'AbortError') {
+          patchMessage(aId, (m) => ({ ...m, streaming: false, status: null }))
+        } else {
+          const message = e instanceof Error ? e.message : String(e)
+          patchMessage(aId, (m) => ({ ...m, streaming: false, status: null, error: message }))
+        }
+      } finally {
+        if (controller === ctrl) controller = null
+        set({ isStreaming: false })
+        if (get().mode !== 'temp') await get().loadConversations()
+      }
+    },
+
+    stop: () => {
+      abortStream()
+    },
+
+    compress: async () => {
+      const st = get()
+      if (st.isStreaming || st.isCompressing) return
+      const isTemp = st.mode === 'temp'
+      if (!isTemp && !st.activeChatId) {
+        set({ notice: { kind: 'error', text: 'Send a message first — then /compress can summarise the chat.' } })
+        return
+      }
+      set({ isCompressing: true, notice: null })
+      try {
+        const payload: Record<string, unknown> = isTemp
+          ? {
+              isTempChat: true,
+              messages: tempTurns(st.messages),
+              ...(st.tempSummary ? { summary: st.tempSummary.text, summary_covers: st.tempSummary.covers } : {}),
+            }
+          : { chatId: st.activeChatId }
+        const res = await fetch('/api/ai/chat/compress', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        const json = (await res.json().catch(() => null)) as {
+          error?: string
+          summary?: string
+          covered?: number
+          tokensBefore?: number
+          tokensAfter?: number
+        } | null
+        if (!res.ok || !json || typeof json.summary !== 'string') {
+          throw new Error(json?.error || `Compress failed (${res.status})`)
+        }
+        const summary: UiSummary = {
+          text: json.summary,
+          covers: json.covered ?? 0,
+          tokensBefore: json.tokensBefore,
+          tokensAfter: json.tokensAfter,
+        }
+        if (isTemp) {
+          const turns = tempTurns(st.messages)
+          const rest: UiMessage[] = turns.slice(summary.covers).map((t) => ({
+            id: nextId('t'),
+            role: t.role,
+            content: t.content,
+            tools: [],
+          }))
+          set({ tempSummary: summary, messages: [summaryMessage(summary), ...rest] })
+        } else {
+          const chat = await vaultClient.getChat(st.activeChatId!)
+          const turns = parseChatTurns(chat.body)
+          const rest = turns.slice(summary.covers).map((t, i) => turnToUi(t, i + summary.covers))
+          set({ messages: [summaryMessage(summary), ...rest] })
+        }
+      } catch (e) {
+        set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      } finally {
+        set({ isCompressing: false })
+      }
+    },
+
+    removeChat: async (id) => {
+      try {
+        await vaultClient.deleteChat(id)
+        set((st) => ({ conversations: st.conversations.filter((c) => c.id !== id) }))
+        if (get().activeChatId === id) get().newChat()
+      } catch (e) {
+        set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      }
+    },
+
+    renameChat: async (id, title) => {
+      const clean = title.trim()
+      if (!clean) return
+      const before = get().conversations
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === id ? { ...c, title: clean } : c)) }))
+      try {
+        await vaultClient.renameChat(id, clean)
+      } catch (e) {
+        set({ conversations: before, notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      }
+    },
+
+    setFavorite: async (id, favorite) => {
+      const before = get().conversations
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === id ? { ...c, favorite } : c)) }))
+      try {
+        await vaultClient.setChatFavorite(id, favorite)
+      } catch (e) {
+        set({ conversations: before, notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+      }
+    },
+
+    clearNotice: () => set({ notice: null }),
+  }
+})

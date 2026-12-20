@@ -132,8 +132,10 @@ export const FlowrConfig = z
         max_hops: z.number().default(8),
         history_messages: z.number().default(30),
         confirm_writes: z.boolean().default(false),
+        /** Share of the context window where auto-compression kicks in (0.7–0.95). */
+        auto_compress_at: z.number().min(0.7).max(0.95).default(0.9),
       })
-      .default({ max_hops: 8, history_messages: 30, confirm_writes: false }),
+      .default({ max_hops: 8, history_messages: 30, confirm_writes: false, auto_compress_at: 0.9 }),
     skills: z
       .object({ dirs: z.array(z.string()).default(['skills']) })
       .default({ dirs: ['skills'] }),

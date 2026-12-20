@@ -9,7 +9,7 @@ import { configOps } from './config';
 import type { RepoContext } from './util';
 
 export { initVault, AGENTS_MD, DEFAULT_GITIGNORE } from './init';
-export { CHAT_SUMMARY_MARKER } from './chats';
+export { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
 export type * from './types';
 
 /**

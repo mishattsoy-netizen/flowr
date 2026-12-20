@@ -5,8 +5,9 @@ import { docFromFile } from '../index';
 import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext } from './util';
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
-/** Marker placed before the original turns once a persisted summary exists. */
-export const CHAT_SUMMARY_MARKER = '<!-- flowr:summary-end -->';
+import { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
+
+export { CHAT_SUMMARY_MARKER };
 
 const LooseFrontmatter = z.object({}).passthrough();
 type Loose = Record<string, unknown>;
@@ -128,6 +129,19 @@ export function chatsOps(ctx: RepoContext) {
     return toSummary(next, path, nextBody);
   }
 
+  /** Star / unstar a chat (frontmatter `favorite: true|false`). */
+  async function setChatFavorite(chatId: string, favorite: boolean): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const next = { ...(data as Loose), favorite, updated: nowIso() };
+    const content = serializeMd(next, body);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, body);
+  }
+
   async function renameChat(chatId: string, title: string): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
@@ -158,7 +172,7 @@ export function chatsOps(ctx: RepoContext) {
     ctx.index.removeDoc(chatId);
   }
 
-  return { listChats, getChat, createChat, appendTurn, setChatSummary, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, setChatSummary, setChatFavorite, renameChat, deleteChat };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

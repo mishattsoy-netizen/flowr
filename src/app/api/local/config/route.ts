@@ -11,6 +11,7 @@ interface LocalState {
   model: FlowrConfig['model'];
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
+  agent: { auto_compress_at: number };
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   keys: Record<ProviderKeyName, KeyState>;
 }
@@ -26,6 +27,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     model: config.model,
     web: config.web,
     localUrls: config.local,
+    agent: { auto_compress_at: config.agent.auto_compress_at },
     local: { ollama, lmstudio },
     keys: readKeyStates(svc.vaultDir),
   };
@@ -49,14 +51,23 @@ export async function PUT(req: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown }>(req);
+    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
     if (isObject(body.web)) patch.web = body.web;
     if (isObject(body.local)) patch.local = body.local;
+    if (isObject(body.agent) && typeof body.agent.auto_compress_at === 'number' && Number.isFinite(body.agent.auto_compress_at)) {
+      const v = Math.min(0.95, Math.max(0.7, body.agent.auto_compress_at));
+      patch.agent = { auto_compress_at: Math.round(v * 100) / 100 };
+    }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
     const config = await svc.repo.updateConfig(patch);
-    return ok({ model: config.model, web: config.web, localUrls: config.local });
+    return ok({
+      model: config.model,
+      web: config.web,
+      localUrls: config.local,
+      agent: { auto_compress_at: config.agent.auto_compress_at },
+    });
   } catch (err) {
     return fromError(err);
   }
