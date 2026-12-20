@@ -2,38 +2,39 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { buildSystemPrompt, collectSystemPrompt, AGENTS_MD_MAX_CHARS, PERSONALIZATION_MAX_CHARS } from './prompt'
+import { buildSystemPrompt, collectSystemPrompt, AGENTS_MD_MAX_CHARS, PERSONALIZATION_MAX_CHARS, SKILL_DESCRIPTION_MAX_CHARS } from './prompt'
+import { buildDynamicTail, composeUserPrompt, formatNow } from '@/lib/memory/context'
 import { createRepo, initVault, AGENTS_MD, type VaultRepo } from '@/lib/vault/repo'
 
-const NOW = new Date(2026, 11, 20, 14, 5) // Sunday, December 20, 2026 14:05 local
 
-describe('buildSystemPrompt — content', () => {
-  it('starts with the identity and includes date, platform, vault', () => {
-    const out = buildSystemPrompt({ now: NOW, platform: 'Windows', vaultName: 'Main', vaultRoot: 'C:/Users/misha/Flowr' })
+describe('buildSystemPrompt — stable cache-first prefix', () => {
+  it('starts with the identity and includes platform + vault, never the date or current-context block', () => {
+    const out = buildSystemPrompt({ platform: 'Windows', vaultName: 'Main', vaultRoot: 'C:/Users/misha/Flowr' })
     expect(out.startsWith('You are Flowr')).toBe(true)
-    expect(out).toContain('Sunday, December 20, 2026 · 14:05')
     expect(out).toContain('Platform: Windows')
     expect(out).toContain('Vault: Main — C:/Users/misha/Flowr')
-    expect(out).toContain('[CURRENT CONTEXT]')
+    expect(out).not.toContain('Sunday, December 20, 2026')
+    expect(out).not.toContain('[CURRENT CONTEXT]')
+    expect(out).not.toContain('## Brain')
   })
 
   it('omits the Vault line when neither name nor root is given', () => {
-    const out = buildSystemPrompt({ now: NOW, platform: 'Linux', vaultName: undefined, vaultRoot: undefined })
+    const out = buildSystemPrompt({ platform: 'Linux', vaultName: undefined, vaultRoot: undefined })
     expect(out).not.toMatch(/^Vault:/m)
     expect(out).toContain('Platform: Linux')
   })
 
   it('includes AGENTS.md and omits the section when empty', () => {
-    const withAgents = buildSystemPrompt({ now: NOW, platform: 'Linux', agentsMd: '## Layout\n- notes/**.md are notes' })
+    const withAgents = buildSystemPrompt({ platform: 'Linux', agentsMd: '## Layout\n- notes/**.md are notes' })
     expect(withAgents).toContain('## Vault guide (AGENTS.md)')
     expect(withAgents).toContain('notes/**.md are notes')
-    const without = buildSystemPrompt({ now: NOW, platform: 'Linux', agentsMd: '   ' })
+    const without = buildSystemPrompt({ platform: 'Linux', agentsMd: '   ' })
     expect(without).not.toContain('AGENTS.md')
   })
 
   it('caps AGENTS.md at 20k characters with a truncation marker', () => {
     const huge = `START-${'a'.repeat(AGENTS_MD_MAX_CHARS + 5000)}-END`
-    const out = buildSystemPrompt({ now: NOW, platform: 'Linux', agentsMd: huge })
+    const out = buildSystemPrompt({ platform: 'Linux', agentsMd: huge })
     expect(out).toContain('START-')
     expect(out).not.toContain('-END')
     expect(out).toContain('… [AGENTS.md truncated after 20,000 characters]')
@@ -41,26 +42,17 @@ describe('buildSystemPrompt — content', () => {
     expect(out).not.toContain('a'.repeat(AGENTS_MD_MAX_CHARS + 10))
   })
 
-  it('includes the brain section when provided and omits it when empty', () => {
-    const withBrain = buildSystemPrompt({ now: NOW, platform: 'Linux', brainSection: '[BRAIN]\n- Owner: builds Flowr' })
-    expect(withBrain).toContain('## Brain\n[BRAIN]\n- Owner: builds Flowr')
-    expect(buildSystemPrompt({ now: NOW, platform: 'Linux', brainSection: '  ' })).not.toContain('## Brain')
-    expect(buildSystemPrompt({ now: NOW, platform: 'Linux' })).not.toContain('## Brain')
-  })
-
   it('includes personalization (about you + instructions) and caps them', () => {
     const out = buildSystemPrompt({
-      now: NOW,
       platform: 'Linux',
       personalization: { aboutYou: 'Mikhail, 19, Pskov. Draws daily.', instructions: 'Answer in Russian when I write Russian.' },
     })
     expect(out).toContain('## User instructions')
     expect(out).toContain('About the user:\nMikhail, 19, Pskov. Draws daily.')
     expect(out).toContain('Standing instructions:\nAnswer in Russian when I write Russian.')
-    expect(buildSystemPrompt({ now: NOW, platform: 'Linux', personalization: { instructions: '  ' } })).not.toContain('## User instructions')
+    expect(buildSystemPrompt({ platform: 'Linux', personalization: { instructions: '  ' } })).not.toContain('## User instructions')
 
     const long = buildSystemPrompt({
-      now: NOW,
       platform: 'Linux',
       personalization: { instructions: 'i'.repeat(PERSONALIZATION_MAX_CHARS + 100) },
     })
@@ -69,7 +61,6 @@ describe('buildSystemPrompt — content', () => {
 
   it('lists skills as name — description, skipping entries without a description', () => {
     const out = buildSystemPrompt({
-      now: NOW,
       platform: 'Linux',
       skills: [
         { name: 'deep-research', description: 'Plan queries, search, read sources and write a cited note.' },
@@ -79,34 +70,31 @@ describe('buildSystemPrompt — content', () => {
     expect(out).toContain('## Skills')
     expect(out).toContain('- deep-research — Plan queries, search, read sources and write a cited note.')
     expect(out).not.toContain('broken')
-    expect(buildSystemPrompt({ now: NOW, platform: 'Linux', skills: [] })).not.toContain('## Skills')
+    expect(buildSystemPrompt({ platform: 'Linux', skills: [] })).not.toContain('## Skills')
   })
 
   it('includes tool rules, and lists tool names only when given', () => {
-    const plain = buildSystemPrompt({ now: NOW, platform: 'Linux' })
+    const plain = buildSystemPrompt({ platform: 'Linux' })
     expect(plain).toContain('## Tools')
     expect(plain).toContain('they run in parallel')
     expect(plain).not.toContain('Available tools right now')
 
-    const withTools = buildSystemPrompt({ now: NOW, platform: 'Linux', toolNames: ['read_content', 'create_task', ' ', 'web_search'] })
+    const withTools = buildSystemPrompt({ platform: 'Linux', toolNames: ['read_content', 'create_task', ' ', 'web_search'] })
     expect(withTools).toContain('Available tools right now: read_content, create_task, web_search')
   })
 
-  it('keeps the section order: identity → context → AGENTS.md → brain → user instructions → skills → tools', () => {
+  it('keeps the section order: identity → platform/vault → AGENTS.md → instructions → skills → tools', () => {
     const out = buildSystemPrompt({
-      now: NOW,
       platform: 'Linux',
       agentsMd: 'AGENTS-BODY',
-      brainSection: 'BRAIN-BODY',
       personalization: { instructions: 'PERSO-BODY' },
       skills: [{ name: 'sk', description: 'SKILL-BODY' }],
       toolNames: ['t1'],
     })
     const order = [
       'You are Flowr',
-      '[CURRENT CONTEXT]',
+      'Platform: Linux',
       'AGENTS-BODY',
-      'BRAIN-BODY',
       'PERSO-BODY',
       'SKILL-BODY',
       '## Tools',
@@ -116,12 +104,40 @@ describe('buildSystemPrompt — content', () => {
   })
 
   it('never leaks placeholder text', () => {
-    const out = buildSystemPrompt({ now: NOW, platform: 'Linux', agentsMd: 'x', brainSection: 'y' })
+    const out = buildSystemPrompt({ platform: 'Linux', agentsMd: 'x' })
     expect(out).not.toMatch(/\b(undefined|null|TODO|NaN)\b/)
   })
 })
 
-describe('collectSystemPrompt — from a vault', () => {
+describe('buildDynamicTail & composeUserPrompt — cache-aware dynamic tail', () => {
+  const NOW2 = new Date(2026, 11, 20, 14, 5)
+
+  it('formats the date identically to the old context line', () => {
+    expect(formatNow(NOW2)).toContain('Sunday, December 20, 2026 · 14:05')
+  })
+
+  it('emits only current_context when there are no memories', () => {
+    const tail = buildDynamicTail({ now: NOW2, memoryText: '' })
+    expect(tail).toContain('<current_context>')
+    expect(tail).toContain(formatNow(NOW2))
+    expect(tail).not.toContain('<memory_context>')
+  })
+
+  it('places the date and memory block before the user prompt, without touching the prompt text itself', () => {
+    const tail = buildDynamicTail({ now: NOW2, memoryText: '<memory_context>\n- Prefers short answers: no filler\n</memory_context>' })
+    const prompt = composeUserPrompt('What should I cook?', tail)
+    expect(prompt.endsWith('What should I cook?')).toBe(true)
+    expect(prompt.indexOf('<current_context>')).toBe(0)
+    expect(prompt.indexOf('<memory_context>')).toBeGreaterThan(prompt.indexOf('</current_context>'))
+    expect(prompt.indexOf('What should I cook?')).toBeGreaterThan(prompt.indexOf('</memory_context>'))
+  })
+
+  it('returns the bare prompt when the tail is empty', () => {
+    expect(composeUserPrompt('hello', '   ')).toBe('hello')
+  })
+})
+
+describe('collectSystemPrompt — stable prefix from a vault', () => {
   let vaultDir: string
   let repo: VaultRepo
 
@@ -136,7 +152,7 @@ describe('collectSystemPrompt — from a vault', () => {
     await fs.rm(vaultDir, { recursive: true, force: true })
   })
 
-  it('reads AGENTS.md, compiles the brain and includes both in the prompt', async () => {
+  it('reads AGENTS.md but does NOT compile the old brain graph into the system prefix (pre-existing input)', async () => {
     await repo.addBrainNode('main', {
       type: 'memory',
       label: 'Owner',
@@ -147,25 +163,36 @@ describe('collectSystemPrompt — from a vault', () => {
       vaultDir,
       repo,
       vaultName: 'Test Vault',
-      now: NOW,
       platform: 'Linux',
       toolNames: ['read_content'],
     })
     expect(out).toContain('## Vault guide (AGENTS.md)')
     expect(out).toContain('This folder is a Flowr workspace')
     expect(out).toContain(AGENTS_MD.split('\n')[0])
-    expect(out).toContain('## Brain')
-    expect(out).toContain('[BRAIN]')
+    expect(out).not.toContain('## Brain')
+    expect(out).not.toContain('Mikhail builds Flowr, lives in Pskov and paints.')
     expect(out).toContain('Flowr')
     expect(out).toContain(`Vault: Test Vault — ${vaultDir}`)
     expect(out).toContain('Available tools right now: read_content')
   })
 
-  it('tolerates a missing AGENTS.md and an empty brain', async () => {
+  it('includes saved personalization in the stable prefix', async () => {
+    const out = await collectSystemPrompt({
+      vaultDir,
+      repo,
+      personalization: { instructions: 'Keep answers short.', aboutYou: 'Misha, builds Flowr.' },
+    })
+    expect(out).toContain('Standing instructions:\nKeep answers short.')
+    expect(out).toContain('About the user:\nMisha, builds Flowr.')
+  })
+
+  it('tolerates a missing AGENTS.md and stays cache-stable (no date, no brain)', async () => {
     await fs.rm(path.join(vaultDir, 'AGENTS.md'))
-    const out = await collectSystemPrompt({ vaultDir, repo, now: NOW, platform: 'Linux', brain: 'empty-brain' })
+    const out = await collectSystemPrompt({ vaultDir, repo, platform: 'Linux' })
     expect(out).not.toContain('## Vault guide')
     expect(out).not.toContain('## Brain')
+    expect(out).not.toContain('Sunday, December 20, 2026')
     expect(out.startsWith('You are Flowr')).toBe(true)
+    expect(SKILL_DESCRIPTION_MAX_CHARS).toBeGreaterThan(0)
   })
 })

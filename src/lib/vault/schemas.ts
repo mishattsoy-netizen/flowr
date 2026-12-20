@@ -13,6 +13,7 @@ export const IdPrefix = {
   task: 't',
   brainNode: 'b',
   chat: 'k',
+  memory: 'm',
 } as const;
 
 export const NoteFrontmatter = z
@@ -85,6 +86,51 @@ export const BrainNodeFrontmatter = z
   })
   .passthrough();
 export type BrainNodeFrontmatter = z.infer<typeof BrainNodeFrontmatter>;
+
+export const MemoryFrontmatter = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    /** Group name; default groups live in src/lib/memory/groups.ts. */
+    group: z.string().default('Other'),
+    tags: z.array(z.string()).default([]),
+    priority: z.enum(['low', 'normal', 'high', 'core']).default('normal'),
+    /** Pinned / core entries feed the always-on core profile. */
+    pinned: z.boolean().default(false),
+    scope: z
+      .object({
+        type: z.enum(['global', 'workspace', 'folder']).default('global'),
+        id: z.string().nullish(),
+      })
+      .default({ type: 'global', id: null }),
+    lifecycle: z
+      .object({
+        temporary: z.boolean().default(false),
+        active_from: z.string().nullish(),
+        active_until: z.string().nullish(),
+      })
+      .default({ temporary: false, active_from: null, active_until: null }),
+    status: z.enum(['active', 'archived']).default('active'),
+    source: z
+      .object({
+        created_by: z.enum(['user', 'agent', 'import']).default('user'),
+        chat_id: z.string().nullish(),
+        note_paths: z.array(z.string()).default([]),
+      })
+      .default({ created_by: 'user', chat_id: null, note_paths: [] }),
+    /** Free-form links to other memories (ids) or vault paths. */
+    links: z.array(z.object({ to: z.string(), label: z.string().default('') })).default([]),
+    created: z.string(),
+    updated: z.string(),
+    last_confirmed: z.string().nullish(),
+    last_used: z.string().nullish(),
+    use_count: z.number().default(0),
+  })
+  .passthrough();
+export type MemoryFrontmatter = z.infer<typeof MemoryFrontmatter>;
+
+export const MemoryGroup = z.object({ id: z.string(), name: z.string(), order: z.number().optional() });
+export type MemoryGroup = z.infer<typeof MemoryGroup>;
 
 export const FlowrConfig = z
   .object({
@@ -172,6 +218,37 @@ export const FlowrConfig = z
         timeout_s: z.number().min(1).max(600).default(60),
       })
       .default({ mode: 'ask', allow: [], deny: [], timeout_s: 60 }),
+    personalization: z
+      .object({
+        /** Custom instructions sent with every chat and agent run. */
+        instructions: z.string().max(4000).default(''),
+        /** Short "about you" note kept in user-authored form. */
+        about_you: z.string().max(4000).default(''),
+      })
+      .default({ instructions: '', about_you: '' }),
+    memory: z
+      .object({
+        saving: z.enum(['off', 'low', 'default', 'often']).default('default'),
+        ask_before: z.boolean().default(false),
+        suggest_related: z.boolean().default(true),
+        budget_preset: z.enum(['low', 'default', 'high', 'ultra', 'custom']).default('default'),
+        total_tokens: z.number().min(250).max(50000).default(2000),
+        per_memory_tokens: z.number().min(50).max(4000).default(300),
+        background_model: z
+          .union([z.literal('auto'), z.object({ provider: z.enum(['ollama', 'lmstudio', 'openrouter', 'gemini']), model: z.string() })])
+          .default('auto'),
+        temporary_ttl_days: z.number().min(1).max(365).default(30),
+      })
+      .default({
+        saving: 'default',
+        ask_before: false,
+        suggest_related: true,
+        budget_preset: 'default',
+        total_tokens: 2000,
+        per_memory_tokens: 300,
+        background_model: 'auto',
+        temporary_ttl_days: 30,
+      }),
     skills: z
       .object({ dirs: z.array(z.string()).default(['skills']) })
       .default({ dirs: ['skills'] }),

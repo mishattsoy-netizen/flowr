@@ -3,6 +3,7 @@ import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http';
 import { probeLocalProvider, type LocalProbeResult } from '@/lib/local/providers';
 import { PROVIDER_KEY_SET, readKeyStates, type KeyState, type ProviderKeyName } from '@/lib/local/providerKeys';
 import type { FlowrConfig } from '@/lib/vault/schemas';
+import { MEMORY_BUDGET_PRESETS, clampInt, MEMORY_TOKEN_RANGE, MEMORY_PER_MEMORY_RANGE } from '@/lib/memory/budget';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,8 @@ interface LocalState {
   localUrls: FlowrConfig['local'];
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: FlowrConfig['shell'];
+  personalization: FlowrConfig['personalization'];
+  memory: FlowrConfig['memory'];
   ui: FlowrConfig['ui'];
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   keys: Record<ProviderKeyName, KeyState>;
@@ -31,6 +34,8 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     localUrls: config.local,
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     shell: config.shell,
+    personalization: config.personalization,
+    memory: config.memory,
     ui: config.ui,
     local: { ollama, lmstudio },
     keys: readKeyStates(svc.vaultDir),
@@ -58,7 +63,16 @@ export async function PUT(req: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown; shell?: unknown; ui?: unknown }>(req);
+    const body = await readJson<{
+      model?: unknown;
+      web?: unknown;
+      local?: unknown;
+      agent?: unknown;
+      shell?: unknown;
+      personalization?: unknown;
+      memory?: unknown;
+      ui?: unknown;
+    }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
     if (isObject(body.web)) patch.web = body.web;
@@ -108,6 +122,69 @@ export async function PUT(req: Request): Promise<Response> {
       }
       if (Object.keys(nextShell).length > 0) patch.shell = nextShell;
     }
+    if (isObject(body.personalization)) {
+      const nextPerso: Record<string, unknown> = {};
+      if (body.personalization.instructions !== undefined) {
+        if (typeof body.personalization.instructions !== 'string') return fail(400, 'personalization.instructions must be a string.');
+        if (body.personalization.instructions.length > 4000) return fail(400, 'personalization.instructions is too long (max 4000 characters).');
+        nextPerso.instructions = body.personalization.instructions;
+      }
+      if (body.personalization.about_you !== undefined) {
+        if (typeof body.personalization.about_you !== 'string') return fail(400, 'personalization.about_you must be a string.');
+        if (body.personalization.about_you.length > 4000) return fail(400, 'personalization.about_you is too long (max 4000 characters).');
+        nextPerso.about_you = body.personalization.about_you;
+      }
+      if (Object.keys(nextPerso).length > 0) patch.personalization = nextPerso;
+    }
+    if (isObject(body.memory)) {
+      const nextMemory: Record<string, unknown> = {};
+      const m = body.memory;
+      if (m.saving !== undefined) {
+        if (m.saving !== 'off' && m.saving !== 'low' && m.saving !== 'default' && m.saving !== 'often') return fail(400, 'memory.saving must be off, low, default or often.');
+        nextMemory.saving = m.saving;
+      }
+      for (const key of ['ask_before', 'suggest_related'] as const) {
+        if (m[key] !== undefined) {
+          if (typeof m[key] !== 'boolean') return fail(400, `memory.${key} must be a boolean.`);
+          nextMemory[key] = m[key];
+        }
+      }
+      if (m.budget_preset !== undefined) {
+        if (m.budget_preset !== 'low' && m.budget_preset !== 'default' && m.budget_preset !== 'high' && m.budget_preset !== 'ultra' && m.budget_preset !== 'custom') {
+          return fail(400, 'memory.budget_preset must be low, default, high, ultra or custom.');
+        }
+        nextMemory.budget_preset = m.budget_preset;
+        if (m.budget_preset !== 'custom') {
+          const spec = MEMORY_BUDGET_PRESETS[m.budget_preset as keyof typeof MEMORY_BUDGET_PRESETS];
+          nextMemory.total_tokens = spec.total;
+          nextMemory.per_memory_tokens = spec.perMemory;
+        }
+      }
+      if (m.total_tokens !== undefined) {
+        if (typeof m.total_tokens !== 'number' || !Number.isFinite(m.total_tokens)) return fail(400, 'memory.total_tokens must be a number.');
+        nextMemory.total_tokens = clampInt(m.total_tokens, MEMORY_TOKEN_RANGE.min, MEMORY_TOKEN_RANGE.max);
+        if (m.budget_preset === undefined) nextMemory.budget_preset = 'custom';
+      }
+      if (m.per_memory_tokens !== undefined) {
+        if (typeof m.per_memory_tokens !== 'number' || !Number.isFinite(m.per_memory_tokens)) return fail(400, 'memory.per_memory_tokens must be a number.');
+        nextMemory.per_memory_tokens = clampInt(m.per_memory_tokens, MEMORY_PER_MEMORY_RANGE.min, MEMORY_PER_MEMORY_RANGE.max);
+      }
+      if (m.background_model !== undefined) {
+        if (m.background_model === 'auto') nextMemory.background_model = 'auto';
+        else if (isObject(m.background_model)) {
+          const prov = m.background_model.provider;
+          const model = m.background_model.model;
+          if (prov !== 'ollama' && prov !== 'lmstudio' && prov !== 'openrouter' && prov !== 'gemini') return fail(400, 'memory.background_model.provider is invalid.');
+          if (typeof model !== 'string' || !model.trim()) return fail(400, 'memory.background_model.model is required.');
+          nextMemory.background_model = { provider: prov, model: model.trim() };
+        } else return fail(400, 'memory.background_model must be auto or { provider, model }.');
+      }
+      if (m.temporary_ttl_days !== undefined) {
+        if (typeof m.temporary_ttl_days !== 'number' || !Number.isFinite(m.temporary_ttl_days)) return fail(400, 'memory.temporary_ttl_days must be a number.');
+        nextMemory.temporary_ttl_days = clampInt(m.temporary_ttl_days, 1, 365);
+      }
+      if (Object.keys(nextMemory).length > 0) patch.memory = nextMemory;
+    }
     if (isObject(body.ui) && isObject(body.ui.chat)) {
       const chat = body.ui.chat;
       const next: Record<string, unknown> = {};
@@ -125,6 +202,8 @@ export async function PUT(req: Request): Promise<Response> {
       localUrls: config.local,
       agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
       shell: config.shell,
+      personalization: config.personalization,
+      memory: config.memory,
       ui: config.ui,
     });
   } catch (err) {

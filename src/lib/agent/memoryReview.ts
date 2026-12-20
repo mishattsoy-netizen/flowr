@@ -1,0 +1,348 @@
+import { newId, type FlowrConfig } from '@/lib/vault/schemas';
+import type { VaultRepo } from '@/lib/vault/repo';
+import type { ModelClient, ModelClientConfig, ModelEnv, ModelProviderId } from '@/lib/agent/models/types';
+import type { MemoryProposal, MemoryRecord } from '@/lib/memory/types';
+import { queryTerms, scoreMemory } from '@/lib/memory/context';
+import { sanitizeMemoryTitle } from '@/lib/memory/validate';
+import { addPendingProposals, expireMemories, readJsonFile, MEMORY_QUEUE_REL, writeJsonFile } from '@/lib/memory/store';
+import { applyMemoryOp, normalizeProposal } from '@/lib/memory/service';
+import { appendActivity } from '@/lib/memory/activity';
+import { DEFAULT_MEMORY_GROUPS } from '@/lib/memory/groups';
+
+export interface MemoryReviewJob {
+  id: string;
+  chatId: string;
+  userText: string;
+  assistantText: string;
+  createdAt: string;
+}
+
+export interface MemoryReviewQueueFile {
+  jobs: MemoryReviewJob[];
+  /** chatId → number of user turns since the last queued review. */
+  turnsSinceReview: Record<string, number>;
+  lastReviewedAt: Record<string, string>;
+}
+
+const EMPTY_QUEUE: MemoryReviewQueueFile = { jobs: [], turnsSinceReview: {}, lastReviewedAt: {} };
+
+export async function readReviewQueue(vaultDir: string): Promise<MemoryReviewQueueFile> {
+  const q = await readJsonFile<Partial<MemoryReviewQueueFile>>(vaultDir, MEMORY_QUEUE_REL, EMPTY_QUEUE);
+  // Always return fresh arrays/objects: the fallback constant must never be mutated across vaults.
+  return {
+    jobs: Array.isArray(q.jobs) ? [...q.jobs] : [],
+    turnsSinceReview: q.turnsSinceReview && typeof q.turnsSinceReview === 'object' ? { ...q.turnsSinceReview } : {},
+    lastReviewedAt: q.lastReviewedAt && typeof q.lastReviewedAt === 'object' ? { ...q.lastReviewedAt } : {},
+  };
+}
+
+async function writeReviewQueue(vaultDir: string, q: MemoryReviewQueueFile): Promise<void> {
+  const latest = Object.fromEntries(Object.entries(q.turnsSinceReview).slice(-100));
+  const jobs = q.jobs.slice(-20);
+  await writeJsonFile(vaultDir, MEMORY_QUEUE_REL, { ...q, turnsSinceReview: latest, jobs });
+}
+
+const EXPLICIT_RE =
+  /\b(?:remember|memorize|keep in mind|note (?:this|that)|don'?t forget|from now on|my preference|i prefer|i always|i never|i hate|i love|i like|i dislike|call me|my name is)\b|запомни|не забывай|с этого момента|мне нравится|я предпочитаю|я люблю|ненавижу|меня зовут/i;
+const PERSONAL_RE =
+  /\b(?:i am|i'?m|my |i work|i live|i study|i use|i want|i need|i enjoy|i usually|i don'?t|i can'?t|i'?m learning|i build)\b|меня|мне|мой |моя |мои |я работаю|я живу|я учусь|я использую|я хочу|я люблю/i;
+const TASK_ONLY_RE =
+  /^(?:please\s+)?(?:create|write|make|add|find|search|list|summari[sz]e|read|open|delete|remove|fix|run|show|explain|translate|rewrite|update|rename|move|copy|compress|check|help me)\b|^(?:создай|напиши|найди|удали|исправь|запусти|покажи|объясни|переведи|обнови|проверь)\b/i;
+
+export interface GateResult {
+  queue: boolean;
+  reason: 'explicit' | 'personal' | 'cadence' | 'off' | 'task-only' | 'waiting';
+}
+
+/** Saving-slider gate (pure). */
+export function reviewGate(input: {
+  saving: FlowrConfig['memory']['saving'];
+  userText: string;
+  assistantText: string;
+  turnsSinceReview: number;
+}): GateResult {
+  if (input.saving === 'off') return { queue: false, reason: 'off' };
+  const user = (input.userText ?? '').trim();
+  const assistant = (input.assistantText ?? '').trim();
+  if (!user || !assistant) return { queue: false, reason: 'waiting' };
+  const explicit = EXPLICIT_RE.test(user);
+  const personal = PERSONAL_RE.test(user);
+  const taskOnly = TASK_ONLY_RE.test(user);
+  if (input.saving === 'low') return explicit ? { queue: true, reason: 'explicit' } : { queue: false, reason: 'waiting' };
+  if (input.saving === 'often') {
+    if (explicit) return { queue: true, reason: 'explicit' };
+    if (!taskOnly && personal) return { queue: true, reason: 'personal' };
+    if (user.length >= 40 && !taskOnly) return { queue: true, reason: 'cadence' };
+    return { queue: false, reason: 'task-only' };
+  }
+  // default: meaningful turns, not every turn
+  if (explicit) return { queue: true, reason: 'explicit' };
+  if (taskOnly) return { queue: false, reason: 'task-only' };
+  if (personal && input.turnsSinceReview >= 2) return { queue: true, reason: 'personal' };
+  if (input.turnsSinceReview >= 6) return { queue: true, reason: 'cadence' };
+  return { queue: false, reason: personal ? 'waiting' : 'task-only' };
+}
+
+function modelConfigFrom(cfg: FlowrConfig, override: FlowrConfig['memory']['background_model']): ModelClientConfig {
+  if (override === 'auto') {
+    return {
+      provider: cfg.model.provider as ModelProviderId,
+      model: cfg.model.model,
+      temperature: 0.2,
+      ollamaUrl: cfg.local.ollama_url,
+      lmstudioUrl: cfg.local.lmstudio_url,
+    };
+  }
+  return {
+    provider: override.provider as ModelProviderId,
+    model: override.model,
+    temperature: 0.2,
+    ollamaUrl: cfg.local.ollama_url,
+    lmstudioUrl: cfg.local.lmstudio_url,
+  };
+}
+
+export function extractJsonObject(text: string): Record<string, unknown> | null {
+  const trimmed = (text ?? '').trim();
+  if (!trimmed) return null;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+  const candidates = [trimmed, fenced?.[1]?.trim() ?? ''];
+  const first = trimmed.indexOf('{');
+  const last = trimmed.lastIndexOf('}');
+  if (first !== -1 && last > first) candidates.push(trimmed.slice(first, last + 1));
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      const v = JSON.parse(c) as unknown;
+      if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+      if (Array.isArray(v)) return { ops: v };
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+export function buildReviewPrompt(input: {
+  userText: string;
+  assistantText: string;
+  memories: MemoryRecord[];
+  groups: string[];
+  maxOps?: number;
+}): { system: string; user: string } {
+  const maxChars = 4000;
+  const user = input.userText.trim().slice(0, maxChars);
+  const assistant = input.assistantText.trim().slice(0, maxChars);
+  const known = input.memories.length
+    ? input.memories
+        .map((m) => `id=${m.id} | ${m.title} | group=${m.group} | tags=${m.tags.join(',')} | ${m.body.replace(/\s+/g, ' ').slice(0, 320)}`)
+        .join('\n')
+    : '(none yet)';
+  const system = `You review ONE conversation turn and propose durable long-term memories for a personal assistant.
+Only save information that helps future conversations:
+- explicit user requests to remember something
+- stable preferences, likes/dislikes, communication style, tone, working habits
+- facts about the user (name, work, study, languages, tools, hobbies, projects) only if clearly stated
+- corrections the user made ("no, I prefer X")
+Never save: secrets, API keys, passwords, one-off task requests, temporary context, or anything you would have to guess.
+One idea per memory, short and specific (title + 1-3 sentences). Reuse/update an existing memory when it already covers the fact.
+Groups available: ${input.groups.join(', ')}.
+Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} ops. Each op:
+{"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|workspace|folder","id":null},"ttl_days":null,"reason":"short why"}
+- update/merge require target_id; use merge when combining a new fact into an existing memory.
+- ttl_days only for clearly temporary facts (otherwise null).
+- No ops if nothing durable: {"ops":[]}. No prose.`;
+  const userMsg = `Known memories:\n${known}\n\nConversation turn:\nUser: ${user}\nAssistant: ${assistant}`;
+  return { system, user: userMsg };
+}
+
+function validateProposalTargets(
+  proposals: MemoryProposal[],
+  existing: MemoryRecord[],
+): MemoryProposal[] {
+  const ids = new Set(existing.map((m) => m.id));
+  const titles = new Set(existing.map((m) => m.title.toLowerCase()));
+  const out: MemoryProposal[] = [];
+  const seen = new Set<string>();
+  for (const p of proposals) {
+    if (p.op !== 'create' && (!p.target_id || !ids.has(p.target_id))) continue;
+    const key = `${p.op}:${p.target_id ?? ''}:${sanitizeMemoryTitle(p.title).toLowerCase()}`;
+    if (seen.has(key)) continue;
+    if (p.op === 'create' && titles.has(p.title.toLowerCase())) {
+      // Duplicate of an existing memory: turn it into an update of that memory instead of skipping.
+      const hit = existing.find((m) => m.title.toLowerCase() === p.title.toLowerCase());
+      if (hit) {
+        out.push({ ...p, op: 'update', target_id: hit.id });
+        seen.add(key);
+        continue;
+      }
+    }
+    seen.add(key);
+    out.push(p);
+  }
+  return out.slice(0, 4);
+}
+
+export interface MemoryReviewDeps {
+  createModel: (cfg: ModelClientConfig, env: ModelEnv) => ModelClient;
+  readEnv: (vaultDir: string) => Record<string, string>;
+  now?: () => Date;
+}
+
+/** Process queued review jobs for a vault (single worker per vault; failures never reach the chat). */
+export async function processMemoryReviewQueue(
+  repo: VaultRepo,
+  vaultDir: string,
+  deps: MemoryReviewDeps,
+): Promise<void> {
+  const running = (globalThis as { __flowrMemoryReview?: Map<string, Promise<void>> }).__flowrMemoryReview ?? new Map<string, Promise<void>>();
+  (globalThis as { __flowrMemoryReview?: Map<string, Promise<void>> }).__flowrMemoryReview = running;
+  if (running.has(vaultDir)) return;
+  const worker = (async () => {
+    try {
+      const cfg = await repo.getConfig();
+      const queue = await readReviewQueue(vaultDir);
+      if (!queue.jobs.length) return;
+      let model: ModelClient | null = null;
+      try {
+        model = deps.createModel(modelConfigFrom(cfg, cfg.memory.background_model), deps.readEnv(vaultDir));
+      } catch {
+        model = null;
+      }
+      while (queue.jobs.length) {
+        const job = queue.jobs[0];
+        if (!model) {
+          queue.jobs.shift();
+          continue;
+        }
+        try {
+          await expireMemories(repo, vaultDir, deps.now?.() ?? new Date());
+          const all = (await repo.listMemories()).filter((m) => m.status === 'active');
+          const terms = queryTerms(`${job.userText}\n${job.assistantText}`);
+          const candidates = all
+            .map((m) => ({ m, s: scoreMemory(m, terms) }))
+            .sort((a, b) => b.s - a.s)
+            .slice(0, 10)
+            .map((x) => x.m);
+          const cfgNow = await repo.getConfig();
+          const groups = (await repo.listGroups()).map((g) => g.name);
+          const prompt = buildReviewPrompt({
+            userText: job.userText,
+            assistantText: job.assistantText,
+            memories: candidates,
+            groups: groups.length ? groups : DEFAULT_MEMORY_GROUPS.map((g) => g.name),
+          });
+          const res = await model.chat({
+            messages: [
+              { role: 'system', content: prompt.system },
+              { role: 'user', content: prompt.user },
+            ],
+          });
+          const parsed = extractJsonObject(res.text ?? '');
+          const rawOps = Array.isArray(parsed?.ops) ? (parsed!.ops as unknown[]) : [];
+          let proposals = rawOps
+            .filter((o): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o))
+            .slice(0, 5)
+            .map((o) => normalizeProposal(o, { chatId: job.chatId, perMemoryTokens: cfgNow.memory.per_memory_tokens }))
+            .filter((p): p is MemoryProposal => !!p);
+          const freshAll = await repo.listMemories();
+          proposals = validateProposalTargets(proposals, freshAll);
+          if (proposals.length) {
+            if (cfgNow.memory.ask_before) {
+              await addPendingProposals(vaultDir, proposals);
+            } else {
+              for (const p of proposals) {
+                try {
+                  const applied = await applyMemoryOp(
+                    repo,
+                    cfgNow.memory.per_memory_tokens,
+                    p.op,
+                    { ...p, target_id: p.target_id ?? null },
+                    { created_by: 'agent', chat_id: job.chatId },
+                  );
+                  await appendActivity(vaultDir, {
+                    action: p.op === 'create' ? 'created' : p.op === 'merge' ? 'merged' : p.op === 'archive' ? 'archived' : p.op === 'forget' ? 'forgotten' : 'updated',
+                    title: applied.title,
+                    memory_id: applied.memory?.id ?? p.target_id ?? null,
+                    chat_id: job.chatId,
+                    detail: p.reason || 'Learned from chat',
+                  });
+                } catch {
+                  // one bad op never blocks the rest
+                }
+              }
+            }
+          }
+        } catch {
+          // review failure is silent; chat already succeeded
+        } finally {
+          queue.jobs.shift();
+          await writeReviewQueue(vaultDir, queue).catch(() => {});
+        }
+      }
+    } catch {
+      // ignore queue-level issues
+    } finally {
+      running.delete(vaultDir);
+    }
+  })();
+  running.set(vaultDir, worker);
+  await worker;
+  // A job may have been queued while the worker was finishing — pick up leftovers.
+  try {
+    const left = await readReviewQueue(vaultDir);
+    if (left.jobs.length) void processMemoryReviewQueue(repo, vaultDir, deps);
+  } catch {
+    // best effort
+  }
+}
+
+export interface ScheduleReviewInput extends MemoryReviewDeps {
+  repo: VaultRepo;
+  vaultDir: string;
+  chatId: string | null;
+  userText: string;
+  assistantText: string;
+  /** Override only for tests. */
+  cfg?: FlowrConfig;
+}
+
+/**
+ * Called after a saved chat turn finishes. Applies the saving-slider gate, records a
+ * durable job in the review queue and lets the single vault worker process it.
+ */
+export async function scheduleMemoryReview(input: ScheduleReviewInput): Promise<{ queued: boolean; reason: string }> {
+  try {
+    if (!input.chatId) return { queued: false, reason: 'no-chat' };
+    const cfg = input.cfg ?? (await input.repo.getConfig());
+    if (cfg.memory.saving === 'off') return { queued: false, reason: 'off' };
+    const queue = await readReviewQueue(input.vaultDir);
+    const since = (queue.turnsSinceReview[input.chatId] ?? 0) + 1;
+    const gate = reviewGate({
+      saving: cfg.memory.saving,
+      userText: input.userText,
+      assistantText: input.assistantText,
+      turnsSinceReview: since,
+    });
+    if (!gate.queue) {
+      queue.turnsSinceReview[input.chatId] = since;
+      await writeReviewQueue(input.vaultDir, queue);
+      return { queued: false, reason: gate.reason };
+    }
+    queue.jobs.push({
+      id: newId('j'),
+      chatId: input.chatId,
+      userText: input.userText.slice(0, 8000),
+      assistantText: input.assistantText.slice(0, 8000),
+      createdAt: (input.now?.() ?? new Date()).toISOString(),
+    });
+    queue.turnsSinceReview[input.chatId] = 0;
+    queue.lastReviewedAt[input.chatId] = (input.now?.() ?? new Date()).toISOString();
+    await writeReviewQueue(input.vaultDir, queue);
+    // Process after the response has been handed back; never block the chat.
+    void processMemoryReviewQueue(input.repo, input.vaultDir, input).catch(() => {});
+    return { queued: true, reason: gate.reason };
+  } catch {
+    return { queued: false, reason: 'error' };
+  }
+}

@@ -1,0 +1,123 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import type {
+  MemoryActivityEntry,
+  MemoryPendingFile,
+  MemoryProposal,
+} from './types';
+import type { VaultRepo } from '@/lib/vault/repo';
+import { appendActivity } from './activity';
+import { MEMORY_CACHE_DIR, MEMORY_LOG_REL, MEMORY_PENDING_REL, MEMORY_QUEUE_REL } from './store-paths';
+
+export { MEMORY_CACHE_DIR, MEMORY_LOG_REL, MEMORY_PENDING_REL, MEMORY_QUEUE_REL };
+
+export async function readJsonFile<T>(vaultDir: string, rel: string, fallback: T): Promise<T> {
+  try {
+    const raw = await fs.readFile(path.join(vaultDir, rel), 'utf8');
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function writeJsonFile(vaultDir: string, rel: string, value: unknown): Promise<void> {
+  const abs = path.join(vaultDir, rel);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  const tmp = `${abs}.tmp-${process.pid}-${Date.now()}`;
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
+  await fs.rename(tmp, abs);
+}
+
+export async function readPending(vaultDir: string): Promise<MemoryPendingFile> {
+  const raw = await readJsonFile<MemoryPendingFile>(vaultDir, MEMORY_PENDING_REL, { proposals: [] });
+  return { proposals: Array.isArray(raw?.proposals) ? raw.proposals : [] };
+}
+
+export async function writePending(vaultDir: string, file: MemoryPendingFile): Promise<void> {
+  await writeJsonFile(vaultDir, MEMORY_PENDING_REL, { proposals: file.proposals.slice(0, 200) });
+}
+
+export async function addPendingProposals(vaultDir: string, proposals: MemoryProposal[]): Promise<MemoryProposal[]> {
+  if (!proposals.length) return [];
+  const file = await readPending(vaultDir);
+  const existingKeys = new Set(file.proposals.map((p) => `${p.op}:${p.target_id ?? ''}:${p.title.toLowerCase()}`));
+  const added: MemoryProposal[] = [];
+  for (const p of proposals) {
+    const key = `${p.op}:${p.target_id ?? ''}:${p.title.toLowerCase()}`;
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    file.proposals.push(p);
+    added.push(p);
+  }
+  await writePending(vaultDir, file);
+  return added;
+}
+
+export async function removePendingProposal(vaultDir: string, id: string): Promise<MemoryProposal | null> {
+  const file = await readPending(vaultDir);
+  const found = file.proposals.find((p) => p.id === id) ?? null;
+  if (!found) return null;
+  file.proposals = file.proposals.filter((p) => p.id !== id);
+  await writePending(vaultDir, file);
+  return found;
+}
+
+export async function updatePendingProposal(
+  vaultDir: string,
+  id: string,
+  patch: Partial<MemoryProposal>,
+): Promise<MemoryProposal | null> {
+  const file = await readPending(vaultDir);
+  const idx = file.proposals.findIndex((p) => p.id === id);
+  if (idx === -1) return null;
+  const next = { ...file.proposals[idx], ...patch, id };
+  file.proposals[idx] = next;
+  await writePending(vaultDir, file);
+  return next;
+}
+
+export async function readActivity(vaultDir: string, limit = 60): Promise<MemoryActivityEntry[]> {
+  try {
+    const raw = await fs.readFile(path.join(vaultDir, MEMORY_LOG_REL), 'utf8');
+    const lines = raw.split('\n').filter(Boolean);
+    const out: MemoryActivityEntry[] = [];
+    for (const line of lines.slice(-Math.max(limit, 1))) {
+      try {
+        const v = JSON.parse(line) as MemoryActivityEntry;
+        if (v && typeof v.title === 'string') out.push(v);
+      } catch {
+        // skip malformed log line
+      }
+    }
+    return out.reverse();
+  } catch {
+    return [];
+  }
+}
+
+export async function expireMemories(
+  repo: VaultRepo,
+  vaultDir: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const nowMs = now.getTime();
+  let expired = 0;
+  for (const m of await repo.listMemories()) {
+    if (m.status !== 'active' || !m.lifecycle?.temporary || !m.lifecycle.active_until) continue;
+    const until = Date.parse(m.lifecycle.active_until);
+    if (!Number.isFinite(until) || until > nowMs) continue;
+    try {
+      await repo.updateMemory(m.id, { status: 'archived' });
+      await appendActivity(vaultDir, {
+        action: 'expired',
+        title: m.title,
+        memory_id: m.id,
+        detail: 'Temporary memory expired and was archived.',
+      });
+      expired += 1;
+    } catch {
+      // keep other memories working
+    }
+  }
+  return expired;
+}

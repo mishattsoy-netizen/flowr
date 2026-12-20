@@ -104,6 +104,11 @@ afterEach(async () => {
 
 // ── transcripts (unit) ──────────────────────────────────────────────────────
 
+/** Strip the cache-first dynamic tail (<current_context> … </current_context>) prepended to the new user message. */
+function stripDynamicTail(content: string): string {
+  return content.replace(/^<current_context>[\s\S]*?<\/current_context>\n\n/, '')
+}
+
 describe('transcripts', () => {
   const body = `${SUMMARY_END_MARKER}
 
@@ -284,11 +289,13 @@ describe('chat route — plain answers and transcripts', () => {
     ])
 
     // first model call: system + file history + the new prompt
-    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${x.content}`)).toEqual([
+    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${stripDynamicTail(x.content)}`)).toEqual([
       'user:Old question',
       'assistant:Old answer',
       'user:create a task to review my trading notes tomorrow',
     ])
+    // the new user message carries the dynamic tail (date, no memories yet) before the prompt text
+    expect(m.snapshots[0][3].content).toMatch(/^<current_context>\nDate: [\s\S]*?<\/current_context>\n\ncreate a task/)
     // second call fed the tool result back with matching ids
     expect(m.snapshots[1].at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' })
     expect(m.snapshots[1].at(-1)?.content).toContain('Created task "Review trading notes"')
@@ -326,7 +333,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(done).toBe(true)
     const final = frames[frames.length - 1]
     expect(final).toMatchObject({ type: 'done', final: 'ok', chatId: null, chatPath: null })
-    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${x.content}`)).toEqual(['user:h1', 'assistant:h2', 'user:temp question'])
+    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${stripDynamicTail(x.content)}`)).toEqual(['user:h1', 'assistant:h2', 'user:temp question'])
     expect(await repo.listChats()).toHaveLength(0)
     expect(await fs.readdir(path.join(vaultDir, 'chats'))).toEqual([])
   })
@@ -339,6 +346,83 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toHaveLength(18)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
+  })
+})
+
+describe('chat route — memory context in the dynamic tail', () => {
+  it('puts pinned memories in the dynamic tail, never in the stable system prefix', async () => {
+    await repo.createMemory({
+      title: 'Direct answers',
+      body: 'Prefers short answers with no filler.',
+      group: 'Preferences',
+      pinned: true,
+    })
+    const m = scriptedModel([{ deltas: ['ok'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello there', isTempChat: true }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'ok' })
+    const sys = m.snapshots[0][0]
+    expect(sys.role).toBe('system')
+    expect(sys.content).not.toContain('Direct answers')
+    expect(sys.content).not.toContain('Prefers short answers with no filler.')
+    expect(sys.content).not.toContain('<memory_context>')
+    expect(sys.content).not.toContain('<current_context>')
+    const userMsg = m.snapshots[0].at(-1)!.content
+    expect(userMsg).toMatch(/^<current_context>\nDate: /)
+    expect(userMsg).toContain('<memory_context>')
+    expect(userMsg).toContain('## Core profile')
+    expect(userMsg).toContain('- Direct answers: Prefers short answers with no filler.')
+    expect(userMsg.endsWith('hello there')).toBe(true)
+  })
+
+  it('gives the background review only the clean user/assistant texts after a saved turn (not the dynamic tail)', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const m = scriptedModel([{ deltas: ['Noted — tea it is.'] }])
+    const review = (async (input: unknown) => {
+      calls.push(input as Record<string, unknown>)
+      return { queued: true, reason: 'explicit' }
+    }) as never
+    const chat = createChatHandler({
+      getVault: async () => service,
+      createModel: () => m.client,
+      readEnv: () => ({}),
+      memoryReview: review,
+    })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'Remember: I prefer tea to coffee' }))
+    const { done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      vaultDir,
+      userText: 'Remember: I prefer tea to coffee',
+      assistantText: 'Noted — tea it is.',
+    })
+    expect(typeof calls[0].chatId).toBe('string')
+    expect((calls[0].cfg as { memory?: { saving?: string } }).memory?.saving).toBe('default')
+    // saved transcript keeps the clean prompt (no tail blocks)
+    const chats = await repo.listChats()
+    const saved = await repo.getChat(chats[0].id)
+    expect(saved?.body).toContain('Remember: I prefer tea to coffee')
+    expect(saved?.body).not.toContain('<current_context>')
+    expect(saved?.body).not.toContain('<memory_context>')
+  })
+
+  it('skips background review for temp chats', async () => {
+    let called = 0
+    const m = scriptedModel([{ deltas: ['ok'] }])
+    const chat = createChatHandler({
+      getVault: async () => service,
+      createModel: () => m.client,
+      readEnv: () => ({}),
+      memoryReview: (async () => {
+        called += 1
+        return { queued: false, reason: 'no-chat' }
+      }) as never,
+    })
+    await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'Remember: I like tea', isTempChat: true })))
+    expect(called).toBe(0)
   })
 })
 
@@ -477,7 +561,7 @@ describe('chat route — auto-compress persistence', () => {
     const firstCall = m2.snapshots[0]
     expect(firstCall[1]).toEqual({ role: 'user', content: '[Summary of the earlier conversation]\n\nPersisted summary of early chat' })
     expect(firstCall.map((x) => x.content).join('\n')).not.toContain('alpha trade notes')
-    expect(firstCall.slice(2).map((x) => `${x.role}:${x.content}`)).toEqual([
+    expect(firstCall.slice(2).map((x) => `${x.role}:${stripDynamicTail(x.content)}`)).toEqual([
       'user:small q3',
       'assistant:small a4',
       'user:help me now',

@@ -6,6 +6,7 @@ import { tasksOps } from './tasks';
 import { brainOps } from './brain';
 import { chatsOps } from './chats';
 import { configOps } from './config';
+import { memoriesOps } from './memories';
 import type { RepoContext } from './util';
 
 export { initVault, AGENTS_MD, DEFAULT_GITIGNORE } from './init';
@@ -36,6 +37,7 @@ export function createRepo(
     ...brainOps(ctx),
     ...chatsOps(ctx),
     ...configOps(ctx),
+    ...memoriesOps(ctx),
     search: (q: string, limit?: number) => index.search(q, limit),
     docByPath: (p: string) => {
       const rel = p.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/^\/+/, '');

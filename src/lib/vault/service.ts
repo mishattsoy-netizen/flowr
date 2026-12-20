@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { createRepo, initVault } from './repo';
+import { migrateBrainToMemories } from '@/lib/memory/migration';
 import type { VaultEvent } from './watch';
 
 /**
@@ -124,6 +125,11 @@ export async function getVault(): Promise<VaultService | null> {
     await closeVaultService();
     service = buildService(dir);
     serviceDir = dir;
+    try {
+      await migrateBrainToMemories(service.repo, dir);
+    } catch (err) {
+      console.error('[memory] migration failed:', err instanceof Error ? err.message : err);
+    }
     if (service.repo.docCount() === 0) {
       try {
         service.repo.rebuildIndex();

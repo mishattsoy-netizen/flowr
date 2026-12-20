@@ -26,7 +26,9 @@ import { getModelContextWindow } from './modelInfo'
 import { lmStudioPromptProgress } from './localProgress'
 import { readEnv as readVaultEnv } from '@/lib/vault/env'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
-import type { FlowrConfig } from '@/lib/vault/schemas'
+import type { FlowrConfig } from '@/lib/vault/schemas';
+import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
+import { scheduleMemoryReview } from './memoryReview';
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -59,6 +61,8 @@ export interface ChatRouteDeps {
   now?: () => Date
   /** Pending approval registry (tests inject their own; production shares one on globalThis). */
   approvalBridge?: ApprovalBridge
+  /** Background memory review (tests inject a no-op or scripted variant; vitest disables the default). */
+  memoryReview?: typeof scheduleMemoryReview | null;
   /** Engine knobs (tests / future presets). */
   engineOptions?: Partial<
     Pick<
@@ -197,6 +201,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
   const createModel = deps.createModel ?? createModelClient
   const readEnv = deps.readEnv ?? readVaultEnv
   const approvalBridge = deps.approvalBridge ?? getApprovalBridge()
+  const memoryReview =
+    deps.memoryReview !== undefined
+      ? deps.memoryReview
+      : process.env.NODE_ENV === 'test'
+        ? null
+        : scheduleMemoryReview
 
   return async function POST(req: Request): Promise<Response> {
     const body = await readJsonObject(req)
@@ -264,10 +274,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             vaultDir,
             repo,
             vaultName: cfg.vault.name,
+            personalization: {
+              instructions: cfg.personalization.instructions,
+              aboutYou: cfg.personalization.about_you,
+            },
             skills: listSkills(vaultDir),
             toolNames: registry.names(),
-            now: deps.now?.(),
-          })
+          });
 
           // Chat + history. History is built from the file before the new user turn is appended.
           let chat = requestedChatId ? await repo.getChat(requestedChatId) : null
@@ -309,6 +322,23 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               ? null
               : await getModelContextWindow(providerId, infoBase, cfg.model.model).catch(() => null)
           const contextWindow = deps.engineOptions?.contextWindow ?? detectedWindow ?? DEFAULT_CONTEXT_WINDOW
+          // Cache-first dynamic tail: current date + budgeted memories go immediately before the user prompt.
+          const nowDate = deps.now?.() ?? new Date();
+          let memorySelectionText = '';
+          try {
+            const allMemories = await repo.listMemories();
+            const selection = selectMemories(allMemories, {
+              query: prompt,
+              memory: cfg.memory,
+              contextWindow,
+              now: nowDate,
+            });
+            memorySelectionText = selection.text;
+          } catch {
+            memorySelectionText = '';
+          }
+          const dynamicTail = buildDynamicTail({ now: nowDate, memoryText: memorySelectionText });
+          const modelPrompt = composeUserPrompt(prompt, dynamicTail);
           const compressLimitTokens = Math.max(128, Math.floor(contextWindow * 0.15))
           let autoCompressed = false
           const compactor: NonNullable<BuiltinEngineDeps['compactor']> = async (messages, _opts) => {
@@ -428,7 +458,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           }
 
           for await (const ev of engine.stream({
-            prompt,
+            prompt: modelPrompt,
             history: toAgentHistory(history),
             chatId: chatId ?? undefined,
             signal: req.signal,
@@ -532,6 +562,20 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 // best effort: the in-memory summary still served the turn
               }
             }
+          }
+          // Background memory review (after the reply; durable queue + gate; never blocks chat / tests).
+          if (memoryReview && chatId && !isTemp && final.trim()) {
+            void memoryReview({
+              repo,
+              vaultDir,
+              chatId,
+              userText: prompt,
+              assistantText: final,
+              cfg,
+              createModel,
+              readEnv,
+              now: deps.now,
+            }).catch(() => {});
           }
           stopPoll()
 

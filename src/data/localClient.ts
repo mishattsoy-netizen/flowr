@@ -40,6 +40,17 @@ export interface LocalConfigState {
   localUrls: { ollama_url: string; lmstudio_url: string };
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
+  personalization: { instructions: string; about_you: string };
+  memory: {
+    saving: 'off' | 'low' | 'default' | 'often';
+    ask_before: boolean;
+    suggest_related: boolean;
+    budget_preset: 'low' | 'default' | 'high' | 'ultra' | 'custom';
+    total_tokens: number;
+    per_memory_tokens: number;
+    background_model: 'auto' | { provider: AIProviderId; model: string };
+    temporary_ttl_days: number;
+  };
   ui?: {
     chat: {
       show_thinking: boolean
@@ -103,6 +114,8 @@ export const localClient = {
     local?: Partial<LocalConfigState['localUrls']>;
     agent?: Partial<LocalConfigState['agent']>;
     shell?: Partial<LocalConfigState['shell']>;
+    personalization?: Partial<LocalConfigState['personalization']>;
+    memory?: Partial<LocalConfigState['memory']>;
   }) =>
     api<{
       model: LocalConfigState['model'];
@@ -110,6 +123,8 @@ export const localClient = {
       localUrls: LocalConfigState['localUrls'];
       agent: LocalConfigState['agent'];
       shell: LocalConfigState['shell'];
+      personalization: LocalConfigState['personalization'];
+      memory: LocalConfigState['memory'];
     }>('/api/local/config', { method: 'PUT', body: JSON.stringify(patch) }),
   saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>
     api<{ keys: KeysState }>('/api/local/config', { method: 'POST', body: JSON.stringify(payload) }),
