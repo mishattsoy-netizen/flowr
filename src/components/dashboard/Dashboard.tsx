@@ -580,10 +580,10 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               })}
             </HorizontalOverlayScrollbar>
           ) : (
-            <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-2)] rounded-[12px] text-center">
+            <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] text-center transition-[background-color,color] duration-200">
               <div className="text-center max-w-[320px]">
                 <p className="text-base font-semibold text-bone-100 opacity-40">No recent documents</p>
-                <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases will appear here.</p>
+                <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases will appear here.</p>
               </div>
                 </div>
               )}
