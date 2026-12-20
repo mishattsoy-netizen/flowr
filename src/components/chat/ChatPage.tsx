@@ -9,8 +9,13 @@ import {
   Copy,
   Download,
   Eraser,
+  FileSearch,
+  Lightbulb,
+  ListTodo,
+  MessageCircle,
   MessageCircleDashed,
   Minimize2,
+  PenLine,
   Reply,
   ThumbsDown,
   ThumbsUp,
@@ -42,9 +47,75 @@ const MAX_ATTACHMENTS = 5
 
 function greeting(): string {
   const h = new Date().getHours()
-  if (h >= 5 && h < 12) return 'Morning'
-  if (h >= 12 && h < 17) return 'Afternoon'
-  return 'Evening'
+  if (h >= 5 && h < 12) return 'Good morning'
+  if (h >= 12 && h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+type ChatStarter = { icon: typeof ListTodo; label: string; prompt: string }
+
+const NEW_CHAT_STARTERS: ChatStarter[] = [
+  {
+    icon: ListTodo,
+    label: 'Plan my week',
+    prompt: 'Help me plan my week and turn the important items into tasks.',
+  },
+  {
+    icon: FileSearch,
+    label: 'Find notes in my vault',
+    prompt: 'Find my most recent notes and give me a quick summary.',
+  },
+  {
+    icon: PenLine,
+    label: 'Write or rewrite something',
+    prompt: 'Help me write a clear, concise note.',
+  },
+]
+
+const TEMP_CHAT_STARTERS: ChatStarter[] = [
+  {
+    icon: MessageCircle,
+    label: 'Talk something through',
+    prompt: 'Help me think through something that is on my mind.',
+  },
+  {
+    icon: PenLine,
+    label: 'Draft a message',
+    prompt: 'Help me draft a message I can send to someone.',
+  },
+  {
+    icon: Lightbulb,
+    label: 'Brainstorm ideas',
+    prompt: "Let's brainstorm a few ideas together.",
+  },
+]
+
+function StarterSuggestions({
+  mode,
+  onPick,
+}: {
+  mode: 'new' | 'chat' | 'temp'
+  onPick: (prompt: string) => void
+}) {
+  const starters = mode === 'temp' ? TEMP_CHAT_STARTERS : NEW_CHAT_STARTERS
+  return (
+    <div className="flex flex-col items-start gap-0.5" role="group" aria-label="Suggested prompts">
+      {starters.map((s) => {
+        const Icon = s.icon
+        return (
+          <button
+            key={s.label}
+            type="button"
+            onClick={() => onPick(s.prompt)}
+            className="inline-flex items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] font-normal tracking-wide text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          >
+            <Icon className="h-[17px] w-[17px] shrink-0 opacity-75" strokeWidth={1.8} />
+            <span>{s.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function tok(n?: number): string {
@@ -306,6 +377,7 @@ export default function ChatPage() {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
 
   const [input, setInput] = useState('')
+  const [composerFocus, setComposerFocus] = useState(0)
   const [attachments, setAttachments] = useState<{ id: string; name: string; text: string }[]>([])
   const [pendingMine, setPendingMine] = useState<MemoryProposal[]>([])
   const [editingTitle, setEditingTitle] = useState(false)
@@ -347,6 +419,7 @@ export default function ChatPage() {
     stickRef.current = true
     setEditingTitle(false)
     setAttachments([])
+    setInput('')
   }, [activeChatId, mode])
 
   const loadPendingMine = useCallback(async () => {
@@ -385,6 +458,15 @@ export default function ChatPage() {
   const isBusy = isStreaming || isCompressing
   const estimate = estimateHistoryTokens(messages)
   const empty = messages.length === 0
+
+  const pickStarter = useCallback(
+    (prompt: string) => {
+      setInput(prompt)
+      if (notice) clearNotice()
+      setComposerFocus((v) => v + 1)
+    },
+    [notice, clearNotice],
+  )
 
   const resizeTextarea = useCallback(() => {
     const el = textareaRef.current
@@ -516,6 +598,7 @@ export default function ChatPage() {
       estimateTokens={estimate}
       window={contextWindow ?? DEFAULT_CONTEXT_WINDOW}
       onCompress={() => void compress()}
+      focusSignal={composerFocus}
     />
     {notice ? (
       <div className="-mt-2 flex items-start gap-1.5 px-7 pb-3 text-[13px] leading-relaxed text-danger">
@@ -531,7 +614,8 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col bg-background">
-      {/* Header: title + actions */}
+      {/* Header: title + actions (hidden on the empty landing screen) */}
+      {!empty ? (
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-7">
         <div className="flex min-w-0 items-center gap-2">
           {canEditTitle ? (
@@ -592,6 +676,7 @@ export default function ChatPage() {
           ) : null}
         </div>
       </div>
+      ) : null}
 
       {/* Thread */}
       <div
@@ -605,27 +690,44 @@ export default function ChatPage() {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         {empty ? (
-          <div className="flex h-full flex-col items-center justify-center gap-6 px-7">
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[300px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-100 blur-[100px]" style={{ backgroundColor: mode === 'temp' ? 'color-mix(in srgb, var(--bone-100) 20%, transparent)' : 'color-mix(in srgb, var(--accent) 20%, transparent)', zIndex: 0 }} />
-            <div className="relative z-10 flex flex-col items-center text-center">
-              {mode === 'temp' ? (
-                <>
-                  <MessageCircleDashed className="mb-4 h-10 w-10 text-[var(--bone-35)]" strokeWidth={1.5} />
-                  <h1 className="mb-1 font-display text-[32px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
-                    {greeting()}
-                  </h1>
-                  <p className="text-[14px] leading-relaxed text-[var(--bone-60)]">
-                    This chat is temporary. It disappears when you leave or start a new chat.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <AIAvatar className="mb-4 h-10 w-10 opacity-100" />
-                  <h1 className="font-display text-[32px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
-                    {greeting()}
-                  </h1>
-                </>
-              )}
+          <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[300px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[100px]"
+              style={{
+                backgroundColor:
+                  mode === 'temp'
+                    ? 'color-mix(in srgb, var(--bone-100) 14%, transparent)'
+                    : 'color-mix(in srgb, var(--accent) 16%, transparent)',
+                zIndex: 0,
+              }}
+            />
+            <div className="relative z-10 flex w-full flex-col items-center">
+              <div className="flex flex-col items-center px-7 text-center">
+                {mode === 'temp' ? (
+                  <>
+                    <div className="flex items-center justify-center gap-2.5">
+                      <MessageCircleDashed className="h-[30px] w-[30px] shrink-0 text-[var(--bone-45)]" strokeWidth={1.6} />
+                      <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
+                        Temporary chat
+                      </h1>
+                    </div>
+                    <p className="mt-2.5 max-w-[430px] text-[14px] leading-relaxed text-[var(--bone-55)]">
+                      Nothing here is saved to your vault. It disappears when you leave or start a new chat.
+                    </p>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-center gap-3">
+                    <AIAvatar className="h-8 w-8" />
+                    <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
+                      {greeting()}
+                    </h1>
+                  </div>
+                )}
+              </div>
+              <div className="mt-7 w-full">{composer}</div>
+              <div className="mx-auto -mt-2 w-full max-w-[800px] px-7">
+                <StarterSuggestions mode={mode} onPick={pickStarter} />
+              </div>
             </div>
           </div>
         ) : (
@@ -650,8 +752,8 @@ export default function ChatPage() {
         )}
       </div>
 
-      {/* Composer */}
-      {composer}
+      {/* Composer — on the empty landing it sits inside the centered hero above */}
+      {!empty ? composer : null}
       {selPopup ? (
         <div
           className="fixed z-[80] -translate-x-1/2 -translate-y-full rounded-[8px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.3)]"

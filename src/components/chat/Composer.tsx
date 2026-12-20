@@ -64,6 +64,8 @@ interface ComposerProps {
   estimateTokens: number
   window: number
   onCompress: () => void
+  /** Bump to focus the textarea (e.g. after picking a starter prompt). */
+  focusSignal?: number
 }
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -341,6 +343,16 @@ export function Composer(props: ComposerProps) {
   useEffect(() => {
     if (replyTo) taRef.current?.focus()
   }, [replyTo])
+
+  // Focus the composer after a starter prompt is placed in it.
+  useEffect(() => {
+    if (!props.focusSignal) return
+    const el = taRef.current
+    if (!el) return
+    el.focus()
+    const len = el.value.length
+    el.setSelectionRange(len, len)
+  }, [props.focusSignal])
   const { isRecording, volume, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
 
   const loadCfg = useCallback(async (spinner = false) => {

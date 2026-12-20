@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useStore, generateId } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Columns2, Pin, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, Brain } from 'lucide-react';
+import { X, Columns2, Pin, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -74,7 +75,7 @@ function getTitleAndIcon(
     return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle };
   }
   if (entityId === 'tracker') return { title: 'Tasks', Icon: ListTodo };
-  if (entityId === 'brain') return { title: 'Memory', Icon: Brain };
+  if (entityId === 'brain') return { title: 'Memory', Icon: LibraryBig };
   const entity = entities.find(e => e.id === entityId);
   if (entity) {
     const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : FileText;
@@ -87,7 +88,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const entities = useStore(s => s.entities);
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
-  const isTempChat = useStore(s => s.isTempChat);
+  const isTempChat = useChatStore(s => s.mode === 'temp');
   const removeTab = useStore(s => s.removeTab);
   const toggleSplitView = useStore(s => s.toggleSplitView);
   const setSplitViewPosition = useStore(s => s.setSplitViewPosition);

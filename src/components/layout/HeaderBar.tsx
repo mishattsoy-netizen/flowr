@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, RotateCcw, Home, MessageCircle,
@@ -117,7 +118,7 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
   const entities = useStore(s => s.entities);
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
-  const isTempChat = useStore(s => s.isTempChat);
+  const isTempChat = useChatStore(s => s.mode === 'temp');
   const removeTab = useStore(s => s.removeTab);
 
   const getTabMeta = (id: string) => {
@@ -381,7 +382,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const removeTab = useStore(s => s.removeTab);
   const addEntity = useStore(s => s.addEntity);
   const setOpenTabs = useStore(s => s.setOpenTabs);
-  const isTempChat = useStore(s => s.isTempChat);
+  const isTempChat = useChatStore(s => s.mode === 'temp');
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleSplitView = useStore(s => s.toggleSplitView);
   const selectedSidebarIds = useStore(s => s.selectedSidebarIds);

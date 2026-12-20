@@ -11,7 +11,7 @@ import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { IconPicker } from './IconPicker';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, Brain } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,6 @@ import UpdateBanner from './UpdateBanner';
 import { SidebarSkeleton } from './SidebarSkeleton';
 import { ChatHistorySkeleton } from '../chat/ChatSkeleton';
 import { Popup, PopupButton } from '@/components/ui/popup';
-import { MemorySidebarContent } from '@/components/memory/MemorySidebar';
 import React from 'react';
 import { stripHtml } from '@/lib/utils';
 import { createPortal } from 'react-dom';
@@ -1317,8 +1316,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     {(() => {
                       // Chat flags (pendingNewChat / isTempChat / activeChatId) stay
-                      // set while viewing Brain so Sessions can restore the last
-                      // surface — but only highlight rows when chat is active.
+                      // set while viewing Memory so returning to Chat restores the last
+                      // surface — but only highlight chat rows when chat is active.
                       const chatSurfaceActive = activeEntityId === 'chat';
                       const newChatActive = chatSurfaceActive && pendingNewChat;
                       const tempChatActive = chatSurfaceActive && isTempChat && !pendingNewChat;
@@ -1356,32 +1355,23 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       <MessageCircleDashed strokeWidth={2} className="w-[18px] h-[18px]" />
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Temp Chat</span>
                     </button>
-                    {activeEntityId === 'chat' ? (
-                      <button
-                        data-tour-id="brain-toggle"
-                        onClick={() => {
-                          clearSelectedSidebarIds();
-                          // Keep chat flags so Sessions can restore this surface later.
-                          useStore.getState().setActiveEntityId('brain');
-                        }}
-                        className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                      >
-                        <Brain strokeWidth={2} className="w-[18px] h-[18px]" />
-                        <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Memory</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => {
-                          clearSelectedSidebarIds();
-                          // Restore last chat surface (new / temp / session) — flags untouched.
-                          useStore.getState().setActiveEntityId('chat');
-                        }}
-                        className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                      >
-                        <MessageCircle strokeWidth={2} className="w-[18px] h-[18px]" />
-                        <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Sessions</span>
-                      </button>
-                    )}
+                    <button
+                      data-tour-id="brain-toggle"
+                      onClick={() => {
+                        clearSelectedSidebarIds();
+                        // Keep chat flags so the last chat surface is restored when returning.
+                        useStore.getState().setActiveEntityId('brain');
+                      }}
+                      className={cn(
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 group border border-transparent",
+                        activeEntityId === 'brain'
+                          ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                          : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                      )}
+                    >
+                      <LibraryBig strokeWidth={2} className="w-[18px] h-[18px]" />
+                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Memory</span>
+                    </button>
                         </>
                       );
                     })()}
@@ -1418,13 +1408,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                     <div className="flex-1 flex flex-col items-center justify-center p-4 text-center my-auto">
                       <div className="w-10 h-10 rounded-full bg-[var(--app-dark)] border border-[var(--bone-10)] flex items-center justify-center mb-3">
                         <img
-                          src={activeEntityId === 'brain' ? "/Custom icons/brain.svg" : "/Main brand icons/Ai star.svg"}
+                          src="/Main brand icons/Ai star.svg"
                           alt=""
                           className="w-5 h-5 object-contain opacity-90"
                         />
                       </div>
                       <h3 className="text-[14px] font-semibold text-[var(--bone-100)] mb-1">
-                        {activeEntityId === 'brain' ? "Brain is part of Pro" : "Flowr AI is part of Pro"}
+                        {activeEntityId === 'brain' ? "Memory is part of Pro" : "Flowr AI is part of Pro"}
                       </h3>
                       <p className="text-[11.5px] text-[var(--bone-60)] leading-relaxed mb-4 max-w-[190px]">
                         Upgrade to bring AI capabilities into your workspace.
@@ -1441,8 +1431,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                         </svg>
                       </a>
                     </div>
-                  ) : activeEntityId === 'brain' ? (
-                    <MemorySidebarContent />
                   ) : (
                     <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-[10px] pt-2 pb-4 flex flex-col gap-[1px]">
                     <div
