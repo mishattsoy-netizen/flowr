@@ -42,7 +42,7 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
 /** Shimmer status text — a highlight sweeps across the text (mask overlay, never a box). */
 export function StatusText({ label, className }: { label: string; className?: string }) {
   return (
-    <span data-text={label} className={cn('shimmer-text text-[13px] font-medium leading-[18px]', className)}>
+    <span data-text={label} className={cn('shimmer-text text-[14px] font-medium leading-[20px]', className)}>
       {label}
     </span>
   )
@@ -61,7 +61,7 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   if (!startedAt) return null
   const s = seconds
   return (
-    <span className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--bone-35)]">
+    <span className="shrink-0 whitespace-nowrap text-[13px] tabular-nums text-[var(--bone-35)]">
       {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
     </span>
   )
@@ -138,7 +138,7 @@ function Arrow({ open, className }: { open: boolean; className?: string }) {
   return (
     <ChevronRight
       className={cn(
-        'h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out',
+        'h-4 w-4 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out',
         open && 'rotate-90',
         className,
       )}
@@ -184,7 +184,7 @@ function RawData({ args, detail }: { args: unknown; detail?: string }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-fit items-center gap-1 py-0.5 text-[12px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex w-fit items-center gap-1 py-0.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         Raw data
         <Arrow open={open} className="h-3 w-3" />
@@ -192,15 +192,15 @@ function RawData({ args, detail }: { args: unknown; detail?: string }) {
       <Collapse open={open}>
         <div className="space-y-2 pt-1.5">
           <div>
-            <div className="mb-1 text-[11.5px] text-[var(--bone-35)]">Arguments</div>
-            <pre className="max-h-[160px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] p-2 font-mono text-[11px] leading-relaxed text-[var(--bone-60)]">
+            <div className="mb-1 text-[12.5px] text-[var(--bone-35)]">Arguments</div>
+            <pre className="max-h-[160px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] p-2 font-mono text-[12px] leading-relaxed text-[var(--bone-60)]">
               {prettyJson(args)}
             </pre>
           </div>
           {detail ? (
             <div>
-              <div className="mb-1 text-[11.5px] text-[var(--bone-35)]">Result</div>
-              <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] p-2 font-mono text-[11px] leading-relaxed text-[var(--bone-60)]">
+              <div className="mb-1 text-[12.5px] text-[var(--bone-35)]">Result</div>
+              <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] p-2 font-mono text-[12px] leading-relaxed text-[var(--bone-60)]">
                 {detail}
               </pre>
             </div>
@@ -263,10 +263,10 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             setOpen((v) => !v)
           }
         }}
-        className="flex w-full items-start gap-2 px-3 py-2 text-left"
+        className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left"
       >
         <Icon
-          className={cn('mt-[2.5px] h-3.5 w-3.5 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')}
+          className={cn('mt-[2.5px] h-4 w-4 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')}
           strokeWidth={2}
         />
         {running ? (
@@ -276,8 +276,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
           </span>
         ) : (
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className={cn('text-[13px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
-            {showHint ? <span className="text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
+            <span className={cn('text-[14px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
+            {showHint ? <span className="text-[14px] text-[var(--bone-60)]">{hint}</span> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
             <Arrow open={open} />
@@ -287,7 +287,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
       <Collapse open={open}>
         <div className="pl-[38px] pr-3 pb-2.5">
           {failed ? (
-            <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'The tool call failed.'}
             </p>
           ) : deleteItems.length > 0 ? (
@@ -309,7 +309,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                 <VaultRefPill key={i} kind="task" title={p.title} status={p.status} />
               ))}
               {pills.length > 40 ? (
-                <span className="self-center text-[12px] text-[var(--bone-35)]">and {pills.length - 40} more</span>
+                <span className="self-center text-[13px] text-[var(--bone-35)]">and {pills.length - 40} more</span>
               ) : null}
             </div>
           ) : vaultRefs.length > 0 ? (
@@ -317,11 +317,11 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               {vaultRefs.slice(0, 20).map((r, i) => (
                 <span key={i} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <VaultRefPill kind={r.kind} title={r.title} path={r.path} />
-                  {r.snippet ? <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-60)]">{r.snippet}</span> : null}
+                  {r.snippet ? <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--bone-60)]">{r.snippet}</span> : null}
                 </span>
               ))}
               {vaultRefs.length > 20 ? (
-                <span className="text-[12px] text-[var(--bone-35)]">and {vaultRefs.length - 20} more</span>
+                <span className="text-[13px] text-[var(--bone-35)]">and {vaultRefs.length - 20} more</span>
               ) : null}
             </div>
           ) : tool.name === 'web_search' ? (
@@ -329,7 +329,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               <div className="flex flex-col gap-1.5">
                 {results.slice(0, 10).map((r, i) => (
                   <div key={i} className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 shrink truncate text-[12.5px] text-[var(--bone-90)]" title={r.title}>
+                    <span className="min-w-0 shrink truncate text-[13.5px] text-[var(--bone-90)]" title={r.title}>
                       {r.title}
                     </span>
                     {r.url ? (
@@ -339,7 +339,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                         rel="noopener noreferrer"
                         title={r.url}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[11px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                        className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                       >
                         <span className="truncate">{r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
                       </a>
@@ -347,22 +347,22 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                   </div>
                 ))}
                 {results.length > 10 ? (
-                  <span className="text-[12px] text-[var(--bone-35)]">and {results.length - 10} more</span>
+                  <span className="text-[13px] text-[var(--bone-35)]">and {results.length - 10} more</span>
                 ) : null}
               </div>
             ) : (
-              <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+              <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
                 {tool.summary || 'No results.'}
               </p>
             )
           ) : tool.name === 'web_extract' ? (
-            <p className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+            <p className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'No text extracted.'}
             </p>
           ) : isDelete ? (
-            <p className="text-[12.5px] leading-relaxed text-[var(--bone-70)]">Confirmation card shown in the chat.</p>
+            <p className="text-[13.5px] leading-relaxed text-[var(--bone-70)]">Confirmation card shown in the chat.</p>
           ) : showGenericText ? (
-            <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}
             </p>
           ) : null}
@@ -377,15 +377,15 @@ function ReasoningStep({ text, first }: { text: string; first: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3 py-2 text-left">
-        <Lightbulb className="mt-[2.5px] h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left">
+        <Lightbulb className="mt-[2.5px] h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
-          <span className="text-[13px] font-medium text-[var(--bone-90)]">Thought process</span>
+          <span className="text-[14px] font-medium text-[var(--bone-90)]">Thought process</span>
           <Arrow open={open} />
         </span>
       </button>
       <Collapse open={open}>
-        <div className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words pl-[38px] pr-3 pb-2.5 text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+        <div className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words pl-[38px] pr-3 pb-2.5 text-[13.5px] leading-relaxed text-[var(--bone-70)]">
           {text}
         </div>
       </Collapse>
@@ -442,7 +442,7 @@ export function StepsBlock({
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="flex min-h-7 w-fit items-center gap-1.5 py-0.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex min-h-8 w-fit items-center gap-1.5 py-0.5 text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
           <StatusLine

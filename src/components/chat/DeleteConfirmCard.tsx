@@ -100,8 +100,8 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
 
   return (
     <div className="w-full max-w-[460px] rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-4">
-      <div className="text-[14px] font-medium text-[var(--bone-100)]">Select files to delete</div>
-      <p className="mt-1 text-[12px] leading-relaxed text-[var(--bone-60)]">
+      <div className="text-[15px] font-medium text-[var(--bone-100)]">Select files to delete</div>
+      <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-60)]">
         Choose what to remove from the vault. This can’t be undone.
       </p>
 
@@ -137,21 +137,21 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
         })}
       </div>
 
-      {error ? <p className="mt-2 text-[12px] leading-relaxed text-danger">{error}</p> : null}
+      {error ? <p className="mt-2 text-[13px] leading-relaxed text-danger">{error}</p> : null}
 
       {state === 'done' ? (
-        <p className="mt-3 text-[12.5px] text-[var(--bone-60)]">
+        <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">
           Deleted {removed} item{removed === 1 ? '' : 's'}.
         </p>
       ) : state === 'cancelled' ? (
-        <p className="mt-3 text-[12.5px] text-[var(--bone-60)]">Deletion cancelled.</p>
+        <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">Deletion cancelled.</p>
       ) : (
         <div className="mt-3.5 flex justify-end gap-2">
           <button
             type="button"
             onClick={cancel}
             disabled={state === 'working'}
-            className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-3.5 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+            className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-3.5.5 text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
           >
             Cancel
           </button>
@@ -160,7 +160,7 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
             onClick={() => void confirm()}
             disabled={!chosen.length || state === 'working'}
             className={cn(
-              'h-8 rounded-[8px] px-3.5 text-[13px] font-medium text-white transition-opacity',
+              'h-8 rounded-[8px] px-3.5.5 text-[14px] font-medium text-white transition-opacity',
               chosen.length && state !== 'working'
                 ? 'bg-[#E5484D] hover:opacity-90'
                 : 'cursor-default bg-[#E5484D]/40',

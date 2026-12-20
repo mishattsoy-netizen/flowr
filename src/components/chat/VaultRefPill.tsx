@@ -83,7 +83,7 @@ export function VaultRefPill({ kind, title, path, status, className, interactive
   const task = kind === 'task' && status ? STATUS_STYLE[status] : null
   const Icon = task ? task.Icon : KIND_ICON[kind] ?? FileText
   const cls = cn(
-    'inline-flex h-[21px] max-w-full items-center gap-1 rounded-[6px] px-1.5 align-middle text-[11.5px] font-medium leading-none transition-colors',
+    'inline-flex h-[21px] max-w-full items-center gap-1 rounded-[6px] px-1.5 align-middle text-[12.5px] font-medium leading-none transition-colors',
     task ? task.cls : 'bg-[var(--bone-6)] text-[var(--bone-90)]',
     interactive && !task && 'hover:bg-[var(--bone-10)]',
     className,

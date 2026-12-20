@@ -32,11 +32,11 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 const PANEL =
   'absolute z-50 overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
 const ROW_PLAIN =
-  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide transition-colors'
+  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[14px] font-medium tracking-wide transition-colors'
 /** Menu/popup row hover: a translucent highlight so it reads as a highlight over the glass panel, not a solid slab. */
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]'
 const ROW = `${ROW_PLAIN} text-[var(--bone-70)] ${ROW_HOVER} hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`
-const ICON = 'h-3.5 w-3.5 shrink-0 opacity-60'
+const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
 export interface ComposerAttachment {
   id: string
@@ -162,11 +162,11 @@ function ContextRing({
           // The percentage pill is the button itself — highlight the pill, not an extra box around it.
           shape === 'percent'
             ? 'rounded-[6px]'
-            : 'h-7 rounded-[8px] px-1.5 hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]',
+            : 'h-8 rounded-[8px] px-1.5 hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]',
         )}
       >
         {shape === 'percent' ? (
-          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium tabular-nums text-[var(--bone-70)] transition-colors group-hover:bg-[var(--hover-bg)] group-hover:text-[var(--bone-90)]">
+          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[12.5px] font-medium tabular-nums text-[var(--bone-70)] transition-colors group-hover:bg-[var(--hover-bg)] group-hover:text-[var(--bone-90)]">
             {Math.round(info.pct)}%
           </span>
         ) : shape === 'circle' ? (
@@ -194,7 +194,7 @@ function ContextRing({
           </span>
         )}
         {!open ? (
-          <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-[var(--bone-10)] bg-[var(--color-panel)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.25)] group-hover:block">
+          <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-[var(--bone-10)] bg-[var(--color-panel)] px-1.5 py-0.5 text-[12px] font-medium tabular-nums text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.25)] group-hover:block">
             {info.compact}
           </span>
         ) : null}
@@ -203,12 +203,12 @@ function ContextRing({
       {open ? (
         <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2 p-1')}>
           <div className="flex items-center justify-between gap-2 px-2.5 pb-3 pt-2">
-            <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
+            <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="flex items-center gap-1.5">
-              <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
+              <span className="text-[12.5px] font-medium tabular-nums text-[var(--bone-60)]">
                 {formatTokens(info.used)} / {formatTokens(info.window)}
               </span>
-              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11.5px] font-medium tabular-nums text-[var(--bone-70)]">
+              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[12.5px] font-medium tabular-nums text-[var(--bone-70)]">
                 {Math.round(info.pct)}%
               </span>
             </span>
@@ -230,12 +230,12 @@ function ContextRing({
               setOpen(false)
               useStore.getState().openModal({ kind: 'settings', tab: 'models' })
             }}
-            className="block w-full px-2.5 pb-2 text-left text-[10.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+            className="block w-full px-2.5 pb-2 text-left text-[11.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
           >
             Auto-compress at {threshold}%
           </button>
           {info.tone !== 'ok' ? (
-            <p className={cn('px-2.5 pb-1.5 text-[11px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
+            <p className={cn('px-2.5 pb-1.5 text-[12px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
               {info.tone === 'danger'
                 ? `Auto-compress kicks in at ${threshold}% — older rounds are summarised.`
                 : `Shortening older tool results above ${threshold}%.`}
@@ -248,20 +248,20 @@ function ContextRing({
               onClick={onCompress}
               disabled={compressOff}
               className={cn(
-                'flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium leading-none text-white transition-opacity duration-150',
+                'flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[14px] font-medium leading-none text-white transition-opacity duration-150',
                 compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
               )}
             >
               {compressing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
               ) : (
-                <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                <Minimize2 className="h-4 w-4" strokeWidth={2} />
               )}
               {compressing ? 'Compressing…' : 'Compress now'}
             </button>
           </div>
           {!canCompress ? (
-            <p className="px-2 pb-1.5 pt-1 text-center text-[11px] leading-relaxed text-[var(--bone-35)]">
+            <p className="px-2 pb-1.5 pt-1 text-center text-[12px] leading-relaxed text-[var(--bone-35)]">
               Needs at least 5% of context used.
             </p>
           ) : null}
@@ -381,7 +381,7 @@ export function Composer(props: ComposerProps) {
   }
 
   return (
-    <div ref={rootRef} className="relative mx-auto w-full max-w-[760px] px-6 pb-5">
+    <div ref={rootRef} className="relative mx-auto w-full max-w-[800px] px-7 pb-5">
       {props.attachments.length > 0 ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {props.attachments.map((a) => (
@@ -390,7 +390,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               onClick={() => props.onRemoveAttachment(a.id)}
               title="Remove attachment"
-              className="inline-flex h-6 items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)]"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)]"
             >
               {a.name}
               <X className="h-3 w-3 opacity-70" strokeWidth={2} />
@@ -400,23 +400,23 @@ export function Composer(props: ComposerProps) {
       ) : null}
 
       {/* Bar: + · text · mic/send on one row */}
-      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2 py-1.5 transition-colors hover:border-[var(--bone-15)] focus-within:border-[var(--bone-15)]">
+      <div className="rounded-[18px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2 py-1.5 transition-colors hover:border-[var(--bone-15)] focus-within:border-[var(--bone-15)]">
         {replyTo ? (
           <div className="mb-1.5 flex items-center gap-2 rounded-[10px] bg-[var(--bone-6)] py-1.5 pl-2.5 pr-1.5">
-            <Reply className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium tracking-wide text-[var(--bone-90)]">
+            <Reply className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium tracking-wide text-[var(--bone-90)]">
               “{replyTo.text.replace(/\s+/g, ' ')}”
             </span>
-            <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[10.5px] font-medium text-[var(--bone-60)]">
+            <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11.5px] font-medium text-[var(--bone-60)]">
               {replyTo.author === 'you' ? 'You' : 'Flowr'}
             </span>
             <button
               type="button"
               aria-label="Cancel reply"
               onClick={() => setReplyTo(null)}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="flex h-7 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
+              <X className="h-4 w-4" strokeWidth={2} />
             </button>
           </div>
         ) : null}
@@ -428,7 +428,7 @@ export function Composer(props: ComposerProps) {
               disabled={isCompressing}
               onClick={() => toggleMenu('plus')}
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                'flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
                 openMenu === 'plus' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
               )}
             >
@@ -450,12 +450,12 @@ export function Composer(props: ComposerProps) {
                 <button type="button" className={ROW} disabled>
                   <FolderOpen className={ICON} strokeWidth={2} />
                   <span className="flex-1">Attach from vault</span>
-                  <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
+                  <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
                 <button type="button" className={ROW} disabled>
                   <GitBranch className={ICON} strokeWidth={2} />
                   <span className="flex-1">Add from GitHub</span>
-                  <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
+                  <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
               </div>
             ) : null}
@@ -478,7 +478,7 @@ export function Composer(props: ComposerProps) {
             onKeyDown={onKeyDown}
             placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
             aria-label="Message Flowr AI"
-            className="min-h-[32px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+            className="min-h-[36px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-[7px] text-[15px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
           />
 
           {isRecording ? (
@@ -486,7 +486,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="flex h-8 items-center gap-2 rounded-[8px] bg-[#E5484D]/15 px-2.5 text-[12px] font-medium text-[#E5484D]"
+              className="flex h-8 items-center gap-2 rounded-[8px] bg-[#E5484D]/15 px-2.5 text-[13px] font-medium text-[#E5484D]"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-[#E5484D]" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
               Stop
@@ -496,12 +496,12 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop generating"
               onClick={onStop}
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#E5484D] text-white transition-opacity hover:opacity-90"
+              className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#E5484D] text-white transition-opacity hover:opacity-90"
             >
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
           ) : isCompressing ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-35)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-35)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (
@@ -511,7 +511,7 @@ export function Composer(props: ComposerProps) {
               disabled={sendDisabled}
               onClick={onSend}
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors',
+                'flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors',
                 sendDisabled
                   ? 'cursor-default bg-[var(--bone-6)] text-[var(--bone-35)]'
                   : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
@@ -524,7 +524,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Record voice message"
               onClick={onMicrophone}
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               <Mic className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -550,7 +550,7 @@ export function Composer(props: ComposerProps) {
             onClick={() => toggleMenu('model')}
             title={sel.model || 'No model selected'}
             className={cn(
-              'flex h-7 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
+              'flex h-8 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
               openMenu === 'model' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
             )}
           >
@@ -566,7 +566,7 @@ export function Composer(props: ComposerProps) {
                 <>
                   <button type="button" className={ROW} onClick={() => { setModelView('models'); setQuery('') }}>
                     <span className="flex-1">Model</span>
-                    <span className="max-w-[150px] truncate text-[11.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
+                    <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
                       {modelName}
                     </span>
                     <ChevronRight className={ICON} strokeWidth={2} />
@@ -611,7 +611,7 @@ export function Composer(props: ComposerProps) {
                             onClick={() => setEffortOpen((v) => !v)}
                           >
                             <span className="flex-1">Effort</span>
-                            <span className="text-[11.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
+                            <span className="text-[12.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
                             <ChevronRight className={ICON} strokeWidth={2} />
                           </button>
                           {effortOpen && thinkingOn ? (
@@ -631,9 +631,9 @@ export function Composer(props: ComposerProps) {
                                   >
                                     <span className="flex-1">{effortLabel(lvl)}</span>
                                     {lvl === cap.recommendedLevel ? (
-                                      <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Default</span>
+                                      <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
                                     ) : null}
-                                    {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
+                                    {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
                                   </button>
                                 )
                               })}
@@ -665,15 +665,15 @@ export function Composer(props: ComposerProps) {
                       type="button"
                       aria-label="Back"
                       onClick={() => { setModelView('main'); setQuery('') }}
-                      className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                      className="flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                     >
                       <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                     </button>
-                    <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
+                    <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
                   </div>
                   <div className="relative mb-1 px-1">
                     <Search
-                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]"
+                      className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
                       strokeWidth={2}
                     />
                     <input
@@ -682,12 +682,12 @@ export function Composer(props: ComposerProps) {
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search models"
                       aria-label="Search models"
-                      className="h-7 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[12.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
+                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
                   <div className="max-h-[240px] overflow-y-auto">
                     {filtered.length === 0 ? (
-                      <p className="px-2.5 py-2 text-[12px] leading-relaxed text-[var(--bone-60)]">
+                      <p className="px-2.5 py-2.5 text-[13px] leading-relaxed text-[var(--bone-60)]">
                         No models found. Check your providers in Settings → Providers.
                       </p>
                     ) : (
@@ -698,10 +698,10 @@ export function Composer(props: ComposerProps) {
                             <span className="flex-1 truncate" title={o.model}>
                               {o.model}
                             </span>
-                            <span className="shrink-0 text-[10.5px] font-normal text-[var(--bone-35)]">
+                            <span className="shrink-0 text-[11.5px] font-normal text-[var(--bone-35)]">
                               {PROVIDER_LABEL[o.provider] ?? o.provider}
                             </span>
-                            {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
+                            {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
                           </button>
                         )
                       })
@@ -722,7 +722,7 @@ export function Composer(props: ComposerProps) {
       </div>
 
       {voiceNote ? (
-        <p className="mt-1.5 text-right text-[11px] leading-relaxed text-[var(--bone-35)]">{voiceNote}</p>
+        <p className="mt-1.5 text-right text-[12px] leading-relaxed text-[var(--bone-35)]">{voiceNote}</p>
       ) : null}
     </div>
   )

@@ -116,14 +116,14 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
       </a>
       {open ? (
         <span className="absolute bottom-full left-0 z-50 block pb-1.5 text-left font-normal tracking-normal normal-case">
-          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2 text-[14px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
             <span className="flex items-center gap-2">
-              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
+              <span className="relative flex h-8 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
                 {isMail ? (
-                  <AtSign className="h-3.5 w-3.5 text-[var(--bone-70)]" strokeWidth={2} />
+                  <AtSign className="h-4 w-4 text-[var(--bone-70)]" strokeWidth={2} />
                 ) : (
                   <>
-                    <Globe className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
+                    <Globe className="h-4 w-4 text-[var(--bone-60)]" strokeWidth={2} />
                     {favicon ? (
                       <img
                         src={favicon}
@@ -138,8 +138,8 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-medium leading-snug text-[var(--bone-100)]">{title}</span>
-                <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-[var(--bone-60)]">
+                <span className="block truncate text-[13px] font-medium leading-snug text-[var(--bone-100)]">{title}</span>
+                <span className="mt-0.5 block truncate text-[11.5px] leading-snug text-[var(--bone-60)]">
                   {isMail ? 'Email address' : display}
                 </span>
               </span>
@@ -148,7 +148,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
               <button
                 type="button"
                 onClick={() => void copy()}
-                className="flex h-6 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--bone-6)] text-[11.5px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                className="flex h-7 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--bone-6)] text-[12.5px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
               >
                 {copied ? (
                   <Check className="h-2.5 w-2.5 text-[var(--brand-blue)]" strokeWidth={2} />
@@ -161,7 +161,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-6 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--brand-blue)] text-[11.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
+                className="flex h-7 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--brand-blue)] text-[12.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
               >
                 <ExternalLink className="h-2.5 w-2.5" strokeWidth={2} />
                 Open
@@ -176,7 +176,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
 
 export function ChatMarkdown({ text, className }: { text: string; className?: string }) {
   return (
-    <div className={cn('text-[14px] leading-[1.65] text-[var(--bone-100)]', className)}>
+    <div className={cn('text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         urlTransform={(url) => url}
@@ -191,9 +191,9 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
           ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5">{children}</ol>,
           li: ({ children }) => <li className="break-words">{children}</li>,
-          h1: ({ children }) => <h3 className="mb-2 mt-3 text-[16px] font-medium first:mt-0">{children}</h3>,
-          h2: ({ children }) => <h3 className="mb-2 mt-3 text-[15px] font-medium first:mt-0">{children}</h3>,
-          h3: ({ children }) => <h3 className="mb-1.5 mt-2.5 text-[14px] font-medium first:mt-0">{children}</h3>,
+          h1: ({ children }) => <h3 className="mb-2 mt-3 text-[17px] font-medium first:mt-0">{children}</h3>,
+          h2: ({ children }) => <h3 className="mb-2 mt-3 text-[16px] font-medium first:mt-0">{children}</h3>,
+          h3: ({ children }) => <h3 className="mb-1.5 mt-2.5 text-[15px] font-medium first:mt-0">{children}</h3>,
           strong: ({ children }) => <strong className="font-medium">{children}</strong>,
           blockquote: ({ children }) => (
             <blockquote className="mb-2.5 border-l-2 border-[var(--bone-12)] pl-3 text-[var(--bone-70)]">{children}</blockquote>
@@ -202,18 +202,18 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
             const block = typeof className === 'string' && className.startsWith('language-')
             if (block) return <code className={className}>{children}</code>
             return (
-              <code className="rounded-[5px] bg-[var(--bone-6)] px-1 py-0.5 font-mono text-[12.5px]">{children}</code>
+              <code className="rounded-[5px] bg-[var(--bone-6)] px-1 py-0.5 font-mono text-[13.5px]">{children}</code>
             )
           },
           pre: ({ children }) => (
-            <pre className="mb-2.5 overflow-x-auto rounded-[10px] bg-[var(--surface-nested)] p-3 font-mono text-[12.5px] leading-relaxed">
+            <pre className="mb-2.5 overflow-x-auto rounded-[10px] bg-[var(--surface-nested)] p-3 font-mono text-[13.5px] leading-relaxed">
               {children}
             </pre>
           ),
           hr: () => <hr className="my-3 border-[var(--bone-6)]" />,
           table: ({ children }) => (
             <div className="mb-2.5 overflow-x-auto">
-              <table className="w-full border-collapse text-[13px]">{children}</table>
+              <table className="w-full border-collapse text-[14px]">{children}</table>
             </div>
           ),
           th: ({ children }) => <th className="border-b border-[var(--bone-10)] px-2 py-1.5 text-left font-medium">{children}</th>,

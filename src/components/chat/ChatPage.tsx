@@ -52,37 +52,37 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
   const beforeMsgs = compression?.beforeMessages ?? summary.covers
   const afterMsgs = compression?.afterMessages
   return (
-    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
-      <div className="mb-2.5 flex items-center gap-1.5 text-[12.5px] font-medium tracking-wide text-[var(--bone-100)]">
-        <Minimize2 className="h-3.5 w-3.5 text-[var(--brand-blue)]" strokeWidth={2} />
+    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5.5 py-3">
+      <div className="mb-2.5 flex items-center gap-1.5 text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">
+        <Minimize2 className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
         Context compressed
       </div>
-      <div className="flex items-center gap-4 text-[12px]">
+      <div className="flex items-center gap-4 text-[13px]">
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-[var(--bone-70)]">Before</span>
+          <span className="text-[12px] font-medium text-[var(--bone-70)]">Before</span>
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(beforeTokens)} tokens</span>
-          <span className="text-[11px] text-[var(--bone-60)]">{beforeMsgs} messages</span>
+          <span className="text-[12px] text-[var(--bone-60)]">{beforeMsgs} messages</span>
         </div>
-        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-[var(--bone-70)]">After</span>
+          <span className="text-[12px] font-medium text-[var(--bone-70)]">After</span>
           <span className="font-medium tabular-nums text-[var(--bone-100)]">{tok(afterTokens)} tokens</span>
-          <span className="text-[11px] text-[var(--bone-60)]">{afterMsgs !== undefined ? `${afterMsgs} messages` : 'summarised'}</span>
+          <span className="text-[12px] text-[var(--bone-60)]">{afterMsgs !== undefined ? `${afterMsgs} messages` : 'summarised'}</span>
         </div>
       </div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="mt-2.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:text-[var(--bone-100)]"
+        className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:text-[var(--bone-100)]"
       >
         {open ? 'Hide summary' : 'Show summary'}
         <ChevronDown className={cn('h-3 w-3 transition-transform duration-200', open && 'rotate-180')} strokeWidth={2} />
       </button>
       {open ? (
-        <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3 py-2.5">
+        <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3.5 py-2.5.5">
           <ChatMarkdown
             text={summary.text}
-            className="text-[12px] leading-[1.55] [&_p]:text-[12px] [&_li]:text-[12px] [&_blockquote]:text-[12px] [&_h3]:text-[13px] [&_code]:text-[11px] [&_pre]:text-[11.5px]"
+            className="text-[13px] leading-[1.55] [&_p]:text-[13px] [&_li]:text-[13px] [&_blockquote]:text-[13px] [&_h3]:text-[14px] [&_code]:text-[12px] [&_pre]:text-[12.5px]"
           />
         </div>
       ) : null}
@@ -92,9 +92,9 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
 
 function CompressionPendingCard() {
   return (
-    <div className="w-fit rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
-      <div className="flex items-center gap-1.5 text-[12.5px] font-medium tracking-wide text-[var(--bone-100)]">
-        <Minimize2 className="h-3.5 w-3.5 animate-pulse text-[var(--brand-blue)]" strokeWidth={2} />
+    <div className="w-fit rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5.5 py-3">
+      <div className="flex items-center gap-1.5 text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">
+        <Minimize2 className="h-4 w-4 animate-pulse text-[var(--brand-blue)]" strokeWidth={2} />
         Compressing conversation
         <span className="ml-1.5 inline-flex items-center gap-1">
           <span className="h-1 w-1 animate-bounce rounded-full bg-[var(--brand-blue)] [animation-delay:-0.3s]" />
@@ -102,7 +102,7 @@ function CompressionPendingCard() {
           <span className="h-1 w-1 animate-bounce rounded-full bg-[var(--brand-blue)]" />
         </span>
       </div>
-      <p className="mt-1.5 text-[11.5px] text-[var(--bone-60)]">Summarising older rounds — this can take a moment.</p>
+      <p className="mt-1.5 text-[12.5px] text-[var(--bone-60)]">Summarising older rounds — this can take a moment.</p>
     </div>
   )
 }
@@ -121,14 +121,14 @@ function MessageActions({ message }: { message: UiMessage }) {
     }
   }
   const btn =
-    'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
+    'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
   return (
     <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
       <button type="button" aria-label="Copy message" title="Copy" className={btn} onClick={() => void copy()}>
         {copied ? (
-          <Check className="h-3.5 w-3.5 text-[var(--brand-blue)]" strokeWidth={2} />
+          <Check className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
         ) : (
-          <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+          <Copy className="h-4 w-4" strokeWidth={2} />
         )}
       </button>
       <button
@@ -138,7 +138,7 @@ function MessageActions({ message }: { message: UiMessage }) {
         className={btn}
         onClick={() => setReplyTo({ messageId: message.id, author: 'flowr', text: message.content })}
       >
-        <Reply className="h-3.5 w-3.5" strokeWidth={2} />
+        <Reply className="h-4 w-4" strokeWidth={2} />
       </button>
       <button
         type="button"
@@ -148,7 +148,7 @@ function MessageActions({ message }: { message: UiMessage }) {
         className={cn(btn, vote === 'up' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
         onClick={() => setVote((v) => (v === 'up' ? null : 'up'))}
       >
-        <ThumbsUp className="h-3.5 w-3.5" strokeWidth={2} />
+        <ThumbsUp className="h-4 w-4" strokeWidth={2} />
       </button>
       <button
         type="button"
@@ -158,7 +158,7 @@ function MessageActions({ message }: { message: UiMessage }) {
         className={cn(btn, vote === 'down' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
         onClick={() => setVote((v) => (v === 'down' ? null : 'down'))}
       >
-        <ThumbsDown className="h-3.5 w-3.5" strokeWidth={2} />
+        <ThumbsDown className="h-4 w-4" strokeWidth={2} />
       </button>
     </div>
   )
@@ -179,9 +179,9 @@ const MessageRow = memo(function MessageRow({
   if (m.role === 'user') {
     return (
       <div className="group flex justify-end">
-        <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] bg-[var(--surface-nested)] px-3.5 py-2.5 text-[14px] leading-[1.55] text-[var(--bone-100)]">
+        <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
           {m.quote ? (
-            <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[12px] leading-snug text-[var(--bone-60)]">
+            <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[13px] leading-snug text-[var(--bone-60)]">
               <span className="shrink-0 font-medium">{m.quote.author === 'you' ? 'You' : 'Flowr'}:</span>
               <span className="line-clamp-2">“{m.quote.text}”</span>
             </div>
@@ -208,7 +208,7 @@ const MessageRow = memo(function MessageRow({
   return (
     <div className="group flex flex-col gap-2">
       {m.contextCompressed ? (
-        <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--bone-60)]">
+        <div className="flex items-center gap-1.5 text-[12.5px] text-[var(--bone-60)]">
           <Minimize2 className="h-3 w-3" strokeWidth={2} />
           Context compressed · {formatTokens(m.contextCompressed.tokensBefore)} → {formatTokens(m.contextCompressed.tokensAfter)}
         </div>
@@ -240,7 +240,7 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.error ? (
-        <div className="rounded-[10px] border border-danger/25 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
+        <div className="rounded-[10px] border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
           {m.error}
         </div>
       ) : null}
@@ -452,8 +452,8 @@ export default function ChatPage() {
       onCompress={() => void compress()}
     />
     {notice ? (
-      <div className="-mt-2 flex items-start gap-1.5 px-6 pb-3 text-[12px] leading-relaxed text-danger">
-        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+      <div className="-mt-2 flex items-start gap-1.5 px-7 pb-3 text-[13px] leading-relaxed text-danger">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
         <span className="flex-1">{notice.text}</span>
         <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-60)] hover:text-[var(--bone-100)]">
           Dismiss
@@ -466,7 +466,7 @@ export default function ChatPage() {
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col bg-background">
       {/* Header: title + actions */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-6">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-7">
         <div className="flex min-w-0 items-center gap-2">
           {canEditTitle ? (
             editingTitle ? (
@@ -479,7 +479,7 @@ export default function ChatPage() {
                   if (e.key === 'Enter') saveTitle()
                   if (e.key === 'Escape') setEditingTitle(false)
                 }}
-                className="h-7 w-[260px] rounded-[6px] border border-[var(--brand-blue)] bg-transparent px-2 text-[13px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
+                className="h-8 w-[260px] rounded-[6px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
               />
             ) : (
               <button
@@ -490,13 +490,13 @@ export default function ChatPage() {
                   setEditingTitle(true)
                 }}
                 title="Double-click to rename"
-                className="max-w-[300px] truncate rounded-[6px] px-2 py-1 text-left text-[13px] font-medium tracking-wide text-[var(--bone-100)]"
+                className="max-w-[300px] truncate rounded-[6px] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)]"
               >
                 {title}
               </button>
             )
           ) : (
-            <span className="px-2 text-[13px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
+            <span className="px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -506,7 +506,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label="Clear chat"
                 onClick={() => startTempChat()}
-                className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Eraser className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -518,7 +518,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label="Export transcript"
                 onClick={exportTranscript}
-                className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -539,7 +539,7 @@ export default function ChatPage() {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         {empty ? (
-          <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
+          <div className="flex h-full flex-col items-center justify-center gap-6 px-7">
             <div className="pointer-events-none absolute left-1/2 top-1/2 h-[300px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-100 blur-[100px]" style={{ backgroundColor: mode === 'temp' ? 'color-mix(in srgb, var(--bone-100) 20%, transparent)' : 'color-mix(in srgb, var(--accent) 20%, transparent)', zIndex: 0 }} />
             <div className="relative z-10 flex flex-col items-center text-center">
               {mode === 'temp' ? (
@@ -548,7 +548,7 @@ export default function ChatPage() {
                   <h1 className="mb-1 font-display text-[32px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
                     {greeting()}
                   </h1>
-                  <p className="text-[13px] leading-relaxed text-[var(--bone-60)]">
+                  <p className="text-[14px] leading-relaxed text-[var(--bone-60)]">
                     This chat is temporary. It disappears when you leave or start a new chat.
                   </p>
                 </>
@@ -563,7 +563,7 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-[700px] flex-col gap-5 px-6 pb-4 pt-2">
+          <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4 pt-2">
             {messages.map((m, i) => (
               <div key={m.id} data-msg-id={m.id} data-msg-role={m.role}>
                 <MessageRow
@@ -594,7 +594,7 @@ export default function ChatPage() {
               window.getSelection()?.removeAllRanges()
               setSelPopup(null)
             }}
-            className="flex items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[12px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="flex items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
           >
             <Reply className="h-3 w-3" strokeWidth={2} />
             Reply
