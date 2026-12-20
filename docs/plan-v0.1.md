@@ -606,11 +606,11 @@ export interface ModelClient {
 
 ---
 
-## Slice 5b — Shell tool: `run_command` (Hermes parity 2a — right after Slice 5)
+## Slice 5b — Shell tool: `run_command` (Hermes parity 2a — right after Slice 5) ✅ done
 
 > Scope + safety model: `docs/hermes-parity.md` §2a. Needs the Slice 5 registry + loop.
 
-### Task 5b.1: Approval policy (`src/lib/agent/shell/policy.ts`)
+### Task 5b.1: Approval policy (`src/lib/agent/shell/policy.ts`) ✅ done
 
 **Files:** `src/lib/agent/shell/policy.ts`, test `policy.test.ts`; config in `flowr.yaml` → `shell: { mode: 'ask' | 'allowlist' | 'auto', allow: string[], deny: string[], timeout_s: number }` (defaults: `ask`, empty lists, 60).
 - `classifyCommand(command, policy)` → `{ decision: 'allow' | 'ask' | 'deny', reason, prefix? }`: `deny` prefixes always win (e.g. `rm -rf /`, `format`, `shutdown`, `curl … | sh`, `git push --force`), then `auto` → allow, then `allowlist` → first program token in `allow` → allow else ask; `ask` → ask. Prefix = first two tokens (e.g. `git status`).
@@ -618,7 +618,7 @@ export interface ModelClient {
 
 **Commit** `feat(agent): shell command approval policy`.
 
-### Task 5b.2: `run_command` tool (`src/lib/agent/tools/shell.ts`)
+### Task 5b.2: `run_command` tool (`src/lib/agent/tools/shell.ts`) ✅ done
 
 **Files:** `src/lib/agent/tools/shell.ts`, test with tmp dir. Tool `run_command { command, workdir?, timeout_s? }` → `{ exit_code, stdout, stderr, truncated }`.
 - `spawn` through the OS shell (`cmd /c` on Windows, `/bin/sh -c` elsewhere), `cwd` = vault root or validated `workdir`, env stripped of `KNOWN_KEY_NAMES`; merged output capped (head 8 KB + tail 4 KB + `truncated: true`); timeout kill (default policy `timeout_s`, max 600); no stdin (closed immediately).
@@ -627,7 +627,7 @@ export interface ModelClient {
 
 **Commit** `feat(agent): run_command tool`.
 
-### Task 5b.3: Approval bridge in chat + Telegram
+### Task 5b.3: Approval bridge in chat + Telegram ✅ done
 
 **Files:** `src/lib/agent/loop.ts` (emit `{ type: 'approval_request', id, command, prefix }` and await a resolver), `src/app/api/ai/chat/route.ts` (SSE event + `POST /api/ai/chat/approval { id, decision }`), chat UI approval card (Run once · Always allow `<prefix>` · Deny), Telegram inline keyboard when the turn comes from a connector.
 - Abort/close → pending approval resolves `deny`. Two pending approvals in one turn run sequentially (no parallel prompts).
@@ -636,7 +636,7 @@ export interface ModelClient {
 
 **Commit** `feat(agent): approval bridge for run_command`.
 
-### Task 5b.4: Settings → System → Shell
+### Task 5b.4: Settings → System → Shell ✅ done
 
 **Files:** `src/components/settings/SystemPage.tsx` — Shell section: mode segmented (Ask first · Allowlist · Auto with warning), allow list + deny list editors (chips add/remove), timeout field, "Open shell log" hint; writes `flowr.yaml` through the config API. Test: route round-trip.
 

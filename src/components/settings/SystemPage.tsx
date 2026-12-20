@@ -5,7 +5,8 @@ import { RefreshCw } from "lucide-react";
 import { useStore } from "@/data/store";
 import { vaultClient, type VaultStats } from "@/data/vaultClient";
 import { formatBytes } from "./catalog";
-import { SettingsButton, SettingsPage, SettingsRow, SettingsSection } from "./kit";
+import { Segmented, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, TextInput } from "./kit";
+import { localClient, type LocalConfigState } from "@/data/localClient";
 
 /**
  * Settings → System: where files live, storage use, the search index and
@@ -29,6 +30,82 @@ function Bar({ pct }: { pct: number }) {
   );
 }
 
+type ShellCfg = LocalConfigState["shell"];
+
+/** Chips editor for the shell allow / deny lists (add on Enter or button, remove with ×). */
+function CommandListEditor({
+  label,
+  hint,
+  items,
+  placeholder,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  hint: string;
+  items: string[];
+  placeholder: string;
+  busy: boolean;
+  onAdd: (value: string) => void;
+  onRemove: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const v = draft.trim().replace(/\s+/g, " ");
+    if (!v || busy) return;
+    onAdd(v);
+    setDraft("");
+  };
+  return (
+    <div className="px-4 py-4">
+      <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{label}</div>
+      <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{hint}</div>
+      {items.length > 0 ? (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {items.map((item) => (
+            <span
+              key={item}
+              className="inline-flex h-7 max-w-full items-center gap-1 rounded-[8px] bg-[var(--bone-6)] pl-2.5 pr-1 text-[12px] font-medium text-[var(--bone-90)]"
+            >
+              <span className="truncate font-mono">{item}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${item}`}
+                disabled={busy}
+                onClick={() => onRemove(item)}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-40"
+              >
+                <span aria-hidden="true" className="text-[14px] leading-none">×</span>
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-[12px] text-[var(--bone-35)]">No entries yet.</p>
+      )}
+      <div className="mt-2.5 flex items-center gap-2">
+        <TextInput
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder={placeholder}
+          aria-label={label}
+          className="h-8 w-[220px] text-[13px]"
+        />
+        <SettingsButton variant="secondary" disabled={busy || !draft.trim()} onClick={add}>
+          Add
+        </SettingsButton>
+      </div>
+    </div>
+  );
+}
+
 export function SystemPage() {
   const [vaultPath, setVaultPath] = useState<string | null>(null);
   const [stats, setStats] = useState<VaultStats | null>(null);
@@ -36,17 +113,25 @@ export function SystemPage() {
   const [busy, setBusy] = useState<"rebuild" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canReveal, setCanReveal] = useState(false);
+  const [shell, setShell] = useState<ShellCfg | null>(null);
+  const [shellBusy, setShellBusy] = useState(false);
+  const [timeoutText, setTimeoutText] = useState("");
 
   const openModal = useStore((s) => s.openModal);
 
   const load = useCallback(async () => {
     try {
-      const [boot, st] = await Promise.all([
+      const [boot, st, cfg] = await Promise.all([
         vaultClient.bootstrap(),
         vaultClient.stats().catch(() => null),
+        localClient.getConfig().catch(() => null),
       ]);
       setVaultPath(boot.vault.path);
       if (st) setStats(st);
+      if (cfg?.shell) {
+        setShell(cfg.shell);
+        setTimeoutText(String(cfg.shell.timeout_s));
+      }
     } catch (err) {
       setError(errorText(err));
     }
@@ -81,6 +166,49 @@ export function SystemPage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const saveShell = async (patch: Partial<ShellCfg>) => {
+    if (!shell || shellBusy) return;
+    const prev = shell;
+    setShellBusy(true);
+    setError(null);
+    setShell((s) => (s ? { ...s, ...patch } : s));
+    try {
+      const res = await localClient.patchConfig({ shell: patch });
+      if (res.shell) {
+        setShell(res.shell);
+        setTimeoutText(String(res.shell.timeout_s));
+      }
+    } catch (err) {
+      setShell(prev);
+      setTimeoutText(String(prev.timeout_s));
+      setError(errorText(err));
+    } finally {
+      setShellBusy(false);
+    }
+  };
+
+  const addListItem = (key: "allow" | "deny", value: string) => {
+    if (!shell) return;
+    const clean = key === "allow" ? value.toLowerCase() : value;
+    if (shell[key].includes(clean)) return;
+    void saveShell({ [key]: [...shell[key], clean] } as Partial<ShellCfg>);
+  };
+  const removeListItem = (key: "allow" | "deny", value: string) => {
+    if (!shell) return;
+    void saveShell({ [key]: shell[key].filter((v) => v !== value) } as Partial<ShellCfg>);
+  };
+  const commitTimeout = () => {
+    if (!shell) return;
+    const n = Number.parseInt(timeoutText, 10);
+    if (!Number.isFinite(n)) {
+      setTimeoutText(String(shell.timeout_s));
+      return;
+    }
+    const clamped = Math.min(600, Math.max(1, n));
+    setTimeoutText(String(clamped));
+    if (clamped !== shell.timeout_s) void saveShell({ timeout_s: clamped });
   };
 
   const vaultDir = vaultPath ?? "";
@@ -165,6 +293,95 @@ export function SystemPage() {
             </SettingsButton>
           }
         />
+      </SettingsSection>
+
+      <SettingsSection
+        label="Shell"
+        description="The agent's run_command tool works inside your vault folder. This policy decides when it must ask you first; deny rules always win."
+      >
+        {shell ? (
+          <>
+            <SettingsRow
+              title="Approval mode"
+              description={
+                shell.mode === "ask"
+                  ? "Every command shows an approval card in chat before it runs."
+                  : shell.mode === "allowlist"
+                    ? "Listed programs and prefixes run silently; everything else asks first."
+                    : "No approval prompts — any command that is not denied runs immediately."
+              }
+              control={
+                <Segmented
+                  ariaLabel="Shell approval mode"
+                  value={shell.mode}
+                  onChange={(mode) => void saveShell({ mode })}
+                  options={[
+                    { value: "ask", label: "Ask first" },
+                    { value: "allowlist", label: "Allowlist" },
+                    { value: "auto", label: "Auto" },
+                  ]}
+                />
+              }
+            />
+            {shell.mode === "auto" ? (
+              <SettingsNote>
+                <span className="text-[#d9a441]">Auto mode runs every non-denied command without asking.</span> Only use it with a model and shell allow/deny setup you trust.
+              </SettingsNote>
+            ) : null}
+            <CommandListEditor
+              label="Allowed commands"
+              hint="Used in Allowlist mode. A program like git allows every git command; a two-word prefix like npm run allows only that prefix."
+              items={shell.allow}
+              placeholder="e.g. git or npm run"
+              busy={shellBusy}
+              onAdd={(v) => addListItem("allow", v)}
+              onRemove={(v) => removeListItem("allow", v)}
+            />
+            <CommandListEditor
+              label="Denied commands"
+              hint="Prefixes that are always blocked, in every mode. Built-in blocks such as rm -rf /, shutdown, curl | sh and git push --force apply even when this list is empty."
+              items={shell.deny}
+              placeholder="e.g. docker rm"
+              busy={shellBusy}
+              onAdd={(v) => addListItem("deny", v)}
+              onRemove={(v) => removeListItem("deny", v)}
+            />
+            <SettingsRow
+              title="Timeout"
+              description="Default seconds a command may run before it is stopped (1–600). The agent can request a shorter timeout per command."
+              control={
+                <div className="flex items-center gap-1.5">
+                  <TextInput
+                    value={timeoutText}
+                    onChange={(e) => setTimeoutText(e.target.value.replace(/[^0-9]/g, ""))}
+                    onBlur={commitTimeout}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        (e.target as HTMLInputElement).blur();
+                      }
+                    }}
+                    inputMode="numeric"
+                    aria-label="Shell command timeout in seconds"
+                    className="h-8 w-[64px] text-right text-[13px]"
+                  />
+                  <span className="text-[13px] text-[var(--bone-60)]">seconds</span>
+                </div>
+              }
+            />
+            <SettingsRow
+              title="Shell log"
+              description="Every command, decision and exit code is appended to .flowr/logs/shell.log as JSON lines (never API keys)."
+              control={
+                <SettingsButton variant="secondary" disabled={!canReveal || !vaultDir} onClick={() => void reveal(join(".flowr/logs/shell.log"))}>
+                  Reveal shell log
+                </SettingsButton>
+              }
+            />
+          </>
+        ) : (
+          <SettingsNote>Loading shell settings…</SettingsNote>
+        )}
       </SettingsSection>
 
       <SettingsSection label="Danger zone" tone="danger">

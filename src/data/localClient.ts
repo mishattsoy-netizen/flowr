@@ -102,12 +102,14 @@ export const localClient = {
     web?: Record<string, unknown>;
     local?: Partial<LocalConfigState['localUrls']>;
     agent?: Partial<LocalConfigState['agent']>;
+    shell?: Partial<LocalConfigState['shell']>;
   }) =>
     api<{
       model: LocalConfigState['model'];
       web: LocalConfigState['web'];
       localUrls: LocalConfigState['localUrls'];
       agent: LocalConfigState['agent'];
+      shell: LocalConfigState['shell'];
     }>('/api/local/config', { method: 'PUT', body: JSON.stringify(patch) }),
   saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>
     api<{ keys: KeysState }>('/api/local/config', { method: 'POST', body: JSON.stringify(payload) }),
