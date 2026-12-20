@@ -220,24 +220,24 @@ function ContextRing({
             </p>
           ) : null}
           <div className="popup-divider" />
-          <button
-            type="button"
-            onClick={onCompress}
-            disabled={compressOff}
-            className={cn(
-              ROW_PLAIN,
-              canCompress && !disabled && !compressing
-                ? `text-[var(--brand-blue)] ${ROW_HOVER}`
-                : 'cursor-not-allowed text-[var(--brand-blue)] opacity-40',
-            )}
-          >
-            {compressing ? (
-              <Loader2 className={cn(ICON, 'animate-spin')} strokeWidth={2} />
-            ) : (
-              <Minimize2 className={ICON} strokeWidth={2} />
-            )}
-            {compressing ? 'Compressing…' : 'Compress now'}
-          </button>
+          <div className="px-1 pb-0.5 pt-0.5">
+            <button
+              type="button"
+              onClick={onCompress}
+              disabled={compressOff}
+              className={cn(
+                'flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium leading-none text-white transition-opacity duration-150',
+                compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
+              )}
+            >
+              {compressing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+              ) : (
+                <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+              )}
+              {compressing ? 'Compressing…' : 'Compress now'}
+            </button>
+          </div>
           {!canCompress ? (
             <p className="px-2.5 pb-1 text-[10.5px] leading-relaxed text-[var(--bone-40)]">
               Needs at least 5% of context used.
