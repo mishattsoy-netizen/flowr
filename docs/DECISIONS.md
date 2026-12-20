@@ -91,3 +91,10 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 - Cards: sans titles, dim last-edited line, counts next to group headings; popup enlarged with boxed title/body, tighter label→control grid, optional Starts + required Ends on via custom Calendar popover, 3+ tags in pill, red delete hover; custom Flowr Tooltips throughout memory UI.
 - Memory page budget bar reflects all active stored memories (Always included = pinned/core; When relevant = the rest).
 - Segmented supports option icon/color; saving and budget tabs coloured; Appearance theme/context-meter/font/density tabs show icons.
+
+
+## 2026-12-21 — Chat landing redesign and one sidebar
+- The left sidebar no longer swaps to a memory browser when Memory opens: New Chat, Temp Chat, Memory and the date-grouped chat history stay in place; only the main page changes. Memory uses a library (`LibraryBig`) icon everywhere it is a nav item, not the brain icon; the old `MemorySidebarContent` component is removed.
+- New Chat and Temp Chat empty states now mirror modern chat landing pages: centered hero (Flowr star + time-based “Good evening/afternoon/morning”, or dashed-circle + “Temporary chat” with privacy line), composer directly underneath, and three starter prompts below. Clicking a starter fills the composer and focuses it (does not auto-send). Starter sets differ for temporary chats (talk it through, draft a message, brainstorm) to avoid vault-writing suggestions.
+- On the empty landing the page title header is hidden and the composer is rendered inside the scroll area; once a thread exists the normal title header returns and the composer docks at the bottom. Switching chat/temp clears the draft.
+- Top tab temporary-chat detection now reads the active chat store (`mode === 'temp'`) in HeaderBar/ColumnHeader instead of the legacy store flag, so New Chat does not keep a stale “Temporary Chat” tab label.

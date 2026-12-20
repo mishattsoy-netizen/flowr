@@ -924,3 +924,7 @@ Popup memory details/editor replacing inline editing (node-details hierarchy: pe
 
 ### 5c polish 2 — cards, popup spacing, calendar, tooltips, colored tabs ✅ done (2026-12-21)
 Sans card titles, dim last edited, group counts beside titles, budget bar includes stored memories as When relevant, boxed larger popup with tighter rows, custom start/end calendar, 3+ tags pill, red-tinted delete hover, Flowr Tooltips replacing native titles, colored Segmented tabs (saving/budget) and icons in Appearance segmented controls.
+
+
+### Chat landing redesign + sidebar consistency ✅ done (2026-12-21)
+Sidebar stays identical between Chat and Memory (New Chat / Temp Chat / Memory + history), Memory gear uses LibraryBig. New Chat and Temp Chat empty states rebuilt with centered hero, composer, starter prompt list and idle top header; starter click inserts + focuses the composer.
