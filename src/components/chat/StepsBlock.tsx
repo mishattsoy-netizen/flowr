@@ -9,6 +9,7 @@ import {
   Lightbulb,
   ListTodo,
   Terminal,
+  Trash2,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import {
   type ToolKind,
 } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
+import { parseDeleteConfirmation, type DeleteItem } from './DeleteConfirmCard'
 
 const KIND_ICON: Record<ToolKind, LucideIcon> = {
   web: Globe,
@@ -33,14 +35,17 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
   task: ListTodo,
   brain: Brain,
   command: Terminal,
+  delete: Trash2,
   other: Wrench,
 }
 
-/** Shimmer status text — colour animation only, never a background box. */
+/** Shimmer status text — a highlight sweeps across the text (mask overlay, never a box). */
 export function StatusText({ label, progress, className }: { label: string; progress?: boolean; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <span className="shimmer-text text-[13px] font-medium leading-[18px]">{label}</span>
+      <span data-text={label} className="shimmer-text text-[13px] font-medium leading-[18px]">
+        {label}
+      </span>
       {progress ? <span className="status-progress" aria-hidden /> : null}
     </span>
   )
@@ -58,6 +63,37 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   return (
     <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
       {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
+    </span>
+  )
+}
+
+/**
+ * Live status line: shimmering label that slides the old status up and out
+ * while the new one slides in from below, followed by the elapsed timer.
+ */
+export function StatusLine({ label, progress, startedAt }: { label: string; progress?: boolean; startedAt?: number }) {
+  const [current, setCurrent] = useState(label)
+  const [leaving, setLeaving] = useState<string | null>(null)
+  useEffect(() => {
+    if (label === current) return
+    setLeaving(current)
+    setCurrent(label)
+    const timer = setTimeout(() => setLeaving(null), 190)
+    return () => clearTimeout(timer)
+  }, [label, current])
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="relative inline-flex h-[18px] items-center overflow-hidden align-middle">
+        {leaving && leaving !== current ? (
+          <span className="status-leave pointer-events-none absolute left-0 top-0 inline-flex">
+            <StatusText label={leaving} progress={false} />
+          </span>
+        ) : null}
+        <span key={current} className="status-enter inline-flex">
+          <StatusText label={current} progress={progress} />
+        </span>
+      </span>
+      <ElapsedTimer startedAt={startedAt} />
     </span>
   )
 }
@@ -156,6 +192,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const taskList = tool.name === 'list_tasks'
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
   const showHint = !!hint && !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
+  const isDeleteTool = tool.name === 'delete_vault_items' || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
+  const deleteItems: DeleteItem[] = isDeleteTool ? parseDeleteConfirmation(text) : []
   const isDelete = tool.name === 'delete_vault_items'
   const vaultRefs =
     !running && (tool.name === 'list_content' || tool.name === 'search_content') && tool.detail ? parseVaultRefs(tool.detail) : []
@@ -167,6 +205,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
     tool.name !== 'web_search' &&
     tool.name !== 'web_extract' &&
     !isDelete &&
+    deleteItems.length === 0 &&
     !singleTask &&
     !noteRef
 
@@ -210,6 +249,19 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'The tool call failed.'}
             </p>
+          ) : deleteItems.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {deleteItems.map((it) => (
+                <VaultRefPill
+                  key={`${it.kind}:${it.id}`}
+                  kind={it.kind}
+                  title={it.title}
+                  path={it.path}
+                  status={it.status}
+                  interactive={false}
+                />
+              ))}
+            </div>
           ) : taskList && pills.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {pills.slice(0, 40).map((p, i) => (
@@ -332,10 +384,7 @@ export function StepsBlock({ reasoning, tools, streaming, status, progress, star
         className="flex h-7 w-fit items-center gap-1.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
-          <>
-            <StatusText label={liveLabel} progress={progress && !runningTool} />
-            <ElapsedTimer startedAt={startedAt} />
-          </>
+          <StatusLine label={liveLabel} progress={progress && !runningTool} startedAt={startedAt} />
         ) : (
           <span>{settledLabel}</span>
         )}

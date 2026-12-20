@@ -61,6 +61,13 @@ export interface ChatDisplaySettings {
   processAfter: 'show' | 'collapse' | 'hide'
 }
 
+export interface SendOptions {
+  /** Synthetic steps shown under the reply before any server events (e.g. deletion confirmation). */
+  preSteps?: UiToolCall[]
+  /** Status shown immediately while the request starts (e.g. "Deleting files…"). */
+  initialStatus?: string
+}
+
 export interface ModelSelection {
   provider: string
   model: string
@@ -113,7 +120,7 @@ export interface ChatState {
   newChat: () => void
   startTempChat: () => void
   openChat: (id: string) => Promise<void>
-  send: (prompt: string) => Promise<void>
+  send: (prompt: string, opts?: SendOptions) => Promise<void>
   stop: () => void
   compress: () => Promise<void>
   removeChat: (id: string) => Promise<void>
@@ -327,7 +334,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
     },
 
-    send: async (raw) => {
+    send: async (raw, opts) => {
       const text = raw.trim()
       const s = get()
       if (!text || s.isStreaming || s.isCompressing) return
@@ -341,7 +348,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
       const userMsg: UiMessage = { id: nextId('u'), role: 'user', content: text, tools: [] }
       const aId = nextId('a')
-      const assistant: UiMessage = { id: aId, role: 'assistant', content: '', tools: [], streaming: true, status: 'thinking', startedAt: Date.now() }
+      const assistant: UiMessage = {
+        id: aId,
+        role: 'assistant',
+        content: '',
+        tools: opts?.preSteps ?? [],
+        streaming: true,
+        status: opts?.initialStatus ?? 'thinking',
+        statusProgress: !!opts?.initialStatus,
+        startedAt: Date.now(),
+      }
       set({ messages: [...prev, userMsg, assistant], isStreaming: true })
 
       const ctrl = new AbortController()

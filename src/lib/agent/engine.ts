@@ -25,6 +25,8 @@ export interface AgentTurn {
   thinking?: boolean
   /** Caller already sent the initial status (e.g. "Loading local model"). */
   suppressInitialStatus?: boolean
+  /** Warn when no first token arrives after this many ms (0 = disabled, e.g. local prompt processing). */
+  slowFirstTokenMs?: number
   context?: {
     vaultDir?: string
     /** Approval bridge for guarded tools (run_command) — resolves once the user decides. */

@@ -222,9 +222,24 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         let deltaEmitted = false
         let answered = false
         let thinkingSeen = false
-        const slowTimer = setTimeout(() => {
-          if (!answered) emit({ type: 'status', label: 'Taking longer than usual…' })
-        }, 20_000)
+        let warned = false
+        let slowTimer: ReturnType<typeof setTimeout> | null = null
+        const clearSlow = () => {
+          if (slowTimer) {
+            clearTimeout(slowTimer)
+            slowTimer = null
+          }
+        }
+        const armSlow = (ms: number) => {
+          clearSlow()
+          if (ms <= 0) return
+          slowTimer = setTimeout(() => {
+            warned = true
+            emit({ type: 'status', label: 'Taking longer than usual…' })
+          }, ms)
+        }
+        // Cloud models: warn if the first token takes >20s. Local models skip this (loading/prompt eval is slow).
+        armSlow(turn.slowFirstTokenMs ?? 20_000)
         try {
           const res = await deps.model.chat({
             messages,
@@ -233,32 +248,34 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             effort: turn.effort,
             thinking: turn.thinking,
             onDelta: (t) => {
-              if (!answered) {
+              if (!answered || warned) {
                 answered = true
-                clearTimeout(slowTimer)
+                warned = false
                 emit({ type: 'status', label: 'Answering…' })
               }
+              armSlow(20_000)
               hopText += t
               deltaEmitted = true
               emit({ type: 'text', delta: t })
             },
             onReasoning: (t) => {
-              clearTimeout(slowTimer)
-              if (!thinkingSeen) {
+              if (!thinkingSeen || warned) {
                 thinkingSeen = true
+                warned = false
                 emit({ type: 'status', label: 'Thinking…' })
               }
+              armSlow(20_000)
               emit({ type: 'thinking', delta: t })
             },
           })
-          clearTimeout(slowTimer)
+          clearSlow()
           if (!deltaEmitted && res.text) {
             hopText = res.text
             emit({ type: 'text', delta: res.text })
           }
           return { res: { ...res, text: res.text || hopText }, aborted: false, hopText }
         } catch (err) {
-          clearTimeout(slowTimer)
+          clearSlow()
           if (signal?.aborted) return { res: null, aborted: true, hopText }
           const me =
             err instanceof ModelError

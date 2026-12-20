@@ -1929,21 +1929,44 @@ a:focus:not(:focus-visible),
   background: var(--bone-30);
 }
 
-/* Chat status text shimmer (5.9b) — animates text colour only, never a background */
-@keyframes flowr-shimmer-text {
-  0%, 100% { color: var(--bone-35); }
-  50% { color: var(--bone-100); }
+/* Chat status text: a highlight sweeps across the text (mask overlay, never paints a box) */
+@keyframes flowr-shimmer-sweep {
+  0% { -webkit-mask-position: 220% 0; mask-position: 220% 0; }
+  100% { -webkit-mask-position: -120% 0; mask-position: -120% 0; }
 }
 .shimmer-text {
-  animation: flowr-shimmer-text 1.9s ease-in-out infinite;
+  position: relative;
+  display: inline-block;
+  color: var(--bone-60);
+  white-space: nowrap;
+}
+.shimmer-text::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: var(--bone-100);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%);
+  mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%);
+  -webkit-mask-size: 220% 100%;
+  mask-size: 220% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: flowr-shimmer-sweep 1.7s linear infinite;
 }
 
-/* Icons: draw the stroke behind the fill so overlapping paths never stack strokes */
-svg.lucide, svg.lucide * {
-  paint-order: stroke fill;
+/* Status change: old text slides up and out, new text slides in from the bottom */
+@keyframes flowr-status-in {
+  from { transform: translateY(105%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
+@keyframes flowr-status-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-105%); opacity: 0; }
+}
+.status-enter { animation: flowr-status-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.status-leave { animation: flowr-status-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards; }
 
-/* Indeterminate progress bar next to a shimmer status (e.g. Loading local model) */
 .status-progress {
   position: relative;
   display: inline-block;

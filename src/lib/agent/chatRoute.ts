@@ -340,15 +340,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   const s2 = await localModelState(prov, baseUrl, cfg.model.model)
                   if (s2?.loaded && pollTimer) {
                     stopPoll()
-                    if (lastStatus === 'Loading local model…') sendStatus('Processing prompt…')
+                    if (lastStatus === 'Loading local model…') sendStatus('Processing prompt…', true)
                   }
                 })()
               }, 1500)
             } else {
-              sendStatus('Processing prompt…')
+              sendStatus('Processing prompt…', true)
             }
           } else {
-            sendStatus('Processing prompt…')
+            sendStatus('Processing prompt…', true)
           }
 
           for await (const ev of engine.stream({
@@ -359,6 +359,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             effort,
             thinking,
             suppressInitialStatus: true,
+            slowFirstTokenMs: localProvider ? 0 : 20_000,
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             if (ev.type !== 'status') stopPoll()

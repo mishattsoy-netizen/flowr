@@ -20,7 +20,7 @@ import {
   type UiSummary,
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
-import { StepsBlock, StatusText, ElapsedTimer } from './StepsBlock'
+import { StepsBlock, StatusLine } from './StepsBlock'
 import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -106,9 +106,8 @@ function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDispl
         />
       ) : null}
       {showStatus ? (
-        <div className="flex items-center gap-2 py-0.5">
-          <StatusText label={m.status as string} progress={!!m.statusProgress} />
-          <ElapsedTimer startedAt={m.startedAt} />
+        <div className="flex items-center py-0.5">
+          <StatusLine label={m.status as string} progress={!!m.statusProgress} startedAt={m.startedAt} />
         </div>
       ) : null}
       {isLast && !m.streaming && deleteItems.length > 0 ? <DeleteConfirmCard items={deleteItems} /> : null}

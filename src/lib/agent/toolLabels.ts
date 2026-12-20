@@ -108,6 +108,9 @@ function toolStatusCore(name: string, args?: unknown): string {
     }
     case 'delete_vault_items':
       return 'Preparing deletion'
+    case 'delete_confirmed':
+    case 'delete_completed':
+      return 'Deleting files'
     default:
       return `Running ${name}`
   }
@@ -150,6 +153,10 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Updated tasks'
     case 'delete_vault_items':
       return 'Requested deletion'
+    case 'delete_confirmed':
+      return 'Confirmed deletion'
+    case 'delete_completed':
+      return 'Deleted files'
     default:
       return name.replace(/_/g, ' ')
   }
@@ -217,8 +224,9 @@ export function showsRawData(name: string): boolean {
 }
 
 /** Tool kinds drive the step icon. */
-export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'other'
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'other'
 export function toolKind(name: string): ToolKind {
+  if (name.startsWith('delete')) return 'delete'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'
   if (name.includes('task')) return 'task'

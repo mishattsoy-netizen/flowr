@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
 import { hydrateFromVault } from '@/data/vaultSync'
-import { useChatStore } from '@/data/chatStore'
+import { useChatStore, type UiToolCall } from '@/data/chatStore'
 import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 
@@ -66,8 +66,15 @@ export function DeleteConfirmCard({ items }: { items: DeleteItem[] }) {
       setRemoved(chosen.length)
       setState('done')
       const names = chosen.map((c) => `"${c.title}"`).join(', ')
+      const payload = JSON.stringify({ confirmation: 'delete', items: chosen })
+      const stamp = Date.now()
+      const steps: UiToolCall[] = [
+        { id: `confirm-${stamp}`, name: 'delete_confirmed', args: { count: chosen.length }, state: 'ok', detail: payload },
+        { id: `deleted-${stamp}`, name: 'delete_completed', args: { count: chosen.length }, state: 'ok', detail: payload },
+      ]
       void useChatStore.getState().send(
-        `Confirmed deletion: ${names}. The app removed ${chosen.length === 1 ? 'it' : 'them'} from the vault. Reply with one short confirmation.`,
+        `Confirmed: delete ${names}. ${chosen.length === 1 ? 'It is' : 'They are'} removed from the vault — confirm briefly.`,
+        { preSteps: steps, initialStatus: 'Deleting files…' },
       )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
