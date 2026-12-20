@@ -25,7 +25,7 @@ import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
 import type { EffortLevel } from '@/lib/agent/models/types'
-import { DANGER_AT, WARN_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
+import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 
 const PANEL =
@@ -120,6 +120,16 @@ function ContextRing({
   visible?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const autoCompressAt = useChatStore((s) => s.autoCompressAt)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
   const info = meterInfo({
     promptTokens: usage?.promptTokens,
     completionTokens: usage?.completionTokens,
@@ -128,10 +138,12 @@ function ContextRing({
   })
   if (!info || !visible) return null
   const fillColor = info.tone === 'ok' ? 'var(--brand-blue)' : toneColor(info.tone)
-  const threshold = Math.round((info.tone === 'danger' ? DANGER_AT : WARN_AT) * 100)
+  const threshold = Math.round((autoCompressAt > 0 && autoCompressAt < 1 ? autoCompressAt : DANGER_AT) * 100)
+  const canCompress = info.pct >= 5
+  const compressOff = !onCompress || disabled || compressing || !canCompress
 
   return (
-    <div className="relative flex items-center" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <div ref={rootRef} className="relative flex items-center">
       <button
         type="button"
         role="meter"
@@ -140,9 +152,8 @@ function ContextRing({
         aria-valuemax={info.window}
         aria-valuenow={info.used}
         aria-valuetext={info.compact}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        className="flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
+        onClick={() => setOpen((v) => !v)}
+        className="group relative flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
       >
         {shape === 'circle' ? (
           <svg width="18" height="18" viewBox="0 0 18 18" className="-rotate-90">
@@ -168,10 +179,15 @@ function ContextRing({
             />
           </span>
         )}
+        {!open ? (
+          <span className="pointer-events-none absolute bottom-full right-0 z-50 mb-1.5 hidden whitespace-nowrap rounded-[6px] border border-[var(--bone-10)] bg-[var(--color-panel)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.25)] group-hover:block">
+            {info.compact}
+          </span>
+        ) : null}
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[236px] p-1')}>
+        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[206px] p-1')}>
           <div className="flex items-baseline justify-between gap-2 px-2.5 pb-1 pt-2">
             <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
@@ -180,6 +196,17 @@ function ContextRing({
           </div>
           <div className="px-2.5 pb-2 text-[11px] text-[var(--bone-60)]">
             {Math.round(info.pct)}% used · {info.exact ? 'measured' : 'estimated'}
+          </div>
+          <div className="relative mx-2.5 mb-1.5 h-[4px] rounded-full bg-[var(--bone-10)]">
+            <span
+              className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out"
+              style={{ width: `${Math.min(100, Math.max(2, info.pct))}%`, background: fillColor }}
+            />
+            <span
+              className="absolute -top-[2px] h-[8px] w-[1.5px] rounded-full bg-[var(--bone-70)]"
+              style={{ left: `calc(${Math.min(100, threshold)}% - 0.75px)` }}
+              title={`Auto-compress at ${threshold}%`}
+            />
           </div>
           {info.tone !== 'ok' ? (
             <p className={cn('px-2.5 pb-1.5 text-[11px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
@@ -192,19 +219,31 @@ function ContextRing({
           <button
             type="button"
             onClick={onCompress}
-            disabled={!onCompress || disabled || compressing}
-            className={ROW}
+            disabled={compressOff}
+            className={cn(
+              ROW,
+              canCompress && !disabled && !compressing
+                ? 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]'
+                : 'cursor-not-allowed opacity-45 hover:bg-transparent',
+            )}
           >
             {compressing ? (
               <Loader2 className={cn(ICON, 'animate-spin')} strokeWidth={2} />
             ) : (
               <Minimize2 className={ICON} strokeWidth={2} />
             )}
-            {compressing ? 'Compressing…' : 'Compress now'}
+            {compressing ? 'Compressing…' : canCompress ? 'Compress now' : 'Compress now · needs 5%'}
           </button>
-          <p className="px-2.5 pb-1.5 pt-1 text-[10.5px] leading-relaxed text-[var(--bone-35)]">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              useStore.getState().openModal({ kind: 'settings', tab: 'models' })
+            }}
+            className="w-full px-2.5 pb-1.5 pt-1 text-left text-[10.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+          >
             Auto-compress at {threshold}% · Settings → Models
-          </p>
+          </button>
         </div>
       ) : null}
     </div>

@@ -270,6 +270,13 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               armSlow(20_000)
               emit({ type: 'thinking', delta: t })
             },
+            onToolCall: (name) => {
+              // The model started writing a tool call (arguments still streaming) — show what it is doing
+              // instead of staying on "Thinking…" for the whole argument stream.
+              warned = false
+              armSlow(20_000)
+              emit({ type: 'status', label: toolStatusLabel(name, {}) })
+            },
           })
           clearSlow()
           if (!deltaEmitted && res.text) {
@@ -555,6 +562,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     }
 
     let finalText: string | null = null
+    let toolCallsExecuted = 0
 
     for (;;) {
       if (halted !== null) {
@@ -590,6 +598,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       lastText = text
       const toolCalls = isFinalCall ? [] : (res.toolCalls ?? [])
       if (!toolCalls.length) {
+        // Phantom-action guard: models sometimes announce "queued for deletion — please confirm below"
+        // without ever calling delete_vault_items. Nudge once so the confirmation card actually appears.
+        const phantomDelete =
+          /\b(?:queued|marked|scheduled|added)\b[^\n]{0,120}\bfor deletion\b|\bplease confirm below\b|\bconfirm below\b/i.test(text)
+        if (!nudged && toolCallsExecuted === 0 && phantomDelete) {
+          nudged = true
+          nudgeText =
+            'You told the user something was queued for deletion, but you did not call the delete_vault_items tool. Call delete_vault_items now with the matching items ({kind, title}) so the confirmation card is shown. Never claim something is queued for confirmation without calling the tool.'
+          messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
+          continue
+        }
         if (!text.trim() && !nudged) {
           nudged = true
           nudgeText = "Your previous reply was empty. Answer the user's last message."
@@ -599,6 +618,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         finalText = text
         break
       }
+      toolCallsExecuted += toolCalls.length
       await executeCalls(toolCalls, text)
     }
 

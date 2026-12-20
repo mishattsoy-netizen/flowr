@@ -125,6 +125,7 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
       let sawChunk = false
       let providerError: ModelError | null = null
       const acc = new ToolCallAccumulator()
+      const seenToolIdx = new Set<number>()
 
       try {
         await readSSE(res.body, (payload) => {
@@ -184,7 +185,15 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
               req.onDelta?.(delta.content)
             }
             if (Array.isArray(delta.tool_calls)) {
-              for (const tc of delta.tool_calls) acc.feed(tc)
+              for (const tc of delta.tool_calls) {
+                const nm = tc.function?.name
+                const idx = typeof tc.index === 'number' ? tc.index : 0
+                if (nm && !seenToolIdx.has(idx)) {
+                  seenToolIdx.add(idx)
+                  req.onToolCall?.(nm)
+                }
+                acc.feed(tc)
+              }
             }
           }
           if (typeof choice.finish_reason === 'string' && choice.finish_reason) finishReason = choice.finish_reason

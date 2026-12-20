@@ -29,14 +29,26 @@ export const CHAT_SUMMARY_MARKER = SUMMARY_END_MARKER
 /** Rounds kept verbatim when compressing: 2 rounds = 4 turns (user+assistant pairs). */
 export const KEEP_RECENT_TURNS = 4
 
+export interface TurnMeta {
+  durationMs?: number
+  reasoning?: string
+  tokens?: { promptTokens: number; completionTokens: number }
+  contextWindow?: number
+  model?: string
+  compressed?: { tokensBefore: number; tokensAfter: number }
+}
+
 export interface TranscriptTurn {
   role: 'user' | 'assistant'
   content: string
   /** Tool log lines like `create_task {"title":"x"} → ok`. */
   tools: string[]
+  /** Per-turn UI state (reasoning, duration, usage…) stored as `<!-- turn: {...} -->`. */
+  meta?: TurnMeta
 }
 
 const TOOL_COMMENT_RE = /^<!--\s*tool:\s*(.*?)\s*-->$/
+const TURN_META_RE = /^<!--\s*turn:\s*(.*?)\s*-->$/
 const COMMENT_RE = /^<!--.*-->$/
 
 /** Parse the markdown body back into turns (comments other than tool logs are ignored). */
@@ -70,6 +82,16 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
       cur.tools.push(tool[1])
       continue
     }
+    const metaM = TURN_META_RE.exec(trimmed)
+    if (metaM) {
+      try {
+        const j = JSON.parse(metaM[1]) as TurnMeta
+        if (j && typeof j === 'object' && !Array.isArray(j)) cur.meta = j
+      } catch {
+        /* ignore malformed meta */
+      }
+      continue
+    }
     if (COMMENT_RE.test(trimmed)) continue
     cur.content += `${line}\n`
   }
@@ -85,6 +107,11 @@ export const TOOL_DETAIL_MAX_CHARS = 1500
  * step list after a reload. Old transcripts used `name {args} → ok` and are
  * still parsed by the reader.
  */
+/** Serialize per-turn UI state for `<!-- turn: {...} -->` (escapes `-->` like the tool log). */
+export function formatTurnMeta(meta: TurnMeta): string {
+  return JSON.stringify(meta).replace(/-->/g, '--\\u003e')
+}
+
 export function formatToolLog(name: string, args: unknown, ok: boolean, detail?: string): string {
   const payload: Record<string, unknown> = { name, ok }
   if (args !== undefined && args !== null) payload.args = args

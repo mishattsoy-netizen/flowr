@@ -61,6 +61,9 @@ export interface ChatSummary {
   summary?: string;
   /** Number of leading turns (messages) the summary replaces. */
   summary_covers?: number;
+  /** Token counts recorded when the chat was last compressed (for the before/after card). */
+  tokensBefore?: number;
+  tokensAfter?: number;
 }
 
 export interface ChatEntity extends ChatSummary {
@@ -155,6 +158,8 @@ export interface AppendTurnInput {
   role: 'user' | 'assistant';
   content: string;
   toolLog?: string;
+  /** Serialized turn meta JSON (see lib/chat/transcript formatTurnMeta). */
+  meta?: string;
 }
 
 export type { NoteFrontmatter };

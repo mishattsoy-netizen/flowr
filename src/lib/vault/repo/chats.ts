@@ -38,6 +38,8 @@ export function chatsOps(ctx: RepoContext) {
       body,
       ...(str(data.summary) ? { summary: str(data.summary) } : {}),
       ...(typeof data.summary_covers === 'number' ? { summary_covers: data.summary_covers } : {}),
+      ...(typeof data.summary_tokens_before === 'number' ? { tokensBefore: data.summary_tokens_before } : {}),
+      ...(typeof data.summary_tokens_after === 'number' ? { tokensAfter: data.summary_tokens_after } : {}),
     };
   }
 
@@ -102,7 +104,8 @@ export function chatsOps(ctx: RepoContext) {
       .map((l) => l.trim().replace(/--+>/g, '→'))
       .filter(Boolean);
     const toolBlock = toolLines.length ? `\n${toolLines.map((l) => `<!-- tool: ${l} -->`).join('\n')}\n` : '';
-    const section = `${heading}\n\n${turn.content.trim()}\n${toolBlock}`;
+    const metaBlock = turn.meta ? `\n<!-- turn: ${turn.meta} -->\n` : '';
+    const section = `${heading}\n\n${turn.content.trim()}\n${toolBlock}${metaBlock}`;
     const nextBody = body.trim() ? `${body.trimEnd()}\n\n${section}` : section;
     const next = { ...(data as Loose), updated: nowIso() };
     const content = serializeMd(next, nextBody);
@@ -112,12 +115,19 @@ export function chatsOps(ctx: RepoContext) {
   }
 
   /** Write the compressed summary into the frontmatter and mark the original turns. */
-  async function setChatSummary(chatId: string, input: { summary: string; covers: number }): Promise<ChatEntity> {
+  async function setChatSummary(chatId: string, input: { summary: string; covers: number; tokensBefore?: number; tokensAfter?: number }): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
     const raw = (await readText(ctx, path))!;
     const { data, body } = parseMd(raw, LooseFrontmatter, path);
-    const next = { ...(data as Loose), summary: input.summary, summary_covers: input.covers, updated: nowIso() };
+    const next = {
+      ...(data as Loose),
+      summary: input.summary,
+      summary_covers: input.covers,
+      ...(typeof input.tokensBefore === 'number' ? { summary_tokens_before: input.tokensBefore } : {}),
+      ...(typeof input.tokensAfter === 'number' ? { summary_tokens_after: input.tokensAfter } : {}),
+      updated: nowIso(),
+    };
     const nextBody = body.includes(CHAT_SUMMARY_MARKER)
       ? body
       : body.trim()

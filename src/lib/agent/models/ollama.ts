@@ -154,6 +154,7 @@ export function ollama(opts: OllamaOptions): ModelClient {
               for (const tc of msg.tool_calls) {
                 const name = tc.function?.name ?? ''
                 if (!name) continue
+                req.onToolCall?.(name)
                 const args = tc.function?.arguments
                 const argsStr = typeof args === 'string' ? args : args && typeof args === 'object' ? JSON.stringify(args) : ''
                 toolCalls.push({

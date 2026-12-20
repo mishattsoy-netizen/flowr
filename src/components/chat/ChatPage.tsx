@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
+  ArrowRight,
   ChevronDown,
   Download,
   Eraser,
@@ -35,25 +36,45 @@ function greeting(): string {
   return 'Evening'
 }
 
-function SummaryChip({ summary }: { summary: UiSummary }) {
+function tok(n?: number): string {
+  return typeof n === 'number' && Number.isFinite(n) ? formatTokens(n) : '—'
+}
+
+function SummaryChip({ summary, compression }: { summary: UiSummary; compression?: UiMessage['compression'] }) {
   const [open, setOpen] = useState(false)
-  const counts = summary.tokensBefore !== undefined && summary.tokensAfter !== undefined
+  const beforeTokens = compression?.beforeTokens ?? summary.tokensBefore
+  const afterTokens = compression?.afterTokens ?? summary.tokensAfter
+  const beforeMsgs = compression?.beforeMessages ?? summary.covers
+  const afterMsgs = compression?.afterMessages
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
+      <div className="mb-2.5 flex items-center gap-1.5 text-[12.5px] font-medium tracking-wide text-[var(--bone-100)]">
+        <Minimize2 className="h-3.5 w-3.5 text-[var(--brand-blue)]" strokeWidth={2} />
+        Context compressed
+      </div>
+      <div className="flex items-center gap-4 text-[11.5px]">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--bone-40)]">Before</span>
+          <span className="font-medium tabular-nums text-[var(--bone-85)]">{tok(beforeTokens)} tokens</span>
+          <span className="text-[var(--bone-50)]">{beforeMsgs} messages</span>
+        </div>
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--bone-40)]">After</span>
+          <span className="font-medium tabular-nums text-[var(--bone-85)]">{tok(afterTokens)} tokens</span>
+          <span className="text-[var(--bone-50)]">{afterMsgs !== undefined ? `${afterMsgs} messages` : 'summarised'}</span>
+        </div>
+      </div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-3 text-[12px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+        className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--bone-50)] transition-colors hover:text-[var(--bone-90)]"
       >
-        <Minimize2 className="h-3 w-3" strokeWidth={2} />
-        Conversation compressed{counts ? ` · ${formatTokens(summary.tokensBefore!)} → ${formatTokens(summary.tokensAfter!)} tokens` : ''}
-        <ChevronDown className={cn('h-3 w-3 opacity-60 transition-transform', open && 'rotate-180')} strokeWidth={2} />
+        {open ? 'Hide summary' : 'Show summary'}
+        <ChevronDown className={cn('h-3 w-3 transition-transform duration-200', open && 'rotate-180')} strokeWidth={2} />
       </button>
       {open ? (
-        <div className="rounded-[12px] border border-[var(--bone-8)] bg-[var(--surface-nested)] px-3.5 py-3">
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--bone-40)]">
-            Summary of the first {summary.covers} messages
-          </div>
+        <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3 py-2.5">
           <ChatMarkdown text={summary.text} />
         </div>
       ) : null}
@@ -61,8 +82,26 @@ function SummaryChip({ summary }: { summary: UiSummary }) {
   )
 }
 
+function CompressOverlay() {
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-[70] flex items-center justify-center bg-black/45">
+      <div className="flex flex-col items-center gap-3 rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] px-7 py-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-blue)] [animation-delay:-0.3s]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-blue)] [animation-delay:-0.15s]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--brand-blue)]" />
+        </div>
+        <div className="text-center">
+          <div className="text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">Compressing conversation</div>
+          <div className="mt-0.5 text-[11.5px] text-[var(--bone-55)]">Summarising older rounds — this can take a moment.</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDisplaySettings; isLast: boolean }) {
-  if (m.summary) return <SummaryChip summary={m.summary} />
+  if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
   if (m.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -415,6 +454,7 @@ export default function ChatPage() {
 
       {/* Composer */}
       {composer}
+      {isCompressing ? <CompressOverlay /> : null}
     </div>
   )
 }

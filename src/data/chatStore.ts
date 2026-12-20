@@ -55,6 +55,13 @@ export interface UiMessage {
   statusProgress?: boolean
   /** Real progress 0..100 for the current blocking status, when the provider reports it. */
   progressPct?: number | null
+  /** Before/after card shown on the summary message after a compression. */
+  compression?: {
+    beforeTokens?: number
+    afterTokens?: number
+    beforeMessages: number
+    afterMessages: number
+  }
 }
 
 export interface ChatDisplaySettings {
@@ -120,6 +127,8 @@ export interface ChatState {
   modelSelection: ModelSelection | null
   /** Real context window reported by the server for the current model (null = default). */
   contextWindow: number | null
+  /** Auto-compress threshold from flowr.yaml `agent.auto_compress_at` (0..1), for the meter popup. */
+  autoCompressAt: number
   lastUsage: { promptTokens: number; completionTokens: number } | null
   tempSummary: UiSummary | null
 
@@ -192,16 +201,30 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
 
 function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
   const id = turn.role === 'user' ? 'u' : 'a'
+  const meta = turn.meta
   return {
     id: `md-${id}-${idx}`,
     role: turn.role,
     content: turn.content,
     tools: turn.tools.map(toolFromLogLine),
+    ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
+    ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
+    ...(meta?.tokens ? { tokens: meta.tokens } : {}),
+    ...(meta?.model ? { model: meta.model } : {}),
   }
 }
 
-function summaryMessage(summary: UiSummary): UiMessage {
-  return { id: nextId('sum'), role: 'assistant', content: '', tools: [], summary }
+function summaryMessage(summary: UiSummary, counts?: { before: number; after: number }): UiMessage {
+  const compression =
+    summary.tokensBefore !== undefined || summary.tokensAfter !== undefined || counts
+      ? {
+          ...(summary.tokensBefore !== undefined ? { beforeTokens: summary.tokensBefore } : {}),
+          ...(summary.tokensAfter !== undefined ? { afterTokens: summary.tokensAfter } : {}),
+          beforeMessages: counts?.before ?? summary.covers,
+          afterMessages: counts?.after ?? Math.max(1, summary.covers),
+        }
+      : undefined
+  return { id: nextId('sum'), role: 'assistant', content: '', tools: [], summary, ...(compression ? { compression } : {}) }
 }
 
 /** Turns from the markdown body → UI messages; a persisted summary collapses the covered prefix. */
@@ -209,17 +232,48 @@ export function messagesFromTranscript(input: {
   body: string
   summary?: string | null
   summary_covers?: number | null
+  tokensBefore?: number
+  tokensAfter?: number
 }): UiMessage[] {
   const turns = parseChatTurns(input.body)
   const summary = input.summary?.trim() ?? ''
   const covers = summary ? Math.max(0, Math.min(turns.length, Math.trunc(input.summary_covers ?? 0))) : 0
   const rest = turns.slice(covers).map((t, i) => turnToUi(t, i + covers))
-  if (summary) return [summaryMessage({ text: summary, covers }), ...rest]
+  if (summary) {
+    return [
+      summaryMessage(
+        { text: summary, covers, ...(input.tokensBefore !== undefined ? { tokensBefore: input.tokensBefore } : {}), ...(input.tokensAfter !== undefined ? { tokensAfter: input.tokensAfter } : {}) },
+        { before: turns.length, after: 1 + (turns.length - covers) },
+      ),
+      ...rest,
+    ]
+  }
   return rest
 }
 
 function messagesFromChat(chat: ChatEntity): UiMessage[] {
-  return messagesFromTranscript({ body: chat.body, summary: chat.summary, summary_covers: chat.summary_covers })
+  return messagesFromTranscript({
+    body: chat.body,
+    summary: chat.summary,
+    summary_covers: chat.summary_covers,
+    tokensBefore: chat.tokensBefore,
+    tokensAfter: chat.tokensAfter,
+  })
+}
+
+/** Restore the context meter (last usage + window) from persisted turn meta. */
+function offlineMeterFromChat(chat: ChatEntity): {
+  lastUsage: { promptTokens: number; completionTokens: number } | null
+  contextWindow: number | null
+} {
+  const turns = parseChatTurns(chat.body)
+  let lastUsage: { promptTokens: number; completionTokens: number } | null = null
+  let contextWindow: number | null = null
+  for (const t of turns) {
+    if (t.meta?.tokens) lastUsage = t.meta.tokens
+    if (typeof t.meta?.contextWindow === 'number') contextWindow = t.meta.contextWindow
+  }
+  return { lastUsage, contextWindow }
 }
 
 function tempTurns(messages: UiMessage[]): { role: 'user' | 'assistant'; content: string }[] {
@@ -262,6 +316,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
     contextWindow: null,
+    autoCompressAt: 0.9,
     lastUsage: null,
     tempSummary: null,
 
@@ -288,6 +343,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
             thinking: typeof cfg.model.thinking === 'boolean' ? cfg.model.thinking : null,
           },
           chatSettings: chatSettingsFromConfig((cfg as unknown as { ui?: unknown }).ui),
+          autoCompressAt:
+            typeof cfg.agent?.auto_compress_at === 'number' ? cfg.agent.auto_compress_at : get().autoCompressAt,
         })
       } catch {
         if (!get().modelLabel) set({ modelLabel: 'No model selected' })
@@ -334,9 +391,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
       try {
         const chat = await vaultClient.getChat(id)
         if (get().activeChatId !== id) return
+        const meter = offlineMeterFromChat(chat)
         set({
           messages: messagesFromChat(chat),
           modelLabel: chat.model ?? get().modelLabel,
+          lastUsage: meter.lastUsage,
+          contextWindow: meter.contextWindow,
         })
       } catch (e) {
         set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
@@ -586,12 +646,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
             content: t.content,
             tools: [],
           }))
-          set({ tempSummary: summary, messages: [summaryMessage(summary), ...rest] })
+          set({
+            tempSummary: summary,
+            messages: [
+              summaryMessage(summary, { before: turns.length, after: 1 + rest.length }),
+              ...rest,
+            ],
+          })
         } else {
           const chat = await vaultClient.getChat(st.activeChatId!)
           const turns = parseChatTurns(chat.body)
           const rest = turns.slice(summary.covers).map((t, i) => turnToUi(t, i + summary.covers))
-          set({ messages: [summaryMessage(summary), ...rest] })
+          set({
+            messages: [
+              summaryMessage(summary, { before: turns.length, after: 1 + rest.length }),
+              ...rest,
+            ],
+          })
         }
       } catch (e) {
         set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })

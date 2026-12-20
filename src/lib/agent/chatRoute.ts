@@ -12,6 +12,7 @@ import {
   buildCompressPrompt,
   compressibleTurns,
   formatToolLog,
+  formatTurnMeta,
   parseChatTurns,
   type TranscriptTurn,
 } from './transcripts'
@@ -320,6 +321,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolResults: Array<{ id: string; name: string; ok: boolean; summary: string }> = []
           const toolLines: string[] = []
           let text = ''
+          let reasoningFull = ''
+          const turnStartedAt = Date.now()
           let doneText = ''
           let steps = 0
           let aborted = false
@@ -403,6 +406,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 send({ content: ev.delta })
                 break
               case 'thinking':
+                if (reasoningFull.length < 20_000) reasoningFull += ev.delta.slice(0, 20_000 - reasoningFull.length)
                 send({ type: 'thinking', delta: ev.delta })
                 break
               case 'tool_call':
@@ -440,10 +444,18 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const final = text.length ? text : doneText
           if (chatId && !isTemp) {
             if (final.trim()) {
+              const turnMeta = formatTurnMeta({
+                durationMs: Date.now() - turnStartedAt,
+                ...(reasoningFull ? { reasoning: reasoningFull } : {}),
+                ...(usage ? { tokens: usage } : {}),
+                contextWindow,
+                model: model.label,
+              })
               const saved = await repo.appendTurn(chatId, {
                 role: 'assistant',
                 content: final,
                 toolLog: toolLines.length ? toolLines.join('\n') : undefined,
+                meta: turnMeta,
               })
               chatPath = saved.path
             }
@@ -458,7 +470,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                     existingCovers: fresh.summary_covers,
                     limitTokens: compressLimitTokens,
                   })
-                  await repo.setChatSummary(chatId, { summary: r.summary, covers: r.covered })
+                  await repo.setChatSummary(chatId, {
+                    summary: r.summary,
+                    covers: r.covered,
+                    tokensBefore: r.tokensBefore,
+                    tokensAfter: r.tokensAfter,
+                  })
                 }
               } catch {
                 // best effort: the in-memory summary still served the turn
@@ -525,7 +542,12 @@ export function createCompressHandler(deps: ChatRouteDeps = {}) {
           existingCovers: chat.summary_covers,
           limitTokens,
         })
-        await vault.repo.setChatSummary(chatId, { summary: result.summary, covers: result.covered })
+        await vault.repo.setChatSummary(chatId, {
+          summary: result.summary,
+          covers: result.covered,
+          tokensBefore: result.tokensBefore,
+          tokensAfter: result.tokensAfter,
+        })
         return jsonResponse(result)
       }
 

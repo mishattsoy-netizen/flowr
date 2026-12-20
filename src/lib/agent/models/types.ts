@@ -53,6 +53,8 @@ export interface ModelRequest {
   onReasoning?: (text: string) => void
   /** Real local progress: fraction 0..1 of prompt processing (llama-server `return_progress`). */
   onProgress?: (fraction: number, phase?: 'load' | 'prompt') => void
+  /** Fires as soon as the model starts emitting a tool call (name known), before arguments finish. */
+  onToolCall?: (name: string) => void
 }
 
 export interface ModelResponse {

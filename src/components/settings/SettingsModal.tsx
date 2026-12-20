@@ -66,7 +66,7 @@ const NAV: NavGroup[] = [
   {
     label: "AI",
     items: [
-      { id: "models", label: "Models", icon: Cpu, Page: ModelsPage, keywords: "default fallback temperature creativity retries delay favourite picker" },
+      { id: "models", label: "Models", icon: Cpu, Page: ModelsPage, keywords: "default fallback temperature creativity retries delay favourite picker compress auto-compress context" },
       { id: "providers", label: "Providers", icon: KeyRound, Page: ProvidersPage, keywords: "api key ollama lm studio openrouter gemini brave exa tavily firecrawl searxng connected web search" },
       { id: "personalization", label: "Personalization", icon: User, Page: PersonalizationPage, keywords: "instructions about you memory brain persona ai" },
       { id: "usage", label: "Usage", icon: BarChart3, Page: UsagePage, keywords: "spending cost tokens requests budget chart model usage" },

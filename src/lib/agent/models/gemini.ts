@@ -231,6 +231,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
               req.onDelta?.(part.text)
             }
             if (part.functionCall?.name) {
+              req.onToolCall?.(part.functionCall.name)
               const args = part.functionCall.args
               calls.push({
                 id: `call_${calls.length}_${part.functionCall.name}`,
