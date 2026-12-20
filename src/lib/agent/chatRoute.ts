@@ -334,21 +334,21 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
             const st = await localModelState(prov, baseUrl, cfg.model.model)
             if (st && !st.loaded && st.loading) {
-              sendStatus('Loading local model', true)
+              sendStatus('Loading local model…', true)
               pollTimer = setInterval(() => {
                 void (async () => {
                   const s2 = await localModelState(prov, baseUrl, cfg.model.model)
                   if (s2?.loaded && pollTimer) {
                     stopPoll()
-                    if (lastStatus === 'Loading local model') sendStatus('Thinking')
+                    if (lastStatus === 'Loading local model…') sendStatus('Processing prompt…')
                   }
                 })()
               }, 1500)
             } else {
-              sendStatus('Thinking')
+              sendStatus('Processing prompt…')
             }
           } else {
-            sendStatus('Thinking')
+            sendStatus('Processing prompt…')
           }
 
           for await (const ev of engine.stream({
@@ -364,7 +364,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (ev.type !== 'status') stopPoll()
             switch (ev.type) {
               case 'status':
-                if (!(ev.label === 'Thinking' && lastStatus === 'Loading local model' && pollTimer)) {
+                if (!(ev.label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer)) {
                   lastStatus = ev.label
                   send({ status: ev.label, ...(ev.progress ? { progress: true } : {}) })
                 }

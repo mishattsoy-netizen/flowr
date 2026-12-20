@@ -466,7 +466,12 @@ describe('built-in loop — retries and errors', () => {
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
     expect(calls).toHaveLength(3)
     const statuses = events.filter((e) => e.type === 'status').map((e) => (e.type === 'status' ? e.label : ''))
-    expect(statuses).toEqual(['Thinking', 'Connection problem — retrying (1/2)', 'Connection problem — retrying (2/2)', 'Answering'])
+    expect(statuses).toEqual([
+      'Thinking…',
+      'Connection problem — retrying (1/2)…',
+      'Connection problem — retrying (2/2)…',
+      'Answering…',
+    ])
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 1 })
   })
 
@@ -557,7 +562,7 @@ describe('built-in loop — context management', () => {
     expect(toolAfterFirst.content).toContain('… [trimmed to fit the context window] …')
     expect(toolAfterFirst.content.length).toBeLessThan(2000)
     const labels = events.filter((e) => e.type === 'status').map((e) => (e.type === 'status' ? e.label : ''))
-    expect(labels).toContain('trimmed old tool results')
+    expect(labels).toContain('Trimmed old tool results…')
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 3 })
   })
 

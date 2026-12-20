@@ -52,6 +52,11 @@ function fileName(path: string): string {
 
 /** Present-tense status line shown while a step runs. */
 export function toolStatusLabel(name: string, args?: unknown): string {
+  const label = toolStatusCore(name, args)
+  return label.endsWith('…') ? label : `${label}…`
+}
+
+function toolStatusCore(name: string, args?: unknown): string {
   const a = asArgs(args)
   switch (name) {
     case 'web_search': {
@@ -97,6 +102,12 @@ export function toolStatusLabel(name: string, args?: unknown): string {
     case 'brain_link':
     case 'brain_remove_node':
       return 'Updating the brain'
+    case 'update_tasks': {
+      const n = Array.isArray(a.tasks) ? a.tasks.length : 0
+      return n ? `Updating ${n} task${n === 1 ? '' : 's'}` : 'Updating tasks'
+    }
+    case 'delete_vault_items':
+      return 'Preparing deletion'
     default:
       return `Running ${name}`
   }
@@ -135,6 +146,10 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Linked memories'
     case 'brain_remove_node':
       return 'Removed a memory'
+    case 'update_tasks':
+      return 'Updated tasks'
+    case 'delete_vault_items':
+      return 'Requested deletion'
     default:
       return name.replace(/_/g, ' ')
   }
@@ -151,20 +166,31 @@ export function toolArgHint(name: string, args?: unknown): string {
       return urlLabel(str(a.url))
     case 'read_content':
     case 'update_content':
-      return clip(str(a.path) || str(a.id), 52)
+      return clip(str(a.path), 52)
     case 'create_content':
       return clip(str(a.title), 52)
     case 'create_task':
+      return clip(str(a.title), 52)
     case 'update_task':
-      return clip(str(a.title) || str(a.id), 52)
+      return clip(str(a.title) || str(a.task), 52)
+    case 'update_tasks': {
+      const list = Array.isArray(a.tasks) ? a.tasks : []
+      if (!list.length) return ''
+      const first = clip(String(list[0] ?? ''), 34)
+      return list.length > 1 ? `${first} +${list.length - 1}` : first
+    }
+    case 'delete_vault_items': {
+      const n = Array.isArray(a.items) ? a.items.length : 0
+      return n ? `${n} item${n === 1 ? '' : 's'}` : ''
+    }
     case 'brain_context':
-      return clip(str(a.query) || str(a.node) || str(a.id), 52)
+      return clip(str(a.query) || str(a.node) || str(a.label), 52)
     case 'brain_add_node':
     case 'brain_update_node':
-      return clip(str(a.title) || str(a.label) || str(a.id), 52)
+      return clip(str(a.title) || str(a.label), 52)
     case 'brain_link':
     case 'brain_remove_node':
-      return clip(str(a.from) || str(a.source) || str(a.id), 52)
+      return clip(str(a.from) || str(a.source) || str(a.label), 52)
     default:
       return ''
   }
@@ -186,6 +212,7 @@ export function showsRawData(name: string): boolean {
     'search_content',
     'list_tasks',
     'brain_context',
+    'update_tasks',
   ].includes(name)
 }
 

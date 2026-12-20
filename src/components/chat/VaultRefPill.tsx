@@ -74,12 +74,33 @@ interface VaultRefPillProps {
   path?: string
   status?: TaskStatus
   className?: string
+  /** false = display-only span (no click, no nested button issues inside rows). */
+  interactive?: boolean
 }
 
 /** Clickable vault reference chip: task (status-coloured) or mono content pill with its type icon. */
-export function VaultRefPill({ kind, title, path, status, className }: VaultRefPillProps) {
+export function VaultRefPill({ kind, title, path, status, className, interactive = true }: VaultRefPillProps) {
   const task = kind === 'task' && status ? STATUS_STYLE[status] : null
   const Icon = task ? task.Icon : KIND_ICON[kind] ?? FileText
+  const cls = cn(
+    'inline-flex h-[21px] max-w-full items-center gap-1 rounded-[6px] px-1.5 align-middle text-[11.5px] font-medium leading-none transition-colors',
+    task ? task.cls : 'bg-[var(--bone-6)] text-[var(--bone-90)]',
+    interactive && !task && 'hover:bg-[var(--bone-10)]',
+    className,
+  )
+  const inner = (
+    <>
+      <Icon className="h-3 w-3 shrink-0" strokeWidth={2} />
+      <span className="truncate">{title}</span>
+    </>
+  )
+  if (!interactive) {
+    return (
+      <span title={path || title} className={cls}>
+        {inner}
+      </span>
+    )
+  }
   return (
     <button
       type="button"
@@ -88,14 +109,9 @@ export function VaultRefPill({ kind, title, path, status, className }: VaultRefP
         e.stopPropagation()
         openVaultRef(kind, path, title)
       }}
-      className={cn(
-        'inline-flex h-[21px] max-w-full items-center gap-1 rounded-[6px] px-1.5 align-middle text-[11.5px] font-medium leading-none transition-colors',
-        task ? task.cls : 'bg-[var(--bone-6)] text-[var(--bone-90)] hover:bg-[var(--bone-10)]',
-        className,
-      )}
+      className={cls}
     >
-      <Icon className="h-3 w-3 shrink-0" strokeWidth={2} />
-      <span className="truncate">{title}</span>
+      {inner}
     </button>
   )
 }

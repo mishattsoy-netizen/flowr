@@ -3,6 +3,7 @@ import type { VaultRepo } from '@/lib/vault/repo'
 import { contentTools } from './content'
 import { taskTools } from './tasks'
 import { brainTools } from './brain'
+import { batchTools } from './batch'
 import { createWebTools, type WebToolsConfig } from '../web'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
@@ -16,7 +17,7 @@ export interface BuiltinToolDeps {
 /** All built-in tools: vault content, tasks, brain and (optionally) web. */
 export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   const { repo } = deps
-  const tools = [...contentTools(repo), ...taskTools(repo), ...brainTools(repo)]
+  const tools = [...contentTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo)]
   if (deps.web) tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}))
   return tools
 }

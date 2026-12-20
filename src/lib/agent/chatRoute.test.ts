@@ -222,7 +222,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(status).toBe(200)
     expect(done).toBe(true)
 
-    expect(frames[0]).toEqual({ status: 'Thinking' })
+    expect(frames[0]).toEqual({ status: 'Processing prompt…' })
     expect(frames.filter((f) => f.content === 'Hello' || f.content === ' world')).toHaveLength(2)
     const final = frames[frames.length - 1]
     expect(final).toMatchObject({
@@ -252,7 +252,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(15)
+    expect(m.toolLists[0]).toHaveLength(17)
   })
 
   it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
@@ -335,7 +335,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(15)
+    expect(m.toolLists[0]).toHaveLength(17)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })

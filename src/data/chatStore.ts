@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { vaultClient } from '@/data/vaultClient'
 import { localClient } from '@/data/localClient'
 import type { EffortLevel } from '@/lib/agent/models/types'
+import { hydrateFromVault } from '@/data/vaultSync'
 import { pumpSse } from '@/lib/chat/sse'
 import { parseChatTurns, type TranscriptTurn } from '@/lib/chat/transcript'
 import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
@@ -440,6 +441,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 currentChatId = chatId
                 set({ activeChatId: chatId, mode: 'chat' })
               }
+              // Tools may have created/edited vault items — refresh the app's entity list so sidebar + pill links see them.
+              if (typeof window !== 'undefined') void hydrateFromVault().catch(() => {})
               const final = typeof frame.final === 'string' ? frame.final : ''
               patchMessage(aId, (m) => ({
                 ...m,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   Brain,
   ChevronRight,
@@ -46,10 +46,20 @@ export function StatusText({ label, progress, className }: { label: string; prog
   )
 }
 
-/** Word counter shown next to a status while the model streams. */
-export function WordsLabel({ words }: { words: number }) {
-  if (!words) return null
-  return <span className="text-[12px] tabular-nums text-[var(--bone-35)]">{words} words</span>
+/** Live elapsed timer shown next to a status while the model works. */
+export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  if (!startedAt) return null
+  const s = Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+  return (
+    <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
+      {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
+    </span>
+  )
 }
 
 /** Collapsed arrow points right, expanded points down. */
@@ -145,6 +155,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const singleTask = (tool.name === 'create_task' || tool.name === 'update_task') && pills.length === 1
   const taskList = tool.name === 'list_tasks'
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
+  const showHint = !!hint && !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
+  const isDelete = tool.name === 'delete_vault_items'
   const vaultRefs =
     !running && (tool.name === 'list_content' || tool.name === 'search_content') && tool.detail ? parseVaultRefs(tool.detail) : []
 
@@ -154,12 +166,25 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
     vaultRefs.length === 0 &&
     tool.name !== 'web_search' &&
     tool.name !== 'web_extract' &&
+    !isDelete &&
     !singleTask &&
     !noteRef
 
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3 py-2 text-left">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen((v) => !v)
+          }
+        }}
+        className="flex w-full items-start gap-2 px-3 py-2 text-left"
+      >
         <Icon
           className={cn('mt-[2.5px] h-3.5 w-3.5 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')}
           strokeWidth={2}
@@ -172,13 +197,13 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
         ) : (
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={cn('text-[13px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
-            {hint ? <span className="text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
+            {showHint ? <span className="text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
             <Arrow open={open} />
           </span>
         )}
-      </button>
+      </div>
       <Collapse open={open}>
         <div className="pl-[38px] pr-3 pb-2.5">
           {failed ? (
@@ -232,6 +257,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             <p className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'No text extracted.'}
             </p>
+          ) : isDelete ? (
+            <p className="text-[12.5px] leading-relaxed text-[var(--bone-70)]">Confirmation card shown in the chat.</p>
           ) : showGenericText ? (
             <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}
@@ -272,8 +299,8 @@ interface StepsBlockProps {
   status?: string | null
   /** True when the current status is a blocking wait (shows a progress bar). */
   progress?: boolean
-  /** Live word count of the streamed text so far. */
-  words?: number
+  /** Epoch ms when the reply started (drives the live elapsed timer). */
+  startedAt?: number
   /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
   durationMs?: number
 }
@@ -282,7 +309,7 @@ interface StepsBlockProps {
  * All process steps for one reply (thinking + tool calls) tucked into one
  * quiet disclosure above the final answer.
  */
-export function StepsBlock({ reasoning, tools, streaming, status, progress, words, durationMs }: StepsBlockProps) {
+export function StepsBlock({ reasoning, tools, streaming, status, progress, startedAt, durationMs }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
   const runningTool = tools.find((t) => t.state === 'running')
   const total = tools.length + (reasoning ? 1 : 0)
@@ -307,7 +334,7 @@ export function StepsBlock({ reasoning, tools, streaming, status, progress, word
         {streaming ? (
           <>
             <StatusText label={liveLabel} progress={progress && !runningTool} />
-            <WordsLabel words={words ?? 0} />
+            <ElapsedTimer startedAt={startedAt} />
           </>
         ) : (
           <span>{settledLabel}</span>

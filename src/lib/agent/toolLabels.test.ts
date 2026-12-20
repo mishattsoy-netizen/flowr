@@ -15,12 +15,14 @@ import {
 
 describe('toolLabels', () => {
   it('present-tense status labels', () => {
-    expect(toolStatusLabel('web_search', { query: 'Pskov weather' })).toBe('Searching the web for “Pskov weather”')
-    expect(toolStatusLabel('web_extract', { url: 'https://wttr.in/Pskov?format=j1' })).toBe('Reading wttr.in')
-    expect(toolStatusLabel('read_content', { path: 'notes/Journal/trading-journal.md' })).toBe('Reading trading-journal')
-    expect(toolStatusLabel('create_task', { title: 'Study maths' })).toBe('Creating task “Study maths”')
-    expect(toolStatusLabel('brain_context', {})).toBe('Looking into memory')
-    expect(toolStatusLabel('mystery_tool', {})).toBe('Running mystery_tool')
+    expect(toolStatusLabel('web_search', { query: 'Pskov weather' })).toBe('Searching the web for “Pskov weather”…')
+    expect(toolStatusLabel('web_extract', { url: 'https://wttr.in/Pskov?format=j1' })).toBe('Reading wttr.in…')
+    expect(toolStatusLabel('read_content', { path: 'notes/Journal/trading-journal.md' })).toBe('Reading trading-journal…')
+    expect(toolStatusLabel('create_task', { title: 'Study maths' })).toBe('Creating task “Study maths”…')
+    expect(toolStatusLabel('brain_context', {})).toBe('Looking into memory…')
+    expect(toolStatusLabel('mystery_tool', {})).toBe('Running mystery_tool…')
+    expect(toolStatusLabel('list_tasks', {})).toBe('Listing tasks…')
+    expect(toolStatusLabel('update_tasks', { tasks: ['a', 'b', 'c'] })).toBe('Updating 3 tasks…')
   })
 
   it('titles, hints, kinds and raw-data rules', () => {

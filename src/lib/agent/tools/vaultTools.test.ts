@@ -52,15 +52,17 @@ describe('registerBuiltinTools', () => {
         'brain_update_node',
         'create_content',
         'create_task',
+        'delete_vault_items',
         'list_content',
         'list_tasks',
         'read_content',
         'search_content',
         'update_content',
         'update_task',
+        'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(13)
+    expect(builtinTools({ repo })).toHaveLength(15)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -320,5 +322,56 @@ describe('loop × vault tools', () => {
     expect(toolMsgs[1].content).toContain('due=2026-12-24')
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Task created.', steps: 3 })
     expect(await repo.listTasks()).toHaveLength(1)
+  })
+})
+
+describe('batch and delete tools', () => {
+  it('update_tasks applies the same change to several tasks and reports misses', async () => {
+    await call('create_task', { title: 'Alpha task' })
+    await call('create_task', { title: 'Beta task' })
+    await call('create_task', { title: 'Gamma task', priority: 'high' })
+    const out = await call('update_tasks', { tasks: ['Alpha task', 'Beta', 'Nope'], done: true, priority: 'low' })
+    expect(out).toContain('Updated 2 tasks')
+    expect(out).toContain('"Alpha task" (done)')
+    expect(out).toContain('"Beta task" (done)')
+    expect(out).toContain('Not found: Nope')
+    const list = await call('list_tasks', { status: 'done' })
+    expect(list).toContain('Alpha task')
+    expect(list).toContain('Beta task')
+    expect(list).toContain('priority=low')
+    expect(list).not.toContain('Gamma task')
+
+    expect(isError(await call('update_tasks', { tasks: [] }))).toBe(true)
+    expect(isError(await call('update_tasks', { tasks: ['Alpha task'] }))).toBe(true) // nothing to change
+    // ambiguous partial title
+    await call('create_task', { title: 'Alpha two' })
+    const amb = await call('update_tasks', { tasks: ['Alpha'], done: true })
+    expect(amb).toContain('ambiguous')
+  })
+
+  it('delete_vault_items only resolves items into a confirmation payload (deletes nothing)', async () => {
+    const note = await call('create_content', { title: 'Throw me away', content: 'x' })
+    const notePath = note.match(/at (\S+)\.$/m)![1]
+    await call('create_task', { title: 'Delete me' })
+    const out = await call('delete_vault_items', {
+      items: [
+        { kind: 'note', path: notePath },
+        { kind: 'task', title: 'Delete me' },
+        { kind: 'note', title: 'Ghost note' },
+      ],
+    })
+    const j = JSON.parse(out) as { confirmation: string; items: Array<Record<string, string>>; missing: string[] }
+    expect(j.confirmation).toBe('delete')
+    expect(j.items).toHaveLength(2)
+    expect(j.items[0]).toMatchObject({ kind: 'note', title: 'Throw me away', path: notePath })
+    expect(j.items[0].id).toMatch(/^n_/)
+    expect(j.items[1]).toMatchObject({ kind: 'task', title: 'Delete me', status: 'todo' })
+    expect(j.missing).toEqual(['note Ghost note'])
+    // nothing was deleted
+    expect(await call('read_content', { path: notePath })).toContain('title:')
+    expect(await call('list_tasks')).toContain('Delete me')
+
+    expect(isError(await call('delete_vault_items', { items: [] }))).toBe(true)
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'note', title: 'Ghost' }] }))).toBe(true)
   })
 })

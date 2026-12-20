@@ -210,7 +210,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     let halted: string | null = null
     let aborted = false
 
-    if (!turn.suppressInitialStatus) emit({ type: 'status', label: 'Thinking' })
+    if (!turn.suppressInitialStatus) emit({ type: 'status', label: 'Thinking…' })
 
     async function callModel(
       tools: typeof toolSchemas,
@@ -221,6 +221,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         let hopText = ''
         let deltaEmitted = false
         let answered = false
+        let thinkingSeen = false
         const slowTimer = setTimeout(() => {
           if (!answered) emit({ type: 'status', label: 'Taking longer than usual…' })
         }, 20_000)
@@ -235,7 +236,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               if (!answered) {
                 answered = true
                 clearTimeout(slowTimer)
-                emit({ type: 'status', label: 'Answering' })
+                emit({ type: 'status', label: 'Answering…' })
               }
               hopText += t
               deltaEmitted = true
@@ -243,6 +244,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             },
             onReasoning: (t) => {
               clearTimeout(slowTimer)
+              if (!thinkingSeen) {
+                thinkingSeen = true
+                emit({ type: 'status', label: 'Thinking…' })
+              }
               emit({ type: 'thinking', delta: t })
             },
           })
@@ -265,7 +270,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             return { res: null, aborted: false, hopText }
           }
           attempt++
-          emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${maxRetries})` })
+          emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${maxRetries})…` })
           const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)] ?? 3000
           await sleep(delay, signal)
         }
@@ -323,7 +328,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         const p = pruneMessages(messages, pruneLimit)
         if (p.pruned) {
           messages = p.messages
-          emit({ type: 'status', label: 'trimmed old tool results' })
+          emit({ type: 'status', label: 'Trimmed old tool results…' })
           tokens = estimateTokens(messages)
         }
       }

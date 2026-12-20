@@ -20,8 +20,8 @@ import {
   type UiSummary,
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
-import { StepsBlock, StatusText, WordsLabel } from './StepsBlock'
-import { countWords } from '@/lib/agent/toolLabels'
+import { StepsBlock, StatusText, ElapsedTimer } from './StepsBlock'
+import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -61,7 +61,7 @@ function SummaryChip({ summary }: { summary: UiSummary }) {
   )
 }
 
-function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettings }) {
+function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDisplaySettings; isLast: boolean }) {
   if (m.summary) return <SummaryChip summary={m.summary} />
   if (m.role === 'user') {
     return (
@@ -76,6 +76,16 @@ function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettin
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
   const showSteps = hasSteps && !hideProcess
   const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
+  let deleteItems: ReturnType<typeof parseDeleteConfirmation> = []
+  for (let i = m.tools.length - 1; i >= 0; i--) {
+    if (m.tools[i].name === 'delete_vault_items') {
+      const found = parseDeleteConfirmation(m.tools[i].detail)
+      if (found.length) {
+        deleteItems = found
+        break
+      }
+    }
+  }
   return (
     <div className="flex flex-col gap-2">
       {m.contextCompressed ? (
@@ -91,16 +101,17 @@ function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettin
           streaming={!!m.streaming}
           status={m.status}
           progress={!!m.statusProgress}
-          words={countWords(`${m.content} ${m.reasoning ?? ''}`)}
+          startedAt={m.startedAt}
           durationMs={m.durationMs}
         />
       ) : null}
       {showStatus ? (
         <div className="flex items-center gap-2 py-0.5">
           <StatusText label={m.status as string} progress={!!m.statusProgress} />
-          <WordsLabel words={countWords(m.content)} />
+          <ElapsedTimer startedAt={m.startedAt} />
         </div>
       ) : null}
+      {isLast && !m.streaming && deleteItems.length > 0 ? <DeleteConfirmCard items={deleteItems} /> : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.error ? (
         <div className="rounded-[10px] border border-danger/25 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
@@ -383,8 +394,13 @@ export default function ChatPage() {
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 pb-4 pt-2">
-            {messages.map((m) => (
-              <MessageRow key={m.id} m={m} settings={chatSettings} />
+            {messages.map((m, i) => (
+              <MessageRow
+                key={m.id}
+                m={m}
+                settings={chatSettings}
+                isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
+              />
             ))}
             <div className="h-1" />
           </div>

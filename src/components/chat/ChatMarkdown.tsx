@@ -17,12 +17,29 @@ function safeDecode(s: string): string {
 
 /** Render a flowr:<kind>/<target> markdown link as a vault pill; null when it isn't one. */
 function flowrRef(href: string | undefined, children: React.ReactNode) {
-  if (!href || !href.startsWith('flowr:')) return null
-  const rest = href.slice('flowr:'.length)
-  const slash = rest.indexOf('/')
-  const kindRaw = (slash >= 0 ? rest.slice(0, slash) : rest).toLowerCase()
-  const target = safeDecode(slash >= 0 ? rest.slice(slash + 1) : '')
-  const kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : 'note'
+  if (!href) return null
+  let kind: VaultRefKind | null = null
+  let target = ''
+  if (href.startsWith('flowr:')) {
+    const rest = href.slice('flowr:'.length)
+    const slash = rest.indexOf('/')
+    const kindRaw = (slash >= 0 ? rest.slice(0, slash) : rest).toLowerCase()
+    target = safeDecode(slash >= 0 ? rest.slice(slash + 1) : '')
+    kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : 'note'
+  } else if (/^(notes|canvases|brain|tasks)\//.test(href)) {
+    // relative vault path written by the model, e.g. notes/random-note.md
+    const decoded = safeDecode(href.replace(/^\/+/, ''))
+    kind = decoded.startsWith('canvases/')
+      ? 'canvas'
+      : decoded.startsWith('brain/')
+        ? 'brain'
+        : decoded.startsWith('tasks/')
+          ? 'task'
+          : 'note'
+    target = decoded
+  } else {
+    return null
+  }
   const childText =
     typeof children === 'string'
       ? children
@@ -30,7 +47,7 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
         ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
         : ''
   const fallback = target.split('/').filter(Boolean).pop() ?? target
-  const title = childText.trim() || fallback.replace(/\.md$/, '')
+  const title = childText.trim() || fallback.replace(/\.(md|excalidraw)$/, '')
   const path = kind === 'task' ? undefined : target || undefined
   return <VaultRefPill kind={kind} title={title} path={path} />
 }
@@ -41,6 +58,7 @@ export function ChatMarkdown({ text }: { text: string }) {
     <div className="text-[14px] leading-[1.65] text-[var(--bone-100)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(url) => url}
         components={{
           p: ({ children }) => <p className="mb-2.5 whitespace-pre-wrap break-words last:mb-0">{children}</p>,
           a: ({ href, children }) => {
