@@ -170,7 +170,7 @@ function ContextRing({
               {formatTokens(info.used)} / {formatTokens(info.window)}
             </span>
           </div>
-          <div className="mt-0.5 text-[11px] text-[var(--bone-50)]">
+          <div className="mt-0.5 text-[11px] text-[var(--bone-35)]">
             {Math.round(info.pct)}% used · {info.exact ? 'measured' : 'estimated'}
           </div>
           {info.tone !== 'ok' ? (
@@ -193,7 +193,7 @@ function ContextRing({
             )}
             {compressing ? 'Compressing…' : 'Compress now'}
           </button>
-          <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--bone-40)]">
+          <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--bone-35)]">
             Auto-compress at {threshold}% · Settings → Models
           </p>
         </div>
@@ -306,7 +306,7 @@ export function Composer(props: ComposerProps) {
         </div>
       ) : null}
 
-      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-2 transition-colors focus-within:border-[var(--bone-20)]">
+      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-2 transition-colors focus-within:border-[var(--bone-15)]">
         <textarea
           rows={1}
           value={input}
@@ -315,7 +315,7 @@ export function Composer(props: ComposerProps) {
           onKeyDown={onKeyDown}
           placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
           aria-label="Message Flowr AI"
-          className="max-h-[200px] w-full resize-none bg-transparent px-2.5 pt-1.5 pb-1 text-[14px] leading-[1.5] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-40)]"
+          className="max-h-[200px] w-full resize-none bg-transparent px-2.5 pt-1.5 pb-1 text-[14px] leading-[1.5] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
         />
         <div className="flex items-center gap-1 px-0.5 pb-0.5">
           {/* + menu */}
@@ -341,12 +341,12 @@ export function Composer(props: ComposerProps) {
                 <button type="button" className={ROW} disabled>
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                   <span className="flex-1">Attach from vault</span>
-                  <span className="text-[10.5px] font-normal text-[var(--bone-40)]">Soon</span>
+                  <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
                 <button type="button" className={ROW} disabled>
                   <GitBranch className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                   <span className="flex-1">Add from GitHub</span>
-                  <span className="text-[10.5px] font-normal text-[var(--bone-40)]">Soon</span>
+                  <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
               </div>
             ) : null}
@@ -382,7 +382,7 @@ export function Composer(props: ComposerProps) {
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
           ) : isCompressing ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-8)] text-[var(--bone-40)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-35)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (
@@ -394,7 +394,7 @@ export function Composer(props: ComposerProps) {
               className={cn(
                 'flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors',
                 sendDisabled
-                  ? 'cursor-default bg-[var(--bone-8)] text-[var(--bone-40)]'
+                  ? 'cursor-default bg-[var(--bone-6)] text-[var(--bone-35)]'
                   : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
               )}
             >
@@ -444,7 +444,7 @@ export function Composer(props: ComposerProps) {
                   <button type="button" className={ROW} onClick={() => setModelView('models')}>
                     <Cpu className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                     <span className="flex-1 truncate">{sel.model || 'Choose a model'}</span>
-                    <span className="text-[10.5px] font-normal text-[var(--bone-40)]">
+                    <span className="text-[10.5px] font-normal text-[var(--bone-35)]">
                       {PROVIDER_LABEL[sel.provider] ?? sel.provider}
                     </span>
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
@@ -489,7 +489,7 @@ export function Composer(props: ComposerProps) {
                           onClick={() => setModelView('effort')}
                         >
                           <span className="flex-1">Effort</span>
-                          <span className="text-[var(--bone-50)]">{effort ? effortLabel(effort) : '—'}</span>
+                          <span className="text-[var(--bone-35)]">{effort ? effortLabel(effort) : '—'}</span>
                           <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
                         </button>
                       ) : null}
@@ -506,7 +506,7 @@ export function Composer(props: ComposerProps) {
                 <>
                   <div className="relative mb-1">
                     <Search
-                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-40)]"
+                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]"
                       strokeWidth={2}
                     />
                     <input
@@ -515,12 +515,12 @@ export function Composer(props: ComposerProps) {
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search models"
                       aria-label="Search models"
-                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-8 pr-2.5 text-[13px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-40)] focus:border-[var(--bone-20)]"
+                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-8 pr-2.5 text-[13px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
                   <div className="max-h-[260px] overflow-y-auto">
                     {filtered.length === 0 ? (
-                      <p className="px-2.5 py-2 text-[11.5px] text-[var(--bone-50)]">
+                      <p className="px-2.5 py-2 text-[11.5px] text-[var(--bone-35)]">
                         No models found. Check your providers in Settings → Providers.
                       </p>
                     ) : (
@@ -536,7 +536,7 @@ export function Composer(props: ComposerProps) {
                             <span className="flex-1 truncate" title={o.model}>
                               {o.model}
                             </span>
-                            <span className="shrink-0 text-[10.5px] font-normal text-[var(--bone-40)]">
+                            <span className="shrink-0 text-[10.5px] font-normal text-[var(--bone-35)]">
                               {PROVIDER_LABEL[o.provider] ?? o.provider}
                             </span>
                             {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
@@ -553,7 +553,7 @@ export function Composer(props: ComposerProps) {
                     </button>
                     <button type="button" className={cn(ROW, 'justify-end')} disabled>
                       <span className="flex-1">Add custom</span>
-                      <span className="text-[10.5px] font-normal text-[var(--bone-40)]">Soon</span>
+                      <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Soon</span>
                     </button>
                   </div>
                 </>
@@ -569,7 +569,7 @@ export function Composer(props: ComposerProps) {
                       <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                     </button>
                     <span className="text-[12px] font-medium text-[var(--bone-100)]">Effort</span>
-                    <span className="ml-auto truncate pl-2 text-[11px] text-[var(--bone-50)]">{shortModel(sel.model)}</span>
+                    <span className="ml-auto truncate pl-2 text-[11px] text-[var(--bone-35)]">{shortModel(sel.model)}</span>
                   </div>
                   {cap.levels.map((lvl) => {
                     const active = lvl === effort
@@ -585,7 +585,7 @@ export function Composer(props: ComposerProps) {
                       >
                         <span className="flex-1">{effortLabel(lvl)}</span>
                         {lvl === cap.recommendedLevel ? (
-                          <span className="text-[10.5px] font-normal text-[var(--bone-40)]">Recommended</span>
+                          <span className="text-[10.5px] font-normal text-[var(--bone-35)]">Recommended</span>
                         ) : null}
                         {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
                       </button>
@@ -599,7 +599,7 @@ export function Composer(props: ComposerProps) {
       </div>
 
       {voiceNote ? (
-        <p className="mt-1.5 text-right text-[11px] leading-relaxed text-[var(--bone-50)]">{voiceNote}</p>
+        <p className="mt-1.5 text-right text-[11px] leading-relaxed text-[var(--bone-35)]">{voiceNote}</p>
       ) : null}
     </div>
   )
