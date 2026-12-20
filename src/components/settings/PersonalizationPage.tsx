@@ -1,33 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { Brain, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LibraryBig, RotateCcw } from "lucide-react";
 import { useStore } from "@/data/store";
+import { localClient } from "@/data/localClient";
 import {
-  Segmented,
   SettingsButton,
-  SettingsNote,
   SettingsPage,
   SettingsRow,
   SettingsSection,
-  SettingsToggleRow,
   Textarea,
 } from "./kit";
 
 /**
- * Settings → Personalization: standing instructions for the AI, a short
- * "about you" note, and how eagerly Flowr saves memories (which live as .md
- * files in the Brain).
+ * Settings → Personalization: user-authored instructions the AI always follows.
+ * These are saved in flowr.yaml and sent in the stable system-prompt prefix.
+ * Memory learning controls live on the Memory page.
  */
-
-type MemoryMode = "off" | "low" | "default" | "often";
-
-const MEMORY_MODES: Array<{ value: MemoryMode; label: string; text: string }> = [
-  { value: "off", label: "Off", text: "Flowr never saves memories on its own." },
-  { value: "low", label: "Low", text: "Only saves a memory when you ask it to." },
-  { value: "default", label: "Default", text: "Saves useful facts quietly as you work together." },
-  { value: "often", label: "Often", text: "Saves as much as it can and keeps memories up to date." },
-];
 
 function Field({
   id,
@@ -52,7 +41,14 @@ function Field({
         {label}
       </label>
       <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</p>
-      <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="mt-2.5 min-h-[92px]" />
+      <Textarea
+        id={id}
+        value={value}
+        maxLength={4000}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="mt-2.5 min-h-[92px]"
+      />
       {hint ? <div className="mt-1.5 text-right text-[11.5px] text-[var(--bone-35)]">{hint}</div> : null}
     </div>
   );
@@ -61,26 +57,71 @@ function Field({
 export function PersonalizationPage() {
   const [instructions, setInstructions] = useState("");
   const [aboutYou, setAboutYou] = useState("");
-  const [memory, setMemory] = useState<MemoryMode>("default");
-  const [askBefore, setAskBefore] = useState(false);
-  const [suggest, setSuggest] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef({ instructions: "", aboutYou: "" });
 
   const closeModal = useStore((s) => s.closeModal);
   const setActiveEntityId = useStore((s) => s.setActiveEntityId);
 
-  const memoryOff = memory === "off";
-  const activeMode = MEMORY_MODES.find((m) => m.value === memory)!;
-  const dirty = instructions.trim() !== "" || aboutYou.trim() !== "" || memory !== "default" || askBefore || !suggest;
+  useEffect(() => {
+    let live = true;
+    void localClient
+      .getConfig()
+      .then((cfg) => {
+        if (!live) return;
+        const ins = cfg.personalization?.instructions ?? "";
+        const about = cfg.personalization?.about_you ?? "";
+        setInstructions(ins);
+        setAboutYou(about);
+        latest.current = { instructions: ins, aboutYou: about };
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (live) setLoaded(true);
+      });
+    return () => {
+      live = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const scheduleSave = (nextInstructions: string, nextAbout: string) => {
+    latest.current = { instructions: nextInstructions, aboutYou: nextAbout };
+    setError(null);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void localClient
+        .patchConfig({ personalization: latest.current })
+        .then(() => setSavedAt(Date.now()))
+        .catch((e) => setError(e instanceof Error ? e.message : "Could not save"));
+    }, 450);
+  };
+
+  const updateInstructions = (v: string) => {
+    setInstructions(v);
+    scheduleSave(v, latest.current.aboutYou);
+  };
+  const updateAbout = (v: string) => {
+    setAboutYou(v);
+    scheduleSave(latest.current.instructions, v);
+  };
 
   const reset = () => {
     setInstructions("");
     setAboutYou("");
-    setMemory("default");
-    setAskBefore(false);
-    setSuggest(true);
+    latest.current = { instructions: "", aboutYou: "" };
+    if (timer.current) clearTimeout(timer.current);
+    setError(null);
+    void localClient
+      .patchConfig({ personalization: { instructions: "", about_you: "" } })
+      .then(() => setSavedAt(Date.now()))
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not save"));
   };
 
-  const openBrain = () => {
+  const openMemory = () => {
     closeModal();
     setActiveEntityId("brain");
   };
@@ -88,9 +129,9 @@ export function PersonalizationPage() {
   return (
     <SettingsPage
       title="Personalization"
-      lead="Tell Flowr how the AI should behave with you, and how much it should remember."
+      lead="Tell Flowr how the AI should behave with you. These words are sent with every chat and agent run."
       actions={
-        <SettingsButton variant="ghost" disabled={!dirty} onClick={reset}>
+        <SettingsButton variant="ghost" disabled={!instructions && !aboutYou} onClick={reset}>
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
           Reset
         </SettingsButton>
@@ -100,63 +141,49 @@ export function PersonalizationPage() {
         <Field
           id="perso-instructions"
           label="Custom instructions"
-          description="Sent with every chat and agent run. Habits, tone, things it should always or never do."
+          description="Standing instructions: habits, tone, things the assistant should always or never do."
           value={instructions}
-          onChange={setInstructions}
+          onChange={updateInstructions}
           placeholder={"e.g. Answer in English and keep it short.\nAlways cite files from my vault before proposing changes."}
-          hint={`${instructions.length} characters`}
+          hint={`${instructions.length} / 4000 characters`}
         />
         <Field
           id="perso-about"
           label="About you"
           description="Who you are and what you work on — so answers fit you without repeating yourself."
           value={aboutYou}
-          onChange={setAboutYou}
+          onChange={updateAbout}
           placeholder={"e.g. I'm Misha, a self-taught designer and developer. I'm building Flowr and study business in Prague."}
-          hint={`${aboutYou.length} characters`}
+          hint={`${aboutYou.length} / 4000 characters`}
         />
+        <div className="min-h-[22px] px-4 pb-3 text-right text-[11.5px] font-normal text-[var(--bone-35)]">
+          {error ? (
+            <span className="text-[#E0796F]">{error}</span>
+          ) : savedAt ? (
+            "Saved to flowr.yaml"
+          ) : loaded ? (
+            "Saved automatically"
+          ) : (
+            "Loading…"
+          )}
+        </div>
       </SettingsSection>
 
       <SettingsSection label="Memory">
-        <div className="px-4 py-3.5">
-          <div className="text-[14px] leading-snug text-[var(--bone-100)]">Memory saving</div>
-          <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{activeMode.text}</p>
-          <div className="mt-3">
-            <Segmented<MemoryMode>
-              ariaLabel="Memory saving"
-              value={memory}
-              onChange={setMemory}
-              options={MEMORY_MODES.map((m) => ({ value: m.value, label: m.label }))}
-            />
-          </div>
-        </div>
-        <SettingsToggleRow
-          title="Ask before saving a memory"
-          description="Flowr proposes a memory and waits for your yes."
-          checked={askBefore && !memoryOff}
-          onChange={setAskBefore}
-          disabled={memoryOff}
-        />
-        <SettingsToggleRow
-          title="Suggest related memories"
-          description="Bring up things you saved earlier when they are relevant to the current chat."
-          checked={suggest && !memoryOff}
-          onChange={setSuggest}
-          disabled={memoryOff}
-        />
         <SettingsRow
-          title="Brain"
-          description="Memories are plain markdown files in your vault's brain folder — open the Brain to read, rename or delete them."
+          title="Memories Flowr learns"
+          description="Preferences, facts and working-style rules Flowr picks up from chats live on the Memory page — with pending proposals, groups, budget and background review settings."
           control={
-            <SettingsButton variant="secondary" onClick={openBrain}>
-              <Brain className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Open Brain
+            <SettingsButton variant="secondary" onClick={openMemory}>
+              <LibraryBig className="h-3.5 w-3.5" strokeWidth={2} />
+              Open Memory
             </SettingsButton>
           }
         />
+        <div className="px-4 pb-3.5 text-[12px] leading-[1.5] text-[var(--bone-60)]">
+          “About you” and “Custom instructions” above stay written by you and are shown read-only on the Memory page under “From you”; Flowr never edits them on its own.
+        </div>
       </SettingsSection>
-
-      <SettingsNote>These options are a preview — they are not sent to the AI yet.</SettingsNote>
     </SettingsPage>
   );
 }

@@ -33,6 +33,9 @@ import { ApprovalCard } from './ApprovalCard'
 import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
+import { MemoryProposalChip } from './MemoryProposalChip'
+import { memoryClient } from '@/data/memoryClient'
+import type { MemoryProposal } from '@/lib/memory/types'
 
 const MAX_ATTACHMENT_CHARS = 20_000
 const MAX_ATTACHMENTS = 5
@@ -304,6 +307,7 @@ export default function ChatPage() {
 
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<{ id: string; name: string; text: string }[]>([])
+  const [pendingMine, setPendingMine] = useState<MemoryProposal[]>([])
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [selPopup, setSelPopup] = useState<{
@@ -344,6 +348,36 @@ export default function ChatPage() {
     setEditingTitle(false)
     setAttachments([])
   }, [activeChatId, mode])
+
+  const loadPendingMine = useCallback(async () => {
+    if (mode === 'temp') {
+      setPendingMine([])
+      return
+    }
+    const chatId = useChatStore.getState().activeChatId
+    if (!chatId) {
+      setPendingMine([])
+      return
+    }
+    try {
+      const list = await memoryClient.list()
+      setPendingMine(list.pending.filter((p) => p.chat_id === chatId))
+    } catch {
+      /* pending chip is best-effort */
+    }
+  }, [mode])
+
+  // Background memory review finishes shortly after the reply — refresh the chip when it does.
+  useEffect(() => {
+    if (mode === 'temp') {
+      setPendingMine([])
+      return
+    }
+    if (isStreaming) return
+    void loadPendingMine()
+    const timers = [2000, 6000, 15000, 30000].map((ms) => window.setTimeout(() => void loadPendingMine(), ms))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [activeChatId, isStreaming, mode, messages.length, loadPendingMine])
 
   const activeConv = conversations.find((c) => c.id === activeChatId) ?? null
   const title = mode === 'temp' ? 'Temporary Chat' : (activeConv?.title ?? 'New Chat')
@@ -607,6 +641,9 @@ export default function ChatPage() {
                 />
               </div>
             ))}
+            {!isStreaming && pendingMine.length > 0 ? (
+              <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
+            ) : null}
             {isCompressing ? <CompressionPendingCard /> : null}
             <div className="h-1" />
           </div>

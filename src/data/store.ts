@@ -2318,39 +2318,20 @@ export const useStore = create<AppState>()(
           }
         }
 
-        // Brain canvas mode: enter split view with canvas on the left.
-        // Keeps the right column if something is already open there (e.g. a note
-        // the user was viewing). Does NOT force-exit split view (unlike 'chat').
+        // Memory / Brain page: a full-width page like Chat/Tasks (single column).
+        // The Map view can still open an editor in split view via openBrainNode().
         if (id === 'brain') {
-          if (!state.splitViewActive) {
-            // New brain mode: activate split with canvas on left, right stays empty
-            if (!nextTabs.includes('brain')) nextTabs.push('brain');
-            set({
-              openTabIds: nextTabs,
-              activeTabId: 'brain',
-              activeEntityId: 'brain',
-              recentEntityIds: nextRecent,
-              splitViewActive: true,
-              splitViewLeftId: 'brain',
-              splitViewRightId: state.splitViewRightId ?? null,
-              splitViewPinned: false,
-            });
-          } else {
-            // Already in split: replace the active column with brain canvas
-            const isLeftActive = state.activeEntityId === state.splitViewLeftId;
-            const newLeftId = 'brain'; // always force brain to left
-            const newRightId = isLeftActive ? state.splitViewRightId : null;
-            if (!nextTabs.includes('brain')) nextTabs.push('brain');
-            set({
-              openTabIds: nextTabs,
-              activeTabId: 'brain',
-              activeEntityId: 'brain',
-              splitViewLeftId: newLeftId,
-              splitViewRightId: newRightId,
-              splitViewPinned: false,
-              recentEntityIds: nextRecent,
-            });
-          }
+          if (!nextTabs.includes('brain')) nextTabs.push('brain');
+          set({
+            openTabIds: nextTabs,
+            activeTabId: 'brain',
+            activeEntityId: 'brain',
+            recentEntityIds: nextRecent,
+            splitViewActive: false,
+            splitViewLeftId: null,
+            splitViewRightId: null,
+            splitViewPinned: false,
+          });
           const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
           newHistory.push('brain');
           set({ navigationHistory: newHistory, historyIndex: newHistory.length - 1 });

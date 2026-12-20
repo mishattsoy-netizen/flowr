@@ -74,7 +74,7 @@ function getTitleAndIcon(
     return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle };
   }
   if (entityId === 'tracker') return { title: 'Tasks', Icon: ListTodo };
-  if (entityId === 'brain') return { title: 'Brain', Icon: Brain };
+  if (entityId === 'brain') return { title: 'Memory', Icon: Brain };
   const entity = entities.find(e => e.id === entityId);
   if (entity) {
     const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : FileText;

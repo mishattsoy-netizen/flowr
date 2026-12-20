@@ -8,7 +8,7 @@ import { FolderView } from './folder/FolderView';
 import { SpacePage } from './workspace/SpacePage';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
-import { BrainCanvasPage } from '@/components/brain/canvas/BrainCanvasPage';
+import { MemoryPage } from '@/components/memory/MemoryPage';
 import { PluginsPage } from '@/components/plugins/PluginsPage';
 
 import { ChatMainSkeleton } from './chat/ChatSkeleton';
@@ -44,7 +44,7 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
   }
 
   if (entityId === 'brain') {
-    return <BrainCanvasPage />;
+    return <MemoryPage />;
   }
 
   if (entityId === 'plugins') {

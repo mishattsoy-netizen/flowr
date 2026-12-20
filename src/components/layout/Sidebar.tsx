@@ -28,7 +28,7 @@ import { SpaceSwitcher } from './SpaceSwitcher';
 import UpdateBanner from './UpdateBanner';
 import { SidebarSkeleton } from './SidebarSkeleton';
 import { ChatHistorySkeleton } from '../chat/ChatSkeleton';
-import { BrainSidebarContent } from '@/components/brain/canvas/BrainSidebarContent';
+import { MemorySidebarContent } from '@/components/memory/MemorySidebar';
 import React from 'react';
 import { stripHtml } from '@/lib/utils';
 import { createPortal } from 'react-dom';
@@ -1366,7 +1366,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                         className="sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                       >
                         <Brain strokeWidth={2} className="w-[18px] h-[18px]" />
-                        <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Brain</span>
+                        <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Memory</span>
                       </button>
                     ) : (
                       <button
@@ -1428,7 +1428,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       </a>
                     </div>
                   ) : activeEntityId === 'brain' ? (
-                    <BrainSidebarContent />
+                    <MemorySidebarContent />
                   ) : (
                     <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-[10px] pt-2 pb-4 flex flex-col gap-[1px]">
                     <div
