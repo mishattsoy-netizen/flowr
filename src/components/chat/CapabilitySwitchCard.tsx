@@ -16,7 +16,7 @@ export function CapabilitySwitchCard({
   onSwitch: (preset: AgentPresetId) => void;
 }) {
   return (
-    <div className="w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
+    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
       <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{request.hint}</p>
       <p className="mt-1 text-[12.5px] font-normal leading-snug text-[var(--bone-60)]">
         Switch this chat&apos;s agent, then send your request again.
