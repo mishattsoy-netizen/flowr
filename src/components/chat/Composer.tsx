@@ -191,7 +191,7 @@ function ContextRing({
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[206px] p-1')}>
+        <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2 p-1')}>
           <div className="flex items-baseline justify-between gap-2 px-2.5 pb-1 pt-2">
             <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
@@ -228,7 +228,7 @@ function ContextRing({
               ROW_PLAIN,
               canCompress && !disabled && !compressing
                 ? `text-[var(--brand-blue)] ${ROW_HOVER}`
-                : 'cursor-not-allowed text-[var(--bone-70)] opacity-40',
+                : 'cursor-not-allowed text-[var(--brand-blue)] opacity-40',
             )}
           >
             {compressing ? (
@@ -594,7 +594,7 @@ export function Composer(props: ComposerProps) {
                         <div className="relative">
                           <button
                             type="button"
-                            className={cn(ROW, effortOpen && 'bg-[var(--surface-nested-hover)] text-[var(--bone-100)]')}
+                            className={cn(ROW, effortOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
                             disabled={!thinkingOn}
                             onClick={() => setEffortOpen((v) => !v)}
                           >

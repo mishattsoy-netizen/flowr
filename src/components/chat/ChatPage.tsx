@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
   ArrowRight,
@@ -164,7 +164,17 @@ function MessageActions({ message }: { message: UiMessage }) {
   )
 }
 
-function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDisplaySettings; isLast: boolean }) {
+// Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
+// collapse the browser selection before the user can click Reply.
+const MessageRow = memo(function MessageRow({
+  m,
+  settings,
+  isLast,
+}: {
+  m: UiMessage
+  settings: ChatDisplaySettings
+  isLast: boolean
+}) {
   if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
   if (m.role === 'user') {
     return (
@@ -237,7 +247,7 @@ function MessageRow({ m, settings, isLast }: { m: UiMessage; settings: ChatDispl
       {!m.streaming && m.content ? <MessageActions message={m} /> : null}
     </div>
   )
-}
+})
 
 export default function ChatPage() {
   const mode = useChatStore((s) => s.mode)
@@ -573,7 +583,7 @@ export default function ChatPage() {
       {composer}
       {selPopup ? (
         <div
-          className="fixed z-[80] -translate-x-1/2 -translate-y-full rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+          className="fixed z-[80] -translate-x-1/2 -translate-y-full rounded-[8px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.3)]"
           style={{ left: selPopup.x, top: selPopup.y }}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -584,9 +594,9 @@ export default function ChatPage() {
               window.getSelection()?.removeAllRanges()
               setSelPopup(null)
             }}
-            className="flex items-center gap-2 rounded-[8px] px-2.5 py-1 text-[12.5px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)] hover:text-[var(--bone-100)]"
+            className="flex items-center gap-1.5 rounded-[6px] px-1.5 py-[2px] text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
           >
-            <Reply className="h-3.5 w-3.5" strokeWidth={2} />
+            <Reply className="h-3 w-3" strokeWidth={2} />
             Reply
           </button>
         </div>
