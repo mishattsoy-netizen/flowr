@@ -242,7 +242,7 @@ function ContextRing({
             </p>
           ) : null}
           <div className="popup-divider" />
-          <div className="px-1 pb-0.5 pt-0.5">
+          <div className="px-1 pb-0.5 pt-2">
             <button
               type="button"
               onClick={onCompress}
