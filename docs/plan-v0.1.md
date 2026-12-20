@@ -477,7 +477,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.5 done)
+## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.7 done)
 
 ### Task 5.1: `engine.ts` — the interface ✅ done
 
@@ -538,7 +538,7 @@ export interface ModelClient {
 
 **Files:** `src/lib/agent/tools/content.ts`, `tasks.ts`, `brain.ts` (4.4), `index.ts` (`registerBuiltinTools(registry)`), tests with tmp vault: `list_content`, `search_content`, `read_content`, `create_content`, `update_content`, `list_tasks`, `create_task`, `update_task` — thin wrappers over `repo` + `repo.search`. **Commit** `feat(agent): vault tools`.
 
-### Task 5.7: Web tools (`web_search` + `web_extract`) — Hermes architecture, free defaults
+### Task 5.7: Web tools (`web_search` + `web_extract`) — Hermes architecture, free defaults ✅ done
 
 **Files:** `src/lib/agent/web/types.ts`, `search.ts`, `extract.ts`, `truncate.ts`, `cache.ts`, `index.ts` (`createWebTools(cfg, env)` → `ToolDef[]`), tests with mocked `fetch`.
 

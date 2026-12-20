@@ -124,6 +124,9 @@ export const FlowrConfig = z
         cache_enabled: true,
         cache_ttl_minutes: 20,
       }),
+    security: z
+      .object({ allow_private_urls: z.boolean().default(false) })
+      .default({ allow_private_urls: false }),
     agent: z
       .object({
         max_hops: z.number().default(8),
