@@ -47,12 +47,22 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
         ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
         : ''
   const fallback = target.split('/').filter(Boolean).pop() ?? target
-  const title = childText.trim() || fallback.replace(/\.(md|excalidraw)$/, '')
+  const GENERIC = new Set(['task', 'note', 'canvas', 'folder', 'memory', 'brain', 'file', 'link', 'page'])
+  const childTrim = childText.trim()
+  const title = (childTrim && !GENERIC.has(childTrim.toLowerCase()) ? childTrim : fallback.replace(/\.(md|excalidraw)$/, '')) || childTrim
   const path = kind === 'task' ? undefined : target || undefined
   return <VaultRefPill kind={kind} title={title} path={path} />
 }
 
 /** Minimal markdown rendering for chat answers (GFM, code blocks, links). */
+/** Spaces break markdown link destinations — wrap flowr/vault links containing spaces in <...>. */
+export function normalizeRefLinks(text: string): string {
+  return text.replace(
+    /\[([^\]\n]+)\]\(((?:flowr:|notes\/|canvases\/|brain\/|tasks\/)[^)\n]*)\)/g,
+    (m, label: string, target: string) => (target.includes(' ') ? `[${label}](<${target}>)` : m),
+  )
+}
+
 export function ChatMarkdown({ text }: { text: string }) {
   return (
     <div className="text-[14px] leading-[1.65] text-[var(--bone-100)]">
@@ -107,7 +117,7 @@ export function ChatMarkdown({ text }: { text: string }) {
           td: ({ children }) => <td className="border-b border-[var(--bone-6)] px-2 py-1.5 align-top">{children}</td>,
         }}
       >
-        {text}
+        {normalizeRefLinks(text)}
       </ReactMarkdown>
     </div>
   )

@@ -273,6 +273,19 @@ export function taskPillsFor(name: string, args: unknown, detail?: string): Task
     }
     return status ? [{ title, status }] : []
   }
+  if (name === 'update_tasks') {
+    const out: TaskPill[] = []
+    const re = /"([^"]+)" \(([a-z-]+)\)/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text)) !== null) {
+      const st = asTaskStatus(m[2])
+      if (st) out.push({ title: m[1], status: st })
+    }
+    if (out.length) return out
+    const list = Array.isArray(a.tasks) ? a.tasks.filter((x): x is string => typeof x === 'string') : []
+    const fallbackStatus: TaskStatus = a.done === true ? 'done' : a.done === false ? 'todo' : asTaskStatus(a.status) ?? 'todo'
+    return list.map((title) => ({ title, status: fallbackStatus }))
+  }
   if (name === 'list_tasks') {
     const out: TaskPill[] = []
     for (const line of text.split(/\r?\n/)) {

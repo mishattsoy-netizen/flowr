@@ -57,12 +57,22 @@ export function DeleteConfirmCard({ items }: { items: DeleteItem[] }) {
     setState('working')
     setError(null)
     try {
+      const failures: string[] = []
       for (const it of chosen) {
-        if (it.kind === 'task') await vaultClient.deleteTask(it.id)
-        else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
-        else await vaultClient.deleteEntity(it.id)
+        try {
+          if (it.kind === 'task') await vaultClient.deleteTask(it.id)
+          else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
+          else await vaultClient.deleteEntity(it.path || it.id)
+        } catch (err) {
+          failures.push(`${it.title}: ${err instanceof Error ? err.message : String(err)}`)
+        }
       }
       await hydrateFromVault().catch(() => {})
+      if (failures.length) {
+        setError(`Could not delete — ${failures.join('; ')}`)
+        setState('idle')
+        return
+      }
       setRemoved(chosen.length)
       setState('done')
       const names = chosen.map((c) => `"${c.title}"`).join(', ')

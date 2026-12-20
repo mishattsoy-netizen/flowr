@@ -122,9 +122,6 @@ function ContextRing({
     window: win,
   })
   if (!info) return null
-  const r = 7
-  const c = 2 * Math.PI * r
-  const pct = Math.min(100, Math.max(0, info.pct))
   const threshold = Math.round((info.tone === 'danger' ? DANGER_AT : WARN_AT) * 100)
 
   return (
@@ -139,23 +136,17 @@ function ContextRing({
         aria-valuetext={info.compact}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none"
+        className="flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
-          <circle cx="8" cy="8" r={r} fill="none" stroke="var(--bone-12)" strokeWidth="2.5" />
-          <circle
-            cx="8"
-            cy="8"
-            r={r}
-            fill="none"
-            stroke={toneColor(info.tone)}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - pct / 100)}
-            className="transition-[stroke-dashoffset] duration-300"
+        <span className="block h-[3px] w-[72px] overflow-hidden rounded-full bg-[var(--bone-10)]">
+          <span
+            className="block h-full rounded-full transition-[width] duration-300 ease-out"
+            style={{
+              width: `${Math.min(100, Math.max(2, info.pct))}%`,
+              background: info.tone === 'ok' ? 'var(--brand-blue)' : toneColor(info.tone),
+            }}
           />
-        </svg>
+        </span>
       </button>
 
       {open ? (

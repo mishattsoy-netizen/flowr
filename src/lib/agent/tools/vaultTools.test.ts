@@ -58,11 +58,10 @@ describe('registerBuiltinTools', () => {
         'read_content',
         'search_content',
         'update_content',
-        'update_task',
         'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(15)
+    expect(builtinTools({ repo })).toHaveLength(14)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -195,9 +194,9 @@ describe('task tools', () => {
     const withIds = await call('list_tasks', { include_ids: true })
     expect(withIds).toMatch(/id=t_[0-9a-f]{8}/)
 
-    // no ids needed anymore: address the task by its title
-    const done = await call('update_task', { task: 'Study maturita maths', done: true, priority: 'low', due: null, tag: 'exam' })
-    expect(done).toBe('Updated task "Study maturita maths" — status done.')
+    // no ids needed anymore: address the task by its title (batch tool, one title)
+    const done = await call('update_tasks', { tasks: ['Study maturita maths'], done: true, priority: 'low', due: null, tag: 'exam' })
+    expect(done).toBe('Updated 1 task: "Study maturita maths" (done).')
     const after = await call('list_tasks')
     expect(after).toContain('- [x] Study maturita maths')
     expect(after).toContain('priority=low')
@@ -212,15 +211,16 @@ describe('task tools', () => {
     expect(isError(await call('create_task', {}))).toBe(true)
     expect(isError(await call('create_task', { title: 'x', status: 'waiting' }))).toBe(true)
     expect(isError(await call('create_task', { title: 'x', priority: 'urgent' }))).toBe(true)
-    expect(isError(await call('update_task', { id: 't_deadbeef', done: true }))).toBe(true)
-    expect(isError(await call('update_task', { id: 'x' }))).toBe(true)
+    expect(isError(await call('update_tasks', { tasks: ['t_deadbeef'], done: true }))).toBe(true)
+    expect(isError(await call('update_tasks', { tasks: ['x'], done: true }))).toBe(true)
     await call('create_task', { title: 'Body task', body: 'some notes' })
-    await call('update_task', { task: 'Body task', body: 'changed notes', title: 'Renamed body task' })
+    const renamed = await call('update_tasks', { tasks: ['Body task'], body: 'changed notes', title: 'Renamed body task' })
+    expect(renamed).toBe('Updated 1 task: "Renamed body task" (todo).')
     const all = await repo.listTasks()
     const task = all.find((x) => x.title === 'Renamed body task')
     expect(task?.body.trim()).toBe('changed notes')
     expect(await call('list_tasks')).toContain('Renamed body task')
-    expect(isError(await call('update_task', { task: 'No such task', done: true }))).toBe(true)
+    expect(isError(await call('update_tasks', { tasks: ['No such task'], done: true }))).toBe(true)
   })
 })
 

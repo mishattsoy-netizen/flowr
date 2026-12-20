@@ -40,13 +40,10 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
 }
 
 /** Shimmer status text — a highlight sweeps across the text (mask overlay, never a box). */
-export function StatusText({ label, progress, className }: { label: string; progress?: boolean; className?: string }) {
+export function StatusText({ label, className }: { label: string; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
-      <span data-text={label} className="shimmer-text text-[13px] font-medium leading-[18px]">
-        {label}
-      </span>
-      {progress ? <span className="status-progress" aria-hidden /> : null}
+    <span data-text={label} className={cn('shimmer-text text-[13px] font-medium leading-[18px]', className)}>
+      {label}
     </span>
   )
 }
@@ -77,6 +74,8 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
 export function StatusLine({ label, progress, startedAt }: { label: string; progress?: boolean; startedAt?: number }) {
   const [current, setCurrent] = useState(label)
   const [leaving, setLeaving] = useState<string | null>(null)
+  const [fill, setFill] = useState(0)
+
   useEffect(() => {
     if (label === current) return
     setLeaving(current)
@@ -84,19 +83,47 @@ export function StatusLine({ label, progress, startedAt }: { label: string; prog
     const timer = setTimeout(() => setLeaving(null), 190)
     return () => clearTimeout(timer)
   }, [label, current])
+
+  // Determinate-looking blue fill for blocking statuses (0 → ~94%, no number shown).
+  useEffect(() => {
+    if (!progress) {
+      setFill(0)
+      return
+    }
+    const start = Date.now()
+    const expected = current.startsWith('Loading') ? 20_000 : current.startsWith('Processing') ? 35_000 : 12_000
+    const tick = () => {
+      const t = Date.now() - start
+      setFill(Math.min(94, Math.max(0, 94 * (1 - Math.exp((-1.7 * t) / expected)))))
+    }
+    tick()
+    const timer = setInterval(tick, 200)
+    return () => clearInterval(timer)
+  }, [progress, current])
+
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="relative inline-flex h-[18px] items-center overflow-hidden align-middle">
-        {leaving && leaving !== current ? (
-          <span className="status-leave pointer-events-none absolute left-0 top-0 inline-flex">
-            <StatusText label={leaving} progress={false} />
+    <span className="inline-flex max-w-full flex-col gap-1">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="relative inline-grid h-[18px] items-center overflow-hidden align-middle">
+          {leaving && leaving !== current ? (
+            <span className="status-leave col-start-1 row-start-1 inline-flex pointer-events-none">
+              <StatusText label={leaving} />
+            </span>
+          ) : null}
+          <span key={current} className="status-enter col-start-1 row-start-1 inline-flex">
+            <StatusText label={current} />
           </span>
-        ) : null}
-        <span key={current} className="status-enter inline-flex">
-          <StatusText label={current} progress={progress} />
         </span>
+        <ElapsedTimer startedAt={startedAt} />
       </span>
-      <ElapsedTimer startedAt={startedAt} />
+      {progress ? (
+        <span className="block h-[2px] w-full min-w-[240px] overflow-hidden rounded-full bg-[var(--bone-10)]">
+          <span
+            className="block h-full rounded-full bg-[var(--brand-blue)] transition-[width] duration-200 ease-out"
+            style={{ width: `${fill}%` }}
+          />
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -191,8 +218,9 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
 
   const results = tool.name === 'web_search' && tool.detail ? parseSearchResults(tool.detail) : []
   const pills = !running ? taskPillsFor(tool.name, tool.args, text) : []
-  const singleTask = (tool.name === 'create_task' || tool.name === 'update_task') && pills.length === 1
-  const taskList = tool.name === 'list_tasks'
+  const singleTask = (tool.name === 'create_task' || tool.name === 'update_task' || tool.name === 'update_tasks') && pills.length === 1
+  const taskList = tool.name === 'list_tasks' || tool.name === 'update_tasks'
+  const multiTaskPills = taskList && pills.length > 1
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
   const showHint = !!hint && !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
   const isDeleteTool = tool.name === 'delete_vault_items' || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
@@ -203,7 +231,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
 
   const showGenericText =
     !failed &&
-    !(taskList && pills.length > 0) &&
+    !multiTaskPills &&
     vaultRefs.length === 0 &&
     tool.name !== 'web_search' &&
     tool.name !== 'web_extract' &&
@@ -265,7 +293,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                 />
               ))}
             </div>
-          ) : taskList && pills.length > 0 ? (
+          ) : multiTaskPills ? (
             <div className="flex flex-wrap gap-1.5">
               {pills.slice(0, 40).map((p, i) => (
                 <VaultRefPill key={i} kind="task" title={p.title} status={p.status} />
@@ -384,7 +412,7 @@ export function StepsBlock({ reasoning, tools, streaming, status, progress, star
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="flex h-7 w-fit items-center gap-1.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex min-h-7 w-fit items-center gap-1.5 py-0.5 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
           <StatusLine label={liveLabel} progress={progress && !runningTool} startedAt={startedAt} />

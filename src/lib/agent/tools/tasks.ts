@@ -1,6 +1,6 @@
 import type { ToolDef } from '../engine'
 import type { TaskEntity, VaultRepo } from '@/lib/vault/repo'
-import { errorResult, nullableStr, str, strArray } from './util'
+import { errorResult, str, strArray } from './util'
 
 const STATUSES = ['todo', 'in-progress', 'done'] as const
 const PRIORITIES = ['low', 'medium', 'high'] as const
@@ -100,70 +100,6 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
           body: typeof args.body === 'string' ? args.body : undefined,
         })
         return `Created task "${task.title}" — status ${task.status}.`
-      },
-    },
-    {
-      name: 'update_task',
-      description:
-        'Update a task by id. Any field you pass replaces the old value; pass null to clear a nullable field (due, priority, workspace, tag, body). Use done:true / done:false to complete or reopen.',
-      parameters: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', description: 'Task id (t_…) when known; prefer `task` (title) otherwise.' },
-          task: { type: 'string', description: 'Title (or a distinctive part of it) of the task to update — used when the id is unknown.' },
-          title: { type: 'string' },
-          status: { type: 'string', enum: [...STATUSES] },
-          done: { type: 'boolean', description: 'true → done, false → todo.' },
-          priority: { type: ['string', 'null'], enum: [...PRIORITIES, null] },
-          due: { type: ['string', 'null'], description: 'Due date YYYY-MM-DD or null.' },
-          end_date: { type: ['string', 'null'] },
-          workspace: { type: ['string', 'null'] },
-          tag: { type: ['string', 'null'] },
-          body: { type: ['string', 'null'], description: 'Task notes (markdown) or null.' },
-        },
-      },
-      async execute(args) {
-        const id = str(args, 'id')
-        const needle = str(args, 'task') ?? ''
-        if (!id && !needle) return errorResult('Pass `task` (the task title) or `id`.')
-        const status = statusArg(args.status)
-        if (status === 'bad') return errorResult(`status must be one of ${STATUSES.join(', ')}.`)
-        const priority = priorityArg(args.priority)
-        if (priority === 'bad') return errorResult(`priority must be one of ${PRIORITIES.join(', ')}.`)
-        let cur: TaskEntity | null = null
-        let ambiguous = false
-        if (id) {
-          cur = await repo.getTask(id)
-          if (!cur) return errorResult(`No task with id ${id}. Try list_tasks.`)
-        } else {
-          const all = await repo.listTasks()
-          const q = needle.trim().toLowerCase()
-          const exact = all.filter((t) => t.title.trim().toLowerCase() === q)
-          const pool = exact.length ? exact : all.filter((t) => t.title.toLowerCase().includes(q))
-          if (pool.length === 1) cur = pool[0]
-          else if (pool.length > 1) ambiguous = true
-        }
-        if (ambiguous && !cur) return errorResult(`More than one task matches "${needle}". Use a more specific title.`)
-        if (!cur) return errorResult(`No task matches "${needle}". Try list_tasks to see current titles.`)
-
-        const patch: Parameters<VaultRepo['updateTask']>[1] = {}
-        if (typeof args.title === 'string' && args.title.trim()) patch.title = args.title.trim()
-        if (status) patch.status = status
-        if (typeof args.done === 'boolean') patch.done = args.done
-        if (priority !== undefined) patch.priority = priority
-        const due = nullableStr(args, 'due')
-        if (due !== undefined) patch.due = due
-        const endDate = nullableStr(args, 'end_date')
-        if (endDate !== undefined) patch.end_date = endDate
-        const workspace = nullableStr(args, 'workspace')
-        if (workspace !== undefined) patch.workspace = workspace
-        const tag = nullableStr(args, 'tag')
-        if (tag !== undefined) patch.tag = tag
-        const body = nullableStr(args, 'body')
-        if (body !== undefined) patch.body = body ?? ''
-        if (!Object.keys(patch).length) return errorResult('Nothing to update — pass at least one field (title, status, done, priority, due, end_date, workspace, tag, body).')
-        const next = await repo.updateTask(cur.id, patch)
-        return `Updated task "${next.title}" — status ${next.status}.`
       },
     },
   ]

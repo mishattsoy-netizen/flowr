@@ -50,6 +50,7 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
         required: ['tasks'],
         properties: {
           tasks: { type: 'array', items: { type: 'string' }, description: 'Task titles (or ids) to update.' },
+          title: { type: 'string', description: 'New title — only when updating exactly one task (rename).' },
           status: { type: 'string', enum: [...STATUSES] },
           done: { type: 'boolean', description: 'true → done, false → todo.' },
           priority: { type: ['string', 'null'], enum: [...PRIORITIES, null] },
@@ -82,7 +83,10 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
         if (tag !== undefined) patch.tag = tag
         const body = nullableStr(args, 'body')
         if (body !== undefined) patch.body = body ?? ''
-        if (!Object.keys(patch).length) return errorResult('Nothing to update — pass at least one field to change.')
+        if (!Object.keys(patch).length && !(typeof args.title === 'string' && args.title.trim())) {
+          return errorResult('Nothing to update — pass at least one field to change.')
+        }
+        const renameTo = typeof args.title === 'string' && args.title.trim() ? args.title.trim() : null
 
         const all = await repo.listTasks()
         const targets: TaskEntity[] = []
@@ -109,6 +113,10 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
           if (!targets.some((x) => x.id === t!.id)) targets.push(t)
         }
         if (!targets.length) return errorResult(`No tasks matched: ${missing.join(', ')}. Try list_tasks first.`)
+        if (renameTo) {
+          if (targets.length !== 1) return errorResult('Renaming needs exactly one matching task.')
+          patch.title = renameTo
+        }
 
         const changed: string[] = []
         for (const t of targets) {
@@ -123,7 +131,7 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'delete_vault_items',
       description:
-        'Ask the user to confirm deleting vault items (notes, canvases, tasks). This NEVER deletes by itself: it resolves the items and the chat shows a "Select files to delete" confirmation card. Call it with the items to remove, then end your turn with one short sentence (e.g. "Please confirm below what to delete."). After the user confirms or cancels, the app sends you a follow-up message.',
+        'Ask the user to confirm deleting vault items (notes, canvases, tasks). NEVER delete by yourself. ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, end your turn with one short sentence. After the user confirms or cancels, the app sends you a follow-up message.',
       parameters: {
         type: 'object',
         required: ['items'],

@@ -71,11 +71,14 @@ describe('toolLabels', () => {
     ])
     expect(taskPillsFor('create_task', { title: 'Buy paint' })).toEqual([{ title: 'Buy paint', status: 'todo' }])
     expect(
-      taskPillsFor('update_task', { task: 'Old title', done: true }, 'Updated task "New title" — status done.'),
-    ).toEqual([{ title: 'New title', status: 'done' }])
-    expect(
-      taskPillsFor('update_task', { task: 'Squeaky hinge' }, 'Updated task "Squeaky hinge" — status in-progress.'),
-    ).toEqual([{ title: 'Squeaky hinge', status: 'in-progress' }])
+      taskPillsFor('update_tasks', { tasks: ['A', 'B'] }, 'Updated 2 tasks: "A" (done), "B" (in-progress).'),
+    ).toEqual([
+      { title: 'A', status: 'done' },
+      { title: 'B', status: 'in-progress' },
+    ])
+    expect(taskPillsFor('update_tasks', { tasks: ['Squeaky hinge'], done: true })).toEqual([
+      { title: 'Squeaky hinge', status: 'done' },
+    ])
     const listed = [
       '- [ ] Study maths — status=todo · priority=high · due=2027-05-20',
       '- [x] Buy cat food — status=done · tags=errands',
