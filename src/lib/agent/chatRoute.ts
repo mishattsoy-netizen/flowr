@@ -16,6 +16,7 @@ import {
   type TranscriptTurn,
 } from './transcripts'
 import { localModelState } from './localModelState'
+import { getModelContextWindow } from './modelInfo'
 import { lmStudioPromptProgress } from './localProgress'
 import { readEnv as readVaultEnv } from '@/lib/vault/env'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
@@ -272,7 +273,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const effort: EffortLevel | null = bodyEffort ?? cfg.model.effort ?? null
           const thinking: boolean | undefined = bodyThinking ?? cfg.model.thinking
 
-          const contextWindow = deps.engineOptions?.contextWindow ?? DEFAULT_CONTEXT_WINDOW
+          const providerId = cfg.model.provider
+          const infoBase =
+            providerId === 'ollama' ? cfg.local.ollama_url : providerId === 'lmstudio' ? cfg.local.lmstudio_url : undefined
+          const detectedWindow =
+            deps.engineOptions?.contextWindow !== undefined
+              ? null
+              : await getModelContextWindow(providerId, infoBase, cfg.model.model).catch(() => null)
+          const contextWindow = deps.engineOptions?.contextWindow ?? detectedWindow ?? DEFAULT_CONTEXT_WINDOW
           const compressLimitTokens = Math.max(128, Math.floor(contextWindow * 0.15))
           let autoCompressed = false
           const compactor: NonNullable<BuiltinEngineDeps['compactor']> = async (messages, _opts) => {
@@ -304,6 +312,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             persistResult,
             compactor,
             autoCompressAt: cfg.agent.auto_compress_at,
+            contextWindow,
             ...(deps.engineOptions ?? {}),
           })
 
@@ -324,6 +333,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (pollTimer) clearInterval(pollTimer)
             pollTimer = null
           }
+          send({ contextWindow })
           const sendStatus = (label: string, progress = false) => {
             if (lastStatus === label) return
             lastStatus = label

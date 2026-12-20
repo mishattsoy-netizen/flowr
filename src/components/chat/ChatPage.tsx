@@ -136,6 +136,7 @@ export default function ChatPage() {
   const isCompressing = useChatStore((s) => s.isCompressing)
   const notice = useChatStore((s) => s.notice)
   const chatSettings = useChatStore((s) => s.chatSettings)
+  const contextWindow = useChatStore((s) => s.contextWindow)
   const lastUsage = useChatStore((s) => s.lastUsage)
   const loadConversations = useChatStore((s) => s.loadConversations)
   const loadModelLabel = useChatStore((s) => s.loadModelLabel)
@@ -285,7 +286,7 @@ export default function ChatPage() {
       onFilesAdded={(files) => void onFiles(files)}
       usage={lastUsage}
       estimateTokens={estimate}
-      window={DEFAULT_CONTEXT_WINDOW}
+      window={contextWindow ?? DEFAULT_CONTEXT_WINDOW}
       onCompress={() => void compress()}
     />
     {notice ? (

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUp,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileUp,
@@ -106,6 +105,8 @@ function ContextRing({
   onCompress,
   compressing,
   disabled,
+  shape = 'linear',
+  visible = true,
 }: {
   usage: { promptTokens?: number | null; completionTokens?: number | null } | null
   estimateTokens: number
@@ -113,6 +114,10 @@ function ContextRing({
   onCompress: () => void
   compressing: boolean
   disabled: boolean
+  /** Meter shape from Settings → Appearance (default linear). */
+  shape?: 'linear' | 'circle'
+  /** Hidden on brand-new empty chats — only shown once there is context to measure. */
+  visible?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const info = meterInfo({
@@ -121,7 +126,8 @@ function ContextRing({
     estimateTokens,
     window: win,
   })
-  if (!info) return null
+  if (!info || !visible) return null
+  const fillColor = info.tone === 'ok' ? 'var(--brand-blue)' : toneColor(info.tone)
   const threshold = Math.round((info.tone === 'danger' ? DANGER_AT : WARN_AT) * 100)
 
   return (
@@ -138,15 +144,30 @@ function ContextRing({
         onBlur={() => setOpen(false)}
         className="flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
       >
-        <span className="block h-[3px] w-[72px] overflow-hidden rounded-full bg-[var(--bone-10)]">
-          <span
-            className="block h-full rounded-full transition-[width] duration-300 ease-out"
-            style={{
-              width: `${Math.min(100, Math.max(2, info.pct))}%`,
-              background: info.tone === 'ok' ? 'var(--brand-blue)' : toneColor(info.tone),
-            }}
-          />
-        </span>
+        {shape === 'circle' ? (
+          <svg width="18" height="18" viewBox="0 0 18 18" className="-rotate-90">
+            <circle cx="9" cy="9" r="7" fill="none" stroke="var(--bone-12)" strokeWidth="2.5" />
+            <circle
+              cx="9"
+              cy="9"
+              r="7"
+              fill="none"
+              stroke={fillColor}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={2 * Math.PI * 7}
+              strokeDashoffset={2 * Math.PI * 7 * (1 - Math.min(100, Math.max(0, info.pct)) / 100)}
+              className="transition-[stroke-dashoffset] duration-300 ease-out"
+            />
+          </svg>
+        ) : (
+          <span className="block h-[3px] w-[72px] overflow-hidden rounded-full bg-[var(--bone-10)]">
+            <span
+              className="block h-full rounded-full transition-[width] duration-300 ease-out"
+              style={{ width: `${Math.min(100, Math.max(2, info.pct))}%`, background: fillColor }}
+            />
+          </span>
+        )}
       </button>
 
       {open ? (
@@ -205,6 +226,8 @@ export function Composer(props: ComposerProps) {
   const taRef = useRef<HTMLTextAreaElement>(null)
 
   const selection = useChatStore((s) => s.modelSelection)
+  const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
+  const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const { isRecording, volume, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
 
@@ -432,6 +455,8 @@ export function Composer(props: ComposerProps) {
           onCompress={props.onCompress}
           compressing={isCompressing}
           disabled={isStreaming}
+          shape={contextBarShape}
+          visible={hasMessages}
         />
         <div className="relative">
           <button
@@ -447,10 +472,6 @@ export function Composer(props: ComposerProps) {
             {cap.supported && effort && thinkingOn ? (
               <span className="shrink-0 font-normal text-[var(--bone-60)]">{effortLabel(effort)}</span>
             ) : null}
-            <ChevronDown
-              className={cn('h-3 w-3 shrink-0 opacity-60 transition-transform', openMenu === 'model' && 'rotate-180')}
-              strokeWidth={2}
-            />
           </button>
 
           {openMenu === 'model' ? (

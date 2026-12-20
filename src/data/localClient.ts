@@ -39,7 +39,14 @@ export interface LocalConfigState {
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
   agent: { auto_compress_at: number };
-  ui?: { chat: { show_thinking: boolean; tool_display: 'compact' | 'extended'; process_after: 'show' | 'collapse' | 'hide' } };
+  ui?: {
+    chat: {
+      show_thinking: boolean
+      tool_display: 'compact' | 'extended'
+      process_after: 'show' | 'collapse' | 'hide'
+      context_bar?: 'linear' | 'circle'
+    }
+  };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   keys: KeysState;
 }

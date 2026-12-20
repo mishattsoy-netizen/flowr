@@ -289,7 +289,9 @@ describe('config and env', () => {
     repo = createRepo(vaultDir, { debounceMs: 5 });
     const again = await repo.getConfig();
     expect(again.model.provider).toBe('openrouter');
-    expect((again as unknown as Record<string, unknown>).ui).toEqual({ chat: { show_thinking: false, tool_display: 'compact', process_after: 'show' } });
+    expect((again as unknown as Record<string, unknown>).ui).toEqual({
+      chat: { show_thinking: false, tool_display: 'compact', process_after: 'show', context_bar: 'linear' },
+    });
   });
 
   it('env keys: names only from getEnvKeys, values live in .flowr/.env', async () => {

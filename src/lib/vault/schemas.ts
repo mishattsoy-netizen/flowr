@@ -134,10 +134,12 @@ export const FlowrConfig = z
             show_thinking: z.boolean().default(true),
             tool_display: z.enum(['compact', 'extended']).default('compact'),
             process_after: z.enum(['show', 'collapse', 'hide']).default('show'),
+            /** Context meter shape above the composer: linear (default) or circular. */
+            context_bar: z.enum(['linear', 'circle']).default('linear'),
           })
-          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show' }),
+          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear' }),
       })
-      .default({ chat: { show_thinking: true, tool_display: 'compact', process_after: 'show' } }),
+      .default({ chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear' } }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })
       .default({ allow_private_urls: false }),

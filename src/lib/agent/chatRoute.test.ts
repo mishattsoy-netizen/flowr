@@ -222,7 +222,8 @@ describe('chat route — plain answers and transcripts', () => {
     expect(status).toBe(200)
     expect(done).toBe(true)
 
-    expect(frames[0]).toEqual({ status: 'Processing…', progress: true })
+    expect(frames[0]).toEqual({ contextWindow: 8192 })
+    expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Processing…', progress: true })
     expect(frames.filter((f) => f.content === 'Hello' || f.content === ' world')).toHaveLength(2)
     const final = frames[frames.length - 1]
     expect(final).toMatchObject({

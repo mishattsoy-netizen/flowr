@@ -61,6 +61,8 @@ export interface ChatDisplaySettings {
   showThinking: boolean
   toolDisplay: 'compact' | 'extended'
   processAfter: 'show' | 'collapse' | 'hide'
+  /** Context meter shape in the composer: linear (default) or circular. */
+  contextBar: 'linear' | 'circle'
 }
 
 export interface SendOptions {
@@ -83,6 +85,7 @@ export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
   showThinking: true,
   toolDisplay: 'compact',
   processAfter: 'show',
+  contextBar: 'linear',
 }
 
 /** Map flowr.yaml `ui.chat` (snake_case, raw) → display settings with safe defaults. */
@@ -92,6 +95,7 @@ export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
     showThinking: typeof chat.show_thinking === 'boolean' ? chat.show_thinking : DEFAULT_CHAT_SETTINGS.showThinking,
     toolDisplay: chat.tool_display === 'extended' ? 'extended' : 'compact',
     processAfter: chat.process_after === 'collapse' || chat.process_after === 'hide' ? chat.process_after : 'show',
+    contextBar: chat.context_bar === 'circle' ? 'circle' : 'linear',
   }
 }
 
@@ -114,6 +118,8 @@ export interface ChatState {
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
   modelSelection: ModelSelection | null
+  /** Real context window reported by the server for the current model (null = default). */
+  contextWindow: number | null
   lastUsage: { promptTokens: number; completionTokens: number } | null
   tempSummary: UiSummary | null
 
@@ -255,6 +261,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
+    contextWindow: null,
     lastUsage: null,
     tempSummary: null,
 
@@ -399,6 +406,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
               model: typeof frame.model === 'string' ? frame.model : m.model,
             }))
             return
+          }
+          if (typeof frame.contextWindow === 'number' && frame.contextWindow > 0) {
+            set({ contextWindow: Math.round(frame.contextWindow) })
           }
           if (typeof frame.status === 'string') {
             if (!statusLocked) {

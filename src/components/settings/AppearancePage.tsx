@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { localClient } from "@/data/localClient";
+import { useChatStore } from "@/data/chatStore";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -34,6 +36,28 @@ export function AppearancePage() {
   const [font, setFont] = useState<"sans" | "serif">("sans");
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [contextBar, setContextBar] = useState<"linear" | "circle">("linear");
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const c = await localClient.getConfig();
+        setContextBar(c.ui?.chat.context_bar === "circle" ? "circle" : "linear");
+      } catch {
+        /* keep default */
+      }
+    })();
+  }, []);
+
+  const saveContextBar = async (v: "linear" | "circle") => {
+    setContextBar(v);
+    useChatStore.getState().setChatSettings({ contextBar: v });
+    try {
+      await localClient.patchConfig({ ui: { chat: { context_bar: v } } } as never);
+    } catch {
+      /* optimistic */
+    }
+  };
 
   return (
     <SettingsPage title="Appearance" lead="How Flowr looks and feels. Colour themes and custom fonts are on the way.">
@@ -109,6 +133,24 @@ export function AppearancePage() {
             >
               The quick brown fox jumps over the lazy dog.
             </p>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection label="Chat">
+        <SettingsRow
+          title="Context meter"
+          description="Shape of the context usage meter in the message bar. Linear is the default."
+          control={
+            <Segmented
+              ariaLabel="Context meter shape"
+              value={contextBar}
+              onChange={(v) => void saveContextBar(v)}
+              options={[
+                { value: "linear", label: "Linear" },
+                { value: "circle", label: "Circular" },
+              ]}
+            />
           }
         />
       </SettingsSection>

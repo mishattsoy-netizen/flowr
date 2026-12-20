@@ -11,10 +11,10 @@ describe('chatSettingsFromConfig', () => {
 
   it('maps snake_case config values and ignores invalid ones', () => {
     expect(
-      chatSettingsFromConfig({ chat: { show_thinking: false, tool_display: 'extended', process_after: 'hide' } }),
-    ).toEqual({ showThinking: false, toolDisplay: 'extended', processAfter: 'hide' })
+      chatSettingsFromConfig({ chat: { show_thinking: false, tool_display: 'extended', process_after: 'hide', context_bar: 'circle' } }),
+    ).toEqual({ showThinking: false, toolDisplay: 'extended', processAfter: 'hide', contextBar: 'circle' })
     expect(
       chatSettingsFromConfig({ chat: { show_thinking: 'yes', tool_display: 'huge', process_after: 'collapse' } }),
-    ).toEqual({ showThinking: true, toolDisplay: 'compact', processAfter: 'collapse' })
+    ).toEqual({ showThinking: true, toolDisplay: 'compact', processAfter: 'collapse', contextBar: 'linear' })
   })
 })
