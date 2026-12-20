@@ -1,0 +1,80 @@
+/**
+ * Agent engine contracts — see docs/agent-loop.md §2.
+ *
+ * One agent, one tool-calling loop. Everything under src/lib/agent is server-side
+ * (never imported by React components).
+ */
+
+/** A single prior exchange restored from a chat transcript. Text only. */
+export interface AgentHistoryItem {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AgentTurn {
+  prompt: string
+  images?: { mime: string; data: Buffer }[]
+  history?: AgentHistoryItem[]
+  chatId?: string
+  signal?: AbortSignal
+  /** Model calls allowed for this turn; 0 = unlimited. Defaults to the engine config. */
+  maxHops?: number
+  context?: {
+    vaultDir?: string
+    /** Approval bridge for guarded tools (run_command) — resolves once the user decides. */
+    approved?: (req: ApprovalRequest) => Promise<ApprovalDecision>
+  }
+}
+
+export type AgentEvent =
+  | { type: 'status'; label: string }
+  | { type: 'text'; delta: string }
+  | { type: 'tool_call'; id: string; name: string; args: unknown }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'usage'; promptTokens: number; completionTokens: number }
+  | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
+  | { type: 'done'; text: string; steps: number; aborted?: boolean }
+  | { type: 'error'; message: string }
+
+export interface AgentEngine {
+  stream(turn: AgentTurn): AsyncIterable<AgentEvent>
+}
+
+/** What a model provider is sent for each tool (JSON Schema parameters). */
+export interface ToolSchema {
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
+export type ApprovalDecision = 'allow_once' | 'allow_always' | 'deny'
+
+export interface ApprovalRequest {
+  id: string
+  command: string
+  /** First tokens of the command, e.g. "git status" — what "Always allow" stores. */
+  prefix: string
+  reason?: string
+}
+
+/** Runtime handed to every tool's execute(). */
+export interface ToolContext {
+  vaultDir?: string
+  signal?: AbortSignal
+  chatId?: string
+  requestApproval?: (req: ApprovalRequest) => Promise<ApprovalDecision>
+  emit?: (event: AgentEvent) => void
+}
+
+/**
+ * A tool the loop can call. `execute` always returns text (the tool result the
+ * model sees); it may also return `{ error: string }` JSON to signal failure.
+ * The loop catches throws/timeouts and turns them into error text as well.
+ */
+export interface ToolDef extends ToolSchema {
+  execute(args: Record<string, unknown>, ctx: ToolContext): Promise<string>
+  /** True only for read-only tools — consecutive parallel-safe calls may run together. */
+  parallelSafe?: boolean
+  /** Per-call timeout; defaults to the engine config (30s). */
+  timeoutMs?: number
+}
