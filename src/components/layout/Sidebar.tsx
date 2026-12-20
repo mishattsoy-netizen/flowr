@@ -2076,7 +2076,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             )}
           </div>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[12.5px] leading-[17px] tracking-wide text-[var(--bone-70)]">
+          <span className="min-w-0 flex-1 truncate text-left text-[14px] tracking-wide text-[var(--bone-70)]">
             {activeWorkspace?.name || 'Vault'}
           </span>
         )}
