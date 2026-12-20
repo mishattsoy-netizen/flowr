@@ -116,7 +116,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
       </a>
       {open ? (
         <span className="absolute bottom-full left-0 z-50 block pb-1.5 text-left font-normal tracking-normal normal-case">
-          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2.5 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
             <span className="flex items-center gap-2">
               <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
                 {isMail ? (
@@ -144,7 +144,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
                 </span>
               </span>
             </span>
-            <span className="mt-2 flex items-center gap-1.5">
+            <span className="mt-1.5 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => void copy()}

@@ -225,14 +225,14 @@ export function ChatHistoryPanel() {
                 setEditTitle(chatConversations.find(c => c.id === menuOpenId)?.title ?? '');
                 setMenuOpenId(null);
               }}
-              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)] hover:text-[var(--bone-100)]"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)] hover:text-[var(--bone-100)]"
             >
               <Pencil strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-60" />
               Rename
             </button>
             <button
               onClick={() => { setConfirmDeleteId(menuOpenId); setMenuOpenId(null); }}
-              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] font-medium tracking-wide text-[#E5484D] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] tracking-wide text-[#E5484D] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]"
             >
               <Trash2 strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-80" />
               Delete

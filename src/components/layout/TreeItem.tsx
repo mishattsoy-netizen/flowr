@@ -1068,7 +1068,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                 : "bg-[var(--bone-10)] text-[var(--bone-100)]"
               : isActive
-                ? "!bg-[var(--bone-10)] text-[var(--bone-100)] font-normal"
+                ? "!bg-[var(--bone-10)] text-[var(--bone-100)]"
                 : isDraggingLocal
                   ? "text-[var(--bone-70)] bg-transparent"
                   : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
@@ -1108,9 +1108,6 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           ) : (
             <span className={cn(
               "ml-[6px] flex-1 text-left truncate leading-snug translate-y-[0.7px]",
-              // Files (notes/canvases/tasks) are regular weight when idle and medium when selected;
-              // folders and workspaces keep the sidebar's medium weight for hierarchy.
-              entity.type === 'workspace' || entity.type === 'folder' ? '' : isActive ? 'font-medium' : 'font-normal',
               isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]"
             )}>
               {stripHtml(entity.title)}

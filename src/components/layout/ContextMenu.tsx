@@ -111,7 +111,7 @@ function MenuItemComponent({
         )}
       >
         {item.icon && <div className="w-4 h-4 shrink-0">{item.icon}</div>}
-        <span className="flex-1 text-left font-medium tracking-wide">{item.label}</span>
+        <span className="flex-1 text-left tracking-wide">{item.label}</span>
         {item.selected && !item.hideCheckmark && <Check strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)] group-hover:text-[var(--bone-100)] shrink-0" />}
         {item.rightElement}
         {item.children && <ChevronRight strokeWidth={2} className={cn("w-3.5 h-3.5 opacity-70", isOpen && "rotate-90")} />}
