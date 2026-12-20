@@ -255,7 +255,7 @@ function TrackerWorkspaceItem({
           )}
         </div>
 
-        <span className="ml-[6px] flex-1 text-left text-[14px] tracking-wide truncate">{ws.title}</span>
+        <span className="ml-[6px] flex-1 text-left text-[14px] leading-snug translate-y-[0.7px] truncate">{ws.title}</span>
         {count > 0 && (
           <span className="shrink-0 w-[22px] h-[22px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[12px] font-ui font-medium text-[var(--bone-70)]">
             {count}
@@ -1677,7 +1677,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                       )}>
                                         <Tag strokeWidth={2} className="w-3.5 h-3.5" />
                                       </div>
-                                      <span className="ml-[6px] flex-1 text-left text-[14px] tracking-wide truncate">{tag}</span>
+                                      <span className="ml-[6px] flex-1 text-left text-[14px] leading-snug translate-y-[0.7px] truncate">{tag}</span>
                                       {tagCount > 0 && (
                                         <span className="shrink-0 w-[22px] h-[22px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[12px] font-ui font-medium text-[var(--bone-70)]">
                                           {tagCount}
