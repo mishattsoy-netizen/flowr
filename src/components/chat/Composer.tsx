@@ -157,10 +157,16 @@ function ContextRing({
         aria-valuenow={info.used}
         aria-valuetext={info.compact}
         onClick={() => setOpen((v) => !v)}
-        className="group relative flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
+        className={cn(
+          'group relative flex items-center outline-none transition-colors',
+          // The percentage pill is the button itself — highlight the pill, not an extra box around it.
+          shape === 'percent'
+            ? 'rounded-[6px]'
+            : 'h-7 rounded-[8px] px-1.5 hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]',
+        )}
       >
         {shape === 'percent' ? (
-          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium tabular-nums text-[var(--bone-70)]">
+          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium tabular-nums text-[var(--bone-70)] transition-colors group-hover:bg-[var(--hover-bg)] group-hover:text-[var(--bone-90)]">
             {Math.round(info.pct)}%
           </span>
         ) : shape === 'circle' ? (
