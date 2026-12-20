@@ -31,7 +31,7 @@ import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 
 const PANEL =
-  'absolute z-50 overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
+  'absolute z-50 rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
 const ROW_PLAIN =
   'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[14px] font-medium tracking-wide transition-colors'
 /** Menu/popup row hover: a translucent highlight so it reads as a highlight over the glass panel, not a solid slab. */
@@ -697,6 +697,7 @@ export function Composer(props: ComposerProps) {
                       </div>
                     ) : null}
                   </div>
+                  <div className="popup-divider" />
                   <button
                     type="button"
                     className={ROW}
