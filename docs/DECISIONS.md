@@ -55,3 +55,13 @@ Excalidraw is dropped from the v0.1 scope. Flowr's canvas becomes a tldraw / Cla
 
 ## 2026-12 — Shell tool right after Slice 5; Hermes parity wave-2 scope file
 The user wants the agent to code, use paid API models, eventually create Flowr plugins (custom widgets, app customization, interactive UI inside chats/notes) and scheduled routines. A `run_command` tool (approval modes ask/allowlist/auto, deny list, timeout, vault-only workdir, audit log) becomes Slice 5b immediately after the agent loop. The rest of the lighter Hermes-parity plan (more providers + failover + usage, routines/cron, full plugins + widgets, browser via MCP) is scoped in `docs/hermes-parity.md` (work order 2a–2e). Browser stays MCP-based — not built into the core.
+
+## 2026-12 — Chat composer: Claude-style single pill + Hermes model picker (task 5.9b)
+
+The composer shows **one** pill on the right, `Model · Effort`, instead of separate model picker and effort pills. Its popover follows Claude's layout: current model row, `Effort →` flyout (Thinking switch for reasoning-capable models, level list with Recommended/✓, explanation line), `More models →` swapping the panel to a Hermes-style model picker (search, provider filter, Favorites / OpenRouter / Local / Gemini groups, effort tags, footer Refresh / Add custom / Edit models). The old Regular/Max + Thinking + Advisor popup is dropped — Advisor and response styles are not carried over.
+
+The `+` popup follows Claude's attach menu: Upload · Attach from vault (note / canvas / workspace…) · Add from GitHub (visible but disabled, not wired). The tools button next to `+` stays unchanged for now.
+
+Effort/thinking are real provider parameters (verified against each provider's docs before coding); streamed reasoning becomes a collapsible "Thinking" block; models with unknown capability simply don't show the controls. Chat display preferences (Show thinking · Compact/Extended tools · Process after answer Show/Collapse/Hide) live in `flowr.yaml` under `ui.chat` so they sync through git. Tool chips stay compact and the process stays visible after the answer by default.
+
+For 5.9 the chat surface is rebuilt as a clean vault-backed chat store + view: the legacy chat slice in `src/data/store.ts` and the Supabase-era `AIAssistant` chat UI are not revived.
