@@ -1762,6 +1762,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                         <Plus strokeWidth={2} className="w-3.5 h-3.5" />
                       </div>
                       <span className="ml-[6px] flex-1 text-left text-[14px] tracking-wide">New Page</span>
+                      <ChevronRight
+                        strokeWidth={2}
+                        className={cn(
+                          "w-3.5 h-3.5 shrink-0 mr-[3px] transition-colors",
+                          newPagePopupPos ? "text-[var(--bone-60)]" : "text-[var(--bone-30)] group-hover:text-[var(--bone-60)]"
+                        )}
+                      />
                     </button>
                     <button
                       onClick={() => {
