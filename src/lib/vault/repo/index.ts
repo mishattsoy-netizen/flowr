@@ -35,6 +35,11 @@ export function createRepo(
     ...brainOps(ctx),
     ...chatsOps(ctx),
     ...configOps(ctx),
+    search: (q: string, limit?: number) => index.search(q, limit),
+    docByPath: (p: string) => {
+      const rel = p.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/^\/+/, '');
+      return index.listDocs().find((d) => d.path === rel && !d.broken) ?? null;
+    },
     rebuildIndex: () => index.rebuildFromVault(),
     docCount: () => index.listDocs().length,
     flush: () => writer.flush(),

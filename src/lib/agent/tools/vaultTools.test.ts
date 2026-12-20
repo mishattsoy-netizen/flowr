@@ -1,0 +1,319 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { ToolRegistry } from '../registry'
+import { builtinTools, registerBuiltinTools } from './index'
+import { createBuiltinEngine } from '../loop'
+import type { AgentEvent } from '../engine'
+import type { ChatMessage, ModelClient, ModelRequest, ModelToolCall } from '../models/types'
+import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
+
+let vaultDir: string
+let repo: VaultRepo
+let reg: ToolRegistry
+
+async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
+  const tool = reg.get(name)
+  if (!tool) throw new Error(`tool not registered: ${name}`)
+  return tool.execute(args, { vaultDir })
+}
+
+function isError(text: string): boolean {
+  try {
+    const v = JSON.parse(text) as { error?: unknown }
+    return typeof v.error === 'string'
+  } catch {
+    return false
+  }
+}
+
+beforeEach(async () => {
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-tools-'))
+  await initVault(vaultDir)
+  repo = createRepo(vaultDir, { debounceMs: 5 })
+  reg = new ToolRegistry()
+  registerBuiltinTools(reg, { repo })
+})
+
+afterEach(async () => {
+  await repo.close()
+  await fs.rm(vaultDir, { recursive: true, force: true })
+})
+
+describe('registerBuiltinTools', () => {
+  it('registers the content, task and brain tools with final names', () => {
+    expect(reg.names().sort()).toEqual(
+      [
+        'brain_add_node',
+        'brain_context',
+        'brain_link',
+        'brain_remove_node',
+        'brain_update_node',
+        'create_content',
+        'create_task',
+        'list_content',
+        'list_tasks',
+        'read_content',
+        'search_content',
+        'update_content',
+        'update_task',
+      ].sort(),
+    )
+    expect(builtinTools({ repo })).toHaveLength(13)
+    // every registered tool exposes a provider-safe schema
+    for (const schema of reg.list()) {
+      expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
+      expect(schema.description.length).toBeGreaterThan(10)
+      expect(schema.parameters.type).toBe('object')
+    }
+  })
+
+  it('marks only read-only tools as parallelSafe', () => {
+    const safe = builtinTools({ repo })
+      .filter((t) => t.parallelSafe)
+      .map((t) => t.name)
+      .sort()
+    expect(safe).toEqual(['brain_context', 'list_content', 'list_tasks', 'read_content', 'search_content'])
+  })
+})
+
+describe('content tools', () => {
+  it('create_content → list_content → read_content round-trip', async () => {
+    const created = await call('create_content', {
+      title: 'Trading Journal',
+      parent_path: 'notes/Journal',
+      content: '# Monday\n\nMarket opened red. I held my plan.',
+      tags: ['trading'],
+    })
+    expect(created).toMatch(/^Created note "Trading Journal" — id n_[0-9a-f]{8}, path notes\/Journal\/[a-z0-9-]+\.md\.$/)
+    const id = created.match(/n_[0-9a-f]{8}/)![0]
+    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+
+    const list = await call('list_content', { path: 'notes' })
+    expect(list).toContain(`[note] ${notePath}`)
+    expect(list).toContain(`(${id})`)
+    expect(list).toContain('[folder] notes/Journal/')
+    expect(isError(list)).toBe(false)
+
+    const raw = await call('read_content', { path: notePath })
+    expect(raw).toContain('title: Trading Journal')
+    expect(raw).toContain('tags:')
+    expect(raw).toContain('trading')
+    expect(raw).toContain('I held my plan.')
+  })
+
+  it('list_content filters by kind and reports a missing folder', async () => {
+    await call('create_content', { title: 'A', content: 'a' })
+    // the vault has no subfolders yet → everything lives directly under notes/
+    expect(await call('list_content', { kind: 'folder' })).toBe('The vault has no notes or canvases yet.')
+    await call('create_content', { title: 'B', parent_path: 'notes/Journal', content: 'b' })
+    const folders = await call('list_content', { kind: 'folder' })
+    expect(folders).toContain('[folder] notes/Journal/')
+    expect(folders).not.toContain('[note]')
+    expect(await call('list_content', { path: 'notes/Nope' })).toBe('Nothing found under "notes/Nope".')
+    expect(isError(await call('list_content', { kind: 'weird' }))).toBe(true)
+  })
+
+  it('search_content finds notes by body text and reports misses', async () => {
+    const created = await call('create_content', { title: 'Painting notes', content: 'Underpainting needs ochre and burnt umber.' })
+    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+    const hits = await call('search_content', { query: 'ochre' })
+    expect(hits).toContain('Painting notes')
+    expect(hits).toContain(`[note] ${notePath}`)
+    expect(isError(hits)).toBe(false)
+
+    expect(await call('search_content', { query: 'zzzznotfound' })).toBe('No results for "zzzznotfound".')
+    expect(isError(await call('search_content', { query: '   ' }))).toBe(true)
+  })
+
+  it('update_content replaces and appends by path, and renames/tags when asked', async () => {
+    const created = await call('create_content', { title: 'Draft', content: 'First line.' })
+    const id = created.match(/n_[0-9a-f]{8}/)![0]
+    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+
+    const replaced = await call('update_content', { path: notePath, content: 'Replaced body.' })
+    expect(replaced).toContain(`Updated note "Draft" (${id})`)
+    let raw = await call('read_content', { path: notePath })
+    expect(raw).toContain('Replaced body.')
+    expect(raw).not.toContain('First line.')
+
+    await call('update_content', { id, content: 'Second line.', mode: 'append', tags: ['x'] })
+    raw = await call('read_content', { path: notePath })
+    expect(raw).toContain('Replaced body.')
+    expect(raw).toContain('Second line.')
+    expect(raw).toContain('x')
+
+    const renamed = await call('update_content', { id, content: 'Replaced body.', title: 'Final' })
+    expect(renamed).toMatch(/Updated note "Final"/)
+  })
+
+  it('update_content validates its inputs and reports missing notes', async () => {
+    expect(isError(await call('update_content', { content: 'x' }))).toBe(true) // no id/path
+    expect(isError(await call('update_content', { id: 'n_00000000' }))).toBe(true) // no content
+    expect(isError(await call('update_content', { id: 'n_deadbeef', content: 'x' }))).toBe(true) // missing note
+    expect(isError(await call('update_content', { path: 'notes/Nope.md', content: 'x' }))).toBe(true)
+    expect(isError(await call('update_content', { id: 'x', content: 'y', mode: 'prepend' }))).toBe(true)
+  })
+
+  it('read_content blocks paths outside the vault and internal files', async () => {
+    expect(isError(await call('read_content', { path: '../outside.txt' }))).toBe(true)
+    expect(isError(await call('read_content', { path: '.flowr/.env' }))).toBe(true)
+    expect(isError(await call('read_content', { path: '.git/config' }))).toBe(true)
+    expect(isError(await call('read_content', { path: 'notes/Does Not Exist.md' }))).toBe(true)
+    expect(isError(await call('read_content', {}))).toBe(true)
+  })
+
+  it('create_content requires a title', async () => {
+    expect(isError(await call('create_content', {}))).toBe(true)
+  })
+})
+
+describe('task tools', () => {
+  it('create_task → list_tasks → update_task (done, priority, due, tag)', async () => {
+    const created = await call('create_task', {
+      title: 'Study maturita maths',
+      priority: 'high',
+      due: '2027-05-20',
+      workspace: 'School',
+      tags: ['school'],
+    })
+    expect(created).toMatch(/^Created task "Study maturita maths" — id t_[0-9a-f]{8}, path tasks\/[a-z0-9-]+\.md, status todo\.$/)
+    const id = created.match(/t_[0-9a-f]{8}/)![0]
+
+    const list = await call('list_tasks')
+    expect(list).toContain('- [ ] Study maturita maths')
+    expect(list).toContain('priority=high')
+    expect(list).toContain('due=2027-05-20')
+    expect(list).toContain('workspace=School')
+    expect(list).toContain('tags=school')
+    expect(list).toContain(`id=${id}`)
+
+    const done = await call('update_task', { id, done: true, priority: 'low', due: null, tag: 'exam' })
+    expect(done).toBe(`Updated task "Study maturita maths" (${id}): status=done.`)
+    const after = await call('list_tasks')
+    expect(after).toContain('- [x] Study maturita maths')
+    expect(after).toContain('priority=low')
+    expect(after).toContain('exam')
+    expect(after).not.toContain('due=')
+
+    expect(await call('list_tasks', { status: 'todo' })).toBe('No tasks match the filter.')
+    expect(await call('list_tasks', { status: 'done' })).toContain('Study maturita maths')
+  })
+
+  it('validates inputs and reports missing tasks', async () => {
+    expect(isError(await call('create_task', {}))).toBe(true)
+    expect(isError(await call('create_task', { title: 'x', status: 'waiting' }))).toBe(true)
+    expect(isError(await call('create_task', { title: 'x', priority: 'urgent' }))).toBe(true)
+    expect(isError(await call('update_task', { id: 't_deadbeef', done: true }))).toBe(true)
+    expect(isError(await call('update_task', { id: 'x' }))).toBe(true)
+    const created = await call('create_task', { title: 'Body task', body: 'some notes' })
+    const id = created.match(/t_[0-9a-f]{8}/)![0]
+    await call('update_task', { id, body: 'changed notes', title: 'Renamed body task' })
+    const task = await repo.getTask(id)
+    expect(task?.title).toBe('Renamed body task')
+    expect(task?.body.trim()).toBe('changed notes')
+    expect(await call('list_tasks')).toContain('Renamed body task')
+  })
+})
+
+describe('brain tools', () => {
+  it('brain_context on an empty brain says so', async () => {
+    expect(await call('brain_context')).toBe('The "main" brain has no active nodes yet.')
+    expect(await call('brain_context', { brain: 'other' })).toBe('The "other" brain has no active nodes yet.')
+  })
+
+  it('brain_add_node → brain_context includes a pinned memory; update changes it', async () => {
+    const added = await call('brain_add_node', {
+      type: 'memory',
+      label: 'Editor',
+      content: 'Prefers Russian in chat, English in code.',
+      pinned: true,
+      priority: 3,
+    })
+    expect(added).toMatch(/^Added memory node "Editor" — id b_[0-9a-f]{8}, path brain\/main\/[a-z0-9-]+\.md\.$/)
+    const id = added.match(/b_[0-9a-f]{8}/)![0]
+
+    const ctx = await call('brain_context')
+    expect(ctx).toContain('[BRAIN]')
+    expect(ctx).toContain('Editor')
+    expect(ctx).toContain('Prefers Russian in chat, English in code.')
+
+    const upd = await call('brain_update_node', { id, label: 'Language', content: 'Russian in chat.', enabled: true })
+    expect(upd).toBe(`Updated brain node ${id} "Language".`)
+    const ctx2 = await call('brain_context')
+    expect(ctx2).toContain('Language')
+    expect(ctx2).toContain('Russian in chat.')
+    expect(ctx2).not.toContain('Prefers Russian in chat')
+  })
+
+  it('brain_link connects two nodes and rejects bad ids', async () => {
+    const a = (await call('brain_add_node', { type: 'memory', label: 'A', content: 'a', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
+    const b = (await call('brain_add_node', { type: 'memory', label: 'B', content: 'b', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
+    expect(await call('brain_link', { from: a, to: b, label: 'related to' })).toBe(`Linked ${a} → ${b}.`)
+
+    const graph = await repo.getBrainGraph('main')
+    const edge = graph.edges.find((e) => e.from === a && e.to === b)
+    expect(edge?.label).toBe('related to')
+
+    expect(isError(await call('brain_link', { from: a, to: a }))).toBe(true)
+    expect(isError(await call('brain_link', { from: a, to: 'b_deadbeef' }))).toBe(true)
+    expect(isError(await call('brain_link', { from: 'b_deadbeef', to: b }))).toBe(true)
+    expect(isError(await call('brain_link', { from: a, to: b, from_side: 'middle' }))).toBe(true)
+  })
+
+  it('brain_remove_node removes the node and drops links pointing at it', async () => {
+    const a = (await call('brain_add_node', { type: 'memory', label: 'A', content: 'a' })).match(/b_[0-9a-f]{8}/)![0]
+    const b = (await call('brain_add_node', { type: 'memory', label: 'B', content: 'b' })).match(/b_[0-9a-f]{8}/)![0]
+    await call('brain_link', { from: a, to: b })
+    expect(await call('brain_remove_node', { id: b })).toBe(`Removed brain node ${b}.`)
+    const graph = await repo.getBrainGraph('main')
+    expect(graph.nodes.map((n) => n.id)).toEqual([a])
+    expect(graph.edges).toEqual([])
+    expect(isError(await call('brain_remove_node', { id: b }))).toBe(true)
+  })
+
+  it('validates node types, labels, brains and updates', async () => {
+    expect(isError(await call('brain_add_node', { type: 'note', label: 'x' }))).toBe(true)
+    expect(isError(await call('brain_add_node', { type: 'memory' }))).toBe(true)
+    expect(isError(await call('brain_add_node', { type: 'memory', label: 'x', brain: 'nope' }))).toBe(true)
+    expect(isError(await call('brain_update_node', { id: 'b_deadbeef', label: 'x' }))).toBe(true)
+    const a = (await call('brain_add_node', { type: 'memory', label: 'A' })).match(/b_[0-9a-f]{8}/)![0]
+    expect(isError(await call('brain_update_node', { id: a }))).toBe(true)
+  })
+})
+
+describe('loop × vault tools', () => {
+  it('a scripted model can create a task through the real registry and read it back', async () => {
+    const reqs: ChatMessage[][] = []
+    let step = 0
+    const calls: ModelToolCall[][] = [
+      [{ id: 'c1', name: 'create_task', arguments: JSON.stringify({ title: 'Buy oils', priority: 'high', due: '2026-12-24' }) }],
+      [{ id: 'c2', name: 'list_tasks', arguments: '{}' }],
+      [],
+    ]
+    const model: ModelClient = {
+      label: 'fake',
+      async chat(req: ModelRequest) {
+        reqs.push(structuredClone(req.messages))
+        const toolCalls = calls[step++] ?? []
+        return { text: toolCalls.length ? '' : 'Task created.', toolCalls }
+      },
+    }
+    const engine = createBuiltinEngine({ model, tools: reg, systemPrompt: () => 'SYS', retryDelaysMs: [1] })
+    const events: AgentEvent[] = []
+    for await (const e of engine.stream({ prompt: 'add a task to buy oils by Dec 24' })) events.push(e)
+
+    const results = events.filter((e) => e.type === 'tool_result')
+    expect(results).toHaveLength(2)
+    expect(results[0]).toMatchObject({ ok: true })
+    expect(results[1]).toMatchObject({ ok: true })
+    const toolMsgs = reqs[2].filter((m) => m.role === 'tool')
+    expect(toolMsgs[0].content).toContain('Created task "Buy oils"')
+    expect(toolMsgs[1].content).toContain('- [ ] Buy oils')
+    expect(toolMsgs[1].content).toContain('priority=high')
+    expect(toolMsgs[1].content).toContain('due=2026-12-24')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Task created.', steps: 3 })
+    expect(await repo.listTasks()).toHaveLength(1)
+  })
+})

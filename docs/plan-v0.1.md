@@ -469,7 +469,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 **Verify:** add node, drag it (position persisted in frontmatter `position`), link two nodes (appears in both files' `links`), restart app → graph identical; editing a brain md in an editor updates the graph after watcher event. **Commit** `feat(brain-ui): vault-backed graph`.
 
-### Task 4.4: Brain agent tools (registered in Slice 5)
+### Task 4.4: Brain agent tools (registered in Slice 5) ✅ done
 
 **Files:** `src/lib/agent/tools/brain.ts` — `brain_context`, `brain_add_node`, `brain_update_node`, `brain_link`, `brain_remove_node` over `repo` + `brain.ts`; tests with tmp vault.
 
@@ -534,7 +534,7 @@ export interface ModelClient {
 
 **Files:** `src/lib/agent/prompt.ts`, test. Contents (in order): core identity/behaviour (a trimmed, rewritten version of the old Flowr system prompt from `Final prompts(active1)/` — short, no router/thinking/advisor talk), `[CURRENT CONTEXT]` date/time, vault `AGENTS.md` (capped 20k chars, same idea as Hermes), Brain section via `buildBrainPromptSection('main')`, skills index (name — description per skill, from `lib/agent/skills.ts`), tool-usage rules. **Test:** contains date, brain text, skill lines; respects caps. **Commit** `feat(agent): system prompt builder`.
 
-### Task 5.6: Vault tools
+### Task 5.6: Vault tools ✅ done
 
 **Files:** `src/lib/agent/tools/content.ts`, `tasks.ts`, `brain.ts` (4.4), `index.ts` (`registerBuiltinTools(registry)`), tests with tmp vault: `list_content`, `search_content`, `read_content`, `create_content`, `update_content`, `list_tasks`, `create_task`, `update_task` — thin wrappers over `repo` + `repo.search`. **Commit** `feat(agent): vault tools`.
 
