@@ -2061,7 +2061,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           "select-none transition-all duration-200 flex items-center mt-auto",
           effectiveCollapsed
             ? "border-t border-[var(--bone-6)] flex-col items-center py-4 h-auto gap-4 px-0 w-full cursor-pointer"
-            : "mx-[10px] mb-3 rounded-[8px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[2px] pr-[2px] py-[2px] gap-[4px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
+            : "mx-[10px] mb-3 rounded-[8px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[2px] pr-[2px] py-[2px] gap-[2px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
           (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
         )}
       >
