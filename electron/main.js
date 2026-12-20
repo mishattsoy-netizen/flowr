@@ -420,6 +420,27 @@ async function createWindow() {
   });
 
   // mainWindow.webContents.openDevTools();
+  // External links always open in the system default browser — never a new Electron window/tab.
+  const appOrigin = `http://127.0.0.1:${nextPort}`;
+  const openExternalUrl = (url) => {
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:') void shell.openExternal(url);
+    } catch {
+      /* ignore malformed URLs */
+    }
+  };
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalUrl(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(appOrigin)) {
+      event.preventDefault();
+      openExternalUrl(url);
+    }
+  });
+
   debugLog(`Loading URL: http://127.0.0.1:${nextPort}`);
   mainWindow.loadURL(`http://127.0.0.1:${nextPort}`);
 

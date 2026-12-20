@@ -615,6 +615,10 @@ html[data-interface-size="big"] {
 .sidebar-root span {
   translate: 0 0.7px;
 }
+/* Chat rows wrap their title in nested spans — only the outer span should be nudged (no double 1.4px shift). */
+.sidebar-root span span {
+  translate: none;
+}
 
 .sidebar-item-row {
   position: relative;
