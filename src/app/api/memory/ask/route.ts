@@ -38,8 +38,9 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    const body = await readJson<{ message?: unknown }>(req);
+    const body = await readJson<{ message?: unknown; target_memory_id?: unknown }>(req);
     const message = typeof body.message === 'string' ? body.message.trim() : '';
+    const targetMemoryId = typeof body.target_memory_id === 'string' && body.target_memory_id.trim() ? body.target_memory_id.trim() : null;
     if (!message) return fail(400, 'message is required');
     if (message.length > 4000) return fail(400, 'message is too long (max 4000 characters)');
     const cfg = await svc.repo.getConfig();
@@ -53,12 +54,14 @@ export async function POST(req: Request): Promise<Response> {
 
     const per = clampInt(cfg.memory.per_memory_tokens, MEMORY_PER_MEMORY_RANGE.min, MEMORY_PER_MEMORY_RANGE.max);
     const all = (await svc.repo.listMemories()).filter((m) => m.status === 'active');
+    const targetMemory = targetMemoryId ? all.find((m) => m.id === targetMemoryId) ?? null : null;
+    if (targetMemoryId && !targetMemory) return fail(404, 'memory not found');
     const terms = queryTerms(message);
     const ranked = all
       .map((m) => ({ m, s: scoreMemory(m, terms) }))
       .sort((a, b) => b.s - a.s)
       .map((x) => x.m);
-    const contextMemories = ranked.slice(0, 60);
+    const contextMemories = targetMemory ? [targetMemory] : ranked.slice(0, 60);
     const groups = (await svc.repo.listGroups()).map((g) => g.name);
     const known = contextMemories.length
       ? contextMemories.map((m) => `id=${m.id} | ${m.title} | group=${m.group} | tags=${m.tags.join(',')} | ${m.body.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')
@@ -72,6 +75,7 @@ Return ONLY a JSON object: {"ops":[{...}]} with at most 5 ops, or {"ops":[]} whe
 - create: new memory; update/merge: target_id required; archive/forget: target_id required.
 - Keep memories short (one idea) and preserve existing facts unless the user asks to change them.
 - If the user asks to forget something, use forget for exact matches; archive if they only want it hidden.
+${targetMemory ? `\nSPECIFIC MEMORY REQUEST: the user is asking about exactly this memory: id=${targetMemory.id} | title=${targetMemory.title}.\nUse target_id="${targetMemory.id}" for update/merge/archive/forget. Do not touch other memories unless the user explicitly asks.` : ''}
 No prose outside JSON.`;
 
     const res = await model.chat({
@@ -88,6 +92,9 @@ No prose outside JSON.`;
       .map((o) => normalizeProposal({ ...o, reason: typeof o.reason === 'string' && o.reason ? `Ask Flowr: ${o.reason}` : 'Ask Flowr' }, { chatId: null, perMemoryTokens: per }))
       .filter((p): p is MemoryProposal => !!p);
     proposals = validateTargets(proposals, all);
+    if (targetMemoryId) {
+      proposals = proposals.filter((p) => p.op === 'create' ? false : p.target_id === targetMemoryId);
+    }
 
     // Dedupe against existing pending proposals (same op/target/title) before adding.
     const pending = await readPending(svc.vaultDir);

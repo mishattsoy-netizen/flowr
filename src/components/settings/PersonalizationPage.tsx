@@ -153,7 +153,7 @@ export function PersonalizationPage() {
           description="Who you are and what you work on — so answers fit you without repeating yourself."
           value={aboutYou}
           onChange={updateAbout}
-          placeholder={"e.g. I'm Misha, a self-taught designer and developer. I'm building Flowr and study business in Prague."}
+          placeholder={"e.g. I work in design and development. I prefer concise answers and practical examples."}
           hint={`${aboutYou.length} / 4000 characters`}
         />
         <div className="min-h-[22px] px-4 pb-3 text-right text-[11.5px] font-normal text-[var(--bone-35)]">

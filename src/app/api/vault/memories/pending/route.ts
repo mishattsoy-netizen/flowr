@@ -55,10 +55,15 @@ export async function POST(req: Request): Promise<Response> {
       if (typeof editsRaw.reason === 'string') edits.reason = editsRaw.reason.trim().slice(0, 240);
       if (editsRaw.lifecycle && typeof editsRaw.lifecycle === 'object') {
         const l = editsRaw.lifecycle as Record<string, unknown>;
+        const temporary = l.temporary === true;
+        const activeUntil = typeof l.active_until === 'string' && l.active_until ? l.active_until : null;
+        if (temporary && (!activeUntil || !Number.isFinite(Date.parse(activeUntil)))) {
+          return fail(400, 'Temporary memories need an end date.');
+        }
         edits.lifecycle = {
-          temporary: l.temporary === true,
+          temporary,
           active_from: typeof l.active_from === 'string' ? l.active_from : null,
-          active_until: typeof l.active_until === 'string' && l.active_until ? l.active_until : null,
+          active_until: temporary ? activeUntil : null,
         };
       }
       if (editsRaw.scope && typeof editsRaw.scope === 'object') {

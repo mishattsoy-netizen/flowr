@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Popup, PopupButton } from '@/components/ui/popup';
 import { Segmented, Select, Switch } from '@/components/settings/kit';
 import { localClient, type LocalConfigState } from '@/data/localClient';
@@ -15,6 +16,8 @@ import {
   type MemoryBudgetPreset,
 } from '@/lib/memory/budget';
 import type { MemorySettingsState } from '@/lib/memory/types';
+import type { MemoryGroupDef } from '@/lib/memory/groups';
+import { groupColor } from './memoryUi';
 
 const SAVING_MODES: Array<{ value: MemorySettingsState['saving']; label: string; text: string }> = [
   { value: 'off', label: 'Off', text: 'Flowr never saves memories on its own. You can still add and edit them by hand.' },
@@ -65,11 +68,13 @@ function ToggleRow({
 export function MemorySettingsPanel({
   settings,
   status,
+  groups,
   onClose,
   onChanged,
 }: {
   settings: MemorySettingsState;
   status: MemoryStatusResponse | null;
+  groups: MemoryGroupDef[];
   onClose: () => void;
   onChanged: () => Promise<void> | void;
 }) {
@@ -80,6 +85,7 @@ export function MemorySettingsPanel({
   const [perText, setPerText] = useState(String(settings.per_memory_tokens));
   const [groupName, setGroupName] = useState('');
   const [groupBusy, setGroupBusy] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<MemoryGroupDef | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -182,6 +188,20 @@ export function MemorySettingsPanel({
     }
   };
 
+  const removeGroup = async (g: MemoryGroupDef) => {
+    setGroupBusy(true);
+    setError(null);
+    try {
+      await memoryClient.removeGroup(g.id || g.name);
+      setConfirmRemove(null);
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not remove group');
+    } finally {
+      setGroupBusy(false);
+    }
+  };
+
   return (
     <Popup
       title="Memory settings"
@@ -217,7 +237,7 @@ export function MemorySettingsPanel({
         />
         <ToggleRow
           title="Suggest related memories"
-          description="Pull in memories that match the current message, not only the pinned core profile."
+          description="When relevant: pull in memories that match the current message, not only Always included ones."
           checked={draft.suggest_related}
           onChange={(v) => void patch({ suggest_related: v })}
         />
@@ -252,13 +272,13 @@ export function MemorySettingsPanel({
       <section className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)]">
         <div className="px-4 py-3.5">
           <div className="flex items-baseline justify-between gap-3">
-            <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Brain budget</div>
+            <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Memory budget</div>
             <div className="text-[12px] font-medium tabular-nums text-[var(--bone-70)]">
               {fmt(previewBudget.effective)} tokens effective
             </div>
           </div>
           <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-            How many memory tokens Flowr may place in the prompt. Presets set both the total and the per-memory limit; Custom lets you type your own.
+            How much memory Flowr may add to a conversation. Presets set both the total and the per-memory size; Custom lets you type your own.
           </p>
           <div className="mt-3">
             <Segmented<MemoryBudgetPreset>
@@ -317,7 +337,7 @@ export function MemorySettingsPanel({
               </>
             ) : (
               <>
-                Fits this {fmt(previewBudget.contextWindow)}-token model. Flowr never uses more than 40% of a model&apos;s context window for memories ({fmt(previewBudget.safetyLimit)} tokens here); up to {fmt(previewBudget.coreLimit)} can be the always-on core profile.
+                Fits this {fmt(previewBudget.contextWindow)}-token model. Flowr never uses more than 40% of a model&apos;s context window for memories ({fmt(previewBudget.safetyLimit)} tokens here); up to {fmt(previewBudget.coreLimit)} can be Always included.
               </>
             )}
           </div>
@@ -326,35 +346,62 @@ export function MemorySettingsPanel({
 
       <section className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)]">
         <div className="px-4 py-3.5">
-          <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Temporary memories</div>
-          <div className="mt-2 flex items-center justify-between gap-4">
-            <p className="text-[12.5px] leading-[1.5] text-[var(--bone-60)]">Default lifetime for a new temporary memory.</p>
-            <div className="flex shrink-0 items-center gap-2">
-              <input
-                aria-label="Default temporary lifetime in days"
-                type="number"
-                min={1}
-                max={365}
-                value={draft.temporary_ttl_days}
-                onChange={(e) => {
-                  const v = clampInt(Number(e.target.value) || 1, 1, 365);
-                  setDraft((d) => ({ ...d, temporary_ttl_days: v }));
-                }}
-                onBlur={() => void patch({ temporary_ttl_days: draft.temporary_ttl_days })}
-                className="h-8 w-[68px] rounded-[8px] bg-[var(--bone-6)] px-2 text-[12.5px] font-normal tabular-nums text-[var(--bone-100)] outline-none transition-colors hover:bg-[var(--bone-10)]"
-              />
-              <span className="text-[12.5px] font-normal text-[var(--bone-60)]">days</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)]">
-        <div className="px-4 py-3.5">
-          <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Add a memory group</div>
+          <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Groups</div>
           <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-            Groups organise memories on this page. Flowr can put learned memories into them.
+            Groups organise memories on this page. Removing a group moves its memories to Other.
           </p>
+          <div className="mt-2 flex flex-col">
+            {groups.map((g) => {
+              const color = groupColor(g.name, groups);
+              const isOther = g.id === 'other' || g.name.toLowerCase() === 'other';
+              const confirming = confirmRemove?.id === g.id;
+              if (confirming) {
+                return (
+                  <div key={g.id || g.name} className="flex min-h-9 items-center gap-2 py-1">
+                    <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-[var(--bone-80)]">
+                      Remove “{g.name}”? Its memories move to Other.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={groupBusy}
+                      onClick={() => setConfirmRemove(null)}
+                      className="inline-flex h-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-2.5 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-40"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={groupBusy}
+                      onClick={() => void removeGroup(g)}
+                      className="inline-flex h-7 shrink-0 items-center justify-center rounded-[8px] bg-[#c2493f] px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-[#cc554b] disabled:opacity-40"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <div key={g.id || g.name} className="group flex min-h-9 items-center gap-2.5 py-0.5">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-normal text-[var(--bone-80)]">{g.name}</span>
+                  {isOther ? (
+                    <span className="px-1 text-[11px] text-[var(--bone-35)]">Fallback</span>
+                  ) : (
+                    <button
+                      type="button"
+                      title={`Remove group ${g.name}`}
+                      aria-label={`Remove group ${g.name}`}
+                      disabled={groupBusy}
+                      onClick={() => setConfirmRemove(g)}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[#E0796F] disabled:opacity-35"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
           <div className="mt-2.5 flex items-center gap-2">
             <input
               aria-label="New group name"
@@ -363,7 +410,7 @@ export function MemorySettingsPanel({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void addGroup();
               }}
-              placeholder="e.g. Trading, Travel, Music"
+              placeholder="Add a group — e.g. Travel, Reading"
               maxLength={40}
               className={inputCls}
             />

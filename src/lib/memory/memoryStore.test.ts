@@ -59,6 +59,39 @@ describe('memory repo + lifecycle', () => {
     await repo.saveGroups([{ name: 'Trading' }, { name: 'Travel' }])
     expect((await repo.listGroups()).map((g) => g.name)).toEqual(expect.arrayContaining(['Trading', 'Travel']))
   })
+
+  it('requires an end date for temporary memories, and keeps it on plain edits', async () => {
+    await expect(
+      repo.createMemory({ title: 'Trip', body: 'Going away.', lifecycle: { temporary: true, active_from: null, active_until: null } }),
+    ).rejects.toThrow(/end date/)
+    const until = '2099-01-10T23:59:59.999Z'
+    const m = await repo.createMemory({ title: 'Trip', body: 'Going away.', lifecycle: { temporary: true, active_from: null, active_until: until } })
+    expect(m.lifecycle.temporary).toBe(true)
+    expect(m.lifecycle.active_until).toBe(until)
+    const edited = await repo.updateMemory(m.id, { title: 'Trip plans', body: 'Going away for two weeks.' })
+    expect(edited.lifecycle.temporary).toBe(true)
+    expect(edited.lifecycle.active_until).toBe(until)
+    await expect(
+      repo.updateMemory(m.id, { lifecycle: { temporary: true, active_from: null, active_until: null } }),
+    ).rejects.toThrow(/end date/)
+  })
+
+  it('adds and removes groups, moves memories to Other and can restore a removed default', async () => {
+    const travel = await repo.addGroup('Travel')
+    expect(travel.map((g) => g.name)).toContain('Travel')
+    const custom = await repo.createMemory({ title: 'Airport bus', body: 'Takes line 12.', group: 'Travel' })
+    const design = await repo.createMemory({ title: 'Swiss grids', body: 'Loves strict grids.', group: 'Design' })
+    const removedCustom = await repo.removeGroup('Travel')
+    expect(removedCustom.moved).toBe(1)
+    expect(removedCustom.groups.map((g) => g.name)).not.toContain('Travel')
+    expect((await repo.getMemory(custom.id))?.group).toBe('Other')
+    const removedDefault = await repo.removeGroup('design')
+    expect(removedDefault.groups.map((g) => g.name)).not.toContain('Design')
+    expect((await repo.getMemory(design.id))?.group).toBe('Other')
+    await expect(repo.removeGroup('Other')).rejects.toThrow(/fallback/)
+    const restored = await repo.addGroup('Design')
+    expect(restored.map((g) => g.name)).toContain('Design')
+  })
 })
 
 describe('brain → memories migration (pre-existing input)', () => {
@@ -170,12 +203,21 @@ describe('memory service — proposals, approvals, safety', () => {
     expect(normalizeProposal({ op: 'create', title: 'Key', body: 'sk-or-v1-1234567890abcdefghijklmnop' }, { perMemoryTokens: 300 })).toBeNull()
     expect(normalizeProposal({ op: 'update', title: 'No target' }, { perMemoryTokens: 300 })).toBeNull()
     expect(normalizeProposal({ op: 'forget', target_id: 'm_12345678', title: 'Old fact' }, { perMemoryTokens: 300 })).not.toBeNull()
+    expect(
+      normalizeProposal({ op: 'create', title: 'No end date', body: 'Temporary without a date.', lifecycle: { temporary: true } }, { perMemoryTokens: 300 }),
+    ).toBeNull()
   })
 
   it('creates/updates/forgets directly and refuses secrets', async () => {
     const created = await applyMemoryOp(repo, 300, 'create', { title: 'Likes oil painting', body: 'Paints daily.', group: 'Design', tags: ['art'] }, { created_by: 'agent', chat_id: 'k_1' })
     expect(created.action).toBe('created')
     expect(created.memory?.source.created_by).toBe('agent')
+    const until = '2099-02-02T23:59:59.999Z'
+    const temp = await repo.createMemory({ title: 'Conference', body: 'In Berlin next month.', lifecycle: { temporary: true, active_from: null, active_until: until } })
+    const rewritten = await applyMemoryOp(repo, 300, 'update', { title: 'Conference trip', body: 'In Berlin, two days.', target_id: temp.id }, { created_by: 'agent' })
+    expect(rewritten.memory?.lifecycle.temporary).toBe(true)
+    expect(rewritten.memory?.lifecycle.active_until).toBe(until)
+    await repo.deleteMemory(temp.id)
     const updated = await applyMemoryOp(repo, 300, 'update', { title: 'Likes oil painting', body: 'Paints daily, studies classical oil.', target_id: created.memory!.id }, { created_by: 'user' })
     expect(updated.action).toBe('updated')
     expect(updated.memory?.body).toContain('classical oil')

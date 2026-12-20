@@ -30,9 +30,10 @@ import type { MemoryProposal, MemoryRecord } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import { MEMORY_BUDGET_PRESET_LABELS } from '@/lib/memory/budget';
 import { MemoryCard } from './MemoryCard';
-import { NewMemoryCard } from './NewMemoryCard';
+import { MemoryDialog, type MemoryDialogInput } from './MemoryDialog';
 import { MemorySettingsPanel } from './MemorySettingsPanel';
 import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
+import { groupColor } from './memoryUi';
 
 type View = 'cards' | 'grid' | 'map';
 const VIEWS: Array<{ value: View; label: string }> = [
@@ -80,144 +81,111 @@ function PendingCard({
     return names.map((n) => ({ value: n, label: n }));
   }, [groups, proposal.group]);
 
-  const reset = () => {
+  const startEdit = () => {
     setTitle(proposal.title);
     setBody(proposal.body);
     setGroup(proposal.group);
+    setEditing(true);
   };
 
   const saveEdit = async () => {
-    if (canEditText && !title.trim()) return;
-    const ok = await onSaveEdit(proposal, canEditText ? { title: title.trim(), body, group } : {});
+    if (!title.trim()) return;
+    const ok = await onSaveEdit(proposal, { title: title.trim(), body, group });
     if (ok) setEditing(false);
   };
 
   return (
-    <article className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span
-          className={cn(
-            'inline-flex h-[21px] items-center rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
-            proposal.op === 'create'
-              ? 'bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)] text-[var(--brand-blue)]'
-              : proposal.op === 'forget' || proposal.op === 'archive'
-                ? 'bg-[#E5484D]/15 text-[#E0796F]'
-                : 'bg-[#D9A441]/15 text-[#D9A441]',
-          )}
-        >
-          {OP_LABELS[proposal.op]}
-        </span>
-        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
-          {proposal.chat_id ? 'From chat' : 'Ask Flowr'}
-        </span>
-        {proposal.priority !== 'normal' && (
-          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-70)]">
-            {proposal.priority === 'core' ? 'Core' : proposal.priority === 'high' ? 'High priority' : 'Low priority'}
+    <>
+      <article className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              'inline-flex h-[21px] items-center rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
+              proposal.op === 'create'
+                ? 'bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)] text-[var(--brand-blue)]'
+                : proposal.op === 'forget' || proposal.op === 'archive'
+                  ? 'bg-[#E5484D]/15 text-[#E0796F]'
+                  : 'bg-[#D9A441]/15 text-[#D9A441]',
+            )}
+          >
+            {OP_LABELS[proposal.op]}
           </span>
-        )}
-      </div>
-
-      {editing ? (
-        <div className="mt-3 flex flex-col gap-2.5">
-          {canEditText && (
-            <>
-              <input aria-label="Pending memory title" className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-              <textarea
-                aria-label="Pending memory content"
-                className={cn(areaCls, 'min-h-[92px]')}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-              <div className="w-[220px] max-w-full">
-                <Select value={group} onChange={setGroup} options={groupOptions} ariaLabel="Group" />
-              </div>
-            </>
-          )}
-          {!canEditText && (
-            <p className="text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
-              Flowr wants to {proposal.op} “{proposal.title}”. Only the decision can be changed here.
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                reset();
-                setEditing(false);
-              }}
-              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void saveEdit()}
-              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-            >
-              Save changes
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onApprove(proposal, canEditText ? { title: title.trim(), body, group } : undefined)}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
-            >
-              <Check className="h-3.5 w-3.5" strokeWidth={2} />
-              Approve
-            </button>
-          </div>
+          <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: groupColor(proposal.group, groups) }} />
+            {proposal.group}
+          </span>
+          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+            {proposal.chat_id ? 'From chat' : 'Ask Flowr'}
+          </span>
         </div>
-      ) : (
-        <>
-          <h3 className="mt-2 text-[14px] font-medium leading-snug text-[var(--bone-100)]">{proposal.title}</h3>
-          {proposal.body && (
-            <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{proposal.body}</p>
-          )}
-          {proposal.reason && <p className="mt-1.5 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">{proposal.reason}</p>}
-          <div className="mt-3 flex flex-wrap justify-end gap-1.5">
+        <h3 className="mt-2 text-[14px] font-medium leading-snug text-[var(--bone-100)]">{proposal.title}</h3>
+        {proposal.body && <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{proposal.body}</p>}
+        {proposal.reason && <p className="mt-1.5 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">{proposal.reason}</p>}
+        <div className="mt-3 flex flex-wrap justify-end gap-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onDiscard(proposal)}
+            className="inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+          >
+            Discard
+          </button>
+          {canEditText && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => onDiscard(proposal)}
-              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                reset();
-                setEditing(true);
-              }}
+              onClick={startEdit}
               className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
             >
               <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
               Edit
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onApprove(proposal)}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
-            >
-              <Check className="h-3.5 w-3.5" strokeWidth={2} />
-              Approve
-            </button>
-          </div>
-        </>
-      )}
-    </article>
-  );
-}
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onApprove(proposal)}
+            className="btn-pop inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter,opacity] duration-150 hover:brightness-110 disabled:opacity-40"
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={2} />
+            Approve
+          </button>
+        </div>
+      </article>
 
-function MiniStat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-[12px] bg-[var(--bone-3)] px-3.5 py-3">
-      <div className="text-[18px] font-medium leading-none tabular-nums text-[var(--bone-100)]">{value}</div>
-      <div className="mt-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">{label}</div>
-    </div>
+      {editing && (
+        <Popup
+          icon={<Pencil className="text-[var(--brand-blue)]" strokeWidth={1.75} />}
+          title="Edit suggestion"
+          description="Flowr suggested this change. Adjust the wording before approving it."
+          width={460}
+          onClose={() => setEditing(false)}
+          actions={
+            <>
+              <PopupButton variant="secondary" onClick={() => setEditing(false)} disabled={busy}>
+                Cancel
+              </PopupButton>
+              <PopupButton variant="primary" onClick={() => void saveEdit()} disabled={busy || !title.trim()}>
+                {busy ? 'Saving…' : 'Save changes'}
+              </PopupButton>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-2.5">
+            <input aria-label="Pending memory title" className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+            <textarea
+              aria-label="Pending memory content"
+              className={cn(areaCls, 'min-h-[96px]')}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <div className="w-[220px] max-w-full">
+              <Select value={group} onChange={setGroup} options={groupOptions} ariaLabel="Group" />
+            </div>
+          </div>
+        </Popup>
+      )}
+    </>
   );
 }
 
@@ -235,6 +203,7 @@ export function MemoryPage() {
   const [ask, setAsk] = useState('');
   const [asking, setAsking] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [editMemory, setEditMemory] = useState<MemoryRecord | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MemoryRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -242,10 +211,10 @@ export function MemoryPage() {
   const refresh = useCallback(async () => {
     try {
       const [list, st] = await Promise.all([memoryClient.list(), memoryClient.status()]);
-      setData(list)
-      setStatus(st)
-      setError(null)
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'))
+      setData(list);
+      setStatus(st);
+      setError(null);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load memories');
     } finally {
@@ -259,6 +228,36 @@ export function MemoryPage() {
 
   const openPersonalization = () => {
     useStore.getState().openModal({ kind: 'settings', tab: 'personalization' });
+  };
+
+  const openCreate = () => {
+    setEditMemory(null);
+    setCreating(true);
+    setView((v) => (v === 'map' ? 'cards' : v));
+  };
+
+  const openEdit = (memory: MemoryRecord) => {
+    setCreating(false);
+    setEditMemory(memory);
+  };
+
+  const saveDialog = async (input: MemoryDialogInput, id?: string) => {
+    if (id) await memoryClient.update(id, input);
+    else await memoryClient.create(input);
+    setNotice('Memory saved.');
+    await refresh();
+  };
+
+  const archiveDialog = async (memory: MemoryRecord, nextStatus: 'active' | 'archived') => {
+    await memoryClient.update(memory.id, { status: nextStatus });
+    setNotice(nextStatus === 'archived' ? 'Memory archived.' : 'Memory restored.');
+    await refresh();
+  };
+
+  const askChange = async (memory: MemoryRecord, message: string) => {
+    const res = await memoryClient.ask(message, memory.id);
+    await refresh();
+    return res;
   };
 
   const approvePending = async (p: MemoryProposal, edits?: Partial<MemoryProposal>) => {
@@ -314,9 +313,7 @@ export function MemoryPage() {
       const res = await memoryClient.ask(message);
       setAsk('');
       if (res.proposals.length > 0) {
-        setNotice(
-          `${res.proposals.length} proposal${res.proposals.length === 1 ? '' : 's'} added to Pending — approve, edit or discard below.`,
-        );
+        setNotice(`${res.proposals.length} suggestion${res.proposals.length === 1 ? '' : 's'} added to Pending — approve, edit or discard below.`);
       } else {
         setNotice(res.message || 'Nothing to change — no memories were edited.');
       }
@@ -343,8 +340,8 @@ export function MemoryPage() {
     }
   };
 
-  const memories = useMemo(() => data?.memories ?? [], [data?.memories])
-  const q = query.trim().toLowerCase()
+  const memories = useMemo(() => data?.memories ?? [], [data?.memories]);
+  const q = query.trim().toLowerCase();
   const visible = useMemo(() => {
     const prio: Record<MemoryRecord['priority'], number> = { core: 0, high: 1, normal: 2, low: 3 };
     return memories
@@ -353,12 +350,7 @@ export function MemoryPage() {
         if (!q) return true;
         return `${m.title}\n${m.body}\n${m.group}\n${m.tags.join(' ')}`.toLowerCase().includes(q);
       })
-      .sort(
-        (a, b) =>
-          Number(b.pinned) - Number(a.pinned) ||
-          prio[a.priority] - prio[b.priority] ||
-          (b.updated ?? '').localeCompare(a.updated ?? ''),
-      );
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || prio[a.priority] - prio[b.priority] || (b.updated ?? '').localeCompare(a.updated ?? ''));
   }, [memories, q, showArchived]);
 
   const grouped = useMemo(() => {
@@ -381,17 +373,18 @@ export function MemoryPage() {
   const budget = status?.budget;
   const budgetPresetLabel =
     MEMORY_BUDGET_PRESET_LABELS.find((p) => p.value === (status?.settings.budget_preset ?? data?.settings.budget_preset))?.label ?? 'Default';
+  const budgetUsedPct = budget ? Math.min(100, Math.round((status!.used.total / Math.max(1, budget.effective)) * 100)) : 0;
   const memorySegments = budget
     ? [
         {
           key: 'core',
-          label: 'Core profile',
+          label: 'Always included',
           tokens: Math.min(status!.used.core, budget.effective),
           color: BUDGET_COLORS.memoryCore,
         },
         {
           key: 'retrieved',
-          label: 'On demand',
+          label: 'When relevant',
           tokens: Math.min(Math.max(0, status!.used.total - status!.used.core), Math.max(0, budget.effective - status!.used.core)),
           color: BUDGET_COLORS.memoryRetrieved,
         },
@@ -402,9 +395,7 @@ export function MemoryPage() {
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Memory</h1>
-        <p className="mt-1.5 max-w-[620px] text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-          What Flowr has learned about you, your preferences and how you like to work. Everything here is a plain file you can edit or delete.
-        </p>
+        <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">What Flowr remembers about you — edit or delete anything here.</p>
       </div>
     </header>
   );
@@ -431,11 +422,8 @@ export function MemoryPage() {
       </button>
       <button
         type="button"
-        onClick={() => {
-          setCreating(true);
-          setView((v) => (v === 'map' ? 'cards' : v));
-        }}
-        className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+        onClick={openCreate}
+        className="btn-pop inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
         New memory
@@ -447,7 +435,10 @@ export function MemoryPage() {
     return (
       <div className="flex h-full min-h-0 w-full flex-col bg-background">
         <div className="shrink-0">
-          <div className="mx-auto w-full max-w-[1080px] px-10 pb-4 pt-7">{header}{toolbar}</div>
+          <div className="mx-auto w-full max-w-[1080px] px-10 pb-4 pt-7">
+            {header}
+            {toolbar}
+          </div>
         </div>
         <div className="min-h-0 flex-1">
           <BrainCanvasPage />
@@ -456,6 +447,7 @@ export function MemoryPage() {
           <MemorySettingsPanel
             settings={data.settings}
             status={status}
+            groups={data.groups}
             onClose={() => setSettingsOpen(false)}
             onChanged={refresh}
           />
@@ -467,7 +459,7 @@ export function MemoryPage() {
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-background">
       <div className="flowr-settings-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1080px] px-10 py-9">
+        <div className="mx-auto w-full max-w-[1080px] px-10 py-8">
           {header}
           {toolbar}
 
@@ -489,22 +481,27 @@ export function MemoryPage() {
             </div>
           ) : data ? (
             <>
-              <form onSubmit={(e) => void submitAsk(e)} className="mt-4 flex items-center gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-1.5 pl-3">
-                <AIAvatar className="h-4 w-4" />
-                <input
-                  aria-label="Ask Flowr to change your memories"
-                  value={ask}
-                  onChange={(e) => setAsk(e.target.value)}
-                  placeholder="Ask Flowr to change a memory — “forget my old address”, “merge these two”, “what do you know about my design taste?”"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-[13px] font-normal text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={asking || !ask.trim()}
-                  className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-35"
-                >
-                  {asking ? 'Asking…' : 'Ask'}
-                </button>
+              {/* Ask Flowr — visible card rather than a hidden strip */}
+              <form onSubmit={(e) => void submitAsk(e)} className="mt-5 rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-2 pl-2.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
+                    <AIAvatar className="h-4 w-4" />
+                  </div>
+                  <input
+                    aria-label="Ask Flowr to change your memories"
+                    value={ask}
+                    onChange={(e) => setAsk(e.target.value)}
+                    placeholder="Ask Flowr to change your memories — rename, merge or forget…"
+                    className="min-w-0 flex-1 bg-transparent py-2 text-[13px] font-normal text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={asking || !ask.trim()}
+                    className="btn-pop inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter,opacity] duration-150 hover:brightness-110 disabled:pointer-events-none disabled:opacity-35"
+                  >
+                    {asking ? 'Asking…' : 'Ask Flowr'}
+                  </button>
+                </div>
               </form>
               {notice && (
                 <div className="mt-2 flex items-start justify-between gap-3 px-1 text-[12.5px] leading-relaxed text-[var(--bone-60)]">
@@ -521,10 +518,10 @@ export function MemoryPage() {
                 </div>
               )}
 
-              {/* Budget + stats */}
+              {/* Memory budget */}
               {status && budget && (
-                <section className="mt-6 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <section className="mt-5 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <h2 className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Memory budget</h2>
                       <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-70)]">
@@ -532,45 +529,28 @@ export function MemoryPage() {
                         {status.settings.budget_preset !== 'custom' ? ` · ${formatMemoryTokens(status.settings.total_tokens)}` : ''}
                       </span>
                       {budget.clamped && (
-                        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[#D9A441]/15 px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
+                        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[#D9A441]/15 px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
                           Clamped on this model
                         </span>
                       )}
                     </div>
-                    <div className="text-[12.5px] font-medium tabular-nums text-[var(--bone-90)]">
-                      {formatMemoryTokens(status.used.total)} / {formatMemoryTokens(budget.effective)} tokens used
-                      <span className="ml-1.5 font-normal text-[var(--bone-35)]">in the prompt now</span>
+                    <div
+                      title={`${status.used.total} of ${budget.effective} tokens in the prompt now`}
+                      className="text-[12.5px] font-normal tabular-nums text-[var(--bone-60)]"
+                    >
+                      <span className="font-medium text-[var(--bone-90)]">{budgetUsedPct}%</span> used
                     </div>
                   </div>
                   <BudgetBar segments={memorySegments} total={budget.effective} ariaLabel="Memory budget usage" className="mt-3" />
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] leading-[1.5] font-normal text-[var(--bone-60)]">
-                    <span>
-                      Core profile <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatMemoryTokens(status.used.core)} / {formatMemoryTokens(budget.coreLimit)}</span>
-                    </span>
-                    <span>
-                      Per memory limit <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatMemoryTokens(status.settings.per_memory_tokens)} tokens</span>
-                    </span>
-                    <span>
-                      Model window <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatMemoryTokens(budget.contextWindow)}</span>
-                    </span>
-                    {budget.clamped ? (
-                      <span className="text-[#D9A441]">
-                        Your {formatMemoryTokens(budget.configured)} budget is clamped to {formatMemoryTokens(budget.effective)} — Flowr keeps 60% of the window for chat.
-                      </span>
-                    ) : (
-                      <span>On-demand memories fill the rest as they become relevant.</span>
-                    )}
-                  </div>
+                  <p className="mt-2 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">
+                    Always included memories go into every chat. Others are only added when they match your message.
+                  </p>
+                  {budget.clamped && (
+                    <p className="mt-1 text-[11.5px] leading-[1.5] text-[#D9A441]">
+                      Using {formatMemoryTokens(budget.effective)} instead of {formatMemoryTokens(budget.configured)} on this model — 60% of the window stays free for chat.
+                    </p>
+                  )}
                 </section>
-              )}
-
-              {status && (
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <MiniStat value={String(status.stats.active)} label="Active memories" />
-                  <MiniStat value={String(status.stats.groups)} label="Groups" />
-                  <MiniStat value={String(status.stats.temporary)} label="Temporary" />
-                  <MiniStat value={String(status.stats.newThisWeek)} label="New this week" />
-                </div>
               )}
 
               {status && status.stats.archived > 0 && (
@@ -589,8 +569,8 @@ export function MemoryPage() {
               {/* Pending proposals */}
               {data.pending.length > 0 && (
                 <section className="mt-6">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
-                    <h2 className="text-[17px] font-semibold text-[var(--bone-90)]">Pending</h2>
+                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Pending</h2>
                     <span className="text-[12px] font-normal text-[var(--bone-35)]">
                       {data.pending.length} waiting for your review
                     </span>
@@ -611,11 +591,11 @@ export function MemoryPage() {
                 </section>
               )}
 
-              {/* From you — user-authored personalization, read-only here */}
+              {/* From you — user-authored personalization, quiet and read-only here */}
               {showFromYou && (
                 <section className="mt-6">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
-                    <h2 className="text-[17px] font-semibold text-[var(--bone-90)]">From you</h2>
+                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">From you</h2>
                     <span className="text-[12px] font-normal text-[var(--bone-35)]">Written by you · edit in Personalization</span>
                   </div>
                   {fromYouHasContent ? (
@@ -656,17 +636,17 @@ export function MemoryPage() {
                       </article>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-4">
+                    <div className="flex items-center gap-4 rounded-[16px] border border-[var(--bone-6)] bg-[var(--bone-2)] px-4 py-3.5">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[13.5px] font-medium leading-snug text-[var(--bone-100)]">Nothing written by you yet</div>
-                        <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-                          Tell Flowr who you are and how it should talk to you — kept separate from what it learns on its own.
+                        <div className="text-[13px] font-medium leading-snug text-[var(--bone-60)]">Nothing written by you yet</div>
+                        <div className="mt-0.5 text-[12px] leading-[1.5] text-[var(--bone-35)]">
+                          Add your own details and instructions in Personalization — kept separate from what Flowr learns.
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={openPersonalization}
-                        className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+                        className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] px-3 text-[12.5px] font-medium text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
                       >
                         Open Personalization
                       </button>
@@ -675,28 +655,14 @@ export function MemoryPage() {
                 </section>
               )}
 
-              {/* New memory form */}
-              {creating && (
-                <section className="mt-6">
-                  <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">New memory</div>
-                  <NewMemoryCard
-                    groups={data.groups}
-                    perMemoryLimit={perMemoryLimit}
-                    onSaved={async () => {
-                      setCreating(false);
-                      setNotice('Memory saved.');
-                      await refresh();
-                    }}
-                    onCancel={() => setCreating(false)}
-                  />
-                </section>
-              )}
-
               {/* Grouped memories */}
               {grouped.map(([groupName, items]) => (
-                <section key={groupName} className="mt-7">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
-                    <h2 className="text-[17px] font-semibold text-[var(--bone-90)]">{groupName}</h2>
+                <section key={groupName} className="mt-6">
+                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                    <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold leading-snug text-[var(--bone-90)]">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: groupColor(groupName, data.groups) }} />
+                      {groupName}
+                    </h2>
                     <span className="text-[12px] font-normal text-[var(--bone-35)]">
                       {items.length} {items.length === 1 ? 'memory' : 'memories'}
                     </span>
@@ -707,10 +673,9 @@ export function MemoryPage() {
                         <MemoryCard
                           key={m.id}
                           memory={m}
-                          groups={data.groups}
                           perMemoryLimit={perMemoryLimit}
                           view="grid"
-                          onChanged={refresh}
+                          onOpen={openEdit}
                           onRequestDelete={setDeleteTarget}
                         />
                       ))}
@@ -721,10 +686,9 @@ export function MemoryPage() {
                         <MemoryCard
                           key={m.id}
                           memory={m}
-                          groups={data.groups}
                           perMemoryLimit={perMemoryLimit}
                           view="cards"
-                          onChanged={refresh}
+                          onOpen={openEdit}
                           onRequestDelete={setDeleteTarget}
                         />
                       ))}
@@ -733,21 +697,21 @@ export function MemoryPage() {
                 </section>
               ))}
 
-              {visible.length === 0 && !creating && (
-                <div className="mt-7 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-10 text-center">
+              {visible.length === 0 && (
+                <div className="mt-6 rounded-[16px] border border-[var(--bone-6)] bg-[var(--bone-2)] px-5 py-10 text-center">
                   {memories.length === 0 ? (
                     <>
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
                         <LayoutList className="h-4 w-4" strokeWidth={2} />
                       </div>
-                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-100)]">No memories yet</div>
+                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-90)]">No memories yet</div>
                       <div className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
-                        Flowr learns as you chat — or add one yourself. Pin the important ones to always include them in the core profile.
+                        Flowr learns as you chat — or add one yourself. Turn on Always include for memories you want in every chat.
                       </div>
                       <button
                         type="button"
-                        onClick={() => setCreating(true)}
-                        className="mt-4 inline-flex h-8 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110"
+                        onClick={openCreate}
+                        className="btn-pop mt-4 inline-flex h-8 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110"
                       >
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                         Add your first memory
@@ -758,7 +722,7 @@ export function MemoryPage() {
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
                         <LayoutGrid className="h-4 w-4" strokeWidth={2} />
                       </div>
-                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-100)]">
+                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-90)]">
                         {q ? `No memories match “${query.trim()}”` : 'No memories to show'}
                       </div>
                       <div className="mt-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
@@ -781,11 +745,11 @@ export function MemoryPage() {
 
               {/* Activity */}
               {data.activity.length > 0 && (
-                <section className="mt-9 border-t border-[var(--bone-6)] pt-5">
-                  <h2 className="px-4 text-[14px] font-medium text-[var(--bone-90)]">Recent activity</h2>
+                <section className="mt-8 border-t border-[var(--bone-6)] pt-4">
+                  <h2 className="px-1 text-[14px] font-medium text-[var(--bone-60)]">Recent activity</h2>
                   <ul className="mt-1 flex flex-col">
                     {data.activity.slice(0, 8).map((a) => (
-                      <li key={a.id} className="flex items-baseline gap-3 px-4 py-2 text-[12.5px] leading-[1.5]">
+                      <li key={a.id} className="flex items-baseline gap-3 px-1 py-2 text-[12.5px] leading-[1.5]">
                         <span className="w-[92px] shrink-0 text-[11.5px] font-normal tabular-nums text-[var(--bone-35)]">
                           {new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                         </span>
@@ -811,8 +775,26 @@ export function MemoryPage() {
         <MemorySettingsPanel
           settings={data.settings}
           status={status}
+          groups={data.groups}
           onClose={() => setSettingsOpen(false)}
           onChanged={refresh}
+        />
+      )}
+
+      {(creating || editMemory) && data && (
+        <MemoryDialog
+          key={editMemory?.id ?? 'new'}
+          memory={editMemory}
+          groups={data.groups}
+          perMemoryLimit={perMemoryLimit}
+          onSave={saveDialog}
+          onDelete={(m) => setDeleteTarget(m)}
+          onArchive={archiveDialog}
+          onAskChange={askChange}
+          onClose={() => {
+            setCreating(false);
+            setEditMemory(null);
+          }}
         />
       )}
 

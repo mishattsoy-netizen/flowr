@@ -51,7 +51,6 @@ export interface MemorySettingsState {
   total_tokens: number;
   per_memory_tokens: number;
   background_model: 'auto' | { provider: FlowrConfig['model']['provider']; model: string };
-  temporary_ttl_days: number;
 }
 
 export interface MemoryGroupFile {

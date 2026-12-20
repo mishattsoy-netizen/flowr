@@ -113,15 +113,20 @@ export const memoryClient = {
       method: 'POST',
       body: JSON.stringify({ id, action: 'discard' }),
     }),
-  ask: (message: string) =>
+  ask: (message: string, targetMemoryId?: string) =>
     api<{ proposals: MemoryProposal[]; message: string }>('/api/memory/ask', {
       method: 'POST',
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, ...(targetMemoryId ? { target_memory_id: targetMemoryId } : {}) }),
     }),
   addGroup: (name: string) =>
     api<{ groups: MemoryGroupDef[] }>('/api/vault/memories/groups', {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ action: 'add', name }),
+    }),
+  removeGroup: (id: string) =>
+    api<{ groups: MemoryGroupDef[]; moved: number }>('/api/vault/memories/groups', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'remove', id }),
     }),
 };
 

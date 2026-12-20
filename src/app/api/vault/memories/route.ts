@@ -69,6 +69,9 @@ export async function POST(req: Request): Promise<Response> {
     const lifeRaw = body.lifecycle && typeof body.lifecycle === 'object' ? (body.lifecycle as Record<string, unknown>) : {};
     const temporary = lifeRaw.temporary === true;
     const activeUntil = typeof lifeRaw.active_until === 'string' && lifeRaw.active_until ? lifeRaw.active_until : null;
+    if (temporary && (!activeUntil || !Number.isFinite(Date.parse(activeUntil)))) {
+      return fail(400, 'Temporary memories need an end date.');
+    }
     const created = await svc.repo.createMemory({
       title,
       body: fitMemoryBody(rawBody, per),
@@ -80,7 +83,7 @@ export async function POST(req: Request): Promise<Response> {
       lifecycle: {
         temporary,
         active_from: null,
-        active_until: temporary ? activeUntil ?? new Date(Date.now() + cfg.memory.temporary_ttl_days * 86_400_000).toISOString() : null,
+        active_until: temporary ? activeUntil : null,
       },
       source: { created_by: 'user', chat_id: null, note_paths: [] },
       links: Array.isArray(body.links)

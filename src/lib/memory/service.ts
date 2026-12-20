@@ -69,7 +69,8 @@ export async function applyMemoryOp(
     ...(data.priority ? { priority: data.priority } : {}),
     ...(typeof data.pinned === 'boolean' ? { pinned: data.pinned } : {}),
     ...(data.scope ? { scope: data.scope } : {}),
-    ...(data.lifecycle ? { lifecycle: data.lifecycle } : {}),
+    // Never clear an existing end date just because a rewrite op omitted temporary info.
+    ...(data.lifecycle?.temporary === true ? { lifecycle: data.lifecycle } : {}),
     status: target.status,
   };
   const memory = await repo.updateMemory(target.id, patch);
@@ -152,11 +153,12 @@ export function normalizeProposal(
   const lifecycleRaw = raw.lifecycle && typeof raw.lifecycle === 'object' ? (raw.lifecycle as Record<string, unknown>) : {};
   const temporary = lifecycleRaw.temporary === true || ttlDays !== null;
   const activeUntil =
-    typeof lifecycleRaw.active_until === 'string'
+    typeof lifecycleRaw.active_until === 'string' && Number.isFinite(Date.parse(lifecycleRaw.active_until))
       ? lifecycleRaw.active_until
       : ttlDays !== null
         ? new Date(Date.now() + ttlDays * 86_400_000).toISOString()
         : null;
+  if (temporary && !activeUntil) return null;
   const scopeRaw = raw.scope && typeof raw.scope === 'object' ? (raw.scope as Record<string, unknown>) : {};
   const scopeType = scopeRaw.type === 'workspace' || scopeRaw.type === 'folder' ? scopeRaw.type : 'global';
   const priority = raw.priority === 'low' || raw.priority === 'high' || raw.priority === 'core' ? raw.priority : 'normal';

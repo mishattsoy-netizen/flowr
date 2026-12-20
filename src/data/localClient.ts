@@ -49,7 +49,6 @@ export interface LocalConfigState {
     total_tokens: number;
     per_memory_tokens: number;
     background_model: 'auto' | { provider: AIProviderId; model: string };
-    temporary_ttl_days: number;
   };
   ui?: {
     chat: {

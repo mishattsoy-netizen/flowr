@@ -78,10 +78,15 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
     }
     if (body.lifecycle && typeof body.lifecycle === 'object') {
       const l = body.lifecycle as Record<string, unknown>;
+      const temporary = l.temporary === true;
+      const activeUntil = typeof l.active_until === 'string' && l.active_until ? l.active_until : null;
+      if (temporary && (!activeUntil || !Number.isFinite(Date.parse(activeUntil)))) {
+        return fail(400, 'Temporary memories need an end date.');
+      }
       patch.lifecycle = {
-        temporary: l.temporary === true,
+        temporary,
         active_from: typeof l.active_from === 'string' ? l.active_from : null,
-        active_until: typeof l.active_until === 'string' && l.active_until ? l.active_until : null,
+        active_until: temporary ? activeUntil : null,
       };
     }
     if (body.links !== undefined && Array.isArray(body.links)) {

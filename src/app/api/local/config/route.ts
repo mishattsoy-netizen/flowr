@@ -179,10 +179,6 @@ export async function PUT(req: Request): Promise<Response> {
           nextMemory.background_model = { provider: prov, model: model.trim() };
         } else return fail(400, 'memory.background_model must be auto or { provider, model }.');
       }
-      if (m.temporary_ttl_days !== undefined) {
-        if (typeof m.temporary_ttl_days !== 'number' || !Number.isFinite(m.temporary_ttl_days)) return fail(400, 'memory.temporary_ttl_days must be a number.');
-        nextMemory.temporary_ttl_days = clampInt(m.temporary_ttl_days, 1, 365);
-      }
       if (Object.keys(nextMemory).length > 0) patch.memory = nextMemory;
     }
     if (isObject(body.ui) && isObject(body.ui.chat)) {

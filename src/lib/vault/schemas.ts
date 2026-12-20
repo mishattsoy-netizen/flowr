@@ -237,7 +237,6 @@ export const FlowrConfig = z
         background_model: z
           .union([z.literal('auto'), z.object({ provider: z.enum(['ollama', 'lmstudio', 'openrouter', 'gemini']), model: z.string() })])
           .default('auto'),
-        temporary_ttl_days: z.number().min(1).max(365).default(30),
       })
       .default({
         saving: 'default',
@@ -247,7 +246,6 @@ export const FlowrConfig = z
         total_tokens: 2000,
         per_memory_tokens: 300,
         background_model: 'auto',
-        temporary_ttl_days: 30,
       }),
     skills: z
       .object({ dirs: z.array(z.string()).default(['skills']) })
