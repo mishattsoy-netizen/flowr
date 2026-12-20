@@ -97,6 +97,9 @@ export const FlowrConfig = z
         provider: z.enum(['ollama', 'lmstudio', 'openrouter', 'gemini']).default('ollama'),
         model: z.string().default(''),
         temperature: z.number().default(0.7),
+        /** Reasoning defaults for the selected model (5.9b); per-chat overrides live in the UI. */
+        thinking: z.boolean().optional(),
+        effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
       })
       .default({ provider: 'ollama', model: '', temperature: 0.7 }),
     local: z

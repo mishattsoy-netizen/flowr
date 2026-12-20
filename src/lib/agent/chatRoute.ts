@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
 import { createModelClient } from './models'
-import type { ChatMessage, ModelClient, ModelClientConfig, ModelEnv, ModelProviderId } from './models/types'
+import { isEffortLevel, type ChatMessage, type EffortLevel, type ModelClient, type ModelClientConfig, type ModelEnv, type ModelProviderId } from './models/types'
 import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
 import { ToolRegistry } from './registry'
 import { collectSystemPrompt } from './prompt'
@@ -194,6 +194,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const isTemp = body.isTempChat === true
     const requestedChatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
     const maxHops = typeof body.maxHops === 'number' && body.maxHops >= 0 ? Math.trunc(body.maxHops) : undefined
+    const bodyEffort: EffortLevel | undefined = isEffortLevel(body.effort) ? body.effort : undefined
+    const bodyThinking: boolean | undefined = typeof body.thinking === 'boolean' ? body.thinking : undefined
 
     const encoder = new TextEncoder()
     const stream = new ReadableStream<Uint8Array>({
@@ -264,6 +266,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             }
           }
 
+          // Per-chat choice (body) overrides the vault default from flowr.yaml `model.effort` / `model.thinking`.
+          const effort: EffortLevel | null = bodyEffort ?? cfg.model.effort ?? null
+          const thinking: boolean | undefined = bodyThinking ?? cfg.model.thinking
+
           const contextWindow = deps.engineOptions?.contextWindow ?? DEFAULT_CONTEXT_WINDOW
           const compressLimitTokens = Math.max(128, Math.floor(contextWindow * 0.15))
           let autoCompressed = false
@@ -314,6 +320,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             history: toAgentHistory(history),
             chatId: chatId ?? undefined,
             signal: req.signal,
+            effort,
+            thinking,
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             switch (ev.type) {
@@ -323,6 +331,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               case 'text':
                 text += ev.delta
                 send({ content: ev.delta })
+                break
+              case 'thinking':
+                send({ type: 'thinking', delta: ev.delta })
                 break
               case 'tool_call':
                 toolArgs.set(ev.id, ev.args)

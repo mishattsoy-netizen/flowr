@@ -15,7 +15,44 @@ export interface GeminiOptions {
 
 interface GeminiPart {
   text?: string
+  /** Thought-summary parts carry thought: true (docs: includeThoughts). */
+  thought?: boolean
   functionCall?: { name?: string; args?: Record<string, unknown> }
+}
+
+/**
+ * Gemini thinking controls (docs: generationConfig.thinkingConfig):
+ *  - Gemini 2.5: thinkingBudget (0 = off, -1 = dynamic default);
+ *  - Gemini 3/4: thinkingLevel "minimal" | "low" | "medium" | "high" (cannot be disabled below minimal).
+ */
+export function geminiThinkingConfig(
+  modelId: string,
+  req: { effort?: string | null; thinking?: boolean },
+): Record<string, unknown> | null {
+  const id = modelId.toLowerCase()
+  const is25 = id.startsWith('gemini-2.5')
+  const isNew = /^gemini-(3|4)/.test(id)
+  if (is25) {
+    if (req.thinking === false) return { thinkingBudget: 0 }
+    if (req.thinking === true) return { includeThoughts: true }
+    return null
+  }
+  if (isNew) {
+    const levelMap: Record<string, 'minimal' | 'low' | 'medium' | 'high'> = {
+      minimal: 'minimal',
+      low: 'low',
+      medium: 'medium',
+      high: 'high',
+      xhigh: 'high',
+      max: 'high',
+    }
+    if (req.thinking === false) return { thinkingLevel: 'minimal' }
+    const level = req.effort && levelMap[req.effort] ? levelMap[req.effort] : null
+    if (level) return { thinkingLevel: level, includeThoughts: true }
+    if (req.thinking === true) return { includeThoughts: true }
+    return null
+  }
+  return null
 }
 
 interface GeminiChunk {
@@ -111,7 +148,11 @@ export function gemini(opts: GeminiOptions): ModelClient {
       const { system, contents } = toGeminiContents(req.messages)
       const body: Record<string, unknown> = { contents }
       if (system) body.systemInstruction = { parts: [{ text: system }] }
-      if (typeof opts.temperature === 'number') body.generationConfig = { temperature: opts.temperature }
+      const genConfig: Record<string, unknown> = {}
+      if (typeof opts.temperature === 'number') genConfig.temperature = opts.temperature
+      const thinkingConfig = geminiThinkingConfig(modelId, { effort: req.effort, thinking: req.thinking })
+      if (thinkingConfig) genConfig.thinkingConfig = thinkingConfig
+      if (Object.keys(genConfig).length) body.generationConfig = genConfig
       if (req.tools?.length) {
         body.tools = [
           {
@@ -150,6 +191,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
       if (!res.body) throw new ModelError(provider, 'Gemini returned no response body', { retryable: true })
 
       let text = ''
+      let reasoning = ''
       let finishReason: string | null = null
       let usage: ModelUsage | undefined
       let reportedModel: string | undefined
@@ -180,6 +222,11 @@ export function gemini(opts: GeminiOptions): ModelClient {
           if (!cand) return
           for (const part of cand.content?.parts ?? []) {
             if (typeof part.text === 'string' && part.text.length > 0) {
+              if (part.thought === true) {
+                reasoning += part.text
+                req.onReasoning?.(part.text)
+                continue
+              }
               text += part.text
               req.onDelta?.(part.text)
             }
@@ -203,6 +250,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
 
       return {
         text,
+        ...(reasoning ? { reasoning } : {}),
         toolCalls: finalizeToolCalls(calls, finishReason ?? 'stop', req.tools),
         finishReason: finishReason ?? 'stop',
         ...(usage ? { usage } : {}),

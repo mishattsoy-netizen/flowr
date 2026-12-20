@@ -26,6 +26,8 @@ interface StreamChunk {
   choices?: Array<{
     delta?: {
       content?: string | null
+      reasoning?: string | null
+      reasoning_content?: string | null
       tool_calls?: Array<{
         index?: number | null
         id?: string | number | null
@@ -74,6 +76,13 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
         body.tool_choice = 'auto'
       }
       if (opts.includeUsage) body.stream_options = { include_usage: true }
+      // OpenRouter reasoning controls (docs: reasoning.effort = max|xhigh|high|medium|low|minimal|none).
+      // LM Studio ignores effort via the API, so nothing is sent there.
+      if (provider === 'openrouter') {
+        if (req.thinking === false) body.reasoning = { effort: 'none' }
+        else if (req.effort) body.reasoning = { effort: req.effort }
+        else if (req.thinking === true) body.reasoning = { enabled: true }
+      }
 
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -104,6 +113,7 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
       if (!res.body) throw new ModelError(provider, 'The provider returned no response body', { retryable: true })
 
       let text = ''
+      let reasoning = ''
       let finishReason: string | null = null
       let usage: ModelUsage | undefined
       let reportedModel: string | undefined
@@ -141,6 +151,17 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
           if (!choice) return
           const delta = choice.delta
           if (delta) {
+            // OpenRouter streams reasoning as delta.reasoning; some gateways use reasoning_content.
+            const rDelta =
+              typeof delta.reasoning === 'string' && delta.reasoning.length > 0
+                ? delta.reasoning
+                : typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0
+                  ? delta.reasoning_content
+                  : ''
+            if (rDelta) {
+              reasoning += rDelta
+              req.onReasoning?.(rDelta)
+            }
             if (typeof delta.content === 'string' && delta.content.length > 0) {
               text += delta.content
               req.onDelta?.(delta.content)
@@ -164,6 +185,7 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
       const effectiveFinish = toolCalls.some((t) => t.truncated) ? 'length' : (finishReason ?? 'stop')
       return {
         text,
+        ...(reasoning ? { reasoning } : {}),
         toolCalls,
         finishReason: effectiveFinish,
         ...(usage ? { usage } : {}),

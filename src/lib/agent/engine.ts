@@ -19,6 +19,10 @@ export interface AgentTurn {
   signal?: AbortSignal
   /** Model calls allowed for this turn; 0 = unlimited. Defaults to the engine config. */
   maxHops?: number
+  /** Reasoning effort for models that accept it (5.9b). */
+  effort?: import('./models/types').EffortLevel | null
+  /** Thinking on/off for reasoning models (5.9b). */
+  thinking?: boolean
   context?: {
     vaultDir?: string
     /** Approval bridge for guarded tools (run_command) — resolves once the user decides. */
@@ -29,6 +33,7 @@ export interface AgentTurn {
 export type AgentEvent =
   | { type: 'status'; label: string }
   | { type: 'text'; delta: string }
+  | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string }
   | { type: 'usage'; promptTokens: number; completionTokens: number }

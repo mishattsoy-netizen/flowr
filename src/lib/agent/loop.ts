@@ -217,11 +217,14 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             messages,
             tools,
             signal,
+            effort: turn.effort,
+            thinking: turn.thinking,
             onDelta: (t) => {
               hopText += t
               deltaEmitted = true
               emit({ type: 'text', delta: t })
             },
+            onReasoning: (t) => emit({ type: 'thinking', delta: t }),
           })
           if (!deltaEmitted && res.text) {
             hopText = res.text

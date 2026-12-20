@@ -24,15 +24,39 @@ export interface ModelUsage {
   completionTokens: number
 }
 
+/** Reasoning effort levels (superset of what providers accept; mapped per provider). */
+export type EffortLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export const EFFORT_LEVELS: readonly EffortLevel[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+export const EFFORT_LABELS: Record<EffortLevel, string> = {
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra High',
+  max: 'Max',
+}
+export function isEffortLevel(v: unknown): v is EffortLevel {
+  return typeof v === 'string' && (EFFORT_LEVELS as readonly string[]).includes(v)
+}
+
 export interface ModelRequest {
   messages: ChatMessage[]
   tools?: ToolSchema[]
   signal?: AbortSignal
   onDelta?: (text: string) => void
+  /** Reasoning effort for models that accept it (undefined = model default). */
+  effort?: EffortLevel | null
+  /** Thinking on/off for reasoning models (undefined = model default). */
+  thinking?: boolean
+  /** Streaming reasoning text, when the provider returns it separately. */
+  onReasoning?: (text: string) => void
 }
 
 export interface ModelResponse {
   text: string
+  /** Full reasoning text when the provider streamed it separately (for transcripts/debugging). */
+  reasoning?: string
   toolCalls: ModelToolCall[]
   finishReason?: string
   usage?: ModelUsage

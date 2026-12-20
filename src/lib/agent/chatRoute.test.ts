@@ -17,7 +17,7 @@ import type { VaultService } from '@/lib/vault/service'
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
-type Step = { text?: string; deltas?: string[]; toolCalls?: ModelToolCall[] } | { throws: unknown }
+type Step = { text?: string; deltas?: string[]; reasoning?: string[]; toolCalls?: ModelToolCall[] } | { throws: unknown }
 
 function scriptedModel(steps: Step[], label = 'fake · test') {
   const calls: ModelRequest[] = []
@@ -32,6 +32,7 @@ function scriptedModel(steps: Step[], label = 'fake · test') {
       toolLists.push(req.tools ? req.tools.map((t) => t.name) : null)
       const step = steps[Math.min(i++, steps.length - 1)]
       if ('throws' in step) throw step.throws
+      for (const r of step.reasoning ?? []) req.onReasoning?.(r)
       for (const d of step.deltas ?? []) req.onDelta?.(d)
       const text = step.text ?? step.deltas?.join('') ?? ''
       return { text, toolCalls: step.toolCalls ?? [], finishReason: step.toolCalls?.length ? 'tool_calls' : 'stop' }
@@ -330,6 +331,33 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toHaveLength(15)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
+  })
+})
+
+describe('chat route — reasoning controls', () => {
+  it('streams {type:"thinking"} frames and forwards effort/thinking to the model', async () => {
+    const m = scriptedModel([{ reasoning: ['Deep ', 'thought. '], deltas: ['Answer'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'think hard', effort: 'high', thinking: true, isTempChat: true }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    const thinking = frames.filter((f) => f.type === 'thinking').map((f) => f.delta)
+    expect(thinking).toEqual(['Deep ', 'thought. '])
+    const thinkingIdx = frames.findIndex((f) => f.type === 'thinking')
+    const contentIdx = frames.findIndex((f) => typeof f.content === 'string' && f.content === 'Answer')
+    expect(thinkingIdx).toBeLessThan(contentIdx)
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Answer' })
+    expect(m.calls[0].effort).toBe('high')
+    expect(m.calls[0].thinking).toBe(true)
+  })
+
+  it('ignores unknown effort values, falls back to config defaults, and keeps thinking undefined when unset', async () => {
+    const m = scriptedModel([{ deltas: ['ok'] }])
+    const { chat } = handlers(m.client)
+    const { frames } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hi', effort: 'turbo', thinking: 'yes', isTempChat: true })))
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'ok' })
+    expect(m.calls[0].effort).toBeNull()
+    expect(m.calls[0].thinking).toBeUndefined()
   })
 })
 

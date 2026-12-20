@@ -15,6 +15,7 @@ interface OllamaChunk {
   message?: {
     role?: string
     content?: string | null
+    thinking?: string | null
     tool_calls?: Array<{
       id?: string
       function?: { name?: string; index?: number; arguments?: string | Record<string, unknown> | null }
@@ -25,6 +26,22 @@ interface OllamaChunk {
   error?: string
   prompt_eval_count?: number
   eval_count?: number
+}
+
+/** Effort level → Ollama `think` level (Ollama accepts low | medium | high | max). */
+export function mapOllamaThink(effort: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'): 'low' | 'medium' | 'high' | 'max' {
+  switch (effort) {
+    case 'minimal':
+    case 'low':
+      return 'low'
+    case 'medium':
+      return 'medium'
+    case 'high':
+      return 'high'
+    case 'xhigh':
+    case 'max':
+      return 'max'
+  }
 }
 
 function safeParseArgs(raw: string): Record<string, unknown> {
@@ -71,6 +88,9 @@ export function ollama(opts: OllamaOptions): ModelClient {
         }))
       }
       if (typeof opts.temperature === 'number') body.options = { temperature: opts.temperature }
+      // Ollama `think` (docs/api.md): boolean or "low" | "medium" | "high" | "max".
+      if (req.thinking === false) body.think = false
+      else if (req.effort || req.thinking === true) body.think = req.effort ? mapOllamaThink(req.effort) : true
 
       let res: Response
       try {
@@ -102,6 +122,7 @@ export function ollama(opts: OllamaOptions): ModelClient {
       if (!res.body) throw new ModelError(provider, 'Ollama returned no response body', { retryable: true })
 
       let text = ''
+      let reasoning = ''
       let finishReason: string | null = null
       let usage: ModelUsage | undefined
       let reportedModel: string | undefined
@@ -121,6 +142,10 @@ export function ollama(opts: OllamaOptions): ModelClient {
           if (chunk.model && !reportedModel) reportedModel = chunk.model
           const msg = chunk.message
           if (msg) {
+            if (typeof msg.thinking === 'string' && msg.thinking.length > 0) {
+              reasoning += msg.thinking
+              req.onReasoning?.(msg.thinking)
+            }
             if (typeof msg.content === 'string' && msg.content.length > 0) {
               text += msg.content
               req.onDelta?.(msg.content)
@@ -159,6 +184,7 @@ export function ollama(opts: OllamaOptions): ModelClient {
 
       return {
         text,
+        ...(reasoning ? { reasoning } : {}),
         toolCalls: toolCalls.map((c) => ({ ...c, id: c.id || `call_${toolCalls.indexOf(c)}_${c.name}` })),
         finishReason,
         ...(usage ? { usage } : {}),
