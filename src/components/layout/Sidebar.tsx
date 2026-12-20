@@ -2093,7 +2093,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             >
               {(() => {
                 const VaultIcon = getEntityIcon(activeWorkspace?.icon);
-                return <VaultIcon strokeWidth={2} className="w-4 h-4 translate-y-[0.7px]" />;
+                return <VaultIcon strokeWidth={2} className="w-3.5 h-3.5 translate-y-[0.7px]" />;
               })()}
             </button>
             <span className="min-w-0 flex-1 truncate text-left text-[14px] tracking-wide text-[var(--bone-70)]">
