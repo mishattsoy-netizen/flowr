@@ -56,12 +56,13 @@ describe('registerBuiltinTools', () => {
         'list_content',
         'list_tasks',
         'read_content',
+        'request_capability',
         'search_content',
         'update_content',
         'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(14)
+    expect(builtinTools({ repo })).toHaveLength(15)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -75,7 +76,7 @@ describe('registerBuiltinTools', () => {
       .filter((t) => t.parallelSafe)
       .map((t) => t.name)
       .sort()
-    expect(safe).toEqual(['brain_context', 'list_content', 'list_tasks', 'read_content', 'search_content'])
+    expect(safe).toEqual(['brain_context', 'list_content', 'list_tasks', 'read_content', 'request_capability', 'search_content'])
   })
 })
 

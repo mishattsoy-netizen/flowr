@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Minus, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
+import { PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
 import {
   FOCUS_RING,
   Select,
@@ -152,6 +153,27 @@ export function ModelsPage() {
     }
   };
 
+  const saveAgentPreset = async (preset: AgentPresetId) => {
+    if (!cfg || cfg.agent.preset === preset) return;
+    setBusy("agent");
+    setError(null);
+    const prevAgent = cfg.agent;
+    setCfg((prev) => (prev ? { ...prev, agent: { ...prev.agent, preset } } : prev));
+    try {
+      const res = await localClient.patchConfig({ agent: { preset } });
+      setCfg((prev) => (prev ? { ...prev, agent: res.agent } : prev));
+      if (typeof res.agent?.auto_compress_at === "number") {
+        autoPersisted.current = res.agent.auto_compress_at;
+        setAutoCompress(res.agent.auto_compress_at);
+      }
+    } catch (err) {
+      setCfg((prev) => (prev ? { ...prev, agent: prevAgent } : prev));
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const onTempChange = (v: number) => {
     setTemp(v);
     if (tempSaveTimer.current) clearTimeout(tempSaveTimer.current);
@@ -255,6 +277,43 @@ export function ModelsPage() {
       title="Models"
       lead="How Flowr talks to AI: your default model, a fallback chain when it fails, how creative it should be, and which models appear in the chat picker."
     >
+      <SettingsSection
+        label="Agent"
+        description="How much Flowr's agent is allowed to do. Presets bundle limits and tools — Light stays in the vault and web, Default adds shell approvals and MCP, Max removes the limits."
+      >
+        <div className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-3">
+          {PRESET_IDS.map((id) => {
+            const meta = PRESET_META[id];
+            const vaultPreset = cfg?.agent.preset ?? "default";
+            const active = vaultPreset === id;
+            const customised = active && Object.keys(cfg?.agent.overrides ?? {}).length > 0;
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void saveAgentPreset(id)}
+                className={cn(
+                  "flex flex-col items-start gap-1.5 rounded-[12px] border p-3 text-left transition-colors disabled:pointer-events-none disabled:opacity-60",
+                  active
+                    ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)]"
+                    : "border-transparent bg-[var(--bone-6)] hover:bg-[var(--bone-10)]",
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="text-[13.5px] font-medium leading-none text-[var(--bone-100)]">{meta.label}</span>
+                  {customised ? (
+                    <span className="text-[11.5px] font-normal text-[var(--bone-60)]">Customised</span>
+                  ) : null}
+                </span>
+                <span className="text-[12.5px] font-normal leading-snug text-[var(--bone-70)]">{meta.description}</span>
+                <span className="text-[12px] font-normal leading-snug text-[var(--bone-60)]">{meta.goodFor}</span>
+              </button>
+            );
+          })}
+        </div>
+      </SettingsSection>
+
       <SettingsSection label="Default model">
         <SettingsRow
           title={options.length === 0 ? "No models available yet" : "Default model"}

@@ -38,7 +38,7 @@ export interface LocalConfigState {
   };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
-  agent: { auto_compress_at: number };
+  agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   ui?: {
     chat: {
       show_thinking: boolean

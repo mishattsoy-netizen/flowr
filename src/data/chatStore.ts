@@ -106,6 +106,31 @@ function splitQuote(content: string): { quote?: { author: 'you' | 'flowr'; text:
   return { quote: { author: m[1] === 'You' ? 'you' : 'flowr', text: m[2] }, content: rest.join('\n').trim() }
 }
 
+export type ChatAgentPreset = 'light' | 'default' | 'max'
+
+/** Per-chat agent preset override lives in localStorage (never in the vault). */
+function chatPresetStorageKey(mode: string, chatId: string | null): string {
+  return `flowr.agentPreset.${mode === 'chat' && chatId ? chatId : mode === 'temp' ? 'temp' : 'new'}`
+}
+function readStoredPreset(key: string): ChatAgentPreset | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const v = localStorage.getItem(key)
+    return v === 'light' || v === 'default' || v === 'max' ? v : null
+  } catch {
+    return null
+  }
+}
+function writeStoredPreset(key: string, value: ChatAgentPreset | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
+  } catch {
+    /* storage unavailable — keep in-memory only */
+  }
+}
+
 export interface ModelSelection {
   provider: string
   model: string
@@ -152,6 +177,10 @@ export interface ChatState {
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
   modelSelection: ModelSelection | null
+  /** Vault-level agent preset from flowr.yaml (light | default | max). */
+  vaultAgentPreset: ChatAgentPreset
+  /** Per-chat agent preset override (localStorage); null = use the vault preset. */
+  agentPreset: ChatAgentPreset | null
   /** Real context window reported by the server for the current model (null = default). */
   contextWindow: number | null
   /** Message the composer is currently replying to (quote strip above the input). */
@@ -176,6 +205,7 @@ export interface ChatState {
   setReplyTo: (target: ReplyTarget | null) => void
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
+  setAgentPreset: (preset: ChatAgentPreset | null) => void
 }
 
 let controller: AbortController | null = null
@@ -352,6 +382,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
+    vaultAgentPreset: 'default',
+    agentPreset: null,
     contextWindow: null,
     replyTo: null,
     autoCompressAt: 0.9,
@@ -383,6 +415,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           chatSettings: chatSettingsFromConfig((cfg as unknown as { ui?: unknown }).ui),
           autoCompressAt:
             typeof cfg.agent?.auto_compress_at === 'number' ? cfg.agent.auto_compress_at : get().autoCompressAt,
+          vaultAgentPreset: cfg.agent?.preset === 'light' || cfg.agent?.preset === 'max' ? cfg.agent.preset : 'default',
         })
       } catch {
         if (!get().modelLabel) set({ modelLabel: 'No model selected' })
@@ -399,6 +432,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
       })
     },
 
@@ -412,6 +446,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        agentPreset: readStoredPreset(chatPresetStorageKey('temp', null)),
       })
     },
 
@@ -425,6 +460,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
       })
       try {
         const chat = await vaultClient.getChat(id)
@@ -491,6 +527,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             prompt: promptForModel,
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
+            ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
             ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
           }),
@@ -772,6 +809,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
       } catch {
         /* optimistic: keep the choice in memory even if the save failed */
       }
+    },
+
+    setAgentPreset: (preset) => {
+      const s = get()
+      const key = chatPresetStorageKey(s.mode, s.activeChatId)
+      writeStoredPreset(key, preset)
+      set({ agentPreset: preset })
     },
   }
 })

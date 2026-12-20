@@ -11,7 +11,7 @@ interface LocalState {
   model: FlowrConfig['model'];
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
-  agent: { auto_compress_at: number };
+  agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   ui: FlowrConfig['ui'];
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   keys: Record<ProviderKeyName, KeyState>;
@@ -28,7 +28,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     model: config.model,
     web: config.web,
     localUrls: config.local,
-    agent: { auto_compress_at: config.agent.auto_compress_at },
+    agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     ui: config.ui,
     local: { ollama, lmstudio },
     keys: readKeyStates(svc.vaultDir),
@@ -48,6 +48,9 @@ export async function GET(): Promise<Response> {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** Auto-compress defaults per preset (mirrors src/lib/agent/presets.ts). */
+const AGENT_PRESET_DEFAULTS = { light: 0.75, default: 0.9, max: 0.85 } as const;
+
 /** PUT /api/local/config — patch flowr.yaml sections { model?, web?, local? }. */
 export async function PUT(req: Request): Promise<Response> {
   try {
@@ -58,9 +61,19 @@ export async function PUT(req: Request): Promise<Response> {
     if (isObject(body.model)) patch.model = body.model;
     if (isObject(body.web)) patch.web = body.web;
     if (isObject(body.local)) patch.local = body.local;
-    if (isObject(body.agent) && typeof body.agent.auto_compress_at === 'number' && Number.isFinite(body.agent.auto_compress_at)) {
-      const v = Math.min(0.95, Math.max(0.7, body.agent.auto_compress_at));
-      patch.agent = { auto_compress_at: Math.round(v * 100) / 100 };
+    if (isObject(body.agent)) {
+      const nextAgent: Record<string, unknown> = {};
+      if (body.agent.preset === 'light' || body.agent.preset === 'default' || body.agent.preset === 'max') {
+        nextAgent.preset = body.agent.preset;
+        // Selecting a preset expands its defaults into flowr.yaml (auto-compress included).
+        nextAgent.auto_compress_at = AGENT_PRESET_DEFAULTS[body.agent.preset];
+      }
+      if (typeof body.agent.auto_compress_at === 'number' && Number.isFinite(body.agent.auto_compress_at)) {
+        const v = Math.min(0.95, Math.max(0.7, body.agent.auto_compress_at));
+        nextAgent.auto_compress_at = Math.round(v * 100) / 100;
+      }
+      if (isObject(body.agent.overrides)) nextAgent.overrides = body.agent.overrides;
+      if (Object.keys(nextAgent).length > 0) patch.agent = nextAgent;
     }
     if (isObject(body.ui) && isObject(body.ui.chat)) {
       const chat = body.ui.chat;
@@ -77,7 +90,7 @@ export async function PUT(req: Request): Promise<Response> {
       model: config.model,
       web: config.web,
       localUrls: config.local,
-      agent: { auto_compress_at: config.agent.auto_compress_at },
+      agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
       ui: config.ui,
     });
   } catch (err) {

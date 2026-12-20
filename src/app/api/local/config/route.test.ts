@@ -128,6 +128,19 @@ describe('/api/local/config', () => {
     expect((await body(empty)).error).toBe('value for GEMINI_API_KEY is required');
   });
 
+  it('PUT agent.preset round-trips and expands the preset auto-compress default', async () => {
+    await initVault(vaultDir);
+    const g0 = await body(await configRoute.GET());
+    expect(g0.agent.preset).toBe('default');
+    const light = await body(await configRoute.PUT(req('PUT', { agent: { preset: 'light' } })));
+    expect(light.agent).toMatchObject({ preset: 'light', auto_compress_at: 0.75 });
+    const max = await body(await configRoute.PUT(req('PUT', { agent: { preset: 'max', auto_compress_at: 0.88 } })));
+    expect(max.agent).toMatchObject({ preset: 'max', auto_compress_at: 0.88 });
+    const g1 = await body(await configRoute.GET());
+    expect(g1.agent).toMatchObject({ preset: 'max', auto_compress_at: 0.88 });
+    expect((await configRoute.PUT(req('PUT', { agent: { preset: 'nope' } }))).status).toBe(400);
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(

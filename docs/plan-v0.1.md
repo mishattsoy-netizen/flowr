@@ -477,7 +477,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.9 done; 5.9b next)
+## Slice 5 — Agent loop, chat on files, web tools ✅ done (5.1–5.11)
 
 ### Task 5.1: `engine.ts` — the interface ✅ done
 
@@ -589,7 +589,7 @@ export interface ModelClient {
 - **Test:** thinking frames from each provider client (mocked fetch); effort parameter mapping per provider; capability gating (unknown model → no effort UI); popover state machine (main → effort flyout → picker); picker search/filter/favourites; `+` menu items incl. disabled GitHub; settings round-trip in `flowr.yaml`; chips honour Compact/Extended + Show/Collapse/Hide.
 - **Commit** `feat(chat): composer pill, model picker, thinking and effort controls`
 
-### Task 5.10: Agent presets — Light / Default / Max (`src/lib/agent/presets.ts`)
+### Task 5.10: Agent presets — Light / Default / Max (`src/lib/agent/presets.ts`) ✅ done
 
 **Files:** `src/lib/agent/presets.ts` + `presets.test.ts`; `flowr.yaml` → `agent: { preset: 'default', overrides: {...}, auto_compress_at }`; settings + per-chat override per `docs/agent-loop.md` §11.
 - One `AgentPresetConfig` read by the loop and the registry (hop budget, workers, timeouts, caps, prune/compress thresholds, retries, failover mode, jsonRepair, reasoningReplay, guardrail level, capability booleans: web, shell, mcp, skills, plugins, routines, delegation). Presets = bundles + `overrides` merge; unknown preset → default.

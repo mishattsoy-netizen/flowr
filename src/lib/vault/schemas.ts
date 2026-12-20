@@ -145,13 +145,24 @@ export const FlowrConfig = z
       .default({ allow_private_urls: false }),
     agent: z
       .object({
+        /** Agent preset bundle: light | default | max (unknown falls back to default). */
+        preset: z.enum(['light', 'default', 'max']).default('default'),
+        /** Knob overrides on top of the preset (snake_case keys, see presets.ts). */
+        overrides: z.record(z.string(), z.unknown()).default({}),
         max_hops: z.number().default(8),
         history_messages: z.number().default(30),
         confirm_writes: z.boolean().default(false),
         /** Share of the context window where auto-compression kicks in (0.7–0.95). */
         auto_compress_at: z.number().min(0.7).max(0.95).default(0.9),
       })
-      .default({ max_hops: 8, history_messages: 30, confirm_writes: false, auto_compress_at: 0.9 }),
+      .default({
+        preset: 'default',
+        overrides: {},
+        max_hops: 8,
+        history_messages: 30,
+        confirm_writes: false,
+        auto_compress_at: 0.9,
+      }),
     skills: z
       .object({ dirs: z.array(z.string()).default(['skills']) })
       .default({ dirs: ['skills'] }),

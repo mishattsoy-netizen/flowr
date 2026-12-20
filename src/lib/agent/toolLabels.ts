@@ -111,6 +111,8 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'delete_confirmed':
     case 'delete_completed':
       return 'Deleting files'
+    case 'request_capability':
+      return 'Checking agent capabilities'
     default:
       return `Running ${name}`
   }
@@ -125,6 +127,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Read a page'
     case 'list_content':
       return 'Listed the vault'
+    case 'request_capability':
+      return 'Checked agent capabilities'
     case 'search_content':
       return 'Searched notes'
     case 'read_content':

@@ -28,6 +28,8 @@ import {
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock, StatusLine } from './StepsBlock'
 import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
+import { CapabilitySwitchCard } from './CapabilitySwitchCard'
+import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -170,10 +172,12 @@ const MessageRow = memo(function MessageRow({
   m,
   settings,
   isLast,
+  agentPreset,
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
   isLast: boolean
+  agentPreset: AgentPresetId
 }) {
   if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
   if (m.role === 'user') {
@@ -196,13 +200,16 @@ const MessageRow = memo(function MessageRow({
   const showSteps = hasSteps && !hideProcess
   const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
   let deleteItems: ReturnType<typeof parseDeleteConfirmation> = []
+  let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
-    if (m.tools[i].name === 'delete_vault_items') {
+    if (!capRequest && m.tools[i].name === 'request_capability') {
+      const req = parseCapabilityRequest(m.tools[i].detail)
+      // Only offer the switch when the current chat preset still lacks the capability.
+      if (req && !PRESETS[agentPreset].capabilities[req.capability]) capRequest = req
+    }
+    if (!deleteItems.length && m.tools[i].name === 'delete_vault_items') {
       const found = parseDeleteConfirmation(m.tools[i].detail)
-      if (found.length) {
-        deleteItems = found
-        break
-      }
+      if (found.length) deleteItems = found
     }
   }
   return (
@@ -238,6 +245,12 @@ const MessageRow = memo(function MessageRow({
       {isLast && !m.streaming && deleteItems.length > 0 ? (
         <DeleteConfirmCard items={deleteItems} startedAt={m.startedAt} />
       ) : null}
+      {isLast && !m.streaming && capRequest ? (
+        <CapabilitySwitchCard
+          request={capRequest}
+          onSwitch={(preset) => useChatStore.getState().setAgentPreset(preset)}
+        />
+      ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.error ? (
         <div className="rounded-[10px] border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
@@ -252,6 +265,9 @@ const MessageRow = memo(function MessageRow({
 export default function ChatPage() {
   const mode = useChatStore((s) => s.mode)
   const activeChatId = useChatStore((s) => s.activeChatId)
+  const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
+  const agentPresetOverride = useChatStore((s) => s.agentPreset)
+  const effectiveAgentPreset: AgentPresetId = agentPresetOverride ?? vaultAgentPreset
   const conversations = useChatStore((s) => s.conversations)
   const messages = useChatStore((s) => s.messages)
   const isStreaming = useChatStore((s) => s.isStreaming)
@@ -570,6 +586,7 @@ export default function ChatPage() {
                   m={m}
                   settings={chatSettings}
                   isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
+                  agentPreset={effectiveAgentPreset}
                 />
               </div>
             ))}

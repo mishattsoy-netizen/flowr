@@ -26,6 +26,7 @@ import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
 import type { EffortLevel } from '@/lib/agent/models/types'
+import { PRESET_IDS, PRESET_META, type AgentPresetId } from '@/lib/agent/presets'
 import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 
@@ -278,6 +279,7 @@ export function Composer(props: ComposerProps) {
   const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
   const [modelView, setModelView] = useState<'main' | 'models'>('main')
   const [effortOpen, setEffortOpen] = useState(false)
+  const [agentOpen, setAgentOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -289,6 +291,10 @@ export function Composer(props: ComposerProps) {
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
+  const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
+  const agentPreset = useChatStore((s) => s.agentPreset)
+  const setAgentPreset = useChatStore((s) => s.setAgentPreset)
+  const effectivePreset: AgentPresetId = agentPreset ?? vaultAgentPreset
   const replyTo = useChatStore((s) => s.replyTo)
   const setReplyTo = useChatStore((s) => s.setReplyTo)
 
@@ -329,6 +335,7 @@ export function Composer(props: ComposerProps) {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpenMenu(null)
         setEffortOpen(false)
+        setAgentOpen(false)
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -358,6 +365,7 @@ export function Composer(props: ComposerProps) {
   const toggleMenu = (menu: 'plus' | 'model') => {
     setVoiceNote(null)
     setEffortOpen(false)
+    setAgentOpen(false)
     setOpenMenu((cur) => {
       const next = cur === menu ? null : menu
       if (next === 'model') setModelView('main')
@@ -544,6 +552,14 @@ export function Composer(props: ComposerProps) {
           shape={contextBarShape}
           visible={hasMessages}
         />
+        {effectivePreset === 'light' ? (
+          <span
+            className="mr-1 inline-flex h-8 items-center rounded-[7px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-normal text-[var(--bone-60)]"
+            title="This chat runs the Light agent — no shell, plugins or MCP."
+          >
+            Light agent
+          </span>
+        ) : null}
         <div className="relative">
           <button
             type="button"
@@ -645,6 +661,42 @@ export function Composer(props: ComposerProps) {
                   ) : null}
 
                   <div className="popup-divider" />
+                  <div className="relative">
+                    <button
+                      type="button"
+                      className={cn(ROW, agentOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
+                      onClick={() => setAgentOpen((v) => !v)}
+                    >
+                      <span className="flex-1">Agent</span>
+                      <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
+                        {PRESET_META[effectivePreset].label}
+                      </span>
+                      <ChevronRight className={ICON} strokeWidth={2} />
+                    </button>
+                    {agentOpen ? (
+                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[196px] p-1')}>
+                        {PRESET_IDS.map((id) => {
+                          const active = id === effectivePreset
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              className={ROW}
+                              title={PRESET_META[id].description}
+                              onClick={() => {
+                                setAgentPreset(id)
+                                setAgentOpen(false)
+                                setOpenMenu(null)
+                              }}
+                            >
+                              <span className="flex-1">{PRESET_META[id].label}</span>
+                              {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                   <button
                     type="button"
                     className={ROW}

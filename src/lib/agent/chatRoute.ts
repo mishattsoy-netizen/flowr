@@ -6,6 +6,8 @@ import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
 import { ToolRegistry } from './registry'
 import { collectSystemPrompt } from './prompt'
 import { listSkills } from '@/lib/vault/service'
+import { effectivePresetConfig, normalizePreset } from './presets'
+import { GUARDRAIL_CONFIGS } from './guards'
 import { registerBuiltinTools } from './tools'
 import { estimateTokens } from './context'
 import {
@@ -201,6 +203,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const maxHops = typeof body.maxHops === 'number' && body.maxHops >= 0 ? Math.trunc(body.maxHops) : undefined
     const bodyEffort: EffortLevel | undefined = isEffortLevel(body.effort) ? body.effort : undefined
     const bodyThinking: boolean | undefined = typeof body.thinking === 'boolean' ? body.thinking : undefined
+    // Per-chat preset override (localStorage in the renderer); otherwise flowr.yaml agent.preset.
+    const chatPreset = body.agentPreset === 'light' || body.agentPreset === 'default' || body.agentPreset === 'max' ? body.agentPreset : null
 
     const encoder = new TextEncoder()
     const stream = new ReadableStream<Uint8Array>({
@@ -233,8 +237,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return finish()
           }
 
+          const agentPreset = effectivePresetConfig({
+            preset: chatPreset ?? normalizePreset(cfg.agent.preset),
+            overrides: cfg.agent.overrides,
+            auto_compress_at: chatPreset ? undefined : cfg.agent.auto_compress_at,
+          })
           const registry = new ToolRegistry()
-          registerBuiltinTools(registry, { repo, web: { config: webToolsConfig(vaultDir, cfg), env } })
+          registerBuiltinTools(registry, { repo, web: { config: webToolsConfig(vaultDir, cfg), env }, preset: agentPreset })
           const systemPrompt = await collectSystemPrompt({
             vaultDir,
             repo,
@@ -314,7 +323,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             systemPrompt: () => systemPrompt,
             persistResult,
             compactor,
-            autoCompressAt: cfg.agent.auto_compress_at,
+            maxHops: agentPreset.maxHops,
+            parallelWorkers: agentPreset.parallelWorkers,
+            toolTimeoutMs: agentPreset.toolTimeoutMs,
+            resultCapChars: agentPreset.resultCapChars,
+            pruneAt: agentPreset.pruneAt,
+            autoCompressAt: agentPreset.autoCompressAt,
+            maxRetries: agentPreset.retries,
+            guardConfig: GUARDRAIL_CONFIGS[agentPreset.guardrails],
             contextWindow,
             ...(deps.engineOptions ?? {}),
           })

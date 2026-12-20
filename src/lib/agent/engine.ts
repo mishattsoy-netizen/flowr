@@ -83,6 +83,8 @@ export interface ToolContext {
  */
 export interface ToolDef extends ToolSchema {
   execute(args: Record<string, unknown>, ctx: ToolContext): Promise<string>
+  /** Capability gate: the tool is only registered when the agent preset enables it. */
+  capability?: 'web' | 'shell' | 'mcp' | 'skills' | 'plugins' | 'routines' | 'delegation'
   /** True only for read-only tools — consecutive parallel-safe calls may run together. */
   parallelSafe?: boolean
   /** Per-call timeout; defaults to the engine config (30s). */
