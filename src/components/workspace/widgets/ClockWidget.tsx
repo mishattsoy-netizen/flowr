@@ -66,13 +66,13 @@ export function ClockWidget({ data, onUpdateData, isEditing }: ClockWidgetProps)
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col relative">
       {onUpdateData && isEditing && (
         <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-0.5 bg-[var(--app-dark)] rounded-[var(--radius-small)] p-0.5">
+          <div className="flex items-center gap-0.5 bg-[var(--app-dark)] rounded-[7px] p-0.5">
             {STYLES.map((s) => (
               <button
                 key={s.key}
                 onClick={() => onUpdateData({ ...data, style: s.key })}
                 className={cn(
-                  'px-2.5 py-0.5 text-[10px] font-semibold rounded-[4px] transition-all duration-200 ease-in-out',
+                  'px-2.5.5 py-0.5 text-[11px] font-semibold rounded-[4px] transition-all duration-200 ease-in-out',
                   style === s.key
                     ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
                     : 'text-[var(--bone-30)] hover:text-[var(--bone-100)]'
@@ -85,14 +85,14 @@ export function ClockWidget({ data, onUpdateData, isEditing }: ClockWidgetProps)
           <div className="flex items-center gap-1">
             <button
               onClick={() => onUpdateData({ ...data, hour12: !hour12 })}
-              className="px-2 py-0.5 text-[10px] font-semibold rounded-[4px] bg-[var(--app-dark)] text-[var(--bone-70)] hover:text-[var(--bone-100)] transition-all duration-200 ease-in-out"
+              className="px-2.5 py-0.5 text-[11px] font-semibold rounded-[4px] bg-[var(--app-dark)] text-[var(--bone-70)] hover:text-[var(--bone-100)] transition-all duration-200 ease-in-out"
             >
               {hour12 ? '12h' : '24h'}
             </button>
             <select
               value={timezone}
               onChange={(e) => onUpdateData({ ...data, timezone: e.target.value })}
-              className="text-[10px] bg-[var(--app-dark)] border-none rounded-[4px] px-1.5 py-0.5 text-[var(--bone-70)] outline-none"
+              className="text-[11px] bg-[var(--app-dark)] border-none rounded-[4px] px-1.5 py-0.5 text-[var(--bone-70)] outline-none"
             >
               {TIMEZONES.map((tz) => (
                 <option key={tz.value} value={tz.value}>
@@ -116,7 +116,7 @@ export function ClockWidget({ data, onUpdateData, isEditing }: ClockWidgetProps)
               <p className="text-6xl font-display font-normal text-foreground tabular-nums tracking-tighter">{timeValue}</p>
               {dayPeriod && <p className="text-xl font-display font-medium text-muted-foreground uppercase">{dayPeriod}</p>}
             </div>
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{dateStr}</p>
+            <p className="text-[12px] font-medium text-muted-foreground uppercase tracking-wider">{dateStr}</p>
           </div>
         )}
         {style === 'analog' && (

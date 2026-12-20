@@ -103,7 +103,7 @@ export function GenericStackedWidget({ data, onUpdateData }: GenericStackedWidge
       <div className="flex items-center justify-between mb-0.5 h-8 shrink-0">
         {widgets.length > 1 ? (
           /* Multi-widget Switcher */
-          <div className="relative flex items-center p-0.5 rounded-[8px] no-drag min-w-[160px]" style={{ background: 'var(--slider-track)' }}>
+          <div className="relative flex items-center p-0.5 rounded-[9px] no-drag min-w-[160px]" style={{ background: 'var(--slider-track)' }}>
             <div
               className="absolute top-0.5 bottom-0.5 rounded-[6px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
               style={pillStyle}
@@ -117,7 +117,7 @@ export function GenericStackedWidget({ data, onUpdateData }: GenericStackedWidge
                   activeTabIndex === idx ? "text-[var(--bone-100)]" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <span className="text-[11px] font-semibold tracking-normal">
+                <span className="text-[12px] font-semibold tracking-normal">
                   {widgetRegistry[id]?.label || 'Widget'}
                 </span>
 
@@ -134,14 +134,14 @@ export function GenericStackedWidget({ data, onUpdateData }: GenericStackedWidge
         ) : widgets.length === 1 ? (
           /* Single Widget Normal Header */
           <div className="flex items-center gap-2 px-1">
-            <h3 className="text-[15px] font-bold text-[var(--bone-100)]">
+            <h3 className="text-[16px] font-bold text-[var(--bone-100)]">
               {widgetRegistry[widgets[0]]?.label || 'Widget'}
             </h3>
-            <span className="text-[9px] text-[var(--bone-70)] font-bold bg-[var(--bone-10)] px-1.5 py-0.5 rounded border border-[var(--bone-15)] uppercase tracking-widest">Stack</span>
+            <span className="text-[10px] text-[var(--bone-70)] font-bold bg-[var(--bone-10)] px-1.5 py-0.5 rounded border border-[var(--bone-15)] uppercase tracking-widest">Stack</span>
           </div>
         ) : (
           /* Empty State Header Placeholder */
-          <div className="text-[11px] font-bold text-[var(--bone-20)] uppercase tracking-widest px-1">Empty Stack</div>
+          <div className="text-[12px] font-bold text-[var(--bone-20)] uppercase tracking-widest px-1">Empty Stack</div>
         )}
       </div>
 
@@ -161,10 +161,10 @@ export function GenericStackedWidget({ data, onUpdateData }: GenericStackedWidge
               "w-12 h-12 rounded-full border-2 border-dashed border-[var(--bone-3)] flex items-center justify-center",
               isDragOver ? "scale-110 border-accent text-accent bg-accent/5" : "scale-100"
             )}>
-              <Plus className={cn("w-6 h-6", isDragOver && "rotate-90")} />
+              <Plus className={cn("w-6 h-7", isDragOver && "rotate-90")} />
             </div>
-            <p className="text-[11px] font-medium tracking-wide uppercase">Drop widgets here to stack</p>
-            <p className="text-[10px] text-[var(--bone-70)] opacity-40 max-w-[140px] text-center leading-relaxed">Combine up to 3 widgets into a single view</p>
+            <p className="text-[12px] font-medium tracking-wide uppercase">Drop widgets here to stack</p>
+            <p className="text-[11px] text-[var(--bone-70)] opacity-40 max-w-[140px] text-center leading-relaxed">Combine up to 3 widgets into a single view</p>
           </div>
         )}
       </div>

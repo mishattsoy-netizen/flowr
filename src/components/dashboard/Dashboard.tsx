@@ -76,7 +76,7 @@ function parseInlineContent(html: string): React.ReactNode {
 
 function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
   if (!blocks || blocks.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   const previewBlocks = blocks
@@ -94,9 +94,9 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
         return (
           <div key={i} className={cn(
             'truncate',
-            isH ? 'font-semibold text-[12px] text-[var(--bone-80)]' :
-            isMono ? 'font-mono text-[10px] text-[var(--bone-50)] bg-[var(--bone-10)] px-1.5 py-[1px] rounded' :
-            'text-[11px] text-[var(--bone-60)]'
+            isH ? 'font-semibold text-[13px] text-[var(--bone-80)]' :
+            isMono ? 'font-mono text-[11px] text-[var(--bone-50)] bg-[var(--bone-10)] px-1.5 py-[1px] rounded' :
+            'text-[12px] text-[var(--bone-60)]'
           )}>
             {content}
           </div>
@@ -104,35 +104,35 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       }
       case 'bulletList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[5px] h-[5px] rounded-full bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'dashedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[8px] h-[1.5px] bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'numberedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="text-[var(--bone-30)] flex-shrink-0 font-mono">{i + 1}.</span>
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'checklist':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-2.5 h-2.5 rounded-[2px] border border-[var(--bone-20)] flex-shrink-0 translate-y-[0.5px]" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'quote':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-50)] italic">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-50)] italic">
             <div className="w-[2px] h-3 bg-[var(--bone-30)] rounded-full flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
@@ -148,7 +148,7 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       case 'image':
       case 'video':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[10px] text-[var(--bone-40)]">
+          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-40)]">
             <span>{b.type === 'image' ? '🖼' : '▶'}</span>
             <span>{b.type === 'image' ? 'Image' : 'Video'}</span>
           </div>
@@ -158,7 +158,7 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
         try { if (b.linkUrl) label = new URL(b.linkUrl).hostname; } catch {}
         if (!label) label = stripHtml(b.content || '') || 'Link';
         return (
-          <span key={i} className="truncate text-[11px] text-[var(--bone-50)] underline underline-offset-2 decoration-[var(--bone-30)]">
+          <span key={i} className="truncate text-[12px] text-[var(--bone-50)] underline underline-offset-2 decoration-[var(--bone-30)]">
             {label}
           </span>
         );
@@ -168,13 +168,13 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       default:
         if (!text) return null;
         return (
-          <div key={i} className="truncate text-[11px] text-[var(--bone-50)]">{text}</div>
+          <div key={i} className="truncate text-[12px] text-[var(--bone-50)]">{text}</div>
         );
     }
   }).filter(Boolean);
 
   if (rows.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   return <div className="flex flex-col gap-[5px] w-full">{rows}</div>;
@@ -194,7 +194,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
             backgroundSize: '8px 8px',
           }}
         />
-        <span className="text-[10px] font-medium text-[var(--bone-40)] select-none">Empty board</span>
+        <span className="text-[11px] font-medium text-[var(--bone-40)] select-none">Empty board</span>
       </div>
     );
   }
@@ -397,7 +397,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             <h1 className="text-2xl font-display font-medium text-foreground mb-0.5">
               Welcome back{displayName ? `, ${displayName}` : ''}
             </h1>
-            <p className="text-muted-foreground text-xs font-medium">
+            <p className="text-muted-foreground text-[13px] font-medium">
               {new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}
             </p>
           </div>
@@ -413,9 +413,9 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             <button
               ref={plusButtonRef}
               onClick={() => setShowPlusPopup(!showPlusPopup)}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-[var(--brand-blue)] px-3.5.5 text-[14px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
             >
-              <Plus className="h-4 w-4" strokeWidth={2} />
+              <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
               New page
             </button>
 
@@ -443,9 +443,9 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                       setActiveEntityId(newId);
                       setShowPlusPopup(false);
                     }}
-                    className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
+                    className="popup-item group w-full flex items-center gap-2 px-3.5 text-[15px] transition-none"
                   >
-                    <opt.icon strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
+                    <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
                     <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
                   </button>
                 ))}
@@ -463,13 +463,13 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
           style={{ flexGrow: 261 }}
         >
           <div className="flex items-center justify-between mb-4 shrink-0 z-10 relative">
-            <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
+            <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
             <div className="flex items-center gap-1.5 no-drag select-none">
               {/* Sort picker */}
               <div ref={sortPickerRef} className="relative">
                 <button
                   onClick={() => setShowSortPicker(p => !p)}
-                  className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                  className="flex items-center gap-1 pl-3 pr-2 h-8 rounded-[7px] text-[12px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                 >
                   {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                   <ChevronDown className="w-3 h-3" />
@@ -496,15 +496,15 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                 <>
                   <button
                     onClick={() => scrollSlider('left')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     onClick={() => scrollSlider('right')}
-                    className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-[18px] h-[18px]" />
                   </button>
                 </>
               )}
@@ -519,7 +519,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     <Skeleton className="h-3 w-16 bg-[var(--bone-5)] rounded-sm" />
                     <Skeleton className="h-3 w-10 bg-[var(--bone-5)] rounded-sm" />
                   </div>
-                  <Skeleton className="h-5 w-3/4 bg-[var(--bone-5)] rounded-sm mb-4" />
+                  <Skeleton className="h-6 w-3/4 bg-[var(--bone-5)] rounded-sm mb-4" />
                   <div className="space-y-2 flex-1">
                     <Skeleton className="h-2.5 w-full bg-[var(--bone-5)] rounded-sm" />
                     <Skeleton className="h-2.5 w-5/6 bg-[var(--bone-5)] rounded-sm" />
@@ -548,9 +548,9 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}
-                    <div className="flex items-center justify-between text-[11px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
+                    <div className="flex items-center justify-between text-[12px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
                       <div className="flex items-center gap-1.5">
-                        <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-30" />
+                        <Icon className="w-4 h-4 text-[var(--bone-100)] opacity-30" />
                         <span>{isNote ? 'Note' : 'Canvas'}</span>
                         <span>·</span>
                         <span className="truncate max-w-[85px]">{locationLabel}</span>
@@ -559,7 +559,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     </div>
 
                     {/* Card Title */}
-                    <h3 className="font-display font-medium text-base text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
+                    <h3 className="font-display font-medium text-[17px] text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
                       {entity.title || 'Untitled'}
                     </h3>
 
@@ -580,10 +580,10 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               })}
             </HorizontalOverlayScrollbar>
           ) : (
-            <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] text-center transition-[background-color,color] duration-200">
+            <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] text-center transition-[background-color,color] duration-200">
               <div className="text-center max-w-[320px]">
-                <p className="text-base font-semibold text-bone-100 opacity-40">No recent documents</p>
-                <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases will appear here.</p>
+                <p className="text-[17px] font-semibold text-bone-100 opacity-40">No recent documents</p>
+                <p className="text-[13px] text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases will appear here.</p>
               </div>
                 </div>
               )}

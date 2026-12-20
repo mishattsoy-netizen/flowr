@@ -85,27 +85,27 @@ export function TimerWidget({ data, onUpdateData, isEditing }: TimerWidgetProps)
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-0.5">
-        <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Timer</h2>
+        <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Timer</h2>
         {sessions > 0 && (
-          <span className="text-[10px] font-semibold text-bone-70 tracking-wide">{sessions} session{sessions !== 1 ? 's' : ''} today</span>
+          <span className="text-[11px] font-semibold text-bone-70 tracking-wide">{sessions} session{sessions !== 1 ? 's' : ''} today</span>
         )}
       </div>
 
-      <div className="flex gap-1 p-1 bg-[var(--bone-5)] rounded-[var(--radius-small)] mb-4">
+      <div className="flex gap-1 p-1 bg-[var(--bone-5)] rounded-[7px] mb-4">
         {(['pomodoro', 'stopwatch'] as TimerMode[]).map(m => (
           <button key={m} onClick={() => switchMode(m)}
-            className={`flex-1 text-xs py-1.5 rounded-[3px] font-medium ${mode === m ? 'bg-[var(--bone-10)] text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            className={`flex-1 text-[13px] py-2 rounded-[3px] font-medium ${mode === m ? 'bg-[var(--bone-10)] text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
             {m === 'pomodoro' ? 'Pomodoro' : 'Stopwatch'}
           </button>
         ))}
       </div>
 
       {isEditing && mode === 'pomodoro' && (
-        <div className="flex items-center justify-center gap-4 mb-3 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-4 mb-3 text-[13px] text-muted-foreground">
           <div className="flex items-center gap-1">
-            <button onClick={() => onUpdateData({ ...data, pomoDuration: Math.max(5, (data?.pomoDuration ?? 25) - 5) })} className="w-5 h-5 rounded flex items-center justify-center hover:bg-[var(--bone-10)]"><Minus className="w-3 h-3" /></button>
+            <button onClick={() => onUpdateData({ ...data, pomoDuration: Math.max(5, (data?.pomoDuration ?? 25) - 5) })} className="w-5 h-6 rounded flex items-center justify-center hover:bg-[var(--bone-10)]"><Minus className="w-3 h-3" /></button>
             <span className="w-8 text-center font-mono text-foreground">{data?.pomoDuration ?? 25}m</span>
-            <button onClick={() => onUpdateData({ ...data, pomoDuration: Math.min(90, (data?.pomoDuration ?? 25) + 5) })} className="w-5 h-5 rounded flex items-center justify-center hover:bg-[var(--bone-10)]"><Plus className="w-3 h-3" /></button>
+            <button onClick={() => onUpdateData({ ...data, pomoDuration: Math.min(90, (data?.pomoDuration ?? 25) + 5) })} className="w-5 h-6 rounded flex items-center justify-center hover:bg-[var(--bone-10)]"><Plus className="w-3 h-3" /></button>
           </div>
         </div>
       )}
@@ -123,10 +123,10 @@ export function TimerWidget({ data, onUpdateData, isEditing }: TimerWidgetProps)
         </div>
         <div className="flex items-center gap-3">
           <button onClick={() => setIsRunning(p => !p)} className="w-10 h-10 rounded-full bg-[var(--bone-5)] flex items-center justify-center text-[var(--bone-70)] hover:text-foreground hover:bg-[var(--bone-10)]">
-            {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+            {isRunning ? <Pause className="w-[18px] h-[18px]" /> : <Play className="w-[18px] h-[18px] ml-0.5" />}
           </button>
           <button onClick={reset} className="w-10 h-10 rounded-full bg-[var(--bone-5)] flex items-center justify-center text-[var(--bone-70)] hover:text-foreground hover:bg-[var(--bone-10)]">
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>

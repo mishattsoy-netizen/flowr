@@ -75,27 +75,27 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Tasks</h2>
+        <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Tasks</h2>
         <div className="flex items-center gap-2">
           {onUpdateData && (
             <div className="flex items-center gap-0.5 bg-[var(--app-dark)] rounded-[4px] p-0.5">
               {(['list', 'by-status'] as ViewMode[]).map(v => (
                 <button key={v} onClick={() => onUpdateData({ ...data, view: v })}
-                  className={cn("px-2 py-0.5 text-[10px] font-semibold rounded-[3px] transition-colors duration-200 ease-in-out",
+                  className={cn("px-2.5 py-0.5 text-[11px] font-semibold rounded-[3px] transition-colors duration-200 ease-in-out",
                     view === v ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-30)] hover:text-[var(--bone-100)]"
                   )}>{v === 'list' ? 'List' : 'Status'}</button>
               ))}
             </div>
           )}
           <button onClick={() => { setIsAdding(true); setTimeout(() => inputRef.current?.focus(), 50); }}
-            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
-            <Plus className="w-4 h-4" />
+            className="w-6 h-7 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
+            <Plus className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>
 
       {view === 'list' && (
-        <div className="flex border-b border-[var(--bone-6)] mb-3 text-xs shrink-0 select-none">
+        <div className="flex border-b border-[var(--bone-6)] mb-3 text-[13px] shrink-0 select-none">
           {(['todo', 'in-progress', 'completed'] as const).map(tab => {
             const isActive = activeTab === tab;
             const count = tab === 'todo' ? todoTasks.length : tab === 'in-progress' ? inProgressTasks.length : completedTasks.length;
@@ -107,13 +107,13 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
                 type="button"
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  "relative pb-2 px-3 font-semibold transition-colors duration-200 ease-in-out flex items-center gap-1.5 border-none bg-transparent cursor-pointer text-xs focus:outline-none",
+                  "relative pb-2 px-3.5 font-semibold transition-colors duration-200 ease-in-out flex items-center gap-1.5 border-none bg-transparent cursor-pointer text-[13px] focus:outline-none",
                   isActive ? "text-[var(--bone-100)] font-bold" : "text-[var(--bone-30)] hover:text-[var(--bone-60)]"
                 )}
               >
                 <span>{label}</span>
                 <span className={cn(
-                  "px-1.5 py-0.5 text-[9px] rounded-full font-bold transition-all duration-200 ease-in-out",
+                  "px-1.5 py-0.5 text-[10px] rounded-full font-bold transition-all duration-200 ease-in-out",
                   isActive ? "bg-[var(--accent)] text-white" : "bg-[var(--bone-6)] text-[var(--bone-40)]"
                 )}>
                   {count}
@@ -133,7 +133,7 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
             onKeyDown={e => { if (e.key === 'Enter') handleAdd(); if (e.key === 'Escape') { setIsAdding(false); setNewTitle(''); } }}
             onBlur={() => { if (!newTitle.trim()) setIsAdding(false); }}
             placeholder="New task..." autoFocus
-            className="flex-1 bg-transparent border-b border-[var(--bone-20)] py-1 text-sm text-foreground placeholder-muted-foreground outline-none" />
+            className="flex-1 bg-transparent border-b border-[var(--bone-20)] py-1 text-[15px] text-foreground placeholder-muted-foreground outline-none" />
         </div>
       )}
 
@@ -141,19 +141,19 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
         {view === 'list' ? (
           <div className="space-y-1">
             {currentTabTasks.map(t => (
-              <div key={t.id} className="group flex items-center gap-3 px-3 py-2 rounded-[var(--radius-medium)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
+              <div key={t.id} className="group flex items-center gap-3 px-3.5 py-2 rounded-[var(--radius-medium)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
                 <button onClick={() => toggleTask(t.id)} className={cn("shrink-0 transition-colors duration-200 ease-in-out", t.completed ? "text-accent" : "text-[var(--bone-20)] hover:text-accent")}>
-                  {t.completed ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                  {t.completed ? <CheckCircle2 className="w-[18px] h-[18px]" /> : <Circle className="w-[18px] h-[18px]" />}
                 </button>
-                <span className={cn("flex-1 text-sm font-medium", t.completed ? "text-muted-foreground line-through opacity-60" : "text-foreground")}>
+                <span className={cn("flex-1 text-[15px] font-medium", t.completed ? "text-muted-foreground line-through opacity-60" : "text-foreground")}>
                   {stripHtml(t.title || '')}
                 </span>
-                {t.dueDate && <span className="text-[10px] font-bold text-bone-70 uppercase tracking-wider shrink-0">{formatDate(t.dueDate)}</span>}
+                {t.dueDate && <span className="text-[11px] font-bold text-bone-70 uppercase tracking-wider shrink-0">{formatDate(t.dueDate)}</span>}
               </div>
             ))}
             {currentTabTasks.length === 0 && !isAdding && (
               <div className="h-full flex flex-col items-center justify-center py-8 opacity-60">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[15px] text-muted-foreground">
                   {activeTab === 'todo' ? 'All caught up!' : activeTab === 'in-progress' ? 'No tasks in progress.' : 'No completed tasks yet.'}
                 </p>
               </div>
@@ -163,18 +163,18 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
           <div className="space-y-3">
             {Object.entries(grouped!).filter(([, items]) => items.length > 0).map(([group, items]) => (
               <div key={group}>
-                <div className="text-[10px] font-semibold text-bone-70 uppercase tracking-widest mb-1 px-1">{group}</div>
+                <div className="text-[11px] font-semibold text-bone-70 uppercase tracking-widest mb-1 px-1">{group}</div>
                 {items.map(t => (
-                  <div key={t.id} className="flex items-center gap-2 px-2 py-1.5 rounded-[var(--radius-medium)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
-                    <button onClick={() => toggleTask(t.id)} className="shrink-0 text-[var(--bone-20)] hover:text-accent transition-colors duration-200 ease-in-out"><Circle className="w-3.5 h-3.5" /></button>
-                    <span className="text-sm text-foreground">{stripHtml(t.title || '')}</span>
+                  <div key={t.id} className="flex items-center gap-2 px-2.5 py-2 rounded-[var(--radius-medium)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out">
+                    <button onClick={() => toggleTask(t.id)} className="shrink-0 text-[var(--bone-20)] hover:text-accent transition-colors duration-200 ease-in-out"><Circle className="w-4 h-4" /></button>
+                    <span className="text-[15px] text-foreground">{stripHtml(t.title || '')}</span>
                   </div>
                 ))}
               </div>
             ))}
             {Object.values(grouped!).every(items => items.length === 0) && !isAdding && (
               <div className="h-full flex items-center justify-center py-8">
-                <p className="text-sm text-muted-foreground">No tasks.</p>
+                <p className="text-[15px] text-muted-foreground">No tasks.</p>
               </div>
             )}
           </div>

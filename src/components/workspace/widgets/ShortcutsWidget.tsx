@@ -106,15 +106,15 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col relative">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">
+        <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">
           Shortcuts
         </h2>
         {shortcuts.length < 12 && (
           <button
             onClick={() => setIsAdding(true)}
-            className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out"
+            className="w-6 h-7 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out"
           >
-            <Plus strokeWidth={2} className="w-4 h-4" />
+            <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
         )}
       </div>
@@ -130,7 +130,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
             }}
           >
             {[1, 2, 3].map((i) => (
-              <div key={i} className="flex flex-col p-3 rounded-[10px] bg-[var(--bone-3)] border border-[var(--bone-6)] min-h-[76px] col-span-1">
+              <div key={i} className="flex flex-col p-3 rounded-[11px] bg-[var(--bone-3)] border border-[var(--bone-6)] min-h-[76px] col-span-1">
                 <Skeleton className="w-[18px] h-[18px] rounded-md bg-[var(--bone-10)] shrink-0 mb-3" />
                 <div className="flex flex-col gap-1.5 flex-1 justify-end">
                   <Skeleton className="h-2.5 w-3/4 bg-[var(--bone-5)] rounded-sm" />
@@ -183,26 +183,26 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
               <button
                 key={`placeholder-${idx}`}
                 onClick={() => setIsAdding(true)}
-                className="w-full h-full min-h-[76px] flex items-center justify-center p-3 rounded-[10px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08] hover:opacity-25 hover:bg-[var(--bone-5)] hover:border-[var(--bone-20)] transition-all duration-200 cursor-pointer"
+                className="w-full h-full min-h-[76px] flex items-center justify-center p-3 rounded-[11px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08] hover:opacity-25 hover:bg-[var(--bone-5)] hover:border-[var(--bone-20)] transition-all duration-200 cursor-pointer"
               >
-                <Plus strokeWidth={1.5} className="w-4 h-4 text-[var(--bone-100)]" />
+                <Plus strokeWidth={1.5} className="w-[18px] h-[18px] text-[var(--bone-100)]" />
               </button>
             ))}
           </div>
         ) : (
           <div className={cn(
-            "h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] transition-opacity duration-200",
+            "h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] transition-opacity duration-200",
             isAdding && "opacity-20 pointer-events-none"
           )}>
             <div className="text-center max-w-[320px]">
-              <p className="text-base font-semibold text-bone-100 opacity-40">Get started with Shortcuts</p>
-              <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">Add quick links to your favorite apps, sites, and documents.</p>
+              <p className="text-[17px] font-semibold text-bone-100 opacity-40">Get started with Shortcuts</p>
+              <p className="text-[13px] text-bone-70 opacity-25 mt-1 leading-snug text-balance">Add quick links to your favorite apps, sites, and documents.</p>
             </div>
             <button
               onClick={() => setIsAdding(true)}
-              className="mt-2 flex items-center gap-1 px-3.5 py-2 rounded-[8px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-xs font-medium cursor-pointer transition-all duration-200 ease-in-out"
+              className="mt-2 flex items-center gap-1 px-3.5.5 py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium cursor-pointer transition-all duration-200 ease-in-out"
             >
-              <Plus strokeWidth={2} className="w-3.5 h-3.5" /> Add Shortcut
+              <Plus strokeWidth={2} className="w-4 h-4" /> Add Shortcut
             </button>
           </div>
         )}
@@ -211,13 +211,13 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
       {isAdding && (
         <div className="absolute inset-0 bg-transparent flex items-center justify-center p-5 z-40 transition-all duration-200 ease-in-out">
-          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[8px] border border-[var(--bone-10)] relative shadow-2xl">
-            <div className="flex p-[3px] rounded-[8px]" style={{ background: 'var(--slider-track)' }}>
+          <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[9px] border border-[var(--bone-10)] relative shadow-2xl">
+            <div className="flex p-[3px] rounded-[9px]" style={{ background: 'var(--slider-track)' }}>
               <button
                 type="button"
                 onClick={() => { setType('url'); setNewValue(''); }}
                 className={cn(
-                  "flex-1 px-3.5 py-1 text-[11px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
+                  "flex-1 px-3.5.5 py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
                   type === 'url'
                     ? "bg-[var(--slider-pill)] text-[var(--bone-100)] shadow-[var(--slider-pill-shadow)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -229,7 +229,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 onClick={() => { setType('entity'); setNewValue(''); }}
                 className={cn(
-                  "flex-1 px-3.5 py-1 text-[11px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
+                  "flex-1 px-3.5.5 py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
                   type === 'entity'
                     ? "bg-[var(--slider-pill)] text-[var(--bone-100)] shadow-[var(--slider-pill-shadow)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -245,12 +245,12 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   type="button"
                   ref={selectBtnRef}
                   onClick={() => setShowPageDropdown(p => !p)}
-                  className="w-full flex items-center justify-between bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-left text-[var(--bone-100)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                  className="w-full flex items-center justify-between bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-left text-[var(--bone-100)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
                 >
                   <span className={cn(!newValue && "text-[var(--bone-30)]")}>
                     {newValue ? (entities.find(e => e.id === newValue)?.title || 'Select Page...') : 'Select Page...'}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                  <ChevronDown className="w-4 h-4 opacity-60 shrink-0" />
                 </button>
                 {showPageDropdown && (
                   <>
@@ -264,7 +264,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                             value={entitySearch}
                             onChange={e => setEntitySearch(e.target.value)}
                             onClick={e => e.stopPropagation()}
-                            className="w-full bg-[var(--bone-6)] border border-[var(--bone-10)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                            className="w-full bg-[var(--bone-6)] border border-[var(--bone-10)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
                           />
                         </div>
                         <div className="max-h-[200px] overflow-y-auto p-1 flex flex-col gap-[2px]">
@@ -284,17 +284,17 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                                   className="popup-item flex items-center justify-between text-left w-full outline-none focus:outline-none"
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <Icon className="w-4 h-4 opacity-70 shrink-0 text-current" />
+                                    <Icon className="w-[18px] h-[18px] opacity-70 shrink-0 text-current" />
                                     <span className="truncate flex-1">{e.title}</span>
                                   </div>
                                   {newValue === e.id && (
-                                    <Check className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                    <Check className="w-4 h-4 shrink-0 opacity-70" />
                                   )}
                                 </button>
                               );
                             })}
                           {entities.filter(e => (e.type === 'note' || e.type === 'canvas') && e.title?.toLowerCase().includes(entitySearch.toLowerCase())).length === 0 && (
-                            <p className="text-[11px] text-[var(--bone-30)] text-center py-3">No pages found</p>
+                            <p className="text-[12px] text-[var(--bone-30)] text-center py-3">No pages found</p>
                           )}
                         </div>
                       </div>,
@@ -308,7 +308,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 placeholder="https://..."
                 value={newValue}
                 onChange={e => setNewValue(e.target.value)}
-                className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
               />
             )}
 
@@ -316,7 +316,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
               placeholder="Label (optional)"
               value={newLabel}
               onChange={e => setNewLabel(e.target.value)}
-              className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[8px] px-2.5 py-1.5 text-[11px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+              className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
             />
 
             <div className="flex gap-2 justify-end pt-0.5">
@@ -329,7 +329,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   setNewValue('');
                   setShowPageDropdown(false);
                 }}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-colors cursor-pointer outline-none focus:outline-none"
+                className="px-2.5.5 py-1 text-[12px] font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-colors cursor-pointer outline-none focus:outline-none"
               >
                 Cancel
               </button>
@@ -337,7 +337,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 disabled={!newValue.trim()}
                 onClick={handleAdd}
-                className="h-6 text-[10px] px-4 font-semibold rounded-[var(--radius-small)] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--hover-bg)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
+                className="h-7 text-[11px] px-4 font-semibold rounded-[7px] bg-[var(--bone-100)] text-[var(--app-background)] enabled:hover:bg-[var(--hover-bg)] enabled:hover:text-[var(--bone-100)] transition-colors duration-200 outline-none focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1"
               >
                 {!editingId && <Plus strokeWidth={2.5} className="w-3 h-3" />}
                 {editingId ? 'Save' : 'Add'}
@@ -460,13 +460,13 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
 
   return (
     <div
-      className="relative group/shortcut h-full rounded-[10px] overflow-hidden cursor-grab"
+      className="relative group/shortcut h-full rounded-[11px] overflow-hidden cursor-grab"
       style={{ gridRow: `span ${rowSpan}` }}
       {...dragProps}
       onDragStart={handleDragStartWithImage}
     >
       {isDragging ? (
-        <div className="w-full h-full rounded-[10px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08]" />
+        <div className="w-full h-full rounded-[11px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08]" />
       ) : (
         <button
           key={dropNonce > 0 ? `drop-${dropNonce}` : shortcut.id}
@@ -479,7 +479,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
           }}
           onContextMenu={handleContextMenu}
           className={cn(
-            "w-full h-full flex flex-col items-start p-3 rounded-[10px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
+            "w-full h-full flex flex-col items-start p-3 rounded-[11px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
             isDragOver
               ? "bg-[var(--app-dark)] border-[var(--bone-30)]"
               : "bg-[var(--bone-5)] border-[var(--bone-10)] hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)]",
@@ -488,9 +488,9 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
         >
           <div className="absolute top-3 right-3 text-[var(--bone-30)] opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 ease-in-out">
           {isInternal ? (
-            <ChevronRight strokeWidth={2} className="w-3.5 h-3.5" />
+            <ChevronRight strokeWidth={2} className="w-4 h-4" />
           ) : (
-            <ExternalLink strokeWidth={2} className="w-3.5 h-3.5" />
+            <ExternalLink strokeWidth={2} className="w-4 h-4" />
           )}
         </div>
 
@@ -499,19 +499,19 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
             <img
               src={faviconUrl}
               alt=""
-              className="w-5 h-5 object-contain rounded-sm"
+              className="w-5 h-6 object-contain rounded-sm"
               onError={() => setImgError(true)}
             />
           ) : (
-            <Icon strokeWidth={2} className="w-5 h-5" />
+            <Icon strokeWidth={2} className="w-5 h-6" />
           )}
         </div>
 
         <div className="min-w-0 w-full mt-2">
-          <div className="text-[12.5px] font-semibold leading-tight truncate text-[var(--bone-100)]">
+          <div className="text-[13.5px] font-semibold leading-tight truncate text-[var(--bone-100)]">
             {shortcut.label}
           </div>
-          <div className="text-[10px] text-[var(--bone-30)] truncate mt-0.5">
+          <div className="text-[11px] text-[var(--bone-30)] truncate mt-0.5">
             {displaySubtitle}
           </div>
         </div>
@@ -532,7 +532,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
               onClick={(e) => { e.stopPropagation(); handleCopyLink(); }}
               className="popup-item"
             >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
               <span>{copied ? 'Copied' : 'Copy link'}</span>
             </button>
           )}
@@ -540,14 +540,14 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
             onClick={() => { onEdit(shortcut); setShowMenu(false); }}
             className="popup-item"
           >
-            <Edit2 className="w-3.5 h-3.5" />
+            <Edit2 className="w-4 h-4" />
             <span>Edit</span>
           </button>
           <button
             onClick={() => { onRemove(shortcut.id); setShowMenu(false); }}
             className="popup-item-danger"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
             <span>Delete</span>
           </button>
         </div>,

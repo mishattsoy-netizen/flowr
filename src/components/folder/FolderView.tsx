@@ -55,7 +55,7 @@ function parseInlineContent(html: string): React.ReactNode {
 
 function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
   if (!blocks || blocks.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   const previewBlocks = blocks
@@ -73,9 +73,9 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
         return (
           <div key={i} className={cn(
             'truncate',
-            isH ? 'font-semibold text-[12px] text-[var(--bone-80)]' :
-            isMono ? 'font-mono text-[10px] text-[var(--bone-50)] bg-black/20 px-1.5 py-[1px] rounded' :
-            'text-[11px] text-[var(--bone-60)]'
+            isH ? 'font-semibold text-[13px] text-[var(--bone-80)]' :
+            isMono ? 'font-mono text-[11px] text-[var(--bone-50)] bg-black/20 px-1.5 py-[1px] rounded' :
+            'text-[12px] text-[var(--bone-60)]'
           )}>
             {content}
           </div>
@@ -83,35 +83,35 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       }
       case 'bulletList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[5px] h-[5px] rounded-full bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '...'}</span>
           </div>
         );
       case 'dashedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[8px] h-[1.5px] bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '...'}</span>
           </div>
         );
       case 'numberedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="text-[var(--bone-30)] flex-shrink-0 font-mono">{i + 1}.</span>
             <span className="truncate">{text || '...'}</span>
           </div>
         );
       case 'checklist':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-2.5 h-2.5 rounded-[2px] border border-[var(--bone-20)] flex-shrink-0 translate-y-[0.5px]" />
             <span className="truncate">{text || '...'}</span>
           </div>
         );
       case 'quote':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-50)] italic">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-50)] italic">
             <div className="w-[2px] h-3 bg-[var(--bone-30)] rounded-full flex-shrink-0" />
             <span className="truncate">{text || '...'}</span>
           </div>
@@ -127,8 +127,8 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       case 'image':
       case 'video':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[10px] text-[var(--bone-40)]">
-            <span className="text-[11px]">{b.type === 'image' ? '[Image]' : '[Video]'}</span>
+          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-40)]">
+            <span className="text-[12px]">{b.type === 'image' ? '[Image]' : '[Video]'}</span>
           </div>
         );
       case 'link': {
@@ -136,7 +136,7 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
         try { if (b.linkUrl) label = new URL(b.linkUrl).hostname; } catch {}
         if (!label) label = stripHtml(b.content || '') || 'Link';
         return (
-          <span key={i} className="truncate text-[11px] text-[var(--bone-50)] underline underline-offset-2 decoration-[var(--bone-30)]">
+          <span key={i} className="truncate text-[12px] text-[var(--bone-50)] underline underline-offset-2 decoration-[var(--bone-30)]">
             {label}
           </span>
         );
@@ -146,13 +146,13 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       default:
         if (!text) return null;
         return (
-          <div key={i} className="truncate text-[11px] text-[var(--bone-50)]">{text}</div>
+          <div key={i} className="truncate text-[12px] text-[var(--bone-50)]">{text}</div>
         );
     }
   }).filter(Boolean);
 
   if (rows.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   return <div className="flex flex-col gap-[5px] w-full">{rows}</div>;
@@ -171,7 +171,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
             backgroundSize: '8px 8px',
           }}
         />
-        <span className="text-[10px] font-normal text-[var(--bone-40)] select-none">Empty board</span>
+        <span className="text-[11px] font-normal text-[var(--bone-40)] select-none">Empty board</span>
       </div>
     );
   }
@@ -362,7 +362,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
           {/* Header */}
           <header className="flex items-center justify-between py-2 select-none h-16 shrink-0">
             <div className="flex-1 min-w-0 flex items-center gap-3">
-              <div className="shrink-0 w-10 h-10 flex items-center justify-center rounded-[var(--radius-small)]">
+              <div className="shrink-0 w-10 h-10 flex items-center justify-center rounded-[7px]">
                 <Folder className="w-9 h-9 text-[var(--bone-100)]" />
               </div>
 
@@ -407,7 +407,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                       }}
                       className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-medium)] text-muted-foreground transition-opacity duration-200 ease-in-out ${(editingEntity?.id === entity.id && editingEntity.source === 'view') ? 'opacity-0 pointer-events-none' : 'hover:opacity-100 opacity-60'}`}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-[18px] w-[18px]" />
                     </button>
                   </Tooltip>
                 )}
@@ -423,7 +423,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                     onClick={() => setShowNewItemPopup(p => !p)}
                     className="group w-9 h-9 flex items-center justify-center rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 shadow-none"
                   >
-                    <Plus className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" strokeWidth={2} />
+                    <Plus className="w-5 h-6 opacity-60 group-hover:opacity-100 transition-opacity" strokeWidth={2} />
                   </button>
 
                   {showNewItemPopup && (
@@ -448,9 +448,9 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                               setActiveEntityId(newId);
                               setShowNewItemPopup(false);
                             }}
-                            className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
+                            className="popup-item group w-full flex items-center gap-2 px-3.5 text-[15px] transition-none"
                           >
-                            <opt.icon strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
+                            <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
                             <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
                           </button>
                         ))}
@@ -468,12 +468,12 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
             style={{ flexGrow: 261 }}
           >
             <div className="flex items-center justify-between mb-4 shrink-0">
-              <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
+              <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
               <div className="flex items-center gap-1.5 no-drag select-none">
                 <div ref={sortPickerRef} className="relative">
                   <button
                     onClick={() => setShowSortPicker(p => !p)}
-                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                    className="flex items-center gap-1 pl-3 pr-2 h-8 rounded-[7px] text-[12px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
                     {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                     <ChevronDown className="w-3 h-3" />
@@ -499,15 +499,15 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                   <>
                     <button
                       onClick={() => scrollSlider('left')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                      className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
-                      <ChevronLeft className="w-4 h-4" />
+                      <ChevronLeft className="w-[18px] h-[18px]" />
                     </button>
                     <button
                       onClick={() => scrollSlider('right')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                      className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
-                      <ChevronRight className="w-4 h-4" />
+                      <ChevronRight className="w-[18px] h-[18px]" />
                     </button>
                   </>
                 )}
@@ -538,9 +538,9 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                       className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-xl text-left flex flex-col hover:bg-[var(--hover-bg)] transition-all duration-200 cursor-pointer overflow-hidden"
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
-                      <div className="flex items-center justify-between text-[11px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
+                      <div className="flex items-center justify-between text-[12px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
                         <div className="flex items-center gap-1.5">
-                          <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-30" />
+                          <Icon className="w-4 h-4 text-[var(--bone-100)] opacity-30" />
                           <span>{isNote ? 'Note' : 'Canvas'}</span>
                           <span>.</span>
                           <span className="truncate max-w-[85px]">{locationLabel}</span>
@@ -548,7 +548,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                         <span>{formatAge(entityItem.lastModified)}</span>
                       </div>
 
-                      <h3 className="font-display font-medium text-base text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
+                      <h3 className="font-display font-medium text-[17px] text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
                         {entityItem.title || 'Untitled'}
                       </h3>
 
@@ -567,10 +567,10 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                 })}
               </HorizontalOverlayScrollbar>
             ) : (
-              <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] text-center transition-[background-color,color] duration-200">
+              <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] text-center transition-[background-color,color] duration-200">
                 <div className="text-center max-w-[320px]">
-                  <p className="text-base font-semibold text-bone-100 opacity-40">No recent documents</p>
-                  <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this group will appear here.</p>
+                  <p className="text-[17px] font-semibold text-bone-100 opacity-40">No recent documents</p>
+                  <p className="text-[13px] text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this group will appear here.</p>
                 </div>
               </div>
             )}
@@ -589,12 +589,12 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
             <div className="md:col-span-2 flex flex-col relative rounded-[var(--radius-big)] overflow-hidden">
               <section className="bg-panel px-5 pb-5 pt-4 widget-shadow h-full flex flex-col">
                 <div className="flex items-center justify-between mb-4 shrink-0">
-                  <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Contents</h2>
+                  <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Contents</h2>
                   <div className="flex items-center gap-1.5">
                     <div ref={contentSortPickerRef} className="relative">
                       <button
                         onClick={() => setShowContentSortPicker(p => !p)}
-                        className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                        className="flex items-center gap-1 pl-3 pr-2 h-8 rounded-[7px] text-[12px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                       >
                         {contentSort === 'recent' ? 'Recent' : 'Name'}
                         <ChevronDown className="w-3 h-3" />
@@ -635,7 +635,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                           <div
                             key={item.id}
                             onClick={() => setActiveEntityId(item.id)}
-                            className="group flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out"
+                            className="group flex items-center justify-between px-2.5.5 py-2 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               {IconComponent ? (
@@ -643,11 +643,11 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                               ) : (
                                 getEntityIconByType(item.type, "w-[18px] h-[18px] text-[var(--bone-100)] opacity-40 shrink-0")
                               )}
-                              <span className="text-sm text-foreground/90 font-medium truncate tracking-wide">{item.title}</span>
+                              <span className="text-[15px] text-foreground/90 font-medium truncate tracking-wide">{item.title}</span>
                             </div>
 
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className="text-[11px] text-[var(--bone-30)] group-hover:text-[var(--bone-60)] transition-colors">
+                              <span className="text-[12px] text-[var(--bone-30)] group-hover:text-[var(--bone-60)] transition-colors">
                                 {formatDateTime(item.lastModified)}
                               </span>
                               <button
@@ -661,7 +661,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                                   contextMenu?.entityId === item.id && "opacity-100 text-foreground bg-[var(--sidebar-hover)]"
                                 )}
                               >
-                                <MoreHorizontal className="w-4 h-4 text-[var(--bone-70)]" />
+                                <MoreHorizontal className="w-[18px] h-[18px] text-[var(--bone-70)]" />
                               </button>
                             </div>
                           </div>
@@ -671,8 +671,8 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                   ) : (
                     <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-white/[0.01] rounded-[12px] text-center">
                       <div className="text-center max-w-[320px]">
-                        <p className="text-base font-semibold text-bone-100 opacity-40">Empty group</p>
-                        <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">No items in this group yet. Use the + button to create a note or canvas.</p>
+                        <p className="text-[17px] font-semibold text-bone-100 opacity-40">Empty group</p>
+                        <p className="text-[13px] text-bone-70 opacity-25 mt-1 leading-snug text-balance">No items in this group yet. Use the + button to create a note or canvas.</p>
                       </div>
                     </div>
                   )}

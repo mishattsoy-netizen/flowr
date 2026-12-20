@@ -273,7 +273,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
 
         {/* Tab switcher */}
         {visibleTabs.length > 0 ? (
-          <div ref={tabContainerRef} className="relative flex items-center p-[2px] rounded-[8px] no-drag overflow-hidden w-fit" style={{ background: 'var(--slider-track)' }}>
+          <div ref={tabContainerRef} className="relative flex items-center p-[2px] rounded-[9px] no-drag overflow-hidden w-fit" style={{ background: 'var(--slider-track)' }}>
             {/* Sliding pill — hidden until first measurement to avoid shifting from initial guess */}
             {pillStyle && (
               <div
@@ -290,7 +290,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                 key={tab.id}
                 data-active={activeId === tab.id ? "true" : undefined}
                 className={cn(
-                  "relative z-10 flex items-center justify-center px-3.5 group/tab shrink-0",
+                  "relative z-10 flex items-center justify-center px-3.5.5 group/tab shrink-0",
                   !pillStyle && activeId === tab.id && "bg-[var(--slider-pill)] rounded-[6px] shadow-[var(--slider-pill-shadow)]"
                 )}
               >
@@ -302,14 +302,14 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   )}
                 >
                   <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: tab.dotColor }} />
-                  <span className="text-[11px] font-semibold">{tab.label}</span>
+                  <span className="text-[12px] font-semibold">{tab.label}</span>
                 </button>
                 {/* X to hide this tab — visible on hover in edit mode */}
                 {isEditing && visibleTabs.length > 1 && (
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); hideTab(tab.id); }}
-                    className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 flex items-center justify-center rounded-full bg-background border border-border text-muted-foreground hover:text-red-400 hover:border-red-400/40 opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
+                    className="absolute -top-0.5 -right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-background border border-border text-muted-foreground hover:text-red-400 hover:border-red-400/40 opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
                   >
                     <X strokeWidth={2} className="w-2 h-2" />
                   </button>
@@ -325,7 +325,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   className="w-full flex items-center justify-center py-1 transition-colors duration-200 ease-in-out text-muted-foreground hover:text-foreground"
                   title="Add tab"
                 >
-                  <Plus strokeWidth={2} className="w-3.5 h-3.5" />
+                  <Plus strokeWidth={2} className="w-4 h-4" />
                 </button>
                 {showAddMenu && (
                   <div className="absolute left-0 top-8 z-50 bg-background border border-border rounded-xl shadow-lg p-1.5 min-w-[140px] space-y-0.5">
@@ -334,7 +334,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                         key={tab.id}
                         onPointerDown={e => e.stopPropagation()}
                         onClick={e => { e.stopPropagation(); showTab(tab.id); }}
-                        className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] text-muted-foreground hover:text-foreground hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
                       >
                         <tab.icon strokeWidth={2} className={cn("w-3 h-3", tab.color)} />
                         {tab.label}
@@ -346,23 +346,23 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
             )}
           </div>
         ) : (
-          <span className="text-xs text-muted-foreground italic">No tabs visible</span>
+          <span className="text-[13px] text-muted-foreground italic">No tabs visible</span>
         )}
 
         {/* Right side: add-task button */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div className={cn(
-            "w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] bg-[var(--bone-6)] select-none text-[11px] font-semibold text-[var(--bone-70)] font-mono shrink-0",
+            "w-6 h-7 flex items-center justify-center rounded-[7px] bg-[var(--bone-6)] select-none text-[12px] font-semibold text-[var(--bone-70)] font-mono shrink-0",
             (tasksByTab[activeId]?.length ?? 0) === 0 && "invisible"
           )}>
             {tasksByTab[activeId]?.length ?? 0}
           </div>
           <button
             onClick={handleToggleAdding}
-            className="no-drag w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-[background-color,opacity] duration-200 ease-in-out"
+            className="no-drag w-6 h-7 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-[background-color,opacity] duration-200 ease-in-out"
             title="Add task"
           >
-            <Plus strokeWidth={2} className="w-4 h-4" />
+            <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>
@@ -371,8 +371,8 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
         {isLoading ? (
           <div className="space-y-1 flex-1 pointer-events-none">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] h-[32px]">
-                <div className="w-4 h-4 rounded-[4px] border border-[var(--bone-10)] bg-[var(--bone-3)] shrink-0" />
+              <div key={i} className="flex items-center gap-3 px-2.5 py-2 rounded-[var(--radius-medium)] h-[32px]">
+                <div className="w-[18px] h-[18px] rounded-[4px] border border-[var(--bone-10)] bg-[var(--bone-3)] shrink-0" />
                 <Skeleton className="h-2.5 w-48 bg-[var(--bone-5)] rounded-[3px]" />
               </div>
             ))}
@@ -387,18 +387,18 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   key={t.id}
                   onClick={() => openTaskPanel(t.id)}
                   className={cn(
-                    "group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out cursor-pointer",
+                    "group flex items-center gap-3 px-2.5 py-2 rounded-[var(--radius-medium)] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out cursor-pointer",
                     t.completed && "opacity-35 line-through decoration-[var(--bone-30)]"
                   )}
                 >
                   <button
                     onClick={e => { e.stopPropagation(); toggleTask(t.id); }}
-                    className="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--bone-6)] hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
+                    className="w-[18px] h-[18px] rounded-[4px] border flex items-center justify-center shrink-0 border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--bone-6)] hover:bg-[var(--hover-bg)] transition-colors duration-200 ease-in-out"
                   >
                     {t.completed && <Check className="w-[10px] h-[10px] text-[var(--bone-100)] stroke-[3px]" />}
                   </button>
                   <div className="flex-1 flex items-center gap-2 min-w-0">
-                    <span className="text-sm text-foreground/90 font-medium truncate tracking-wide">{stripHtml(t.title || '')}</span>
+                    <span className="text-[15px] text-foreground/90 font-medium truncate tracking-wide">{stripHtml(t.title || '')}</span>
                     {t.color && (
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
@@ -408,14 +408,14 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 select-none">
                     {t.attachments && t.attachments.length > 0 && (
-                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[10px] font-medium bg-[var(--bone-10)] text-[var(--bone-70)] shrink-0">
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium bg-[var(--bone-10)] text-[var(--bone-70)] shrink-0">
                         <Paperclip className="w-2.5 h-2.5 opacity-70" />
                         <span>{t.attachments.length}</span>
                       </div>
                     )}
                     {t.priority && (
                       <span className={cn(
-                        "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium capitalize shrink-0",
+                        "inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium capitalize shrink-0",
                         t.priority === 'high' ? "bg-red-500/15 text-red-400" :
                           t.priority === 'medium' ? "bg-amber-500/15 text-amber-400" :
                             "bg-blue-500/15 text-blue-400"
@@ -425,7 +425,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                     )}
                     {t.tag && (
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium shrink-0 max-w-[80px] bg-[var(--bone-10)] text-[var(--bone-70)]"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium shrink-0 max-w-[80px] bg-[var(--bone-10)] text-[var(--bone-70)]"
                         title={t.tag}
                       >
                         <span className="text-fade truncate max-w-full">
@@ -435,7 +435,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                     )}
                     {workspaceName && (
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
                         title={workspaceName}
                       >
                         <span className="text-fade truncate max-w-full">
@@ -447,7 +447,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                       <div className="flex items-center gap-1.5">
                         <Calendar className={cn("w-3 h-3", isOverdue ? "text-red-400" : "text-[var(--bone-100)] opacity-30")} />
                         <span className={cn(
-                          "text-[10px] font-ui",
+                          "text-[11px] font-ui",
                           isOverdue ? "text-red-400 font-medium" : "text-[var(--bone-40)]"
                         )}>
                           {formatDate(t.dueDate)}
@@ -461,24 +461,24 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
             {totalTasks > renderCount && (
               <button
                 onClick={() => addTab('tracker')}
-                className="w-full text-left group flex items-center gap-3 px-2 py-1.5 rounded-[var(--radius-medium)] text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color] duration-200 ease-in-out cursor-pointer"
+                className="w-full text-left group flex items-center gap-3 px-2.5 py-2 rounded-[var(--radius-medium)] text-[var(--bone-50)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color] duration-200 ease-in-out cursor-pointer"
               >
-                <div className="w-4 h-4 flex items-center justify-center shrink-0 text-[var(--bone-40)] group-hover:text-[var(--bone-100)] transition-colors">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                <div className="w-[18px] h-[18px] flex items-center justify-center shrink-0 text-[var(--bone-40)] group-hover:text-[var(--bone-100)] transition-colors">
+                  <ArrowUpRight className="w-4 h-4" />
                 </div>
-                <span className="flex-1 text-xs text-foreground/75 font-semibold tracking-wide">Show more</span>
+                <span className="flex-1 text-[13px] text-foreground/75 font-semibold tracking-wide">Show more</span>
               </button>
             )}
           </div>
         ) : !adding ? (
-          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] transition-[background-color,color] duration-200">
+          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] transition-[background-color,color] duration-200">
             <div className="text-center max-w-[320px]">
-              <p className="text-base font-semibold text-bone-100 opacity-40">All caught up!</p>
-              <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">No tasks to display in {activeTabDef.label}. Enjoy your day!</p>
+              <p className="text-[17px] font-semibold text-bone-100 opacity-40">All caught up!</p>
+              <p className="text-[13px] text-bone-70 opacity-40 mt-1 leading-snug text-balance">No tasks to display in {activeTabDef.label}. Enjoy your day!</p>
             </div>
             <button
               onClick={() => setAdding(true)}
-              className="mt-2 flex items-center gap-1 px-3.5 py-2 rounded-[8px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-xs font-medium transition-[background-color,color] duration-200"
+              className="mt-2 flex items-center gap-1 px-3.5.5 py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium transition-[background-color,color] duration-200"
             >
               + New Task
             </button>
@@ -486,8 +486,8 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
         ) : null}
 
         {adding && (
-          <div className="flex items-center gap-2 px-2 py-1.5 mt-1">
-            <div className="w-4 h-4 rounded-[4px] border border-[var(--bone-20)] shrink-0" />
+          <div className="flex items-center gap-2 px-2.5 py-2 mt-1">
+            <div className="w-[18px] h-[18px] rounded-[4px] border border-[var(--bone-20)] shrink-0" />
             <input
               ref={inputRef}
               value={newTitle}
@@ -498,7 +498,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
               }}
               onBlur={handleAddSubmit}
               placeholder="New task…"
-              className="flex-1 bg-transparent text-sm text-foreground/90 font-medium placeholder:text-muted-foreground/40 outline-none"
+              className="flex-1 bg-transparent text-[15px] text-foreground/90 font-medium placeholder:text-muted-foreground/40 outline-none"
             />
           </div>
         )}

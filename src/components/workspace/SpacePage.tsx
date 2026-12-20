@@ -69,7 +69,7 @@ function parseInlineContent(html: string): React.ReactNode {
 
 function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
   if (!blocks || blocks.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   const previewBlocks = blocks
@@ -87,9 +87,9 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
         return (
           <div key={i} className={cn(
             'truncate',
-            isH ? 'font-semibold text-[12px] text-[var(--bone-80)]' :
-            isMono ? 'font-mono text-[10px] text-[var(--bone-50)] bg-[var(--bone-10)] px-1.5 py-[1px] rounded' :
-            'text-[11px] text-[var(--bone-60)]'
+            isH ? 'font-semibold text-[13px] text-[var(--bone-80)]' :
+            isMono ? 'font-mono text-[11px] text-[var(--bone-50)] bg-[var(--bone-10)] px-1.5 py-[1px] rounded' :
+            'text-[12px] text-[var(--bone-60)]'
           )}>
             {content}
           </div>
@@ -97,35 +97,35 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       }
       case 'bulletList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[5px] h-[5px] rounded-full bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'dashedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-[8px] h-[1.5px] bg-[var(--bone-30)] flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'numberedList':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="text-[var(--bone-30)] flex-shrink-0 font-mono">{i + 1}.</span>
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'checklist':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-60)]">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-60)]">
             <span className="w-2.5 h-2.5 rounded-[2px] border border-[var(--bone-20)] flex-shrink-0 translate-y-[0.5px]" />
             <span className="truncate">{text || '…'}</span>
           </div>
         );
       case 'quote':
         return (
-          <div key={i} className="flex items-center gap-1.5 text-[11px] text-[var(--bone-50)] italic">
+          <div key={i} className="flex items-center gap-1.5 text-[12px] text-[var(--bone-50)] italic">
             <div className="w-[2px] h-3 bg-[var(--bone-30)] rounded-full flex-shrink-0" />
             <span className="truncate">{text || '…'}</span>
           </div>
@@ -141,13 +141,13 @@ function NoteBlockPreview({ blocks }: { blocks: EditorBlock[] }) {
       default:
         if (!text) return null;
         return (
-          <div key={i} className="truncate text-[11px] text-[var(--bone-50)]">{text}</div>
+          <div key={i} className="truncate text-[12px] text-[var(--bone-50)]">{text}</div>
         );
     }
   }).filter(Boolean);
 
   if (rows.length === 0) {
-    return <span className="text-[11px] text-[var(--bone-30)] italic">No preview content</span>;
+    return <span className="text-[12px] text-[var(--bone-30)] italic">No preview content</span>;
   }
 
   return <div className="flex flex-col gap-[5px] w-full">{rows}</div>;
@@ -166,7 +166,7 @@ function CanvasMiniPreview({ canvasBlocks }: { canvasBlocks: EditorBlock[] }) {
             backgroundSize: '8px 8px',
           }}
         />
-        <span className="text-[10px] font-medium text-[var(--bone-40)] select-none">Empty board</span>
+        <span className="text-[11px] font-medium text-[var(--bone-40)] select-none">Empty board</span>
       </div>
     );
   }
@@ -385,7 +385,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
           <header className="flex items-center justify-between py-2 select-none h-16 shrink-0">
             <div className="flex-1 min-w-0 flex items-center gap-3">
               <div
-                className="shrink-0 w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-hover rounded-[var(--radius-small)] transition-colors"
+                className="shrink-0 w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-hover rounded-[7px] transition-colors"
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   setIconPickerAnchor({
@@ -397,7 +397,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 }}
               >
                 {isLoading ? (
-                  <Skeleton className="w-9 h-9 rounded-[var(--radius-small)] bg-[var(--bone-5)]" />
+                  <Skeleton className="w-9 h-9 rounded-[7px] bg-[var(--bone-5)]" />
                 ) : (
                   (() => { const Icon = getEntityIcon(entity.icon); return <Icon className="w-9 h-9 text-[var(--bone-100)]" />; })()
                 )}
@@ -445,7 +445,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                         }}
                         className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-medium)] text-muted-foreground transition-opacity duration-200 ease-in-out ${isEditing ? 'opacity-0 pointer-events-none' : 'hover:opacity-100 opacity-60'}`}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-[18px] w-[18px]" />
                       </button>
                     </Tooltip>
                     <Tooltip content={entity.description ? 'Edit description' : 'Add description'}>
@@ -460,7 +460,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                           entity.description ? 'text-[var(--bone-90)]' : ''
                         )}
                       >
-                        <AlignLeft className="h-4 w-4" />
+                        <AlignLeft className="h-[18px] w-[18px]" />
                       </button>
                     </Tooltip>
                   </>
@@ -477,23 +477,23 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                     data-tour-id="sync-badge"
                     disabled={syncPending}
                     onClick={() => setShowSyncPicker(p => !p)}
-                    className="flex items-center gap-2 pl-3 pr-2.5 h-9 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 text-xs font-semibold select-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                    className="flex items-center gap-2 pl-3 pr-2.5 h-9 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 text-[13px] font-semibold select-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {syncPending ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin opacity-60" strokeWidth={2} />
+                      <Loader2 className="w-4 h-4 animate-spin opacity-60" strokeWidth={2} />
                     ) : entity.syncMode === 'full-sync' ? (
-                      <Cloud className="w-3.5 h-3.5 text-blue-400" strokeWidth={2} />
+                      <Cloud className="w-4 h-4 text-blue-400" strokeWidth={2} />
                     ) : entity.syncMode === 'cloud-only' ? (
-                      <Cloud className="w-3.5 h-3.5 text-purple-400" strokeWidth={2} />
+                      <Cloud className="w-4 h-4 text-purple-400" strokeWidth={2} />
                     ) : (
-                      <HardDrive className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2} />
+                      <HardDrive className="w-4 h-4 text-emerald-400" strokeWidth={2} />
                     )}
                     <span>
                       {entity.syncMode === 'full-sync' && 'Full Sync'}
                       {entity.syncMode === 'cloud-only' && 'Cloud Only'}
                       {entity.syncMode === 'local-only' && 'Local Only'}
                     </span>
-                    <ChevronDown className="w-3.5 h-3.5 opacity-60" strokeWidth={2} />
+                    <ChevronDown className="w-4 h-4 opacity-60" strokeWidth={2} />
                   </button>
                 )}
 
@@ -501,9 +501,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <div className="absolute right-0 mt-1.5 z-[300] popup-glass-small min-w-[180px] flex flex-col gap-[2px] shadow-lg">
                     {(() => {
                       const MODE_META: Record<SyncModeId, { label: string; desc: string; icon: React.ReactNode }> = {
-                        'full-sync': { label: 'Full Sync', desc: 'On this device + cloud', icon: <Cloud className="w-3.5 h-3.5 text-blue-400" /> },
-                        'local-only': { label: 'Local Only', desc: 'This device only — leaves the cloud', icon: <HardDrive className="w-3.5 h-3.5 text-emerald-400" /> },
-                        'cloud-only': { label: 'Cloud Only', desc: 'Cloud only', icon: <Cloud className="w-3.5 h-3.5 text-purple-400" /> },
+                        'full-sync': { label: 'Full Sync', desc: 'On this device + cloud', icon: <Cloud className="w-4 h-4 text-blue-400" /> },
+                        'local-only': { label: 'Local Only', desc: 'This device only — leaves the cloud', icon: <HardDrive className="w-4 h-4 text-emerald-400" /> },
+                        'cloud-only': { label: 'Cloud Only', desc: 'Cloud only', icon: <Cloud className="w-4 h-4 text-purple-400" /> },
                       };
                       return getAvailableSyncModes(isDesktop(), canSync).map(id => ({ mode: id, ...MODE_META[id] }));
                     })().map(({ mode, label, desc, icon }) => (
@@ -526,15 +526,15 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                           }
                         }}
                         className={cn(
-                          "flex flex-col items-start w-full px-3 py-1.5 rounded-[var(--radius-medium)] text-left transition-colors cursor-pointer hover:bg-[var(--hover-bg)]",
+                          "flex flex-col items-start w-full px-3.5 py-2 rounded-[var(--radius-medium)] text-left transition-colors cursor-pointer hover:bg-[var(--hover-bg)]",
                           entity.syncMode === mode ? "text-[var(--bone-100)] bg-[var(--app-dark)]" : "text-[var(--bone-60)]"
                         )}
                       >
-                        <div className="flex items-center gap-2 font-medium text-xs">
+                        <div className="flex items-center gap-2 font-medium text-[13px]">
                           {icon}
                           <span>{label}</span>
                         </div>
-                        <span className="text-[10px] text-[var(--bone-40)] font-normal pl-5.5 mt-0.5">{desc}</span>
+                        <span className="text-[11px] text-[var(--bone-40)] font-normal pl-5.5 mt-0.5">{desc}</span>
                       </button>
                     ))}
                     {!canSync && (
@@ -542,9 +542,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                         href={PRICING_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-medium)] text-xs font-semibold text-[var(--brand-blue)] hover:bg-[var(--hover-bg)]"
+                        className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-medium)] text-[13px] font-semibold text-[var(--brand-blue)] hover:bg-[var(--hover-bg)]"
                       >
-                        <Cloud className="w-3.5 h-3.5" />
+                        <Cloud className="w-4 h-4" />
                         Upgrade to sync to the cloud
                       </a>
                     )}
@@ -559,9 +559,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => setShowNewItemPopup(p => !p)}
-                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[13px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-[var(--brand-blue)] px-3.5.5 text-[14px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
                     >
-                      <Plus className="h-4 w-4" strokeWidth={2} />
+                      <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
                       New page
                     </button>
 
@@ -587,9 +587,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                                 setActiveEntityId(newId);
                                 setShowNewItemPopup(false);
                               }}
-                              className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
+                              className="popup-item group w-full flex items-center gap-2 px-3.5 text-[15px] transition-none"
                             >
-                              <opt.icon strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
+                              <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
                               <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
                             </button>
                           ))}
@@ -613,9 +613,9 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
             {isLoading ? (
               <>
                 <div className="flex items-center justify-between mb-4 shrink-0">
-                  <Skeleton className="h-5 w-20 rounded bg-[var(--bone-5)]" />
+                  <Skeleton className="h-6 w-20 rounded bg-[var(--bone-5)]" />
                   <div className="flex items-center gap-1.5">
-                    <Skeleton className="h-7 w-24 rounded-[var(--radius-small)] bg-[var(--bone-5)]" />
+                    <Skeleton className="h-8 w-24 rounded-[7px] bg-[var(--bone-5)]" />
                   </div>
                 </div>
                 <div className="flex gap-4 pb-1.5 overflow-hidden flex-1">
@@ -625,7 +625,7 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                         <Skeleton className="h-3 w-16 bg-[var(--bone-5)] rounded-sm" />
                         <Skeleton className="h-3 w-10 bg-[var(--bone-5)] rounded-sm" />
                       </div>
-                      <Skeleton className="h-5 w-3/4 bg-[var(--bone-5)] rounded-sm mb-4" />
+                      <Skeleton className="h-6 w-3/4 bg-[var(--bone-5)] rounded-sm mb-4" />
                       <div className="space-y-2 flex-1">
                         <Skeleton className="h-2.5 w-full bg-[var(--bone-5)] rounded-sm" />
                         <Skeleton className="h-2.5 w-5/6 bg-[var(--bone-5)] rounded-sm" />
@@ -638,13 +638,13 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
             ) : (
               <>
             <div className="flex items-center justify-between mb-4 shrink-0">
-              <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
+              <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Recents</h2>
               <div className="flex items-center gap-1.5 no-drag select-none">
                 {/* Sort picker */}
                 <div ref={sortPickerRef} className="relative">
                   <button
                     onClick={() => setShowSortPicker(p => !p)}
-                    className="flex items-center gap-1 pl-3 pr-2 h-7 rounded-[var(--radius-small)] text-[11px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                    className="flex items-center gap-1 pl-3 pr-2 h-8 rounded-[7px] text-[12px] font-medium text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                   >
                     {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                     <ChevronDown className="w-3 h-3" />
@@ -671,15 +671,15 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                   <>
                     <button
                       onClick={() => scrollSlider('left')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                      className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
-                      <ChevronLeft className="w-4 h-4" />
+                      <ChevronLeft className="w-[18px] h-[18px]" />
                     </button>
                     <button
                       onClick={() => scrollSlider('right')}
-                      className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-small)] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
+                      className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-60)] bg-[var(--bone-3)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-colors"
                     >
-                      <ChevronRight className="w-4 h-4" />
+                      <ChevronRight className="w-[18px] h-[18px]" />
                     </button>
                   </>
                 )}
@@ -704,16 +704,16 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
                       {/* Card Header */}
-                      <div className="flex items-center justify-between text-[11px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
+                      <div className="flex items-center justify-between text-[12px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
                         <div className="flex items-center gap-1.5">
-                          <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-30" />
+                          <Icon className="w-4 h-4 text-[var(--bone-100)] opacity-30" />
                           <span>{isNote ? 'Note' : 'Canvas'}</span>
                         </div>
                         <span>{formatAge(entityItem.lastModified)}</span>
                       </div>
 
                       {/* Card Title */}
-                      <h3 className="font-display font-medium text-base text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
+                      <h3 className="font-display font-medium text-[17px] text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
                         {entityItem.title || 'Untitled'}
                       </h3>
 
@@ -733,10 +733,10 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
                 })}
               </HorizontalOverlayScrollbar>
             ) : (
-              <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] text-center transition-[background-color,color] duration-200">
+              <div className="w-full h-full min-h-0 flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] text-center transition-[background-color,color] duration-200">
                 <div className="text-center max-w-[320px]">
-                  <p className="text-base font-semibold text-bone-100 opacity-40">No recent documents</p>
-                  <p className="text-xs text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this Space will appear here.</p>
+                  <p className="text-[17px] font-semibold text-bone-100 opacity-40">No recent documents</p>
+                  <p className="text-[13px] text-bone-70 opacity-40 mt-1 leading-snug text-balance">Your recently updated Notes and Canvases in this Space will appear here.</p>
                 </div>
               </div>
             )}
@@ -756,15 +756,15 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
               {isLoading ? (
                 <>
                   <div className="flex items-center justify-between mb-4 shrink-0">
-                    <Skeleton className="h-5 w-24 rounded bg-[var(--bone-5)]" />
-                    <Skeleton className="h-7 w-20 rounded-[var(--radius-small)] bg-[var(--bone-5)]" />
+                    <Skeleton className="h-6 w-24 rounded bg-[var(--bone-5)]" />
+                    <Skeleton className="h-8 w-20 rounded-[7px] bg-[var(--bone-5)]" />
                   </div>
                   <div className="flex gap-4 flex-1 h-[calc(100%-36px)]">
                     <div className="w-1/3 space-y-3">
-                      {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-10 w-full rounded-[var(--radius-small)] bg-[var(--bone-5)]" />)}
+                      {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-10 w-full rounded-[7px] bg-[var(--bone-5)]" />)}
                     </div>
                     <div className="flex-1 space-y-3">
-                      {[1, 2].map(i => <Skeleton key={i} className="h-16 w-full rounded-[var(--radius-small)] bg-[var(--bone-5)]" />)}
+                      {[1, 2].map(i => <Skeleton key={i} className="h-16 w-full rounded-[7px] bg-[var(--bone-5)]" />)}
                     </div>
                   </div>
                 </>
@@ -781,13 +781,13 @@ export function SpacePage({ entity, isLoading }: { entity: Entity; isLoading?: b
               {isLoading ? (
                 <>
                   <div className="flex items-center justify-between mb-4 shrink-0">
-                    <Skeleton className="h-5 w-24 rounded bg-[var(--bone-5)]" />
-                    <Skeleton className="h-7 w-7 rounded-[var(--radius-small)] bg-[var(--bone-5)]" />
+                    <Skeleton className="h-6 w-24 rounded bg-[var(--bone-5)]" />
+                    <Skeleton className="h-8 w-7 rounded-[7px] bg-[var(--bone-5)]" />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     {[1, 2, 3, 4].map(i => (
-                      <div key={i} className="h-24 rounded-[var(--radius-small)] bg-[var(--bone-5)] flex flex-col items-center justify-center gap-2">
-                        <Skeleton className="h-6 w-6 rounded-md bg-[var(--bone-10)]" />
+                      <div key={i} className="h-24 rounded-[7px] bg-[var(--bone-5)] flex flex-col items-center justify-center gap-2">
+                        <Skeleton className="h-7 w-6 rounded-md bg-[var(--bone-10)]" />
                         <Skeleton className="h-3 w-16 rounded-sm bg-[var(--bone-10)]" />
                       </div>
                     ))}

@@ -135,10 +135,10 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4 h-8 shrink-0 gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground">Recent</h2>
+          <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">Recent</h2>
         </div>
         {onUpdateData && (
-          <div ref={tabContainerRef} className="relative flex items-center p-[3px] rounded-[8px] no-drag overflow-hidden w-fit" style={{ background: 'var(--slider-track)' }}>
+          <div ref={tabContainerRef} className="relative flex items-center p-[3px] rounded-[9px] no-drag overflow-hidden w-fit" style={{ background: 'var(--slider-track)' }}>
             {/* Sliding pill */}
             <div
               className="absolute top-[3px] bottom-[3px] rounded-[6px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
@@ -152,7 +152,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
               <div
                 key={f.id}
                 data-active={filter === f.id ? "true" : undefined}
-                className="relative z-10 flex items-center justify-center px-3 group/tab shrink-0"
+                className="relative z-10 flex items-center justify-center px-3.5 group/tab shrink-0"
               >
                 <button
                   onClick={() => onUpdateData({ ...data, filter: f.id })}
@@ -161,7 +161,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
                     filter === f.id ? "text-[var(--bone-100)]" : "text-muted-foreground hover:text-[var(--bone-100)]"
                   )}
                 >
-                  <span className="text-[11px] font-semibold">{f.label}</span>
+                  <span className="text-[12px] font-semibold">{f.label}</span>
                 </button>
               </div>
             ))}
@@ -190,13 +190,13 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
                 setActiveEntityId(entity.id);
               }
             }}
-              className="w-full flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out group/item text-left text-[14px]">
+              className="w-full flex items-center gap-2 px-3.5 py-2 rounded-[11px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out group/item text-left text-[15px]">
               <div className="w-4 shrink-0 flex items-center justify-center text-[var(--bone-100)] opacity-30 group-hover/item:opacity-100 transition-opacity duration-200 ease-in-out">
-                <Icon strokeWidth={2} className="w-4 h-4" />
+                <Icon strokeWidth={2} className="w-[18px] h-[18px]" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] leading-snug truncate text-[var(--bone-100)]">{stripHtml(entity.title || '')}</div>
-                <div className="text-[10px] text-[var(--bone-30)] flex items-center gap-1">
+                <div className="text-[14px] leading-snug truncate text-[var(--bone-100)]">{stripHtml(entity.title || '')}</div>
+                <div className="text-[11px] text-[var(--bone-30)] flex items-center gap-1">
                   {entity.type === 'workspace' ? (
                     <span>Space</span>
                   ) : (
@@ -207,14 +207,14 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
                   )}
                 </div>
               </div>
-              <ChevronRight strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-30)] opacity-0 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 transition-all duration-200 ease-in-out" />
+              <ChevronRight strokeWidth={2} className="w-4 h-4 text-[var(--bone-30)] opacity-0 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 transition-all duration-200 ease-in-out" />
             </button>
           );
         }) : (
-          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[8px] min-h-[140px] transition-all duration-300">
+          <div className="h-full flex flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] min-h-[140px] transition-all duration-300">
             <div className="text-center max-w-[320px]">
-              <p className="text-base font-semibold text-bone-100 opacity-40">No recent activities</p>
-              <p className="text-xs text-bone-70 opacity-25 mt-1 leading-snug text-balance">Pages you create or edit will show up here for quick access.</p>
+              <p className="text-[17px] font-semibold text-bone-100 opacity-40">No recent activities</p>
+              <p className="text-[13px] text-bone-70 opacity-25 mt-1 leading-snug text-balance">Pages you create or edit will show up here for quick access.</p>
             </div>
             <button
               onClick={() => {
@@ -228,7 +228,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
                 });
                 setActiveEntityId(newId);
               }}
-              className="mt-2 flex items-center gap-1 px-3.5 py-2 rounded-[8px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-xs font-medium transition-all duration-300"
+              className="mt-2 flex items-center gap-1 px-3.5.5 py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium transition-all duration-300"
             >
               + New Item
             </button>

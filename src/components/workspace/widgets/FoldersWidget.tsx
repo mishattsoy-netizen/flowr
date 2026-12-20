@@ -26,7 +26,7 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
 
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col">
-      <h2 className="text-[15px] font-widget-header font-semibold text-muted-foreground mb-4">
+      <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground mb-4">
         Folders
       </h2>
       <div className="flex-1 overflow-y-auto scrollbar-thin">
@@ -44,12 +44,12 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
                     setEditingEntityId(folder.id, 'sidebar');
                   }}
                   className={cn(
-                    "group/item flex items-center gap-2.5 px-3 py-1.5 rounded-[var(--radius-medium)] cursor-pointer transition-all duration-200 ease-in-out",
+                    "group/item flex items-center gap-2.5 px-3.5 py-2 rounded-[var(--radius-medium)] cursor-pointer transition-all duration-200 ease-in-out",
                     activeEntityId === folder.id ? "bg-[var(--app-dark)] text-[var(--bone-100)]" : "text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
                   )}
                   role="button"
                 >
-                  <Folder strokeWidth={2} className="w-4 h-4 text-[var(--bone-100)] opacity-70 group-hover/item:opacity-100 shrink-0 transition-opacity duration-200 ease-in-out" />
+                  <Folder strokeWidth={2} className="w-[18px] h-[18px] text-[var(--bone-100)] opacity-70 group-hover/item:opacity-100 shrink-0 transition-opacity duration-200 ease-in-out" />
 
                   {isEditing ? (
                     <input
@@ -69,10 +69,10 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
                         if (e.key === 'Escape') setEditingEntityId(null);
                       }}
                       onClick={e => e.stopPropagation()}
-                      className="bg-transparent border-none outline-none text-sm font-medium text-foreground w-full py-0 flex-1"
+                      className="bg-transparent border-none outline-none text-[15px] font-medium text-foreground w-full py-0 flex-1"
                     />
                   ) : (
-                    <span className="text-sm font-medium text-fade flex-1 text-left">
+                    <span className="text-[15px] font-medium text-fade flex-1 text-left">
                       {folder.title}
                     </span>
                   )}
@@ -86,13 +86,13 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
                           openContextMenu(folder.id, rect.right + 4, rect.top, 'sidebar');
                         }}
                         className={cn(
-                          "w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] transition-all duration-200 ease-in-out",
+                          "w-6 h-7 flex items-center justify-center rounded-[7px] transition-all duration-200 ease-in-out",
                           contextMenu?.entityId === folder.id
                             ? "opacity-100 !text-[var(--bone-100)] !bg-[var(--bone-10)]"
                             : "opacity-0 group-hover/item:opacity-100 text-[var(--bone-30)] group-hover/item:text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
                         )}
                       >
-                        <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+                        <MoreHorizontal strokeWidth={2} className="w-4 h-4" />
                       </button>
                     </Tooltip>
                   )}
@@ -102,7 +102,7 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
           </div>
         ) : (
           <div className="h-full flex items-center justify-center">
-            <p className="text-sm text-[var(--bone-70)] opacity-40">No folders.</p>
+            <p className="text-[15px] text-[var(--bone-70)] opacity-40">No folders.</p>
           </div>
         )}
       </div>
