@@ -29,7 +29,7 @@ export function TagIndexWidget() {
             {tags.map(t => (
               <span
                 key={t.tag}
-                className="inline-flex items-center px-2.5.5 py-1 rounded-full text-[13px] font-medium bg-[var(--bone-5)] text-foreground border border-[var(--bone-3)]"
+                className="inline-flex items-center px-[11px] py-1 rounded-full text-[13px] font-medium bg-[var(--bone-5)] text-foreground border border-[var(--bone-3)]"
                 title={`${t.count} items`}
               >
                 #{t.tag} <span className="ml-1 text-[var(--bone-70)]">({t.count})</span>

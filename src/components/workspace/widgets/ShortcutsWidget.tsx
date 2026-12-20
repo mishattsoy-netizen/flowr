@@ -200,7 +200,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
             </div>
             <button
               onClick={() => setIsAdding(true)}
-              className="mt-2 flex items-center gap-1 px-3.5.5 py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium cursor-pointer transition-all duration-200 ease-in-out"
+              className="mt-2 flex items-center gap-1 px-[15px] py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium cursor-pointer transition-all duration-200 ease-in-out"
             >
               <Plus strokeWidth={2} className="w-4 h-4" /> Add Shortcut
             </button>
@@ -217,7 +217,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 onClick={() => { setType('url'); setNewValue(''); }}
                 className={cn(
-                  "flex-1 px-3.5.5 py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
+                  "flex-1 px-[15px] py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
                   type === 'url'
                     ? "bg-[var(--slider-pill)] text-[var(--bone-100)] shadow-[var(--slider-pill-shadow)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -229,7 +229,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 type="button"
                 onClick={() => { setType('entity'); setNewValue(''); }}
                 className={cn(
-                  "flex-1 px-3.5.5 py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
+                  "flex-1 px-[15px] py-1 text-[12px] font-semibold rounded-[6px] transition-all duration-200 outline-none focus:outline-none cursor-pointer",
                   type === 'entity'
                     ? "bg-[var(--slider-pill)] text-[var(--bone-100)] shadow-[var(--slider-pill-shadow)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -245,7 +245,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   type="button"
                   ref={selectBtnRef}
                   onClick={() => setShowPageDropdown(p => !p)}
-                  className="w-full flex items-center justify-between bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-left text-[var(--bone-100)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                  className="w-full flex items-center justify-between bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-[11px] py-2 text-[12px] text-left text-[var(--bone-100)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
                 >
                   <span className={cn(!newValue && "text-[var(--bone-30)]")}>
                     {newValue ? (entities.find(e => e.id === newValue)?.title || 'Select Page...') : 'Select Page...'}
@@ -264,7 +264,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                             value={entitySearch}
                             onChange={e => setEntitySearch(e.target.value)}
                             onClick={e => e.stopPropagation()}
-                            className="w-full bg-[var(--bone-6)] border border-[var(--bone-10)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                            className="w-full bg-[var(--bone-6)] border border-[var(--bone-10)] rounded-[9px] px-[11px] py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
                           />
                         </div>
                         <div className="max-h-[200px] overflow-y-auto p-1 flex flex-col gap-[2px]">
@@ -308,7 +308,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                 placeholder="https://..."
                 value={newValue}
                 onChange={e => setNewValue(e.target.value)}
-                className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+                className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-[11px] py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
               />
             )}
 
@@ -316,7 +316,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
               placeholder="Label (optional)"
               value={newLabel}
               onChange={e => setNewLabel(e.target.value)}
-              className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-2.5.5 py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
+              className="w-full bg-[var(--slider-track)] border border-[var(--bone-6)] rounded-[9px] px-[11px] py-2 text-[12px] text-[var(--bone-100)] placeholder-[var(--bone-30)] outline-none focus:outline-none focus:border-[var(--bone-30)] transition-all duration-200"
             />
 
             <div className="flex gap-2 justify-end pt-0.5">
@@ -329,7 +329,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   setNewValue('');
                   setShowPageDropdown(false);
                 }}
-                className="px-2.5.5 py-1 text-[12px] font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-colors cursor-pointer outline-none focus:outline-none"
+                className="px-[11px] py-1 text-[12px] font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-colors cursor-pointer outline-none focus:outline-none"
               >
                 Cancel
               </button>

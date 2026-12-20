@@ -151,7 +151,7 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
             type="button"
             onClick={cancel}
             disabled={state === 'working'}
-            className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-3.5.5 text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+            className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-[15px] text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
           >
             Cancel
           </button>
@@ -160,7 +160,7 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
             onClick={() => void confirm()}
             disabled={!chosen.length || state === 'working'}
             className={cn(
-              'h-8 rounded-[8px] px-3.5.5 text-[14px] font-medium text-white transition-opacity',
+              'h-8 rounded-[8px] px-[15px] text-[14px] font-medium text-white transition-opacity',
               chosen.length && state !== 'working'
                 ? 'bg-[#E5484D] hover:opacity-90'
                 : 'cursor-default bg-[#E5484D]/40',

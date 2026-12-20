@@ -112,7 +112,7 @@ export function AllFilesWidget({ data, onUpdateData, contextId }: AllFilesWidget
                 });
                 setActiveEntityId(newId);
               }}
-              className="mt-2 flex items-center gap-1 px-3.5.5 py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium transition-all duration-300"
+              className="mt-2 flex items-center gap-1 px-[15px] py-2 rounded-[9px] bg-[var(--bone-5)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] text-[13px] font-medium transition-all duration-300"
             >
               + New Item
             </button>

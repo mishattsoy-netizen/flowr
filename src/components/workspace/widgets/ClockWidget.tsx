@@ -72,7 +72,7 @@ export function ClockWidget({ data, onUpdateData, isEditing }: ClockWidgetProps)
                 key={s.key}
                 onClick={() => onUpdateData({ ...data, style: s.key })}
                 className={cn(
-                  'px-2.5.5 py-0.5 text-[11px] font-semibold rounded-[4px] transition-all duration-200 ease-in-out',
+                  'px-[11px] py-0.5 text-[11px] font-semibold rounded-[4px] transition-all duration-200 ease-in-out',
                   style === s.key
                     ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
                     : 'text-[var(--bone-30)] hover:text-[var(--bone-100)]'

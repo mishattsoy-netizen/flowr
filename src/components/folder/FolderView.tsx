@@ -635,7 +635,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                           <div
                             key={item.id}
                             onClick={() => setActiveEntityId(item.id)}
-                            className="group flex items-center justify-between px-2.5.5 py-2 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out"
+                            className="group flex items-center justify-between px-[11px] py-2 rounded-[var(--radius-medium)] cursor-pointer text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-[background-color,color,opacity] duration-200 ease-in-out"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               {IconComponent ? (

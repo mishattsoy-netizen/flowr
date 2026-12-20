@@ -52,7 +52,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
   const beforeMsgs = compression?.beforeMessages ?? summary.covers
   const afterMsgs = compression?.afterMessages
   return (
-    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5.5 py-3">
+    <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-[15px] py-3">
       <div className="mb-2.5 flex items-center gap-1.5 text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">
         <Minimize2 className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
         Context compressed
@@ -79,7 +79,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
         <ChevronDown className={cn('h-3 w-3 transition-transform duration-200', open && 'rotate-180')} strokeWidth={2} />
       </button>
       {open ? (
-        <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3.5 py-2.5.5">
+        <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3.5 py-[11px]">
           <ChatMarkdown
             text={summary.text}
             className="text-[13px] leading-[1.55] [&_p]:text-[13px] [&_li]:text-[13px] [&_blockquote]:text-[13px] [&_h3]:text-[14px] [&_code]:text-[12px] [&_pre]:text-[12.5px]"
@@ -92,7 +92,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
 
 function CompressionPendingCard() {
   return (
-    <div className="w-fit rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5.5 py-3">
+    <div className="w-fit rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-[15px] py-3">
       <div className="flex items-center gap-1.5 text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">
         <Minimize2 className="h-4 w-4 animate-pulse text-[var(--brand-blue)]" strokeWidth={2} />
         Compressing conversation
