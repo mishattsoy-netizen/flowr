@@ -1,0 +1,573 @@
+import type { AgentEngine, AgentEvent, AgentTurn, ToolContext, ToolDef } from './engine'
+import type { ChatMessage, ModelClient, ModelResponse, ModelToolCall } from './models/types'
+import { ModelError } from './models/types'
+import type { ToolRegistry } from './registry'
+import { ToolGuard, type GuardrailConfig } from './guards'
+import {
+  compressionSplitIndex,
+  estimateTokens,
+  isOverCompressThreshold,
+  lastUserMessageIndex,
+  pruneMessages,
+} from './context'
+
+/**
+ * The built-in agent loop (design: docs/agent-loop.md §3–§4).
+ * Model call → tool calls → results → repeat until the model answers.
+ */
+
+export interface BuiltinEngineDeps {
+  model: ModelClient
+  tools: ToolRegistry
+  systemPrompt: (turn: AgentTurn) => string | Promise<string>
+  /** Model calls per turn; 0 = unlimited. Default 50. */
+  maxHops?: number
+  /** Model context window in tokens. Default 8192. */
+  contextWindow?: number
+  /** Start pruning at this share of the window. Default 0.7. */
+  pruneAt?: number
+  /** Compress (summary) at this share of the window. Default 0.9. */
+  autoCompressAt?: number
+  /** Concurrent read-only tools. Default 4. */
+  parallelWorkers?: number
+  /** Default per-tool timeout. Default 30s. */
+  toolTimeoutMs?: number
+  /** In-line tool result cap (chars). Default 20 000. */
+  resultCapChars?: number
+  guardConfig?: Partial<GuardrailConfig>
+  maxRetries?: number
+  retryDelaysMs?: number[]
+  /** Persist an oversized result to disk; returns the path shown to the model (or null). */
+  persistResult?: (text: string) => Promise<string | null>
+  /** Summarise older messages when the context crosses autoCompressAt. */
+  compactor?: (
+    messages: ChatMessage[],
+    opts: { limitTokens: number },
+  ) => Promise<{ summary: string; covered?: number } | null>
+}
+
+const DEFAULTS = {
+  maxHops: 50,
+  contextWindow: 8192,
+  pruneAt: 0.7,
+  autoCompressAt: 0.9,
+  parallelWorkers: 4,
+  toolTimeoutMs: 30_000,
+  resultCapChars: 20_000,
+  maxRetries: 2,
+  retryDelaysMs: [1000, 3000] as number[],
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message
+  return typeof err === 'string' ? err : 'unknown error'
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(t)
+      signal?.removeEventListener('abort', done)
+      resolve()
+    }
+    const t = setTimeout(done, ms)
+    if (typeof (t as { unref?: () => void }).unref === 'function') (t as { unref: () => void }).unref()
+    if (signal) {
+      if (signal.aborted) done()
+      else signal.addEventListener('abort', done, { once: true })
+    }
+  })
+}
+
+/** Simple async event queue so callbacks (onDelta) can emit while a promise runs. */
+function createEventQueue<E>() {
+  const q: E[] = []
+  let wake: (() => void) | null = null
+  let closed = false
+  const notify = () => {
+    const w = wake
+    wake = null
+    w?.()
+  }
+  return {
+    push(e: E) {
+      if (closed) return
+      q.push(e)
+      notify()
+    },
+    close() {
+      if (closed) return
+      closed = true
+      notify()
+    },
+    async *iterate(): AsyncGenerator<E> {
+      for (;;) {
+        const next = q.shift()
+        if (next !== undefined) {
+          yield next
+          continue
+        }
+        if (closed) return
+        await new Promise<void>((r) => {
+          wake = r
+        })
+      }
+    },
+  }
+}
+
+function summarizeForEvent(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim()
+  return one.length > 200 ? `${one.slice(0, 200)}…` : one
+}
+
+function eventArgs(call: ModelToolCall): unknown {
+  try {
+    return JSON.parse(call.arguments || '{}') as unknown
+  } catch {
+    return call.arguments
+  }
+}
+
+/** Tool failure detection (design §4.6): error strings, cancelled markers, `{error: …}` JSON. */
+export function isToolResultFailure(text: string): boolean {
+  const t = text.trim()
+  if (/^(Unknown tool|Invalid tool arguments|Error executing tool)\b/.test(t)) return true
+  if (/^\[Tool execution cancelled/.test(t)) return true
+  if (/is missing required argument\(s\):/.test(t)) return true
+  if (t.startsWith('{')) {
+    try {
+      const j = JSON.parse(t) as unknown
+      if (j && typeof j === 'object' && !Array.isArray(j)) {
+        const err = (j as Record<string, unknown>).error
+        if (typeof err === 'string' ? err.trim().length > 0 : err !== undefined && err !== null && err !== false) return true
+      }
+    } catch {
+      /* not JSON */
+    }
+  }
+  return false
+}
+
+interface ParsedItem {
+  call: ModelToolCall
+  exec?: { def: ToolDef; args: Record<string, unknown> }
+  preResult?: string
+  preOk?: boolean
+}
+
+export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
+  const maxHopsDefault = deps.maxHops ?? DEFAULTS.maxHops
+  const contextWindow = Math.max(256, deps.contextWindow ?? DEFAULTS.contextWindow)
+  const pruneAt = deps.pruneAt ?? DEFAULTS.pruneAt
+  const autoCompressAt = deps.autoCompressAt ?? DEFAULTS.autoCompressAt
+  const parallelWorkers = Math.max(1, deps.parallelWorkers ?? DEFAULTS.parallelWorkers)
+  const toolTimeoutMs = deps.toolTimeoutMs ?? DEFAULTS.toolTimeoutMs
+  const resultCapChars = deps.resultCapChars ?? DEFAULTS.resultCapChars
+  const maxRetries = Math.max(0, deps.maxRetries ?? DEFAULTS.maxRetries)
+  const retryDelays = deps.retryDelaysMs ?? DEFAULTS.retryDelaysMs
+
+  async function runTurn(turn: AgentTurn, emit: (e: AgentEvent) => void): Promise<void> {
+    const maxHops = turn.maxHops ?? maxHopsDefault
+    const signal = turn.signal
+    const guard = new ToolGuard(deps.guardConfig)
+    const baseCtx: ToolContext = {
+      vaultDir: turn.context?.vaultDir,
+      signal,
+      chatId: turn.chatId,
+      requestApproval: turn.context?.approved,
+    }
+
+    const baseSystem = await deps.systemPrompt(turn)
+    let summaryText: string | null = null
+    let nudgeText: string | null = null
+    const composeSystem = (): string => {
+      let s = baseSystem
+      if (summaryText) s += `\n\n<conversation_summary>\n${summaryText}\n</conversation_summary>`
+      if (nudgeText) s += `\n\n${nudgeText}`
+      return s
+    }
+
+    const toolDefs = deps.tools.list()
+    const toolSchemas = toolDefs.length ? toolDefs : undefined
+
+    let messages: ChatMessage[] = [{ role: 'system', content: composeSystem() }]
+    for (const h of turn.history ?? []) messages.push({ role: h.role, content: h.content })
+    messages.push({ role: 'user', content: turn.prompt })
+
+    let hop = 0
+    let steps = 0
+    let lastText = ''
+    let nudged = false
+    let halted: string | null = null
+    let aborted = false
+
+    emit({ type: 'status', label: 'thinking' })
+
+    async function callModel(
+      tools: typeof toolSchemas,
+    ): Promise<{ res: ModelResponse | null; aborted: boolean; hopText: string }> {
+      let attempt = 0
+      for (;;) {
+        if (signal?.aborted) return { res: null, aborted: true, hopText: '' }
+        let hopText = ''
+        let deltaEmitted = false
+        try {
+          const res = await deps.model.chat({
+            messages,
+            tools,
+            signal,
+            onDelta: (t) => {
+              hopText += t
+              deltaEmitted = true
+              emit({ type: 'text', delta: t })
+            },
+          })
+          if (!deltaEmitted && res.text) {
+            hopText = res.text
+            emit({ type: 'text', delta: res.text })
+          }
+          return { res: { ...res, text: res.text || hopText }, aborted: false, hopText }
+        } catch (err) {
+          if (signal?.aborted) return { res: null, aborted: true, hopText }
+          const me =
+            err instanceof ModelError
+              ? err
+              : new ModelError('model', errorMessage(err), { retryable: false })
+          if (me.message === 'Request cancelled') return { res: null, aborted: true, hopText }
+          if (!me.retryable || attempt >= maxRetries) {
+            emit({ type: 'error', message: me.message })
+            return { res: null, aborted: false, hopText }
+          }
+          attempt++
+          emit({ type: 'status', label: `retrying (${attempt}/${maxRetries})` })
+          const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)] ?? 3000
+          await sleep(delay, signal)
+        }
+      }
+    }
+
+    async function prepareContext(): Promise<void> {
+      let tokens = estimateTokens(messages)
+      // Compression first: it keeps a summary of older rounds, whereas pruning
+      // below would stub them away. Runs when ≥ autoCompressAt and there is
+      // summarisable history (anything older than the last 2 rounds). The
+      // current prompt is never summarised: if it sits inside the covered range
+      // it is re-added to the kept tail.
+      if (deps.compactor && isOverCompressThreshold(tokens, contextWindow, autoCompressAt)) {
+        const split = compressionSplitIndex(messages)
+        if (split > 1) {
+          const before = tokens
+          const promptIdx = lastUserMessageIndex(messages)
+          const promptInCovered = promptIdx >= 1 && promptIdx < split
+          const covered = promptInCovered
+            ? [...messages.slice(1, promptIdx), ...messages.slice(promptIdx + 1, split)]
+            : messages.slice(1, split)
+          if (covered.length > 0) {
+            emit({ type: 'status', label: 'compressing…' })
+            let out: { summary: string; covered?: number } | null = null
+            try {
+              out = await deps.compactor(covered, {
+                limitTokens: Math.max(128, Math.floor(contextWindow * 0.15)),
+              })
+            } catch {
+              out = null
+            }
+            const summary = out?.summary?.trim()
+            if (summary) {
+              summaryText = summaryText ? `${summaryText}\n\n${summary}` : summary
+              const tail = messages.slice(split)
+              messages = [
+                { role: 'system', content: composeSystem() },
+                ...(promptInCovered ? [messages[promptIdx]] : []),
+                ...tail,
+              ]
+              tokens = estimateTokens(messages)
+              emit({
+                type: 'compressed',
+                messagesCovered: out?.covered ?? covered.length,
+                tokensBefore: before,
+                tokensAfter: tokens,
+              })
+            }
+          }
+        }
+      }
+      const pruneLimit = Math.floor(contextWindow * pruneAt)
+      if (tokens > pruneLimit) {
+        const p = pruneMessages(messages, pruneLimit)
+        if (p.pruned) {
+          messages = p.messages
+          emit({ type: 'status', label: 'trimmed old tool results' })
+          tokens = estimateTokens(messages)
+        }
+      }
+      const hardLimit = Math.floor(contextWindow * 0.95)
+      if (tokens > hardLimit) {
+        const p = pruneMessages(messages, hardLimit)
+        if (p.pruned) messages = p.messages
+      }
+    }
+
+    async function capResult(text: string): Promise<string> {
+      if (text.length <= resultCapChars) return text
+      if (deps.persistResult) {
+        try {
+          const path = await deps.persistResult(text)
+          if (path) {
+            return `Tool result too large (${text.length} chars) — full output saved to: ${path}. Preview: ${text.slice(0, 2000)}`
+          }
+        } catch {
+          /* fall through to head/tail truncation */
+        }
+      }
+      const tailLen = Math.min(4000, Math.floor(resultCapChars * 0.2))
+      const headLen = Math.max(0, resultCapChars - tailLen - 80)
+      const cut = Math.max(0, text.length - headLen - tailLen)
+      return `${text.slice(0, headLen)}\n… [truncated ${cut} chars] …\n${text.slice(-tailLen)}`
+    }
+
+    async function runTool(def: ToolDef, args: Record<string, unknown>): Promise<{ text: string }> {
+      const timeoutMs = def.timeoutMs ?? toolTimeoutMs
+      const ctrl = new AbortController()
+      const onAbort = () => ctrl.abort()
+      if (signal) {
+        if (signal.aborted) ctrl.abort()
+        else signal.addEventListener('abort', onAbort, { once: true })
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let onCtrlAbort: (() => void) | undefined
+      try {
+        const settled = Promise.resolve()
+          .then(() => def.execute(args, { ...baseCtx, signal: ctrl.signal }))
+          .then(
+            (value) => ({ kind: 'value' as const, value }),
+            (err: unknown) => ({ kind: 'threw' as const, err }),
+          )
+        const timeoutPromise = new Promise<{ kind: 'timeout' }>((resolve) => {
+          timer = setTimeout(() => resolve({ kind: 'timeout' }), timeoutMs)
+          if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+        })
+        const abortPromise = new Promise<{ kind: 'aborted' }>((resolve) => {
+          if (ctrl.signal.aborted) {
+            resolve({ kind: 'aborted' })
+          } else {
+            onCtrlAbort = () => resolve({ kind: 'aborted' })
+            ctrl.signal.addEventListener('abort', onCtrlAbort, { once: true })
+          }
+        })
+        const outcome = await Promise.race([settled, timeoutPromise, abortPromise])
+        if (outcome.kind === 'aborted') {
+          ctrl.abort()
+          return { text: `[Tool execution cancelled — ${def.name} was aborted.]` }
+        }
+        if (outcome.kind === 'timeout') {
+          ctrl.abort()
+          return { text: `Error executing tool "${def.name}": timed out after ${Math.round(timeoutMs / 1000)}s` }
+        }
+        if (outcome.kind === 'threw') {
+          return { text: `Error executing tool "${def.name}": ${errorMessage(outcome.err)}` }
+        }
+        const value = outcome.value as unknown
+        if (typeof value === 'string') return { text: value }
+        try {
+          return { text: JSON.stringify(value) ?? String(value) }
+        } catch {
+          return { text: `Error executing tool "${def.name}": the tool returned a non-text result` }
+        }
+      } finally {
+        if (timer) clearTimeout(timer)
+        if (onCtrlAbort) ctrl.signal.removeEventListener('abort', onCtrlAbort)
+        signal?.removeEventListener('abort', onAbort)
+      }
+    }
+
+    function parseCalls(calls: ModelToolCall[]): ParsedItem[] {
+      return calls.map((call) => {
+        if (call.truncated) {
+          return { call, preResult: 'Tool arguments arrived incomplete (the stream ended early). Call the tool again.', preOk: false }
+        }
+        const def = deps.tools.get(call.name)
+        if (!def) {
+          const decision = guard.beforeCall(call.name, { raw: call.arguments })
+          if (decision.action === 'stub') return { call, preResult: decision.result, preOk: false }
+          return {
+            call,
+            preResult: `Unknown tool "${call.name}". Available tools: ${deps.tools.names().join(', ') || '(none)'}.`,
+            preOk: false,
+          }
+        }
+        const raw = call.arguments.trim()
+        let parsed: unknown
+        if (raw === '') {
+          parsed = {}
+        } else {
+          try {
+            parsed = JSON.parse(raw) as unknown
+          } catch (err) {
+            return {
+              call,
+              preResult: `Invalid tool arguments: ${errorMessage(err)}. Arguments must be a JSON object.`,
+              preOk: false,
+            }
+          }
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { call, preResult: 'Invalid tool arguments: expected a JSON object. Arguments must be a JSON object.', preOk: false }
+        }
+        const args = parsed as Record<string, unknown>
+        const schema = def.parameters as { required?: unknown; properties?: Record<string, unknown> }
+        const required = Array.isArray(schema.required) ? schema.required.filter((k): k is string => typeof k === 'string') : []
+        const missing = required.filter((k) => !(k in args) || args[k] === undefined)
+        if (missing.length) {
+          const valid = schema.properties ? Object.keys(schema.properties).join(', ') : '(none)'
+          return {
+            call,
+            preResult: `${call.name} is missing required argument(s): ${missing.join(', ')}. The tool was NOT invoked. Valid parameters: ${valid}.`,
+            preOk: false,
+          }
+        }
+        const decision = guard.beforeCall(call.name, args)
+        if (decision.action === 'stub') {
+          const preOk = decision.result.startsWith('You already ran') || decision.result.includes('(the limit)')
+          return { call, preResult: decision.result, preOk }
+        }
+        return { call, exec: { def, args } }
+      })
+    }
+
+    async function executeCalls(calls: ModelToolCall[], assistantText: string): Promise<void> {
+      messages.push({
+        role: 'assistant',
+        content: assistantText,
+        tool_calls: calls.map((c) => ({
+          id: c.id,
+          type: 'function' as const,
+          function: { name: c.name, arguments: c.arguments },
+        })),
+      })
+      const items = parseCalls(calls)
+
+      const finalizeItem = async (k: number, rawText: string, pre?: { ok: boolean }): Promise<void> => {
+        const item = items[k]
+        let text = await capResult(rawText)
+        const ok = pre ? pre.ok : !isToolResultFailure(rawText)
+        if (item.exec) {
+          const g = guard.afterCall(item.call.name, item.exec.args, ok, text)
+          if (g.note) text += g.note
+          if (g.halt) halted = g.halt
+        }
+        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text) })
+        messages.push({ role: 'tool', tool_call_id: item.call.id, name: item.call.name, content: text })
+      }
+
+      let i = 0
+      while (i < items.length) {
+        const item = items[i]
+        if (!item.exec) {
+          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+          await finalizeItem(i, item.preResult ?? '', { ok: item.preOk ?? false })
+          i++
+          continue
+        }
+        if (signal?.aborted) {
+          emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+          await finalizeItem(i, `[Tool execution cancelled — ${item.call.name} was skipped.]`, { ok: false })
+          i++
+          continue
+        }
+        if (item.exec.def.parallelSafe) {
+          // consecutive parallel-safe calls run together (cap = parallelWorkers)
+          const batch: number[] = []
+          let j = i
+          while (j < items.length && batch.length < parallelWorkers && items[j].exec?.def.parallelSafe) {
+            batch.push(j)
+            j++
+          }
+          for (const k of batch) {
+            emit({ type: 'tool_call', id: items[k].call.id, name: items[k].call.name, args: eventArgs(items[k].call) })
+          }
+          emit({ type: 'status', label: `running ${batch.map((k) => items[k].call.name).join(', ')}` })
+          const settled = await Promise.all(batch.map((k) => runTool(items[k].exec!.def, items[k].exec!.args)))
+          for (let n = 0; n < batch.length; n++) {
+            await finalizeItem(batch[n], settled[n].text)
+          }
+          i = j
+          continue
+        }
+        // write / non-parallel-safe tool — a barrier
+        emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
+        emit({ type: 'status', label: `running ${item.call.name}` })
+        const out = await runTool(item.exec.def, item.exec.args)
+        await finalizeItem(i, out.text)
+        i++
+      }
+    }
+
+    let finalText: string | null = null
+
+    for (;;) {
+      if (halted !== null) {
+        finalText = halted
+        break
+      }
+      if (signal?.aborted) {
+        aborted = true
+        break
+      }
+      if (maxHops > 0 && hop >= maxHops) {
+        finalText = lastText || `I stopped after ${steps} steps without a final answer.`
+        break
+      }
+      const isFinalCall = maxHops > 0 && hop >= maxHops - 1
+      if (hop > 0 || (turn.history?.length ?? 0) > 0) await prepareContext()
+      if (signal?.aborted) {
+        aborted = true
+        break
+      }
+      const toolsForCall = isFinalCall ? undefined : toolSchemas
+      hop++
+      const { res, aborted: didAbort, hopText } = await callModel(toolsForCall)
+      if (didAbort) {
+        aborted = true
+        lastText = hopText || lastText
+        break
+      }
+      if (!res) return // error event already emitted
+      steps = hop
+      if (res.usage) emit({ type: 'usage', promptTokens: res.usage.promptTokens, completionTokens: res.usage.completionTokens })
+      const text = res.text ?? ''
+      lastText = text
+      const toolCalls = isFinalCall ? [] : (res.toolCalls ?? [])
+      if (!toolCalls.length) {
+        if (!text.trim() && !nudged) {
+          nudged = true
+          nudgeText = "Your previous reply was empty. Answer the user's last message."
+          messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
+          continue
+        }
+        finalText = text
+        break
+      }
+      await executeCalls(toolCalls, text)
+    }
+
+    if (aborted) {
+      emit({ type: 'done', text: lastText, steps, aborted: true })
+      return
+    }
+    emit({ type: 'done', text: finalText ?? lastText, steps })
+  }
+
+  return {
+    async *stream(turn: AgentTurn): AsyncGenerator<AgentEvent> {
+      const queue = createEventQueue<AgentEvent>()
+      void runTurn(turn, (e) => queue.push(e))
+        .catch((err: unknown) => {
+          queue.push({ type: 'error', message: errorMessage(err) })
+        })
+        .finally(() => queue.close())
+      yield* queue.iterate()
+    },
+  }
+}

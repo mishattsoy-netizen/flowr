@@ -66,3 +66,111 @@ export function recordToolFailure(
 ): void {
   failedCalls.set(toolCallKey(toolName, args), errorMessage)
 }
+
+// ── Turn-scoped guardrails (design: docs/agent-loop.md §4.7) ────────────────
+
+export type GuardrailLevel = 'strict' | 'lite' | 'full'
+
+export interface GuardrailConfig {
+  /**
+   * The Nth identical *successful* call is stubbed instead of re-run
+   * (2 = second repeat blocked, 3 = third repeat blocked).
+   */
+  successRepeatStub: number
+  /** Consecutive failures of the same tool before a warning is appended. */
+  failStreakWarn: number
+  /** Consecutive failures of the same tool before the turn halts. */
+  failStreakHalt: number
+  /** Per-tool call cap for one turn; 0 = unlimited. */
+  maxCallsPerTool: number
+}
+
+export const GUARDRAIL_CONFIGS: Record<GuardrailLevel, GuardrailConfig> = {
+  strict: { successRepeatStub: 2, failStreakWarn: 3, failStreakHalt: 6, maxCallsPerTool: 0 },
+  lite: { successRepeatStub: 3, failStreakWarn: 4, failStreakHalt: 8, maxCallsPerTool: 0 },
+  full: { successRepeatStub: 3, failStreakWarn: 3, failStreakHalt: 8, maxCallsPerTool: 50 },
+}
+
+export const DEFAULT_GUARDRAIL_CONFIG: GuardrailConfig = GUARDRAIL_CONFIGS.lite
+
+export type GuardDecision = { action: 'run' } | { action: 'stub'; result: string }
+
+export interface GuardAfterResult {
+  /** Extra text appended to the tool result (warnings). */
+  note?: string
+  /** When set, the loop stops the turn and uses this as the final message. */
+  halt?: string
+}
+
+function brief(text: string, max: number): string {
+  const oneLine = text.replace(/\s+/g, ' ').trim()
+  return oneLine.length > max ? `${oneLine.slice(0, max)}…` : oneLine
+}
+
+/**
+ * Per-turn guard state: repeat-failure short-circuit (via guards.ts helpers),
+ * repeated-success stub, consecutive-failure warning/halt and a per-tool cap.
+ * Deliberately stateful per turn — create one instance per user turn.
+ */
+export class ToolGuard {
+  readonly config: GuardrailConfig
+  private readonly failed = new Map<string, string>()
+  private readonly successes = new Map<string, { count: number; first: string }>()
+  private readonly calls = new Map<string, number>()
+  private streak: { tool: string; count: number } = { tool: '', count: 0 }
+
+  constructor(config: Partial<GuardrailConfig> = {}) {
+    this.config = { ...DEFAULT_GUARDRAIL_CONFIG, ...config }
+  }
+
+  /** Decide whether a call may run, or replace it with a stub result. */
+  beforeCall(name: string, args: unknown): GuardDecision {
+    const repeat = checkRepeatedFailure(name, args, this.failed)
+    if (repeat) return { action: 'stub', result: repeat.error }
+
+    const key = toolCallKey(name, args)
+    const done = this.successes.get(key)
+    if (done && done.count + 1 >= this.config.successRepeatStub) {
+      return {
+        action: 'stub',
+        result: `You already ran ${name} with these arguments and got: ${done.first}`,
+      }
+    }
+
+    if (this.config.maxCallsPerTool > 0) {
+      const used = this.calls.get(name) ?? 0
+      if (used >= this.config.maxCallsPerTool) {
+        return {
+          action: 'stub',
+          result: `${name} has already been called ${used} times this turn (the limit). Continue with what you have.`,
+        }
+      }
+    }
+    this.calls.set(name, (this.calls.get(name) ?? 0) + 1)
+    return { action: 'run' }
+  }
+
+  /** Record the outcome of an executed call; may add a warning or halt. */
+  afterCall(name: string, args: unknown, ok: boolean, resultText: string): GuardAfterResult {
+    const key = toolCallKey(name, args)
+    if (ok) {
+      this.failed.delete(key)
+      if (this.streak.tool === name) this.streak = { tool: '', count: 0 }
+      const prev = this.successes.get(key)
+      this.successes.set(key, { count: (prev?.count ?? 0) + 1, first: prev?.first ?? brief(resultText, 300) })
+      return {}
+    }
+
+    if (!this.failed.has(key)) this.failed.set(key, brief(resultText, 300))
+    this.successes.delete(key)
+    this.streak = this.streak.tool === name ? { tool: name, count: this.streak.count + 1 } : { tool: name, count: 1 }
+    const count = this.streak.count
+    if (count >= this.config.failStreakHalt) {
+      return { halt: `I stopped because ${name} kept failing. Last error: ${brief(resultText, 200)}` }
+    }
+    if (count >= this.config.failStreakWarn) {
+      return { note: `\n\nNote: ${name} has failed ${count} times in a row — change approach or stop.` }
+    }
+    return {}
+  }
+}

@@ -201,7 +201,7 @@ Three different mechanisms — keep them separate in code and in the UI copy:
 
 ### Auto-compression
 - Setting: `agent.auto_compress_at`, default **0.90** (90% of the model's context window), editable in Settings → Models with a slider (70–95%) and a context-window field per model (default 8 192 for local models; overrides the built-in table).
-- Checked in the loop before every model call: estimate/usage ≥ threshold → **first prune; if still ≥ threshold → compress** older rounds (summarise all but the last 2 rounds, emit `status('compressing…')` and the `compressed` event, keep going in the same turn — never ask the user to retry). The chat route persists the resulting summary on `done`.
+- Checked in the loop before every model call: estimate/usage ≥ threshold → **compress first** (summarise all but the last 2 rounds — anything older; the current prompt is never summarised and is re-added to the kept tail if it fell inside the covered range; emit `status('compressing…')` and the `compressed` event, keep going in the same turn — never ask the user to retry) → **then prune** down to `pruneAt` (70%) for whatever is still too large. Compression runs before pruning because pruning stubs old rounds away, while compression keeps their content in a summary. The chat route persists the resulting summary on `done`.
 - After compression the bar drops visibly; the model continues with summary + recent rounds. If even the tail exceeds the window after hard trim, the request still fits: the loop trims tool results first, then the oldest kept rounds, never the system prompt or the user's message.
 
 ### Context bar (rounded) — `ContextMeter`
