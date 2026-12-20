@@ -130,7 +130,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
             }}
           >
             {[1, 2, 3].map((i) => (
-              <div key={i} className="flex flex-col p-3 rounded-[11px] bg-[var(--bone-3)] border border-[var(--bone-6)] min-h-[76px] col-span-1">
+              <div key={i} className="flex flex-col p-3 rounded-[16px] bg-[var(--bone-3)] border border-[var(--bone-6)] min-h-[76px] col-span-1">
                 <Skeleton className="w-[18px] h-[18px] rounded-md bg-[var(--bone-10)] shrink-0 mb-3" />
                 <div className="flex flex-col gap-1.5 flex-1 justify-end">
                   <Skeleton className="h-2.5 w-3/4 bg-[var(--bone-5)] rounded-sm" />
@@ -183,7 +183,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
               <button
                 key={`placeholder-${idx}`}
                 onClick={() => setIsAdding(true)}
-                className="w-full h-full min-h-[76px] flex items-center justify-center p-3 rounded-[11px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08] hover:opacity-25 hover:bg-[var(--bone-5)] hover:border-[var(--bone-20)] transition-all duration-200 cursor-pointer"
+                className="w-full h-full min-h-[76px] flex items-center justify-center p-3 rounded-[16px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08] hover:opacity-25 hover:bg-[var(--bone-5)] hover:border-[var(--bone-20)] transition-all duration-200 cursor-pointer"
               >
                 <Plus strokeWidth={1.5} className="w-[18px] h-[18px] text-[var(--bone-100)]" />
               </button>
@@ -460,13 +460,13 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
 
   return (
     <div
-      className="relative group/shortcut h-full rounded-[11px] overflow-hidden cursor-grab"
+      className="relative group/shortcut h-full rounded-[16px] overflow-hidden cursor-grab"
       style={{ gridRow: `span ${rowSpan}` }}
       {...dragProps}
       onDragStart={handleDragStartWithImage}
     >
       {isDragging ? (
-        <div className="w-full h-full rounded-[11px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08]" />
+        <div className="w-full h-full rounded-[16px] border border-dashed border-[var(--bone-10)] bg-transparent opacity-[0.08]" />
       ) : (
         <button
           key={dropNonce > 0 ? `drop-${dropNonce}` : shortcut.id}
@@ -479,7 +479,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
           }}
           onContextMenu={handleContextMenu}
           className={cn(
-            "w-full h-full flex flex-col items-start p-3 rounded-[11px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
+            "w-full h-full flex flex-col items-start p-3 rounded-[16px] border text-left cursor-[inherit] group/item transition-colors duration-200 ease-in-out relative",
             isDragOver
               ? "bg-[var(--app-dark)] border-[var(--bone-30)]"
               : "bg-[var(--bone-5)] border-[var(--bone-10)] hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)]",

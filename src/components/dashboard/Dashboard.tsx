@@ -514,7 +514,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
           {isLoading ? (
             <div className="flex gap-4 pb-1.5 overflow-hidden flex-1 pointer-events-none">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="flex-shrink-0 w-[280px] h-full bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[14px] flex flex-col p-4">
+                <div key={i} className="flex-shrink-0 w-[280px] h-full bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[16px] flex flex-col p-4">
                   <div className="flex justify-between items-center mb-3">
                     <Skeleton className="h-3 w-16 bg-[var(--bone-5)] rounded-sm" />
                     <Skeleton className="h-3 w-10 bg-[var(--bone-5)] rounded-sm" />
@@ -544,7 +544,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <button
                     key={entity.id}
                     onClick={() => handleCardClick(entity)}
-                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[14px] text-left flex flex-col hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
+                    className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--surface-nested)] border border-[var(--bone-10)] rounded-[16px] text-left flex flex-col hover:bg-[var(--hover-bg)] hover:border-[var(--bone-15)] transition-all duration-200 cursor-pointer overflow-hidden"
                     style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                   >
                     {/* Card Header */}

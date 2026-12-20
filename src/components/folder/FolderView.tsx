@@ -535,7 +535,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                     <button
                       key={entityItem.id}
                       onClick={() => handleCardClick(entityItem)}
-                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[14px] text-left flex flex-col hover:bg-[var(--hover-bg)] transition-all duration-200 cursor-pointer overflow-hidden"
+                      className="group flex-shrink-0 w-[280px] h-full min-h-0 bg-[var(--card-bg)] border border-[var(--bone-10)] rounded-[16px] text-left flex flex-col hover:bg-[var(--hover-bg)] transition-all duration-200 cursor-pointer overflow-hidden"
                       style={{ paddingTop: '0.875rem', paddingLeft: '1rem', paddingRight: '1rem', paddingBottom: isNote ? 0 : '1rem' }}
                     >
                       <div className="flex items-center justify-between text-[12px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
