@@ -973,7 +973,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   }, []);
 
   const getIcon = (type: EntityType) => {
-    const size = "w-3.5 h-3.5";
+    const size = "w-[18px] h-[18px]";
     const cls = `${size} shrink-0 `;
 
     const iconColorClass = "text-inherit";
@@ -993,7 +993,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       );
 
       return (
-        <div className="relative flex items-center justify-center w-3.5 h-3.5">
+        <div className="relative flex items-center justify-center w-[18px] h-[18px]">
           {mainIcon}
 
           {isCollapsible && (
@@ -1007,8 +1007,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
               style={{ top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}
             >
               {isCollapsed
-                ? <ChevronRight strokeWidth={2} className="w-3.5 h-3.5" />
-                : <ChevronDown strokeWidth={2} className="w-3.5 h-3.5" />}
+                ? <ChevronRight strokeWidth={2} className="w-[18px] h-[18px]" />
+                : <ChevronDown strokeWidth={2} className="w-[18px] h-[18px]" />}
             </button>
           )}
         </div>
@@ -1048,7 +1048,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       ref={elementRef}
       style={style}
       className={cn(
-        isWorkspace && "rounded-[var(--radius-small)] ",
+        isWorkspace && "rounded-[7px] ",
         isWorkspace && isExpanded && "group/workspace",
         "relative group/treeitem flex flex-col gap-[1px]",
         isOver && "z-20"
@@ -1061,7 +1061,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
           data-selected={isActive || undefined}
           className={cn(
-            "sidebar-item-row group relative flex w-full select-none items-center h-7 px-3 rounded-[var(--radius-small)]",
+            "sidebar-item-row group relative flex w-full select-none items-center h-8 px-3 rounded-[7px]",
             "border border-transparent",
             effectiveMultiSelected
               ? isDraggingLocal
@@ -1074,12 +1074,12 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                   : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
             isWorkspace && !isActive && !isDraggingLocal && "group-hover/workspace:text-[var(--bone-100)]",
             isFolderDropTarget && "sidebar-folder-drop-target",
-            "text-[14px]",
+            "text-[15px]",
           )}
-          style={{ paddingLeft: `${8 + depth * 18}px`, paddingRight: '3px', ...rowStyle }}
+          style={{ paddingLeft: `${10 + depth * 20}px`, paddingRight: '3px', ...rowStyle }}
         >
           <div className={cn(
-            "w-[14px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
+            "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
             isActive
               ? "opacity-100"
               : isDraggingLocal
@@ -1103,11 +1103,11 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 if (e.key === 'Escape') setEditingEntityId(null);
               }}
               onClick={(e) => e.stopPropagation()}
-              className="ml-[6px] flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[14px] leading-snug truncate w-full translate-y-[0.7px]"
+              className="ml-[7px] flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[15px] leading-snug truncate w-full translate-y-[0.7px]"
             />
           ) : (
             <span className={cn(
-              "ml-[6px] flex-1 text-left truncate leading-snug translate-y-[0.7px]",
+              "ml-[7px] flex-1 text-left truncate leading-snug translate-y-[0.7px]",
               isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]"
             )}>
               {stripHtml(entity.title)}
@@ -1126,7 +1126,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                   plusPopupPos && isActive && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                 )}
               >
-                <Plus strokeWidth={2} className="w-3.5 h-3.5" />
+                <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
               </button>
             )}
             <button
@@ -1136,7 +1136,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 contextMenu?.entityId === entity.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
               )}
             >
-              <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+              <MoreHorizontal strokeWidth={2} className="w-[18px] h-[18px]" />
             </button>
           </div>
 
@@ -1232,7 +1232,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 }}
                 className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
               >
-                <opt.icon strokeWidth={2} className="w-4 h-4 shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
+                <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-70)] group-hover:text-[var(--bone-100)]" />
                 <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
               </button>
             ))}
@@ -1250,7 +1250,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             {/* Centering wrapper offsets the preview so its center is at
                 the cursor position set by the parent's JS transform */}
             <div className="-translate-x-1/2 -translate-y-1/2">
-              <div className="w-[240px] bg-sidebar rounded-[var(--radius-small)] opacity-85 shadow-lg border border-[var(--bone-10)]">
+              <div className="w-[240px] bg-sidebar rounded-[7px] opacity-85 shadow-lg border border-[var(--bone-10)]">
                 <TreeItem
                   entity={entity}
                   depth={0}
