@@ -429,7 +429,7 @@ export default function ChatPage() {
   }
 
   const composer = (
-    <div className="mx-auto w-full max-w-[700px]">
+    <div className="w-full">
     <Composer
       input={input}
       onInput={(v) => {
