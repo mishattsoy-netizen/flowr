@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { Tooltip } from '@/components/layout/Tooltip';
 import { Popup, PopupButton } from '@/components/ui/popup';
 import { Segmented, Select, Switch } from '@/components/settings/kit';
 import { localClient, type LocalConfigState } from '@/data/localClient';
@@ -19,12 +20,20 @@ import type { MemorySettingsState } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import { groupColor } from './memoryUi';
 
-const SAVING_MODES: Array<{ value: MemorySettingsState['saving']; label: string; text: string }> = [
-  { value: 'off', label: 'Off', text: 'Flowr never saves memories on its own. You can still add and edit them by hand.' },
-  { value: 'low', label: 'Low', text: 'Only when you clearly tell Flowr to remember something — precise, rare, high confidence.' },
-  { value: 'default', label: 'Default', text: 'Useful facts and preferences, reviewed every few turns. Skips small talk and pure task requests.' },
-  { value: 'often', label: 'Often', text: 'After almost every turn where there is something to learn — builds the profile fastest.' },
+const SAVING_MODES: Array<{ value: MemorySettingsState['saving']; label: string; text: string; color: string }> = [
+  { value: 'off', label: 'Off', color: '#94A3B8', text: 'Flowr never saves memories on its own. You can still add and edit them by hand.' },
+  { value: 'low', label: 'Low', color: '#60A5FA', text: 'Only when you clearly tell Flowr to remember something — precise, rare, high confidence.' },
+  { value: 'default', label: 'Default', color: '#4ADE80', text: 'Useful facts and preferences, reviewed every few turns. Skips small talk and pure task requests.' },
+  { value: 'often', label: 'Often', color: '#FBBF24', text: 'After almost every turn where there is something to learn — builds the profile fastest.' },
 ];
+
+const BUDGET_COLORS: Record<MemoryBudgetPreset, string> = {
+  low: '#60A5FA',
+  default: '#4ADE80',
+  high: '#FBBF24',
+  ultra: '#C084FC',
+  custom: '#94A3B8',
+};
 
 const inputCls =
   'h-8 w-full rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-normal tabular-nums text-[var(--bone-100)] outline-none transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]';
@@ -224,7 +233,7 @@ export function MemorySettingsPanel({
               ariaLabel="Memory saving"
               value={draft.saving}
               onChange={(v) => void patch({ saving: v })}
-              options={SAVING_MODES.map((m) => ({ value: m.value, label: m.label }))}
+              options={SAVING_MODES.map((m) => ({ value: m.value, label: m.label, color: m.color }))}
             />
           </div>
         </div>
@@ -285,7 +294,7 @@ export function MemorySettingsPanel({
               ariaLabel="Memory budget preset"
               value={draft.budget_preset}
               onChange={applyPreset}
-              options={MEMORY_BUDGET_PRESET_LABELS}
+              options={MEMORY_BUDGET_PRESET_LABELS.map((o) => ({ ...o, color: BUDGET_COLORS[o.value] }))}
             />
           </div>
           {draft.budget_preset === 'custom' ? (
@@ -387,16 +396,17 @@ export function MemorySettingsPanel({
                   {isOther ? (
                     <span className="px-1 text-[11px] text-[var(--bone-35)]">Fallback</span>
                   ) : (
-                    <button
-                      type="button"
-                      title={`Remove group ${g.name}`}
-                      aria-label={`Remove group ${g.name}`}
-                      disabled={groupBusy}
-                      onClick={() => setConfirmRemove(g)}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[#E0796F] disabled:opacity-35"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                    </button>
+                    <Tooltip content={`Remove group ${g.name}`}>
+                      <button
+                        type="button"
+                        aria-label={`Remove group ${g.name}`}
+                        disabled={groupBusy}
+                        onClick={() => setConfirmRemove(g)}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[#E5484D]/10 hover:text-[#E0796F] disabled:opacity-35"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               );

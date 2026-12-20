@@ -27,6 +27,8 @@ export type CalendarProps = {
   onSelect?: (date: Date | undefined) => void
   className?: string
   initialFocus?: boolean
+  /** Hide the small Today shortcut in the header (a caller can provide its own). */
+  showToday?: boolean
 }
 
 export function Calendar({
@@ -34,7 +36,7 @@ export function Calendar({
   selectedEndDate,
   onSelect,
   className,
-  ...props
+  showToday = true,
 }: CalendarProps) {
   const [month, setMonth] = React.useState(selected || new Date())
 
@@ -62,14 +64,14 @@ export function Calendar({
       {/* Header Navigation */}
       <div className="flex items-center justify-between w-full px-1 mb-2">
         <div className="flex items-center gap-1.5 font-ui text-[13px] font-semibold text-[var(--bone-100)]">
-          <span>{format(month, "MMM")}</span>
+          <span>{format(month, "MMMM")}</span>
           <Popover>
             <PopoverTrigger asChild>
               <button className="opacity-60 font-medium hover:opacity-100 transition-opacity cursor-pointer border-none bg-transparent outline-none">
                 {format(month, "yyyy")}
               </button>
             </PopoverTrigger>
-            <PopoverContent className="w-[90px] p-1 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-[12px] z-[203] overflow-hidden" align="center">
+            <PopoverContent className="w-[90px] p-1 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-[12px] z-[470] overflow-hidden" align="center">
               <div className="max-h-[200px] overflow-y-auto scrollbar-thin pr-1 flex flex-col gap-0.5">
                 {Array.from({ length: 15 }).map((_, i) => {
                   const y = new Date().getFullYear() - 2 + i; // from 2 years ago to 12 years in future
@@ -100,17 +102,19 @@ export function Calendar({
         </div>
         
         <div className="flex items-center gap-0.5">
-          <button 
-            type="button"
-            onClick={() => {
-              const today = new Date();
-              setMonth(today);
-              onSelect?.(today);
-            }}
-            className="h-6 px-2 flex items-center justify-center rounded-[6px] text-xs font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-all hover:bg-[var(--bone-10)] mr-1 cursor-pointer border-none bg-transparent outline-none"
-          >
-            Today
-          </button>
+          {showToday ? (
+            <button
+              type="button"
+              onClick={() => {
+                const today = new Date();
+                setMonth(today);
+                onSelect?.(today);
+              }}
+              className="h-6 px-2 flex items-center justify-center rounded-[6px] text-xs font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-all hover:bg-[var(--bone-10)] mr-1 cursor-pointer border-none bg-transparent outline-none"
+            >
+              Today
+            </button>
+          ) : null}
           <button 
             type="button"
             onClick={() => setMonth(addMonths(month, -1))}

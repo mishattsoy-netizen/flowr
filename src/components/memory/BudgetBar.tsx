@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/layout/Tooltip';
 
 export interface BudgetSegment {
   key: string;
@@ -62,29 +63,33 @@ export function BudgetBar({
         )}
       >
         {shown.map((s) => (
-          <span
-            key={s.key}
-            className="h-full min-w-[2px] shrink-0 first:rounded-l-full last:rounded-r-full"
-            style={{ width: `${(s.tokens / safeTotal) * 100}%`, backgroundColor: s.color }}
-            title={`${s.label}: ${formatBudgetTokens(s.tokens)} tokens`}
-          />
+          <Tooltip key={s.key} content={`${s.label}: ${formatBudgetTokens(s.tokens)} tokens`}>
+            <span
+              className="h-full min-w-[2px] shrink-0 first:rounded-l-full last:rounded-r-full"
+              style={{ width: `${(s.tokens / safeTotal) * 100}%`, backgroundColor: s.color }}
+            />
+          </Tooltip>
         ))}
         {free > 0 && shown.length === 0 ? <span className="h-full w-full" /> : null}
       </div>
       {legend ? (
         <div className={cn('mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5', compact ? 'text-[11.5px]' : 'text-[12px]')}>
           {segments.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1.5 text-[var(--bone-60)]">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden="true" />
-              <span className="font-normal">{s.label}</span>
-              <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatBudgetTokens(s.tokens)}</span>
-            </span>
+            <Tooltip key={s.key} content={`${s.label}: ${formatBudgetTokens(s.tokens)} tokens`}>
+              <span className="inline-flex items-center gap-1.5 text-[var(--bone-60)]">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden="true" />
+                <span className="font-normal">{s.label}</span>
+                <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatBudgetTokens(s.tokens)}</span>
+              </span>
+            </Tooltip>
           ))}
-          <span className="inline-flex items-center gap-1.5 text-[var(--bone-60)]">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--bone-10)]" aria-hidden="true" />
-            <span className="font-normal">Free</span>
-            <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatBudgetTokens(free)}</span>
-          </span>
+          <Tooltip content={`Free space: ${formatBudgetTokens(free)} tokens`}>
+            <span className="inline-flex items-center gap-1.5 text-[var(--bone-60)]">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--bone-10)]" aria-hidden="true" />
+              <span className="font-normal">Free</span>
+              <span className="font-medium tabular-nums text-[var(--bone-90)]">{formatBudgetTokens(free)}</span>
+            </span>
+          </Tooltip>
         </div>
       ) : null}
     </div>

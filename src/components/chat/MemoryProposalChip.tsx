@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
+import { Tooltip } from '@/components/layout/Tooltip';
 import type { MemoryProposal } from '@/lib/memory/types';
 import { memoryClient } from '@/data/memoryClient';
 import { useStore } from '@/data/store';
@@ -68,9 +69,11 @@ export function MemoryProposalChip({
       <div className="mt-2 flex flex-col gap-1.5">
         {proposals.slice(0, 4).map((p) => (
           <div key={p.id} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal leading-snug text-[var(--bone-70)]" title={p.body}>
-              {p.op === 'create' ? p.title : `${p.op === 'forget' ? 'Forget' : p.op === 'archive' ? 'Archive' : p.op === 'merge' ? 'Merge' : 'Update'}: ${p.title}`}
-            </span>
+            <Tooltip content={p.body || p.title}>
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal leading-snug text-[var(--bone-70)]">
+                {p.op === 'create' ? p.title : `${p.op === 'forget' ? 'Forget' : p.op === 'archive' ? 'Archive' : p.op === 'merge' ? 'Merge' : 'Update'}: ${p.title}`}
+              </span>
+            </Tooltip>
             <button
               type="button"
               disabled={busy !== null}

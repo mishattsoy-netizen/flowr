@@ -77,6 +77,23 @@ export function endDateInputValue(iso: string | null | undefined): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Start-of-day ISO timestamp for a date input value (local timezone). */
+export function startDateIsoFromInput(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1, 0, 0, 0, 0);
+  if (!Number.isFinite(date.getTime())) return null;
+  return date.toISOString();
+}
+
+/** Date object for a date input value, for the custom calendar. */
+export function dateFromInputValue(value: string): Date | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1, 12, 0, 0, 0);
+  return Number.isFinite(date.getTime()) ? date : undefined;
+}
+
 /** End-of-day ISO timestamp for a date input value (local timezone). */
 export function endDateIsoFromInput(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;

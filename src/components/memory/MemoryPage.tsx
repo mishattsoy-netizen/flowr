@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { SearchField } from '@/components/ui/search-field';
 import { Segmented, Select } from '@/components/settings/kit';
 import { Popup, PopupButton } from '@/components/ui/popup';
+import { Tooltip } from '@/components/layout/Tooltip';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { BrainCanvasPage } from '@/components/brain/canvas/BrainCanvasPage';
 import { useStore } from '@/data/store';
@@ -341,6 +342,16 @@ export function MemoryPage() {
   };
 
   const memories = useMemo(() => data?.memories ?? [], [data?.memories]);
+  const storage = useMemo(() => {
+    let core = 0;
+    let relevant = 0;
+    for (const m of memories) {
+      if (m.status !== 'active') continue;
+      if (m.pinned || m.priority === 'core') core += m.tokens;
+      else relevant += m.tokens;
+    }
+    return { core, relevant, total: core + relevant };
+  }, [memories]);
   const q = query.trim().toLowerCase();
   const visible = useMemo(() => {
     const prio: Record<MemoryRecord['priority'], number> = { core: 0, high: 1, normal: 2, low: 3 };
@@ -373,19 +384,20 @@ export function MemoryPage() {
   const budget = status?.budget;
   const budgetPresetLabel =
     MEMORY_BUDGET_PRESET_LABELS.find((p) => p.value === (status?.settings.budget_preset ?? data?.settings.budget_preset))?.label ?? 'Default';
-  const budgetUsedPct = budget ? Math.min(100, Math.round((status!.used.total / Math.max(1, budget.effective)) * 100)) : 0;
+  const budgetUsedPct = budget ? Math.min(100, Math.round((storage.total / Math.max(1, budget.effective)) * 100)) : 0;
+  const coreShown = budget ? Math.min(storage.core, budget.effective) : 0;
   const memorySegments = budget
     ? [
         {
           key: 'core',
           label: 'Always included',
-          tokens: Math.min(status!.used.core, budget.effective),
+          tokens: coreShown,
           color: BUDGET_COLORS.memoryCore,
         },
         {
           key: 'retrieved',
           label: 'When relevant',
-          tokens: Math.min(Math.max(0, status!.used.total - status!.used.core), Math.max(0, budget.effective - status!.used.core)),
+          tokens: Math.min(storage.relevant, Math.max(0, budget.effective - coreShown)),
           color: BUDGET_COLORS.memoryRetrieved,
         },
       ]
@@ -411,15 +423,16 @@ export function MemoryPage() {
         className="min-w-0 flex-1"
       />
       <Segmented<View> ariaLabel="Memory view" value={view} onChange={setView} options={VIEWS} />
-      <button
-        type="button"
-        aria-label="Memory settings"
-        title="Memory settings"
-        onClick={() => setSettingsOpen(true)}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-15)] hover:text-[var(--bone-100)]"
-      >
-        <Settings className="h-4 w-4" strokeWidth={2} />
-      </button>
+      <Tooltip content="Memory settings">
+        <button
+          type="button"
+          aria-label="Memory settings"
+          onClick={() => setSettingsOpen(true)}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-15)] hover:text-[var(--bone-100)]"
+        >
+          <Settings className="h-4 w-4" strokeWidth={2} />
+        </button>
+      </Tooltip>
       <button
         type="button"
         onClick={openCreate}
@@ -534,16 +547,15 @@ export function MemoryPage() {
                         </span>
                       )}
                     </div>
-                    <div
-                      title={`${status.used.total} of ${budget.effective} tokens in the prompt now`}
-                      className="text-[12.5px] font-normal tabular-nums text-[var(--bone-60)]"
-                    >
-                      <span className="font-medium text-[var(--bone-90)]">{budgetUsedPct}%</span> used
-                    </div>
+                    <Tooltip content={`${storage.total} of ${budget.effective} tokens saved in memory`}>
+                      <div className="text-[12.5px] font-normal tabular-nums text-[var(--bone-60)]">
+                        <span className="font-medium text-[var(--bone-90)]">{budgetUsedPct}%</span> used
+                      </div>
+                    </Tooltip>
                   </div>
                   <BudgetBar segments={memorySegments} total={budget.effective} ariaLabel="Memory budget usage" className="mt-3" />
                   <p className="mt-2 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">
-                    Always included memories go into every chat. Others are only added when they match your message.
+                    Always included memories go into every chat. The rest are stored as When relevant and added when they match your message.
                   </p>
                   {budget.clamped && (
                     <p className="mt-1 text-[11.5px] leading-[1.5] text-[#D9A441]">
@@ -658,14 +670,14 @@ export function MemoryPage() {
               {/* Grouped memories */}
               {grouped.map(([groupName, items]) => (
                 <section key={groupName} className="mt-6">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                  <div className="mb-2 flex items-baseline gap-3 px-1">
                     <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold leading-snug text-[var(--bone-90)]">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: groupColor(groupName, data.groups) }} />
                       {groupName}
+                      <span className="text-[12px] font-normal text-[var(--bone-35)]">
+                        {items.length} {items.length === 1 ? 'memory' : 'memories'}
+                      </span>
                     </h2>
-                    <span className="text-[12px] font-normal text-[var(--bone-35)]">
-                      {items.length} {items.length === 1 ? 'memory' : 'memories'}
-                    </span>
                   </div>
                   {view === 'grid' ? (
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

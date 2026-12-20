@@ -209,7 +209,7 @@ export function Segmented<T extends string>({
   ariaLabel,
   className,
 }: {
-  options: Array<{ value: T; label: React.ReactNode; disabled?: boolean }>;
+  options: Array<{ value: T; label: React.ReactNode; icon?: React.ReactNode; color?: string; disabled?: boolean }>;
   value: T;
   onChange: (v: T) => void;
   ariaLabel?: string;
@@ -217,6 +217,7 @@ export function Segmented<T extends string>({
 }) {
   const count = Math.max(1, options.length);
   const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const activeOption = options.find((o) => o.value === value);
   return (
     <div
       role="group"
@@ -225,8 +226,14 @@ export function Segmented<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="absolute bottom-[2px] top-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-[left,width] duration-200 ease-out"
-        style={{ width: `calc((100% - 4px) / ${count})`, left: `calc(2px + ${index} * (100% - 4px) / ${count})` }}
+        className="absolute bottom-[2px] top-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-[left,width,background-color] duration-200 ease-out"
+        style={{
+          width: `calc((100% - 4px) / ${count})`,
+          left: `calc(2px + ${index} * (100% - 4px) / ${count})`,
+          ...(activeOption?.color
+            ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--slider-pill))` }
+            : {}),
+        }}
       />
       {options.map((o) => {
         const active = o.value === value;
@@ -237,14 +244,24 @@ export function Segmented<T extends string>({
             disabled={o.disabled}
             aria-pressed={active}
             onClick={() => onChange(o.value)}
+            style={active && o.color ? { color: o.color } : undefined}
             className={cn(
-              "relative z-10 flex h-[28px] items-center justify-center whitespace-nowrap rounded-[6px] px-3 text-[12.5px] leading-none tracking-wide",
+              "relative z-10 flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] px-3 text-[12.5px] leading-none tracking-wide",
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
               active ? "font-medium text-[var(--bone-100)]" : "font-normal text-[var(--bone-60)] hover:text-[var(--bone-100)]",
             )}
           >
+            {o.icon ? (
+              <span className={cn("flex shrink-0 items-center", !active && "opacity-70")}>{o.icon}</span>
+            ) : o.color ? (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: o.color, opacity: active ? 1 : 0.65 }}
+              />
+            ) : null}
             {o.label}
           </button>
         );

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { localClient } from "@/data/localClient";
 import { useChatStore } from "@/data/chatStore";
-import { Check } from "lucide-react";
+import { AlignJustify, Check, Circle, Feather, Minus, Monitor, Moon, Percent, Rows3, Sun, Type } from "lucide-react";
+import { Tooltip } from "@/components/layout/Tooltip";
 import { cn } from "@/lib/utils";
 import {
   FOCUS_RING,
@@ -71,9 +72,9 @@ export function AppearancePage() {
               value={theme}
               onChange={setTheme}
               options={[
-                { value: "auto", label: "Auto" },
-                { value: "dark", label: "Dark" },
-                { value: "light", label: "Light" },
+                { value: "auto", label: "Auto", icon: <Monitor className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "dark", label: "Dark", icon: <Moon className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "light", label: "Light", icon: <Sun className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
@@ -86,25 +87,25 @@ export function AppearancePage() {
               {ACCENTS.map((a) => {
                 const active = accent === a.id;
                 return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    title={a.label}
-                    aria-label={a.label}
-                    aria-pressed={active}
-                    onClick={() => setAccent(a.id)}
-                    className={cn(
-                      "flex h-[26px] w-[26px] items-center justify-center rounded-full",
-                      TRANSITION,
-                      FOCUS_RING,
-                      active
-                        ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--sys-color)]"
-                        : "opacity-75 hover:opacity-100",
-                    )}
-                    style={{ backgroundColor: a.swatch }}
-                  >
-                    {active ? <Check className="h-3.5 w-3.5 text-white" strokeWidth={2.5} /> : null}
-                  </button>
+                  <Tooltip key={a.id} content={a.label}>
+                    <button
+                      type="button"
+                      aria-label={a.label}
+                      aria-pressed={active}
+                      onClick={() => setAccent(a.id)}
+                      className={cn(
+                        "flex h-[26px] w-[26px] items-center justify-center rounded-full",
+                        TRANSITION,
+                        FOCUS_RING,
+                        active
+                          ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--sys-color)]"
+                          : "opacity-75 hover:opacity-100",
+                      )}
+                      style={{ backgroundColor: a.swatch }}
+                    >
+                      {active ? <Check className="h-3.5 w-3.5 text-white" strokeWidth={2.5} /> : null}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -147,9 +148,9 @@ export function AppearancePage() {
               value={contextBar}
               onChange={(v) => void saveContextBar(v)}
               options={[
-                { value: "linear", label: "Linear" },
-                { value: "circle", label: "Circular" },
-                { value: "percent", label: "Percentage" },
+                { value: "linear", label: "Linear", icon: <Minus className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "circle", label: "Circular", icon: <Circle className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "percent", label: "Percentage", icon: <Percent className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
@@ -166,8 +167,8 @@ export function AppearancePage() {
               value={font}
               onChange={setFont}
               options={[
-                { value: "sans", label: "Sans" },
-                { value: "serif", label: "Serif" },
+                { value: "sans", label: "Sans", icon: <Type className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "serif", label: "Serif", icon: <Feather className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
@@ -181,8 +182,8 @@ export function AppearancePage() {
               value={density}
               onChange={setDensity}
               options={[
-                { value: "comfortable", label: "Comfortable" },
-                { value: "compact", label: "Compact" },
+                { value: "comfortable", label: "Comfortable", icon: <Rows3 className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "compact", label: "Compact", icon: <AlignJustify className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
