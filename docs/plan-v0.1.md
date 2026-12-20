@@ -477,7 +477,7 @@ Manual script run on a fresh vault: create note with a table + checklist + image
 
 ---
 
-## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.7 done)
+## Slice 5 — Agent loop, chat on files, web tools 🔶 in progress (5.1–5.8 done)
 
 ### Task 5.1: `engine.ts` — the interface ✅ done
 
@@ -550,7 +550,7 @@ export interface ModelClient {
 
 **Test:** DDGS fixture HTML → parsed results; provider chain failover on 503; truncation boundaries (exact budget, boundary cut, footer text); cache hit/expiry/coalesce; SSRF refusals; readability fixture page → markdown contains article text, drops nav. **Commit** `feat(agent): web_search and web_extract (free-first, Hermes-style budget + cache)`.
 
-### Task 5.8: Chat transcripts as `.md` + chat API
+### Task 5.8: Chat transcripts as `.md` + chat API ✅ done
 
 **Files:** `src/lib/agent/transcripts.ts` (uses `repo` chat fns), `src/app/api/ai/chat/route.ts` (local SSE), tests.
 - Transcript write: on final answer, `appendTurn(chatId, {role:'user', content, images?})` + `appendTurn(chatId, {role:'assistant', content, toolLog})`; tool log as `<!-- tool: name {args} → ok|error -->` comments under the assistant section; chat file created lazily on first saved message (`chats/YYYY-MM-DD-<slug>.md`); temp chat → no file.

@@ -1,0 +1,603 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { createChatHandler, createCompressHandler, type ChatRouteDeps } from './chatRoute'
+import {
+  buildChatHistory,
+  buildCompressPrompt,
+  compressibleTurns,
+  formatToolLog,
+  parseChatTurns,
+  SUMMARY_END_MARKER,
+} from './transcripts'
+import { ModelError, type ChatMessage, type ModelClient, type ModelRequest, type ModelToolCall } from './models/types'
+import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
+import type { VaultService } from '@/lib/vault/service'
+
+// ── harness ─────────────────────────────────────────────────────────────────
+
+type Step = { text?: string; deltas?: string[]; toolCalls?: ModelToolCall[] } | { throws: unknown }
+
+function scriptedModel(steps: Step[], label = 'fake · test') {
+  const calls: ModelRequest[] = []
+  const snapshots: ChatMessage[][] = []
+  const toolLists: Array<string[] | null> = []
+  let i = 0
+  const client: ModelClient = {
+    label,
+    async chat(req) {
+      calls.push(req)
+      snapshots.push(structuredClone(req.messages))
+      toolLists.push(req.tools ? req.tools.map((t) => t.name) : null)
+      const step = steps[Math.min(i++, steps.length - 1)]
+      if ('throws' in step) throw step.throws
+      for (const d of step.deltas ?? []) req.onDelta?.(d)
+      const text = step.text ?? step.deltas?.join('') ?? ''
+      return { text, toolCalls: step.toolCalls ?? [], finishReason: step.toolCalls?.length ? 'tool_calls' : 'stop' }
+    },
+  }
+  return { client, calls, snapshots, toolLists }
+}
+
+function toolCall(id: string, name: string, args: Record<string, unknown> = {}): ModelToolCall {
+  return { id, name, arguments: JSON.stringify(args) }
+}
+
+interface SseRead {
+  frames: Array<Record<string, unknown>>
+  done: boolean
+  status: number
+}
+
+async function readSse(res: Response): Promise<SseRead> {
+  const raw = await res.text()
+  const frames: Array<Record<string, unknown>> = []
+  let done = false
+  for (const block of raw.split('\n\n')) {
+    const line = block.trim()
+    if (!line.startsWith('data: ')) continue
+    const data = line.slice(6)
+    if (data === '[DONE]') {
+      done = true
+      continue
+    }
+    frames.push(JSON.parse(data) as Record<string, unknown>)
+  }
+  return { frames, done, status: res.status }
+}
+
+function postJson(url: string, payload: unknown): Request {
+  return new Request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+}
+
+let vaultDir: string
+let repo: VaultRepo
+let service: VaultService
+
+function handlers(model: ModelClient, engineOptions: ChatRouteDeps['engineOptions'] = {}) {
+  const deps: ChatRouteDeps = {
+    getVault: async () => service,
+    createModel: () => model,
+    readEnv: () => ({}),
+    engineOptions: { retryDelaysMs: [1, 1], ...engineOptions },
+  }
+  return {
+    chat: createChatHandler(deps),
+    compress: createCompressHandler(deps),
+    deps,
+  }
+}
+
+beforeEach(async () => {
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-chat-'))
+  await initVault(vaultDir)
+  repo = createRepo(vaultDir, { debounceMs: 5 })
+  service = { vaultDir, repo, subscribe: () => () => {}, close: async () => {} } as unknown as VaultService
+})
+
+afterEach(async () => {
+  await repo.close()
+  await fs.rm(vaultDir, { recursive: true, force: true })
+})
+
+// ── transcripts (unit) ──────────────────────────────────────────────────────
+
+describe('transcripts', () => {
+  const body = `${SUMMARY_END_MARKER}
+
+## User
+
+What's in my brain?
+
+## Flowr
+
+You have 2 memories.
+
+<!-- tool: brain_context {} → ok -->
+<!-- tool: read_content {"path":"x"} → ok -->
+
+## User
+
+Second question
+
+## Flowr
+
+Second answer.`
+
+  it('parses turns, keeps tool logs separate and ignores other comments', () => {
+    const turns = parseChatTurns(body)
+    expect(turns).toHaveLength(4)
+    expect(turns[0]).toEqual({ role: 'user', content: "What's in my brain?", tools: [] })
+    expect(turns[1]).toEqual({
+      role: 'assistant',
+      content: 'You have 2 memories.',
+      tools: ['brain_context {} → ok', 'read_content {"path":"x"} → ok'],
+    })
+    expect(turns[2]).toEqual({ role: 'user', content: 'Second question', tools: [] })
+    expect(turns[3]).toEqual({ role: 'assistant', content: 'Second answer.', tools: [] })
+  })
+
+  it('formats tool log lines and trims huge args', () => {
+    expect(formatToolLog('create_task', { title: 'Review notes' }, true)).toBe('create_task {"title":"Review notes"} → ok')
+    expect(formatToolLog('web_extract', { url: 'https://x' }, false)).toBe('web_extract {"url":"https://x"} → error')
+    const big = formatToolLog('read_content', { path: 'a'.repeat(400) }, true)
+    expect(big).toContain('…')
+    expect(big.length).toBeLessThanOrEqual(180)
+    expect(formatToolLog('x', undefined, true)).toBe('x {} → ok')
+  })
+
+  it('compressibleTurns keeps the last 2 rounds (4 turns)', () => {
+    const turns = parseChatTurns(body)
+    const { covered, kept } = compressibleTurns(turns)
+    expect(covered).toEqual([])
+    expect(kept).toHaveLength(4)
+
+    const six = Array.from({ length: 6 }, (_, i) => ({ role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant', content: `m${i}`, tools: [] }))
+    const r = compressibleTurns(six)
+    expect(r.covered.map((t) => t.content)).toEqual(['m0', 'm1'])
+    expect(r.kept.map((t) => t.content)).toEqual(['m2', 'm3', 'm4', 'm5'])
+  })
+
+  it('buildChatHistory: summary + turns after the covered prefix, honouring the limit', () => {
+    const chatBody = ['## User', 'u0', '## Flowr', 'a1', '## User', 'u2', '## Flowr', 'a3', '## User', 'u4', '## Flowr', 'a5'].join(
+      '\n\n',
+    )
+    const full = buildChatHistory({ body: chatBody, summary: 'SUM', summary_covers: 2 }, 30)
+    expect(full[0]).toEqual({ role: 'user', content: '[Summary of the earlier conversation]\n\nSUM' })
+    expect(full.slice(1).map((m) => m.content)).toEqual(['u2', 'a3', 'u4', 'a5'])
+    expect(full.slice(1).every((m) => m.role === 'user' || m.role === 'assistant')).toBe(true)
+
+    const limited = buildChatHistory({ body: chatBody, summary: 'SUM', summary_covers: 2 }, 2)
+    expect(limited.map((m) => m.content)).toEqual(['[Summary of the earlier conversation]\n\nSUM', 'u4', 'a5'])
+
+    const noSummary = buildChatHistory({ body: chatBody, summary: null, summary_covers: 2 }, 30)
+    expect(noSummary).toHaveLength(6)
+    expect(noSummary[0].content).toBe('u0')
+  })
+
+  it('buildCompressPrompt folds the earlier summary together with new turns only', () => {
+    const turns = Array.from({ length: 6 }, (_, i) => ({
+      role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant',
+      content: `msg-${i}`,
+      tools: [],
+    }))
+    const first = buildCompressPrompt({ covered: turns.slice(0, 2), limitTokens: 500 })
+    expect(first[0].role).toBe('system')
+    expect(first[0].content).toContain('at most about 2000 characters')
+    expect(first[1].content).toContain('msg-0')
+    expect(first[1].content).not.toContain('Earlier summary')
+
+    const second = buildCompressPrompt({
+      existingSummary: 'OLD SUMMARY',
+      existingCovers: 2,
+      covered: turns.slice(0, 4),
+      limitTokens: 500,
+    })
+    expect(second[1].content).toContain('Earlier summary')
+    expect(second[1].content).toContain('OLD SUMMARY')
+    expect(second[1].content).toContain('msg-2')
+    expect(second[1].content).not.toContain('msg-0')
+  })
+})
+
+// ── POST /api/ai/chat ───────────────────────────────────────────────────────
+
+describe('chat route — plain answers and transcripts', () => {
+  it('streams SSE frames, creates the chat lazily and writes the markdown transcript', async () => {
+    const m = scriptedModel([{ deltas: ['Hello', ' world'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'Hi there' }))
+    expect(res.headers.get('content-type')).toContain('text/event-stream')
+    const { frames, done, status } = await readSse(res)
+    expect(status).toBe(200)
+    expect(done).toBe(true)
+
+    expect(frames[0]).toEqual({ status: 'thinking' })
+    expect(frames.filter((f) => f.content === 'Hello' || f.content === ' world')).toHaveLength(2)
+    const final = frames[frames.length - 1]
+    expect(final).toMatchObject({
+      type: 'done',
+      content: '',
+      final: 'Hello world',
+      model: 'fake · test',
+      steps: 1,
+      toolResults: [],
+    })
+    expect(typeof final.chatId).toBe('string')
+    expect(String(final.chatPath)).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-hi-there\.md$/)
+
+    // one chat on disk, file is markdown with frontmatter + turns
+    const chats = await repo.listChats()
+    expect(chats).toHaveLength(1)
+    expect(chats[0].title).toBe('Hi there')
+    expect(chats[0].model).toBe('fake · test')
+    const chatFile = await fs.readFile(path.join(vaultDir, String(final.chatPath)), 'utf8')
+    expect(chatFile).toMatch(/^---\n/)
+    expect(chatFile).toContain('title: Hi there')
+    expect(chatFile).toContain('## User\n\nHi there')
+    expect(chatFile).toContain('## Flowr\n\nHello world')
+    // the model got the full system prompt with the 15 built-in tools offered
+    expect(m.snapshots[0][0].role).toBe('system')
+    expect(m.snapshots[0][0].content).toContain('You are Flowr')
+    expect(m.toolLists[0]).toEqual(
+      expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
+    )
+    expect(m.toolLists[0]).toHaveLength(15)
+  })
+
+  it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
+    const existing = await repo.createChat({ title: 'Existing', model: 'fake · test' })
+    await repo.appendTurn(existing.id, { role: 'user', content: 'Old question' })
+    await repo.appendTurn(existing.id, { role: 'assistant', content: 'Old answer' })
+
+    const m = scriptedModel([
+      { toolCalls: [toolCall('c1', 'create_task', { title: 'Review trading notes', due: '2026-12-21' })] },
+      { deltas: ['Task ', 'created.'] },
+    ])
+    const { chat } = handlers(m.client)
+    const res = await chat(
+      postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'create a task to review my trading notes tomorrow' }),
+    )
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+
+    const callFrame = frames.find((f) => f.type === 'tool_call')
+    expect(callFrame).toMatchObject({ type: 'tool_call', id: 'c1', name: 'create_task' })
+    expect(callFrame?.args).toEqual({ title: 'Review trading notes', due: '2026-12-21' })
+    const resultFrame = frames.find((f) => f.type === 'tool_result')
+    expect(resultFrame).toMatchObject({ type: 'tool_result', id: 'c1', name: 'create_task', ok: true })
+    const final = frames[frames.length - 1]
+    expect(final).toMatchObject({ type: 'done', final: 'Task created.', chatId: existing.id, steps: 2 })
+    expect(final.toolResults).toEqual([
+      { id: 'c1', name: 'create_task', ok: true, summary: expect.stringContaining('Created task "Review trading notes"') },
+    ])
+
+    // first model call: system + file history + the new prompt
+    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${x.content}`)).toEqual([
+      'user:Old question',
+      'assistant:Old answer',
+      'user:create a task to review my trading notes tomorrow',
+    ])
+    // second call fed the tool result back with matching ids
+    expect(m.snapshots[1].at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' })
+    expect(m.snapshots[1].at(-1)?.content).toContain('Created task "Review trading notes"')
+
+    // the task really landed in the vault
+    const tasks = await repo.listTasks()
+    expect(tasks).toHaveLength(1)
+    expect(tasks[0].title).toBe('Review trading notes')
+    expect(tasks[0].due).toBe('2026-12-21')
+
+    // transcript keeps everything, tool log as comments under the assistant turn
+    const saved = await repo.getChat(existing.id)
+    expect(saved?.body).toContain('## User\n\nOld question')
+    expect(saved?.body).toContain('## Flowr\n\nOld answer')
+    expect(saved?.body).toContain('## User\n\ncreate a task to review my trading notes tomorrow')
+    expect(saved?.body).toContain(
+      '## Flowr\n\nTask created.\n\n<!-- tool: create_task {"title":"Review trading notes","due":"2026-12-21"} → ok -->',
+    )
+  })
+
+  it('temp chats write nothing to disk and use the client-supplied history', async () => {
+    const m = scriptedModel([{ deltas: ['ok'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(
+      postJson('http://localhost/api/ai/chat', {
+        prompt: 'temp question',
+        isTempChat: true,
+        history: [
+          { role: 'user', content: 'h1' },
+          { role: 'assistant', content: 'h2' },
+          { role: 'system', content: 'ignored' },
+        ],
+      }),
+    )
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    const final = frames[frames.length - 1]
+    expect(final).toMatchObject({ type: 'done', final: 'ok', chatId: null, chatPath: null })
+    expect(m.snapshots[0].slice(1).map((x) => `${x.role}:${x.content}`)).toEqual(['user:h1', 'assistant:h2', 'user:temp question'])
+    expect(await repo.listChats()).toHaveLength(0)
+    expect(await fs.readdir(path.join(vaultDir, 'chats'))).toEqual([])
+  })
+
+  it('honours a per-request maxHops: the last hop is offered no tools', async () => {
+    const m = scriptedModel([{ toolCalls: [toolCall('c1', 'list_tasks')] }, { deltas: ['Final without tools'] }])
+    const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
+    const { frames } = await readSse(res)
+    expect(m.toolLists[0]).toHaveLength(15)
+    expect(m.toolLists[1]).toBeNull()
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
+  })
+})
+
+describe('chat route — errors', () => {
+  it('emits an {error} frame with HTTP 200 when the model fails, and stores no assistant turn', async () => {
+    const m = scriptedModel([{ throws: new ModelError('fake', 'bad key', { status: 401, retryable: false }) }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
+    expect(res.status).toBe(200)
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    const err = frames.find((f) => typeof f.error === 'string')
+    expect(err).toEqual({ error: 'bad key', model: 'fake · test' })
+    expect(frames.some((f) => f.type === 'done')).toBe(false)
+
+    const chats = await repo.listChats()
+    expect(chats).toHaveLength(1)
+    const saved = await repo.getChat(chats[0].id)
+    expect(saved?.body).toContain('## User\n\nhello')
+    expect(saved?.body).not.toContain('## Flowr')
+  })
+
+  it('emits an error frame when no model is configured and writes no chat', async () => {
+    const deps: ChatRouteDeps = {
+      getVault: async () => service,
+      createModel: () => {
+        throw new ModelError('ollama', 'No model is selected — choose one in Settings → Models.', { retryable: false })
+      },
+      readEnv: () => ({}),
+    }
+    const handler = createChatHandler(deps)
+    const { frames, done } = await readSse(await handler(postJson('http://localhost/api/ai/chat', { prompt: 'hi' })))
+    expect(done).toBe(true)
+    expect(frames).toEqual([{ error: 'No model is selected — choose one in Settings → Models.', model: 'system' }])
+    expect(await repo.listChats()).toHaveLength(0)
+  })
+
+  it('emits an error frame when no vault is open', async () => {
+    const handler = createChatHandler({
+      getVault: async () => null,
+      createModel: () => scriptedModel([]).client,
+      readEnv: () => ({}),
+    })
+    const { frames, done } = await readSse(await handler(postJson('http://localhost/api/ai/chat', { prompt: 'hi' })))
+    expect(done).toBe(true)
+    expect(frames).toEqual([{ error: 'No vault is open — open a vault first.' }])
+  })
+
+  it('missing prompt → error frame; malformed body → 400 JSON', async () => {
+    const { chat } = handlers(scriptedModel([]).client)
+    const missing = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: '  ' })))
+    expect(missing.frames).toEqual([{ error: 'prompt is required.' }])
+    expect(missing.done).toBe(true)
+
+    const bad = await chat(new Request('http://localhost/api/ai/chat', { method: 'POST', body: 'not json' }))
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({ error: 'Request body must be a JSON object.' })
+  })
+})
+
+// ── auto-compress persistence ───────────────────────────────────────────────
+
+describe('chat route — auto-compress persistence', () => {
+  const h1 = `alpha ${'trade notes '.repeat(120)}`
+  const h2 = `beta ${'risk review '.repeat(120)}`
+
+  it('summarises in-loop at the threshold and persists the summary + marker after the turn', async () => {
+    const existing = await repo.createChat({ title: 'Long chat', model: 'fake · test' })
+    await repo.appendTurn(existing.id, { role: 'user', content: h1 })
+    await repo.appendTurn(existing.id, { role: 'assistant', content: h2 })
+    await repo.appendTurn(existing.id, { role: 'user', content: 'small q3' })
+    await repo.appendTurn(existing.id, { role: 'assistant', content: 'small a4' })
+
+    const m = scriptedModel([
+      { text: 'IN-LOOP SUMMARY' }, // compactor call
+      { deltas: ['Answer one'] }, // real answer
+      { text: 'Persisted summary of early chat' }, // post-turn persistent compress
+    ])
+    const { chat } = handlers(m.client, { contextWindow: 1200 })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'help me now' }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(frames.some((f) => f.type === 'compressed')).toBe(true)
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Answer one' })
+
+    // the model saw: summary request → real turn with injected summary → persist summary request
+    expect(m.calls).toHaveLength(3)
+    expect(m.snapshots[0][0].content).toContain('You compress conversations')
+    expect(m.snapshots[1][0].content).toContain('<conversation_summary>\nIN-LOOP SUMMARY\n</conversation_summary>')
+    expect(m.snapshots[2][0].content).toContain('You compress conversations')
+
+    const saved = await repo.getChat(existing.id)
+    expect(saved?.summary).toBe('Persisted summary of early chat')
+    expect(saved?.summary_covers).toBe(2)
+    expect(saved?.body.startsWith(SUMMARY_END_MARKER)).toBe(true)
+    // originals are still on disk below the marker
+    expect(saved?.body).toContain('alpha trade notes')
+    expect(saved?.body).toContain('beta risk review')
+    expect(saved?.body).toContain('help me now')
+    expect(saved?.body).toContain('Answer one')
+    const raw = await fs.readFile(path.join(vaultDir, saved!.path), 'utf8')
+    expect(raw).toContain('summary: Persisted summary of early chat')
+    expect(raw).toContain('summary_covers: 2')
+
+    // next turn: history = persisted summary + turns after the covered prefix (h1/h2 gone from the prompt)
+    const m2 = scriptedModel([{ deltas: ['ok'] }])
+    const second = handlers(m2.client)
+    await readSse(await second.chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'next question' })))
+    const firstCall = m2.snapshots[0]
+    expect(firstCall[1]).toEqual({ role: 'user', content: '[Summary of the earlier conversation]\n\nPersisted summary of early chat' })
+    expect(firstCall.map((x) => x.content).join('\n')).not.toContain('alpha trade notes')
+    expect(firstCall.slice(2).map((x) => `${x.role}:${x.content}`)).toEqual([
+      'user:small q3',
+      'assistant:small a4',
+      'user:help me now',
+      'assistant:Answer one',
+      'user:next question',
+    ])
+  })
+})
+
+// ── POST /api/ai/chat/compress ──────────────────────────────────────────────
+
+describe('compress route', () => {
+  const longTurn = (label: string) => `${label} ${'conversation content about trading plans and risk '.repeat(12)}`
+
+  async function seedChat(rounds: number): Promise<string> {
+    const c = await repo.createChat({ title: 'Seeded', model: 'fake · test' })
+    for (let i = 1; i <= rounds; i++) {
+      await repo.appendTurn(c.id, { role: 'user', content: longTurn(`question ${i}`) })
+      await repo.appendTurn(c.id, { role: 'assistant', content: longTurn(`answer ${i}`) })
+    }
+    return c.id
+  }
+
+  it('compresses a saved chat: summary written to frontmatter, originals kept below the marker', async () => {
+    const chatId = await seedChat(3)
+    const m = scriptedModel([{ text: 'Short summary of round one.' }])
+    const { compress } = handlers(m.client)
+    const res = await compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { summary: string; covered: number; tokensBefore: number; tokensAfter: number }
+    expect(json.summary).toBe('Short summary of round one.')
+    expect(json.covered).toBe(2)
+    expect(json.tokensBefore).toBeGreaterThan(json.tokensAfter)
+
+    const saved = await repo.getChat(chatId)
+    expect(saved?.summary).toBe('Short summary of round one.')
+    expect(saved?.summary_covers).toBe(2)
+    expect(saved?.body.startsWith(SUMMARY_END_MARKER)).toBe(true)
+    // originals stay in the file
+    expect(saved?.body).toContain('question 1')
+    expect(saved?.body).toContain('answer 3')
+    const raw = await fs.readFile(path.join(vaultDir, saved!.path), 'utf8')
+    expect(raw).toContain('summary: Short summary of round one.')
+    expect(raw).toContain('summary_covers: 2')
+    // history = summary + turns after the covered prefix (last 2 rounds = 4 turns)
+    const history = buildChatHistory(saved!, 30)
+    expect(history[0].content).toContain('[Summary of the earlier conversation]')
+    expect(history.slice(1).map((h) => h.content.split(' ').slice(0, 2).join(' '))).toEqual([
+      'question 2',
+      'answer 2',
+      'question 3',
+      'answer 3',
+    ])
+  })
+
+  it('rejects when there is nothing new, when the summary is not shorter, and when it is empty', async () => {
+    const chatId = await seedChat(3)
+
+    // short chat
+    const short = await repo.createChat({ title: 'Short', model: 'fake · test' })
+    await repo.appendTurn(short.id, { role: 'user', content: 'only one message' })
+    const nothing = handlers(scriptedModel([{ text: 'x' }]).client)
+    const r0 = await nothing.compress(postJson('http://localhost/api/ai/chat/compress', { chatId: short.id }))
+    expect(r0.status).toBe(400)
+    expect((await r0.json()).error).toContain('Nothing to compress yet')
+
+    // summary not shorter than what it replaces
+    const bloated = handlers(scriptedModel([{ text: `huge ${'summary '.repeat(600)}` }]).client)
+    const r1 = await bloated.compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(r1.status).toBe(400)
+    expect((await r1.json()).error).toContain('not shorter')
+    expect((await repo.getChat(chatId))?.summary).toBeUndefined()
+
+    // empty summary
+    const blank = handlers(scriptedModel([{ text: '   ' }]).client)
+    const r2 = await blank.compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(r2.status).toBe(400)
+    expect((await r2.json()).error).toContain('empty summary')
+
+    // real compress, then nothing new
+    const ok = handlers(scriptedModel([{ text: 'First summary.' }]).client)
+    expect((await ok.compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))).status).toBe(200)
+    const r3 = await ok.compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(r3.status).toBe(400)
+    expect((await r3.json()).error).toContain('Nothing new to compress')
+
+    // more rounds arrive → covered grows → compresses again, folding the old summary in
+    await repo.appendTurn(chatId, { role: 'user', content: longTurn('question 4') })
+    await repo.appendTurn(chatId, { role: 'assistant', content: longTurn('answer 4') })
+    const m2 = scriptedModel([{ text: 'Second summary.' }])
+    const again = handlers(m2.client)
+    const r4 = await again.compress(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(r4.status).toBe(200)
+    const j4 = (await r4.json()) as { covered: number; summary: string }
+    expect(j4.covered).toBe(4)
+    expect(j4.summary).toBe('Second summary.')
+    expect(m2.snapshots[0][1].content).toContain('Earlier summary')
+    expect(m2.snapshots[0][1].content).toContain('First summary.')
+    expect(m2.snapshots[0][1].content).not.toContain('question 1')
+
+    const final = await repo.getChat(chatId)
+    expect(final?.summary).toBe('Second summary.')
+    expect(final?.summary_covers).toBe(4)
+    // marker is not duplicated
+    expect(final?.body.split(SUMMARY_END_MARKER)).toHaveLength(2)
+  })
+
+  it('compresses temp chats in memory only', async () => {
+    const messages = Array.from({ length: 6 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user',
+      content: longTurn(`turn ${i}`),
+    }))
+    const m = scriptedModel([{ text: 'Temp summary.' }])
+    const { compress } = handlers(m.client)
+    const res = await compress(postJson('http://localhost/api/ai/chat/compress', { isTempChat: true, messages }))
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { summary: string; covered: number; tokensBefore: number; tokensAfter: number }
+    expect(json).toMatchObject({ summary: 'Temp summary.', covered: 2 })
+    expect(json.tokensBefore).toBeGreaterThan(json.tokensAfter)
+    expect(await repo.listChats()).toHaveLength(0)
+
+    // existing in-memory summary is folded in on the next call
+    const m2 = scriptedModel([{ text: 'Temp summary 2.' }])
+    const older = handlers(m2.client)
+    const eight = [
+      ...messages,
+      { role: 'user', content: longTurn('turn 6') },
+      { role: 'assistant', content: longTurn('turn 7') },
+    ]
+    const res2 = await older.compress(
+      postJson('http://localhost/api/ai/chat/compress', { isTempChat: true, messages: eight, summary: 'Temp summary.', summary_covers: 2 }),
+    )
+    const json2 = (await res2.json()) as { covered: number }
+    expect(json2.covered).toBe(4)
+    expect(m2.snapshots[0][1].content).toContain('Temp summary.')
+  })
+
+  it('validates its inputs (missing chat, missing payload, model errors)', async () => {
+    const { compress } = handlers(scriptedModel([{ text: 'x' }]).client)
+    const notFound = await compress(postJson('http://localhost/api/ai/chat/compress', { chatId: 'k_deadbeef' }))
+    expect(notFound.status).toBe(404)
+    expect((await notFound.json()).error).toBe('Chat not found: k_deadbeef')
+
+    const missing = await compress(postJson('http://localhost/api/ai/chat/compress', {}))
+    expect(missing.status).toBe(400)
+    expect((await missing.json()).error).toContain('Pass chatId')
+
+    const chatId = await seedChat(3)
+    const broken = createCompressHandler({
+      getVault: async () => service,
+      createModel: () => scriptedModel([{ throws: new ModelError('fake', 'provider down', { status: 500 }) }]).client,
+      readEnv: () => ({}),
+      engineOptions: { retryDelaysMs: [1, 1] },
+    })
+    const failed = await broken(postJson('http://localhost/api/ai/chat/compress', { chatId }))
+    expect(failed.status).toBe(500)
+    expect((await failed.json()).error).toBe('provider down')
+  })
+})

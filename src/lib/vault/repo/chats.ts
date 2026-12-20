@@ -5,6 +5,9 @@ import { docFromFile } from '../index';
 import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext } from './util';
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
+/** Marker placed before the original turns once a persisted summary exists. */
+export const CHAT_SUMMARY_MARKER = '<!-- flowr:summary-end -->';
+
 const LooseFrontmatter = z.object({}).passthrough();
 type Loose = Record<string, unknown>;
 
@@ -32,6 +35,8 @@ export function chatsOps(ctx: RepoContext) {
       archived: typeof data.archived === 'boolean' ? data.archived : undefined,
       path: pathRel,
       body,
+      ...(str(data.summary) ? { summary: str(data.summary) } : {}),
+      ...(typeof data.summary_covers === 'number' ? { summary_covers: data.summary_covers } : {}),
     };
   }
 
@@ -91,9 +96,32 @@ export function chatsOps(ctx: RepoContext) {
     const raw = (await readText(ctx, path))!;
     const { data, body } = parseMd(raw, LooseFrontmatter, path);
     const heading = turn.role === 'user' ? '## User' : '## Flowr';
-    const section = `${heading}\n\n${turn.content.trim()}\n${turn.toolLog ? `\n<!-- tool: ${turn.toolLog} -->\n` : ''}`;
+    const toolLines = (turn.toolLog ?? '')
+      .split('\n')
+      .map((l) => l.trim().replace(/--+>/g, '→'))
+      .filter(Boolean);
+    const toolBlock = toolLines.length ? `\n${toolLines.map((l) => `<!-- tool: ${l} -->`).join('\n')}\n` : '';
+    const section = `${heading}\n\n${turn.content.trim()}\n${toolBlock}`;
     const nextBody = body.trim() ? `${body.trimEnd()}\n\n${section}` : section;
     const next = { ...(data as Loose), updated: nowIso() };
+    const content = serializeMd(next, nextBody);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, nextBody);
+  }
+
+  /** Write the compressed summary into the frontmatter and mark the original turns. */
+  async function setChatSummary(chatId: string, input: { summary: string; covers: number }): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const next = { ...(data as Loose), summary: input.summary, summary_covers: input.covers, updated: nowIso() };
+    const nextBody = body.includes(CHAT_SUMMARY_MARKER)
+      ? body
+      : body.trim()
+        ? `${CHAT_SUMMARY_MARKER}\n\n${body}`
+        : CHAT_SUMMARY_MARKER;
     const content = serializeMd(next, nextBody);
     await ctx.writer.write(path, content);
     indexChat(ctx, path, content);
@@ -130,7 +158,7 @@ export function chatsOps(ctx: RepoContext) {
     ctx.index.removeDoc(chatId);
   }
 
-  return { listChats, getChat, createChat, appendTurn, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, setChatSummary, renameChat, deleteChat };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

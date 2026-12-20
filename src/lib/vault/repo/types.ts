@@ -57,6 +57,10 @@ export interface ChatSummary {
   workspace?: string;
   favorite?: boolean;
   archived?: boolean;
+  /** Persisted summary of all but the last 2 rounds (/compress or auto-compress). */
+  summary?: string;
+  /** Number of leading turns (messages) the summary replaces. */
+  summary_covers?: number;
 }
 
 export interface ChatEntity extends ChatSummary {

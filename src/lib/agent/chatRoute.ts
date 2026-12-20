@@ -1,0 +1,469 @@
+import { promises as fs } from 'node:fs'
+import * as path from 'node:path'
+import { createModelClient } from './models'
+import type { ChatMessage, ModelClient, ModelClientConfig, ModelEnv, ModelProviderId } from './models/types'
+import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
+import { ToolRegistry } from './registry'
+import { collectSystemPrompt } from './prompt'
+import { registerBuiltinTools } from './tools'
+import { estimateTokens } from './context'
+import {
+  buildChatHistory,
+  buildCompressPrompt,
+  compressibleTurns,
+  formatToolLog,
+  parseChatTurns,
+  type TranscriptTurn,
+} from './transcripts'
+import { readEnv as readVaultEnv } from '@/lib/vault/env'
+import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
+import type { FlowrConfig } from '@/lib/vault/schemas'
+
+/**
+ * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
+ * POST /api/ai/chat/compress. Factories take injectable deps so tests can
+ * swap the model/vault; the Next route files are one-liners around them.
+ */
+
+const DEFAULT_CONTEXT_WINDOW = 8192
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  Connection: 'keep-alive',
+  'X-Accel-Buffering': 'no',
+}
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' }
+
+export class CompressError extends Error {
+  readonly status: number
+  constructor(message: string, status = 400) {
+    super(message)
+    this.name = 'CompressError'
+    this.status = status
+  }
+}
+
+export interface ChatRouteDeps {
+  getVault?: () => Promise<VaultService | null>
+  createModel?: (cfg: ModelClientConfig, env: ModelEnv) => ModelClient
+  readEnv?: (vaultDir: string) => Record<string, string>
+  now?: () => Date
+  /** Engine knobs (tests / future presets). */
+  engineOptions?: Partial<
+    Pick<
+      BuiltinEngineDeps,
+      'maxHops' | 'contextWindow' | 'pruneAt' | 'autoCompressAt' | 'retryDelaysMs' | 'resultCapChars' | 'toolTimeoutMs' | 'parallelWorkers'
+    >
+  >
+}
+
+function sseFrame(obj: unknown): string {
+  return `data: ${JSON.stringify(obj)}\n\n`
+}
+
+function sseError(message: string, model?: string): Response {
+  const body = sseFrame({ error: message, ...(model ? { model } : {}) }) + 'data: [DONE]\n\n'
+  return new Response(body, { status: 200, headers: SSE_HEADERS })
+}
+
+function jsonResponse(obj: unknown, status = 200): Response {
+  return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS })
+}
+
+function jsonError(message: string, status = 400): Response {
+  return jsonResponse({ error: message }, status)
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+function modelConfigFrom(cfg: FlowrConfig): ModelClientConfig {
+  return {
+    provider: cfg.model.provider as ModelProviderId,
+    model: cfg.model.model,
+    temperature: cfg.model.temperature,
+    ollamaUrl: cfg.local.ollama_url,
+    lmstudioUrl: cfg.local.lmstudio_url,
+  }
+}
+
+function webToolsConfig(vaultDir: string, cfg: FlowrConfig) {
+  return {
+    vaultDir,
+    searchBackend: cfg.web.search_backend ?? cfg.web.backend,
+    extractBackend: cfg.web.extract_backend,
+    charLimit: cfg.web.extract_char_limit,
+    cacheEnabled: cfg.web.cache_enabled,
+    cacheTtlMinutes: cfg.web.cache_ttl_minutes,
+    searxngUrl: cfg.web.searxng_url,
+    allowPrivateUrls: cfg.security.allow_private_urls,
+  }
+}
+
+function toAgentHistory(history: ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  return history.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
+}
+
+function titleFromPrompt(prompt: string): string {
+  const line = prompt.split('\n').map((l) => l.trim()).find(Boolean) ?? 'New chat'
+  return line.length > 60 ? `${line.slice(0, 57)}…` : line
+}
+
+function normalizeHistory(input: unknown, limit: number): ChatMessage[] {
+  if (!Array.isArray(input)) return []
+  const out: ChatMessage[] = []
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue
+    const role = (item as { role?: unknown }).role
+    const content = (item as { content?: unknown }).content
+    if ((role === 'user' || role === 'assistant') && typeof content === 'string' && content.trim()) {
+      out.push({ role, content })
+    }
+  }
+  const lim = Math.max(0, Math.trunc(limit))
+  return lim > 0 && out.length > lim ? out.slice(out.length - lim) : out
+}
+
+async function readJsonObject(req: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const json = (await req.json()) as unknown
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return null
+    return json as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+// ── compression core (shared by /compress and auto-compress persistence) ────
+
+export interface SummariseResult {
+  summary: string
+  covered: number
+  tokensBefore: number
+  tokensAfter: number
+}
+
+export interface SummariseInput {
+  turns: TranscriptTurn[]
+  existingSummary?: string | null
+  existingCovers?: number
+  limitTokens: number
+}
+
+/** Summarise all but the last 2 rounds; throws CompressError when nothing/useful changed. */
+export async function summariseTurns(model: ModelClient, input: SummariseInput): Promise<SummariseResult> {
+  const existingSummary = input.existingSummary?.trim() || null
+  const existingCovers = existingSummary
+    ? Math.max(0, Math.min(input.turns.length, Math.trunc(input.existingCovers ?? 0)))
+    : 0
+  const { covered } = compressibleTurns(input.turns)
+  if (!covered.length) throw new CompressError('Nothing to compress yet — the conversation is still short.')
+  const fresh = covered.slice(existingCovers)
+  if (!fresh.length) throw new CompressError('Nothing new to compress yet.')
+
+  const replaced: ChatMessage[] = [
+    ...(existingSummary ? [{ role: 'user' as const, content: existingSummary }] : []),
+    ...fresh.map((t) => ({ role: t.role, content: t.content }) as ChatMessage),
+  ]
+  const tokensBefore = estimateTokens(replaced)
+  const res = await model.chat({
+    messages: buildCompressPrompt({ existingSummary, existingCovers, covered, limitTokens: input.limitTokens }),
+  })
+  const summary = (res.text ?? '').trim()
+  if (!summary) throw new CompressError('The model returned an empty summary — nothing was changed.')
+  const tokensAfter = estimateTokens([{ role: 'assistant', content: summary }])
+  if (tokensAfter >= tokensBefore) {
+    throw new CompressError('The model returned a summary that is not shorter than what it replaces — nothing was changed.')
+  }
+  return { summary, covered: covered.length, tokensBefore, tokensAfter }
+}
+
+// ── POST /api/ai/chat ───────────────────────────────────────────────────────
+
+export function createChatHandler(deps: ChatRouteDeps = {}) {
+  const getVault = deps.getVault ?? getVaultService
+  const createModel = deps.createModel ?? createModelClient
+  const readEnv = deps.readEnv ?? readVaultEnv
+
+  return async function POST(req: Request): Promise<Response> {
+    const body = await readJsonObject(req)
+    if (!body) return jsonError('Request body must be a JSON object.')
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    if (!prompt) return sseError('prompt is required.')
+    const isTemp = body.isTempChat === true
+    const requestedChatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
+    const maxHops = typeof body.maxHops === 'number' && body.maxHops >= 0 ? Math.trunc(body.maxHops) : undefined
+
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let open = true
+        const send = (obj: unknown) => {
+          if (open) controller.enqueue(encoder.encode(sseFrame(obj)))
+        }
+        const finish = () => {
+          if (!open) return
+          open = false
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+          controller.close()
+        }
+        try {
+          const vault = await getVault()
+          if (!vault) {
+            send({ error: 'No vault is open — open a vault first.' })
+            return finish()
+          }
+          const { repo, vaultDir } = vault
+          const cfg = await repo.getConfig()
+          const env = readEnv(vaultDir)
+
+          let model: ModelClient
+          try {
+            model = createModel(modelConfigFrom(cfg), env)
+          } catch (e) {
+            send({ error: errorMessage(e), model: 'system' })
+            return finish()
+          }
+
+          const registry = new ToolRegistry()
+          registerBuiltinTools(registry, { repo, web: { config: webToolsConfig(vaultDir, cfg), env } })
+          const systemPrompt = await collectSystemPrompt({
+            vaultDir,
+            repo,
+            vaultName: cfg.vault.name,
+            toolNames: registry.names(),
+            now: deps.now?.(),
+          })
+
+          // Chat + history. History is built from the file before the new user turn is appended.
+          let chat = requestedChatId ? await repo.getChat(requestedChatId) : null
+          const historyLimit = cfg.agent.history_messages > 0 ? cfg.agent.history_messages : 30
+          const history: ChatMessage[] = chat ? buildChatHistory(chat, historyLimit) : normalizeHistory(body.history, historyLimit)
+
+          let chatId: string | null = chat?.id ?? null
+          let chatPath: string | null = chat?.path ?? null
+          if (!isTemp) {
+            if (!chat) chat = await repo.createChat({ title: titleFromPrompt(prompt), model: model.label })
+            chatId = chat.id
+            const afterUser = await repo.appendTurn(chatId, { role: 'user', content: prompt })
+            chatPath = afterUser.path
+          }
+
+          // Oversized tool results spill to .flowr/cache/tool-results/.
+          let spillSeq = 0
+          const persistResult = async (text: string): Promise<string | null> => {
+            try {
+              spillSeq += 1
+              const rel = `.flowr/cache/tool-results/${Date.now()}-${spillSeq}.txt`
+              await fs.mkdir(path.join(vaultDir, '.flowr', 'cache', 'tool-results'), { recursive: true })
+              await fs.writeFile(path.join(vaultDir, rel), text, 'utf8')
+              return rel
+            } catch {
+              return null
+            }
+          }
+
+          const contextWindow = deps.engineOptions?.contextWindow ?? DEFAULT_CONTEXT_WINDOW
+          const compressLimitTokens = Math.max(128, Math.floor(contextWindow * 0.15))
+          let autoCompressed = false
+          const compactor: NonNullable<BuiltinEngineDeps['compactor']> = async (messages, _opts) => {
+            const transcript = messages
+              .map((m) => {
+                const who = m.role === 'user' ? 'User' : m.role === 'assistant' ? 'Flowr' : m.role === 'tool' ? 'Tool' : 'System'
+                return `${who}: ${m.content}`
+              })
+              .join('\n\n')
+            const res = await model.chat({
+              messages: [
+                {
+                  role: 'system',
+                  content: `You compress conversations for an assistant's long-term memory. Write plain markdown, no preamble. Keep: decisions, open questions, file paths touched, task state, user preferences. Drop: greetings, filler, repeated tool output. Output only the summary.`,
+                },
+                { role: 'user', content: transcript },
+              ],
+            })
+            const summary = (res.text ?? '').trim()
+            if (!summary) return null
+            autoCompressed = true
+            return { summary, covered: messages.length }
+          }
+
+          const engine = createBuiltinEngine({
+            model,
+            tools: registry,
+            systemPrompt: () => systemPrompt,
+            persistResult,
+            compactor,
+            ...(deps.engineOptions ?? {}),
+          })
+
+          const toolArgs = new Map<string, unknown>()
+          const toolResults: Array<{ id: string; name: string; ok: boolean; summary: string }> = []
+          const toolLines: string[] = []
+          let text = ''
+          let doneText = ''
+          let steps = 0
+          let aborted = false
+          let errored: string | null = null
+          let usage: { promptTokens: number; completionTokens: number } | null = null
+
+          for await (const ev of engine.stream({
+            prompt,
+            history: toAgentHistory(history),
+            chatId: chatId ?? undefined,
+            signal: req.signal,
+            ...(maxHops !== undefined ? { maxHops } : {}),
+          })) {
+            switch (ev.type) {
+              case 'status':
+                send({ status: ev.label })
+                break
+              case 'text':
+                text += ev.delta
+                send({ content: ev.delta })
+                break
+              case 'tool_call':
+                toolArgs.set(ev.id, ev.args)
+                send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
+                break
+              case 'tool_result':
+                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok))
+                toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
+                send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
+                break
+              case 'usage':
+                usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
+                send({ type: 'usage', promptTokens: ev.promptTokens, completionTokens: ev.completionTokens })
+                break
+              case 'compressed':
+                send({ type: 'compressed', messagesCovered: ev.messagesCovered, tokensBefore: ev.tokensBefore, tokensAfter: ev.tokensAfter })
+                break
+              case 'done':
+                doneText = ev.text
+                steps = ev.steps
+                aborted = ev.aborted === true
+                break
+              case 'error':
+                errored = ev.message
+                break
+            }
+          }
+
+          if (errored) {
+            send({ error: errored, model: model.label })
+            return finish()
+          }
+
+          const final = text.length ? text : doneText
+          if (chatId && !isTemp) {
+            if (final.trim()) {
+              const saved = await repo.appendTurn(chatId, {
+                role: 'assistant',
+                content: final,
+                toolLog: toolLines.length ? toolLines.join('\n') : undefined,
+              })
+              chatPath = saved.path
+            }
+            // Auto-compression during the turn is persisted the same way /compress works.
+            if (autoCompressed && final.trim()) {
+              try {
+                const fresh = await repo.getChat(chatId)
+                if (fresh) {
+                  const r = await summariseTurns(model, {
+                    turns: parseChatTurns(fresh.body),
+                    existingSummary: fresh.summary,
+                    existingCovers: fresh.summary_covers,
+                    limitTokens: compressLimitTokens,
+                  })
+                  await repo.setChatSummary(chatId, { summary: r.summary, covers: r.covered })
+                }
+              } catch {
+                // best effort: the in-memory summary still served the turn
+              }
+            }
+          }
+
+          send({
+            type: 'done',
+            content: '',
+            final: final.trim() ? final : '',
+            model: model.label,
+            toolResults,
+            chatId,
+            chatPath,
+            steps,
+            ...(usage ? { usage } : {}),
+            ...(aborted ? { aborted: true } : {}),
+          })
+          finish()
+        } catch (e) {
+          send({ error: errorMessage(e) })
+          finish()
+        }
+      },
+    })
+    return new Response(stream, { status: 200, headers: SSE_HEADERS })
+  }
+}
+
+// ── POST /api/ai/chat/compress ──────────────────────────────────────────────
+
+export function createCompressHandler(deps: ChatRouteDeps = {}) {
+  const getVault = deps.getVault ?? getVaultService
+  const createModel = deps.createModel ?? createModelClient
+  const readEnv = deps.readEnv ?? readVaultEnv
+  const limitTokens = Math.max(128, Math.floor((deps.engineOptions?.contextWindow ?? DEFAULT_CONTEXT_WINDOW) * 0.15))
+
+  return async function POST(req: Request): Promise<Response> {
+    const body = await readJsonObject(req)
+    if (!body) return jsonError('Request body must be a JSON object.')
+    try {
+      const vault = await getVault()
+      if (!vault) return jsonError('No vault is open — open a vault first.')
+      const cfg = await vault.repo.getConfig()
+      const env = readEnv(vault.vaultDir)
+      let model: ModelClient
+      try {
+        model = createModel(modelConfigFrom(cfg), env)
+      } catch (e) {
+        return jsonError(errorMessage(e))
+      }
+
+      const chatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
+      const isTemp = body.isTempChat === true
+
+      if (chatId && !isTemp) {
+        const chat = await vault.repo.getChat(chatId)
+        if (!chat) return jsonError(`Chat not found: ${chatId}`, 404)
+        const result = await summariseTurns(model, {
+          turns: parseChatTurns(chat.body),
+          existingSummary: chat.summary,
+          existingCovers: chat.summary_covers,
+          limitTokens,
+        })
+        await vault.repo.setChatSummary(chatId, { summary: result.summary, covers: result.covered })
+        return jsonResponse(result)
+      }
+
+      // Temp chat: compress the client's in-memory transcript, write nothing.
+      const turns: TranscriptTurn[] = normalizeHistory(body.messages, 0).map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+        tools: [],
+      }))
+      if (!turns.length) return jsonError('Pass chatId (saved chat) or messages (temp chat).')
+      const existingSummary = typeof body.summary === 'string' && body.summary.trim() ? body.summary.trim() : null
+      const result = await summariseTurns(model, {
+        turns,
+        existingSummary,
+        existingCovers: typeof body.summary_covers === 'number' ? body.summary_covers : 0,
+        limitTokens,
+      })
+      return jsonResponse(result)
+    } catch (e) {
+      if (e instanceof CompressError) return jsonError(e.message, e.status)
+      return jsonError(errorMessage(e), 500)
+    }
+  }
+}
