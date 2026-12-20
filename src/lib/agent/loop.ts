@@ -544,7 +544,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           for (const k of batch) {
             emit({ type: 'tool_call', id: items[k].call.id, name: items[k].call.name, args: eventArgs(items[k].call) })
           }
-          emit({ type: 'status', label: batch.map((k) => toolStatusLabel(items[k].call.name, eventArgs(items[k].call))).join(' · ') })
+          // Parallel batches: keep the status short (tool names only, no query fragments) so it never overflows.
+          const batchLabel =
+            batch.length === 1
+              ? toolStatusLabel(items[batch[0]].call.name, eventArgs(items[batch[0]].call))
+              : (() => {
+                  const names = [...new Set(batch.map((k) => items[k].call.name))]
+                  const labels = [...new Set(names.map((n) => toolStatusLabel(n, {})))]
+                  const head = labels.slice(0, 2).join(' · ')
+                  return labels.length > 2 ? `${head}…` : head
+                })()
+          emit({ type: 'status', label: batchLabel })
           const settled = await Promise.all(batch.map((k) => runTool(items[k].exec!.def, items[k].exec!.args)))
           for (let n = 0; n < batch.length; n++) {
             await finalizeItem(batch[n], settled[n].text)

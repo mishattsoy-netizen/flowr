@@ -61,7 +61,7 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   if (!startedAt) return null
   const s = seconds
   return (
-    <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
+    <span className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--bone-35)]">
       {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
     </span>
   )
@@ -112,11 +112,11 @@ export function StatusLine({
   }, [progress, current, pct])
 
   return (
-    <span className="inline-flex max-w-full flex-col gap-1">
-      <span className="inline-flex items-center gap-1.5">
-        <span className="relative inline-flex h-[18px] items-center overflow-hidden align-middle">
-          <span key={current} className="status-enter inline-flex">
-            <StatusText label={current} />
+    <span className="inline-flex max-w-full min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 max-w-full items-center gap-1.5">
+        <span className="relative flex min-w-0 max-w-full items-center overflow-hidden align-middle">
+          <span key={current} className="status-enter inline-flex min-w-0 max-w-full">
+            <StatusText label={current} className="block truncate" />
           </span>
         </span>
         <ElapsedTimer startedAt={startedAt} />
@@ -328,13 +328,22 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             results.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 {results.slice(0, 10).map((r, i) => (
-                  <div key={i} className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate text-[12.5px] text-[var(--bone-90)]" title={r.title}>
+                  <div key={i} className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 shrink truncate text-[12.5px] text-[var(--bone-90)]" title={r.title}>
                       {r.title}
                     </span>
-                    <span className="shrink-0 text-[12px] text-[var(--bone-60)]" title={r.url}>
-                      {r.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
-                    </span>
+                    {r.url ? (
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={r.url}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[11px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                      >
+                        <span className="truncate">{r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
+                      </a>
+                    ) : null}
                   </div>
                 ))}
                 {results.length > 10 ? (
