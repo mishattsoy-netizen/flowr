@@ -2059,7 +2059,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           "select-none transition-all duration-200 flex items-center mt-auto",
           effectiveCollapsed
             ? "border-t border-[var(--bone-6)] flex-col items-center py-4 h-auto gap-4 px-0 w-full cursor-pointer"
-            : "mx-[10px] mb-3 rounded-[10px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] px-3 py-1.5 pr-1.5 gap-2 justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
+            : "mx-[10px] mb-3 rounded-[8px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] px-2.5 py-1 pr-1 gap-1.5 justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
           (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
         )}
       >
@@ -2076,7 +2076,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             )}
           </div>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-wide text-[var(--bone-70)]">
+          <span className="min-w-0 flex-1 truncate text-[12.5px] leading-[17px] tracking-wide text-[var(--bone-70)]">
             {activeWorkspace?.name || 'Vault'}
           </span>
         )}
@@ -2093,12 +2093,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 effectiveCollapsed
                   ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors border border-transparent"
                   : cn(
-                      "flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors duration-200",
+                      "flex h-5 w-5 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors duration-200",
                       contextMenu?.source === 'spaces' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
                     )
               )}
             >
-              <ChevronsUpDown strokeWidth={2} className="w-3.5 h-3.5" />
+              <ChevronsUpDown strokeWidth={2} className="w-3 h-3" />
             </button>
           </Tooltip>
         </div>
