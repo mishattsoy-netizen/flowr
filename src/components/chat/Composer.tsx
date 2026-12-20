@@ -674,7 +674,7 @@ export function Composer(props: ComposerProps) {
                       <ChevronRight className={ICON} strokeWidth={2} />
                     </button>
                     {agentOpen ? (
-                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[196px] p-1')}>
+                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[148px] p-1')}>
                         {PRESET_IDS.map((id) => {
                           const active = id === effectivePreset
                           return (
