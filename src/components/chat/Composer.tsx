@@ -381,7 +381,7 @@ export function Composer(props: ComposerProps) {
   }
 
   return (
-    <div ref={rootRef} className="relative mx-auto w-full max-w-3xl px-6 pb-5">
+    <div ref={rootRef} className="relative mx-auto w-full max-w-[700px] px-6 pb-5">
       {props.attachments.length > 0 ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {props.attachments.map((a) => (

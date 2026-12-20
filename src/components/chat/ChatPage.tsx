@@ -429,7 +429,7 @@ export default function ChatPage() {
   }
 
   const composer = (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-[700px]">
     <Composer
       input={input}
       onInput={(v) => {
@@ -563,7 +563,7 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 pb-4 pt-2">
+          <div className="mx-auto flex w-full max-w-[700px] flex-col gap-5 px-6 pb-4 pt-2">
             {messages.map((m, i) => (
               <div key={m.id} data-msg-id={m.id} data-msg-role={m.role}>
                 <MessageRow
