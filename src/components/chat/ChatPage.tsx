@@ -173,11 +173,15 @@ const MessageRow = memo(function MessageRow({
   m,
   settings,
   isLast,
+  isLatest,
   agentPreset,
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
+  /** Latest settled reply (delete confirmation + capability switch cards). */
   isLast: boolean
+  /** Latest message of any kind — approval cards must render while the reply is still streaming. */
+  isLatest: boolean
   agentPreset: AgentPresetId
 }) {
   if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
@@ -252,7 +256,7 @@ const MessageRow = memo(function MessageRow({
           onSwitch={(preset) => useChatStore.getState().setAgentPreset(preset)}
         />
       ) : null}
-      {isLast && (m.approvals?.length ?? 0) > 0 ? (
+      {isLatest && (m.approvals?.length ?? 0) > 0 ? (
         <div className="flex w-full flex-col gap-2">
           {m.approvals!.map((a) => (
             <ApprovalCard
@@ -598,6 +602,7 @@ export default function ChatPage() {
                   m={m}
                   settings={chatSettings}
                   isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
+                  isLatest={i === messages.length - 1}
                   agentPreset={effectiveAgentPreset}
                 />
               </div>

@@ -75,7 +75,8 @@ export function ApprovalCard({
                 'flex h-8 max-w-[260px] items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50',
               )}
             >
-              Always allow <span className="truncate font-mono text-[12px] text-[var(--bone-70)]">{approval.prefix}</span>
+              <span className="shrink-0 whitespace-nowrap">Always allow</span>
+              <span className="truncate font-mono text-[12px] text-[var(--bone-70)]">{approval.prefix}</span>
             </button>
             <button
               type="button"
