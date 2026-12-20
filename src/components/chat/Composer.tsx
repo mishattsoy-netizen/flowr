@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BluePill } from '@/components/ui/blue-pill'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
 import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
@@ -29,9 +30,9 @@ import { DANGER_AT, WARN_AT, formatTokens, meterInfo, toneColor } from '@/lib/ch
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 
 const PANEL =
-  'absolute z-50 rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] shadow-[0_10px_28px_rgba(0,0,0,0.38)]'
+  'absolute z-50 overflow-hidden rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
 const ROW =
-  'flex h-8 w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-[12.5px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
+  'flex w-full items-center gap-3 rounded-[var(--radius-medium)] px-3 py-[5px] text-left text-[13.5px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
 
 export interface ComposerAttachment {
   id: string
@@ -142,10 +143,10 @@ function ContextRing({
         aria-valuetext={info.compact}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--bone-60)] outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:ring-1 focus-visible:ring-[var(--bone-20)]"
+        className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-60)] outline-none transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
-          <circle cx="8" cy="8" r={r} fill="none" stroke="var(--bone-10)" strokeWidth="2.5" />
+          <circle cx="8" cy="8" r={r} fill="none" stroke="var(--bone-12)" strokeWidth="2.5" />
           <circle
             cx="8"
             cy="8"
@@ -162,9 +163,9 @@ function ContextRing({
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[232px] p-3')}>
+        <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[236px] p-3')}>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--bone-100)]">Context</span>
+            <span className="text-[13.5px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
               {formatTokens(info.used)} / {formatTokens(info.window)}
             </span>
@@ -305,7 +306,7 @@ export function Composer(props: ComposerProps) {
         </div>
       ) : null}
 
-      <div className="rounded-[22px] bg-[var(--surface-nested)] p-2 focus-within:ring-1 focus-within:ring-[var(--bone-10)]">
+      <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-2 transition-colors focus-within:border-[var(--bone-20)]">
         <textarea
           rows={1}
           value={input}
@@ -325,14 +326,14 @@ export function Composer(props: ComposerProps) {
               disabled={isCompressing}
               onClick={() => toggleMenu('plus')}
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-full text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                'flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
                 openMenu === 'plus' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
               )}
             >
               <Plus className={cn('h-4 w-4 transition-transform', openMenu === 'plus' && 'rotate-45')} strokeWidth={2} />
             </button>
             {openMenu === 'plus' ? (
-              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[228px] p-1.5')}>
+              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[232px] p-1')}>
                 <button type="button" className={ROW} onClick={() => { setOpenMenu(null); props.fileInputRef.current?.click() }}>
                   <FileUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                   Upload file
@@ -366,7 +367,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="flex h-8 items-center gap-2 rounded-full bg-[#E5484D]/15 px-3 text-[12px] font-medium text-[#E5484D]"
+              className="flex h-8 items-center gap-2 rounded-[8px] bg-[#E5484D]/15 px-3 text-[12px] font-medium text-[#E5484D]"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-[#E5484D]" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
               Recording… stop
@@ -376,12 +377,12 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop generating"
               onClick={onStop}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E5484D] text-white transition-opacity hover:opacity-90"
+              className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#E5484D] text-white transition-opacity hover:opacity-90"
             >
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
           ) : isCompressing ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bone-8)] text-[var(--bone-40)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--bone-8)] text-[var(--bone-40)]">
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (
@@ -391,7 +392,7 @@ export function Composer(props: ComposerProps) {
               disabled={sendDisabled}
               onClick={onSend}
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+                'flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors',
                 sendDisabled
                   ? 'cursor-default bg-[var(--bone-8)] text-[var(--bone-40)]'
                   : 'bg-[var(--brand-blue)] text-white hover:brightness-110',
@@ -404,7 +405,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Record voice message"
               onClick={onMicrophone}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               <Mic className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -423,24 +424,21 @@ export function Composer(props: ComposerProps) {
           disabled={isStreaming}
         />
         <div className="relative">
-          <button
-            type="button"
+          <BluePill
             onClick={() => toggleMenu('model')}
             title={sel.model || 'No model selected'}
-            className={cn(
-              'flex h-7 max-w-[300px] items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-3 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
-              openMenu === 'model' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
-            )}
+            selected={openMenu === 'model'}
+            className="max-w-[300px] gap-1.5 font-medium"
           >
             <span className="truncate">{pillLabel}</span>
             <ChevronDown
               className={cn('h-3 w-3 shrink-0 opacity-70 transition-transform', openMenu === 'model' && 'rotate-180')}
               strokeWidth={2}
             />
-          </button>
+          </BluePill>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-2 w-[268px] p-1.5')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-2 w-[272px] p-1')}>
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => setModelView('models')}>
@@ -454,7 +452,7 @@ export function Composer(props: ComposerProps) {
 
                   {cap.supported ? (
                     <>
-                      <div className="my-1 h-px bg-[var(--bone-8)]" />
+                      <div className="popup-divider" />
                       <div className={cn(ROW, 'cursor-default hover:bg-transparent')}>
                         <span className="flex-1">Thinking</span>
                         <button
@@ -498,7 +496,7 @@ export function Composer(props: ComposerProps) {
                     </>
                   ) : null}
 
-                  <div className="my-1 h-px bg-[var(--bone-8)]" />
+                  <div className="popup-divider" />
                   <button type="button" className={ROW} onClick={() => setModelView('models')}>
                     <span className="flex-1">More models…</span>
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" strokeWidth={2} />
@@ -517,7 +515,7 @@ export function Composer(props: ComposerProps) {
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search models"
                       aria-label="Search models"
-                      className="h-8 w-full rounded-[9px] bg-[var(--bone-6)] pl-8 pr-2.5 text-[12px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-40)]"
+                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-8 pr-2.5 text-[13px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-40)] focus:border-[var(--bone-20)]"
                     />
                   </div>
                   <div className="max-h-[260px] overflow-y-auto">
@@ -547,7 +545,7 @@ export function Composer(props: ComposerProps) {
                       })
                     )}
                   </div>
-                  <div className="my-1 h-px bg-[var(--bone-8)]" />
+                  <div className="popup-divider" />
                   <div className="flex items-center gap-1">
                     <button type="button" className={ROW} onClick={() => void loadCfg(true)}>
                       <RefreshCw className={cn('h-3.5 w-3.5 shrink-0', refreshing && 'animate-spin')} strokeWidth={2} />
@@ -566,7 +564,7 @@ export function Composer(props: ComposerProps) {
                       type="button"
                       aria-label="Back"
                       onClick={() => setModelView('main')}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                      className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                     >
                       <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                     </button>
