@@ -192,14 +192,19 @@ function ContextRing({
 
       {open ? (
         <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2 p-1')}>
-          <div className="flex items-baseline justify-between gap-2 px-2.5 pb-1 pt-2">
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-1 pt-2">
             <span className="text-[13px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
-            <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
-              {formatTokens(info.used)} / {formatTokens(info.window)}
+            <span className="flex items-center gap-1.5">
+              <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
+                {formatTokens(info.used)} / {formatTokens(info.window)}
+              </span>
+              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[10.5px] font-medium tabular-nums text-[var(--bone-70)]">
+                {Math.round(info.pct)}%
+              </span>
             </span>
           </div>
           <div className="px-2.5 pb-2 text-[11px] text-[var(--bone-60)]">
-            {Math.round(info.pct)}% used · {info.exact ? 'measured' : 'estimated'}
+            Used · {info.exact ? 'measured' : 'estimated'}
           </div>
           <div className="relative mx-2.5 mb-1.5 h-[4px] rounded-full bg-[var(--bone-10)]">
             <span
