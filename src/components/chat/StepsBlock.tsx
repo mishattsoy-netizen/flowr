@@ -53,13 +53,16 @@ export function StatusText({ label, progress, className }: { label: string; prog
 
 /** Live elapsed timer shown next to a status while the model works. */
 export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
-  const [, setTick] = useState(0)
+  const [seconds, setSeconds] = useState(0)
   useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), 1000)
+    if (!startedAt) return
+    const tick = () => setSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)))
+    tick()
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [startedAt])
   if (!startedAt) return null
-  const s = Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+  const s = seconds
   return (
     <span className="text-[12px] tabular-nums text-[var(--bone-35)]">
       {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
