@@ -115,20 +115,20 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
         {children}
       </a>
       {open ? (
-        <span className="absolute left-0 top-full z-50 block pt-1.5 text-left font-normal tracking-normal normal-case">
-          <span className="block w-[268px] max-w-[80vw] whitespace-normal rounded-[12px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-3 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
-            <span className="flex items-center gap-2.5">
-              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[var(--bone-6)]">
+        <span className="absolute bottom-full left-0 z-50 block pb-1.5 text-left font-normal tracking-normal normal-case">
+          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2.5 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+            <span className="flex items-center gap-2">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
                 {isMail ? (
-                  <AtSign className="h-4 w-4 text-[var(--bone-70)]" strokeWidth={2} />
+                  <AtSign className="h-3.5 w-3.5 text-[var(--bone-70)]" strokeWidth={2} />
                 ) : (
                   <>
-                    <Globe className="h-4 w-4 text-[var(--bone-60)]" strokeWidth={2} />
+                    <Globe className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
                     {favicon ? (
                       <img
                         src={favicon}
                         alt=""
-                        className="absolute inset-0 h-full w-full bg-[var(--color-panel)] object-contain p-[7px]"
+                        className="absolute inset-0 h-full w-full bg-[var(--color-panel)] object-contain p-[6px]"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none'
                         }}
@@ -138,34 +138,34 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-medium leading-snug text-[var(--bone-100)]">{title}</span>
-                <span className="mt-0.5 block truncate text-[11px] leading-snug text-[var(--bone-60)]">
+                <span className="block truncate text-[12px] font-medium leading-snug text-[var(--bone-100)]">{title}</span>
+                <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-[var(--bone-60)]">
                   {isMail ? 'Email address' : display}
                 </span>
               </span>
             </span>
-            <span className="mt-2.5 flex items-center gap-1.5">
+            <span className="mt-2 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void copy()}
+                className="flex h-6 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--bone-6)] text-[11.5px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                {copied ? (
+                  <Check className="h-2.5 w-2.5 text-[var(--brand-blue)]" strokeWidth={2} />
+                ) : (
+                  <Copy className="h-2.5 w-2.5" strokeWidth={2} />
+                )}
+                {copied ? 'Copied' : 'Copy'}
+              </button>
               <a
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] text-[12px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
+                className="flex h-6 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--brand-blue)] text-[11.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
               >
-                <ExternalLink className="h-3 w-3" strokeWidth={2} />
+                <ExternalLink className="h-2.5 w-2.5" strokeWidth={2} />
                 Open
               </a>
-              <button
-                type="button"
-                onClick={() => void copy()}
-                className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] text-[12px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-              >
-                {copied ? (
-                  <Check className="h-3 w-3 text-[var(--brand-blue)]" strokeWidth={2} />
-                ) : (
-                  <Copy className="h-3 w-3" strokeWidth={2} />
-                )}
-                {copied ? 'Copied' : 'Copy'}
-              </button>
             </span>
           </span>
         </span>

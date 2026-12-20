@@ -1108,6 +1108,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           ) : (
             <span className={cn(
               "ml-[6px] flex-1 text-left truncate leading-snug translate-y-[0.7px]",
+              // Files (notes/canvases/tasks) are regular weight when idle and medium when selected;
+              // folders and workspaces keep the sidebar's medium weight for hierarchy.
+              entity.type === 'workspace' || entity.type === 'folder' ? '' : isActive ? 'font-medium' : 'font-normal',
               isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]"
             )}>
               {stripHtml(entity.title)}
