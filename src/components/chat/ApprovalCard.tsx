@@ -82,7 +82,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => decide('allow_once')}
-              className="flex h-8 items-center justify-center rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
+              className="flex h-8 items-center justify-center btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
             >
               Run once
             </button>

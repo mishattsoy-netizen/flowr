@@ -28,6 +28,7 @@ import { SpaceSwitcher } from './SpaceSwitcher';
 import UpdateBanner from './UpdateBanner';
 import { SidebarSkeleton } from './SidebarSkeleton';
 import { ChatHistorySkeleton } from '../chat/ChatSkeleton';
+import { Popup, PopupButton } from '@/components/ui/popup';
 import { MemorySidebarContent } from '@/components/memory/MemorySidebar';
 import React from 'react';
 import { stripHtml } from '@/lib/utils';
@@ -1388,16 +1389,29 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   </div>
 
                   {chatConfirmDeleteId && (
-                    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-overlay" onClick={() => setChatConfirmDeleteId(null)}>
-                      <div className="bg-panel border border-[var(--bone-10)] rounded-[1.25rem] p-5 w-[360px]" onClick={e => e.stopPropagation()}>
-                        <h2 className="text-lg font-semibold text-foreground mb-3">Delete conversation?</h2>
-                        <p className="text-sm text-muted-foreground mb-6">This will permanently delete this conversation and all its messages.</p>
-                        <div className="flex items-center justify-end gap-3">
-                          <button onClick={() => setChatConfirmDeleteId(null)} className="px-4 py-2 border border-[var(--bone-10)] text-sm rounded-full text-muted-foreground hover:text-foreground hover:bg-hover">Cancel</button>
-                          <button onClick={() => { deleteChatConversation(chatConfirmDeleteId); setChatConfirmDeleteId(null); }} className="px-4 py-2 text-sm rounded-full bg-danger hover:bg-danger/80 text-white font-medium">Delete</button>
-                        </div>
-                      </div>
-                    </div>
+                    <Popup
+                      icon={<Trash2 className="text-[#e0796f]" strokeWidth={1.75} />}
+                      title={`Delete "${chatConversations.find(c => c.id === chatConfirmDeleteId)?.title || 'Chat'}"?`}
+                      description="This chat and all its messages will be removed from your vault. This can't be undone."
+                      onClose={() => setChatConfirmDeleteId(null)}
+                      width={440}
+                      actions={
+                        <>
+                          <PopupButton variant="secondary" onClick={() => setChatConfirmDeleteId(null)}>
+                            Cancel
+                          </PopupButton>
+                          <PopupButton
+                            variant="danger"
+                            onClick={() => {
+                              deleteChatConversation(chatConfirmDeleteId);
+                              setChatConfirmDeleteId(null);
+                            }}
+                          >
+                            Delete
+                          </PopupButton>
+                        </>
+                      }
+                    />
                   )}
 
                   {isGated ? (

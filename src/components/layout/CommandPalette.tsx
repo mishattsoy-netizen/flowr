@@ -129,7 +129,7 @@ export function CommandPalette() {
       description: 'Open workspace creation dialog',
       icon: <Folder strokeWidth={2} className="w-4 h-4" />,
       shortcut: '/workspace',
-      action: () => { openModal({ kind: 'newWorkspace' }); close(); }
+      action: () => { openModal({ kind: 'newVault' }); close(); }
     },
     {
       id: 'task-open',

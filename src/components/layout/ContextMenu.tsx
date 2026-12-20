@@ -7,6 +7,7 @@ import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, C
 import { cn } from '@/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
+import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
 
 interface MenuItem {
   icon?: React.ReactNode;
@@ -155,16 +156,12 @@ export function ContextMenu() {
     sidebarSectionSettings,
     hiddenEntityIds,
     activeEntityId,
-    spaces,
-    activeSpaceId,
-    setActiveSpaceId,
     collapsedIds,
     toggleCollapsed,
     addTab,
     toggleSidebar,
     toggleSidebarPinned,
-    isSidebarPinned,
-    updateSpace
+    isSidebarPinned
   } = useStore();
   const selectedSidebarIds = useStore(state => state.selectedSidebarIds);
   const clearSelectedSidebarIds = useStore(state => state.clearSelectedSidebarIds);
@@ -173,8 +170,26 @@ export function ContextMenu() {
 
   const [adjustedPos, setAdjustedPos] = useState({ x: 0, y: 0 });
   const [pickerEntityId, setPickerEntityId] = useState<string | null>(null);
-  const [spaceOptionsId, setSpaceOptionsId] = useState<string | null>(null);
-  const [spaceOptionsPos, setSpaceOptionsPos] = useState({ x: 0, y: 0 });
+  const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
+  const [vaultOptionsPath, setVaultOptionsPath] = useState<string | null>(null);
+  const [vaultOptionsPos, setVaultOptionsPos] = useState({ x: 0, y: 0 });
+
+  // Vault switcher menu: load the registered vault folders each time it opens.
+  useEffect(() => {
+    if (!contextMenu || contextMenu.source !== 'spaces') return;
+    let cancelled = false;
+    vaultClient
+      .listVaults()
+      .then((res) => {
+        if (!cancelled) setVaultList(res.vaults);
+      })
+      .catch(() => {
+        /* keep last list */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [contextMenu]);
   
   const showIconPicker = pickerEntityId !== null && pickerEntityId === contextMenu?.entityId;
 
@@ -225,7 +240,7 @@ export function ContextMenu() {
   useEffect(() => {
     if (!contextMenu) {
       setPickerEntityId(null);
-      setSpaceOptionsId(null);
+      setVaultOptionsPath(null);
     }
   }, [contextMenu]);
 
@@ -310,32 +325,53 @@ export function ContextMenu() {
 
     if (isSpacesMenu) {
       return [
-        ...spaces.map(ws => ({
-          label: ws.name,
-          selected: ws.id === (activeSpaceId || 'ws-personal'),
+        ...(vaultList ?? []).map((v) => ({
+          icon: <FolderOpen strokeWidth={2} className="w-4 h-4" />,
+          label: v.name,
+          selected: v.active,
           hideCheckmark: true,
           rightElement: (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                setSpaceOptionsPos({ x: rect.right, y: rect.top });
-                setSpaceOptionsId(ws.id);
-              }}
-              className="opacity-0 group-hover:opacity-100 transition-opacity p-[2px] rounded hover:bg-[var(--bone-10)]"
-            >
-              <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
-            </button>
+            <span className="flex items-center gap-1.5">
+              {v.isDefault ? <span className="text-[11px] text-[var(--bone-60)]">Default</span> : null}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                  setVaultOptionsPos({ x: rect.right, y: rect.top });
+                  setVaultOptionsPath(vaultOptionsPath === v.path ? null : v.path);
+                }}
+                className="opacity-0 group-hover:opacity-100 transition-opacity p-[2px] rounded hover:bg-[var(--bone-10)]"
+              >
+                <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
+              </button>
+            </span>
           ),
-          onClick: () => { setActiveSpaceId(ws.id); closeContextMenu(); }
+          onClick: () => {
+            if (v.active) {
+              closeContextMenu();
+              return;
+            }
+            void switchVaultAndReload(v.path).catch(() => closeContextMenu());
+          },
         })),
         { isDivider: true },
         {
+          label: 'Add existing vault',
+          icon: <FolderInput strokeWidth={2} className="w-4 h-4" />,
+          onClick: () => {
+            openModal({ kind: 'addVault' });
+            closeContextMenu();
+          },
+        },
+        {
           label: 'New vault',
           icon: <Plus strokeWidth={2} className="w-4 h-4" />,
-          onClick: () => { openModal({ kind: 'newWorkspace' }); closeContextMenu(); }
-        }
-      ];
+          onClick: () => {
+            openModal({ kind: 'newVault' });
+            closeContextMenu();
+          },
+        },
+      ] as MenuItem[];
     }
 
     if (isSidebarToggle) {
@@ -504,45 +540,36 @@ export function ContextMenu() {
             closeMenu={closeContextMenu}
           />
 
-          {/* Space options popover */}
-          {spaceOptionsId && (
+          {/* Vault options popover */}
+          {vaultOptionsPath && (
             <div
               className="fixed z-[310] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
-              style={{ left: spaceOptionsPos.x, top: spaceOptionsPos.y }}
+              style={{ left: vaultOptionsPos.x, top: vaultOptionsPos.y }}
               onClick={(e) => e.stopPropagation()}
             >
               {(() => {
-                const ws = spaces.find(s => s.id === spaceOptionsId);
-                if (!ws) return null;
+                const v = (vaultList ?? []).find((x) => x.path === vaultOptionsPath);
+                if (!v) return null;
                 return (
-                  <>
-                    <button
-                      onClick={() => { openModal({ kind: 'rename', entityId: ws.id }); setSpaceOptionsId(null); closeContextMenu(); }}
-                      className="popup-item flex items-center w-full px-3 py-1.5 text-sm gap-2"
-                    >
-                      <Edit2 strokeWidth={2} className="w-4 h-4 shrink-0" />
-                      <span>Rename</span>
-                    </button>
-                    <button
-                      onClick={() => { updateSpace(ws.id, { isDefault: true }); setSpaceOptionsId(null); closeContextMenu(); }}
-                      disabled={ws.isDefault}
-                      className={cn(
-                        "popup-item flex items-center w-full px-3 py-1.5 text-sm gap-2",
-                        ws.isDefault && "opacity-50 cursor-default"
-                      )}
-                    >
-                      <Star strokeWidth={2} className={cn("w-4 h-4 shrink-0", ws.isDefault && "text-accent")} />
-                      <span>{ws.isDefault ? '✓ Default' : 'Set as default'}</span>
-                    </button>
-                    <div className="popup-divider" />
-                    <button
-                      onClick={() => { openModal({ kind: 'deleteSpaceConfirm', spaceId: ws.id }); setSpaceOptionsId(null); closeContextMenu(); }}
-                      className="popup-item flex items-center w-full px-3 py-1.5 text-sm gap-2 text-red-400"
-                    >
-                      <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
-                      <span>Delete</span>
-                    </button>
-                  </>
+                  <button
+                    onClick={() => {
+                      setVaultOptionsPath(null);
+                      closeContextMenu();
+                      if (v.isDefault) return;
+                      void vaultClient
+                        .setDefaultVault(v.path)
+                        .then((res) => setVaultList(res.vaults))
+                        .catch(() => {});
+                    }}
+                    disabled={v.isDefault}
+                    className={cn(
+                      "popup-item flex items-center w-full px-3 py-1.5 text-sm gap-2",
+                      v.isDefault && "opacity-50 cursor-default",
+                    )}
+                  >
+                    <Star strokeWidth={2} className={cn("w-4 h-4 shrink-0", v.isDefault && "text-accent")} />
+                    <span>{v.isDefault ? 'Default vault' : 'Set as default'}</span>
+                  </button>
                 );
               })()}
             </div>

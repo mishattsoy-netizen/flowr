@@ -6,7 +6,7 @@ import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
 import { HeaderBar } from './HeaderBar';
 import { ContextMenu } from './ContextMenu';
-import { NewSpaceModal } from '../modals/NewSpaceModal';
+import { VaultDialog } from '../modals/VaultDialog';
 import { SettingsModal } from '../settings/SettingsModal';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { DeleteSpaceConfirmModal } from '../modals/DeleteSpaceConfirmModal';
@@ -515,7 +515,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <RenameModal key={modal?.kind === 'rename' ? modalKey : 'rename-none'} />
         {modal?.kind === 'pdfExport' && <PdfExportModal key={modalKey} />}
         <MediaViewerModal key="media-viewer" />
-        <NewSpaceModal key="new-workspace" />
+        <VaultDialog key={modal?.kind === 'newVault' || modal?.kind === 'addVault' ? modalKey : 'vault-none'} />
         <SettingsModal key={modal?.kind === 'settings' ? `settings-${modal.tab ?? ''}` : 'settings-none'} />
         <SummaryPreviewModal key="summary-preview" />
         <CommandPalette key="command-palette" />

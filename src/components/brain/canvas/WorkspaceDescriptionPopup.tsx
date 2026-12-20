@@ -104,7 +104,7 @@ export function WorkspaceDescriptionPopup({
                   setSaving(false);
                 }
               }}
-              className="h-9 px-4 rounded-[10px] text-[13px] font-medium bg-[var(--brand-blue)] text-white border-none outline-none disabled:opacity-50"
+              className="h-9 px-4 btn-pop rounded-[10px] text-[13px] font-medium bg-[var(--brand-blue)] text-white border-none outline-none disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save'}
             </button>

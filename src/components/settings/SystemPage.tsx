@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useStore } from "@/data/store";
-import { vaultClient, type VaultStats } from "@/data/vaultClient";
+import { VAULTS_CHANGED_EVENT, switchVaultAndReload, vaultClient, type VaultListing, type VaultStats } from "@/data/vaultClient";
 import { formatBytes } from "./catalog";
 import { Segmented, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, TextInput } from "./kit";
 import { localClient, type LocalConfigState } from "@/data/localClient";
@@ -113,6 +113,8 @@ export function SystemPage() {
   const [busy, setBusy] = useState<"rebuild" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canReveal, setCanReveal] = useState(false);
+  const [vaults, setVaults] = useState<VaultListing[] | null>(null);
+  const [vaultBusy, setVaultBusy] = useState<string | null>(null);
   const [shell, setShell] = useState<ShellCfg | null>(null);
   const [shellBusy, setShellBusy] = useState(false);
   const [timeoutText, setTimeoutText] = useState("");
@@ -137,13 +139,52 @@ export function SystemPage() {
     }
   }, []);
 
+  const loadVaults = useCallback(async () => {
+    try {
+      const res = await vaultClient.listVaults();
+      setVaults(res.vaults);
+    } catch {
+      /* keep last list */
+    }
+  }, []);
+
   useEffect(() => {
     void load();
+    void loadVaults();
     if (typeof window !== "undefined") {
       const desk = (window as unknown as { flowrDesktop?: Desk }).flowrDesktop;
       setCanReveal(typeof desk?.revealItem === "function");
     }
-  }, [load]);
+    const onChanged = () => void loadVaults();
+    window.addEventListener(VAULTS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(VAULTS_CHANGED_EVENT, onChanged);
+  }, [load, loadVaults]);
+
+  const setDefaultVault = async (path: string) => {
+    if (vaultBusy) return;
+    setVaultBusy(`default:${path}`);
+    setError(null);
+    try {
+      await vaultClient.setDefaultVault(path);
+      await loadVaults();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setVaultBusy(null);
+    }
+  };
+
+  const switchToVault = async (path: string) => {
+    if (vaultBusy) return;
+    setVaultBusy(`switch:${path}`);
+    setError(null);
+    try {
+      await switchVaultAndReload(path);
+    } catch (err) {
+      setError(errorText(err));
+      setVaultBusy(null);
+    }
+  };
 
   const reveal = async (target: string) => {
     const desk = (window as unknown as { flowrDesktop?: Desk }).flowrDesktop;
@@ -218,6 +259,68 @@ export function SystemPage() {
 
   return (
     <SettingsPage title="System" lead="Your vault is an ordinary folder of plain files. Here you can find it, see how much space it uses and run maintenance.">
+      <SettingsSection
+        label="Vaults"
+        description="Each vault is its own Flowr folder on this computer. Switch between them here or from the sidebar; the default vault opens the next time Flowr starts."
+      >
+        {vaults
+          ? vaults.map((v) => (
+              <SettingsRow
+                key={v.path}
+                title={
+                  <span className="flex items-center gap-2">
+                    <span className="truncate">{v.name}</span>
+                    {v.isDefault ? (
+                      <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-60)]">
+                        Default
+                      </span>
+                    ) : null}
+                    {v.active ? (
+                      <span className="rounded-[6px] bg-[color-mix(in_srgb,var(--brand-blue)_18%,transparent)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-90)]">
+                        Open now
+                      </span>
+                    ) : null}
+                    {!v.valid ? (
+                      <span className="rounded-[6px] bg-[#c2493f]/15 px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#e0796f]">
+                        {v.exists ? "Not readable" : "Folder missing"}
+                      </span>
+                    ) : null}
+                  </span>
+                }
+                description={<span className="break-all font-mono text-[11.5px] text-[var(--bone-60)]">{v.path}</span>}
+                control={
+                  <>
+                    {!v.isDefault ? (
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void setDefaultVault(v.path)}>
+                        {vaultBusy === `default:${v.path}` ? "Saving…" : "Set as default"}
+                      </SettingsButton>
+                    ) : null}
+                    {!v.active ? (
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void switchToVault(v.path)}>
+                        {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
+                      </SettingsButton>
+                    ) : null}
+                  </>
+                }
+              />
+            ))
+          : null}
+        <SettingsRow
+          title="Add or create a vault"
+          description="Add an existing Flowr vault folder from disk, or set up a brand-new one in a new or empty folder."
+          control={
+            <>
+              <SettingsButton variant="secondary" onClick={() => openModal({ kind: "addVault", fromSettings: true })}>
+                Add existing vault
+              </SettingsButton>
+              <SettingsButton variant="secondary" onClick={() => openModal({ kind: "newVault", fromSettings: true })}>
+                Create new vault
+              </SettingsButton>
+            </>
+          }
+        />
+      </SettingsSection>
+
       <SettingsSection label="Files">
         <SettingsRow
           title="Vault folder"

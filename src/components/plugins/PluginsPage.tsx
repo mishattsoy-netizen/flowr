@@ -80,7 +80,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-8 items-center justify-center gap-0.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+        className="inline-flex h-8 items-center justify-center gap-0.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-180")} strokeWidth={2} />

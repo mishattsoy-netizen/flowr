@@ -298,6 +298,8 @@ export type ModalType =
   | { kind: 'rename'; entityId: string }
   | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'newWorkspace' }
+  | { kind: 'newVault'; fromSettings?: boolean }
+  | { kind: 'addVault'; fromSettings?: boolean }
   | { kind: 'mediaViewer'; url: string; mediaType: 'image' | 'audio' | 'video' | 'file' | 'pdf'; description?: string; messageId?: string; title?: string }
   | { kind: 'summaryPreview'; summary: string }
   | { kind: 'pdfExport'; entityId: string; entityTitle: string; blocks: EditorBlock[] }

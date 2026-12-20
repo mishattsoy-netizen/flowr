@@ -42,6 +42,23 @@ export interface VaultBootstrap {
   plugins: LocalSkillInfo[];
 }
 
+export interface VaultListing {
+  path: string;
+  name: string;
+  active: boolean;
+  isDefault: boolean;
+  exists: boolean;
+  valid: boolean;
+}
+
+export interface VaultRegistryState {
+  vaults: VaultListing[];
+  activePath: string;
+  defaultPath: string | null;
+  /** Set by create / switch: the vault that was just opened. */
+  path?: string;
+}
+
 export interface VaultInspect {
   path: string;
   exists: boolean;
@@ -143,6 +160,13 @@ export const vaultClient = {
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),
   stats: () => api<VaultStats>('/api/vault/stats'),
   flush: () => api<{ ok: true }>('/api/vault/flush', { method: 'POST' }),
+
+  // multi-vault registry (Settings → System / vault switcher)
+  listVaults: () => api<VaultRegistryState>('/api/vaults'),
+  addVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'add', path })),
+  createVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'create', path })),
+  switchVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'switch', path })),
+  setDefaultVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'set-default', path })),
 };
 
 /**
@@ -164,4 +188,17 @@ export function subscribeVaultEvents(
   es.onopen = () => onStatus?.(true);
   es.onerror = () => onStatus?.(false);
   return () => es.close();
+}
+
+/** Window event fired after the vault list or default vault changed (dialogs → Settings / switcher). */
+export const VAULTS_CHANGED_EVENT = 'flowr:vaults-changed';
+
+export function notifyVaultsChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(VAULTS_CHANGED_EVENT));
+}
+
+/** Activate a vault on the server and reload the app into it. */
+export async function switchVaultAndReload(path: string): Promise<void> {
+  await vaultClient.switchVault(path);
+  if (typeof window !== 'undefined') window.location.reload();
 }

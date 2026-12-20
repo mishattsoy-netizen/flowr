@@ -30,7 +30,7 @@ export function CapabilitySwitchCard({
               onClick={() => onSwitch(id)}
               className={cn(
                 'flex h-8 items-center justify-center rounded-[8px] px-3 text-[13px] font-medium transition-colors',
-                i === request.switch.length - 1 ? 'bg-[var(--brand-blue)] text-white hover:brightness-110' : 'bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]',
+                i === request.switch.length - 1 ? 'btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110' : 'bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]',
               )}
             >
               Switch this chat to {PRESET_META[id].label}

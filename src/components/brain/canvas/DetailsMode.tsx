@@ -673,8 +673,7 @@ export function DetailsMode({
         <button
           type="button"
           onClick={() => onSetMode('connections')}
-          className="relative flex items-center justify-center h-9 px-3 rounded-[var(--radius-medium)] bg-[var(--brand-blue)] text-white text-[13px] font-medium border-none outline-none transition-all hover:brightness-110 cursor-pointer"
-          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18)' }}
+          className="relative flex items-center justify-center h-9 px-3 rounded-[var(--radius-medium)] btn-pop bg-[var(--brand-blue)] text-white text-[13px] font-medium border-none outline-none transition-all hover:brightness-110 cursor-pointer"
         >
           <div className="flex items-center gap-1.5 pointer-events-none">
             <Link2 className="w-4 h-4" strokeWidth={2} />

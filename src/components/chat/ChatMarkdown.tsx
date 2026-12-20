@@ -161,7 +161,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-7 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--brand-blue)] text-[12.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
+                className="flex h-7 flex-1 items-center justify-center gap-1 btn-pop rounded-[6px] bg-[var(--brand-blue)] text-[12.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
               >
                 <ExternalLink className="h-2.5 w-2.5" strokeWidth={2} />
                 Open

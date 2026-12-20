@@ -160,7 +160,7 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
             onClick={() => void confirm()}
             disabled={!chosen.length || state === 'working'}
             className={cn(
-              'h-8 rounded-[8px] px-[15px] text-[14px] font-medium text-white transition-opacity',
+              'btn-pop h-8 rounded-[8px] px-[15px] text-[14px] font-medium text-white transition-opacity',
               chosen.length && state !== 'working'
                 ? 'bg-[#E5484D] hover:opacity-90'
                 : 'cursor-default bg-[#E5484D]/40',
