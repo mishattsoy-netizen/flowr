@@ -33,6 +33,8 @@ over this folder — you do not need it to read or write anything here.
 
 export const DEFAULT_GITIGNORE = '.flowr/\n.DS_Store\nThumbs.db\n';
 
+const BUNDLED_SKILLS = ['skills/deep-research/SKILL.md'];
+
 const DIRS = [
   'notes',
   'tasks',
@@ -66,4 +68,15 @@ export async function initVault(dir: string): Promise<void> {
   await writeIfMissing('AGENTS.md', AGENTS_MD);
   await writeIfMissing('flowr.yaml', stringifyYaml(FlowrConfig.parse({ version: 1 }), { lineWidth: 0 }));
   await writeIfMissing('.gitignore', DEFAULT_GITIGNORE);
+
+  // Bundled skills (Agent Skills format). Missing seed files are skipped so initVault never fails.
+  for (const rel of BUNDLED_SKILLS) {
+    try {
+      const content = await fs.readFile(path.join(process.cwd(), 'src/lib/vault/seed', rel), 'utf8');
+      await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+      await writeIfMissing(rel, content);
+    } catch {
+      // seed not present in this runtime — skip
+    }
+  }
 }

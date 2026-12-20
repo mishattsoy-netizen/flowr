@@ -600,7 +600,7 @@ export interface ModelClient {
 
 **Commit** `feat(agent): Light / Default / Max presets`.
 
-### Task 5.11: Bundle the deep-research skill
+### Task 5.11: Bundle the deep-research skill ✅ done
 
 **Files:** `src/lib/vault/seed/skills/deep-research/SKILL.md` (Agent Skills frontmatter: name `deep-research`, description for when to use; body: plan 3–5 queries → parallel searches → pick 3–5 sources → extract → cross-check → write `notes/<workspace>/<Title>.md` with a Sources list → cite in the reply), copied into the vault by `initVault`. **Commit** `feat(vault): bundle deep-research skill`.
 

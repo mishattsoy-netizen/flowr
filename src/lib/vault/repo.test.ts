@@ -50,12 +50,18 @@ describe('initVault', () => {
     const cfg = FlowrConfig.parse(parseYaml(await read('flowr.yaml')));
     expect(cfg.model.provider).toBe('ollama');
     expect(cfg.version).toBe(1);
+    expect(await exists('skills/deep-research/SKILL.md')).toBe(true);
+    const skill = await read('skills/deep-research/SKILL.md');
+    expect(skill).toContain('name: deep-research');
+    expect(skill).toContain('## Sources');
   });
 
   it('is idempotent and never overwrites user-edited files', async () => {
     await fs.writeFile(abs('AGENTS.md'), 'my own rules\n', 'utf8');
     await fs.writeFile(abs('flowr.yaml'), 'version: 1\nvault:\n  name: Mine\n', 'utf8');
+    await fs.writeFile(abs('skills/deep-research/SKILL.md'), 'my edited skill\n', 'utf8');
     await initVault(vaultDir);
+    expect(await read('skills/deep-research/SKILL.md')).toBe('my edited skill\n');
     expect(await read('AGENTS.md')).toBe('my own rules\n');
     expect((await repo.getConfig()).vault.name).toBe('Mine');
   });

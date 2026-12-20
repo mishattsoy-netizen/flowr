@@ -5,6 +5,7 @@ import { isEffortLevel, type ChatMessage, type EffortLevel, type ModelClient, ty
 import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
 import { ToolRegistry } from './registry'
 import { collectSystemPrompt } from './prompt'
+import { listSkills } from '@/lib/vault/service'
 import { registerBuiltinTools } from './tools'
 import { estimateTokens } from './context'
 import {
@@ -238,6 +239,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             vaultDir,
             repo,
             vaultName: cfg.vault.name,
+            skills: listSkills(vaultDir),
             toolNames: registry.names(),
             now: deps.now?.(),
           })

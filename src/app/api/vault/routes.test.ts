@@ -82,7 +82,11 @@ describe('GET/POST /api/vault', () => {
     expect(j.vault).toEqual({ path: vaultDir, name: path.basename(vaultDir), exists: true });
     expect(j.config.model.provider).toBe('ollama');
     expect(j.brains).toEqual(['main']);
-    expect(j).toMatchObject({ tree: [], tasks: [], chats: [], skills: [], plugins: [] });
+    expect(j).toMatchObject({
+      tree: [], tasks: [], chats: [], plugins: [],
+      skills: [expect.objectContaining({ name: 'deep-research' })],
+    });
+    expect(await exists('skills/deep-research/SKILL.md')).toBe(true);
     expect(await exists('AGENTS.md')).toBe(true);
     expect(await exists('flowr.yaml')).toBe(true);
     expect(await exists('.flowr/logs')).toBe(true);
@@ -316,10 +320,10 @@ describe('rebuild + flush', () => {
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed One' }));
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed Two' }));
 
-    // 2 notes + flowr.yaml (config is indexed too)
+    // 2 notes + flowr.yaml (config is indexed too) + bundled deep-research skill
     const rebuilt = await body(await rebuildRoute.POST());
-    expect(rebuilt).toEqual({ indexed: 3, broken: 0 });
-    expect((await body(await rebuildRoute.POST())).indexed).toBe(3);
+    expect(rebuilt).toEqual({ indexed: 4, broken: 0 });
+    expect((await body(await rebuildRoute.POST())).indexed).toBe(4);
 
     const flushed = await body(await flushRoute.POST());
     expect(flushed).toEqual({ ok: true });
