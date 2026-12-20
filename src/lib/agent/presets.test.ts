@@ -136,7 +136,8 @@ describe('capability gating — tools', () => {
     expect(list).toContain('web_extract')
     expect(list).toContain('request_capability')
     expect(list).toContain('list_content')
-    // no shell / mcp / plugin / routine / delegation tools exist yet
+    expect(list).not.toContain('run_command')
+    // no mcp / plugin / routine / delegation tools exist yet
     const gated = builtinTools({ ...webDeps, preset: PRESETS.light })
     expect(gated.filter((t) => t.capability && !PRESETS.light.capabilities[t.capability])).toHaveLength(0)
   })
@@ -147,6 +148,7 @@ describe('capability gating — tools', () => {
       expect(list).toContain('web_search')
       expect(list).toContain('web_extract')
       expect(list).toContain('request_capability')
+      expect(list).toContain('run_command')
     }
   })
 
@@ -157,6 +159,7 @@ describe('capability gating — tools', () => {
     expect(list).not.toContain('web_extract')
     expect(list).toContain('list_content')
     expect(list).toContain('request_capability')
+    expect(list).toContain('run_command')
   })
 })
 

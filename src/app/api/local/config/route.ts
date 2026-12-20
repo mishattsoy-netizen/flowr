@@ -12,6 +12,7 @@ interface LocalState {
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
+  shell: FlowrConfig['shell'];
   ui: FlowrConfig['ui'];
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   keys: Record<ProviderKeyName, KeyState>;
@@ -29,6 +30,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     web: config.web,
     localUrls: config.local,
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
+    shell: config.shell,
     ui: config.ui,
     local: { ollama, lmstudio },
     keys: readKeyStates(svc.vaultDir),
@@ -56,7 +58,7 @@ export async function PUT(req: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown; ui?: unknown }>(req);
+    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown; shell?: unknown; ui?: unknown }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
     if (isObject(body.web)) patch.web = body.web;
@@ -75,6 +77,37 @@ export async function PUT(req: Request): Promise<Response> {
       if (isObject(body.agent.overrides)) nextAgent.overrides = body.agent.overrides;
       if (Object.keys(nextAgent).length > 0) patch.agent = nextAgent;
     }
+    if (isObject(body.shell)) {
+      const nextShell: Record<string, unknown> = {};
+      if (body.shell.mode === 'ask' || body.shell.mode === 'allowlist' || body.shell.mode === 'auto') {
+        nextShell.mode = body.shell.mode;
+      } else if (body.shell.mode !== undefined) {
+        return fail(400, 'shell.mode must be ask, allowlist or auto.');
+      }
+      for (const key of ['allow', 'deny'] as const) {
+        if (body.shell[key] === undefined) continue;
+        const raw = body.shell[key];
+        if (!Array.isArray(raw) || raw.some((x) => typeof x !== 'string')) {
+          return fail(400, `shell.${key} must be an array of strings.`);
+        }
+        const clean = [
+          ...new Set(
+            (raw as string[])
+              .map((x) => x.trim().replace(/\s+/g, ' '))
+              .map((x) => (key === 'allow' ? x.toLowerCase() : x))
+              .filter((x) => x.length > 0 && x.length <= 200),
+          ),
+        ].slice(0, 100);
+        nextShell[key] = clean;
+      }
+      if (body.shell.timeout_s !== undefined) {
+        if (typeof body.shell.timeout_s !== 'number' || !Number.isFinite(body.shell.timeout_s)) {
+          return fail(400, 'shell.timeout_s must be a number.');
+        }
+        nextShell.timeout_s = Math.min(600, Math.max(1, Math.round(body.shell.timeout_s)));
+      }
+      if (Object.keys(nextShell).length > 0) patch.shell = nextShell;
+    }
     if (isObject(body.ui) && isObject(body.ui.chat)) {
       const chat = body.ui.chat;
       const next: Record<string, unknown> = {};
@@ -91,6 +124,7 @@ export async function PUT(req: Request): Promise<Response> {
       web: config.web,
       localUrls: config.local,
       agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
+      shell: config.shell,
       ui: config.ui,
     });
   } catch (err) {

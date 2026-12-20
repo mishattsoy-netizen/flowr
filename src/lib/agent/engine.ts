@@ -89,4 +89,9 @@ export interface ToolDef extends ToolSchema {
   parallelSafe?: boolean
   /** Per-call timeout; defaults to the engine config (30s). */
   timeoutMs?: number
+  /**
+   * The tool can block on a user approval (run_command). The loop still races abort,
+   * but does not apply its generic tool timeout — the tool enforces its own command timeout.
+   */
+  approvalGated?: boolean
 }

@@ -163,6 +163,15 @@ export const FlowrConfig = z
         confirm_writes: false,
         auto_compress_at: 0.9,
       }),
+    shell: z
+      .object({
+        /** ask = approval card for every command · allowlist = listed programs run silently · auto = no prompts */
+        mode: z.enum(['ask', 'allowlist', 'auto']).default('ask'),
+        allow: z.array(z.string()).default([]),
+        deny: z.array(z.string()).default([]),
+        timeout_s: z.number().min(1).max(600).default(60),
+      })
+      .default({ mode: 'ask', allow: [], deny: [], timeout_s: 60 }),
     skills: z
       .object({ dirs: z.array(z.string()).default(['skills']) })
       .default({ dirs: ['skills'] }),

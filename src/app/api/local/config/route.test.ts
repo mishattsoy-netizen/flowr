@@ -141,6 +141,24 @@ describe('/api/local/config', () => {
     expect((await configRoute.PUT(req('PUT', { agent: { preset: 'nope' } }))).status).toBe(400);
   });
 
+  it('PUT shell round-trips mode, lists and timeout; invalid values are rejected', async () => {
+    await initVault(vaultDir);
+    const g0 = await body(await configRoute.GET());
+    expect(g0.shell).toEqual({ mode: 'ask', allow: [], deny: [], timeout_s: 60 });
+    const put = await body(
+      await configRoute.PUT(
+        req('PUT', { shell: { mode: 'allowlist', allow: ['  Git ', 'git', 'npm  run'], deny: ['docker rm'], timeout_s: 9999 } }),
+      ),
+    );
+    expect(put.shell).toEqual({ mode: 'allowlist', allow: ['git', 'npm run'], deny: ['docker rm'], timeout_s: 600 });
+    const g1 = await body(await configRoute.GET());
+    expect(g1.shell.mode).toBe('allowlist');
+    expect(g1.shell.allow).toEqual(['git', 'npm run']);
+    expect((await configRoute.PUT(req('PUT', { shell: { mode: 'nope' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { shell: { allow: [1, 2] } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { shell: { timeout_s: 'fast' } }))).status).toBe(400);
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(

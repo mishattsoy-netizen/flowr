@@ -113,6 +113,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Deleting files'
     case 'request_capability':
       return 'Checking agent capabilities'
+    case 'run_command': {
+      const c = clip(str(a.command), 40)
+      return c ? `Running ${c}` : 'Running a command'
+    }
     default:
       return `Running ${name}`
   }
@@ -129,6 +133,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Listed the vault'
     case 'request_capability':
       return 'Checked agent capabilities'
+    case 'run_command':
+      return 'Ran a command'
     case 'search_content':
       return 'Searched notes'
     case 'read_content':
@@ -194,6 +200,8 @@ export function toolArgHint(name: string, args?: unknown): string {
       const n = Array.isArray(a.items) ? a.items.length : 0
       return n ? `${n} item${n === 1 ? '' : 's'}` : ''
     }
+    case 'run_command':
+      return clip(str(a.command), 52)
     case 'brain_context':
       return clip(str(a.query) || str(a.node) || str(a.label), 52)
     case 'brain_add_node':
@@ -225,6 +233,38 @@ export function showsRawData(name: string): boolean {
     'brain_context',
     'update_tasks',
   ].includes(name)
+}
+
+export interface ShellResultInfo {
+  exitCode: number | null
+  stdout: string
+  stderr: string
+  truncated: boolean
+  timedOut: boolean
+  error: string | null
+}
+
+/** Parse a run_command JSON result; returns null for non-JSON / non-shell text. */
+export function parseShellResult(detail: string | null | undefined): ShellResultInfo | null {
+  if (!detail || typeof detail !== 'string') return null
+  const s = detail.trim()
+  if (!s.startsWith('{')) return null
+  try {
+    const j = JSON.parse(s) as Record<string, unknown>
+    const hasShape = typeof j.exit_code === 'number' || j.exit_code === null || typeof j.stdout === 'string' || typeof j.error === 'string'
+    if (!hasShape) return null
+    if (typeof j.stdout !== 'string' && typeof j.error !== 'string') return null
+    return {
+      exitCode: typeof j.exit_code === 'number' ? j.exit_code : null,
+      stdout: typeof j.stdout === 'string' ? j.stdout : '',
+      stderr: typeof j.stderr === 'string' ? j.stderr : '',
+      truncated: j.truncated === true,
+      timedOut: j.timed_out === true,
+      error: typeof j.error === 'string' ? j.error : null,
+    }
+  } catch {
+    return null
+  }
 }
 
 /** Tool kinds drive the step icon. */

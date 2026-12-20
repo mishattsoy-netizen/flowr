@@ -20,6 +20,7 @@ import {
   parseSearchResults,
   parseVaultRefs,
   showsRawData,
+  parseShellResult,
   taskPillsFor,
   toolArgHint,
   toolKind,
@@ -238,6 +239,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const isDelete = tool.name === 'delete_vault_items'
   const vaultRefs =
     !running && (tool.name === 'list_content' || tool.name === 'search_content') && tool.detail ? parseVaultRefs(tool.detail) : []
+  const shell = !running && tool.name === 'run_command' ? parseShellResult(text) : null
 
   const showGenericText =
     !failed &&
@@ -288,7 +290,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
         <div className="pl-[38px] pr-3 pb-2.5">
           {failed ? (
             <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
-              {tool.detail || tool.summary || 'The tool call failed.'}
+              {shell?.error || tool.detail || tool.summary || 'The tool call failed.'}
             </p>
           ) : deleteItems.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
@@ -361,6 +363,24 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             </p>
           ) : isDelete ? (
             <p className="text-[13.5px] leading-relaxed text-[var(--bone-70)]">Confirmation card shown in the chat.</p>
+          ) : shell ? (
+            <div className="space-y-2">
+              <p className="text-[12.5px] font-normal text-[var(--bone-60)]">
+                {shell.timedOut
+                  ? 'Timed out — command was stopped.'
+                  : shell.exitCode === 0
+                    ? 'Exited with code 0'
+                    : `Exited with code ${shell.exitCode ?? '—'}`}
+                {shell.truncated ? ' · output truncated' : ''}
+              </p>
+              {(shell.stdout || shell.stderr).trim() ? (
+                <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] px-2.5 py-2 font-mono text-[12px] leading-relaxed text-[var(--bone-70)]">
+                  {[shell.stdout, shell.stderr].filter((s) => s.trim()).join(shell.stdout && shell.stderr ? '\n' : '')}
+                </pre>
+              ) : (
+                <p className="text-[13px] text-[var(--bone-60)]">No output.</p>
+              )}
+            </div>
           ) : showGenericText ? (
             <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}

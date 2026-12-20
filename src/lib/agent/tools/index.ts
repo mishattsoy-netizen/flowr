@@ -6,6 +6,7 @@ import { brainTools } from './brain'
 import { batchTools } from './batch'
 import { createWebTools, type WebToolsConfig } from '../web'
 import { PRESETS, requestCapabilityTool, type AgentPresetConfig } from '../presets'
+import { createRunCommandTool } from './shell'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
 
@@ -28,6 +29,7 @@ export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   if (deps.web && preset.capabilities.web) {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }
+  if (preset.capabilities.shell) tools.push(createRunCommandTool({ repo }))
   tools.push(requestCapabilityTool(preset))
   return tools.filter((t) => !t.capability || preset.capabilities[t.capability])
 }

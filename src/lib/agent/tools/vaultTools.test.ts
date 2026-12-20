@@ -57,12 +57,13 @@ describe('registerBuiltinTools', () => {
         'list_tasks',
         'read_content',
         'request_capability',
+        'run_command',
         'search_content',
         'update_content',
         'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(15)
+    expect(builtinTools({ repo })).toHaveLength(16)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

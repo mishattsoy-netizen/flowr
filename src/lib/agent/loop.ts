@@ -402,6 +402,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             (err: unknown) => ({ kind: 'threw' as const, err }),
           )
         const timeoutPromise = new Promise<{ kind: 'timeout' }>((resolve) => {
+          // Approval-gated tools (run_command) may wait on the user indefinitely;
+          // they enforce their own command timeout after approval.
+          if (def.approvalGated) return
           timer = setTimeout(() => resolve({ kind: 'timeout' }), timeoutMs)
           if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
         })
