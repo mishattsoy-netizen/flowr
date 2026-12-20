@@ -380,7 +380,7 @@ async function createWindow() {
     debugLog(`[WEB-CONTENTS] did-finish-load`);
     // App-wide UI scale — the interface reads a bit small at 100%.
     try {
-      mainWindow.webContents.setZoomFactor(1.1);
+      mainWindow.webContents.setZoomFactor(1.0);
     } catch (err) {
       debugLog(`Zoom factor failed: ${err.message}`);
     }
