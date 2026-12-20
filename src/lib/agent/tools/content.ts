@@ -11,8 +11,7 @@ const SEARCH_LIMIT_MAX = 50
 
 function treeLine(e: { kind: string; path: string; id: string | null; title: string }): string {
   if (e.kind === 'folder') return `[folder] ${e.path}/`
-  const id = e.id ? ` (${e.id})` : ''
-  return e.title && e.title !== e.path ? `[${e.kind}] ${e.path}${id} — ${e.title}` : `[${e.kind}] ${e.path}${id}`
+  return e.title && e.title !== e.path ? `[${e.kind}] ${e.path} — ${e.title}` : `[${e.kind}] ${e.path}`
 }
 
 export function contentTools(repo: VaultRepo): ToolDef[] {
@@ -67,7 +66,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         return hits
           .map((h) => {
             const snippet = h.snippet ? ` — ${h.snippet.replace(/\s+/g, ' ').trim()}` : ''
-            return `[${h.kind}] ${h.path} (${h.id})${h.title ? ` "${h.title}"` : ''}${snippet}`
+            return `[${h.kind}] ${h.path}${h.title ? ` "${h.title}"` : ''}${snippet}`
           })
           .join('\n')
       },
@@ -124,7 +123,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           tags: strArray(args, 'tags'),
           blocks: content.trim() ? markdownToBlocks(content) : [],
         })
-        return `Created note "${entity.title}" — id ${entity.id}, path ${entity.path}.`
+        return `Created note "${entity.title}" at ${entity.path}.`
       },
     },
     {
@@ -169,7 +168,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           title: str(args, 'title'),
           tags: strArray(args, 'tags'),
         })
-        return `Updated note "${next.title}" (${next.id}) at ${next.path}.`
+        return `Updated note "${next.title}" at ${next.path}.`
       },
     },
   ]

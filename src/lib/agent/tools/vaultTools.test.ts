@@ -86,13 +86,12 @@ describe('content tools', () => {
       content: '# Monday\n\nMarket opened red. I held my plan.',
       tags: ['trading'],
     })
-    expect(created).toMatch(/^Created note "Trading Journal" — id n_[0-9a-f]{8}, path notes\/Journal\/[a-z0-9-]+\.md\.$/)
-    const id = created.match(/n_[0-9a-f]{8}/)![0]
-    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+    expect(created).toMatch(/^Created note "Trading Journal" at notes\/Journal\/[a-z0-9-]+\.md\.$/)
+    const notePath = created.match(/at (\S+)\.$/m)![1]
 
     const list = await call('list_content', { path: 'notes' })
     expect(list).toContain(`[note] ${notePath}`)
-    expect(list).toContain(`(${id})`)
+    expect(list).not.toContain('(n_')
     expect(list).toContain('[folder] notes/Journal/')
     expect(isError(list)).toBe(false)
 
@@ -117,10 +116,11 @@ describe('content tools', () => {
 
   it('search_content finds notes by body text and reports misses', async () => {
     const created = await call('create_content', { title: 'Painting notes', content: 'Underpainting needs ochre and burnt umber.' })
-    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+    const notePath = created.match(/at (\S+)\.$/m)![1]
     const hits = await call('search_content', { query: 'ochre' })
     expect(hits).toContain('Painting notes')
     expect(hits).toContain(`[note] ${notePath}`)
+    expect(hits).not.toContain('(n_')
     expect(isError(hits)).toBe(false)
 
     expect(await call('search_content', { query: 'zzzznotfound' })).toBe('No results for "zzzznotfound".')
@@ -129,22 +129,22 @@ describe('content tools', () => {
 
   it('update_content replaces and appends by path, and renames/tags when asked', async () => {
     const created = await call('create_content', { title: 'Draft', content: 'First line.' })
-    const id = created.match(/n_[0-9a-f]{8}/)![0]
-    const notePath = created.match(/path (\S+)\.$/m)![1].replace(/\.$/, '')
+    const notePath = created.match(/at (\S+)\.$/m)![1]
 
     const replaced = await call('update_content', { path: notePath, content: 'Replaced body.' })
-    expect(replaced).toContain(`Updated note "Draft" (${id})`)
+    expect(replaced).toContain('Updated note "Draft" at')
+    expect(replaced).not.toContain('(n_')
     let raw = await call('read_content', { path: notePath })
     expect(raw).toContain('Replaced body.')
     expect(raw).not.toContain('First line.')
 
-    await call('update_content', { id, content: 'Second line.', mode: 'append', tags: ['x'] })
+    await call('update_content', { path: notePath, content: 'Second line.', mode: 'append', tags: ['x'] })
     raw = await call('read_content', { path: notePath })
     expect(raw).toContain('Replaced body.')
     expect(raw).toContain('Second line.')
     expect(raw).toContain('x')
 
-    const renamed = await call('update_content', { id, content: 'Replaced body.', title: 'Final' })
+    const renamed = await call('update_content', { path: notePath, content: 'Replaced body.', title: 'Final' })
     expect(renamed).toMatch(/Updated note "Final"/)
   })
 
@@ -178,8 +178,8 @@ describe('task tools', () => {
       workspace: 'School',
       tags: ['school'],
     })
-    expect(created).toMatch(/^Created task "Study maturita maths" — id t_[0-9a-f]{8}, path tasks\/[a-z0-9-]+\.md, status todo\.$/)
-    const id = created.match(/t_[0-9a-f]{8}/)![0]
+    expect(created).toBe('Created task "Study maturita maths" — status todo.')
+    expect(created).not.toContain('t_')
 
     const list = await call('list_tasks')
     expect(list).toContain('- [ ] Study maturita maths')
@@ -187,10 +187,15 @@ describe('task tools', () => {
     expect(list).toContain('due=2027-05-20')
     expect(list).toContain('workspace=School')
     expect(list).toContain('tags=school')
-    expect(list).toContain(`id=${id}`)
+    expect(list).not.toContain('id=')
+    expect(list).not.toContain('path=')
 
-    const done = await call('update_task', { id, done: true, priority: 'low', due: null, tag: 'exam' })
-    expect(done).toBe(`Updated task "Study maturita maths" (${id}): status=done.`)
+    const withIds = await call('list_tasks', { include_ids: true })
+    expect(withIds).toMatch(/id=t_[0-9a-f]{8}/)
+
+    // no ids needed anymore: address the task by its title
+    const done = await call('update_task', { task: 'Study maturita maths', done: true, priority: 'low', due: null, tag: 'exam' })
+    expect(done).toBe('Updated task "Study maturita maths" — status done.')
     const after = await call('list_tasks')
     expect(after).toContain('- [x] Study maturita maths')
     expect(after).toContain('priority=low')
@@ -207,13 +212,13 @@ describe('task tools', () => {
     expect(isError(await call('create_task', { title: 'x', priority: 'urgent' }))).toBe(true)
     expect(isError(await call('update_task', { id: 't_deadbeef', done: true }))).toBe(true)
     expect(isError(await call('update_task', { id: 'x' }))).toBe(true)
-    const created = await call('create_task', { title: 'Body task', body: 'some notes' })
-    const id = created.match(/t_[0-9a-f]{8}/)![0]
-    await call('update_task', { id, body: 'changed notes', title: 'Renamed body task' })
-    const task = await repo.getTask(id)
-    expect(task?.title).toBe('Renamed body task')
+    await call('create_task', { title: 'Body task', body: 'some notes' })
+    await call('update_task', { task: 'Body task', body: 'changed notes', title: 'Renamed body task' })
+    const all = await repo.listTasks()
+    const task = all.find((x) => x.title === 'Renamed body task')
     expect(task?.body.trim()).toBe('changed notes')
     expect(await call('list_tasks')).toContain('Renamed body task')
+    expect(isError(await call('update_task', { task: 'No such task', done: true }))).toBe(true)
   })
 })
 

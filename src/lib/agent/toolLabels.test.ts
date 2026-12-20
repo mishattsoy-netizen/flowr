@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   parseSearchResults,
+  taskPillsFor,
   showsRawData,
   toolArgHint,
   toolKind,
@@ -57,5 +58,30 @@ describe('toolLabels', () => {
     expect(res[1]).toEqual({ title: 'Second result', url: 'https://other.org/page' })
     expect(res[2]).toEqual({ title: 'Inline style', url: 'https://inline.net/x' })
     expect(parseSearchResults('No results')).toEqual([])
+  })
+
+  it('taskPillsFor covers create, update and list', () => {
+    expect(taskPillsFor('create_task', { title: 'Buy paint', status: 'in-progress' })).toEqual([
+      { title: 'Buy paint', status: 'in-progress' },
+    ])
+    expect(taskPillsFor('create_task', { title: 'Buy paint' })).toEqual([{ title: 'Buy paint', status: 'todo' }])
+    expect(
+      taskPillsFor('update_task', { task: 'Old title', done: true }, 'Updated task "New title" — status done.'),
+    ).toEqual([{ title: 'New title', status: 'done' }])
+    expect(
+      taskPillsFor('update_task', { task: 'Squeaky hinge' }, 'Updated task "Squeaky hinge" — status in-progress.'),
+    ).toEqual([{ title: 'Squeaky hinge', status: 'in-progress' }])
+    const listed = [
+      '- [ ] Study maths — status=todo · priority=high · due=2027-05-20',
+      '- [x] Buy cat food — status=done · tags=errands',
+      '- [ ] Fix hinge — status=in-progress · workspace=Home',
+    ].join('\n')
+    expect(taskPillsFor('list_tasks', {}, listed)).toEqual([
+      { title: 'Study maths', status: 'todo' },
+      { title: 'Buy cat food', status: 'done' },
+      { title: 'Fix hinge', status: 'in-progress' },
+    ])
+    expect(taskPillsFor('list_tasks', {}, 'No tasks yet.')).toEqual([])
+    expect(taskPillsFor('web_search', { query: 'x' })).toEqual([])
   })
 })

@@ -20,7 +20,7 @@ import type { ChatMessage } from '@/lib/agent/models/types'
  *
  *   Done — created tasks/review-trading-notes.md.
  *
- *   <!-- tool: create_task {"title":"…"} → ok -->
+ *   <!-- tool: {"name":"create_task","ok":true,"args":{…},"detail":"…"} -->
  */
 
 export const SUMMARY_END_MARKER = '<!-- flowr:summary-end -->'
@@ -77,16 +77,21 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
   return turns
 }
 
-/** `name {args} → ok|error` (args trimmed when huge). */
-export function formatToolLog(name: string, args: unknown, ok: boolean): string {
-  let a: string
-  try {
-    a = JSON.stringify(args ?? {}) ?? '{}'
-  } catch {
-    a = '{}'
+export const TOOL_DETAIL_MAX_CHARS = 1500
+
+/**
+ * Tool log payload stored in the chat markdown as `<!-- tool: <json> -->`:
+ * `{ name, ok, args, detail? }` — keeps enough of the result to rebuild the
+ * step list after a reload. Old transcripts used `name {args} → ok` and are
+ * still parsed by the reader.
+ */
+export function formatToolLog(name: string, args: unknown, ok: boolean, detail?: string): string {
+  const payload: Record<string, unknown> = { name, ok }
+  if (args !== undefined && args !== null) payload.args = args
+  if (detail) {
+    payload.detail = detail.length > TOOL_DETAIL_MAX_CHARS ? `${detail.slice(0, TOOL_DETAIL_MAX_CHARS)}…` : detail
   }
-  if (a.length > 160) a = `${a.slice(0, 159)}…`
-  return `${name} ${a} → ${ok ? 'ok' : 'error'}`
+  return JSON.stringify(payload).replace(/-->/g, '--\\u003e')
 }
 
 /** Rounds to compress vs keep verbatim when a chat is compressed. */

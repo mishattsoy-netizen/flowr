@@ -141,8 +141,28 @@ export function modelLabelFor(model: { provider: string; model: string }): strin
 const TOOL_LINE_RE = /^(\S+)\s+(.*?)\s+→\s+(ok|error)$/
 
 function toolFromLogLine(line: string, idx: number): UiToolCall {
-  const m = TOOL_LINE_RE.exec(line.trim())
-  if (!m) return { id: `md-${idx}`, name: line.trim().split(' ')[0] || 'tool', args: '', state: 'ok' }
+  const trimmed = line.trim()
+  if (trimmed.startsWith('{')) {
+    try {
+      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown; detail?: unknown }
+      if (typeof j.name === 'string') {
+        const detail = typeof j.detail === 'string' ? j.detail : undefined
+        const summary = detail ? (detail.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined) : undefined
+        return {
+          id: `md-${idx}`,
+          name: j.name,
+          args: j.args ?? {},
+          state: j.ok === false ? 'error' : 'ok',
+          ...(summary ? { summary } : {}),
+          ...(detail ? { detail } : {}),
+        }
+      }
+    } catch {
+      /* fall through to the legacy format */
+    }
+  }
+  const m = TOOL_LINE_RE.exec(trimmed)
+  if (!m) return { id: `md-${idx}`, name: trimmed.split(' ')[0] || 'tool', args: '', state: 'ok' }
   let args: unknown = m[2]
   try {
     if (m[2].trim().startsWith('{') && !m[2].includes('…')) args = JSON.parse(m[2])

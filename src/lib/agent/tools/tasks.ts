@@ -7,7 +7,7 @@ const PRIORITIES = ['low', 'medium', 'high'] as const
 type Status = (typeof STATUSES)[number]
 type Priority = (typeof PRIORITIES)[number]
 
-function taskLine(t: TaskEntity): string {
+function taskLine(t: TaskEntity, withIds = false): string {
   const box = t.status === 'done' ? 'x' : ' '
   const bits = [`status=${t.status}`]
   if (t.priority) bits.push(`priority=${t.priority}`)
@@ -16,7 +16,7 @@ function taskLine(t: TaskEntity): string {
   if (t.workspace) bits.push(`workspace=${t.workspace}`)
   const tags = [...(t.tag ? [t.tag] : []), ...(Array.isArray(t.tags) ? (t.tags as string[]) : [])]
   if (tags.length) bits.push(`tags=${tags.join(',')}`)
-  bits.push(`id=${t.id}`, `path=${t.path}`)
+  if (withIds) bits.push(`id=${t.id}`)
   return `- [${box}] ${t.title} — ${bits.join(' · ')}`
 }
 
@@ -42,6 +42,7 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
           status: { type: 'string', enum: [...STATUSES] },
           tag: { type: 'string' },
           workspace: { type: 'string' },
+          include_ids: { type: 'boolean', description: 'Include task ids (only when the user asks for them).' },
         },
       },
       parallelSafe: true,
@@ -59,7 +60,7 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
         )
         if (!rows.length) return all.length ? 'No tasks match the filter.' : 'No tasks yet.'
         const sorted = [...rows].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title))
-        return sorted.map(taskLine).join('\n')
+        return sorted.map((t) => taskLine(t, args.include_ids === true)).join('\n')
       },
     },
     {
@@ -98,7 +99,7 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
           tags: strArray(args, 'tags'),
           body: typeof args.body === 'string' ? args.body : undefined,
         })
-        return `Created task "${task.title}" — id ${task.id}, path ${task.path}, status ${task.status}.`
+        return `Created task "${task.title}" — status ${task.status}.`
       },
     },
     {
@@ -107,9 +108,9 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
         'Update a task by id. Any field you pass replaces the old value; pass null to clear a nullable field (due, priority, workspace, tag, body). Use done:true / done:false to complete or reopen.',
       parameters: {
         type: 'object',
-        required: ['id'],
         properties: {
-          id: { type: 'string', description: 'Task id (t_…).' },
+          id: { type: 'string', description: 'Task id (t_…) when known; prefer `task` (title) otherwise.' },
+          task: { type: 'string', description: 'Title (or a distinctive part of it) of the task to update — used when the id is unknown.' },
           title: { type: 'string' },
           status: { type: 'string', enum: [...STATUSES] },
           done: { type: 'boolean', description: 'true → done, false → todo.' },
@@ -123,13 +124,27 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
       },
       async execute(args) {
         const id = str(args, 'id')
-        if (!id) return errorResult('id is required.')
+        const needle = str(args, 'task') ?? ''
+        if (!id && !needle) return errorResult('Pass `task` (the task title) or `id`.')
         const status = statusArg(args.status)
         if (status === 'bad') return errorResult(`status must be one of ${STATUSES.join(', ')}.`)
         const priority = priorityArg(args.priority)
         if (priority === 'bad') return errorResult(`priority must be one of ${PRIORITIES.join(', ')}.`)
-        const cur = await repo.getTask(id)
-        if (!cur) return errorResult(`Task not found: ${id}. Use list_tasks to get valid ids.`)
+        let cur: TaskEntity | null = null
+        let ambiguous = false
+        if (id) {
+          cur = await repo.getTask(id)
+          if (!cur) return errorResult(`No task with id ${id}. Try list_tasks.`)
+        } else {
+          const all = await repo.listTasks()
+          const q = needle.trim().toLowerCase()
+          const exact = all.filter((t) => t.title.trim().toLowerCase() === q)
+          const pool = exact.length ? exact : all.filter((t) => t.title.toLowerCase().includes(q))
+          if (pool.length === 1) cur = pool[0]
+          else if (pool.length > 1) ambiguous = true
+        }
+        if (ambiguous && !cur) return errorResult(`More than one task matches "${needle}". Use a more specific title.`)
+        if (!cur) return errorResult(`No task matches "${needle}". Try list_tasks to see current titles.`)
 
         const patch: Parameters<VaultRepo['updateTask']>[1] = {}
         if (typeof args.title === 'string' && args.title.trim()) patch.title = args.title.trim()
@@ -147,8 +162,8 @@ export function taskTools(repo: VaultRepo): ToolDef[] {
         const body = nullableStr(args, 'body')
         if (body !== undefined) patch.body = body ?? ''
         if (!Object.keys(patch).length) return errorResult('Nothing to update — pass at least one field (title, status, done, priority, due, end_date, workspace, tag, body).')
-        const next = await repo.updateTask(id, patch)
-        return `Updated task "${next.title}" (${next.id}): status=${next.status}.`
+        const next = await repo.updateTask(cur.id, patch)
+        return `Updated task "${next.title}" — status ${next.status}.`
       },
     },
   ]

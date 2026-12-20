@@ -1,16 +1,50 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import {
+  Brain,
+  ChevronRight,
+  FileText,
+  Globe,
+  Lightbulb,
+  ListTodo,
+  Terminal,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
-import { parseSearchResults, showsRawData, toolArgHint, toolTitle } from '@/lib/agent/toolLabels'
+import {
+  parseSearchResults,
+  showsRawData,
+  taskPillsFor,
+  toolArgHint,
+  toolKind,
+  toolTitle,
+  type TaskPill,
+  type TaskStatus,
+  type ToolKind,
+} from '@/lib/agent/toolLabels'
 
-/** Shimmer status text (used while the model thinks / runs steps). */
+/** Status colours mirrored from the app's task columns (KanbanColumn DOT_CLASSES). */
+const STATUS_PILL: Record<TaskStatus, string> = {
+  todo: 'bg-blue-500 text-white',
+  'in-progress': 'bg-amber-500 text-[#1f1f1d]',
+  done: 'bg-emerald-500 text-white',
+}
+
+const KIND_ICON: Record<ToolKind, LucideIcon> = {
+  web: Globe,
+  note: FileText,
+  task: ListTodo,
+  brain: Brain,
+  command: Terminal,
+  other: Wrench,
+}
+
+/** Shimmer status text — colour animation only, never a background box. */
 export function StatusText({ label, className }: { label: string; className?: string }) {
-  return (
-    <span className={cn('shimmer-text text-[13px] font-medium leading-[18px]', className)}>{label}</span>
-  )
+  return <span className={cn('shimmer-text text-[13px] font-medium leading-[18px]', className)}>{label}</span>
 }
 
 /** Collapsed arrow points right, expanded points down. */
@@ -57,10 +91,24 @@ function formatDuration(ms: number): string {
   return s > 0 ? `${m}m ${s}s` : `${m}m`
 }
 
+function TaskChip({ pill }: { pill: TaskPill }) {
+  return (
+    <span
+      title={pill.title}
+      className={cn(
+        'inline-flex h-[18px] max-w-[260px] items-center truncate rounded-[6px] px-1.5 text-[11px] font-medium leading-none',
+        STATUS_PILL[pill.status] ?? 'bg-[var(--bone-15)] text-[var(--bone-100)]',
+      )}
+    >
+      {pill.title}
+    </span>
+  )
+}
+
 function RawData({ args, detail }: { args: unknown; detail?: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="mt-1.5">
+    <div className="mt-1">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -93,37 +141,53 @@ function RawData({ args, detail }: { args: unknown; detail?: string }) {
 
 function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const [open, setOpen] = useState(false)
+  const kind = toolKind(tool.name)
+  const Icon = KIND_ICON[kind]
   const hint = toolArgHint(tool.name, tool.args)
   const title = toolTitle(tool.name, tool.args)
   const failed = tool.state === 'error'
   const running = tool.state === 'running'
   const results = tool.name === 'web_search' && tool.detail ? parseSearchResults(tool.detail) : []
+  const pills = !running ? taskPillsFor(tool.name, tool.args, tool.detail ?? tool.summary) : []
+  const singleTask = (tool.name === 'create_task' || tool.name === 'update_task') && pills.length === 1
+  const taskList = tool.name === 'list_tasks'
 
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center px-3 py-2 text-left"
-      >
-        <span className="min-w-0 flex-1 truncate">
-          {running ? (
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3 py-2 text-left">
+        <Icon
+          className={cn('mt-[2.5px] h-3.5 w-3.5 shrink-0', failed ? 'text-danger' : 'text-[var(--bone-35)]')}
+          strokeWidth={2}
+        />
+        {running ? (
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <StatusText label={hint ? `${title} ${hint}` : title} />
-          ) : (
-            <>
-              <span className={cn('text-[13px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
-              {hint ? <span className="ml-1.5 text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
-            </>
-          )}
-        </span>
-        <Arrow open={open} className="ml-1.5" />
+            <Arrow open={open} />
+          </span>
+        ) : (
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className={cn('text-[13px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
+            {hint ? <span className="text-[13px] text-[var(--bone-60)]">{hint}</span> : null}
+            {singleTask ? <TaskChip pill={pills[0]} /> : null}
+            <Arrow open={open} />
+          </span>
+        )}
       </button>
       <Collapse open={open}>
-        <div className="px-3 pb-2.5">
+        <div className="pl-[38px] pr-3 pb-2.5">
           {failed ? (
             <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'The tool call failed.'}
             </p>
+          ) : taskList && pills.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {pills.slice(0, 40).map((p, i) => (
+                <TaskChip key={i} pill={p} />
+              ))}
+              {pills.length > 40 ? (
+                <span className="self-center text-[12px] text-[var(--bone-35)]">and {pills.length - 40} more</span>
+              ) : null}
+            </div>
           ) : tool.name === 'web_search' ? (
             results.length > 0 ? (
               <div className="flex flex-col gap-1.5">
@@ -150,11 +214,11 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             <p className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
               {tool.detail || tool.summary || 'No text extracted.'}
             </p>
-          ) : (
+          ) : !singleTask ? (
             <p className="whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-70)]">
-              {tool.detail || tool.summary || 'Done.'}
+              {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}
             </p>
-          )}
+          ) : null}
           {showsRawData(tool.name) ? <RawData args={tool.args} detail={tool.detail} /> : null}
         </div>
       </Collapse>
@@ -166,12 +230,15 @@ function ReasoningStep({ text, first }: { text: string; first: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center px-3 py-2 text-left">
-        <span className="flex-1 text-[13px] font-medium text-[var(--bone-90)]">Thought process</span>
-        <Arrow open={open} className="ml-1.5" />
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-2 px-3 py-2 text-left">
+        <Lightbulb className="mt-[2.5px] h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
+          <span className="text-[13px] font-medium text-[var(--bone-90)]">Thought process</span>
+          <Arrow open={open} />
+        </span>
       </button>
       <Collapse open={open}>
-        <div className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words px-3 pb-2.5 text-[12.5px] leading-relaxed text-[var(--bone-70)]">
+        <div className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words pl-[38px] pr-3 pb-2.5 text-[12.5px] leading-relaxed text-[var(--bone-70)]">
           {text}
         </div>
       </Collapse>
@@ -213,13 +280,9 @@ export function StepsBlock({ reasoning, tools, streaming, status, durationMs }: 
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="-ml-1 flex h-7 w-fit items-center gap-1 rounded-[6px] px-1 transition-colors hover:bg-[var(--hover-bg)]"
+        className="flex h-7 w-fit items-center gap-1 text-[13px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
-        {streaming ? (
-          <StatusText label={liveLabel} />
-        ) : (
-          <span className="text-[13px] text-[var(--bone-60)] transition-colors">{settledLabel}</span>
-        )}
+        {streaming ? <StatusText label={liveLabel} /> : <span>{settledLabel}</span>}
         <Arrow open={openAll} />
       </button>
 

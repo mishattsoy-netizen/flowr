@@ -139,13 +139,21 @@ Second answer.`
     expect(turns[3]).toEqual({ role: 'assistant', content: 'Second answer.', tools: [] })
   })
 
-  it('formats tool log lines and trims huge args', () => {
-    expect(formatToolLog('create_task', { title: 'Review notes' }, true)).toBe('create_task {"title":"Review notes"} → ok')
-    expect(formatToolLog('web_extract', { url: 'https://x' }, false)).toBe('web_extract {"url":"https://x"} → error')
-    const big = formatToolLog('read_content', { path: 'a'.repeat(400) }, true)
-    expect(big).toContain('…')
-    expect(big.length).toBeLessThanOrEqual(180)
-    expect(formatToolLog('x', undefined, true)).toBe('x {} → ok')
+  it('formats tool logs as json payloads with bounded detail', () => {
+    const log = JSON.parse(formatToolLog('create_task', { title: 'Review notes' }, true)) as Record<string, unknown>
+    expect(log).toEqual({ name: 'create_task', ok: true, args: { title: 'Review notes' } })
+    expect(JSON.parse(formatToolLog('web_extract', { url: 'https://x' }, false))).toEqual({
+      name: 'web_extract',
+      ok: false,
+      args: { url: 'https://x' },
+    })
+    const big = JSON.parse(formatToolLog('read_content', { path: 'a'.repeat(400) }, true, 'x'.repeat(3000))) as {
+      detail: string
+    }
+    expect(big.detail.length).toBe(1501)
+    expect(big.detail.endsWith('…')).toBe(true)
+    expect(JSON.parse(formatToolLog('x', undefined, true))).toEqual({ name: 'x', ok: true })
+    expect(formatToolLog('web_search', { query: 'a-->b' }, true)).toContain('--\\u003e')
   })
 
   it('compressibleTurns keeps the last 2 rounds (4 turns)', () => {
@@ -295,9 +303,8 @@ describe('chat route — plain answers and transcripts', () => {
     expect(saved?.body).toContain('## User\n\nOld question')
     expect(saved?.body).toContain('## Flowr\n\nOld answer')
     expect(saved?.body).toContain('## User\n\ncreate a task to review my trading notes tomorrow')
-    expect(saved?.body).toContain(
-      '## Flowr\n\nTask created.\n\n<!-- tool: create_task {"title":"Review trading notes","due":"2026-12-21"} → ok -->',
-    )
+    expect(saved?.body).toContain('## Flowr\n\nTask created.\n\n<!-- tool: {"name":"create_task","ok":true')
+    expect(saved?.body).toContain('"detail":"Created task \\"Review trading notes\\" — status todo."} -->')
   })
 
   it('temp chats write nothing to disk and use the client-supplied history', async () => {

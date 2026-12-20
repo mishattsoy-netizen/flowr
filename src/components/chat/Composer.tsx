@@ -238,8 +238,9 @@ export function Composer(props: ComposerProps) {
     const el = taRef.current
     if (!el) return
     el.style.height = 'auto'
-    const next = Math.min(el.scrollHeight, 200)
-    el.style.height = `${Math.max(32, next)}px`
+    const full = el.scrollHeight
+    el.style.height = `${Math.max(32, Math.min(full, 200))}px`
+    el.style.overflowY = full > 200 ? 'auto' : 'hidden'
   }, [input])
 
   useEffect(() => {
@@ -377,7 +378,7 @@ export function Composer(props: ComposerProps) {
             onKeyDown={onKeyDown}
             placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
             aria-label="Message Flowr AI"
-            className="min-h-[32px] flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+            className="min-h-[32px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-[7px] text-[14px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
           />
 
           {isRecording ? (

@@ -340,7 +340,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 break
               case 'tool_result':
-                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok))
+                toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
                 send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
                 break

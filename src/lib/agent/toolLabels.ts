@@ -190,13 +190,65 @@ export function showsRawData(name: string): boolean {
 }
 
 /** Tool kinds drive the step icon. */
-export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'other'
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'other'
 export function toolKind(name: string): ToolKind {
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'
   if (name.includes('task')) return 'task'
   if (name.includes('content')) return 'note'
+  if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command')) return 'command'
   return 'other'
+}
+
+export type TaskStatus = 'todo' | 'in-progress' | 'done'
+
+export interface TaskPill {
+  title: string
+  status: TaskStatus
+}
+
+const TASK_STATUSES: TaskStatus[] = ['todo', 'in-progress', 'done']
+function asTaskStatus(v: unknown): TaskStatus | null {
+  return typeof v === 'string' && (TASK_STATUSES as string[]).includes(v) ? (v as TaskStatus) : null
+}
+
+/**
+ * Task rows for the step details (5.9b):
+ *  - create_task / update_task → one pill from the args / result text;
+ *  - list_tasks → one pill per result line (`- [ ] Title — status=todo · …`).
+ */
+export function taskPillsFor(name: string, args: unknown, detail?: string): TaskPill[] {
+  const a = asArgs(args)
+  const text = detail ?? ''
+  if (name === 'create_task') {
+    const title = str(a.title).trim()
+    return title ? [{ title, status: asTaskStatus(a.status) ?? 'todo' }] : []
+  }
+  if (name === 'update_task') {
+    const titleMatch = /(?:Updated|Created) task "([^"]+)"/.exec(text)
+    const title = (titleMatch ? titleMatch[1] : '') || str(a.title).trim() || str(a.task).trim()
+    if (!title) return []
+    let status: TaskStatus | null = null
+    if (a.done === true) status = 'done'
+    else if (a.done === false) status = 'todo'
+    if (!status) status = asTaskStatus(a.status)
+    if (!status) {
+      const m = /— status ([a-z-]+)\./.exec(text)
+      if (m) status = asTaskStatus(m[1])
+    }
+    return status ? [{ title, status }] : []
+  }
+  if (name === 'list_tasks') {
+    const out: TaskPill[] = []
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^-\s+\[[ xX]\]\s+(.*?)\s+—\s+status=([a-z-]+)/.exec(line.trim())
+      if (!m) continue
+      const st = asTaskStatus(m[2])
+      if (st) out.push({ title: m[1], status: st })
+    }
+    return out
+  }
+  return []
 }
 
 export interface WebResultItem {
