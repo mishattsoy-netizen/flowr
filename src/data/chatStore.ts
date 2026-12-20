@@ -70,8 +70,8 @@ export interface ChatDisplaySettings {
   showThinking: boolean
   toolDisplay: 'compact' | 'extended'
   processAfter: 'show' | 'collapse' | 'hide'
-  /** Context meter shape in the composer: linear (default) or circular. */
-  contextBar: 'linear' | 'circle'
+  /** Context meter style in the composer: linear (default), circle, or percentage pill. */
+  contextBar: 'linear' | 'circle' | 'percent'
 }
 
 export interface SendOptions {
@@ -129,7 +129,7 @@ export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
     showThinking: typeof chat.show_thinking === 'boolean' ? chat.show_thinking : DEFAULT_CHAT_SETTINGS.showThinking,
     toolDisplay: chat.tool_display === 'extended' ? 'extended' : 'compact',
     processAfter: chat.process_after === 'collapse' || chat.process_after === 'hide' ? chat.process_after : 'show',
-    contextBar: chat.context_bar === 'circle' ? 'circle' : 'linear',
+    contextBar: chat.context_bar === 'circle' ? 'circle' : chat.context_bar === 'percent' ? 'percent' : 'linear',
   }
 }
 

@@ -68,7 +68,7 @@ export async function PUT(req: Request): Promise<Response> {
       if (typeof chat.show_thinking === 'boolean') next.show_thinking = chat.show_thinking;
       if (chat.tool_display === 'compact' || chat.tool_display === 'extended') next.tool_display = chat.tool_display;
       if (chat.process_after === 'show' || chat.process_after === 'collapse' || chat.process_after === 'hide') next.process_after = chat.process_after;
-      if (chat.context_bar === 'linear' || chat.context_bar === 'circle') next.context_bar = chat.context_bar;
+      if (chat.context_bar === 'linear' || chat.context_bar === 'circle' || chat.context_bar === 'percent') next.context_bar = chat.context_bar;
       if (Object.keys(next).length > 0) patch.ui = { chat: next };
     }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');

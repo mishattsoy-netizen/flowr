@@ -134,8 +134,8 @@ export const FlowrConfig = z
             show_thinking: z.boolean().default(true),
             tool_display: z.enum(['compact', 'extended']).default('compact'),
             process_after: z.enum(['show', 'collapse', 'hide']).default('show'),
-            /** Context meter shape above the composer: linear (default) or circular. */
-            context_bar: z.enum(['linear', 'circle']).default('linear'),
+            /** Context meter style above the composer: linear (default), circle, or a percentage pill. */
+            context_bar: z.enum(['linear', 'circle', 'percent']).default('linear'),
           })
           .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear' }),
       })

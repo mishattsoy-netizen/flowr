@@ -36,20 +36,20 @@ export function AppearancePage() {
   const [font, setFont] = useState<"sans" | "serif">("sans");
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [contextBar, setContextBar] = useState<"linear" | "circle">("linear");
+  const [contextBar, setContextBar] = useState<"linear" | "circle" | "percent">("linear");
 
   useEffect(() => {
     void (async () => {
       try {
         const c = await localClient.getConfig();
-        setContextBar(c.ui?.chat.context_bar === "circle" ? "circle" : "linear");
+        setContextBar(c.ui?.chat.context_bar === "circle" ? "circle" : c.ui?.chat.context_bar === "percent" ? "percent" : "linear");
       } catch {
         /* keep default */
       }
     })();
   }, []);
 
-  const saveContextBar = async (v: "linear" | "circle") => {
+  const saveContextBar = async (v: "linear" | "circle" | "percent") => {
     setContextBar(v);
     useChatStore.getState().setChatSettings({ contextBar: v });
     try {
@@ -140,7 +140,7 @@ export function AppearancePage() {
       <SettingsSection label="Chat">
         <SettingsRow
           title="Context meter"
-          description="Shape of the context usage meter in the message bar. Linear is the default."
+          description="How context usage is shown in the message bar: a bar, a ring, or a percentage pill."
           control={
             <Segmented
               ariaLabel="Context meter shape"
@@ -149,6 +149,7 @@ export function AppearancePage() {
               options={[
                 { value: "linear", label: "Linear" },
                 { value: "circle", label: "Circular" },
+                { value: "percent", label: "Percentage" },
               ]}
             />
           }

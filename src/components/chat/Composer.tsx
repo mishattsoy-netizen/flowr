@@ -119,7 +119,7 @@ function ContextRing({
   compressing: boolean
   disabled: boolean
   /** Meter shape from Settings → Appearance (default linear). */
-  shape?: 'linear' | 'circle'
+  shape?: 'linear' | 'circle' | 'percent'
   /** Hidden on brand-new empty chats — only shown once there is context to measure. */
   visible?: boolean
 }) {
@@ -159,7 +159,11 @@ function ContextRing({
         onClick={() => setOpen((v) => !v)}
         className="group relative flex h-7 items-center rounded-[8px] px-1.5 outline-none transition-colors hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]"
       >
-        {shape === 'circle' ? (
+        {shape === 'percent' ? (
+          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium tabular-nums text-[var(--bone-70)]">
+            {Math.round(info.pct)}%
+          </span>
+        ) : shape === 'circle' ? (
           <svg width="18" height="18" viewBox="0 0 18 18" className="-rotate-90">
             <circle cx="9" cy="9" r="7" fill="none" stroke="var(--bone-12)" strokeWidth="2.5" />
             <circle
@@ -198,7 +202,7 @@ function ContextRing({
               <span className="text-[11.5px] font-medium tabular-nums text-[var(--bone-60)]">
                 {formatTokens(info.used)} / {formatTokens(info.window)}
               </span>
-              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[10.5px] font-medium tabular-nums text-[var(--bone-70)]">
+              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11.5px] font-medium tabular-nums text-[var(--bone-70)]">
                 {Math.round(info.pct)}%
               </span>
             </span>

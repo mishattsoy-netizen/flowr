@@ -44,7 +44,7 @@ export interface LocalConfigState {
       show_thinking: boolean
       tool_display: 'compact' | 'extended'
       process_after: 'show' | 'collapse' | 'hide'
-      context_bar?: 'linear' | 'circle'
+      context_bar?: 'linear' | 'circle' | 'percent'
     }
   };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
