@@ -77,3 +77,11 @@ Chat input becomes attachment-first: Ctrl+V images/files, drag & drop, multi-fil
 
 ## 2026-12-21 — Slice 5c implemented
 Memory store + brain migration, cache-first prompt (stable prefix, date + memories in dynamic tail), background review queue/prompts (saving slider, ask-before pending, background model), Memory API, Ask Flowr proposals, Memory page (Cards/Grid/Map, budget bar, Pending, From you, activity, settings sheet), wired Personalization, in-chat proposal chip. Old Brain canvas remains as Map view; old brain tools/API kept for compatibility. Deferred to 5d: review consolidation pass, SSE memory events (chip polls pending), live background-review smoke retry.
+
+
+## 2026-12-21 — Memory UX revision
+- Memory editing moved to a node-details-style popup (`MemoryDialog`) with percentage size bar, serif title, icon/pill rows, archive/delete footer and per-memory Ask Flowr strip; inline card/new-memory editors removed; pending Edit uses a `Popup`.
+- Temporary memories now require an absolute end date (`active_until`); removed `memory.temporary_ttl_days` default lifetime; rewrite ops preserve the existing end date.
+- Groups are user-manageable (add / remove any except `Other`, memories reassigned to `Other`, removed defaults restorable via `.groups.json` `removed` list).
+- Labels: Always included (replaces pinned/core profile) and When relevant (replaces On demand); stats grid removed; page lead shortened; Ask card made visible; no dashed empty states and From you empty state dimmed; no personal placeholder examples.
+- `POST /api/memory/ask` accepts `target_memory_id` for the per-memory change request strip.

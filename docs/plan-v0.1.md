@@ -917,3 +917,6 @@ Uses the old Supabase URL + service key from env (run once, never committed) →
 - Note editor: custom block editor kept and feature-frozen for v0.1.
 - Agent: Hermes-parity items (cron, sub-agents, hooks, browser, session_search, compaction, auto-capture) are v0.2+; interfaces are designed for them now.
 - Canvas engine: forked Excalidraw at `vendor/excalidraw/` (decision #19, choice B), pinned upstream SHA; old custom canvas deleted from the new repo; image files in `assets/canvas/`.
+
+### 5c polish — memory UX pass ✅ done (2026-12-21)
+Popup memory details/editor replacing inline editing (node-details hierarchy: percentage bar, serif title, coloured icon rows), mandatory end date for temporary memories (default TTL setting removed), manageable groups (add/remove, reassign to Other), plain-language budget labels (Always included / When relevant), visible Ask Flowr card, stats grid removed, solid dimmed empty states, per-memory Ask Flowr change strip backed by `target_memory_id`.
