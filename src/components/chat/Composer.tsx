@@ -213,9 +213,6 @@ function ContextRing({
               </span>
             </span>
           </div>
-          <div className="px-2.5 pb-2 text-[11px] text-[var(--bone-60)]">
-            Used · {info.exact ? 'measured' : 'estimated'}
-          </div>
           <div className="relative mx-2.5 mb-1.5 h-[4px] rounded-full bg-[var(--bone-10)]">
             <span
               className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out"
