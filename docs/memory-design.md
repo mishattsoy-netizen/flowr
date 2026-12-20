@@ -1,6 +1,7 @@
 # Agent Memory & Initiative — design (locked)
 
-> Status: **locked design, not yet implemented** (2026-12-21). Supersedes the multi-brain model.
+> Status: **implemented in Slice 5c** (2026-12-21). Supersedes the multi-brain model.
+> Implementation notes: tests in `src/lib/memory/*.test.ts`, `src/lib/agent/memoryReview.test.ts`, `src/lib/agent/prompt.test.ts`, `src/lib/agent/chatRoute.test.ts`; deferred to 5d: review consolidation pass, SSE push (`memory_updated`/`memory_pending`; the chat chip currently polls pending), attachment work untouched. Live smoke: Memory page CRUD / Pending / From you / Grid / Map / settings / composer breakdown verified in browser; the live LM Studio background-review call hit an LM Studio error (`The database connection is not open`) and was covered by scripted-model tests instead.
 > Implementation plan: `docs/plan-v0.1.md` **Slice 5c**. Reliability follow-up: **Slice 5d** + `docs/reliability-scope.md`.
 
 Flowr's agent should get more useful the longer the user talks to it: learn durable facts, preferences, likes/dislikes and working-style rules; build a stable profile; show everything it knows in a readable, editable Memory page; and never let learned memory bloat or break the prompt. The learning loop follows Hermes' background-review pattern, simplified for Flowr's single TypeScript engine.

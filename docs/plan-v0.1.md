@@ -644,11 +644,11 @@ export interface ModelClient {
 
 ---
 
-## Slice 5c — Agent memory, initiative & prompt budget (executes next, before Slice 6)
+## Slice 5c — Agent memory, initiative & prompt budget ✅ done (2026-12-21)
 
-> **Design (locked):** `docs/memory-design.md`. One memory store per vault, notes separate, background review after replies, Memory page with Cards / Grid / Map views, pending approvals + in-chat chip, budget presets (Low 1k · Default 2k · High 6k · Ultra 20k · Custom) with auto safety clamp, cache-first prompt layout, Personalization wired. Old multi-brain model retired (Map keeps the current canvas).
+> **Design (locked):** `docs/memory-design.md`. **Implemented** (1017 tests / 88 files): memory store + migration, cache-first prompt with dynamic tail, background review queue + prompts, Memory API + pending/Ask, Memory page (Cards/Grid/Map) + budget bars, wired Personalization + in-chat proposal chip. Deviations for 5d: review consolidation pass + SSE push are deferred (chip polls pending); live background-review model call not E2E verified because LM Studio returned `The database connection is not open` during the smoke test — automated scripted-model tests cover the loop. One memory store per vault, notes separate, background review after replies, Memory page with Cards / Grid / Map views, pending approvals + in-chat chip, budget presets (Low 1k · Default 2k · High 6k · Ultra 20k · Custom) with auto safety clamp, cache-first prompt layout, Personalization wired. Old multi-brain model retired (Map keeps the current canvas).
 
-### Task 5c.1: Memory store, config, migration
+### Task 5c.1: Memory store, config, migration ✅ done
 
 **Files:** `src/lib/vault/schemas.ts` (`MemoryFrontmatter`, `memory` + `personalization` config sections), `src/lib/vault/repo/memories.ts` + `repo/index.ts` (CRUD over `memories/*.md` + `.groups.json`), `src/lib/vault/memoryMigration.ts` (one-time `brain/main` memory nodes → `memories/`, backup to `.flowr/backups/`), `src/app/api/local/config/route.ts` + `src/data/localClient.ts` (memory + personalization in LocalState/PUT), tests.
 - Validation: token caps, secret rejection, groups/scope, lifecycle defaults; config defaults Low/Default/High/Ultra/Custom numbers; clamp helper lives with memory budget code.
@@ -656,7 +656,7 @@ export interface ModelClient {
 
 **Commit** `feat(memory): memory store, config and brain migration`.
 
-### Task 5c.2: Cache-first prompt layout + retrieval + budget
+### Task 5c.2: Cache-first prompt layout + retrieval + budget ✅ done
 
 **Files:** `src/lib/agent/prompt.ts` (stable prefix: identity/rules/AGENTS/instructions/skills, no date/brain; deterministic sorting), `src/lib/agent/memory/{retrieve,pack,budget}.ts`, `src/lib/agent/loop.ts` + `chatRoute.ts` (dynamic `<current_context>` + `<memory_context>` tail immediately before the current user message; ephemeral, not persisted), composer budget breakdown helper in `src/lib/chat/meter.ts`, tests.
 - Budget: `effective_total = min(configured, floor(0.40 × contextWindow))`; core ≤ 25%; per-memory cap; scope filter; status active/not expired; FTS/keyword + priority + recency ranking; zero-token absence when nothing to add.
@@ -664,7 +664,7 @@ export interface ModelClient {
 
 **Commit** `feat(agent): cache-first prompt with dynamic memory tail and budgeted retrieval`.
 
-### Task 5c.3: Background memory review worker
+### Task 5c.3: Background memory review worker ✅ done (consolidation pass deferred to 5d)
 
 **Files:** `src/lib/agent/memory/{reviewQueue,reviewGate,reviewPrompt,reviewRun,consolidate}.ts`, `chatRoute.ts` hook after turn persists, model selection reuse (`background_model: auto | { provider, model }`), tests with scripted model.
 - Durable `.flowr/cache/memory/review-queue.json`; per-vault single worker; coalesce per chat; local providers deferred while a generation is active; Off/Low/Default/Often gates + signals; strict JSON ops `create|update|merge|archive|forget`, max ops, validation/dedupe/secret filter, `ask_before` → `pending.json` else write; activity log `memory.jsonl`; consolidation pass cadence.
@@ -672,14 +672,14 @@ export interface ModelClient {
 
 **Commit** `feat(memory): background review worker with queue and proposals`.
 
-### Task 5c.4: Memory API, pending approval, Ask Flowr
+### Task 5c.4: Memory API, pending approval, Ask Flowr ✅ done (SSE push deferred — chip polls pending)
 
 **Files:** `src/app/api/vault/memories/route.ts`, `memories/[id]/route.ts`, `memories/pending/route.ts`, pending approve/edit/discard handler(s), `src/lib/vault/memoryService.ts`, `src/app/api/memory/ask/route.ts` (memory-scoped agent, memory tools only, returns diff), `src/app/api/memory/status/route.ts`, SSE events `memory_updated` / `memory_pending`, tests.
 - Approve writes through single vault writer; discard logs; edit validation; Ask Flowr changes always previewed as proposals; no notes/tasks/system files touched.
 
 **Commit** `feat(memory): memory API, pending proposals and Ask Flowr endpoint`.
 
-### Task 5c.5: Memory page (Cards / Grid / Map) + budget bar + Personalization wired
+### Task 5c.5: Memory page (Cards / Grid / Map) + budget bar + Personalization wired ✅ done
 
 **Files:** `src/components/memory/*` (`MemoryPage`, `MemoryCard`, view switcher, group sections, `AskMemoryBar`, `PendingProposals`, `MemorySettingsSheet`, activity/stats, `BudgetBar`), replace Brain page/nav entry with Memory, keep current canvas as Map view bound to same store; `src/components/settings/PersonalizationPage.tsx` (saved Custom instructions + About you through config; Memory card → link); composer context popover upgraded with segmented budget breakdown; tests + browser/Electron verification.
 - Settings sheet: saving slider, ask-before, suggest related, Background model, budget presets + Custom token fields, effective clamp hint, temporary lifetime.
@@ -687,7 +687,7 @@ export interface ModelClient {
 
 **Commit** `feat(memory): Memory page with Cards/Grid/Map views, budget bar and settings`.
 
-### Task 5c.6: In-chat memory proposal chip + end-to-end verification
+### Task 5c.6: In-chat memory proposal chip + end-to-end verification ✅ done (automated + live browser UI; live LM Studio review E2E still to re-run)
 
 **Files:** `src/data/chatStore.ts` (SSE memory events), `src/components/chat/MemoryProposalChip.tsx`, `ChatPage.tsx`, tests.
 - Chip under the latest reply for proposals from that turn: Approve / Edit (opens Memory pending edit) / Discard, stays in sync with Pending area.

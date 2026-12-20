@@ -74,3 +74,6 @@ After Slice 5c the next slice is **5d — Reliability & real-product scenarios**
 
 ## 2026-12-21 — Attachments & rich input queued as Slice 5e
 Chat input becomes attachment-first: Ctrl+V images/files, drag & drop, multi-file upload; large pastes (> ~3,000 chars / >60 lines) become Text attachment cards instead of flooding the textarea; PDFs/text extract server-side; images/videos only sent when the selected model's capabilities allow (OpenRouter/Gemini/Ollama/LM Studio registry), otherwise Send is blocked with a "Switch to a vision model" hint — never garbled binary or silent drops. Attachments persist in vault `assets/chat/` for saved chats, temp cache for temp chats; transcript stores metadata. Scope: `docs/attachments-scope.md`; plan Slice 5e (after 5d).
+
+## 2026-12-21 — Slice 5c implemented
+Memory store + brain migration, cache-first prompt (stable prefix, date + memories in dynamic tail), background review queue/prompts (saving slider, ask-before pending, background model), Memory API, Ask Flowr proposals, Memory page (Cards/Grid/Map, budget bar, Pending, From you, activity, settings sheet), wired Personalization, in-chat proposal chip. Old Brain canvas remains as Map view; old brain tools/API kept for compatibility. Deferred to 5d: review consolidation pass, SSE memory events (chip polls pending), live background-review smoke retry.
