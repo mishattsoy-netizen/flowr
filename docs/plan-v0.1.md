@@ -644,7 +644,91 @@ export interface ModelClient {
 
 ---
 
-## Slice 6 — MCP, skills, plugins
+## Slice 5c — Agent memory, initiative & prompt budget (executes next, before Slice 6)
+
+> **Design (locked):** `docs/memory-design.md`. One memory store per vault, notes separate, background review after replies, Memory page with Cards / Grid / Map views, pending approvals + in-chat chip, budget presets (Low 1k · Default 2k · High 6k · Ultra 20k · Custom) with auto safety clamp, cache-first prompt layout, Personalization wired. Old multi-brain model retired (Map keeps the current canvas).
+
+### Task 5c.1: Memory store, config, migration
+
+**Files:** `src/lib/vault/schemas.ts` (`MemoryFrontmatter`, `memory` + `personalization` config sections), `src/lib/vault/repo/memories.ts` + `repo/index.ts` (CRUD over `memories/*.md` + `.groups.json`), `src/lib/vault/memoryMigration.ts` (one-time `brain/main` memory nodes → `memories/`, backup to `.flowr/backups/`), `src/app/api/local/config/route.ts` + `src/data/localClient.ts` (memory + personalization in LocalState/PUT), tests.
+- Validation: token caps, secret rejection, groups/scope, lifecycle defaults; config defaults Low/Default/High/Ultra/Custom numbers; clamp helper lives with memory budget code.
+- Tests: create/update/archive/expire, migration backup + marker + idempotent, config round-trip Personalization + memory.
+
+**Commit** `feat(memory): memory store, config and brain migration`.
+
+### Task 5c.2: Cache-first prompt layout + retrieval + budget
+
+**Files:** `src/lib/agent/prompt.ts` (stable prefix: identity/rules/AGENTS/instructions/skills, no date/brain; deterministic sorting), `src/lib/agent/memory/{retrieve,pack,budget}.ts`, `src/lib/agent/loop.ts` + `chatRoute.ts` (dynamic `<current_context>` + `<memory_context>` tail immediately before the current user message; ephemeral, not persisted), composer budget breakdown helper in `src/lib/chat/meter.ts`, tests.
+- Budget: `effective_total = min(configured, floor(0.40 × contextWindow))`; core ≤ 25%; per-memory cap; scope filter; status active/not expired; FTS/keyword + priority + recency ranking; zero-token absence when nothing to add.
+- Tests: prefix byte-identical across date change / memory write / reordering (sorting), tail contains core + relevant, clamp on 8k vs 64k, scope/expiry/archived exclusions, per-memory cap enforced, retrieval stops at budget.
+
+**Commit** `feat(agent): cache-first prompt with dynamic memory tail and budgeted retrieval`.
+
+### Task 5c.3: Background memory review worker
+
+**Files:** `src/lib/agent/memory/{reviewQueue,reviewGate,reviewPrompt,reviewRun,consolidate}.ts`, `chatRoute.ts` hook after turn persists, model selection reuse (`background_model: auto | { provider, model }`), tests with scripted model.
+- Durable `.flowr/cache/memory/review-queue.json`; per-vault single worker; coalesce per chat; local providers deferred while a generation is active; Off/Low/Default/Often gates + signals; strict JSON ops `create|update|merge|archive|forget`, max ops, validation/dedupe/secret filter, `ask_before` → `pending.json` else write; activity log `memory.jsonl`; consolidation pass cadence.
+- Tests: mode matrix skips/queues correctly, create/update/merge/archive/forget, rejection of secrets/over-budget/duplicate, ask-before pending vs auto apply, queue survives restart, background model resolution + failure never breaks chat.
+
+**Commit** `feat(memory): background review worker with queue and proposals`.
+
+### Task 5c.4: Memory API, pending approval, Ask Flowr
+
+**Files:** `src/app/api/vault/memories/route.ts`, `memories/[id]/route.ts`, `memories/pending/route.ts`, pending approve/edit/discard handler(s), `src/lib/vault/memoryService.ts`, `src/app/api/memory/ask/route.ts` (memory-scoped agent, memory tools only, returns diff), `src/app/api/memory/status/route.ts`, SSE events `memory_updated` / `memory_pending`, tests.
+- Approve writes through single vault writer; discard logs; edit validation; Ask Flowr changes always previewed as proposals; no notes/tasks/system files touched.
+
+**Commit** `feat(memory): memory API, pending proposals and Ask Flowr endpoint`.
+
+### Task 5c.5: Memory page (Cards / Grid / Map) + budget bar + Personalization wired
+
+**Files:** `src/components/memory/*` (`MemoryPage`, `MemoryCard`, view switcher, group sections, `AskMemoryBar`, `PendingProposals`, `MemorySettingsSheet`, activity/stats, `BudgetBar`), replace Brain page/nav entry with Memory, keep current canvas as Map view bound to same store; `src/components/settings/PersonalizationPage.tsx` (saved Custom instructions + About you through config; Memory card → link); composer context popover upgraded with segmented budget breakdown; tests + browser/Electron verification.
+- Settings sheet: saving slider, ask-before, suggest related, Background model, budget presets + Custom token fields, effective clamp hint, temporary lifetime.
+- Verify live: add/edit/pin/expire memory, group sections, search, three views, pending approve/discard, stats/activity real, budget bar segments, Personalization persists and appears in prompt.
+
+**Commit** `feat(memory): Memory page with Cards/Grid/Map views, budget bar and settings`.
+
+### Task 5c.6: In-chat memory proposal chip + end-to-end verification
+
+**Files:** `src/data/chatStore.ts` (SSE memory events), `src/components/chat/MemoryProposalChip.tsx`, `ChatPage.tsx`, tests.
+- Chip under the latest reply for proposals from that turn: Approve / Edit (opens Memory pending edit) / Discard, stays in sync with Pending area.
+- Live verify in Electron + LM Studio: conversation triggers background review → proposal chip/pending → approve → memory file on disk + Memory page; next reply prompt tail includes it; stable prefix unchanged when memory changes (instrument/test); Off/Low/Default/Often live check.
+
+**Commit** `feat(memory): in-chat memory proposals + end-to-end memory loop verified`.
+
+---
+
+## Slice 5d — Reliability & real-product scenarios (after 5c, before Slice 6)
+
+> **Scope:** `docs/reliability-scope.md`. Goal: the app survives quitting mid-run, provider errors/quotas, stop→continue, multiple concurrent chats, subagents, and prevents breaking actions through durable state, preflight checks, backups and recovery UX.
+
+### Task 5d.1: Durable turn journal, quit/crash recovery, stop→continue
+**Files:** server turn journal `.flowr/state/turns/<chatId>.jsonl`, `chatRoute.ts`, `loop.ts`, transcript finalize; `chatStore.ts` recovery state; chat recovery card + Continue/Retry/Discard; abort turn meta; shutdown cleanup. Tests: process-kill simulation, no duplicate transcript, Continue after stop/error/restart.
+
+### Task 5d.2: Error taxonomy + in-chat error cards + actions
+
+**Files:** shared error envelope `{error, code, hint, actions}` across chat/tool routes, `src/lib/agent/errors.ts`, chat error card component, provider mapping (401/404/429/quota/5xx/network/local-off/model-loading/context), usage/quota meters, retry/fallback/compress/settings actions. Tests with mocked provider failures.
+
+### Task 5d.3: Multiple concurrent chat sessions
+
+**Files:** server per-chat session runner + queue (`chatRoute.ts`, stop/approval routing by id), store `sessions[chatId]`, sidebar live badges, local single-model queue status, cloud concurrency cap, abort targets correct chat. Tests: two chats concurrently, queued local chat, switching chats keeps stream, stop isolation.
+
+### Task 5d.4: Resilient jobs, preflight health & graceful degradation
+
+**Files:** durable review queue recovery, startup health check (vault writable/index/config/provider/model) with status strip + fixes, safe-mode index rebuild, stuck-job status/retry/clear UI, limit warnings (context, budget, quota). Tests: corrupt index, read-only vault, invalid yaml, stuck queue.
+
+### Task 5d.5: Risk prevention — backups, undo, safe mode, process cleanup
+
+**Files:** pre-mutation snapshots for destructive ops, memory/config migration backups, orphan `run_command` pid tracking + kill on quit/startup, pending approvals deny on shutdown, error boundaries per panel + Electron renderer recovery, diagnostics export (redacted). Tests: kill/restart orphan detection, restore backup, error boundary render fallback.
+
+### Task 5d.6: Subagent visualization foundation
+**Files:** session/event model supports child worker events + parent timeline; team panel UI (status, timer, steps, expandable log, cancel, partial results); limits from preset; approval proxy. Deferred until delegation capability lands; design interface now. Verify with fake delegation scenario.
+
+### Task 5d.7: Failure/suggestion UX polish + fault-injection suite
+**Files:** consistent notice/warning/suggestion cards + toasts with actions, empty/skeleton/disabled-with-reason states, "don't ask again" prefs; automated fault-injection scenario tests (kill, stop/continue, rate-limit, offline, corrupt files, concurrent chats). Verify live with LM Studio + mocked failures.
+
+---
+
+## Slice 6 — MCP, skills, plugins (after 5c/5d)
 
 ### Task 6.1: MCP server (`/api/mcp`)
 
