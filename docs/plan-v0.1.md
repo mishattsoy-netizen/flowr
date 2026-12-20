@@ -575,9 +575,10 @@ export interface ModelClient {
 
 **Files:** `src/lib/agent/presets.ts` + `presets.test.ts`; `flowr.yaml` → `agent: { preset: 'default', overrides: {...}, auto_compress_at }`; settings + per-chat override per `docs/agent-loop.md` §11.
 - One `AgentPresetConfig` read by the loop and the registry (hop budget, workers, timeouts, caps, prune/compress thresholds, retries, failover mode, jsonRepair, reasoningReplay, guardrail level, capability booleans: web, shell, mcp, skills, plugins, routines, delegation). Presets = bundles + `overrides` merge; unknown preset → default.
-- Registry builder takes the preset: capability off → tool not registered (Light has no shell/web/MCP tools; Default adds web + shell + MCP; Max adds everything wired so far).
-- Settings → Models: three preset tiles (Light — "Fast and safe for everyday vault work. Can't run commands."; Default — "Balanced — tools, web and shell with approvals."; Max — "Full power: unlimited steps, plugins, routines, subagents."), overrides mark "Customised". Chat model-pill popover gets an `Agent` row (per-chat override, localStorage). Light chats show a subtle "Light agent" pill.
-- **Test:** Light registers no shell/web/MCP tools; Default does; Max gets workers 8 / hops 0 / full guardrails; overrides merge; failover 'off' never switches model; settings round-trip.
+- Registry builder takes the preset: capability off → tool not registered. **Light** = vault + brain + tasks + web + skills (no shell, plugins, MCP, routines, delegation). **Default** = Light + shell (ask/allowlist) + MCP + `/compress`. **Max** = everything wired so far.
+- `request_capability { capability }` built-in tool in every preset: on a preset without that capability → returns the switch hint and the chat renders a **switch card** ("…needs Default or Max") with one-click **Switch this chat to Default / Max** buttons; on a preset that has it → "already available".
+- Settings → Models: three preset tiles (Light — "Everyday vault and web work with skills. No shell, plugins or MCP."; Default — "Balanced — tools, web and shell with approvals."; Max — "Full power: unlimited steps, plugins, routines, subagents."), overrides mark "Customised". Chat model-pill popover gets an `Agent` row (per-chat override, localStorage). Light chats show a subtle "Light agent" pill.
+- **Test:** Light registers web + skills but no shell/MCP/plugins tools; Default registers shell + web + MCP; Max gets workers 8 / hops 0 / full guardrails; `request_capability` hint on Light, "already available" on Default; switch card sets the per-chat override; overrides merge; failover 'off' never switches model; settings round-trip.
 
 **Commit** `feat(agent): Light / Default / Max presets`.
 
