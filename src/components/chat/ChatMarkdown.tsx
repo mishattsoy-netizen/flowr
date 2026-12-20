@@ -1,7 +1,9 @@
 'use client'
 
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { AtSign, Check, Copy, ExternalLink, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
@@ -64,6 +66,114 @@ export function normalizeRefLinks(text: string): string {
   )
 }
 
+/** Hover card for external links/emails in chat answers: favicon (or @), title, dimmed link, Open + Copy. */
+function ExternalLinkCard({ href, children }: { href: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const isMail = href.toLowerCase().startsWith('mailto:')
+  let host = ''
+  let favicon = ''
+  try {
+    if (isMail) {
+      host = decodeURIComponent(href.slice('mailto:'.length).split('?')[0])
+    } else {
+      const u = new URL(href)
+      host = u.hostname.replace(/^www\./, '')
+      favicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`
+    }
+  } catch {
+    host = href
+  }
+  const label = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : host
+  const display = isMail ? host : href.replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const title = isMail ? host : label || host
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(isMail ? host : href)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      /* clipboard unavailable */
+    }
+  }
+  return (
+    <span
+      className="relative inline"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-[var(--brand-blue)] underline underline-offset-2"
+        onFocus={() => setOpen(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setOpen(false)
+        }}
+      >
+        {children}
+      </a>
+      {open ? (
+        <span className="absolute left-0 top-full z-50 block pt-1.5 text-left font-normal tracking-normal normal-case">
+          <span className="block w-[268px] max-w-[80vw] whitespace-normal rounded-[12px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-3 text-[13px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+            <span className="flex items-center gap-2.5">
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[var(--bone-6)]">
+                {isMail ? (
+                  <AtSign className="h-4 w-4 text-[var(--bone-70)]" strokeWidth={2} />
+                ) : (
+                  <>
+                    <Globe className="h-4 w-4 text-[var(--bone-60)]" strokeWidth={2} />
+                    {favicon ? (
+                      <img
+                        src={favicon}
+                        alt=""
+                        className="absolute inset-0 h-full w-full bg-[var(--color-panel)] object-contain p-[7px]"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none'
+                        }}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12.5px] font-medium leading-snug text-[var(--bone-100)]">{title}</span>
+                <span className="mt-0.5 block truncate text-[11px] leading-snug text-[var(--bone-60)]">
+                  {isMail ? 'Email address' : display}
+                </span>
+              </span>
+            </span>
+            <span className="mt-2.5 flex items-center gap-1.5">
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] text-[12px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
+              >
+                <ExternalLink className="h-3 w-3" strokeWidth={2} />
+                Open
+              </a>
+              <button
+                type="button"
+                onClick={() => void copy()}
+                className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] text-[12px] font-medium leading-none text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                {copied ? (
+                  <Check className="h-3 w-3 text-[var(--brand-blue)]" strokeWidth={2} />
+                ) : (
+                  <Copy className="h-3 w-3" strokeWidth={2} />
+                )}
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </span>
+          </span>
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 export function ChatMarkdown({ text, className }: { text: string; className?: string }) {
   return (
     <div className={cn('text-[14px] leading-[1.65] text-[var(--bone-100)]', className)}>
@@ -75,16 +185,8 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
           a: ({ href, children }) => {
             const pill = flowrRef(href, children)
             if (pill) return pill
-            return (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[var(--brand-blue)] underline underline-offset-2"
-              >
-                {children}
-              </a>
-            )
+            if (href) return <ExternalLinkCard href={href}>{children}</ExternalLinkCard>
+            return <span>{children}</span>
           },
           ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5">{children}</ol>,

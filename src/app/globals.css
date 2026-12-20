@@ -611,6 +611,11 @@ html[data-interface-size="big"] {
 
 
 /* === Sidebar Item Styles === */
+/* Sidebar labels sit 0.7px lower so text reads optically centred inside the 28px rows/buttons. */
+.sidebar-root span {
+  translate: 0 0.7px;
+}
+
 .sidebar-item-row {
   position: relative;
   transform-origin: center center;

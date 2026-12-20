@@ -246,6 +246,30 @@ async function tavilyExtract(url: string, key: string, fetchImpl: FetchLike, tim
   }
 }
 
+/**
+ * Free reader fallback (r.jina.ai): renders JavaScript-heavy pages / social sites
+ * server-side and returns clean markdown. Used only for public URLs and only when
+ * no custom fetchImplementation is injected (tests stay deterministic/offline).
+ */
+async function jinaReaderExtract(url: string, timeoutMs: number): Promise<ExtractResult> {
+  const res = await fetchWithTimeout(
+    DEFAULT_FETCH,
+    `https://r.jina.ai/${url}`,
+    { method: 'GET', redirect: 'follow', headers: { accept: 'text/plain', 'user-agent': WEB_UA } },
+    Math.min(45_000, timeoutMs + 15_000),
+  )
+  if (!res.ok) throw new WebToolError(`Reader fallback failed (HTTP ${res.status}).`, 'needs_renderer')
+  const raw = (await res.text()).trim()
+  const marker = 'Markdown Content:'
+  const idx = raw.indexOf(marker)
+  const head = (idx >= 0 ? raw.slice(0, idx) : raw).trim()
+  const markdown = (idx >= 0 ? raw.slice(idx + marker.length) : raw).trim().slice(0, MAX_FULL_TEXT_CHARS)
+  if (markdown.length < MIN_RENDERER_CHARS) throw new WebToolError('Reader fallback returned too little text.', 'needs_renderer')
+  const tm = /^Title:\s*(.+)$/m.exec(head)
+  const title = tm?.[1]?.trim() || new URL(url).hostname
+  return { url, finalUrl: url, title, markdown, provider: 'jina-reader', cached: false }
+}
+
 export interface ExtractOptions {
   fetchImpl?: FetchLike
   timeoutMs?: number
@@ -292,7 +316,25 @@ export async function extractUrl(urlInput: string, opts: ExtractOptions = {}): P
         // remote extractor failed → fall through to local
       }
     }
-    const result = await localExtract(url, fetchImpl, timeoutMs)
+    let result: ExtractResult
+    try {
+      result = await localExtract(url, fetchImpl, timeoutMs)
+    } catch (err) {
+      // JS-heavy / blocked / unfetchable public pages → reader fallback (skipped when tests inject fetchImpl
+      // or for private URLs, which must never be sent to a third party).
+      const noInjectedFetch = opts.fetchImpl == null
+      const code = err instanceof WebToolError ? err.code : 'fetch_failed'
+      const retriable = code === 'needs_renderer' || code === 'http_error' || code === 'unsupported' || code === 'fetch_failed'
+      if (noInjectedFetch && !allowPrivate && retriable) {
+        try {
+          result = await jinaReaderExtract(url, timeoutMs)
+        } catch {
+          throw err
+        }
+      } else {
+        throw err
+      }
+    }
     if (cache?.enabled && !allowPrivate) await cache.extractSet(url, { finalUrl: result.finalUrl, title: result.title, markdown: result.markdown, provider: result.provider })
     return result
   }

@@ -127,6 +127,38 @@ export function parseDdgLiteHtml(html: string): WebSearchResult[] {
   return out
 }
 
+/** Decode Bing redirect links (bing.com/ck/a?...&u=a1<base64url>). */
+export function decodeBingHref(href: string): string | null {
+  try {
+    const u = new URL(href.startsWith('//') ? `https:${href}` : href)
+    if (!/(^|\.)bing\.com$/i.test(u.hostname) || !u.pathname.startsWith('/ck/')) {
+      return /^https?:\/\//i.test(href) ? href : null
+    }
+    const raw = u.searchParams.get('u') ?? ''
+    if (!raw.startsWith('a1')) return null
+    const b = raw.slice(2).replace(/-/g, '+').replace(/_/g, '/')
+    const decoded = Buffer.from(b, 'base64').toString('utf8')
+    return /^https?:\/\//i.test(decoded) ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+/** Parse Bing organic results (li.b_algo). Used as a last-resort free fallback. */
+export function parseBingHtml(html: string): WebSearchResult[] {
+  const { document } = parseHTML(html)
+  const out: WebSearchResult[] = []
+  for (const li of Array.from(document.querySelectorAll('li.b_algo'))) {
+    const a = li.querySelector('h2 a')
+    const title = clean(a?.textContent)
+    const url = decodeBingHref(a?.getAttribute('href') ?? '')
+    if (!title || !url) continue
+    const sn = li.querySelector('.b_caption p') ?? li.querySelector('p')
+    out.push({ title, url, snippet: clean(sn?.textContent) })
+  }
+  return out
+}
+
 function ddgsProvider(ctx: HttpCtx): SearchProvider {
   const headers = {
     'content-type': 'application/x-www-form-urlencoded',
@@ -139,13 +171,49 @@ function ddgsProvider(ctx: HttpCtx): SearchProvider {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.text()
   }
+  const get = async (endpoint: string): Promise<string> => {
+    const res = await requestRetry(ctx, endpoint, {
+      method: 'GET',
+      headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/xhtml+xml', 'accept-language': 'en-US,en;q=0.8' },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.text()
+  }
   return {
     name: 'ddgs',
     async run(query) {
-      const results = parseDdgHtml(await post('https://html.duckduckgo.com/html/', query))
-      if (results.length) return results
-      // markup changed or empty page → try the lite endpoint
-      return parseDdgLiteHtml(await post('https://lite.duckduckgo.com/lite/', query))
+      const errors: string[] = []
+      let reachable = false
+      // 1. DuckDuckGo HTML (POST) — blocked with 403 for some runtimes (e.g. Node fetch TLS fingerprint).
+      try {
+        const html = await post('https://html.duckduckgo.com/html/', query)
+        reachable = true
+        const results = parseDdgHtml(html)
+        if (results.length) return results
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
+      // 2. DuckDuckGo lite via GET (often allowed when POST is blocked).
+      try {
+        const liteHtml = await get(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`)
+        reachable = true
+        const results = parseDdgLiteHtml(liteHtml)
+        if (results.length) return results
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
+      // 3. Bing organic results (free HTML fallback).
+      try {
+        const bingHtml = await get(`https://www.bing.com/search?q=${encodeURIComponent(query)}&setlang=en&cc=us`)
+        reachable = true
+        const results = parseBingHtml(bingHtml)
+        if (results.length) return results
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
+      if (reachable) return []
+      const uniq = [...new Set(errors)].filter(Boolean)
+      throw new Error(uniq.length ? uniq.join('; ') : 'network error')
     },
   }
 }

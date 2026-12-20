@@ -227,7 +227,12 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const taskList = tool.name === 'list_tasks' || tool.name === 'update_tasks'
   const multiTaskPills = taskList && pills.length > 1
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
-  const showHint = !!hint && !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
+  const hintShownByPill =
+    singleTask || (pills.length > 0 && (taskList || tool.name === 'create_task' || tool.name === 'update_task'))
+  const showHint =
+    !!hint &&
+    !hintShownByPill &&
+    !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
   const isDeleteTool = tool.name === 'delete_vault_items' || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
   const deleteItems: DeleteItem[] = isDeleteTool ? parseDeleteConfirmation(text) : []
   const isDelete = tool.name === 'delete_vault_items'

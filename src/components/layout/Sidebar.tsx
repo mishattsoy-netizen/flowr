@@ -1072,7 +1072,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         if (!isSidebarPinned && !effectiveCollapsed) toggleSidebar();
       }}
       className={cn(
-        "h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-medium",
+        "sidebar-root h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-medium",
         activeDragId && "is-dragging"
       )}
     >
