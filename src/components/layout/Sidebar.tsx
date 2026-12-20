@@ -2089,11 +2089,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 const rect = e.currentTarget.getBoundingClientRect();
                 setVaultIconAnchor({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
               }}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               {(() => {
                 const VaultIcon = getEntityIcon(activeWorkspace?.icon);
-                return <VaultIcon strokeWidth={2} className="w-3.5 h-3.5" />;
+                return <VaultIcon strokeWidth={2} className="w-4 h-4" />;
               })()}
             </button>
             <span className="min-w-0 flex-1 truncate text-left text-[14px] tracking-wide text-[var(--bone-70)]">
@@ -2114,12 +2114,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 effectiveCollapsed
                   ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors border border-transparent"
                   : cn(
-                      "flex h-5 w-5 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors duration-200",
+                      "flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors duration-200",
                       contextMenu?.source === 'spaces' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
                     )
               )}
             >
-              <ChevronsUpDown strokeWidth={2} className="w-3 h-3" />
+              <ChevronsUpDown strokeWidth={2} className="w-3.5 h-3.5" />
             </button>
           </Tooltip>
         </div>
