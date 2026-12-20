@@ -127,6 +127,17 @@ export const FlowrConfig = z
         cache_enabled: true,
         cache_ttl_minutes: 20,
       }),
+    ui: z
+      .object({
+        chat: z
+          .object({
+            show_thinking: z.boolean().default(true),
+            tool_display: z.enum(['compact', 'extended']).default('compact'),
+            process_after: z.enum(['show', 'collapse', 'hide']).default('show'),
+          })
+          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show' }),
+      })
+      .default({ chat: { show_thinking: true, tool_display: 'compact', process_after: 'show' } }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })
       .default({ allow_private_urls: false }),

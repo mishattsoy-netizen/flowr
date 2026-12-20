@@ -42,6 +42,30 @@ export interface UiMessage {
   summary?: UiSummary
   /** In-loop auto-compression notice for this reply. */
   contextCompressed?: { tokensBefore: number; tokensAfter: number }
+  /** Streamed reasoning text (5.9b), shown in the collapsible Thinking block. */
+  reasoning?: string
+}
+
+export interface ChatDisplaySettings {
+  showThinking: boolean
+  toolDisplay: 'compact' | 'extended'
+  processAfter: 'show' | 'collapse' | 'hide'
+}
+
+export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
+  showThinking: true,
+  toolDisplay: 'compact',
+  processAfter: 'show',
+}
+
+/** Map flowr.yaml `ui.chat` (snake_case, raw) → display settings with safe defaults. */
+export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
+  const chat = (raw as { chat?: Record<string, unknown> } | undefined | null)?.chat ?? {}
+  return {
+    showThinking: typeof chat.show_thinking === 'boolean' ? chat.show_thinking : DEFAULT_CHAT_SETTINGS.showThinking,
+    toolDisplay: chat.tool_display === 'extended' ? 'extended' : 'compact',
+    processAfter: chat.process_after === 'collapse' || chat.process_after === 'hide' ? chat.process_after : 'show',
+  }
 }
 
 export type ChatMode = 'new' | 'temp' | 'chat'
@@ -61,6 +85,7 @@ export interface ChatState {
   isCompressing: boolean
   notice: ChatNotice | null
   modelLabel: string | null
+  chatSettings: ChatDisplaySettings
   lastUsage: { promptTokens: number; completionTokens: number } | null
   tempSummary: UiSummary | null
 
@@ -76,6 +101,7 @@ export interface ChatState {
   renameChat: (id: string, title: string) => Promise<void>
   setFavorite: (id: string, favorite: boolean) => Promise<void>
   clearNotice: () => void
+  setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
 }
 
 let controller: AbortController | null = null
@@ -178,6 +204,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     isCompressing: false,
     notice: null,
     modelLabel: null,
+    chatSettings: DEFAULT_CHAT_SETTINGS,
     lastUsage: null,
     tempSummary: null,
 
@@ -195,7 +222,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
     loadModelLabel: async () => {
       try {
         const cfg = await localClient.getConfig()
-        set({ modelLabel: modelLabelFor(cfg.model) })
+        set({
+          modelLabel: modelLabelFor(cfg.model),
+          chatSettings: chatSettingsFromConfig((cfg as unknown as { ui?: unknown }).ui),
+        })
       } catch {
         if (!get().modelLabel) set({ modelLabel: 'No model selected' })
       }
@@ -310,6 +340,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
             return
           }
           switch (frame.type) {
+            case 'thinking':
+              patchMessage(aId, (m) => ({ ...m, reasoning: (m.reasoning ?? '') + String(frame.delta ?? '') }))
+              break
             case 'tool_call':
               patchMessage(aId, (m) => ({
                 ...m,
@@ -486,5 +519,6 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     clearNotice: () => set({ notice: null }),
+    setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
   }
 })

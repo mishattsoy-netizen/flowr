@@ -12,6 +12,7 @@ interface LocalState {
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
   agent: { auto_compress_at: number };
+  ui: FlowrConfig['ui'];
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   keys: Record<ProviderKeyName, KeyState>;
 }
@@ -28,6 +29,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     web: config.web,
     localUrls: config.local,
     agent: { auto_compress_at: config.agent.auto_compress_at },
+    ui: config.ui,
     local: { ollama, lmstudio },
     keys: readKeyStates(svc.vaultDir),
   };
@@ -51,7 +53,7 @@ export async function PUT(req: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown }>(req);
+    const body = await readJson<{ model?: unknown; web?: unknown; local?: unknown; agent?: unknown; ui?: unknown }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
     if (isObject(body.web)) patch.web = body.web;
@@ -60,6 +62,14 @@ export async function PUT(req: Request): Promise<Response> {
       const v = Math.min(0.95, Math.max(0.7, body.agent.auto_compress_at));
       patch.agent = { auto_compress_at: Math.round(v * 100) / 100 };
     }
+    if (isObject(body.ui) && isObject(body.ui.chat)) {
+      const chat = body.ui.chat;
+      const next: Record<string, unknown> = {};
+      if (typeof chat.show_thinking === 'boolean') next.show_thinking = chat.show_thinking;
+      if (chat.tool_display === 'compact' || chat.tool_display === 'extended') next.tool_display = chat.tool_display;
+      if (chat.process_after === 'show' || chat.process_after === 'collapse' || chat.process_after === 'hide') next.process_after = chat.process_after;
+      if (Object.keys(next).length > 0) patch.ui = { chat: next };
+    }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
     const config = await svc.repo.updateConfig(patch);
     return ok({
@@ -67,6 +77,7 @@ export async function PUT(req: Request): Promise<Response> {
       web: config.web,
       localUrls: config.local,
       agent: { auto_compress_at: config.agent.auto_compress_at },
+      ui: config.ui,
     });
   } catch (err) {
     return fromError(err);

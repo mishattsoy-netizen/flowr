@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Download,
   Eraser,
+  Lightbulb,
   Loader2,
   MessageCircleDashed,
   Minimize2,
@@ -18,7 +19,13 @@ import {
 import { cn } from '@/lib/utils'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
-import { useChatStore, estimateHistoryTokens, type UiMessage, type UiSummary } from '@/data/chatStore'
+import {
+  useChatStore,
+  estimateHistoryTokens,
+  type ChatDisplaySettings,
+  type UiMessage,
+  type UiSummary,
+} from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { ToolChips } from './ToolChips'
 import { ContextMeter } from './ContextMeter'
@@ -69,7 +76,31 @@ function SummaryChip({ summary }: { summary: UiSummary }) {
   )
 }
 
-function MessageRow({ m }: { m: UiMessage }) {
+function ThinkingBlock({ text, live }: { text: string; live?: boolean }) {
+  const [open, setOpen] = useState(!!live)
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0
+  return (
+    <div className="rounded-[10px] bg-[var(--surface-nested)]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-left text-[11.5px] font-medium text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)]"
+      >
+        <Lightbulb className="h-3 w-3 shrink-0" strokeWidth={2} />
+        <span>{live ? 'Thinking…' : 'Thought process'}</span>
+        {words > 0 ? <span className="font-normal text-[var(--bone-40)]">{words} words</span> : null}
+        <ChevronDown className={cn('ml-auto h-3 w-3 transition-transform', open && 'rotate-180')} strokeWidth={2} />
+      </button>
+      {open ? (
+        <div className="max-h-[220px] overflow-y-auto whitespace-pre-wrap break-words px-2.5 pb-2 text-[12px] leading-relaxed text-[var(--bone-50)]">
+          {text}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function MessageRow({ m, settings }: { m: UiMessage; settings: ChatDisplaySettings }) {
   if (m.summary) return <SummaryChip summary={m.summary} />
   if (m.role === 'user') {
     return (
@@ -81,6 +112,7 @@ function MessageRow({ m }: { m: UiMessage }) {
     )
   }
   const toolsRunning = m.tools.some((t) => t.state === 'running')
+  const hideProcess = !m.streaming && settings.processAfter === 'hide'
   return (
     <div className="flex flex-col gap-2">
       {m.contextCompressed ? (
@@ -89,7 +121,10 @@ function MessageRow({ m }: { m: UiMessage }) {
           Context compressed · {formatTokens(m.contextCompressed.tokensBefore)} → {formatTokens(m.contextCompressed.tokensAfter)} tokens
         </div>
       ) : null}
-      {m.tools.length > 0 ? <ToolChips tools={m.tools} /> : null}
+      {m.reasoning && settings.showThinking && !hideProcess ? (
+        <ThinkingBlock text={m.reasoning} live={!!m.streaming && !m.content && !toolsRunning} />
+      ) : null}
+      {m.tools.length > 0 && !hideProcess ? <ToolChips tools={m.tools} /> : null}
       {m.streaming && m.status && !m.content && !toolsRunning ? <StatusChip label={m.status} /> : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.streaming && m.status && m.content && !toolsRunning ? (
@@ -116,6 +151,7 @@ export default function ChatPage() {
   const isCompressing = useChatStore((s) => s.isCompressing)
   const notice = useChatStore((s) => s.notice)
   const modelLabel = useChatStore((s) => s.modelLabel)
+  const chatSettings = useChatStore((s) => s.chatSettings)
   const lastUsage = useChatStore((s) => s.lastUsage)
   const loadConversations = useChatStore((s) => s.loadConversations)
   const loadModelLabel = useChatStore((s) => s.loadModelLabel)
@@ -475,7 +511,7 @@ export default function ChatPage() {
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 pb-4 pt-2">
             {messages.map((m) => (
-              <MessageRow key={m.id} m={m} />
+              <MessageRow key={m.id} m={m} settings={chatSettings} />
             ))}
             <div className="h-1" />
           </div>

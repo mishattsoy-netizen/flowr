@@ -278,7 +278,7 @@ describe('config and env', () => {
     const defaults = await repo.getConfig();
     expect(defaults.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7 });
 
-    const upd = await repo.updateConfig({ model: { provider: 'openrouter', model: 'deepseek/x' }, ui: { density: 'compact' } });
+    const upd = await repo.updateConfig({ model: { provider: 'openrouter', model: 'deepseek/x' }, ui: { chat: { show_thinking: false } } });
     expect(upd.model).toEqual({ provider: 'openrouter', model: 'deepseek/x', temperature: 0.7 });
     expect(upd.web.backend).toBe('ddgs');
 
@@ -289,7 +289,7 @@ describe('config and env', () => {
     repo = createRepo(vaultDir, { debounceMs: 5 });
     const again = await repo.getConfig();
     expect(again.model.provider).toBe('openrouter');
-    expect((again as unknown as Record<string, unknown>).ui).toEqual({ density: 'compact' });
+    expect((again as unknown as Record<string, unknown>).ui).toEqual({ chat: { show_thinking: false, tool_display: 'compact', process_after: 'show' } });
   });
 
   it('env keys: names only from getEnvKeys, values live in .flowr/.env', async () => {
