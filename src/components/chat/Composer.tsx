@@ -690,7 +690,7 @@ export function Composer(props: ComposerProps) {
                               }}
                             >
                               <span className="flex-1">{PRESET_META[id].label}</span>
-                              {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
+                              {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
                             </button>
                           )
                         })}
