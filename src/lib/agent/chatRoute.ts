@@ -8,6 +8,8 @@ import { collectSystemPrompt } from './prompt'
 import { listSkills } from '@/lib/vault/service'
 import { effectivePresetConfig, normalizePreset } from './presets'
 import { GUARDRAIL_CONFIGS } from './guards'
+import { getApprovalBridge, type ApprovalBridge } from './approvalBridge'
+import type { ApprovalDecision, ApprovalRequest } from './engine'
 import { registerBuiltinTools } from './tools'
 import { estimateTokens } from './context'
 import {
@@ -55,6 +57,8 @@ export interface ChatRouteDeps {
   createModel?: (cfg: ModelClientConfig, env: ModelEnv) => ModelClient
   readEnv?: (vaultDir: string) => Record<string, string>
   now?: () => Date
+  /** Pending approval registry (tests inject their own; production shares one on globalThis). */
+  approvalBridge?: ApprovalBridge
   /** Engine knobs (tests / future presets). */
   engineOptions?: Partial<
     Pick<
@@ -192,6 +196,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
   const getVault = deps.getVault ?? getVaultService
   const createModel = deps.createModel ?? createModelClient
   const readEnv = deps.readEnv ?? readVaultEnv
+  const approvalBridge = deps.approvalBridge ?? getApprovalBridge()
 
   return async function POST(req: Request): Promise<Response> {
     const body = await readJsonObject(req)
@@ -207,17 +212,28 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const chatPreset = body.agentPreset === 'light' || body.agentPreset === 'default' || body.agentPreset === 'max' ? body.agentPreset : null
 
     const encoder = new TextEncoder()
+    // Approval requests created by this turn — denied when the stream ends or closes.
+    const turnApprovalIds = new Set<string>()
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         let open = true
         const send = (obj: unknown) => {
-          if (open) controller.enqueue(encoder.encode(sseFrame(obj)))
+          if (!open) return
+          try {
+            controller.enqueue(encoder.encode(sseFrame(obj)))
+          } catch {
+            open = false
+          }
         }
         const finish = () => {
           if (!open) return
           open = false
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-          controller.close()
+          try {
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+            controller.close()
+          } catch {
+            /* stream already closed by the client */
+          }
         }
         try {
           const vault = await getVault()
@@ -355,6 +371,22 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             pollTimer = null
           }
           send({ contextWindow })
+          // Bridge a tool's approval request to the chat UI (SSE) and wait for POST /approval.
+          const approved = async (approvalReq: ApprovalRequest): Promise<ApprovalDecision> => {
+            turnApprovalIds.add(approvalReq.id)
+            stopPoll()
+            send({
+              type: 'approval_request',
+              id: approvalReq.id,
+              command: approvalReq.command,
+              prefix: approvalReq.prefix,
+              ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
+            })
+            // Outer `req` is the chat POST Request — its abort signal cancels the wait.
+            const decision = await approvalBridge.request(approvalReq, req.signal)
+            send({ type: 'approval_resolved', id: approvalReq.id, decision })
+            return decision
+          }
           const sendStatus = (label: string, progress = false) => {
             if (lastStatus === label) return
             lastStatus = label
@@ -404,6 +436,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             thinking,
             suppressInitialStatus: true,
             slowFirstTokenMs: localProvider ? 0 : 20_000,
+            context: { vaultDir, approved },
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             if (ev.type !== 'status') stopPoll()
@@ -518,7 +551,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         } catch (e) {
           send({ error: errorMessage(e) })
           finish()
+        } finally {
+          // Any approval still pending when the turn ends (abort, error, disconnect) resolves as deny.
+          approvalBridge.denyAll(turnApprovalIds)
+          turnApprovalIds.clear()
         }
+      },
+      cancel() {
+        approvalBridge.denyAll(turnApprovalIds)
+        turnApprovalIds.clear()
       },
     })
     return new Response(stream, { status: 200, headers: SSE_HEADERS })

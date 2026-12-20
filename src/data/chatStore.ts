@@ -25,6 +25,19 @@ export interface UiToolCall {
   detail?: string
 }
 
+export type ApprovalChoice = 'allow_once' | 'allow_always' | 'deny'
+
+export interface UiApproval {
+  id: string
+  command: string
+  prefix: string
+  reason?: string
+  /** null while waiting for the user; set once decided. */
+  decision?: ApprovalChoice | null
+  /** True while the decision POST is in flight. */
+  sending?: boolean
+}
+
 export interface UiSummary {
   text: string
   covers: number
@@ -57,6 +70,8 @@ export interface UiMessage {
   progressPct?: number | null
   /** Quoted message this message replies to (selection reply / whole-message reply). */
   quote?: { author: 'you' | 'flowr'; text: string }
+  /** run_command approval requests raised by this reply (5b.3). */
+  approvals?: UiApproval[]
   /** Before/after card shown on the summary message after a compression. */
   compression?: {
     beforeTokens?: number
@@ -206,6 +221,8 @@ export interface ChatState {
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
   setAgentPreset: (preset: ChatAgentPreset | null) => void
+  /** Answer a pending run_command approval (POST /api/ai/chat/approval). */
+  resolveApproval: (id: string, decision: ApprovalChoice) => Promise<void>
 }
 
 let controller: AbortController | null = null
@@ -546,6 +563,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               error: frame.error as string,
               statusProgress: false,
               progressPct: null,
+              approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
               model: typeof frame.model === 'string' ? frame.model : m.model,
             }))
             return
@@ -622,6 +640,38 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 ),
               }))
               break
+            case 'approval_request': {
+              const id = String(frame.id ?? '')
+              if (!id) break
+              patchMessage(aId, (m) => ({
+                ...m,
+                status: null,
+                statusProgress: false,
+                progressPct: null,
+                approvals: [
+                  ...(m.approvals ?? []).filter((a) => a.id !== id),
+                  {
+                    id,
+                    command: String(frame.command ?? ''),
+                    prefix: String(frame.prefix ?? ''),
+                    ...(typeof frame.reason === 'string' && frame.reason ? { reason: frame.reason } : {}),
+                    decision: null,
+                  },
+                ],
+              }))
+              break
+            }
+            case 'approval_resolved': {
+              const id = String(frame.id ?? '')
+              const dec = frame.decision
+              const choice: ApprovalChoice | null = dec === 'allow_once' || dec === 'allow_always' || dec === 'deny' ? dec : null
+              if (!id || !choice) break
+              patchMessage(aId, (m) => ({
+                ...m,
+                approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, decision: choice, sending: false } : a)),
+              }))
+              break
+            }
             case 'usage': {
               const usage = {
                 promptTokens: Number(frame.promptTokens) || 0,
@@ -654,6 +704,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                 status: null,
                 content: m.content || final,
+                approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
                 model: typeof frame.model === 'string' ? frame.model : m.model,
               }))
               if (typeof frame.model === 'string' && frame.model) set({ modelLabel: frame.model })
@@ -662,15 +713,32 @@ export const useChatStore = create<ChatState>()((set, get) => {
           }
         })
         if (!streamErrored && !doneSeen) {
-          patchMessage(aId, (m) => (m.streaming ? { ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null } : m))
+          patchMessage(aId, (m) =>
+            m.streaming
+              ? {
+                  ...m,
+                  streaming: false,
+                  durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+                  status: null,
+                  approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
+                }
+              : m,
+          )
         }
       } catch (e) {
         const name = (e as { name?: string } | null)?.name
+        const denyPending = (m: UiMessage) => ({
+          ...m,
+          streaming: false,
+          durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+          status: null,
+          approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
+        })
         if (name === 'AbortError') {
-          patchMessage(aId, (m) => ({ ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null }))
+          patchMessage(aId, denyPending)
         } else {
           const message = e instanceof Error ? e.message : String(e)
-          patchMessage(aId, (m) => ({ ...m, streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined, status: null, error: message }))
+          patchMessage(aId, (m) => ({ ...denyPending(m), error: message }))
         }
       } finally {
         if (controller === ctrl) controller = null
@@ -816,6 +884,35 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const key = chatPresetStorageKey(s.mode, s.activeChatId)
       writeStoredPreset(key, preset)
       set({ agentPreset: preset })
+    },
+
+    resolveApproval: async (id, decision) => {
+      const setDecision = (patch: Partial<UiApproval>) => {
+        set((s) => ({
+          messages: s.messages.map((m) =>
+            (m.approvals ?? []).some((a) => a.id === id)
+              ? { ...m, approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)) }
+              : m,
+          ),
+        }))
+      }
+      // Optimistic: mark the card decided immediately, then persist over the approval route.
+      setDecision({ decision, sending: true })
+      try {
+        const res = await fetch('/api/ai/chat/approval', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, decision }),
+        })
+        if (!res.ok) {
+          // 404 means the turn already ended / was cancelled — the denial is still the right final state.
+          setDecision({ decision: res.status === 404 ? 'deny' : null, sending: false })
+          return
+        }
+        setDecision({ decision, sending: false })
+      } catch {
+        setDecision({ decision: null, sending: false })
+      }
     },
   }
 })

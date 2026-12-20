@@ -29,6 +29,7 @@ import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock, StatusLine } from './StepsBlock'
 import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
 import { CapabilitySwitchCard } from './CapabilitySwitchCard'
+import { ApprovalCard } from './ApprovalCard'
 import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -250,6 +251,17 @@ const MessageRow = memo(function MessageRow({
           request={capRequest}
           onSwitch={(preset) => useChatStore.getState().setAgentPreset(preset)}
         />
+      ) : null}
+      {isLast && (m.approvals?.length ?? 0) > 0 ? (
+        <div className="flex w-full flex-col gap-2">
+          {m.approvals!.map((a) => (
+            <ApprovalCard
+              key={a.id}
+              approval={a}
+              onDecide={(id, decision) => void useChatStore.getState().resolveApproval(id, decision)}
+            />
+          ))}
+        </div>
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.error ? (
