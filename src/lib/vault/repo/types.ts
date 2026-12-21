@@ -66,6 +66,8 @@ export interface ChatSummary {
   tokensAfter?: number;
   /** The latest assistant turn has an unresolved in-chat card (questionnaire / delete confirm). */
   needs_input?: boolean;
+  /** The latest assistant turn has an undismissed error card. */
+  error_pending?: boolean;
 }
 
 export interface ChatEntity extends ChatSummary {

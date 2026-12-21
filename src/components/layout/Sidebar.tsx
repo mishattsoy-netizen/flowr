@@ -448,6 +448,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         created_at: c.created,
         is_favorite: c.favorite === true,
         needs_input: c.needs_input === true,
+        error_pending: c.error_pending === true,
       })),
     [rawChatConversations],
   );
@@ -1564,7 +1565,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                             const sess = chatSessions[conv.id];
                                             const interrupted = interruptedChatIds.has(conv.id);
                                             const needsInput = conv.needs_input;
+                                            const errorPending = conv.error_pending;
+                                            const errorLabel = 'Error — open chat to retry or dismiss';
                                             if (!sess) {
+                                              if (errorPending) {
+                                                return <span aria-label={errorLabel} title={errorLabel} className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />;
+                                              }
                                               if (interrupted) {
                                                 return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
                                               }
@@ -1579,13 +1585,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                                 ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
                                                 : sess.isStreaming
                                                   ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
-                                                  : interrupted
-                                                    ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
-                                                    : needsInput
-                                                      ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
-                                                      : sess.unread
-                                                        ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
-                                                        : null;
+                                                  : errorPending
+                                                    ? { cls: 'bg-danger', label: errorLabel }
+                                                    : interrupted
+                                                      ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
+                                                      : needsInput
+                                                        ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
+                                                        : sess.unread
+                                                          ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
+                                                          : null;
                                             if (!dot) return null;
                                             return <span aria-label={dot.label} title={dot.label} className={cn('mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
                                           })()}

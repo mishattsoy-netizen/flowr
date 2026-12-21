@@ -42,6 +42,8 @@ export interface TurnMeta {
   stopped?: boolean
   /** Persisted error card for a failed turn (Slice 5d.2). */
   error?: AgentErrorInfo
+  /** The user dismissed the error card; it stays a compact history chip on reload. */
+  errorDismissed?: boolean
 }
 
 export interface TranscriptTurn {

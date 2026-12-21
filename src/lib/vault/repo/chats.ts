@@ -5,8 +5,8 @@ import { docFromFile } from '../index';
 import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext } from './util';
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
-import { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
-import { chatNeedsInput } from '@/lib/chat/pendingInput';
+import { CHAT_SUMMARY_MARKER, formatTurnMeta } from '@/lib/chat/transcript';
+import { chatErrorPending, chatNeedsInput } from '@/lib/chat/pendingInput';
 import { formatToolCardComment, isValidToolCardRecord, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards';
 
 export { CHAT_SUMMARY_MARKER };
@@ -62,7 +62,11 @@ export function chatsOps(ctx: RepoContext) {
       if (d.broken) continue;
       try {
         const { body, ...summary } = await readChat(d.path);
-        out.push(chatNeedsInput(body) ? { ...summary, needs_input: true } : summary);
+        out.push({
+          ...summary,
+          ...(chatNeedsInput(body) ? { needs_input: true } : {}),
+          ...(chatErrorPending(body) ? { error_pending: true } : {}),
+        });
       } catch {
         // skip unreadable chat
       }
@@ -128,6 +132,37 @@ export function chatsOps(ctx: RepoContext) {
     }
     const line = formatToolCardComment(card);
     const nextBody = body.trim() ? `${body.trimEnd()}\n\n${line}` : line;
+    const next = { ...(data as Loose), updated: nowIso() };
+    const content = serializeMd(next, nextBody);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, nextBody);
+  }
+
+  /** Mark the last persisted error turn as dismissed so reloads keep the Error dismissed chip and no red dot. */
+  async function dismissLastError(chatId: string): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const lines = body.split('\n');
+    let changed = false;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = /^<!--\s*turn:\s*(.*?)\s*-->$/.exec(lines[i].trim());
+      if (!m) continue;
+      try {
+        const meta = JSON.parse(m[1]) as Record<string, unknown> | null;
+        if (!meta || !meta.error) continue;
+        if (meta.errorDismissed === true) break;
+        lines[i] = `<!-- turn: ${formatTurnMeta({ ...meta, errorDismissed: true } as Parameters<typeof formatTurnMeta>[0])} -->`;
+        changed = true;
+        break;
+      } catch {
+        /* ignore malformed turn meta */
+      }
+    }
+    if (!changed) return toSummary(data as Loose, path, body);
+    const nextBody = lines.join('\n');
     const next = { ...(data as Loose), updated: nowIso() };
     const content = serializeMd(next, nextBody);
     await ctx.writer.write(path, content);
@@ -203,7 +238,7 @@ export function chatsOps(ctx: RepoContext) {
     ctx.index.removeDoc(chatId);
   }
 
-  return { listChats, getChat, createChat, appendTurn, appendChatCard, setChatSummary, setChatFavorite, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatFavorite, renameChat, deleteChat };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

@@ -477,6 +477,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.model ? { model: meta.model } : {}),
     ...(meta?.stopped ? { stopped: true } : {}),
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
+    ...(meta?.errorDismissed ? { errorDismissed: true } : {}),
     ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
 }
@@ -1571,21 +1572,36 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     clearNotice: () => set({ notice: null }),
 
-    dismissError: () =>
-      set((st) => {
-        let idx = -1
-        for (let i = st.messages.length - 1; i >= 0; i--) {
-          const m = st.messages[i]
-          if (m.role === 'assistant' && m.errorInfo) {
-            idx = i
-            break
-          }
+    dismissError: () => {
+      const st = get()
+      let idx = -1
+      for (let i = st.messages.length - 1; i >= 0; i--) {
+        const m = st.messages[i]
+        if (m.role === 'assistant' && m.errorInfo) {
+          idx = i
+          break
         }
-        if (idx < 0) return st
-        return {
-          messages: st.messages.map((m, i) => (i === idx ? { ...m, errorDismissed: true } : m)),
-        }
-      }),
+      }
+      if (idx < 0) return
+      const key = chatSessionKey(st)
+      const chatId = st.mode === 'chat' ? st.activeChatId : null
+      set((s) => ({
+        messages: s.messages.map((m, i) => (i === idx ? { ...m, errorDismissed: true } : m)),
+        conversations: chatId
+          ? s.conversations.map((c) => (c.id === chatId ? { ...c, error_pending: false } : c))
+          : s.conversations,
+      }))
+      if (st.sessions[key]?.error) updateSession(key, { error: null })
+      if (chatId) {
+        void fetch('/api/ai/chat/dismiss-error', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chatId }),
+        })
+          .then(() => notifyHealthRefresh())
+          .catch(() => {})
+      }
+    },
     setReplyTo: (target) => set({ replyTo: target }),
     setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
 

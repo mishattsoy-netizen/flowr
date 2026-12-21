@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatToolCardComment } from './toolCards';
-import { chatNeedsInput, turnNeedsInput } from './pendingInput';
+import { chatErrorPending, chatNeedsInput, turnNeedsInput } from './pendingInput';
 import { parseChatTurns } from './transcript';
 
 function turnWithTool(name: string, detail: unknown, card?: Parameters<typeof formatToolCardComment>[0]) {
@@ -65,5 +65,14 @@ describe('chat needs-input detection', () => {
       ' -->\n\n## User\n\nnever mind';
     expect(chatNeedsInput(followed)).toBe(false);
     expect(chatNeedsInput('## User\n\nhi\n\n## Flowr\n\nAll done.')).toBe(false);
+  });
+
+  it('flags an undismissed persisted error and clears it after dismissal', () => {
+    const error = { code: 'unknown', title: 'Something went wrong', message: 'boom', actions: [] };
+    const pending = `## User\n\nhi\n\n## Flowr\n\n<!-- turn: ${JSON.stringify({ error })} -->`;
+    expect(chatErrorPending(pending)).toBe(true);
+    const dismissed = `## User\n\nhi\n\n## Flowr\n\n<!-- turn: ${JSON.stringify({ error, errorDismissed: true })} -->`;
+    expect(chatErrorPending(dismissed)).toBe(false);
+    expect(chatErrorPending('## User\n\nhi\n\n## Flowr\n\nAll good.')).toBe(false);
   });
 });

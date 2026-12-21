@@ -62,3 +62,10 @@ export function chatNeedsInput(body: string): boolean {
   const last = turns[turns.length - 1];
   return last ? turnNeedsInput(last) : false;
 }
+
+/** True when the latest assistant turn has a persisted, undismissed error card. */
+export function chatErrorPending(body: string): boolean {
+  const turns = parseChatTurns(body);
+  const last = turns[turns.length - 1];
+  return !!last && last.role === 'assistant' && !!last.meta?.error && !last.meta.errorDismissed;
+}
