@@ -214,6 +214,13 @@ export function useBrainData() {
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
   }, []);
 
+  // External disk changes (brain/*.md written or deleted outside the app) refresh the canvas quietly.
+  useEffect(() => {
+    const onBrainUpdated = () => scheduleReconcile(selectedBrainId);
+    window.addEventListener('flowr:brain-updated', onBrainUpdated);
+    return () => window.removeEventListener('flowr:brain-updated', onBrainUpdated);
+  }, [scheduleReconcile, selectedBrainId]);
+
   // Append an edge to local state immediately — call BEFORE the connect POST
   // even starts, with a temp id, so the line paints on click instead of
   // waiting on the request round-trip. A background reload (mutate's

@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { DeletedNotice } from './DeletedNotice';
 import { Dashboard } from './dashboard/Dashboard';
 import { NotePage } from './editor/NotePage';
 import { CanvasPage } from './canvas/CanvasPage';
@@ -24,6 +25,7 @@ import { useAppReady } from '@/hooks/useAppReady';
  */
 export function EntityPageRenderer({ entityId }: { entityId: string }) {
   const entities = useStore(state => state.entities);
+  const deletedPage = useStore(state => state.deletedPages[entityId]);
   const { isReady, storeHydrated } = useAppReady();
 
   // Determine entity based on either state or persist data if possible
@@ -66,6 +68,18 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
       // loaded from storage — show a content skeleton, not the "missing"
       // empty-state message. This is NOT the same case as below.
       return <NoteSkeleton />;
+    }
+    if (deletedPage) {
+      return (
+        <DeletedNotice
+          fileName={deletedPage.path ?? deletedPage.title}
+          actionLabel="Close tab"
+          onAction={() => {
+            useStore.getState().clearDeletedPage(deletedPage.id);
+            useStore.getState().removeTab(deletedPage.id);
+          }}
+        />
+      );
     }
     // Store IS hydrated and we still can't find this entity — it genuinely
     // doesn't exist (deleted, bad id, etc).

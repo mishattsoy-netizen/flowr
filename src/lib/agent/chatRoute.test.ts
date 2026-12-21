@@ -277,7 +277,13 @@ describe('chat route — plain answers and transcripts', () => {
 
     expect(frames[0]).toEqual({ contextWindow: 8192 })
     expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Processing…', progress: true })
-    expect(frames.filter((f) => f.content === 'Hello' || f.content === ' world')).toHaveLength(2)
+    const draft = frames
+      .filter((f) => f.type === 'narration' && typeof f.delta === 'string')
+      .map((f) => f.delta)
+      .join('')
+    expect(draft).toBe('Hello world')
+    // Hop text stays an activity draft on the wire — the answer arrives in the final frame, not as content deltas.
+    expect(frames.filter((f) => typeof f.content === 'string' && f.content)).toHaveLength(0)
     const final = frames[frames.length - 1]
     expect(final).toMatchObject({
       type: 'done',
@@ -318,20 +324,22 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client)
     const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'check my tasks' })))
     expect(done).toBe(true)
-    expect(frames.filter((f) => f.type === 'narration').map((f) => f.text)).toEqual([
+    expect(frames.filter((f) => f.type === 'narration' && typeof f.delta === 'string').map((f) => f.delta)).toEqual([
+      'I am listing the files. ',
+      'I am checking your tasks. ',
+      'All done — ',
+      'you have 0 tasks.',
+    ])
+    expect(frames.filter((f) => f.type === 'narration' && typeof f.text === 'string').map((f) => f.text)).toEqual([
       'I am listing the files. ',
       'I am checking your tasks. ',
     ])
-    expect(frames.filter((f) => f.type === 'text_reset')).toHaveLength(2)
-    const lastReset = frames.map((f) => f.type).lastIndexOf('text_reset')
-    const answerStream = frames
-      .slice(lastReset + 1)
+    // Nothing is streamed as the answer body until the hop is proven final; the done frame carries it.
+    const contentStream = frames
       .filter((f) => typeof f.content === 'string' && f.content)
       .map((f) => String(f.content))
       .join('')
-    expect(answerStream).toContain('All done')
-    expect(answerStream).not.toContain('I am listing')
-    expect(answerStream).not.toContain('I am checking')
+    expect(contentStream).toBe('')
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'All done — you have 0 tasks.' })
 
     const chats = await repo.listChats()
@@ -518,7 +526,7 @@ describe('chat route — reasoning controls', () => {
     const thinking = frames.filter((f) => f.type === 'thinking').map((f) => f.delta)
     expect(thinking).toEqual(['Deep ', 'thought. '])
     const thinkingIdx = frames.findIndex((f) => f.type === 'thinking')
-    const contentIdx = frames.findIndex((f) => typeof f.content === 'string' && f.content === 'Answer')
+    const contentIdx = frames.findIndex((f) => f.type === 'narration' && f.delta === 'Answer')
     expect(thinkingIdx).toBeLessThan(contentIdx)
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Answer' })
     expect(m.calls[0].effort).toBe('high')

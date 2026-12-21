@@ -246,16 +246,15 @@ describe('brain tools', () => {
     expect(await call('brain_context', { brain: 'other' })).toBe('The "other" brain has no active nodes yet.')
   })
 
-  it('brain_add_node → brain_context includes a pinned memory; update changes it', async () => {
-    const added = await call('brain_add_node', {
+  it('legacy brain memory node → brain_context includes it; brain_update_node changes it', async () => {
+    const node = await repo.addBrainNode('main', {
       type: 'memory',
       label: 'Editor',
       content: 'Prefers Russian in chat, English in code.',
       pinned: true,
       priority: 3,
     })
-    expect(added).toMatch(/^Added memory node "Editor" — id b_[0-9a-f]{8}, path brain\/main\/[a-z0-9-]+\.md\.$/)
-    const id = added.match(/b_[0-9a-f]{8}/)![0]
+    const id = node.id
 
     const ctx = await call('brain_context')
     expect(ctx).toContain('[BRAIN]')
@@ -270,9 +269,29 @@ describe('brain tools', () => {
     expect(ctx2).not.toContain('Prefers Russian in chat')
   })
 
+  it('brain_add_node type memory saves a Memory-page record (memories/)', async () => {
+    const saved = await call('brain_add_node', {
+      type: 'memory',
+      label: 'Prefers short answers',
+      content: 'No filler, direct replies.',
+      priority: 3,
+      pinned: true,
+    })
+    expect(saved).toMatch(/^Saved memory "Prefers short answers" — id m_[0-9a-f]{8}, path memories\/[a-z0-9-]+\.md\./)
+    const memories = await repo.listMemories()
+    const rec = memories.find((m) => m.title === 'Prefers short answers')
+    expect(rec).toBeTruthy()
+    expect(rec?.body).toContain('No filler')
+    expect(rec?.source.created_by).toBe('agent')
+    expect(rec?.pinned).toBe(true)
+    // A memory is not a brain-canvas node; the Memory page is the source of truth for it.
+    const graph = await repo.getBrainGraph('main')
+    expect(graph.nodes.some((n) => n.label === 'Prefers short answers')).toBe(false)
+  })
+
   it('brain_link connects two nodes and rejects bad ids', async () => {
-    const a = (await call('brain_add_node', { type: 'memory', label: 'A', content: 'a', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
-    const b = (await call('brain_add_node', { type: 'memory', label: 'B', content: 'b', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
+    const a = (await call('brain_add_node', { type: 'entity', label: 'A', content: 'a', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
+    const b = (await call('brain_add_node', { type: 'entity', label: 'B', content: 'b', pinned: true })).match(/b_[0-9a-f]{8}/)![0]
     expect(await call('brain_link', { from: a, to: b, label: 'related to' })).toBe(`Linked ${a} → ${b}.`)
 
     const graph = await repo.getBrainGraph('main')
@@ -286,8 +305,8 @@ describe('brain tools', () => {
   })
 
   it('brain_remove_node only prepares a delete confirmation payload; links drop once the repo removes it', async () => {
-    const a = (await call('brain_add_node', { type: 'memory', label: 'A', content: 'a' })).match(/b_[0-9a-f]{8}/)![0]
-    const b = (await call('brain_add_node', { type: 'memory', label: 'B', content: 'b' })).match(/b_[0-9a-f]{8}/)![0]
+    const a = (await call('brain_add_node', { type: 'entity', label: 'A', content: 'a' })).match(/b_[0-9a-f]{8}/)![0]
+    const b = (await call('brain_add_node', { type: 'entity', label: 'B', content: 'b' })).match(/b_[0-9a-f]{8}/)![0]
     await call('brain_link', { from: a, to: b })
     const pending = JSON.parse(await call('brain_remove_node', { id: b })) as {
       confirmation: string
@@ -314,24 +333,32 @@ describe('brain tools', () => {
     expect(isError(await call('brain_remove_node', { id: b }))).toBe(true)
   })
 
-  it('delete_vault_items resolves memory nodes by id or title and still only requests confirmation', async () => {
-    const a = (await call('brain_add_node', { type: 'memory', label: 'Favourite colour', content: 'blue' })).match(/b_[0-9a-f]{8}/)![0]
+  it('delete_vault_items resolves memory records and legacy brain memory nodes by id or title', async () => {
+    const a = (await call('brain_add_node', { type: 'memory', label: 'Favourite colour', content: 'blue' })).match(/m_[0-9a-f]{8}/)![0]
     const payload = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'memory', title: 'favourite colour' }] })) as {
       confirmation: string
-      items: Array<{ kind: string; id: string; title: string }>
+      items: Array<{ kind: string; id: string; title: string; path?: string }>
     }
     expect(payload.confirmation).toBe('delete')
     expect(payload.items).toMatchObject([{ kind: 'memory', id: a, title: 'Favourite colour' }])
-    expect((await repo.getBrainGraph('main')).nodes.some((n) => n.id === a)).toBe(true)
+    expect(payload.items[0].path).toMatch(/^memories\/.+\.md$/)
+    expect((await repo.listMemories()).some((m) => m.id === a)).toBe(true)
     expect(isError(await call('delete_vault_items', { items: [{ kind: 'memory', title: 'does not exist' }] }))).toBe(true)
+
+    // Legacy brain memory nodes still resolve as a fallback.
+    const legacy = (await call('brain_add_node', { type: 'entity', label: 'Legacy brain note', content: 'x' })).match(/b_[0-9a-f]{8}/)![0]
+    const legacyPayload = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'memory', id: legacy }] })) as {
+      items: Array<{ kind: string; id: string; title: string; path?: string }>
+    }
+    expect(legacyPayload.items).toMatchObject([{ kind: 'memory', id: legacy, title: 'Legacy brain note' }])
   })
 
   it('validates node types, labels, brains and updates', async () => {
     expect(isError(await call('brain_add_node', { type: 'note', label: 'x' }))).toBe(true)
     expect(isError(await call('brain_add_node', { type: 'memory' }))).toBe(true)
-    expect(isError(await call('brain_add_node', { type: 'memory', label: 'x', brain: 'nope' }))).toBe(true)
+    expect(isError(await call('brain_add_node', { type: 'entity', label: 'x', brain: 'nope' }))).toBe(true)
     expect(isError(await call('brain_update_node', { id: 'b_deadbeef', label: 'x' }))).toBe(true)
-    const a = (await call('brain_add_node', { type: 'memory', label: 'A' })).match(/b_[0-9a-f]{8}/)![0]
+    const a = (await call('brain_add_node', { type: 'entity', label: 'A' })).match(/b_[0-9a-f]{8}/)![0]
     expect(isError(await call('brain_update_node', { id: a }))).toBe(true)
   })
 })

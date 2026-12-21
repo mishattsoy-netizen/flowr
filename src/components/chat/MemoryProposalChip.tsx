@@ -83,7 +83,7 @@ export function MemoryProposalChip({
                 disabled={busy !== null}
                 onClick={() => void discard(p.id)}
                 aria-label={`Discard ${p.title}`}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35"
+                className="btn-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
@@ -92,7 +92,7 @@ export function MemoryProposalChip({
                 disabled={busy !== null}
                 onClick={() => void approve(p.id)}
                 aria-label={`Approve ${p.title}`}
-                className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
+                className="btn-pop inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white hover:brightness-110 disabled:opacity-40"
               >
                 {busy === p.id ? <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} /> : <Check className="h-3 w-3" strokeWidth={2} />}
                 Approve

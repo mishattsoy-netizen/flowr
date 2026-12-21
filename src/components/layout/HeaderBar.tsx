@@ -116,6 +116,7 @@ const EntityHeaderControls = ({ entityId }: { entityId: string | null }) => {
 
 const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDragOver }: any) => {
   const entities = useStore(s => s.entities);
+  const deletedPages = useStore(s => s.deletedPages);
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
   const isTempChat = useChatStore(s => s.mode === 'temp');
@@ -133,6 +134,11 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
     if (entity) {
       const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File;
       return { title: entity.title, Icon };
+    }
+    const deleted = deletedPages[id];
+    if (deleted) {
+      const Icon = deleted.type === 'canvas' ? Frame : deleted.type === 'folder' ? Folder : File;
+      return { title: deleted.title, Icon };
     }
     return { title: null, Icon: null };
   };
@@ -366,6 +372,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
 export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolvedEntityId }: { leftWidth?: number, rightWidth?: number, resolvedEntityId?: string }) {
   const activeEntityId = useStore(s => s.activeEntityId);
   const entities = useStore(s => s.entities);
+  const deletedPages = useStore(s => s.deletedPages);
   const goBack = useStore(s => s.goBack);
   const goForward = useStore(s => s.goForward);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
@@ -676,6 +683,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     else if (tabId === 'tracker') { title = 'Tasks'; Icon = ListTodo; }
     else if (tabId === 'plugins') { title = 'Plugins'; Icon = Plug; }
     else if (entity) { Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File; }
+    else if (deletedPages[tabId]) {
+      const deleted = deletedPages[tabId];
+      title = deleted.title;
+      Icon = deleted.type === 'canvas' ? Frame : deleted.type === 'folder' ? Folder : File;
+    }
     return { title, Icon };
   };
 

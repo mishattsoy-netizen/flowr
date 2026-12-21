@@ -68,8 +68,12 @@ export interface UiMessage {
   contextCompressed?: { tokensBefore: number; tokensAfter: number }
   /** Streamed reasoning text (5.9b), shown in the collapsible Thinking block. */
   reasoning?: string
-  /** Live-only pre-tool narration for the current hop (never persisted in the final answer). */
+  /** Live-only pre-tool narration / activity draft (never persisted in the final answer). */
   narration?: string
+  /** Hop that produced the current narration, so consecutive narrations never merge. */
+  narrationKey?: number | null
+  /** True while the current hop is still writing narration; false once a tool call or answer takes over. */
+  narrationLive?: boolean
   /** When the assistant turn started (ms epoch) and how long it took. */
   startedAt?: number
   /** When the current status label began (ms epoch) — keeps the progress fill across remounts/chat switches. */
@@ -238,6 +242,7 @@ export interface ChatFileEvent {
   type: 'file_changed' | 'file_removed';
   path: string;
   id?: string | null;
+  kind?: string;
 }
 
 function isChatNotFound(error: unknown): boolean {
@@ -255,6 +260,8 @@ export interface ChatState {
   isStreaming: boolean
   isCompressing: boolean
   notice: ChatNotice | null
+  /** Set when the active chat's markdown file vanished from disk while it was open. */
+  deletedChat: { id: string; title: string } | null
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
   modelSelection: ModelSelection | null
@@ -364,6 +371,7 @@ function settleOrphanStreaming(arr: UiMessage[]): UiMessage[] {
           streaming: false,
           stopped: true,
           narration: undefined,
+            narrationLive: false,
           status: null,
           statusProgress: false,
           progressPct: null,
@@ -380,6 +388,7 @@ function stoppedMessagePatch(m: UiMessage, now = Date.now()): UiMessage {
     streaming: false,
     stopped: true,
     narration: undefined,
+            narrationLive: false,
     status: null,
     statusProgress: false,
     progressPct: null,
@@ -623,6 +632,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     isStreaming: false,
     isCompressing: false,
     notice: null,
+    deletedChat: null,
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
@@ -664,6 +674,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         st.mode === 'chat' &&
         !!st.activeChatId &&
         (removedIds.has(st.activeChatId) || (activeConv ? activeConv.path === path : false))
+      const goneTitle = activeConv?.title || 'Chat'
+      const activeGoneId = st.activeChatId
       const sessions = { ...st.sessions }
       for (const goneId of removedIds) {
         delete sessions[goneId]
@@ -681,6 +693,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           messages: [],
           isStreaming: false,
           notice: null,
+          deletedChat: activeGoneId ? { id: activeGoneId, title: goneTitle } : null,
           lastUsage: null,
           tempSummary: null,
           recovery: null,
@@ -725,6 +738,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         messages: [],
         isStreaming: false,
         notice: null,
+        deletedChat: null,
         lastUsage: null,
         tempSummary: null,
         recovery: null,
@@ -751,6 +765,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         messages: [],
         isStreaming: false,
         notice: null,
+        deletedChat: null,
         lastUsage: null,
         tempSummary: null,
         recovery: null,
@@ -783,6 +798,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           messages: restored,
           isStreaming: liveSess.isStreaming,
           notice: null,
+          deletedChat: null,
           lastUsage: null,
           tempSummary: null,
           recovery: null,
@@ -799,6 +815,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         messages: [],
         isStreaming: false,
         notice: null,
+        deletedChat: null,
         lastUsage: null,
         tempSummary: null,
         recovery: null,
@@ -818,7 +835,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         await loadRecoveryFor(id)
       } catch (e) {
         if (isChatNotFound(e)) {
-          // Deleted on disk (or already gone): drop the stale row and return to a clean new chat.
+          // Deleted on disk (or already gone): drop the stale row and show the deleted-chat notice.
+          const title = get().conversations.find((c) => c.id === id)?.title ?? 'Chat'
           const sessions = { ...get().sessions }
           delete sessions[id]
           backgroundMessages.delete(id)
@@ -834,6 +852,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   messages: [],
                   isStreaming: false,
                   notice: null,
+                  deletedChat: { id, title },
                   lastUsage: null,
                   tempSummary: null,
                   recovery: null,
@@ -960,6 +979,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               ...denyMessageApprovals(m),
               streaming: false,
               narration: undefined,
+            narrationLive: false,
               durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
               status: null,
               error: frame.error as string,
@@ -1050,6 +1070,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
               ...m,
               content: m.content + delta,
               narration: undefined,
+            narrationLive: false,
+              narrationKey: null,
               status: null,
               statusProgress: false,
               progressPct: null,
@@ -1058,21 +1080,37 @@ export const useChatStore = create<ChatState>()((set, get) => {
             return
           }
           switch (frame.type) {
-            case 'narration':
-              if (typeof frame.text === 'string') {
+            case 'narration': {
+              const hop = typeof frame.hop === 'number' ? frame.hop : null
+              if (typeof frame.delta === 'string' && frame.delta.length > 0) {
+                statusLocked = false
+                const delta = frame.delta
+                patchA((m) => {
+                  const sameHop = hop !== null && m.narrationKey === hop
+                  return {
+                    ...m,
+                    narration: sameHop ? (m.narration ?? '') + delta : delta,
+                    narrationKey: hop ?? m.narrationKey ?? null,
+                    narrationLive: true,
+                    statusProgress: false,
+                    progressPct: null,
+                  }
+                })
+              } else if (typeof frame.text === 'string' && frame.text.length > 0) {
                 statusLocked = false
                 patchA((m) => ({
                   ...m,
                   narration: frame.text as string,
-                  content: '',
-                  status: null,
+                  narrationKey: hop ?? m.narrationKey ?? null,
+                  narrationLive: frame.live === true,
                   statusProgress: false,
                   progressPct: null,
                 }))
-                updateSession(sessionKey, { status: null })
               }
               break
+            }
             case 'text_reset':
+              // Legacy frame from older streams: clears only the answer draft.
               patchA((m) => ({ ...m, content: '' }))
               break
             case 'thinking':
@@ -1090,6 +1128,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               statusLocked = false
               patchA((m) => ({
                 ...m,
+                narrationLive: false,
                 status: null,
                 statusProgress: false,
                 progressPct: null,
@@ -1208,13 +1247,17 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 }
               }
               // Tools may have created/edited vault items — refresh the app's entity list so sidebar + pill links see them.
-              if (typeof window !== 'undefined') void hydrateFromVault().catch(() => {})
+              if (typeof window !== 'undefined') {
+                void hydrateFromVault().catch(() => {})
+                window.dispatchEvent(new Event('flowr:memory-updated'))
+              }
               const final = typeof frame.final === 'string' ? frame.final : ''
               const stopped = frame.aborted === true || frame.stopped === true
               patchA((m) => ({
                 ...denyMessageApprovals(m),
                 streaming: false,
                 narration: undefined,
+            narrationLive: false,
                 durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                 status: null,
                 statusProgress: false,
@@ -1238,6 +1281,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   ...denyMessageApprovals(m),
                   streaming: false,
                   narration: undefined,
+            narrationLive: false,
                   durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                   status: null,
                   statusProgress: false,
@@ -1253,6 +1297,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...denyMessageApprovals(m),
             streaming: false,
             narration: undefined,
+            narrationLive: false,
             durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
             status: null,
             statusProgress: false,
@@ -1268,6 +1313,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...denyMessageApprovals(m),
             streaming: false,
             narration: undefined,
+            narrationLive: false,
             durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
             status: null,
             statusProgress: false,

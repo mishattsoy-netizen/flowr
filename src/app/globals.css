@@ -2078,6 +2078,10 @@ a:focus:not(:focus-visible),
   mask-repeat: no-repeat;
   animation: flowr-shimmer-sweep 1.7s linear infinite;
 }
+.shimmer-text.shimmer-multiline {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* Status change: old text slides up and out, new text slides in from the bottom */
 @keyframes flowr-status-in {
@@ -2398,4 +2402,217 @@ a:focus:not(:focus-visible),
 }
 @media (prefers-reduced-motion: reduce) {
   .rec-bar { animation: none; height: 11px; opacity: 1; }
+}
+
+/* =======================================================================
+   ACTION MOTION SYSTEM — one timing contract for every action button,
+   toggle, popup and loading/success state.
+   press 90ms · hover 150ms · toggle 160ms spring · popup in 200ms / out 150ms
+   spinner appears after 120ms, 600ms/turn · success pop 220ms + hold 420ms
+   ======================================================================= */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-press: 90ms;
+  --dur-fast: 150ms;
+  --dur-enter: 200ms;
+  --dur-hold: 420ms;
+  --dur-exit: 180ms;
+  --dur-toggle: 160ms;
+}
+
+.btn-pop,
+.btn-main-red,
+.btn-danger,
+.btn-delete-solid,
+.btn-cancel,
+.danger-soft,
+.delete-hover,
+.flowr-menu-item-danger,
+.popup-item-danger,
+.btn-press,
+.btn-icon {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.btn-pop:active:not(:disabled),
+.btn-main-red:active:not(:disabled),
+.btn-danger:active:not(:disabled),
+.btn-delete-solid:active:not(:disabled),
+.btn-cancel:active:not(:disabled),
+.danger-soft:active:not(:disabled),
+.delete-hover:active:not(:disabled),
+.btn-press:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--dur-press);
+}
+
+.btn-icon:active:not(:disabled) {
+  transform: scale(0.94);
+  transition-duration: var(--dur-press);
+}
+
+.btn-pop:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 1px 2px rgba(0, 0, 0, 0.18),
+    0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.btn-main-red:active:not(:disabled),
+.btn-pop:active:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+/* Loading: feedback starts on press; spinner waits 120ms so quick actions never flash one,
+   and runs at a consistent 600ms linear turn across every Loader2/animate-spin button. */
+.btn-spinner,
+.btn-pop .animate-spin,
+.btn-main-red .animate-spin,
+.btn-danger .animate-spin,
+.btn-cancel .animate-spin,
+.btn-press .animate-spin {
+  animation: flowr-spin 600ms linear infinite;
+  animation-delay: 120ms;
+}
+@keyframes flowr-spin {
+  to { transform: rotate(360deg); }
+}
+
+[aria-busy='true'],
+[data-state='pending'] {
+  cursor: progress;
+  pointer-events: none;
+  opacity: 0.82;
+}
+
+/* Success: short spring pop + held check state (hold ~420ms before dismissing). */
+.btn-pop[data-state='success'],
+.btn-main-red[data-state='success'],
+.btn-press[data-state='success'],
+.btn-danger[data-state='success'] {
+  background-color: var(--tone-green);
+  color: #ffffff;
+}
+.btn-success-pop {
+  animation: flowr-btn-success 220ms var(--ease-spring) both;
+}
+@keyframes flowr-btn-success {
+  0% { transform: scale(0.94); opacity: 0.7; }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Popup exit so a success state never cuts off abruptly. */
+@keyframes flowr-popup-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes flowr-popup-card-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(4px) scale(0.985); }
+}
+.flowr-popup-backdrop[data-state='closing'] {
+  animation: flowr-popup-backdrop-out 120ms ease-in both;
+}
+.flowr-popup-card[data-state='closing'] {
+  animation: flowr-popup-card-out 150ms var(--ease-in) both;
+}
+
+/* Toggle switches — one spring spec for the shared Toggle and settings Switch. */
+.toggle-switch .toggle-label {
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.toggle-switch .toggle-label::before {
+  transition:
+    transform var(--dur-toggle) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.toggle-switch:active .toggle-label::before {
+  width: 18px;
+}
+.toggle-switch.toggle-sm:active .toggle-label::before {
+  width: 13px;
+}
+.toggle-switch .toggle-input:focus-visible + .toggle-label {
+  box-shadow: 0 0 0 2px var(--brand-blue);
+}
+
+.flowr-switch {
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.flowr-switch-knob {
+  transition:
+    transform var(--dur-toggle) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.flowr-switch:active .flowr-switch-knob {
+  transform: scaleX(1.1);
+  transform-origin: left center;
+}
+.flowr-switch[data-checked='true']:active .flowr-switch-knob {
+  transform: translateX(16px) scaleX(1.1);
+  transform-origin: right center;
+}
+
+/* Recording bars — slightly faster live pulse. */
+.rec-bar {
+  animation-duration: 700ms;
+}
+.rec-bar:nth-child(2) { animation-delay: 0.12s; }
+.rec-bar:nth-child(3) { animation-delay: 0.24s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-pop,
+  .btn-main-red,
+  .btn-danger,
+  .btn-delete-solid,
+  .btn-cancel,
+  .danger-soft,
+  .delete-hover,
+  .flowr-menu-item-danger,
+  .popup-item-danger,
+  .btn-press,
+  .btn-icon,
+  .toggle-switch .toggle-label,
+  .toggle-switch .toggle-label::before,
+  .flowr-switch,
+  .flowr-switch-knob,
+  .status-enter,
+  .status-leave,
+  .status-progress::after,
+  .flowr-popup-card,
+  .flowr-popup-backdrop,
+  .shimmer-text::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  .btn-pop:active,
+  .btn-main-red:active,
+  .btn-danger:active,
+  .btn-delete-solid:active,
+  .btn-cancel:active,
+  .danger-soft:active,
+  .delete-hover:active,
+  .btn-press:active,
+  .btn-icon:active {
+    transform: none !important;
+  }
+  .toggle-switch:active .toggle-label::before,
+  .flowr-switch:active .flowr-switch-knob {
+    width: 16px;
+    transform: none !important;
+  }
+  .btn-spinner {
+    animation: flowr-spin 1.4s linear infinite !important;
+  }
 }

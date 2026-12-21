@@ -4,6 +4,7 @@ import { useState, useRef } from 'react'
 import { Check, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
+import { memoryClient } from '@/data/memoryClient'
 import { hydrateFromVault } from '@/data/vaultSync'
 import { useChatStore } from '@/data/chatStore'
 import { formatCountdown } from '@/lib/chat/toolCards'
@@ -94,7 +95,10 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
       const failures: string[] = []
       for (const it of chosen) {
         try {
-          if (it.kind === 'memory') await vaultClient.removeBrainNode(it.id)
+          if (it.kind === 'memory') {
+            if (it.path?.startsWith('memories/')) await memoryClient.remove(it.id)
+            else await vaultClient.removeBrainNode(it.id)
+          }
           else if (it.kind === 'task') await vaultClient.deleteTask(it.id)
           else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
           else if (it.kind === 'chat') await vaultClient.deleteChat(it.id)

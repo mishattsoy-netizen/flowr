@@ -244,6 +244,25 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
               missing.push('unnamed memory')
               continue
             }
+            // Memory-page records live in memories/*.md; older brain memory nodes still resolve as a fallback.
+            const memories = await repo.listMemories()
+            const memMatch = (m: { id: string; title: string; path: string }) =>
+              (!!qId && m.id.toLowerCase() === qId) ||
+              (!!qPath && m.path.toLowerCase() === qPath) ||
+              (!!qTitle && m.title.trim().toLowerCase() === qTitle)
+            let memPool = memories.filter(memMatch)
+            if (!memPool.length && qTitle && !qId && !qPath) {
+              memPool = memories.filter((m) => m.title.toLowerCase().includes(qTitle))
+            }
+            if (memPool.length) {
+              for (const m of memPool) {
+                const key = `memory:${m.id}`
+                if (!resolved.some((r) => `${r.kind}:${r.id}` === key)) {
+                  resolved.push({ kind: 'memory', id: m.id, title: m.title, path: m.path })
+                }
+              }
+              continue
+            }
             const brains = await repo.listBrains()
             const nodes: Array<{ id: string; label?: string; path?: string }> = []
             for (const brain of brains) {

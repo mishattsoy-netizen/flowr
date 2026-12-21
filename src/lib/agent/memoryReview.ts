@@ -4,7 +4,7 @@ import type { ModelClient, ModelClientConfig, ModelEnv, ModelProviderId } from '
 import type { MemoryProposal, MemoryRecord } from '@/lib/memory/types';
 import { queryTerms, scoreMemory } from '@/lib/memory/context';
 import { sanitizeMemoryTitle } from '@/lib/memory/validate';
-import { addPendingProposals, expireMemories, readJsonFile, MEMORY_QUEUE_REL, writeJsonFile } from '@/lib/memory/store';
+import { addPendingProposals, expireMemories, readJsonFile, readPending, MEMORY_QUEUE_REL, writeJsonFile } from '@/lib/memory/store';
 import { applyMemoryOp, normalizeProposal } from '@/lib/memory/service';
 import { appendActivity } from '@/lib/memory/activity';
 import { DEFAULT_MEMORY_GROUPS } from '@/lib/memory/groups';
@@ -163,22 +163,32 @@ export function buildReviewPrompt(input: {
   memories: MemoryRecord[];
   groups: string[];
   maxOps?: number;
+  pending?: MemoryProposal[];
 }): { system: string; user: string } {
   const maxChars = 4000;
   const user = input.userText.trim().slice(0, maxChars);
-  const assistant = input.assistantText.trim().slice(0, maxChars);
-  const known = input.memories.length
-    ? input.memories
-        .map((m) => `id=${m.id} | ${m.title} | group=${m.group} | tags=${m.tags.join(',')} | ${m.body.replace(/\s+/g, ' ').slice(0, 320)}`)
-        .join('\n')
-    : '(none yet)';
+  // Only the user's own statements are memory candidates; the assistant reply is context,
+  // and a long reply must not be re-extracted as "facts" (e.g. Flowr quirks the model invented).
+  const assistant = input.assistantText.trim().slice(0, 800);
+  const pending = input.pending ?? [];
+  const knownLines = [
+    ...input.memories.map(
+      (m) => `id=${m.id} | ${m.title} | group=${m.group} | tags=${m.tags.join(',')} | ${m.body.replace(/\s+/g, ' ').slice(0, 320)}`,
+    ),
+    ...pending.map(
+      (p) => `PENDING (not approved yet) | ${p.title} | group=${p.group} | ${p.body.replace(/\s+/g, ' ').slice(0, 240)}`,
+    ),
+  ];
+  const known = knownLines.length ? knownLines.join('\n') : '(none yet)';
   const system = `You review ONE conversation turn and propose durable long-term memories for a personal assistant.
 Only save information that helps future conversations:
 - explicit user requests to remember something
 - stable preferences, likes/dislikes, communication style, tone, working habits
-- facts about the user (name, work, study, languages, tools, hobbies, projects) only if clearly stated
+- facts about the user (name, work, study, languages, tools, hobbies, projects) only if the user clearly stated them about themselves
 - corrections the user made ("no, I prefer X")
+Store ONLY facts, preferences or corrections the USER stated in their own message. Never create memories from the assistant's reply, and never save the assistant's claims about Flowr, the app, files, folders, tools, bugs, quirks or capabilities.
 Never save: secrets, API keys, passwords, one-off task requests, temporary context, or anything you would have to guess.
+Do not duplicate anything already in Known memories or PENDING proposals.
 One idea per memory, short and specific (title + 1-3 sentences). Reuse/update an existing memory when it already covers the fact.
 Groups available: ${input.groups.join(', ')}.
 Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} ops. Each op:
@@ -186,21 +196,25 @@ Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} ops
 - update/merge require target_id; use merge when combining a new fact into an existing memory.
 - ttl_days only for clearly temporary facts (otherwise null).
 - No ops if nothing durable: {"ops":[]}. No prose.`;
-  const userMsg = `Known memories:\n${known}\n\nConversation turn:\nUser: ${user}\nAssistant: ${assistant}`;
+  const userMsg = `Known memories and pending proposals:\n${known}\n\nConversation turn:\nUser: ${user}\nAssistant: ${assistant}`;
   return { system, user: userMsg };
 }
 
 function validateProposalTargets(
   proposals: MemoryProposal[],
   existing: MemoryRecord[],
+  pending: MemoryProposal[] = [],
 ): MemoryProposal[] {
   const ids = new Set(existing.map((m) => m.id));
   const titles = new Set(existing.map((m) => m.title.toLowerCase()));
+  const pendingTitles = new Set(pending.map((p) => sanitizeMemoryTitle(p.title).toLowerCase()));
   const out: MemoryProposal[] = [];
   const seen = new Set<string>();
   for (const p of proposals) {
     if (p.op !== 'create' && (!p.target_id || !ids.has(p.target_id))) continue;
-    const key = `${p.op}:${p.target_id ?? ''}:${sanitizeMemoryTitle(p.title).toLowerCase()}`;
+    const normTitle = sanitizeMemoryTitle(p.title).toLowerCase();
+    if (p.op === 'create' && pendingTitles.has(normTitle)) continue;
+    const key = `${p.op}:${p.target_id ?? ''}:${normTitle}:${p.body.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120)}`;
     if (seen.has(key)) continue;
     if (p.op === 'create' && titles.has(p.title.toLowerCase())) {
       // Duplicate of an existing memory: turn it into an update of that memory instead of skipping.
@@ -270,11 +284,13 @@ export async function processMemoryReviewQueue(
             .map((x) => x.m);
           const cfgNow = await repo.getConfig();
           const groups = (await repo.listGroups()).map((g) => g.name);
+          const pendingNow = (await readPending(vaultDir)).proposals;
           const prompt = buildReviewPrompt({
             userText: job.userText,
             assistantText: job.assistantText,
             memories: candidates,
             groups: groups.length ? groups : DEFAULT_MEMORY_GROUPS.map((g) => g.name),
+            pending: pendingNow,
           });
           const res = await model.chat({
             messages: [
@@ -290,7 +306,7 @@ export async function processMemoryReviewQueue(
             .map((o) => normalizeProposal(o, { chatId: job.chatId, perMemoryTokens: cfgNow.memory.per_memory_tokens }))
             .filter((p): p is MemoryProposal => !!p);
           const freshAll = await repo.listMemories();
-          proposals = validateProposalTargets(proposals, freshAll);
+          proposals = validateProposalTargets(proposals, freshAll, (await readPending(vaultDir)).proposals);
           if (proposals.length) {
             if (cfgNow.memory.ask_before) {
               await addPendingProposals(vaultDir, proposals);
@@ -376,6 +392,14 @@ export async function scheduleMemoryReview(input: ScheduleReviewInput): Promise<
     const cfg = input.cfg ?? (await input.repo.getConfig());
     if (cfg.memory.saving === 'off') return { queued: false, reason: 'off' };
     const queue = await readReviewQueue(input.vaultDir);
+    const trimmedUser = input.userText.trim();
+    if (
+      queue.jobs.some(
+        (j) => j.chatId === input.chatId && j.userText.trim().slice(0, 8000) === trimmedUser.slice(0, 8000),
+      )
+    ) {
+      return { queued: false, reason: 'duplicate' };
+    }
     const since = (queue.turnsSinceReview[input.chatId] ?? 0) + 1;
     const gate = reviewGate({
       saving: cfg.memory.saving,

@@ -45,6 +45,27 @@ describe('review parsing helpers', () => {
     expect(extractJsonObject('Sure! {"ops":[]} hope that helps')).toEqual({ ops: [] })
     expect(extractJsonObject('no json here')).toBeNull()
   })
+  it('review prompt ignores assistant claims and knows about pending proposals', () => {
+    const p = buildReviewPrompt({
+      userText: 'where is my memory?',
+      assistantText: 'Flowr quirk: saved memories may not appear in folder views. ' + 'x'.repeat(2000),
+      groups: ['Preferences'],
+      memories: [],
+      pending: [
+        {
+          id: 'p_1', op: 'create', target_id: null, title: 'Prefers tea', body: 'Drinks tea in the morning.',
+          group: 'Preferences', tags: [], priority: 'normal', pinned: false, scope: { type: 'global', id: null },
+          lifecycle: { temporary: false, active_from: null, active_until: null },
+          reason: 'stated', chat_id: 'c1', created_at: '2026-12-21T12:00:00.000Z',
+        },
+      ],
+    })
+    expect(p.system).toContain('Never create memories from the assistant')
+    expect(p.user).toContain('PENDING (not approved yet) | Prefers tea')
+    expect(p.user).toContain('Assistant: Flowr quirk')
+    expect(p.user.length).toBeLessThan(1600)
+  })
+
   it('review prompt includes known memories, groups and strict JSON rules', () => {
     const p = buildReviewPrompt({
       userText: 'I prefer tea',

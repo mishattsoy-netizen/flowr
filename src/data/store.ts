@@ -253,6 +253,15 @@ export const useStore = create<AppState>()(
           return { entities, activeSpaceId: newActiveSpaceId };
         });
       },
+      markPageDeleted: (page) =>
+        set((s) => ({ deletedPages: { ...s.deletedPages, [page.id]: page } })),
+      clearDeletedPage: (id) =>
+        set((s) => {
+          if (!(id in s.deletedPages)) return s;
+          const next = { ...s.deletedPages };
+          delete next[id];
+          return { deletedPages: next };
+        }),
       setRecentEntityIds: (recentEntityIds) => set({ recentEntityIds }),
       setSyncCursor: (table: 'entities' | 'tasks' | 'spaces', ts: number) =>
         set(s => ({ syncCursors: { ...s.syncCursors, [table]: ts } })),
@@ -267,6 +276,7 @@ export const useStore = create<AppState>()(
       collapsedIds: [],
       openTabIds: ['dashboard'],
       activeTabId: 'dashboard',
+      deletedPages: {},
       modal: null,
       contextMenu: null,
       selectedTaskIds: [],

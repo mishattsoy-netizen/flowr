@@ -40,12 +40,18 @@ export async function writePending(vaultDir: string, file: MemoryPendingFile): P
 export async function addPendingProposals(vaultDir: string, proposals: MemoryProposal[]): Promise<MemoryProposal[]> {
   if (!proposals.length) return [];
   const file = await readPending(vaultDir);
-  const existingKeys = new Set(file.proposals.map((p) => `${p.op}:${p.target_id ?? ''}:${p.title.toLowerCase()}`));
+  const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const keyOf = (p: MemoryProposal) =>
+    `${p.op}:${p.target_id ?? ''}:${norm(p.title)}:${norm(p.body).slice(0, 120)}`;
+  const existingKeys = new Set(file.proposals.map(keyOf));
+  const existingTitles = new Set(file.proposals.map((p) => norm(p.title)));
   const added: MemoryProposal[] = [];
   for (const p of proposals) {
-    const key = `${p.op}:${p.target_id ?? ''}:${p.title.toLowerCase()}`;
+    const key = keyOf(p);
     if (existingKeys.has(key)) continue;
+    if (p.op === 'create' && existingTitles.has(norm(p.title))) continue;
     existingKeys.add(key);
+    existingTitles.add(norm(p.title));
     file.proposals.push(p);
     added.push(p);
   }

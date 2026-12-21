@@ -38,7 +38,7 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'brain_add_node',
       description:
-        'Add a node to the brain. Types: memory (facts/preferences), entity (links to a note, canvas or task via ref), workspace (a folder/project), section (grouping heading). Keep labels short.',
+        'Add a node to the brain. Types: memory (saves a Memory-page memory record), entity (links to a note, canvas or task via ref), workspace (a folder/project), section (grouping heading). Keep labels short.',
       parameters: {
         type: 'object',
         required: ['type', 'label'],
@@ -54,7 +54,7 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
           brain: { type: 'string', description: 'Brain name; defaults to "main".' },
         },
       },
-      async execute(args) {
+      async execute(args, ctx) {
         const type = str(args, 'type')
         if (!type || !(NODE_TYPES as readonly string[]).includes(type)) {
           return errorResult(`type must be one of ${NODE_TYPES.join(', ')}.`)
@@ -62,6 +62,29 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
         const label = str(args, 'label')
         if (!label) return errorResult('label is required.')
         const brain = brainName(args)
+        if (type === 'memory') {
+          // "Save a memory" is a Memory-page record (memories/*.md), not a brain-canvas node —
+          // otherwise the agent claims success while the Memory page never shows it.
+          try {
+            const priorityNum = num(args, 'priority') ?? 0
+            const memory = await repo.createMemory({
+              title: label,
+              body: typeof args.content === 'string' ? args.content : '',
+              group: 'Other',
+              priority: priorityNum >= 2 ? 'high' : priorityNum >= 1 ? 'normal' : 'low',
+              pinned: bool(args, 'pinned') ?? false,
+              source: { created_by: 'agent', chat_id: ctx?.chatId ?? null, note_paths: [] },
+            })
+            return `Saved memory "${memory.title}" — id ${memory.id}, path ${memory.path}. It appears in the Memory page.`
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e)
+            return errorResult(
+              msg === 'already exists'
+                ? `A memory titled "${label}" already exists in the Memory page.`
+                : `Could not save memory: ${msg}`,
+            )
+          }
+        }
         if (!(await repo.listBrains()).includes(brain)) {
           return errorResult(`Brain "${brain}" does not exist. Available: ${(await repo.listBrains()).join(', ') || 'none'}.`)
         }

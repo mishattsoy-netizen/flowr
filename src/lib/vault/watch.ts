@@ -10,16 +10,17 @@ import { brokenDocFor, docFromFile, kindForPath, type DocKind, type VaultIndex }
  * (self-echo), broken files never throw — they emit `file_broken`.
  */
 
-export type FileKind = DocKind | 'asset' | 'other';
+export type FileKind = DocKind | 'memory' | 'asset' | 'other';
 
 export type VaultEvent =
   | { type: 'file_changed'; path: string; id: string | null; kind: FileKind }
-  | { type: 'file_removed'; path: string; id: string | null }
+  | { type: 'file_removed'; path: string; id: string | null; kind?: FileKind }
   | { type: 'file_broken'; path: string; error: string };
 
-const WATCHED = ['notes', 'tasks', 'chats', 'brain', 'skills', 'plugins', 'assets', 'flowr.yaml'];
+const WATCHED = ['notes', 'tasks', 'chats', 'brain', 'memories', 'skills', 'plugins', 'assets', 'flowr.yaml'];
 
 export function fileKindFor(rel: string): FileKind {
+  if (rel.startsWith('memories/') && rel.endsWith('.md')) return 'memory';
   const k = kindForPath(rel);
   if (k) return k;
   if (rel.startsWith('assets/')) return 'asset';
@@ -62,7 +63,7 @@ export function createVaultWatcher(deps: {
     const norm = rel.replace(/\\/g, '/');
     if (isIgnored(norm) || writer.wasWrittenByApp(norm)) return;
     const kind = fileKindFor(norm);
-    if (kind === 'asset' || kind === 'other') {
+    if (kind === 'asset' || kind === 'other' || kind === 'memory') {
       emit({ type: 'file_changed', path: norm, id: null, kind });
       return;
     }
@@ -96,12 +97,13 @@ export function createVaultWatcher(deps: {
     if (isIgnored(norm) || writer.wasWrittenByApp(norm)) return;
     const rec = index.findByPath(norm);
     if (rec) index.removeDoc(rec.id);
-    emit({ type: 'file_removed', path: norm, id: rec?.id ?? null });
+    emit({ type: 'file_removed', path: norm, id: rec?.id ?? null, kind: fileKindFor(norm) });
   }
 
   watcher.on('add', (p: string) => void handleFile(p));
   watcher.on('change', (p: string) => void handleFile(p));
   watcher.on('unlink', (p: string) => handleRemove(p));
+  watcher.on('unlinkDir', (p: string) => handleRemove(p));
   watcher.on('error', (err: unknown) => console.error('[vault watcher]', err));
 
   return {

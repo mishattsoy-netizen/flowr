@@ -45,7 +45,7 @@ async function waitFor(check: () => boolean, timeoutMs = 6000) {
 
 beforeEach(async () => {
   vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-watch-'));
-  for (const d of ['notes', 'tasks', 'chats', 'brain', 'skills', 'plugins', 'assets']) {
+  for (const d of ['notes', 'tasks', 'chats', 'brain', 'memories', 'skills', 'plugins', 'assets']) {
     await fs.mkdir(abs(d), { recursive: true });
   }
   await writeRaw('flowr.yaml', 'version: 1\n');
@@ -89,13 +89,24 @@ describe('createVaultWatcher', () => {
     expect(events.filter((e) => e.type === 'file_changed' && e.path === 'notes/edited.md').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('emits memory events for external memories/*.md writes and deletes', async () => {
+    await writeRaw('memories/live-memory.md', '---\nid: m_0000abcd\ntitle: "Live memory"\n---\n\nRemember this.\n');
+    await waitFor(() => events.some((e) => e.type === 'file_changed' && e.path === 'memories/live-memory.md'));
+    const changed = events.find((e) => e.type === 'file_changed' && e.path === 'memories/live-memory.md')!;
+    expect(changed).toMatchObject({ kind: 'memory', id: null });
+    await fs.unlink(abs('memories/live-memory.md'));
+    await waitFor(() => events.some((e) => e.type === 'file_removed' && e.path === 'memories/live-memory.md'));
+    const removed = events.find((e) => e.type === 'file_removed' && e.path === 'memories/live-memory.md')!;
+    expect(removed).toMatchObject({ kind: 'memory', id: null });
+  });
+
   it('emits file_removed and drops the doc from the index', async () => {
     await writeRaw('notes/temp.md', noteMd('n_temp', 'Temporary', 'ephemeral text'));
     await waitFor(() => index.findByPath('notes/temp.md') !== null);
     await fs.unlink(abs('notes/temp.md'));
     await waitFor(() => events.some((e) => e.type === 'file_removed' && e.path === 'notes/temp.md'));
     const ev = events.find((e) => e.type === 'file_removed' && e.path === 'notes/temp.md')!;
-    expect(ev).toEqual({ type: 'file_removed', path: 'notes/temp.md', id: 'n_temp' });
+    expect(ev).toEqual({ type: 'file_removed', path: 'notes/temp.md', id: 'n_temp', kind: 'note' });
     expect(index.findByPath('notes/temp.md')).toBeNull();
     expect(index.search('ephemeral')).toEqual([]);
   });

@@ -461,6 +461,13 @@ export interface AIRequestLog {
   provider?: string;
 }
 
+export interface DeletedPageInfo {
+  id: string;
+  title: string;
+  type: EntityType;
+  path?: string;
+}
+
 export interface AppState {
   entities: Entity[];
   tasks: AppTask[];
@@ -484,6 +491,10 @@ export interface AppState {
 
   openTabIds: string[];
   activeTabId: string | null;
+  /** Open pages whose files vanished from disk — kept so the view can show a deleted notice. */
+  deletedPages: Record<string, DeletedPageInfo>;
+  markPageDeleted: (page: DeletedPageInfo) => void;
+  clearDeletedPage: (id: string) => void;
   readModeStates: Record<string, boolean>;
 
   favoriteIds: string[];

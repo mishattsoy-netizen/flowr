@@ -345,8 +345,8 @@ export function DetailsMode({
 
   if (!node || !display) {
     return (
-      <div className="p-4 text-[13px] text-[var(--bone-35)]">
-        Node not found
+      <div className="p-4 text-[13px] text-[var(--bone-60)]">
+        This node was deleted. If you want to recover it, try looking in the bin.
         <button type="button" onClick={onClose} className="ml-2 text-[var(--bone-70)] underline">
           Close
         </button>

@@ -576,6 +576,7 @@ describe('conversations', () => {
     expect(st.activeChatId).toBeNull()
     expect(st.messages).toEqual([])
     expect(st.notice).toBeNull()
+    expect(st.deletedChat).toEqual({ id: 'c1', title: expect.any(String) })
 
     mockFetch((c) => {
       if (c.url === '/api/vault/chats') {
@@ -637,6 +638,34 @@ describe('reliability: error cards, continue/retry, recovery and background sess
     expect(a.narration).toBeUndefined()
     expect(a.tools).toHaveLength(1)
     expect(a.content).not.toContain('I am listing')
+  })
+
+  it('keeps streamed activity narration in the status row until done promotes the final answer', async () => {
+    useChatStore.setState({ mode: 'new', messages: [] })
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { type: 'session', chatId: 'k_narr2', turnId: 't1' },
+          { type: 'narration', delta: 'Checking ', hop: 1 },
+          { type: 'narration', delta: 'your files. ', hop: 1 },
+          { type: 'narration', text: 'Checking your files. ', hop: 1 },
+          { type: 'tool_call', id: 't1', name: 'list_content', args: {} },
+          { type: 'tool_result', id: 't1', name: 'list_content', ok: true, summary: '3 items' },
+          { type: 'narration', delta: 'Done. ', hop: 2 },
+          { type: 'narration', delta: 'Found 2 notes.', hop: 2 },
+          { type: 'done', content: '', final: 'Done. Found 2 notes.', chatId: 'k_narr2', model: 'fake', toolResults: [], steps: 2, turnId: 't1' },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().send('list my files')
+    const a = lastAssistant()
+    expect(a.content).toBe('Done. Found 2 notes.')
+    expect(a.narration).toBeUndefined()
+    expect(a.narrationLive).toBe(false)
+    expect(a.tools).toHaveLength(1)
+    expect(a.content).not.toContain('Checking your files')
   })
 
   it('prefers the authoritative final frame over streamed draft text', async () => {

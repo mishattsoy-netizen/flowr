@@ -631,8 +631,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (!text) return
             const piece = text
             text = ''
-            send({ type: 'narration', text: piece })
-            send({ type: 'text_reset' })
+            send({ type: 'narration', text: piece, ...(currentHop !== null ? { hop: currentHop } : {}) })
             writeJournal({ type: 'narration', text: piece })
           }
           if (!aborted) {
@@ -704,7 +703,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 if (hopId !== null && currentHop !== null && hopId !== currentHop) flushNarration()
                 if (hopId !== null) currentHop = hopId
                 text += ev.delta
-                send({ content: ev.delta })
+                // Hop text is an activity draft until the hop proves to be the final answer:
+                // it lives in the status/narration row, never in the answer bubble mid-stream.
+                send({ type: 'narration', delta: ev.delta, ...(hopId !== null ? { hop: hopId } : {}) })
                 writeJournal({ type: 'text', delta: ev.delta })
                 break
               }
@@ -866,7 +867,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             }
           }
           // Background memory review (after the reply; durable queue + gate; never blocks chat / tests).
-          if (memoryReview && chatId && !isTemp && final.trim() && !stopped) {
+          // Retry/continue repeat the same user turn — don't queue the same fact again.
+          if (memoryReview && chatId && !isTemp && final.trim() && !stopped && mode === 'normal') {
             void memoryReview({
               repo,
               vaultDir,

@@ -131,16 +131,15 @@ export function Switch({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden="true"
+      data-checked={checked}
       className={cn(
-        "relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full",
-        TRANSITION,
+        "flowr-switch relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full",
         checked ? "bg-[var(--brand-blue)]" : "bg-[var(--bone-12)]",
       )}
     >
       <span
         className={cn(
-          "absolute left-[3px] h-[16px] w-[16px] rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
-          TRANSITION,
+          "flowr-switch-knob absolute left-[3px] h-[16px] w-[16px] rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
           checked ? "translate-x-[16px] bg-white" : "translate-x-0 bg-[var(--bone-70)]",
         )}
       />
@@ -675,6 +674,7 @@ export function SettingsButton({
       type={type}
       className={cn(
         "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3.5 text-[13px] font-medium leading-none",
+        "btn-press",
         TRANSITION,
         FOCUS_RING,
         "disabled:pointer-events-none disabled:opacity-40",

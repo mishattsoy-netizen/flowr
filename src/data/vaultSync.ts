@@ -570,8 +570,20 @@ function applyRemoteEntity(next: Entity, parentPath: string | null): void {
   prevEntities.set(next.id, next);
 }
 
+function notifyWindowEvent(name: string): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(name));
+}
+
 async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }>): Promise<void> {
   const kind = 'kind' in e ? e.kind : null;
+  if (kind === 'memory' || e.path.startsWith('memories/')) {
+    notifyWindowEvent('flowr:memory-updated');
+    return;
+  }
+  if (kind === 'brain' || e.path.startsWith('brain/')) {
+    notifyWindowEvent('flowr:brain-updated');
+    return;
+  }
   if (kind === 'note' && e.id) {
     const note = await vaultClient.getNote(e.id).catch(() => null);
     if (!note) return;
@@ -633,16 +645,78 @@ function parentPathId(rel: string): string | null {
   return folderEntityId(dir);
 }
 
-function handleFileRemoved(path: string, id: string | null): void {
-  cancel(`note:${id ?? ''}`);
-  setStoreQuietly((s) => ({
-    entities: s.entities.filter((e) => e.filePath !== path && !(id && e.id === id)),
-    blocks: s.blocks.filter((b) => !(id && b.canvasId === id)),
-  }));
-  if (id) {
-    prevEntities.delete(id);
-    prevCanvasFingerprints.delete(id);
+function handleFileRemoved(e: Extract<VaultEvent, { type: 'file_removed' }>): void {
+  const { path, id, kind } = e;
+  if (kind === 'memory' || path.startsWith('memories/')) {
+    notifyWindowEvent('flowr:memory-updated');
+    return;
   }
+  if (kind === 'brain' || path.startsWith('brain/')) {
+    notifyWindowEvent('flowr:brain-updated');
+    return;
+  }
+  if (kind === 'task' || (path.startsWith('tasks/') && path.endsWith('.md'))) {
+    const slug = (path.split('/').pop() ?? '').replace(/\.md$/, '');
+    const matchTask = (t: AppTask) => (!!id && t.id === id) || t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === slug;
+    const state = useStore.getState();
+    const removedTaskIds = new Set(state.tasks.filter(matchTask).map((t) => t.id));
+    if (id) removedTaskIds.add(id);
+    for (const tid of removedTaskIds) {
+      cancel(`task:${tid}`);
+      prevTasks.delete(tid);
+    }
+    setStoreQuietly((s) => ({
+      tasks: s.tasks.filter((t) => !removedTaskIds.has(t.id)),
+      selectedTaskIds: s.selectedTaskIds.filter((tid) => !removedTaskIds.has(tid)),
+      activeTaskId: s.activeTaskId && removedTaskIds.has(s.activeTaskId) ? null : s.activeTaskId,
+      taskContextMenu: s.taskContextMenu && removedTaskIds.has(s.taskContextMenu.taskId) ? null : s.taskContextMenu,
+    }));
+    return;
+  }
+  const state = useStore.getState();
+  const removed = state.entities.filter(
+    (ent) => ent.filePath === path || (!!id && ent.id === id) || (!!ent.filePath && ent.filePath.startsWith(`${path}/`)),
+  );
+  const removedIds = new Set(removed.map((ent) => ent.id));
+  if (id) removedIds.add(id);
+  for (const rid of removedIds) {
+    cancel(`note:${rid}`);
+    cancel(`canvas:${rid}`);
+    prevEntities.delete(rid);
+    prevCanvasFingerprints.delete(rid);
+  }
+  // Any removed page that is currently open (tab, active view or split column) becomes a tombstone
+  // so the workspace shows "This page was deleted" instead of a generic empty state.
+  const openIds = new Set(
+    [
+      state.activeEntityId,
+      state.activeTabId,
+      state.splitViewLeftId,
+      state.splitViewRightId,
+    ].filter((v): v is string => !!v),
+  );
+  const tombstones = removed.filter(
+    (ent) => openIds.has(ent.id) && (ent.type === 'note' || ent.type === 'canvas' || ent.type === 'folder' || ent.type === 'workspace'),
+  );
+  setStoreQuietly((s) => {
+    const deletedPages = { ...s.deletedPages };
+    for (const ent of tombstones) {
+      deletedPages[ent.id] = { id: ent.id, title: ent.title, type: ent.type, ...(ent.filePath ? { path: ent.filePath } : {}) };
+    }
+    const removedActive = state.activeEntityId && removedIds.has(state.activeEntityId) && tombstoneIds(tombstones).has(state.activeEntityId);
+    return {
+      entities: s.entities.filter((ent) => !removedIds.has(ent.id) && ent.filePath !== path && !(ent.filePath && ent.filePath.startsWith(`${path}/`))),
+      blocks: s.blocks.filter((b) => !(b.canvasId && removedIds.has(b.canvasId))),
+      favoriteIds: s.favoriteIds.filter((fid) => !removedIds.has(fid)),
+      recentEntityIds: s.recentEntityIds.filter((rid) => !removedIds.has(rid)),
+      openTabIds: removedActive ? s.openTabIds : s.openTabIds.filter((tid) => !removedIds.has(tid)),
+      deletedPages,
+    };
+  });
+}
+
+function tombstoneIds(list: Entity[]): Set<string> {
+  return new Set(list.map((ent) => ent.id));
 }
 
 /**
@@ -668,7 +742,7 @@ export function startVaultEvents(
       return;
     }
     if (e.type === 'file_removed') {
-      handleFileRemoved(e.path, e.id);
+      handleFileRemoved(e);
       return;
     }
     void handleFileChanged(e).catch((err) => logError('event', err));

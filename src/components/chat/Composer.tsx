@@ -588,7 +588,7 @@ export function Composer(props: ComposerProps) {
               disabled={sendDisabled}
               onClick={onSend}
               className={cn(
-                'flex h-9 w-9 items-center justify-center rounded-[12px] transition-colors',
+                'flex h-9 w-9 items-center justify-center rounded-[12px]',
                 sendDisabled
                   ? 'cursor-default bg-[var(--bone-6)] text-[var(--bone-35)]'
                   : 'btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110',
@@ -601,7 +601,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Record voice message"
               onClick={onMicrophone}
-              className="flex h-9 w-9 items-center justify-center rounded-[12px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              className="btn-icon flex h-9 w-9 items-center justify-center rounded-[12px] text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
               <Mic className="h-4 w-4" strokeWidth={2} />
             </button>

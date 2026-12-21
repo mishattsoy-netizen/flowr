@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   Archive,
@@ -209,6 +209,7 @@ export function MemoryPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MemoryRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const selfMemoryEventRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -216,7 +217,10 @@ export function MemoryPage() {
       setData(list);
       setStatus(st);
       setError(null);
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
+      if (typeof window !== 'undefined') {
+        selfMemoryEventRef.current += 1;
+        window.dispatchEvent(new Event('flowr:memory-updated'));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load memories');
     } finally {
@@ -227,6 +231,32 @@ export function MemoryPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // External writes (chat tool saves, background review finishing, other pages) and focus refresh the page.
+  useEffect(() => {
+    const onUpdated = () => {
+      if (selfMemoryEventRef.current > 0) {
+        selfMemoryEventRef.current -= 1;
+        return;
+      }
+      void refresh();
+    };
+    const onFocus = () => void refresh();
+    window.addEventListener('flowr:memory-updated', onUpdated);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('flowr:memory-updated', onUpdated);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refresh]);
+
+  // Poll while the background review queue is still working so pending items appear immediately.
+  const reviewQueued = data?.review.queued ?? 0;
+  useEffect(() => {
+    if (!reviewQueued) return;
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => window.clearInterval(timer);
+  }, [reviewQueued, refresh]);
 
   const openPersonalization = () => {
     useStore.getState().openModal({ kind: 'settings', tab: 'personalization' });

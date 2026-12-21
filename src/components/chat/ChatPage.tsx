@@ -43,6 +43,7 @@ import { ApprovalCard } from './ApprovalCard'
 import { ErrorCard } from './ErrorCard'
 import { RecoveryCard } from './RecoveryCard'
 import { HealthStrip } from './HealthStrip'
+import { DeletedNotice } from '@/components/DeletedNotice'
 import { TeamPanel } from './TeamPanel'
 import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
@@ -286,7 +287,7 @@ const MessageRow = memo(function MessageRow({
   const hasSteps = !!m.reasoning || m.tools.length > 0
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
   const showSteps = hasSteps && !hideProcess
-  const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
+  const showStatus = !showSteps && !!m.streaming && (!!m.status || !!m.narration) && !m.content
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
@@ -323,17 +324,23 @@ const MessageRow = memo(function MessageRow({
           startedAt={m.startedAt}
           statusStartedAt={m.statusStartedAt}
           durationMs={m.durationMs}
+          narration={m.narration}
+          narrationKey={m.narrationKey}
+          narrationLive={m.narrationLive}
         />
       ) : null}
       {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {showStatus ? (
         <div className="flex items-center py-0.5">
           <StatusLine
-            label={m.status as string}
-            progress={!!m.statusProgress}
+            label={m.status ?? 'Thinking…'}
+            progress={!!m.statusProgress && !m.narration}
             pct={m.progressPct ?? null}
             startedAt={m.startedAt}
             statusStartedAt={m.statusStartedAt}
+            narration={m.narration}
+            narrationKey={m.narrationKey}
+            narrationLive={m.narrationLive}
           />
         </div>
       ) : null}
@@ -346,11 +353,6 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {isLast && !m.streaming && pendingDelete ? (
         <DeleteConfirmCard payload={pendingDelete} timeoutMin={settings.toolCardTimeoutMin} />
-      ) : null}
-      {m.streaming && m.narration ? (
-        <p className="max-w-full whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-60)]">
-          {m.narration}
-        </p>
       ) : null}
       {isLast && !m.streaming && pendingQuestionnaire ? (
         <QuestionnaireCard payload={pendingQuestionnaire} timeoutMin={settings.toolCardTimeoutMin} />
@@ -421,6 +423,7 @@ export default function ChatPage() {
   const isStreaming = useChatStore((s) => s.isStreaming)
   const isCompressing = useChatStore((s) => s.isCompressing)
   const notice = useChatStore((s) => s.notice)
+  const deletedChat = useChatStore((s) => s.deletedChat)
   const chatSettings = useChatStore((s) => s.chatSettings)
   const contextWindow = useChatStore((s) => s.contextWindow)
   const lastUsage = useChatStore((s) => s.lastUsage)
@@ -438,6 +441,8 @@ export default function ChatPage() {
   const [composerFocus, setComposerFocus] = useState(0)
   const [attachments, setAttachments] = useState<{ id: string; name: string; text: string }[]>([])
   const [pendingMine, setPendingMine] = useState<MemoryProposal[]>([])
+  const [memoryReviewQueued, setMemoryReviewQueued] = useState(0)
+  const memoryPendingSigRef = useRef('')
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [selPopup, setSelPopup] = useState<{
@@ -483,33 +488,48 @@ export default function ChatPage() {
   const loadPendingMine = useCallback(async () => {
     if (mode === 'temp') {
       setPendingMine([])
+      setMemoryReviewQueued(0)
       return
     }
     const chatId = useChatStore.getState().activeChatId
     if (!chatId) {
       setPendingMine([])
+      setMemoryReviewQueued(0)
       return
     }
     try {
       const list = await memoryClient.list()
-      setPendingMine(list.pending.filter((p) => p.chat_id === chatId))
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'))
+      const mine = list.pending.filter((p) => p.chat_id === chatId)
+      setPendingMine(mine)
+      setMemoryReviewQueued(list.review.queued ?? 0)
+      const sig = `${mine.map((p) => p.id).join(',')}|${list.review.queued ?? 0}`
+      if (sig !== memoryPendingSigRef.current) {
+        memoryPendingSigRef.current = sig
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'))
+      }
     } catch {
       /* pending chip is best-effort */
     }
   }, [mode])
 
-  // Background memory review finishes shortly after the reply — refresh the chip when it does.
+  // Background memory review finishes shortly after the reply — refresh the chip when it does,
+  // and keep polling while the review queue is still working so pending items never appear late.
   useEffect(() => {
     if (mode === 'temp') {
       setPendingMine([])
+      setMemoryReviewQueued(0)
       return
     }
     if (isStreaming) return
     void loadPendingMine()
-    const timers = [2000, 6000, 15000, 30000].map((ms) => window.setTimeout(() => void loadPendingMine(), ms))
-    return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [activeChatId, isStreaming, mode, messages.length, loadPendingMine])
+    const timers = memoryReviewQueued > 0 ? [] : [2000, 6000].map((ms) => window.setTimeout(() => void loadPendingMine(), ms))
+    const interval =
+      memoryReviewQueued > 0 ? window.setInterval(() => void loadPendingMine(), 2000) : undefined
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t))
+      if (interval !== undefined) window.clearInterval(interval)
+    }
+  }, [activeChatId, isStreaming, mode, messages.length, loadPendingMine, memoryReviewQueued])
 
   const activeConv = conversations.find((c) => c.id === activeChatId) ?? null
   const title = mode === 'temp' ? 'Temporary Chat' : (activeConv?.title ?? 'New Chat')
@@ -633,6 +653,19 @@ export default function ChatPage() {
       e.preventDefault()
       void submit()
     }
+  }
+
+  if (deletedChat) {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-1 flex-col bg-background">
+        <DeletedNotice
+          title="This chat was deleted"
+          fileName={deletedChat.title}
+          actionLabel="Start new chat"
+          onAction={() => useChatStore.getState().newChat()}
+        />
+      </div>
+    )
   }
 
   const composer = (

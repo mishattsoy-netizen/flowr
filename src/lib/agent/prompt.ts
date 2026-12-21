@@ -68,6 +68,7 @@ const TOOL_RULES = `## Tools
 How to use tools well:
 - To delete or forget a memory/brain node, call brain_remove_node (it only prepares the deletion confirmation card) or delete_vault_items with kind "memory". Memory nodes are vault content and need the same user confirmation as notes, tasks or chats — never remove memory files with run_command.
 - Tool-call narration is live-only: your final answer should state the outcome, not repeat the "I am checking/listing…" lines.
+- Saving a memory means calling brain_add_node with type "memory" — it creates a Memory-page record under memories/ and is immediately visible there.
 - If you don't know the exact path or id, start with a list/search tool instead of guessing. Read a note or task before editing it.
 - Prefer small targeted updates over rewriting whole files. Keep existing frontmatter fields you don't need to change.
 - Independent read-only tools can be requested together in one reply — they run in parallel. Writes and commands run one at a time.
