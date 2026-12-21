@@ -44,7 +44,15 @@ export type AgentEvent =
   | { type: 'usage'; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }
-  | { type: 'error'; message: string }
+  | {
+      type: 'error'
+      message: string
+      provider?: string
+      status?: number
+      retryable?: boolean
+      retryAfterMs?: number
+      code?: string
+    }
 
 export interface AgentEngine {
   stream(turn: AgentTurn): AsyncIterable<AgentEvent>

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { backupFile } from '@/lib/vault/backups';
 
 /**
  * The one write path into the vault.
@@ -61,9 +62,41 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
   async function atomicWrite(abs: string, content: string): Promise<void> {
     await fs.mkdir(path.dirname(abs), { recursive: true });
     const tmp = `${abs}.tmp-${randomBytes(4).toString('hex')}`;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     try {
-      await fs.writeFile(tmp, content, 'utf8');
-      await fs.rename(tmp, abs);
+      const handle = await fs.open(tmp, 'w');
+      try {
+        await handle.writeFile(content, 'utf8');
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      // Windows can briefly lock the target (antivirus/watcher) — retry rename on EPERM/EBUSY/EACCES.
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          await fs.rename(tmp, abs);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          const code = (err as NodeJS.ErrnoException).code;
+          if (process.platform !== 'win32' || !code || !['EPERM', 'EBUSY', 'EACCES'].includes(code)) break;
+          await wait(15 * (attempt + 1));
+        }
+      }
+      if (lastErr) throw lastErr;
+      // Best-effort directory fsync so the rename survives a power loss.
+      try {
+        const dir = await fs.open(path.dirname(abs), 'r');
+        try {
+          await dir.sync();
+        } finally {
+          await dir.close();
+        }
+      } catch {
+        /* directory fsync is unsupported on some platforms */
+      }
     } catch (err) {
       await fs.rm(tmp, { force: true }).catch(() => {});
       throw err;
@@ -97,11 +130,14 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
     const run = (async () => {
       try {
         if (content !== null) {
+          if (st.rel === 'flowr.yaml') await backupFile(root, 'flowr.yaml', 'config').catch(() => null);
           await atomicWrite(st.abs, content);
           const now = Date.now();
           writeTimes.set(st.rel, now);
           for (const [k, t] of writeTimes) if (now - t > 60_000) writeTimes.delete(k);
         } else if (remove) {
+          // Pre-mutation snapshot for every deleted vault file (restore via Settings → System / backups API).
+          await backupFile(root, st.rel, 'deleted').catch(() => null);
           await fs.unlink(st.abs).catch((err: NodeJS.ErrnoException) => {
             if (err.code !== 'ENOENT') throw err;
           });

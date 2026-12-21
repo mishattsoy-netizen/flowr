@@ -4,6 +4,9 @@ import * as path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { createRepo, initVault } from './repo';
 import { migrateBrainToMemories } from '@/lib/memory/migration';
+import { createModelClient } from '@/lib/agent/models';
+import { resumeMemoryReviewQueue } from '@/lib/agent/memoryReview';
+import { readEnv as readVaultEnv } from './env';
 import type { VaultEvent } from './watch';
 
 /**
@@ -136,6 +139,10 @@ export async function getVault(): Promise<VaultService | null> {
       } catch (err) {
         console.error('[vault] initial index rebuild failed:', err instanceof Error ? err.message : err);
       }
+    }
+    // Resume a persisted memory-review queue after a restart (durable jobs must not wait for the next turn).
+    if (process.env.NODE_ENV !== 'test') {
+      void resumeMemoryReviewQueue(service.repo, dir, { createModel: createModelClient, readEnv: readVaultEnv }).catch(() => {});
     }
   }
   return service;

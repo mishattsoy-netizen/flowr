@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { createModelClient } from './models'
 import { isEffortLevel, type ChatMessage, type EffortLevel, type ModelClient, type ModelClientConfig, type ModelEnv, type ModelProviderId } from './models/types'
 import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
@@ -14,6 +15,7 @@ import { registerBuiltinTools } from './tools'
 import { estimateTokens } from './context'
 import {
   buildChatHistory,
+  buildChatHistoryFromTurns,
   buildCompressPrompt,
   compressibleTurns,
   formatToolLog,
@@ -21,6 +23,16 @@ import {
   parseChatTurns,
   type TranscriptTurn,
 } from './transcripts'
+import { appendTurnEvent, discardTurnJournal, type JournalEventInput } from './turnJournal'
+import {
+  getTurnSessionRegistry,
+  SessionBusyError,
+  type AcquiredSlot,
+  type TurnKind,
+  type TurnSession,
+  type TurnSessionRegistry,
+} from './sessions'
+import { classifyAgentError, toErrorEnvelope, type AgentErrorInfo } from './errors'
 import { localModelState } from './localModelState'
 import { getModelContextWindow } from './modelInfo'
 import { lmStudioPromptProgress } from './localProgress'
@@ -63,6 +75,8 @@ export interface ChatRouteDeps {
   approvalBridge?: ApprovalBridge
   /** Background memory review (tests inject a no-op or scripted variant; vitest disables the default). */
   memoryReview?: typeof scheduleMemoryReview | null;
+  /** Per-chat turn session registry (tests inject their own; production shares one on globalThis). */
+  sessions?: TurnSessionRegistry
   /** Engine knobs (tests / future presets). */
   engineOptions?: Partial<
     Pick<
@@ -206,6 +220,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
   const createModel = deps.createModel ?? createModelClient
   const readEnv = deps.readEnv ?? readVaultEnv
   const approvalBridge = deps.approvalBridge ?? getApprovalBridge()
+  const sessions = deps.sessions ?? getTurnSessionRegistry()
   const memoryReview =
     deps.memoryReview !== undefined
       ? deps.memoryReview
@@ -216,10 +231,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
   return async function POST(req: Request): Promise<Response> {
     const body = await readJsonObject(req)
     if (!body) return jsonError('Request body must be a JSON object.')
+    const mode: 'normal' | 'continue' | 'retry' =
+      body.mode === 'continue' ? 'continue' : body.mode === 'retry' ? 'retry' : 'normal'
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt) return sseError('prompt is required.')
+    if (!prompt && mode === 'normal') return sseError('prompt is required.')
     const isTemp = body.isTempChat === true
     const requestedChatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
+    if (mode !== 'normal' && (!requestedChatId || isTemp)) {
+      return sseError(`${mode} requires a saved chatId.`)
+    }
+    const turnId = typeof body.turnId === 'string' && body.turnId.trim() ? body.turnId.trim() : randomUUID()
     const maxHops = typeof body.maxHops === 'number' && body.maxHops >= 0 ? Math.trunc(body.maxHops) : undefined
     const bodyEffort: EffortLevel | undefined = isEffortLevel(body.effort) ? body.effort : undefined
     const bodyThinking: boolean | undefined = typeof body.thinking === 'boolean' ? body.thinking : undefined
@@ -229,6 +250,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const encoder = new TextEncoder()
     // Approval requests created by this turn — denied when the stream ends or closes.
     const turnApprovalIds = new Set<string>()
+    let activeSession: TurnSession | null = null
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         let open = true
@@ -250,22 +272,48 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             /* stream already closed by the client */
           }
         }
+        // Slice 5d state shared by early failures, the turn body and finally.
+        let errorProvider: string | undefined
+        let errorModel: string | undefined
+        let journalVaultDir: string | null = null
+        let journalChatId: string | null = null
+        let session: TurnSession | null = null
+        let slot: AcquiredSlot | null = null
+        let abortCleanup: (() => void) | null = null
+        let pollStop: (() => void) | null = null
+        const writeJournal = (ev: JournalEventInput) => {
+          if (journalVaultDir && journalChatId) {
+            appendTurnEvent(journalVaultDir, journalChatId, { ...ev, at: Date.now() } as Parameters<typeof appendTurnEvent>[2])
+          }
+        }
+        const fail = (info: AgentErrorInfo) => {
+          writeJournal({ type: 'error', message: info.message, code: info.code })
+          send({
+            ...toErrorEnvelope(info),
+            ...(errorModel ? { model: errorModel } : {}),
+            ...(journalChatId ? { chatId: journalChatId } : {}),
+            turnId,
+          })
+          return finish()
+        }
         try {
           const vault = await getVault()
           if (!vault) {
-            send({ error: 'No vault is open — open a vault first.' })
-            return finish()
+            return fail(classifyAgentError({ message: 'No vault is open — open a vault first.' }))
           }
           const { repo, vaultDir } = vault
           const cfg = await repo.getConfig()
           const env = readEnv(vaultDir)
+          errorProvider = cfg.model.provider
+          errorModel = cfg.model.model
 
           let model: ModelClient
           try {
             model = createModel(modelConfigFrom(cfg), env)
           } catch (e) {
-            send({ error: errorMessage(e), model: 'system' })
-            return finish()
+            const info = classifyAgentError({ message: errorMessage(e), provider: cfg.model.provider, model: cfg.model.model })
+            errorModel = 'system'
+            return fail(info)
           }
 
           const agentPreset = effectivePresetConfig({
@@ -285,20 +333,87 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             },
             skills: listSkills(vaultDir),
             toolNames: registry.names(),
-          });
+          })
 
-          // Chat + history. History is built from the file before the new user turn is appended.
+          // Chat + history. Normal turns append the user message AFTER history is built;
+          // continue/retry reuse the existing last user turn and never duplicate it.
           let chat = requestedChatId ? await repo.getChat(requestedChatId) : null
+          if (mode !== 'normal' && !chat) {
+            return fail(classifyAgentError({ message: `Chat not found: ${requestedChatId}` }))
+          }
           const historyLimit = cfg.agent.history_messages > 0 ? cfg.agent.history_messages : 30
-          const history: ChatMessage[] = chat ? buildChatHistory(chat, historyLimit) : normalizeHistory(body.history, historyLimit)
+          let history: ChatMessage[] = []
+          let turnPrompt = prompt
+          let memoryPrompt = prompt
+          if (mode === 'retry' && chat) {
+            const turns = parseChatTurns(chat.body)
+            let lastUser = -1
+            for (let i = turns.length - 1; i >= 0; i--) if (turns[i].role === 'user') { lastUser = i; break }
+            if (lastUser < 0) return fail(classifyAgentError({ message: 'Nothing to retry — this chat has no user message.' }))
+            turnPrompt = turns[lastUser].content || prompt
+            memoryPrompt = turnPrompt
+            const prior = turns.slice(0, lastUser)
+            const covers = typeof chat.summary_covers === 'number' ? chat.summary_covers : 0
+            history = buildChatHistoryFromTurns(
+              prior,
+              historyLimit,
+              chat.summary && covers <= prior.length ? chat.summary : null,
+              chat.summary_covers,
+            )
+          } else if (mode === 'continue' && chat) {
+            const turns = parseChatTurns(chat.body)
+            let lastUser = -1
+            for (let i = turns.length - 1; i >= 0; i--) if (turns[i].role === 'user') { lastUser = i; break }
+            if (lastUser < 0) return fail(classifyAgentError({ message: 'Nothing to continue — this chat has no user message.' }))
+            memoryPrompt = turns[lastUser].content || prompt
+            history = buildChatHistory(chat, historyLimit)
+            const partial = [...turns].reverse().find((t) => t.role === 'assistant')?.content?.trim() ?? ''
+            const bodyPartial = typeof body.partialText === 'string' ? body.partialText.trim() : ''
+            if (!partial && bodyPartial) history.push({ role: 'assistant', content: bodyPartial })
+            turnPrompt = partial || bodyPartial
+              ? 'Continue the previous reply from where it stopped. Do not repeat the text that was already written — pick up from the last sentence and finish the answer.'
+              : 'The previous reply was stopped before any text was written. Answer the user’s last message now. Do not ask them to repeat it.'
+          } else {
+            history = chat ? buildChatHistory(chat, historyLimit) : normalizeHistory(body.history, historyLimit)
+          }
 
           let chatId: string | null = chat?.id ?? null
           let chatPath: string | null = chat?.path ?? null
-          if (!isTemp) {
-            if (!chat) chat = await repo.createChat({ title: titleFromPrompt(prompt), model: model.label })
+          if (!isTemp && !chat) {
+            chat = await repo.createChat({ title: titleFromPrompt(prompt), model: model.label })
             chatId = chat.id
-            const afterUser = await repo.appendTurn(chatId, { role: 'user', content: prompt })
-            chatPath = afterUser.path
+            chatPath = chat.path
+          }
+          const localProvider = cfg.model.provider === 'ollama' || cfg.model.provider === 'lmstudio'
+          const kind: TurnKind = localProvider ? 'local' : 'cloud'
+          try {
+            session = sessions.register({ chatId, turnId, kind, workers: agentPreset.parallelWorkers })
+            activeSession = session
+          } catch (e) {
+            if (e instanceof SessionBusyError) {
+              return fail(classifyAgentError({ message: e.message, provider: cfg.model.provider, model: cfg.model.model }))
+            }
+            throw e
+          }
+          if (!isTemp && chatId) {
+            if (mode === 'normal') {
+              const afterUser = await repo.appendTurn(chatId, { role: 'user', content: prompt })
+              chatPath = afterUser.path
+            }
+            journalVaultDir = vaultDir
+            journalChatId = chatId
+            discardTurnJournal(vaultDir, chatId)
+            appendTurnEvent(vaultDir, chatId, {
+              type: 'start',
+              at: Date.now(),
+              turnId,
+              prompt: turnPrompt,
+              mode,
+              model: model.label,
+            })
+            if (mode === 'normal') {
+              appendTurnEvent(vaultDir, chatId, { type: 'user', at: Date.now(), content: prompt })
+            }
           }
 
           // Oversized tool results spill to .flowr/cache/tool-results/.
@@ -333,7 +448,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           try {
             const allMemories = await repo.listMemories();
             const selection = selectMemories(allMemories, {
-              query: prompt,
+              query: turnPrompt,
               memory: cfg.memory,
               contextWindow,
               now: nowDate,
@@ -343,7 +458,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             memorySelectionText = '';
           }
           const dynamicTail = buildDynamicTail({ now: nowDate, memoryText: memorySelectionText });
-          const modelPrompt = composeUserPrompt(prompt, dynamicTail);
+          const modelPrompt = composeUserPrompt(turnPrompt, dynamicTail);
           const compressLimitTokens = Math.max(128, Math.floor(contextWindow * 0.15))
           let autoCompressed = false
           const compactor: NonNullable<BuiltinEngineDeps['compactor']> = async (messages, _opts) => {
@@ -396,6 +511,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let steps = 0
           let aborted = false
           let errored: string | null = null
+          let erroredInfo: AgentErrorInfo | null = null
           let usage: { promptTokens: number; completionTokens: number } | null = null
 
           // Initial status + real "Loading local model" polling for local providers (task 5.9b).
@@ -405,10 +521,26 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (pollTimer) clearInterval(pollTimer)
             pollTimer = null
           }
+          pollStop = stopPoll
           send({ contextWindow })
+          send({ type: 'session', turnId, chatId: session?.chatId ?? null })
+          // Stop/quit aborts this turn via the session controller; client disconnect aborts req.signal.
+          const combined = new AbortController()
+          const onReqAbort = () => combined.abort()
+          const onSessionAbort = () => combined.abort()
+          req.signal.addEventListener('abort', onReqAbort, { once: true })
+          if (session) session.abortController.signal.addEventListener('abort', onSessionAbort, { once: true })
+          if (req.signal.aborted || session?.abortController.signal.aborted) combined.abort()
+          abortCleanup = () => {
+            req.signal.removeEventListener('abort', onReqAbort)
+            session?.abortController.signal.removeEventListener('abort', onSessionAbort)
+          }
+          const signal = combined.signal
           // Bridge a tool's approval request to the chat UI (SSE) and wait for POST /approval.
           const approved = async (approvalReq: ApprovalRequest): Promise<ApprovalDecision> => {
             turnApprovalIds.add(approvalReq.id)
+            session?.approvalIds.add(approvalReq.id)
+            if (session) session.status = 'waiting_approval'
             stopPoll()
             send({
               type: 'approval_request',
@@ -417,59 +549,87 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               prefix: approvalReq.prefix,
               ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
             })
-            // Outer `req` is the chat POST Request — its abort signal cancels the wait.
-            const decision = await approvalBridge.request(approvalReq, req.signal)
+            writeJournal({
+              type: 'approval_request',
+              id: approvalReq.id,
+              command: approvalReq.command,
+              prefix: approvalReq.prefix,
+              ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
+            })
+            const decision = await approvalBridge.request(approvalReq, signal)
+            session?.approvalIds.delete(approvalReq.id)
+            if (session && session.status === 'waiting_approval') session.status = 'running'
             send({ type: 'approval_resolved', id: approvalReq.id, decision })
+            writeJournal({ type: 'approval_resolved', id: approvalReq.id, decision })
             return decision
           }
           const sendStatus = (label: string, progress = false) => {
             if (lastStatus === label) return
             lastStatus = label
             send({ status: label, ...(progress ? { progress: true } : {}) })
+            writeJournal({ type: 'status', label })
           }
-          const localProvider = cfg.model.provider === 'ollama' || cfg.model.provider === 'lmstudio'
+
+          // Local models are single-GPU: queue concurrent local turns honestly; cloud turns run up to the cap.
+          if (session) {
+            slot = await sessions.acquire(session, {
+              signal,
+              onQueued: (label) => {
+                lastStatus = label
+                send({ status: label, progress: true })
+                writeJournal({ type: 'status', label })
+              },
+            })
+            if (!slot.granted) {
+              aborted = true
+              sessions.finish(session, 'aborted')
+            }
+          }
+
           const streamStartedAt = Date.now()
-          if (localProvider) {
-            const prov = cfg.model.provider as 'ollama' | 'lmstudio'
-            const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
-            const st = await localModelState(prov, baseUrl, cfg.model.model)
-            const wasLoading = !!(st && !st.loaded && st.loading)
-            if (wasLoading) sendStatus('Loading local model…', true)
-            else sendStatus('Processing…', true)
+          if (!aborted) {
+            if (localProvider) {
+              const prov = cfg.model.provider as 'ollama' | 'lmstudio'
+              const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
+              const st = await localModelState(prov, baseUrl, cfg.model.model)
+              const wasLoading = !!(st && !st.loaded && st.loading)
+              if (wasLoading) sendStatus('Loading local model…', true)
+              else sendStatus('Processing…', true)
 
-            let lastPct: number | null = null
-            let lastStateCheck = Date.now()
-            pollTimer = setInterval(() => {
-              void (async () => {
-                if (!pollTimer) return
-                // Model load state (cheap check every ~1.5s while still loading)
-                if (lastStatus === 'Loading local model…' && Date.now() - lastStateCheck > 1400) {
-                  lastStateCheck = Date.now()
-                  const s2 = await localModelState(prov, baseUrl, cfg.model.model)
-                  if (s2?.loaded) sendStatus('Processing…', true)
-                }
-                // Real prompt-processing progress (LM Studio server log; llama-server sends its own frames)
-                if (prov === 'lmstudio' && (lastStatus === 'Processing…' || lastStatus === null)) {
-                  const pct = await lmStudioPromptProgress(cfg.model.model, streamStartedAt)
-                  if (pct !== null && pct !== lastPct && pollTimer) {
-                    lastPct = pct
-                    send({ type: 'progress', phase: 'prompt', pct })
+              let lastPct: number | null = null
+              let lastStateCheck = Date.now()
+              pollTimer = setInterval(() => {
+                void (async () => {
+                  if (!pollTimer) return
+                  // Model load state (cheap check every ~1.5s while still loading)
+                  if (lastStatus === 'Loading local model…' && Date.now() - lastStateCheck > 1400) {
+                    lastStateCheck = Date.now()
+                    const s2 = await localModelState(prov, baseUrl, cfg.model.model)
+                    if (s2?.loaded) sendStatus('Processing…', true)
                   }
-                }
-              })()
-            }, 400)
-          } else {
-            // Cloud providers (Gemini, OpenRouter) report no progress — plain status + elapsed
-            // timer only. The progress bar is reserved for local model loading / prompt
-            // processing (llama-server frames, LM Studio log polling), never for cloud.
-            sendStatus('Thinking…')
+                  // Real prompt-processing progress (LM Studio server log; llama-server sends its own frames)
+                  if (prov === 'lmstudio' && (lastStatus === 'Processing…' || lastStatus === null)) {
+                    const pct = await lmStudioPromptProgress(cfg.model.model, streamStartedAt)
+                    if (pct !== null && pct !== lastPct && pollTimer) {
+                      lastPct = pct
+                      send({ type: 'progress', phase: 'prompt', pct })
+                    }
+                  }
+                })()
+              }, 400)
+            } else {
+              // Cloud providers (Gemini, OpenRouter) report no progress — plain status + elapsed
+              // timer only. The progress bar is reserved for local model loading / prompt
+              // processing (llama-server frames, LM Studio log polling), never for cloud.
+              sendStatus('Thinking…')
+            }
           }
 
-          for await (const ev of engine.stream({
+          if (!aborted) for await (const ev of engine.stream({
             prompt: modelPrompt,
             history: toAgentHistory(history),
             chatId: chatId ?? undefined,
-            signal: req.signal,
+            signal,
             effort,
             thinking,
             suppressInitialStatus: true,
@@ -483,6 +643,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 if (!(ev.label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer)) {
                   lastStatus = ev.label
                   send({ status: ev.label, ...(ev.progress ? { progress: true } : {}) })
+                  writeJournal({ type: 'status', label: ev.label })
                 }
                 break
               case 'progress':
@@ -493,52 +654,116 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               case 'text':
                 text += ev.delta
                 send({ content: ev.delta })
+                writeJournal({ type: 'text', delta: ev.delta })
                 break
               case 'thinking':
                 if (reasoningFull.length < 20_000) reasoningFull += ev.delta.slice(0, 20_000 - reasoningFull.length)
                 send({ type: 'thinking', delta: ev.delta })
+                writeJournal({ type: 'thinking', delta: ev.delta })
                 break
               case 'tool_call':
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
+                writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 break
               case 'tool_result':
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
                 send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })
+                writeJournal({
+                  type: 'tool_result',
+                  id: ev.id,
+                  name: ev.name,
+                  ok: ev.ok,
+                  summary: ev.summary,
+                  ...(ev.detail ? { detail: ev.detail } : {}),
+                })
                 break
               case 'usage':
                 usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
                 send({ type: 'usage', promptTokens: ev.promptTokens, completionTokens: ev.completionTokens })
+                writeJournal({ type: 'usage', promptTokens: ev.promptTokens, completionTokens: ev.completionTokens })
                 break
               case 'compressed':
                 send({ type: 'compressed', messagesCovered: ev.messagesCovered, tokensBefore: ev.tokensBefore, tokensAfter: ev.tokensAfter })
+                writeJournal({
+                  type: 'compressed',
+                  messagesCovered: ev.messagesCovered,
+                  tokensBefore: ev.tokensBefore,
+                  tokensAfter: ev.tokensAfter,
+                })
                 break
               case 'done':
                 doneText = ev.text
                 steps = ev.steps
                 aborted = ev.aborted === true
                 break
-              case 'error':
+              case 'error': {
                 errored = ev.message
+                erroredInfo = classifyAgentError({
+                  message: ev.message,
+                  ...(ev.status !== undefined ? { status: ev.status } : {}),
+                  provider: ev.provider ?? cfg.model.provider,
+                  model: cfg.model.model,
+                  ...(ev.retryAfterMs !== undefined ? { retryAfterMs: ev.retryAfterMs } : {}),
+                })
                 break
+              }
             }
           }
 
+          stopPoll()
+          let finalSessionStatus: 'done' | 'error' | 'aborted' = aborted ? 'aborted' : 'done'
           if (errored) {
-            send({ error: errored, model: model.label })
+            const info =
+              erroredInfo ??
+              classifyAgentError({ message: errored, provider: cfg.model.provider, model: cfg.model.model })
+            finalSessionStatus = 'error'
+            writeJournal({ type: 'error', message: info.message, code: info.code })
+            // Persist the error card on the assistant turn so it survives a reload; retry reuses the last user turn.
+            if (chatId && !isTemp) {
+              try {
+                const saved = await repo.appendTurn(chatId, {
+                  role: 'assistant',
+                  content: '',
+                  toolLog: toolLines.length ? toolLines.join('\n') : undefined,
+                  meta: formatTurnMeta({
+                    durationMs: Date.now() - turnStartedAt,
+                    ...(reasoningFull ? { reasoning: reasoningFull } : {}),
+                    ...(usage ? { tokens: usage } : {}),
+                    contextWindow,
+                    model: model.label,
+                    error: info,
+                  }),
+                })
+                chatPath = saved.path
+                if (journalVaultDir && journalChatId) discardTurnJournal(journalVaultDir, journalChatId)
+              } catch {
+                // Journal stays dirty so the recovery card can offer Continue/Discard next time.
+              }
+            }
+            if (session) sessions.finish(session, 'error')
+            send({
+              ...toErrorEnvelope(info),
+              model: model.label,
+              ...(chatId ? { chatId } : {}),
+              ...(chatPath ? { chatPath } : {}),
+              turnId,
+            })
             return finish()
           }
 
           const final = text.length ? text : doneText
+          const stopped = aborted === true
           if (chatId && !isTemp) {
-            if (final.trim()) {
+            if (final.trim() || stopped) {
               const turnMeta = formatTurnMeta({
                 durationMs: Date.now() - turnStartedAt,
                 ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                 ...(usage ? { tokens: usage } : {}),
                 contextWindow,
                 model: model.label,
+                ...(stopped ? { stopped: true } : {}),
               })
               const saved = await repo.appendTurn(chatId, {
                 role: 'assistant',
@@ -548,6 +773,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               })
               chatPath = saved.path
             }
+            writeJournal({
+              type: 'done',
+              final,
+              steps,
+              ...(stopped ? { aborted: true } : {}),
+              model: model.label,
+            })
+            if (journalVaultDir && journalChatId) discardTurnJournal(journalVaultDir, journalChatId)
             // Auto-compression during the turn is persisted the same way /compress works.
             if (autoCompressed && final.trim()) {
               try {
@@ -572,12 +805,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             }
           }
           // Background memory review (after the reply; durable queue + gate; never blocks chat / tests).
-          if (memoryReview && chatId && !isTemp && final.trim()) {
+          if (memoryReview && chatId && !isTemp && final.trim() && !stopped) {
             void memoryReview({
               repo,
               vaultDir,
               chatId,
-              userText: prompt,
+              userText: memoryPrompt,
               assistantText: final,
               cfg,
               createModel,
@@ -585,7 +818,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               now: deps.now,
             }).catch(() => {});
           }
-          stopPoll()
 
           send({
             type: 'done',
@@ -596,22 +828,47 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             chatId,
             chatPath,
             steps,
+            turnId,
             ...(usage ? { usage } : {}),
-            ...(aborted ? { aborted: true } : {}),
+            ...(aborted ? { aborted: true, stopped: true } : {}),
           })
+          if (session) sessions.finish(session, finalSessionStatus)
           finish()
         } catch (e) {
-          send({ error: errorMessage(e) })
+          pollStop?.()
+          const info = classifyAgentError({ message: errorMessage(e), provider: errorProvider, model: errorModel })
+          writeJournal({ type: 'error', message: info.message, code: info.code })
+          send({
+            ...toErrorEnvelope(info),
+            ...(errorModel ? { model: errorModel } : {}),
+            ...(journalChatId ? { chatId: journalChatId } : {}),
+            turnId,
+          })
+          if (session) sessions.finish(session, 'error')
           finish()
         } finally {
           // Any approval still pending when the turn ends (abort, error, disconnect) resolves as deny.
           approvalBridge.denyAll(turnApprovalIds)
           turnApprovalIds.clear()
+          if (session) {
+            approvalBridge.denyAll(session.approvalIds)
+            session.approvalIds.clear()
+            sessions.remove(session)
+            if (activeSession === session) activeSession = null
+          }
+          pollStop?.()
+          abortCleanup?.()
+          slot?.release()
         }
       },
       cancel() {
         approvalBridge.denyAll(turnApprovalIds)
         turnApprovalIds.clear()
+        activeSession?.abortController.abort()
+        if (activeSession) {
+          approvalBridge.denyAll(activeSession.approvalIds)
+          activeSession.approvalIds.clear()
+        }
       },
     })
     return new Response(stream, { status: 200, headers: SSE_HEADERS })

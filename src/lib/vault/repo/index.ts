@@ -1,5 +1,8 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { createVaultWriter } from '../writer';
 import { openIndex } from '../index';
+import { patchReliabilityState } from '../reliabilityState';
 import { createVaultWatcher, type VaultEvent } from '../watch';
 import { notesOps } from './notes';
 import { tasksOps } from './tasks';
@@ -18,12 +21,47 @@ export type * from './types';
  * Every write goes through VaultWriter (atomic, debounced, self-echo suppressed)
  * and updates the SQLite index in the same call, so reads see it immediately.
  */
+function isIndexCorruption(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null
+  const code = e?.code ?? ''
+  const message = e?.message ?? ''
+  return /SQLITE_CORRUPT|SQLITE_NOTADB|SQLITE_IOERR/i.test(code) || /file is not a database|database disk image is malformed|corrupt|malformed disk image/i.test(message)
+}
+
+function quarantineIndex(vaultDir: string, reason: string): void {
+  const dir = path.join(vaultDir, '.flowr')
+  const stamp = Date.now()
+  for (const name of ['index.sqlite', 'index.sqlite-wal', 'index.sqlite-shm']) {
+    try {
+      fs.renameSync(path.join(dir, name), path.join(dir, `${name}.corrupt-${stamp}`))
+    } catch {
+      /* file may not exist */
+    }
+  }
+  patchReliabilityState(vaultDir, {
+    safeMode: { at: new Date().toISOString(), reason: reason.slice(0, 300) },
+  })
+}
+
 export function createRepo(
   vaultDir: string,
   opts: { watch?: boolean; debounceMs?: number; onEvent?: (e: VaultEvent) => void } = {},
 ) {
   const writer = createVaultWriter(vaultDir, { debounceMs: opts.debounceMs });
-  const index = openIndex(vaultDir);
+  let index: ReturnType<typeof openIndex>
+  try {
+    index = openIndex(vaultDir)
+  } catch (err) {
+    if (!isIndexCorruption(err)) throw err
+    // Safe mode: quarantine the corrupt index, recreate it, and let the service rebuild from files.
+    quarantineIndex(vaultDir, err instanceof Error ? err.message : String(err))
+    index = openIndex(vaultDir)
+    try {
+      index.rebuildFromVault()
+    } catch {
+      /* service will retry when docCount() === 0 */
+    }
+  }
   const ctx: RepoContext = { vaultDir, writer, index };
 
   const watcher = opts.watch

@@ -12,6 +12,8 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const net = require('net');
 const os = require('os');
+const http = require('http');
+const { spawnSync } = require('child_process');
 
 // Must match PAGE_MARGIN_MM in src/components/modals/PdfExportModal.tsx.
 const PAGE_MARGIN_MM_EXPORT = 15;
@@ -93,6 +95,54 @@ let mainWindow;
 // Dev mode loads an already-running dev server (override with PORT=); packaged
 // builds pick a free port and start the forked Next server themselves.
 let nextPort = Number(process.env.PORT) || 3000;
+let quitCleanupStarted = false;
+let rendererCrashReloads = [];
+
+function postFlushAndWait(port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    try {
+      const req = http.request(
+        { host: '127.0.0.1', port, path: '/api/vault/flush', method: 'POST', headers: { 'content-length': 0 }, timeout: timeoutMs },
+        (res) => { res.resume(); res.on('end', finish); res.on('error', finish); },
+      );
+      req.on('timeout', () => { try { req.destroy(); } catch (_) {} finish(); });
+      req.on('error', finish);
+      req.end();
+    } catch (_) { finish(); }
+    setTimeout(finish, timeoutMs + 250);
+  });
+}
+
+function killServerTree() {
+  if (!nextServer) return;
+  const srv = nextServer;
+  nextServer = null;
+  try {
+    if (process.platform === 'win32' && srv.pid) {
+      spawnSync('taskkill', ['/pid', String(srv.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    } else {
+      srv.kill('SIGKILL');
+    }
+  } catch (_) {
+    try { srv.kill(); } catch (__) {}
+  }
+}
+
+function recoverRenderer(win, reason) {
+  const now = Date.now();
+  rendererCrashReloads = rendererCrashReloads.filter((t) => now - t < 60_000);
+  if (rendererCrashReloads.length >= 2) {
+    debugLog('[CRASH] renderer reload limit reached — not reloading again');
+    return;
+  }
+  rendererCrashReloads.push(now);
+  debugLog('[CRASH] reloading renderer after: ' + reason);
+  setTimeout(() => {
+    try { if (win && !win.isDestroyed()) win.webContents.reload(); } catch (e) { debugLog('[CRASH] reload failed: ' + e.message); }
+  }, 400);
+}
 
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
@@ -352,6 +402,7 @@ async function createWindow() {
 
   mainWindow.webContents.on('render-process-gone', (event, details) => {
     debugLog('[CRASH] render-process-gone: ' + JSON.stringify(details));
+    if (details && details.reason && details.reason !== 'clean-exit') recoverRenderer(mainWindow, details.reason);
   });
   mainWindow.on('unresponsive', () => {
     debugLog('[CRASH] window unresponsive');
@@ -397,6 +448,7 @@ async function createWindow() {
 
   mainWindow.webContents.on('crashed', () => {
     debugLog(`[WEB-CONTENTS] CRASHED!`);
+    recoverRenderer(mainWindow, 'crashed event');
   });
 
   const { session } = require('electron');
@@ -598,10 +650,19 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (nextServer) {
-    nextServer.kill();
-    debugLog('Next.js server closed');
-  }
   if (process.platform !== 'darwin') app.quit();
   debugLog('=== Flowr exiting ===');
+});
+
+// Flush active turns/pending approvals, kill tracked shell children and stop the forked server before exit.
+app.on('before-quit', (event) => {
+  if (quitCleanupStarted) return;
+  event.preventDefault();
+  quitCleanupStarted = true;
+  debugLog('before-quit: flushing vault and stopping server');
+  postFlushAndWait(nextPort, 1500).finally(() => {
+    killServerTree();
+    debugLog('Next.js server closed');
+    app.quit();
+  });
 });

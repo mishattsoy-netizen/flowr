@@ -479,7 +479,7 @@ describe('built-in loop — retries and errors', () => {
     const { client, calls } = scriptedModel([{ throw: new ModelError('fake', 'still overloaded', { status: 503 }) }])
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
     expect(calls).toHaveLength(3)
-    expect(events[events.length - 1]).toEqual({ type: 'error', message: 'still overloaded' })
+    expect(events[events.length - 1]).toEqual({ type: 'error', message: 'still overloaded', provider: 'fake', status: 503, retryable: true })
     expect(events.some((e) => e.type === 'done')).toBe(false)
   })
 
@@ -487,7 +487,7 @@ describe('built-in loop — retries and errors', () => {
     const { client, calls } = scriptedModel([{ throw: new ModelError('fake', 'bad key', { status: 401, retryable: false }) }])
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
     expect(calls).toHaveLength(1)
-    expect(events[events.length - 1]).toEqual({ type: 'error', message: 'bad key' })
+    expect(events[events.length - 1]).toEqual({ type: 'error', message: 'bad key', provider: 'fake', status: 401, retryable: false })
   })
 })
 

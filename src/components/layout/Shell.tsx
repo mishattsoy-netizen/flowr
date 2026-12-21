@@ -17,6 +17,7 @@ import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
 import { AIAssistant } from '../assistant/AIAssistant';
@@ -376,7 +377,9 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
               isDesktop() && "bg-sidebar border border-[var(--bone-10)] rounded-2xl shadow-sm"
             )}>
               <div className="h-full">
-                <Sidebar forceFull={currentSidebarCollapsed && isTabsHeaderVisible} initialEntityId={initialEntityId} />
+                <ErrorBoundary label="sidebar" resetKey={activeEntityId ?? 'dashboard'}>
+                  <Sidebar forceFull={currentSidebarCollapsed && isTabsHeaderVisible} initialEntityId={initialEntityId} />
+                </ErrorBoundary>
               </div>
             </div>
 
@@ -419,12 +422,16 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
               isDesktop() && !splitViewActive && "bg-[var(--app-background)] border border-[var(--bone-10)] rounded-2xl shadow-sm"
             )}>
               {splitViewActive ? (
-                <SplitViewLayout />
+                <ErrorBoundary label="split view" resetKey={activeEntityId ?? 'dashboard'}>
+                  <SplitViewLayout />
+                </ErrorBoundary>
               ) : (
                 <>
                   {!isDesktop() && <HeaderBar resolvedEntityId={shellStoreHydrated ? (activeEntityId ?? 'dashboard') : (initialEntityId ?? 'dashboard')} />}
                   <main className="flex-1 flex flex-col overflow-hidden relative min-h-0">
-                    {children}
+                    <ErrorBoundary label="page" resetKey={activeEntityId ?? 'dashboard'}>
+                      {children}
+                    </ErrorBoundary>
                   </main>
                 </>
               )}

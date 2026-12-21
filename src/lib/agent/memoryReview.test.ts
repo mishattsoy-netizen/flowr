@@ -125,6 +125,7 @@ describe('background memory review worker', () => {
     expect(await repo.listMemories()).toHaveLength(0)
     expect(calls[0].messages[0].content).toContain('Return ONLY a JSON object')
     expect(calls[0].messages[1].content).toContain('Remember: I prefer short')
+    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
     expect((await readReviewQueue(vaultDir)).jobs).toHaveLength(0)
   })
 
@@ -188,16 +189,19 @@ describe('background memory review worker', () => {
     expect(q.turnsSinceReview['k_4abcd234']).toBe(1)
   })
 
-  it('durable queue: a failed model call never throws into chat and the job is cleared', async () => {
+  it('durable queue: a failed model call never throws into chat and stays queued for retry', async () => {
     const deps = makeDeps(async () => {
       throw new Error('model exploded')
     })
     await scheduleMemoryReview({ repo, vaultDir, chatId: 'k_5abcd234', userText: 'Remember: I prefer tea', assistantText: 'ok', ...deps })
-    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
-    expect((await readReviewQueue(vaultDir)).jobs).toHaveLength(0)
+    await waitFor(async () => ((await readReviewQueue(vaultDir)).jobs[0]?.attempts ?? 0) === 1)
+    const q = await readReviewQueue(vaultDir)
+    expect(q.jobs).toHaveLength(1)
+    expect(q.jobs[0]).toMatchObject({ attempts: 1, lastError: 'model exploded' })
     expect(await repo.listMemories()).toHaveLength(0)
-    // a second pass on the empty queue is harmless
+    // a manual second pass retries the failed job without throwing (attempt counter grows)
     await expect(processMemoryReviewQueue(repo, vaultDir, deps)).resolves.toBeUndefined()
+    expect((await readReviewQueue(vaultDir)).jobs[0].attempts).toBeGreaterThanOrEqual(1)
   })
 
   it('temp/no-chat turns are never queued', async () => {

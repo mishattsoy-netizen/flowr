@@ -17,6 +17,7 @@ import {
   Minimize2,
   PenLine,
   Reply,
+  Square,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react'
@@ -35,6 +36,10 @@ import { StepsBlock, StatusLine } from './StepsBlock'
 import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
 import { CapabilitySwitchCard } from './CapabilitySwitchCard'
 import { ApprovalCard } from './ApprovalCard'
+import { ErrorCard } from './ErrorCard'
+import { RecoveryCard } from './RecoveryCard'
+import { HealthStrip } from './HealthStrip'
+import { TeamPanel } from './TeamPanel'
 import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -311,6 +316,7 @@ const MessageRow = memo(function MessageRow({
           durationMs={m.durationMs}
         />
       ) : null}
+      {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {showStatus ? (
         <div className="flex items-center py-0.5">
           <StatusLine
@@ -342,7 +348,25 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
-      {m.error ? (
+      {m.recovered ? <RecoveryCard turn={m.recovered} /> : null}
+      {m.stopped && !m.recovered && !m.streaming && isLast ? (
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] leading-none text-[var(--bone-60)]">
+          <span className="inline-flex items-center gap-1.5">
+            <Square className="h-3 w-3" strokeWidth={2} />
+            Stopped by you
+          </span>
+          <button
+            type="button"
+            onClick={() => void useChatStore.getState().continueReply()}
+            className="flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+          >
+            Continue
+          </button>
+        </div>
+      ) : null}
+      {m.errorInfo ? (
+        <ErrorCard info={m.errorInfo} />
+      ) : m.error ? (
         <div className="rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
           {m.error}
         </div>
@@ -578,6 +602,7 @@ export default function ChatPage() {
 
   const composer = (
     <div className="w-full">
+    <HealthStrip />
     <Composer
       input={input}
       onInput={(v) => {
@@ -601,7 +626,7 @@ export default function ChatPage() {
       focusSignal={composerFocus}
     />
     {notice ? (
-      <div className="-mt-2 flex items-start gap-1.5 px-7 pb-3 text-[13px] leading-relaxed text-danger">
+      <div className={cn('-mt-2 flex items-start gap-1.5 px-7 pb-3 text-[13px] leading-relaxed', notice.kind === 'error' ? 'text-danger' : 'text-[var(--bone-70)]')}>
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
         <span className="flex-1">{notice.text}</span>
         <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-60)] hover:text-[var(--bone-100)]">

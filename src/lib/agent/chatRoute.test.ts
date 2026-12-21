@@ -14,6 +14,9 @@ import {
 import { ModelError, type ChatMessage, type ModelClient, type ModelRequest, type ModelToolCall } from './models/types'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import type { VaultService } from '@/lib/vault/service'
+import { TurnSessionRegistry } from './sessions'
+import { createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
+import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJournal'
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -270,7 +273,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(18)
+    expect(m.toolLists[0]).toHaveLength(21)
   })
 
   it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
@@ -355,7 +358,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(18)
+    expect(m.toolLists[0]).toHaveLength(21)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -466,7 +469,7 @@ describe('chat route — reasoning controls', () => {
 })
 
 describe('chat route — errors', () => {
-  it('emits an {error} frame with HTTP 200 when the model fails, and stores no assistant turn', async () => {
+  it('emits an error envelope with HTTP 200 when the model fails, and stores the error card on an assistant turn', async () => {
     const m = scriptedModel([{ throws: new ModelError('fake', 'bad key', { status: 401, retryable: false }) }])
     const { chat } = handlers(m.client)
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
@@ -474,17 +477,19 @@ describe('chat route — errors', () => {
     const { frames, done } = await readSse(res)
     expect(done).toBe(true)
     const err = frames.find((f) => typeof f.error === 'string')
-    expect(err).toEqual({ error: 'bad key', model: 'fake · test' })
+    expect(err).toMatchObject({ error: 'bad key', model: 'fake · test', code: 'invalid_api_key' })
+    expect(Array.isArray(err?.actions)).toBe(true)
     expect(frames.some((f) => f.type === 'done')).toBe(false)
 
     const chats = await repo.listChats()
     expect(chats).toHaveLength(1)
     const saved = await repo.getChat(chats[0].id)
     expect(saved?.body).toContain('## User\n\nhello')
-    expect(saved?.body).not.toContain('## Flowr')
+    expect(saved?.body).toContain('## Flowr')
+    expect(saved?.body).toContain('"code":"invalid_api_key"')
   })
 
-  it('emits an error frame when no model is configured and writes no chat', async () => {
+  it('emits an error envelope when no model is configured and writes no chat', async () => {
     const deps: ChatRouteDeps = {
       getVault: async () => service,
       createModel: () => {
@@ -495,11 +500,16 @@ describe('chat route — errors', () => {
     const handler = createChatHandler(deps)
     const { frames, done } = await readSse(await handler(postJson('http://localhost/api/ai/chat', { prompt: 'hi' })))
     expect(done).toBe(true)
-    expect(frames).toEqual([{ error: 'No model is selected — choose one in Settings → Models.', model: 'system' }])
+    expect(frames).toHaveLength(1)
+    expect(frames[0]).toMatchObject({
+      error: 'No model is selected — choose one in Settings → Models.',
+      model: 'system',
+      code: 'model_not_found',
+    })
     expect(await repo.listChats()).toHaveLength(0)
   })
 
-  it('emits an error frame when no vault is open', async () => {
+  it('emits an error envelope when no vault is open', async () => {
     const handler = createChatHandler({
       getVault: async () => null,
       createModel: () => scriptedModel([]).client,
@@ -507,7 +517,9 @@ describe('chat route — errors', () => {
     })
     const { frames, done } = await readSse(await handler(postJson('http://localhost/api/ai/chat', { prompt: 'hi' })))
     expect(done).toBe(true)
-    expect(frames).toEqual([{ error: 'No vault is open — open a vault first.' }])
+    expect(frames).toHaveLength(1)
+    expect(frames[0]).toMatchObject({ error: 'No vault is open — open a vault first.', code: 'unknown' })
+    expect(Array.isArray(frames[0].actions)).toBe(true)
   })
 
   it('missing prompt → error frame; malformed body → 400 JSON', async () => {
@@ -731,5 +743,147 @@ describe('compress route', () => {
     const failed = await broken(postJson('http://localhost/api/ai/chat/compress', { chatId }))
     expect(failed.status).toBe(500)
     expect((await failed.json()).error).toBe('provider down')
+  })
+})
+
+// ── Slice 5d: stop / continue / retry / journal / sessions ───────────────────
+
+describe('chat route — reliability (stop, continue, retry, journal)', () => {
+  function relDeps(model: ModelClient, sessions: TurnSessionRegistry): ChatRouteDeps {
+    return {
+      getVault: async () => service,
+      createModel: () => model,
+      readEnv: () => ({}),
+      sessions,
+      memoryReview: null,
+      engineOptions: { retryDelaysMs: [1, 1] },
+    }
+  }
+
+  it('stop endpoint aborts only the targeted turn, saves partial text + stopped meta, and cleans the journal', async () => {
+    const sessions = new TurnSessionRegistry()
+    const chat = await repo.createChat({ title: 'Stop test' })
+    const started: { resolve?: () => void; onStart?: () => void } = {}
+    const abortable: ModelClient = {
+      label: 'fake · test',
+      async chat(req) {
+        req.onDelta?.('Partial answer')
+        started.onStart?.()
+        await new Promise<void>((resolve) => {
+          started.resolve = resolve
+          if (req.signal?.aborted) return resolve()
+          req.signal?.addEventListener('abort', () => resolve(), { once: true })
+          setTimeout(resolve, 2000)
+        })
+        return { text: '', toolCalls: [] }
+      },
+    }
+    const handler = createChatHandler(relDeps(abortable, sessions))
+    const stopReq = createStopHandler({ sessions })
+    const res = await handler(postJson('http://localhost/api/ai/chat', { prompt: 'write something', chatId: chat.id }))
+    // Wait until the partial delta reached the durable journal before pressing Stop.
+    for (let i = 0; i < 50; i++) {
+      if (recoverTurnJournal(vaultDir, chat.id)?.text.includes('Partial answer')) break
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    expect(recoverTurnJournal(vaultDir, chat.id)?.text).toContain('Partial answer')
+    const stopRes = await stopReq(postJson('http://localhost/api/ai/chat/stop', { chatId: chat.id }))
+    expect(stopRes.status).toBe(200)
+    expect(await stopRes.json()).toMatchObject({ ok: true, stopped: true, chatId: chat.id })
+    started.resolve?.()
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(frames.at(-1)).toMatchObject({ type: 'done', chatId: chat.id, aborted: true, stopped: true })
+    const saved = await repo.getChat(chat.id)
+    expect(saved?.body).toContain('Partial answer')
+    expect(saved?.body).toContain('"stopped":true')
+    expect(listDirtyJournals(vaultDir)).not.toContain(chat.id)
+    expect(sessions.findByChat(chat.id)).toBeUndefined()
+  })
+
+  it('continue reuses the last user turn and passes the partial assistant reply to the model', async () => {
+    const sessions = new TurnSessionRegistry()
+    const chat = await repo.createChat({ title: 'Continue test' })
+    await repo.appendTurn(chat.id, { role: 'user', content: 'explain trading' })
+    const partialMeta = JSON.stringify({ durationMs: 10, stopped: true })
+    await repo.appendTurn(chat.id, { role: 'assistant', content: 'Trading is ', toolLog: undefined, meta: partialMeta })
+    const m = scriptedModel([{ text: 'about risk management.' }])
+    const handler = createChatHandler(relDeps(m.client, sessions))
+    const res = await handler(postJson('http://localhost/api/ai/chat', { prompt: '', mode: 'continue', chatId: chat.id }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'about risk management.' })
+    const snapshot = m.snapshots[0]
+    expect(snapshot.some((x) => x.role === 'assistant' && x.content === 'Trading is')).toBe(true)
+    const finalUser = snapshot.at(-1)!
+    expect(finalUser.role).toBe('user')
+    expect(finalUser.content).toContain('Continue the previous reply')
+    const saved = await repo.getChat(chat.id)
+    expect(saved!.body.match(/## User/g)?.length).toBe(1)
+    expect(saved!.body).toContain('about risk management.')
+  })
+
+  it('continue after a crash passes journal partialText to the model without duplicating the user turn', async () => {
+    const sessions = new TurnSessionRegistry()
+    const chat = await repo.createChat({ title: 'Crash continue' })
+    await repo.appendTurn(chat.id, { role: 'user', content: 'plan my week' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'start', at: 1, turnId: 't1', prompt: 'plan my week' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'text', at: 2, delta: 'Monday: ' })
+    const m = scriptedModel([{ text: 'gym, then study.' }])
+    const handler = createChatHandler(relDeps(m.client, sessions))
+    const res = await handler(
+      postJson('http://localhost/api/ai/chat', { prompt: '', mode: 'continue', chatId: chat.id, partialText: 'Monday: ' }),
+    )
+    const { done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(m.snapshots[0].some((x) => x.role === 'assistant' && x.content === 'Monday:')).toBe(true)
+    const saved = await repo.getChat(chat.id)
+    expect(saved!.body.match(/## User/g)?.length).toBe(1)
+  })
+
+  it('retry reuses the last user prompt, skips the failed error turn, and reports a typed error card', async () => {
+    const sessions = new TurnSessionRegistry()
+    const m1 = scriptedModel([{ throws: new ModelError('fake', 'rate limit exceeded; retry-after: 5', { status: 429 }) }])
+    const handler1 = createChatHandler(relDeps(m1.client, sessions))
+    const res1 = await handler1(postJson('http://localhost/api/ai/chat', { prompt: 'hello there' }))
+    const first = await readSse(res1)
+    const errFrame = first.frames.find((f) => typeof f.error === 'string')
+    expect(errFrame).toMatchObject({ code: 'rate_limited', retryAfterMs: 5000 })
+    const chats = await repo.listChats()
+    expect(chats).toHaveLength(1)
+    const chatId = chats[0].id
+    expect(listDirtyJournals(vaultDir)).not.toContain(chatId)
+
+    const m2 = scriptedModel([{ text: 'Recovered after retry' }])
+    const handler2 = createChatHandler(relDeps(m2.client, sessions))
+    const res2 = await handler2(postJson('http://localhost/api/ai/chat', { prompt: '', mode: 'retry', chatId }))
+    const second = await readSse(res2)
+    expect(second.frames.at(-1)).toMatchObject({ type: 'done', final: 'Recovered after retry' })
+    const snapshot = m2.snapshots[0]
+    // The previous error assistant turn is not fed back into the model; the original user prompt is.
+    expect(snapshot.some((x) => x.role === 'assistant' && x.content.includes('bad'))).toBe(false)
+    const lastUser = snapshot.filter((x) => x.role === 'user').at(-1)!
+    expect(stripDynamicTail(lastUser.content)).toBe('hello there')
+    const saved = await repo.getChat(chatId)
+    expect(saved!.body.match(/## User/g)?.length).toBe(1)
+    expect(saved!.body).toContain('Recovered after retry')
+  })
+
+  it('journal endpoint returns dirty partial turns and discards them', async () => {
+    const chat = await repo.createChat({ title: 'Journal test' })
+    await repo.appendTurn(chat.id, { role: 'user', content: 'make a report' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'start', at: 10, turnId: 't1', prompt: 'make a report' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'text', at: 11, delta: 'Drafting ' })
+    const getHandler = createJournalGetHandler({ getVault: async () => service })
+    const discard = createJournalDiscardHandler({ getVault: async () => service })
+    const res = await getHandler(new Request(`http://localhost/api/ai/chat/journal?chatId=${chat.id}`))
+    const json = (await res.json()) as { turn: { chatId: string; text: string; done: boolean } | null }
+    expect(json.turn).toMatchObject({ chatId: chat.id, text: 'Drafting ', done: false })
+    expect(recoverTurnJournal(vaultDir, chat.id)?.text).toBe('Drafting ')
+    const del = await discard.DELETE(new Request(`http://localhost/api/ai/chat/journal?chatId=${chat.id}`, { method: 'DELETE' }))
+    expect(del.status).toBe(200)
+    expect(listDirtyJournals(vaultDir)).not.toContain(chat.id)
+    const after = await getHandler(new Request(`http://localhost/api/ai/chat/journal?chatId=${chat.id}`))
+    expect(((await after.json()) as { turn: unknown }).turn).toBeNull()
   })
 })

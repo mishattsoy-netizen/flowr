@@ -8,6 +8,9 @@ import { hydrateFromVault } from '@/data/vaultSync'
 import { pumpSse } from '@/lib/chat/sse'
 import { parseChatTurns, type TranscriptTurn } from '@/lib/chat/transcript'
 import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
+import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/lib/agent/errors'
+import type { RecoveredTurn } from '@/lib/agent/turnJournal'
+import type { WorkerState } from '@/lib/agent/workers'
 
 /**
  * Vault-backed chat store (task 5.9). Replaces the legacy Supabase-era chat slice
@@ -70,8 +73,16 @@ export interface UiMessage {
   progressPct?: number | null
   /** Quoted message this message replies to (selection reply / whole-message reply). */
   quote?: { author: 'you' | 'flowr'; text: string }
+  /** The user pressed Stop during this reply (partial content kept). */
+  stopped?: boolean
+  /** Structured error card model for a failed turn (Slice 5d.2). */
+  errorInfo?: AgentErrorInfo | null
+  /** Recovered interrupted turn shown as a synthetic message before its journal is resumed/discarded. */
+  recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
   approvals?: UiApproval[]
+  /** Subagent workers for this reply (5d.6 foundation — rendered by TeamPanel when present). */
+  workers?: WorkerState[]
   /** Before/after card shown on the summary message after a compression. */
   compression?: {
     beforeTokens?: number
@@ -96,6 +107,12 @@ export interface SendOptions {
   initialStatus?: string
   /** Backdated start for the reply's timer so it continues from the previous turn's elapsed time. */
   startedAt?: number
+  /** Slice 5d: continue/retry an existing saved-chat turn (server reuses the last user message). */
+  mode?: 'normal' | 'continue' | 'retry'
+  /** Don't add a new user bubble (Continue / Retry). */
+  hideUser?: boolean
+  /** Partial assistant text passed to a continue request after an interrupted restart. */
+  partialText?: string
 }
 
 export interface ReplyTarget {
@@ -180,6 +197,20 @@ export interface ChatNotice {
   text: string
 }
 
+/** Live per-chat session state (Slice 5d.3): streams keep running when you switch chats. */
+export interface ChatSessionState {
+  key: string
+  chatId: string | null
+  mode: ChatMode
+  isStreaming: boolean
+  isCompressing: boolean
+  status: string | null
+  waitingApproval: boolean
+  unread: boolean
+  error: AgentErrorInfo | null
+  updatedAt: number
+}
+
 export interface ChatState {
   conversations: ChatSummary[]
   conversationsLoading: boolean
@@ -192,6 +223,10 @@ export interface ChatState {
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
   modelSelection: ModelSelection | null
+  /** Per-chat live sessions keyed by chatId (or "new"/"temp" before a chat id exists). */
+  sessions: Record<string, ChatSessionState>
+  /** Active chat's recovered interrupted turn (from the durable journal), if any. */
+  recovery: RecoveredTurn | null
   /** Vault-level agent preset from flowr.yaml (light | default | max). */
   vaultAgentPreset: ChatAgentPreset
   /** Per-chat agent preset override (localStorage); null = use the vault preset. */
@@ -212,6 +247,12 @@ export interface ChatState {
   openChat: (id: string) => Promise<void>
   send: (prompt: string, opts?: SendOptions) => Promise<void>
   stop: () => void
+  /** Continue the last stopped/interrupted reply without creating a duplicate user message. */
+  continueReply: () => Promise<void>
+  /** Retry the last failed/interrupted user message (reuses it; no duplicate). */
+  retryReply: () => Promise<void>
+  /** Discard a recovered journal turn and its synthetic message. */
+  discardRecovery: () => Promise<void>
   compress: () => Promise<void>
   removeChat: (id: string) => Promise<void>
   renameChat: (id: string, title: string) => Promise<void>
@@ -225,9 +266,50 @@ export interface ChatState {
   resolveApproval: (id: string, decision: ApprovalChoice) => Promise<void>
 }
 
-let controller: AbortController | null = null
 let seq = 0
 const nextId = (prefix: string) => `${prefix}-${++seq}`
+
+// Slice 5d: multiple chats can stream at once — controllers/turn ids are per session key.
+const sessionControllers = new Map<string, AbortController>()
+const sessionTurnIds = new Map<string, string>()
+const backgroundMessages = new Map<string, UiMessage[]>()
+
+export function chatSessionKey(state: { mode: ChatMode; activeChatId: string | null }): string {
+  return state.mode === 'chat' && state.activeChatId ? state.activeChatId : state.mode === 'temp' ? 'temp' : 'new'
+}
+
+function makeTurnId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  } catch {
+    /* fall through */
+  }
+  return `turn-${Date.now()}-${++seq}`
+}
+
+function recoveredToUi(turn: RecoveredTurn): UiMessage {
+  return {
+    id: nextId('rec'),
+    role: 'assistant',
+    content: turn.text,
+    tools: turn.tools.map((t, i) => ({
+      id: t.id || `rec-tool-${i}`,
+      name: t.name,
+      args: t.args,
+      state: t.ok ? ('ok' as const) : ('error' as const),
+      ...(t.summary ? { summary: t.summary } : {}),
+      ...(t.detail ? { detail: t.detail } : {}),
+    })),
+    ...(turn.reasoning ? { reasoning: turn.reasoning } : {}),
+    ...(turn.usage ? { tokens: turn.usage } : {}),
+    ...(turn.model ? { model: turn.model } : {}),
+    streaming: false,
+    status: null,
+    startedAt: turn.startedAt || undefined,
+    stopped: turn.aborted || turn.done,
+    recovered: turn,
+  }
+}
 
 const PROVIDER_LABELS: Record<string, string> = {
   ollama: 'Ollama',
@@ -290,6 +372,8 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
     ...(meta?.model ? { model: meta.model } : {}),
+    ...(meta?.stopped ? { stopped: true } : {}),
+    ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
   }
 }
 
@@ -379,13 +463,69 @@ export function estimateHistoryTokens(messages: UiMessage[]): number {
 }
 
 export const useChatStore = create<ChatState>()((set, get) => {
-  const patchMessage = (id: string, patch: (m: UiMessage) => UiMessage) =>
-    set((st) => ({ messages: st.messages.map((m) => (m.id === id ? patch(m) : m)) }))
-
-  const abortStream = () => {
-    controller?.abort()
-    controller = null
+  /** Patch a message in whichever session owns it (active transcript or a live background buffer). */
+  const patchMessageFor = (key: string, id: string, patch: (m: UiMessage) => UiMessage) => {
+    if (key === chatSessionKey(get())) {
+      set((st) => ({ messages: st.messages.map((m) => (m.id === id ? patch(m) : m)) }))
+    } else {
+      const arr = backgroundMessages.get(key) ?? []
+      backgroundMessages.set(
+        key,
+        arr.map((m) => (m.id === id ? patch(m) : m)),
+      )
+    }
   }
+
+  const updateSession = (key: string, patch: Partial<ChatSessionState>) => {
+    set((st) => {
+      const cur = st.sessions[key]
+      const base: ChatSessionState =
+        cur ??
+        {
+          key,
+          chatId: key === 'new' || key === 'temp' ? null : key,
+          mode: key === 'temp' ? 'temp' : key === 'new' ? 'new' : 'chat',
+          isStreaming: false,
+          isCompressing: false,
+          status: null,
+          waitingApproval: false,
+          unread: false,
+          error: null,
+          updatedAt: Date.now(),
+        }
+      return { sessions: { ...st.sessions, [key]: { ...base, ...patch, updatedAt: Date.now() } } }
+    })
+  }
+
+  const syncActiveStreaming = () => {
+    const st = get()
+    const key = chatSessionKey(st)
+    set({ isStreaming: !!st.sessions[key]?.isStreaming })
+  }
+
+  /** Load a dirty turn journal for the active saved chat and append its synthetic recovered message. */
+  const loadRecoveryFor = async (chatId: string): Promise<void> => {
+    try {
+      const res = await fetch(`/api/ai/chat/journal?chatId=${encodeURIComponent(chatId)}`)
+      if (!res.ok) return
+      const json = (await res.json()) as { turn?: RecoveredTurn | null }
+      if (!json.turn || get().activeChatId !== chatId || get().mode !== 'chat') return
+      const rec = json.turn
+      // A live session for this chat already owns the UI messages.
+      if (get().sessions[chatId]?.isStreaming) return
+      set((st) => ({
+        recovery: rec,
+        messages: [...st.messages, recoveredToUi(rec)],
+      }))
+    } catch {
+      /* recovery is best-effort; the chat still loads from disk */
+    }
+  }
+
+  const denyMessageApprovals = (m: UiMessage): UiMessage => ({
+    ...m,
+    approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
+  })
 
   return {
     conversations: [],
@@ -399,6 +539,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
+    sessions: {},
+    recovery: null,
     vaultAgentPreset: 'default',
     agentPreset: null,
     contextWindow: null,
@@ -440,7 +582,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     newChat: () => {
-      abortStream()
+      const st = get()
+      const oldKey = chatSessionKey(st)
+      const oldSess = st.sessions[oldKey]
+      // Keep a streaming background chat alive when you start/view another chat.
+      if (oldSess?.isStreaming || oldSess?.isCompressing) backgroundMessages.set(oldKey, st.messages)
       set({
         mode: 'new',
         activeChatId: null,
@@ -449,12 +595,24 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        recovery: null,
         agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
       })
     },
 
     startTempChat: () => {
-      abortStream()
+      const st = get()
+      const oldKey = chatSessionKey(st)
+      const oldSess = st.sessions[oldKey]
+      if (oldKey === 'temp' && (oldSess?.isStreaming || oldSess?.isCompressing)) {
+        sessionControllers.get('temp')?.abort()
+        sessionControllers.delete('temp')
+        backgroundMessages.delete('temp')
+      } else if (oldSess?.isStreaming || oldSess?.isCompressing) {
+        backgroundMessages.set(oldKey, st.messages)
+      }
+      const sessions = { ...st.sessions }
+      delete sessions.temp
       set({
         mode: 'temp',
         activeChatId: null,
@@ -463,12 +621,43 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        recovery: null,
+        sessions,
         agentPreset: readStoredPreset(chatPresetStorageKey('temp', null)),
       })
     },
 
     openChat: async (id) => {
-      abortStream()
+      const st = get()
+      const oldKey = chatSessionKey(st)
+      const oldSess = st.sessions[oldKey]
+      if (oldKey !== id && (oldSess?.isStreaming || oldSess?.isCompressing)) {
+        backgroundMessages.set(oldKey, st.messages)
+      }
+      const liveSess = st.sessions[id]
+      const liveBuf = backgroundMessages.get(id)
+      const sessions = { ...st.sessions }
+      if (sessions[id]) sessions[id] = { ...sessions[id], unread: false }
+      if (oldKey === id && oldSess?.isStreaming) {
+        set({ sessions })
+        return
+      }
+      if (liveSess && liveBuf) {
+        // Switching back to a chat that kept streaming in the background: show its live transcript.
+        set({
+          mode: 'chat',
+          activeChatId: id,
+          messages: liveBuf,
+          isStreaming: liveSess.isStreaming,
+          notice: null,
+          lastUsage: null,
+          tempSummary: null,
+          recovery: null,
+          sessions,
+          agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
+        })
+        return
+      }
       set({
         mode: 'chat',
         activeChatId: id,
@@ -477,6 +666,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         notice: null,
         lastUsage: null,
         tempSummary: null,
+        recovery: null,
+        sessions,
         agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
       })
       try {
@@ -489,6 +680,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           lastUsage: meter.lastUsage,
           contextWindow: meter.contextWindow,
         })
+        await loadRecoveryFor(id)
       } catch (e) {
         set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
       }
@@ -497,15 +689,26 @@ export const useChatStore = create<ChatState>()((set, get) => {
     send: async (raw, opts) => {
       const text = raw.trim()
       const s = get()
-      if (!text || s.isStreaming || s.isCompressing) return
-      if (text === '/compress' || text === '/compact') {
+      const mode = opts?.mode ?? 'normal'
+      const startKey = chatSessionKey(s)
+      const existing = s.sessions[startKey]
+      const busy = s.isStreaming || s.isCompressing || !!existing?.isStreaming || !!existing?.isCompressing
+      if (busy) return
+      const hideUser = opts?.hideUser === true
+      if (!text && mode === 'normal' && !hideUser) return
+      if (mode === 'normal' && !hideUser && (text === '/continue' || text === '/retry')) {
+        if (text === '/continue') await get().continueReply()
+        else await get().retryReply()
+        return
+      }
+      if (mode === 'normal' && !hideUser && (text === '/compress' || text === '/compact')) {
         await get().compress()
         return
       }
       set({ notice: null })
 
       const prev = s.messages
-      const reply = s.replyTo
+      const reply = mode === 'normal' && !hideUser ? s.replyTo : null
       const promptForModel = reply ? `${formatQuotePrompt(reply)}\n\n${text}` : text
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
       const userMsg: UiMessage = {
@@ -526,14 +729,35 @@ export const useChatStore = create<ChatState>()((set, get) => {
         statusProgress: !!opts?.initialStatus,
         startedAt: opts?.startedAt ?? Date.now(),
       }
-      set({ messages: [...prev, userMsg, assistant], isStreaming: true, replyTo: null })
-
+      const turnId = makeTurnId()
       const ctrl = new AbortController()
-      controller = ctrl
+      let sessionKey = startKey
+      sessionControllers.set(sessionKey, ctrl)
+      sessionTurnIds.set(sessionKey, turnId)
+      updateSession(sessionKey, {
+        chatId: s.mode === 'chat' ? s.activeChatId : null,
+        mode: s.mode,
+        isStreaming: true,
+        isCompressing: false,
+        status: opts?.initialStatus ?? 'thinking',
+        waitingApproval: false,
+        unread: false,
+        error: null,
+      })
+      set({
+        messages: hideUser ? [...prev, assistant] : [...prev, userMsg, assistant],
+        isStreaming: true,
+        replyTo: null,
+      })
+
+      const patchA = (patch: (m: UiMessage) => UiMessage) => patchMessageFor(sessionKey, aId, patch)
       let currentChatId = s.mode === 'chat' ? s.activeChatId : null
       let streamErrored = false
       let doneSeen = false
       let statusLocked = !!opts?.initialStatus
+      let nonOkInfo: AgentErrorInfo | null = null
+      const fallbackProvider = s.modelSelection?.provider
+      const fallbackModel = s.modelSelection?.model
 
       try {
         const res = await fetch('/api/ai/chat', {
@@ -542,6 +766,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           signal: ctrl.signal,
           body: JSON.stringify({
             prompt: promptForModel,
+            ...(mode !== 'normal' ? { mode } : {}),
+            ...(opts?.partialText ? { partialText: opts.partialText } : {}),
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}),
@@ -551,70 +777,91 @@ export const useChatStore = create<ChatState>()((set, get) => {
         })
         if (!res.ok) {
           const j = (await res.json().catch(() => null)) as { error?: string } | null
-          throw new Error(j?.error || `Request failed (${res.status})`)
+          nonOkInfo = normalizeErrorInfo(j, {
+            message: j?.error || `Request failed (${res.status})`,
+            provider: fallbackProvider,
+            model: fallbackModel,
+          })
+          throw new Error(nonOkInfo.message)
         }
         await pumpSse(res, (frame) => {
           if (typeof frame.error === 'string') {
             streamErrored = true
-            patchMessage(aId, (m) => ({
-              ...m,
-              streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+            const info = normalizeErrorInfo(frame as { error: string }, {
+              message: frame.error,
+              provider: fallbackProvider,
+              model: fallbackModel,
+            })
+            patchA((m) => ({
+              ...denyMessageApprovals(m),
+              streaming: false,
+              durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
               status: null,
               error: frame.error as string,
+              errorInfo: info,
               statusProgress: false,
               progressPct: null,
-              approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
               model: typeof frame.model === 'string' ? frame.model : m.model,
             }))
+            updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false, error: info })
+            return
+          }
+          if (frame.type === 'session') {
+            const cid = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
+            if (typeof frame.turnId === 'string' && frame.turnId) sessionTurnIds.set(sessionKey, frame.turnId)
+            if (cid) updateSession(sessionKey, { chatId: cid })
             return
           }
           if (typeof frame.contextWindow === 'number' && frame.contextWindow > 0) {
-            set({ contextWindow: Math.round(frame.contextWindow) })
+            if (sessionKey === chatSessionKey(get())) set({ contextWindow: Math.round(frame.contextWindow) })
           }
           if (typeof frame.status === 'string') {
             if (!statusLocked) {
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 status: frame.status as string,
                 statusProgress: frame.progress === true,
                 progressPct: null,
               }))
+              updateSession(sessionKey, { status: frame.status as string })
             }
             return
           }
           if (frame.type === 'progress' && typeof frame.pct === 'number') {
             if (!statusLocked) {
               const pct = Math.max(0, Math.min(100, frame.pct as number))
-              patchMessage(aId, (m) => ({ ...m, progressPct: pct }))
+              patchA((m) => ({ ...m, progressPct: pct }))
             }
             return
           }
           if (typeof frame.content === 'string' && frame.content.length > 0) {
             statusLocked = false
             const delta = frame.content
-            patchMessage(aId, (m) => ({
+            patchA((m) => ({
               ...m,
               content: m.content + delta,
               status: null,
               statusProgress: false,
               progressPct: null,
             }))
+            updateSession(sessionKey, { status: null })
             return
           }
           switch (frame.type) {
             case 'thinking':
               statusLocked = false
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 reasoning: (m.reasoning ?? '') + String(frame.delta ?? ''),
                 status: null,
                 statusProgress: false,
                 progressPct: null,
               }))
+              updateSession(sessionKey, { status: null })
               break
             case 'tool_call':
               statusLocked = false
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 status: null,
                 statusProgress: false,
@@ -624,9 +871,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   { id: String(frame.id), name: String(frame.name), args: frame.args, state: 'running' as const },
                 ],
               }))
+              updateSession(sessionKey, { status: null })
               break
             case 'tool_result':
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 tools: m.tools.map((t) =>
                   t.id === frame.id
@@ -643,7 +891,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             case 'approval_request': {
               const id = String(frame.id ?? '')
               if (!id) break
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 status: null,
                 statusProgress: false,
@@ -659,6 +907,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   },
                 ],
               }))
+              updateSession(sessionKey, { status: null, waitingApproval: true })
               break
             }
             case 'approval_resolved': {
@@ -666,10 +915,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
               const dec = frame.decision
               const choice: ApprovalChoice | null = dec === 'allow_once' || dec === 'allow_always' || dec === 'deny' ? dec : null
               if (!id || !choice) break
-              patchMessage(aId, (m) => ({
+              patchA((m) => ({
                 ...m,
                 approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, decision: choice, sending: false } : a)),
               }))
+              updateSession(sessionKey, { waitingApproval: false })
               break
             }
             case 'usage': {
@@ -677,8 +927,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 promptTokens: Number(frame.promptTokens) || 0,
                 completionTokens: Number(frame.completionTokens) || 0,
               }
-              patchMessage(aId, (m) => ({ ...m, tokens: usage }))
-              set({ lastUsage: usage })
+              patchA((m) => ({ ...m, tokens: usage }))
+              if (sessionKey === chatSessionKey(get())) set({ lastUsage: usage })
               break
             }
             case 'compressed': {
@@ -686,7 +936,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 tokensBefore: Number(frame.tokensBefore) || 0,
                 tokensAfter: Number(frame.tokensAfter) || 0,
               }
-              patchMessage(aId, (m) => ({ ...m, contextCompressed: cc }))
+              patchA((m) => ({ ...m, contextCompressed: cc }))
               break
             }
             case 'done': {
@@ -694,61 +944,205 @@ export const useChatStore = create<ChatState>()((set, get) => {
               const chatId = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
               if (s.mode !== 'temp' && chatId) {
                 currentChatId = chatId
-                set({ activeChatId: chatId, mode: 'chat' })
+                const oldKey = sessionKey
+                if (oldKey !== chatId) {
+                  const now = get()
+                  const activeKeyNow = chatSessionKey(now)
+                  const newSessions = { ...now.sessions }
+                  const oldS = newSessions[oldKey]
+                  delete newSessions[oldKey]
+                  if (oldS) newSessions[chatId] = { ...oldS, key: chatId, chatId, mode: 'chat' }
+                  const existingCtrl = sessionControllers.get(oldKey)
+                  if (existingCtrl) {
+                    sessionControllers.delete(oldKey)
+                    sessionControllers.set(chatId, existingCtrl)
+                  }
+                  const existingTurn = sessionTurnIds.get(oldKey)
+                  if (existingTurn) {
+                    sessionTurnIds.delete(oldKey)
+                    sessionTurnIds.set(chatId, existingTurn)
+                  }
+                  if (activeKeyNow === oldKey) {
+                    backgroundMessages.delete(oldKey)
+                    sessionKey = chatId
+                    set({ sessions: newSessions, activeChatId: chatId, mode: 'chat' })
+                  } else {
+                    const buf = backgroundMessages.get(oldKey)
+                    if (buf) {
+                      backgroundMessages.delete(oldKey)
+                      backgroundMessages.set(chatId, buf)
+                    }
+                    sessionKey = chatId
+                    set({ sessions: newSessions })
+                  }
+                }
               }
               // Tools may have created/edited vault items — refresh the app's entity list so sidebar + pill links see them.
               if (typeof window !== 'undefined') void hydrateFromVault().catch(() => {})
               const final = typeof frame.final === 'string' ? frame.final : ''
-              patchMessage(aId, (m) => ({
-                ...m,
-                streaming: false, durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+              const stopped = frame.aborted === true || frame.stopped === true
+              patchA((m) => ({
+                ...denyMessageApprovals(m),
+                streaming: false,
+                durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                 status: null,
+                statusProgress: false,
+                progressPct: null,
                 content: m.content || final,
-                approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
                 model: typeof frame.model === 'string' ? frame.model : m.model,
+                ...(stopped ? { stopped: true } : {}),
               }))
-              if (typeof frame.model === 'string' && frame.model) set({ modelLabel: frame.model })
+              if (typeof frame.model === 'string' && frame.model && sessionKey === chatSessionKey(get())) {
+                set({ modelLabel: frame.model })
+              }
+              updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false, error: null })
               break
             }
           }
         })
         if (!streamErrored && !doneSeen) {
-          patchMessage(aId, (m) =>
+          patchA((m) =>
             m.streaming
               ? {
-                  ...m,
+                  ...denyMessageApprovals(m),
                   streaming: false,
                   durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                   status: null,
-                  approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
+                  statusProgress: false,
+                  progressPct: null,
                 }
               : m,
           )
         }
       } catch (e) {
         const name = (e as { name?: string } | null)?.name
-        const denyPending = (m: UiMessage) => ({
-          ...m,
-          streaming: false,
-          durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
-          status: null,
-          approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
-        })
         if (name === 'AbortError') {
-          patchMessage(aId, denyPending)
+          patchA((m) => ({
+            ...denyMessageApprovals(m),
+            streaming: false,
+            durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+            status: null,
+            statusProgress: false,
+            progressPct: null,
+            stopped: true,
+          }))
+          updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false })
         } else {
           const message = e instanceof Error ? e.message : String(e)
-          patchMessage(aId, (m) => ({ ...denyPending(m), error: message }))
+          const info =
+            nonOkInfo ?? classifyAgentError({ message, provider: fallbackProvider, model: fallbackModel })
+          patchA((m) => ({
+            ...denyMessageApprovals(m),
+            streaming: false,
+            durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+            status: null,
+            statusProgress: false,
+            progressPct: null,
+            error: info.message,
+            errorInfo: info,
+          }))
+          updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false, error: info })
         }
       } finally {
-        if (controller === ctrl) controller = null
-        set({ isStreaming: false })
+        if (sessionControllers.get(sessionKey) === ctrl) sessionControllers.delete(sessionKey)
+        sessionTurnIds.delete(sessionKey)
+        const activeKeyNow = chatSessionKey(get())
+        updateSession(sessionKey, {
+          isStreaming: false,
+          status: null,
+          waitingApproval: false,
+          ...(activeKeyNow !== sessionKey ? { unread: true } : {}),
+        })
+        if (activeKeyNow === sessionKey) set({ isStreaming: false })
+        else syncActiveStreaming()
         if (get().mode !== 'temp') await get().loadConversations()
       }
     },
 
     stop: () => {
-      abortStream()
+      const st = get()
+      const key = chatSessionKey(st)
+      const ctrl = sessionControllers.get(key)
+      const turnId = sessionTurnIds.get(key)
+      const chatId = st.mode === 'chat' ? st.activeChatId : null
+      if (chatId || turnId) {
+        void fetch('/api/ai/chat/stop', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({ ...(chatId ? { chatId } : {}), ...(turnId ? { turnId } : {}) }),
+        }).catch(() => {})
+      }
+      ctrl?.abort()
+      set((s) => ({
+        messages: s.messages.map((m) => (m.streaming ? { ...m, stopped: true } : m)),
+      }))
+      updateSession(key, { isStreaming: false, status: null, waitingApproval: false })
+    },
+
+    continueReply: async () => {
+      const st = get()
+      if (st.mode === 'temp') {
+        const partial = [...st.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())
+        const prompt = partial
+          ? 'Continue the previous reply from where it stopped. Do not repeat the text that was already written — pick up from the last sentence and finish the answer.'
+          : 'The previous reply was stopped before any text was written. Answer the user’s last message now. Do not ask them to repeat it.'
+        await get().send(prompt, { hideUser: true })
+        return
+      }
+      if (!st.activeChatId) return
+      const recovery = st.recovery
+      const lastStopped = [...st.messages].reverse().find((m) => m.role === 'assistant' && m.stopped && !m.summary)
+      const partialText = recovery?.text || lastStopped?.content || ''
+      if (recovery) {
+        set((s) => ({
+          recovery: null,
+          messages: s.messages.map((m) => (m.recovered ? { ...m, recovered: null, stopped: true } : m)),
+        }))
+      }
+      await get().send('', { mode: 'continue', hideUser: true, partialText })
+    },
+
+    retryReply: async () => {
+      const st = get()
+      if (st.mode === 'temp') {
+        let lastUser = -1
+        for (let i = st.messages.length - 1; i >= 0; i--) {
+          if (st.messages[i].role === 'user') {
+            lastUser = i
+            break
+          }
+        }
+        if (lastUser < 0) return
+        const userText = st.messages[lastUser].content
+        set({ messages: st.messages.slice(0, lastUser + 1), recovery: null })
+        await get().send(userText, { hideUser: true })
+        return
+      }
+      if (!st.activeChatId) return
+      let lastUser = -1
+      for (let i = st.messages.length - 1; i >= 0; i--) {
+        if (st.messages[i].role === 'user') {
+          lastUser = i
+          break
+        }
+      }
+      if (lastUser >= 0) set({ messages: st.messages.slice(0, lastUser + 1), recovery: null })
+      else set({ recovery: null })
+      await get().send('', { mode: 'retry', hideUser: true })
+    },
+
+    discardRecovery: async () => {
+      const st = get()
+      const chatId = st.activeChatId
+      if (st.mode === 'chat' && chatId) {
+        try {
+          await fetch(`/api/ai/chat/journal?chatId=${encodeURIComponent(chatId)}`, { method: 'DELETE' })
+        } catch {
+          /* journal discard is best-effort */
+        }
+      }
+      set((s) => ({ recovery: null, messages: s.messages.filter((m) => !m.recovered) }))
     },
 
     compress: async () => {
@@ -888,13 +1282,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     resolveApproval: async (id, decision) => {
       const setDecision = (patch: Partial<UiApproval>) => {
-        set((s) => ({
-          messages: s.messages.map((m) =>
+        const patchMsgs = (arr: UiMessage[]): UiMessage[] =>
+          arr.map((m) =>
             (m.approvals ?? []).some((a) => a.id === id)
               ? { ...m, approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)) }
               : m,
-          ),
-        }))
+          )
+        set((s) => ({ messages: patchMsgs(s.messages) }))
+        for (const [k, arr] of backgroundMessages) backgroundMessages.set(k, patchMsgs(arr))
       }
       // Optimistic: mark the card decided immediately, then persist over the approval route.
       setDecision({ decision, sending: true })

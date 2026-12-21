@@ -236,9 +236,15 @@ export function openIndex(vaultDir: string): VaultIndex {
   const dbPath = path.join(vaultDir, '.flowr', 'index.sqlite');
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('busy_timeout = 5000');
-  db.exec(SCHEMA);
+  try {
+    db.pragma('journal_mode = WAL');
+    db.pragma('busy_timeout = 5000');
+    db.exec(SCHEMA);
+  } catch (err) {
+    // Release the handle so a corrupt file can be quarantined/renamed (Windows locks open SQLite files).
+    try { db.close(); } catch { /* ignore */ }
+    throw err;
+  }
 
   const getMetaStmt = db.prepare('SELECT value FROM meta WHERE key = ?');
   const setMetaStmt = db.prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { ToolDef } from '../engine'
 import { KNOWN_KEY_NAMES } from '@/lib/vault/env'
+import { trackProcess, untrackProcess } from '../processRegistry'
 import type { VaultRepo } from '@/lib/vault/repo'
 import {
   classifyCommand,
@@ -80,6 +81,9 @@ export function runShellCommand(opts: {
   timeoutMs: number
   env?: NodeJS.ProcessEnv
   signal?: AbortSignal
+  /** When set, the child pid is tracked in `.flowr/state/processes.json` for cleanup on quit. */
+  vaultDir?: string
+  chatId?: string
 }): Promise<ShellExecResult> {
   return new Promise((resolve) => {
     const isWin = process.platform === 'win32'
@@ -99,6 +103,17 @@ export function runShellCommand(opts: {
     } catch (e) {
       resolve({ exit_code: null, stdout: '', stderr: '', truncated: false, error: e instanceof Error ? e.message : String(e) })
       return
+    }
+    if (opts.vaultDir && child.pid) {
+      trackProcess(opts.vaultDir, {
+        pid: child.pid,
+        command: opts.command,
+        startedAt: new Date().toISOString(),
+        ...(opts.chatId ? { chatId: opts.chatId } : {}),
+      })
+    }
+    const untrack = () => {
+      if (opts.vaultDir && child.pid) untrackProcess(opts.vaultDir, child.pid)
     }
 
     let timedOut = false
@@ -135,6 +150,7 @@ export function runShellCommand(opts: {
       clearTimeout(timer)
       if (killTimer) clearTimeout(killTimer)
       opts.signal?.removeEventListener('abort', onAbort)
+      untrack()
       resolve({
         exit_code: timedOut ? null : code,
         stdout: stdout.text(),
@@ -166,8 +182,9 @@ export function runShellCommand(opts: {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      if (killTimer) clearTimeout(killTimer)
+      if (killTimer)      clearTimeout(killTimer)
       opts.signal?.removeEventListener('abort', onAbort)
+      untrack()
       resolve({ exit_code: null, stdout: stdout.text(), stderr: stderr.text(), truncated: false, error: e.message })
     })
     child.on('close', (code) => finish(typeof code === 'number' ? code : null))
@@ -311,6 +328,8 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         cwd: real.dir,
         timeoutMs: timeout_s * 1000,
         signal: ctx.signal,
+        vaultDir,
+        ...(ctx.chatId ? { chatId: ctx.chatId } : {}),
       })
       await appendShellLog(vaultDir, {
         time: new Date().toISOString(),

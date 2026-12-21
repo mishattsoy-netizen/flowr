@@ -204,6 +204,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     messages.push({ role: 'user', content: turn.prompt })
 
     let hop = 0
+    // Providers that synthesise tool-call ids per response (Gemini, Ollama fallbacks) restart at
+    // call_0_* on every hop — keep ids unique across the whole turn so steps never collide.
+    const seenCallIds = new Set<string>()
+    let callIdSeq = 0
     let steps = 0
     let lastText = ''
     let nudged = false
@@ -293,7 +297,13 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               : new ModelError('model', errorMessage(err), { retryable: false })
           if (me.message === 'Request cancelled') return { res: null, aborted: true, hopText }
           if (!me.retryable || attempt >= maxRetries) {
-            emit({ type: 'error', message: me.message })
+            emit({
+              type: 'error',
+              message: me.message,
+              ...(me.provider ? { provider: me.provider } : {}),
+              ...(me.status !== undefined ? { status: me.status } : {}),
+              retryable: me.retryable,
+            })
             return { res: null, aborted: false, hopText }
           }
           attempt++
@@ -496,14 +506,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       })
     }
 
-    async function executeCalls(calls: ModelToolCall[], assistantText: string): Promise<void> {
+    async function executeCalls(calls: ModelToolCall[], assistantText: string, assistantSignature?: string): Promise<void> {
       messages.push({
         role: 'assistant',
         content: assistantText,
+        // Keep provider tokens (Gemini thoughtSignature) so the history can be replayed verbatim.
+        ...(assistantSignature ? { signature: assistantSignature } : {}),
         tool_calls: calls.map((c) => ({
           id: c.id,
           type: 'function' as const,
           function: { name: c.name, arguments: c.arguments },
+          ...(c.signature ? { signature: c.signature } : {}),
         })),
       })
       const items = parseCalls(calls)
@@ -605,11 +618,22 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       if (!res) return // error event already emitted
+      // Abort raced with a provider that resolved anyway (e.g. cancelled request returned empty): stop now.
+      if (signal?.aborted) {
+        aborted = true
+        lastText = hopText || res.text || lastText
+        break
+      }
       steps = hop
       if (res.usage) emit({ type: 'usage', promptTokens: res.usage.promptTokens, completionTokens: res.usage.completionTokens })
       const text = res.text ?? ''
       lastText = text
-      const toolCalls = isFinalCall ? [] : (res.toolCalls ?? [])
+      const toolCalls = (isFinalCall ? [] : (res.toolCalls ?? [])).map((c) => {
+        let id = c.id
+        while (seenCallIds.has(id)) id = `${c.id}_${++callIdSeq}`
+        seenCallIds.add(id)
+        return id === c.id ? c : { ...c, id }
+      })
       if (!toolCalls.length) {
         // Phantom-action guard: models sometimes announce "queued for deletion — please confirm below"
         // without ever calling delete_vault_items. Nudge once so the confirmation card actually appears.
@@ -632,7 +656,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       toolCallsExecuted += toolCalls.length
-      await executeCalls(toolCalls, text)
+      await executeCalls(toolCalls, text, res.signature)
     }
 
     if (aborted) {

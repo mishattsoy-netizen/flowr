@@ -451,6 +451,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const loadChatConversations = useChatStore(state => state.loadConversations);
   const activeChatId = useChatStore(state => state.activeChatId);
   const chatMode = useChatStore(state => state.mode);
+  const chatSessions = useChatStore(state => state.sessions);
   const isTempChat = chatMode === 'temp';
   const pendingNewChat = chatMode === 'new';
   const isChatHistoryLoading = useChatStore(state => state.conversationsLoading);
@@ -1522,6 +1523,21 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                           <span className="truncate">{stripHtml(conv.title)}</span>
                                         </span>
                                       )}
+                                      {(() => {
+                                        const sess = chatSessions[conv.id];
+                                        if (!sess) return null;
+                                        const dot = sess.error
+                                          ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
+                                          : sess.waitingApproval
+                                            ? { cls: 'bg-amber-500', label: 'Waiting for your approval' }
+                                            : sess.isStreaming
+                                              ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+                                              : sess.unread
+                                                ? { cls: 'bg-[var(--brand-blue)]', label: 'New reply' }
+                                                : null;
+                                        if (!dot) return null;
+                                        return <span aria-label={dot.label} title={dot.label} className={cn('h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
+                                      })()}
                                       <div className={cn(
                                         "sidebar-actions flex items-center gap-[1px] shrink-0",
                                         chatMenuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"

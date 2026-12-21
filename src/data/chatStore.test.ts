@@ -93,6 +93,8 @@ function resetStore() {
     modelLabel: null,
     lastUsage: null,
     tempSummary: null,
+    sessions: {},
+    recovery: null,
   })
 }
 
@@ -522,5 +524,189 @@ describe('conversations', () => {
     expect(st.mode).toBe('new')
     expect(st.activeChatId).toBeNull()
     expect(st.messages).toEqual([])
+  })
+})
+
+describe('reliability: error cards, continue/retry, recovery and background sessions', () => {
+  it('stores a structured error card from an error envelope frame', async () => {
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          {
+            error: 'Incorrect API key provided',
+            code: 'invalid_api_key',
+            title: 'OpenRouter key is invalid',
+            message: 'OpenRouter rejected the saved API key.',
+            hint: 'Add or replace the key in Settings → Providers, then retry.',
+            details: 'Incorrect API key provided',
+            actions: [
+              { id: 'open_providers', label: 'Open Providers', kind: 'primary', tab: 'providers' },
+              { id: 'retry', label: 'Retry' },
+            ],
+          },
+        ])
+      }
+      return json({ chats: [] })
+    })
+    await useChatStore.getState().send('hello')
+    const a = lastAssistant()
+    expect(a.errorInfo).toMatchObject({ code: 'invalid_api_key', title: 'OpenRouter key is invalid' })
+    expect(a.errorInfo?.actions.map((x) => x.id)).toEqual(['open_providers', 'retry'])
+    expect(useChatStore.getState().sessions.new?.error?.code).toBe('invalid_api_key')
+  })
+
+  it('continueReply sends mode continue without adding a user bubble and passes partial text', async () => {
+    useChatStore.setState({ mode: 'chat', activeChatId: 'k_cont', messages: [] })
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { content: ' more' },
+          { type: 'done', final: ' more', model: 'fake', chatId: 'k_cont', toolResults: [], steps: 1 },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    useChatStore.setState({
+      messages: [
+        { id: 'u1', role: 'user', content: 'explain', tools: [] },
+        { id: 'a1', role: 'assistant', content: 'partial', tools: [], stopped: true, streaming: false },
+      ],
+    })
+    await useChatStore.getState().continueReply()
+    const chatCall = calls.find((c) => c.url === '/api/ai/chat')!
+    expect(chatCall.body).toMatchObject({ mode: 'continue', chatId: 'k_cont', prompt: '', partialText: 'partial' })
+    const st = useChatStore.getState()
+    expect(st.messages.filter((m) => m.role === 'user')).toHaveLength(1)
+    expect(st.messages.filter((m) => m.role === 'assistant')).toHaveLength(2)
+    expect(st.messages.at(-1)?.content).toBe(' more')
+  })
+
+  it('retryReply reuses the last user message, trims the failed reply and sends mode retry', async () => {
+    useChatStore.setState({ mode: 'chat', activeChatId: 'k_retry', messages: [] })
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { content: 'Recovered' },
+          { type: 'done', final: 'Recovered', model: 'fake', chatId: 'k_retry', toolResults: [], steps: 1 },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    useChatStore.setState({
+      messages: [
+        { id: 'u1', role: 'user', content: 'hello', tools: [] },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: '',
+          tools: [],
+          error: 'boom',
+          errorInfo: { code: 'unknown', title: 'Something went wrong', message: 'boom', actions: [{ id: 'retry', label: 'Retry', kind: 'primary' }] },
+        },
+      ],
+    })
+    await useChatStore.getState().retryReply()
+    expect(calls.find((c) => c.url === '/api/ai/chat')!.body).toMatchObject({ mode: 'retry', chatId: 'k_retry', prompt: '' })
+    const st = useChatStore.getState()
+    expect(st.messages).toHaveLength(2)
+    expect(st.messages[0].content).toBe('hello')
+    expect(st.messages[1].content).toBe('Recovered')
+    expect(st.messages[1].errorInfo).toBeUndefined()
+  })
+
+  it('openChat recovers a dirty journal into a synthetic message and discardRecovery removes it', async () => {
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/vault/chats/k_rec') return json(chatEntity('k_rec', `${TURN('user', 'make a report')}`))
+      if (c.url.startsWith('/api/ai/chat/journal?')) {
+        return json({
+          turn: {
+            chatId: 'k_rec',
+            turnId: 't1',
+            prompt: 'make a report',
+            text: 'Drafting',
+            reasoning: '',
+            tools: [{ id: 'c1', name: 'web_search', args: {}, ok: true, summary: 'ok' }],
+            approvals: [],
+            status: null,
+            error: null,
+            usage: null,
+            startedAt: 1,
+            updatedAt: 2,
+            aborted: false,
+            done: false,
+            steps: 1,
+          },
+        })
+      }
+      if (c.url.startsWith('/api/ai/chat/journal?') && c.method === 'DELETE') return json({ ok: true })
+      if (c.url.startsWith('/api/ai/chat/journal')) return json({ ok: true })
+      return json({}, 500)
+    })
+    await useChatStore.getState().openChat('k_rec')
+    let st = useChatStore.getState()
+    expect(st.recovery?.chatId).toBe('k_rec')
+    expect(st.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Drafting' })
+    expect(st.messages.at(-1)?.recovered?.turnId).toBe('t1')
+    expect(st.messages.at(-1)?.tools[0]).toMatchObject({ name: 'web_search', state: 'ok' })
+
+    mockFetch((c) => {
+      if (c.url.includes('/api/ai/chat/journal') && c.method === 'DELETE') return json({ ok: true })
+      return json({}, 500)
+    })
+    await useChatStore.getState().discardRecovery()
+    st = useChatStore.getState()
+    expect(st.recovery).toBeNull()
+    expect(st.messages.some((m) => m.recovered)).toBe(false)
+    expect(calls.length).toBeGreaterThan(0)
+  })
+
+  it('switching chats keeps a background stream alive, marks it unread and restores its live transcript', async () => {
+    useChatStore.setState({
+      conversations: [summary('k_bg', '2026-12-21T10:00:00.000Z')],
+      mode: 'chat',
+      activeChatId: 'k_bg',
+      messages: [],
+    })
+    let releaseA: (() => void) | null = null
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return new Promise<Response>((resolve) => {
+          releaseA = () =>
+            resolve(
+              sse([
+                { content: 'A1' },
+                { content: 'A2' },
+                { type: 'done', final: 'A1A2', model: 'fake', chatId: 'k_bg', toolResults: [], steps: 1 },
+              ]),
+            )
+        })
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [summary('k_bg', '2026-12-21T10:00:00.000Z')] })
+      if (c.url === '/api/ai/chat/journal?chatId=k_bg') return json({ turn: null })
+      if (c.url === '/api/vault/chats/k_bg') return json(chatEntity('k_bg', `${TURN('user', 'first')}`))
+      return json({}, 500)
+    })
+    const p = useChatStore.getState().send('first')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(useChatStore.getState().sessions.k_bg?.isStreaming).toBe(true)
+    // Start a new chat while k_bg is still streaming: the old stream must not be aborted.
+    useChatStore.getState().newChat()
+    let st = useChatStore.getState()
+    expect(st.mode).toBe('new')
+    expect(st.isStreaming).toBe(false)
+    expect(st.sessions.k_bg?.isStreaming).toBe(true)
+    expect(releaseA).toBeTruthy()
+    releaseA!()
+    await p
+    st = useChatStore.getState()
+    expect(st.sessions.k_bg).toMatchObject({ isStreaming: false, unread: true })
+    // Opening the chat restores the buffered live transcript instead of only the stale disk file.
+    await useChatStore.getState().openChat('k_bg')
+    st = useChatStore.getState()
+    expect(st.mode).toBe('chat')
+    expect(st.activeChatId).toBe('k_bg')
+    expect(st.messages.some((m) => m.content === 'A1A2')).toBe(true)
   })
 })

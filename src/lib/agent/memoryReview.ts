@@ -10,11 +10,15 @@ import { appendActivity } from '@/lib/memory/activity';
 import { DEFAULT_MEMORY_GROUPS } from '@/lib/memory/groups';
 
 export interface MemoryReviewJob {
-  id: string;
-  chatId: string;
-  userText: string;
-  assistantText: string;
-  createdAt: string;
+  id: string
+  chatId: string
+  userText: string
+  assistantText: string
+  createdAt: string
+  /** Retry bookkeeping (Slice 5d.4): a failed job stays queued until 3 attempts, then drops. */
+  attempts?: number
+  lastError?: string
+  failedAt?: string
 }
 
 export interface MemoryReviewQueueFile {
@@ -40,6 +44,36 @@ async function writeReviewQueue(vaultDir: string, q: MemoryReviewQueueFile): Pro
   const latest = Object.fromEntries(Object.entries(q.turnsSinceReview).slice(-100));
   const jobs = q.jobs.slice(-20);
   await writeJsonFile(vaultDir, MEMORY_QUEUE_REL, { ...q, turnsSinceReview: latest, jobs });
+}
+
+/** Resume a persisted review queue after restart / health check (never called in tests unless injected). */
+export async function resumeMemoryReviewQueue(
+  repo: VaultRepo,
+  vaultDir: string,
+  deps: MemoryReviewDeps,
+): Promise<{ queued: number }> {
+  try {
+    const queue = await readReviewQueue(vaultDir);
+    if (!queue.jobs.length) return { queued: 0 };
+    void processMemoryReviewQueue(repo, vaultDir, deps).catch(() => {});
+    return { queued: queue.jobs.length };
+  } catch {
+    return { queued: 0 };
+  }
+}
+
+/** Reset failed-attempt counters so the queue can be retried from the UI. */
+export async function resetReviewAttempts(vaultDir: string): Promise<void> {
+  const queue = await readReviewQueue(vaultDir);
+  queue.jobs = queue.jobs.map(({ attempts: _a, lastError: _l, failedAt: _f, ...job }) => job);
+  await writeReviewQueue(vaultDir, queue);
+}
+
+/** Clear all queued review jobs (keeps cadence counters). */
+export async function clearReviewQueue(vaultDir: string): Promise<void> {
+  const queue = await readReviewQueue(vaultDir);
+  queue.jobs = [];
+  await writeReviewQueue(vaultDir, queue);
 }
 
 const EXPLICIT_RE =
@@ -212,9 +246,19 @@ export async function processMemoryReviewQueue(
       while (queue.jobs.length) {
         const job = queue.jobs[0];
         if (!model) {
-          queue.jobs.shift();
-          continue;
+          // Keep the job for retry; mark the failure instead of silently dropping it.
+          const failed: MemoryReviewJob = {
+            ...job,
+            attempts: (job.attempts ?? 0) + 1,
+            lastError: 'Background model is not configured.',
+            failedAt: (deps.now?.() ?? new Date()).toISOString(),
+          };
+          if (failed.attempts! >= 3) queue.jobs.shift();
+          else queue.jobs[0] = failed;
+          await writeReviewQueue(vaultDir, queue).catch(() => {});
+          break;
         }
+        let stopAfterFailure = false
         try {
           await expireMemories(repo, vaultDir, deps.now?.() ?? new Date());
           const all = (await repo.listMemories()).filter((m) => m.status === 'active');
@@ -273,12 +317,26 @@ export async function processMemoryReviewQueue(
               }
             }
           }
-        } catch {
-          // review failure is silent; chat already succeeded
+        } catch (e) {
+          // review failure is silent to the chat but recorded on the job for retry/clear UI
+          const attempted: MemoryReviewJob = {
+            ...job,
+            attempts: (job.attempts ?? 0) + 1,
+            lastError: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+            failedAt: (deps.now?.() ?? new Date()).toISOString(),
+          };
+          if (attempted.attempts! >= 3) {
+            queue.jobs.shift()
+            stopAfterFailure = true
+          } else {
+            queue.jobs[0] = attempted
+            stopAfterFailure = true
+          }
         } finally {
-          queue.jobs.shift();
+          if (!stopAfterFailure) queue.jobs.shift()
           await writeReviewQueue(vaultDir, queue).catch(() => {});
         }
+        if (stopAfterFailure) break
       }
     } catch {
       // ignore queue-level issues
@@ -288,10 +346,11 @@ export async function processMemoryReviewQueue(
   })();
   running.set(vaultDir, worker);
   await worker;
-  // A job may have been queued while the worker was finishing — pick up leftovers.
+  // A job may have been queued while the worker was finishing — pick up fresh leftovers only
+  // (failed jobs wait for resume/retry so this cannot spin).
   try {
     const left = await readReviewQueue(vaultDir);
-    if (left.jobs.length) void processMemoryReviewQueue(repo, vaultDir, deps);
+    if (left.jobs.some((j) => !j.lastError)) void processMemoryReviewQueue(repo, vaultDir, deps);
   } catch {
     // best effort
   }

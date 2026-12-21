@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw, RotateCcw } from "lucide-react";
 import { useStore } from "@/data/store";
 import { VAULTS_CHANGED_EVENT, switchVaultAndReload, vaultClient, type VaultListing, type VaultStats } from "@/data/vaultClient";
 import { formatBytes } from "./catalog";
@@ -118,8 +118,71 @@ export function SystemPage() {
   const [shell, setShell] = useState<ShellCfg | null>(null);
   const [shellBusy, setShellBusy] = useState(false);
   const [timeoutText, setTimeoutText] = useState("");
+  const [backups, setBackups] = useState<Array<{ id: string; category: string; target: string; bytes: number; modifiedAt: string }>>([]);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState<string | null>(null);
 
   const openModal = useStore((s) => s.openModal);
+
+  const loadBackups = useCallback(async () => {
+    try {
+      const res = await fetch("/api/vault/backups");
+      if (res.ok) {
+        const j = (await res.json()) as { backups?: Array<{ id: string; category: string; target: string; bytes: number; modifiedAt: string }> };
+        setBackups(j.backups ?? []);
+      }
+    } catch {
+      /* list is best-effort */
+    }
+  }, []);
+
+  const exportDiagnostics = async () => {
+    if (diagBusy) return;
+    setDiagBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/vault/diagnostics");
+      if (!res.ok) throw new Error(`Diagnostics failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "flowr-diagnostics.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  const restoreSnapshot = async (id: string, target: string) => {
+    if (backupBusy) return;
+    setBackupBusy(id);
+    setError(null);
+    try {
+      const res = await fetch("/api/vault/backups", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "restore", id }),
+      });
+      const j = (await res.json().catch(() => null)) as { error?: string; backups?: typeof backups } | null;
+      if (!res.ok) throw new Error(j?.error || `Restore failed (${res.status})`);
+      if (j?.backups) setBackups(j.backups);
+      else void loadBackups();
+      await load();
+      setIndexResult(null);
+      setError(null);
+      void target;
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBackupBusy(null);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -151,6 +214,7 @@ export function SystemPage() {
   useEffect(() => {
     void load();
     void loadVaults();
+    void loadBackups();
     if (typeof window !== "undefined") {
       const desk = (window as unknown as { flowrDesktop?: Desk }).flowrDesktop;
       setCanReveal(typeof desk?.revealItem === "function");
@@ -158,7 +222,7 @@ export function SystemPage() {
     const onChanged = () => void loadVaults();
     window.addEventListener(VAULTS_CHANGED_EVENT, onChanged);
     return () => window.removeEventListener(VAULTS_CHANGED_EVENT, onChanged);
-  }, [load, loadVaults]);
+  }, [load, loadVaults, loadBackups]);
 
   const setDefaultVault = async (path: string) => {
     if (vaultBusy) return;
@@ -485,6 +549,35 @@ export function SystemPage() {
         ) : (
           <SettingsNote>Loading shell settings…</SettingsNote>
         )}
+      </SettingsSection>
+
+      <SettingsSection label="Reliability">
+        <SettingsRow
+          title="Export diagnostics"
+          description="Redacted report for bug reports: app version, health checks, config summary and recent logs — never API keys."
+          control={
+            <SettingsButton variant="secondary" disabled={diagBusy} onClick={() => void exportDiagnostics()}>
+              <Download className="h-3.5 w-3.5" strokeWidth={2} />
+              {diagBusy ? "Preparing…" : "Export"}
+            </SettingsButton>
+          }
+        />
+        {backups.slice(0, 3).map((b) => (
+          <SettingsRow
+            key={b.id}
+            title={`Restore ${b.target}`}
+            description={`${b.category} snapshot · ${new Date(b.modifiedAt).toLocaleString()} · ${formatBytes(b.bytes)}`}
+            control={
+              <SettingsButton variant="secondary" disabled={backupBusy === b.id} onClick={() => void restoreSnapshot(b.id, b.target)}>
+                <RotateCcw className={`h-3.5 w-3.5 ${backupBusy === b.id ? "animate-spin" : ""}`} strokeWidth={2} />
+                {backupBusy === b.id ? "Restoring…" : "Restore"}
+              </SettingsButton>
+            }
+          />
+        ))}
+        {backups.length === 0 ? (
+          <SettingsNote>Snapshots are saved automatically under .flowr/backups before a file is deleted or settings change.</SettingsNote>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection label="Danger zone" tone="danger">

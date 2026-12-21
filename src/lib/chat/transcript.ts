@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/lib/agent/models/types'
+import type { AgentErrorInfo } from '@/lib/agent/errors'
 
 /**
  * Markdown chat transcripts (docs/agent-loop.md §7 / §7b).
@@ -36,6 +37,10 @@ export interface TurnMeta {
   contextWindow?: number
   model?: string
   compressed?: { tokensBefore: number; tokensAfter: number }
+  /** The user pressed Stop during this reply (partial text kept). */
+  stopped?: boolean
+  /** Persisted error card for a failed turn (Slice 5d.2). */
+  error?: AgentErrorInfo
 }
 
 export interface TranscriptTurn {
@@ -59,7 +64,7 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
   const flush = () => {
     if (!cur) return
     const content = cur.content.trim()
-    if (content || cur.tools.length) turns.push({ ...cur, content })
+    if (content || cur.tools.length || cur.meta?.stopped || cur.meta?.error) turns.push({ ...cur, content })
     cur = null
   }
 
@@ -160,20 +165,27 @@ export function buildCompressPrompt(input: {
   ]
 }
 
+/** History messages for the next turn from already-parsed turns (used by retry/continue). */
+export function buildChatHistoryFromTurns(
+  turns: TranscriptTurn[],
+  limit = 30,
+  summary?: string | null,
+  summaryCovers?: number | null,
+): ChatMessage[] {
+  const cleanSummary = summary?.trim()
+  const covers = cleanSummary ? Math.max(0, Math.min(turns.length, Math.trunc(summaryCovers ?? 0))) : 0
+  const tail = turns.slice(covers).map((t) => ({ role: t.role, content: t.content }) as ChatMessage)
+  const lim = Math.max(0, Math.trunc(limit))
+  const kept = lim > 0 && tail.length > lim ? tail.slice(tail.length - lim) : tail
+  const out: ChatMessage[] = []
+  if (cleanSummary) out.push({ role: 'user', content: `[Summary of the earlier conversation]\n\n${cleanSummary}` })
+  return [...out, ...kept]
+}
+
 /** History messages for the next turn: [summary-as-context?] + turns after the covered prefix. */
 export function buildChatHistory(
   chat: { body: string; summary?: string | null; summary_covers?: number | null },
   limit = 30,
 ): ChatMessage[] {
-  const turns = parseChatTurns(chat.body)
-  const summary = chat.summary?.trim()
-  const covers = summary
-    ? Math.max(0, Math.min(turns.length, Math.trunc(chat.summary_covers ?? 0)))
-    : 0
-  const tail = turns.slice(covers).map((t) => ({ role: t.role, content: t.content }) as ChatMessage)
-  const lim = Math.max(0, Math.trunc(limit))
-  const kept = lim > 0 && tail.length > lim ? tail.slice(tail.length - lim) : tail
-  const out: ChatMessage[] = []
-  if (summary) out.push({ role: 'user', content: `[Summary of the earlier conversation]\n\n${summary}` })
-  return [...out, ...kept]
+  return buildChatHistoryFromTurns(parseChatTurns(chat.body), limit, chat.summary, chat.summary_covers)
 }
