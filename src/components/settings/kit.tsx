@@ -76,7 +76,7 @@ export function SettingsSection({
           <div
             className={cn(
               "text-[15px] font-semibold leading-snug tracking-[-0.005em]",
-              tone === "danger" ? "text-[#B13523]" : "text-[var(--bone-90)]",
+              tone === "danger" ? "text-[#CC3925]" : "text-[var(--bone-90)]",
             )}
           >
             {label}

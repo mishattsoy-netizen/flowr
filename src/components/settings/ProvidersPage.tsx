@@ -73,7 +73,7 @@ function Dot({ tone }: { tone: "gray" | "amber" | "green" | "red" | "pulse" }) {
         tone === "gray" && "bg-[var(--bone-30)]",
         tone === "amber" && "bg-[#D9A441]",
         tone === "green" && "bg-[#22C55E]",
-        tone === "red" && "bg-[#B13523]",
+        tone === "red" && "bg-[#CC3925]",
         tone === "pulse" && "animate-pulse bg-[var(--bone-60)]",
       )}
     />
@@ -306,7 +306,7 @@ export function ProvidersPage() {
   if (loadError && !cfg) {
     return (
       <div className="space-y-3">
-        <p className="text-[14px] text-[#B13523]">{loadError}</p>
+        <p className="text-[14px] text-[#CC3925]">{loadError}</p>
         <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
       </div>
     );
@@ -322,7 +322,7 @@ export function ProvidersPage() {
     if (!test || test.status === "idle") return null;
     if (test.status === "testing") return <span className="text-[var(--bone-60)]">Testing…</span>;
     return (
-      <span className={test.status === "ok" ? "text-[#22C55E]" : "text-[#B13523]"}>
+      <span className={test.status === "ok" ? "text-[#22C55E]" : "text-[#CC3925]"}>
         {test.detail ?? (test.status === "ok" ? "Works" : "Failed")}
       </span>
     );
@@ -566,7 +566,7 @@ export function ProvidersPage() {
                             {test.status === "ok" ? (
                               <span className="text-[#22C55E]">{test.detail ?? "Works"}</span>
                             ) : test.status === "fail" ? (
-                              <span className="text-[#B13523]">{test.detail ?? "Failed"}</span>
+                              <span className="text-[#CC3925]">{test.detail ?? "Failed"}</span>
                             ) : (
                               <span className="text-[var(--bone-60)]">Checking…</span>
                             )}
@@ -583,7 +583,7 @@ export function ProvidersPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#B13523]">
+        <p role="alert" className="text-[13px] text-[#CC3925]">
           {error}
         </p>
       ) : null}

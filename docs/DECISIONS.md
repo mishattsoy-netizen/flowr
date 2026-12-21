@@ -158,3 +158,8 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 ## 2026-12-21 — New red values: main #B13523, dark/dimmed #5E261B
 - Main red updated from `#913021` to `#B13523` everywhere (TONES.red, Tailwind red/rose, --tone-red, --color-danger, hardcoded component hexes, canvas red, meter danger color, tests). Dark/dimmed updated from `#5A2821` to `#5E261B` (TONES.redDeep, delete-button idle bg). Delete/danger buttons: idle `#5E261B` + 70% white + `.btn-pop` shadow → hover `#B13523` + 100% white. Dots, pill text, pill bg soft mix, error boxes and badges use main `#B13523`.
 - Dev server restarted after the change (HMR had stale globals.css). Verified live: popup Delete idle bg rgb(94,38,27) / text rgba(255,255,255,.7), hover bg rgb(177,53,35) / white; bin icon glyph rgb(177,53,35); Overdue dot rgb(177,53,35).
+
+
+## 2026-12-21 — Red tokens updated again: main #CC3925, dark #692D21
+- Main red `#B13523` → `#CC3925`; dark/dimmed `#5E261B` → `#692D21` everywhere (TONES, Tailwind reds, `--tone-red`, `--color-danger`, delete-button vars, hardcoded component hexes, canvas red, meter danger color, tests). Delete buttons idle `#692D21` + 70% white + `.btn-pop` shadow → hover `#CC3925` + 100% white; dots/pill text/pill soft bg/error boxes/badges use `#CC3925`.
+- Dev server restarted for stale CSS; verified live: idle bg rgb(105,45,33) / 70% white, hover rgb(204,57,37) / white; bin icon glyph and Overdue dot rgb(204,57,37).

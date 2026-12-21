@@ -4,7 +4,7 @@ import { MEMORY_GROUP_SWATCHES, TAG_SWATCHES, TONES } from './palette';
 describe('app palette', () => {
   it('keeps the locked semantic hexes', () => {
     expect(TONES).toMatchObject({
-      blue: '#2A78D6', amber: '#D9A441', red: '#B13523', redDeep: '#5E261B', 
+      blue: '#2A78D6', amber: '#D9A441', red: '#CC3925', redDeep: '#692D21', 
       green: '#22C55E', purple: '#8B5CF6', cyan: '#06B6D4', pink: '#EC4899',
       orange: '#F97316', gray: '#7C8597',
     });

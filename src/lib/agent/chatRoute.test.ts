@@ -218,6 +218,18 @@ Second answer.`
 // ── POST /api/ai/chat ───────────────────────────────────────────────────────
 
 describe('chat route — plain answers and transcripts', () => {
+  it('cloud providers get a plain Thinking… status instead of the local progress bar', async () => {
+    await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
+    const m = scriptedModel([{ deltas: ['Hi'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
+    const { frames } = await readSse(res)
+    const statuses = frames.filter((f) => typeof f.status === 'string')
+    expect(statuses[0]).toEqual({ status: 'Thinking…' })
+    // no simulated/fake progress bar for cloud models — progress frames are local-only
+    expect(frames.some((f) => f.progress === true)).toBe(false)
+    expect(frames.some((f) => f.type === 'progress')).toBe(false)
+  })
   it('streams SSE frames, creates the chat lazily and writes the markdown transcript', async () => {
     const m = scriptedModel([{ deltas: ['Hello', ' world'] }])
     const { chat } = handlers(m.client)

@@ -106,7 +106,7 @@ function PendingCard({
               proposal.op === 'create'
                 ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]'
                 : proposal.op === 'forget' || proposal.op === 'archive'
-                  ? 'bg-[var(--tone-red-soft)] text-[#B13523]'
+                  ? 'bg-[var(--tone-red-soft)] text-[#CC3925]'
                   : 'bg-[var(--tone-amber-soft)] text-[#D9A441]',
             )}
           >
@@ -478,7 +478,7 @@ export function MemoryPage() {
           {toolbar}
 
           {error && (
-            <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#B13523]">
+            <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#CC3925]">
               <span className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                 {error}
@@ -526,7 +526,7 @@ export function MemoryPage() {
                 </div>
               )}
               {actionError && (
-                <div className="mt-2 flex items-start gap-2 px-1 text-[12.5px] leading-relaxed text-[#B13523]">
+                <div className="mt-2 flex items-start gap-2 px-1 text-[12.5px] leading-relaxed text-[#CC3925]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                   {actionError}
                 </div>
@@ -813,7 +813,7 @@ export function MemoryPage() {
 
       {deleteTarget && (
         <Popup
-          icon={<Trash2 className="text-[#B13523]" strokeWidth={1.75} />}
+          icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
           title={`Delete “${deleteTarget.title}”?`}
           description="This memory will be removed from your vault. This can't be undone."
           onClose={() => (deleting ? undefined : setDeleteTarget(null))}

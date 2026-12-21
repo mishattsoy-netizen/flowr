@@ -1140,7 +1140,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   useEffect(() => {
     if (!cloudSyncEnabled || !supabase) return;
 
-    const COLORS = ['#2A78D6', '#8B5CF6', '#22C55E', '#B13523', '#D9A441', '#ec4899'];
+    const COLORS = ['#2A78D6', '#8B5CF6', '#22C55E', '#CC3925', '#D9A441', '#ec4899'];
     const colorMap = new Map<string, string>();
 
     const channel = supabase.channel(`cursors:${entity.id}`, {
@@ -1957,7 +1957,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                           { label: 'Blue', value: '#2A78D6', opacity: 0.15 },
                           { label: 'Purple', value: '#8B5CF6', opacity: 0.15 },
                           { label: 'Green', value: '#22C55E', opacity: 0.15 },
-                          { label: 'Red', value: '#B13523', opacity: 0.15 },
+                          { label: 'Red', value: '#CC3925', opacity: 0.15 },
                         ].map(col => (
                           <button
                             key={col.value}

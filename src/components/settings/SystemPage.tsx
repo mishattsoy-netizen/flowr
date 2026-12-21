@@ -281,7 +281,7 @@ export function SystemPage() {
                       </span>
                     ) : null}
                     {!v.valid ? (
-                      <span className="rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#B13523]">
+                      <span className="rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#CC3925]">
                         {v.exists ? "Not readable" : "Folder missing"}
                       </span>
                     ) : null}
@@ -489,7 +489,7 @@ export function SystemPage() {
 
       <SettingsSection label="Danger zone" tone="danger">
         <SettingsRow
-          title={<span className="text-[#B13523]">Erase all data</span>}
+          title={<span className="text-[#CC3925]">Erase all data</span>}
           description="Delete every note, canvas, task, chat, memory and saved key in this vault. This cannot be undone."
           control={
             <SettingsButton variant="danger" onClick={() => openModal({ kind: "deleteAllDataConfirm" })}>
@@ -500,7 +500,7 @@ export function SystemPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#B13523]">
+        <p role="alert" className="text-[13px] text-[#CC3925]">
           {error}
         </p>
       ) : null}

@@ -244,7 +244,7 @@ export function ModelsPage() {
   if (loadError && !cfg) {
     return (
       <div className="space-y-3">
-        <p className="text-[14px] text-[#B13523]">{loadError}</p>
+        <p className="text-[14px] text-[#CC3925]">{loadError}</p>
         <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
       </div>
     );
@@ -523,7 +523,7 @@ export function ModelsPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#B13523]">
+        <p role="alert" className="text-[13px] text-[#CC3925]">
           {error}
         </p>
       ) : null}

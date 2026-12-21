@@ -13,12 +13,12 @@
   --color-amber-600: #D9A441;
   --color-yellow-400: #D9A441;
   --color-yellow-500: #D9A441;
-  --color-red-300: #B13523;
-  --color-red-400: #B13523;
-  --color-red-500: #B13523;
-  --color-red-600: #B13523;
-  --color-rose-400: #B13523;
-  --color-rose-500: #B13523;
+  --color-red-300: #CC3925;
+  --color-red-400: #CC3925;
+  --color-red-500: #CC3925;
+  --color-red-600: #CC3925;
+  --color-rose-400: #CC3925;
+  --color-rose-500: #CC3925;
   --color-emerald-300: #22C55E;
   --color-emerald-400: #22C55E;
   --color-emerald-500: #22C55E;
@@ -33,8 +33,8 @@
 :root {
   --tone-blue: #2A78D6;
   --tone-amber: #D9A441;
-  --tone-red: #B13523;
-  --tone-red-hover: #B13523;
+  --tone-red: #CC3925;
+  --tone-red-hover: #CC3925;
   --tone-green: #22C55E;
   --tone-purple: #8B5CF6;
   --tone-cyan: #06B6D4;
@@ -125,7 +125,7 @@
 
   --accent: #FA6A2B;
   --on-accent: #FFFFFF;
-  --color-danger: #B13523;
+  --color-danger: #CC3925;
 
   --radius-big: 24px;
   --radius-regular: 12px;
@@ -200,7 +200,7 @@
   --foreground: var(--bone-100);
   --accent: #e48921;
   --on-accent: #242423;
-  --color-danger: #B13523;
+  --color-danger: #CC3925;
   --radius-big: 24px;
   --radius-regular: 12px;
   --radius-medium: 8px;
@@ -602,11 +602,11 @@ html[data-interface-size="big"] {
 
 @utility popup-item-danger {
   @apply popup-item;
-  color: #B13523;
+  color: #CC3925;
   opacity: 1;
 
   &:hover {
-    color: #B13523;
+    color: #CC3925;
     background-color: rgba(229, 72, 77, 0.15);
     opacity: 1;
   }
@@ -615,18 +615,18 @@ html[data-interface-size="big"] {
 /* One delete language everywhere: red icon/text + soft red wash on hover. */
 @utility delete-hover {
   &:hover {
-    color: #B13523;
+    color: #CC3925;
     background-color: rgba(229, 72, 77, 0.15);
   }
 }
 
 /* Solid red confirm button (pairs with btn-pop). */
 @utility btn-delete-solid {
-  background-color: #B13523;
+  background-color: #CC3925;
   color: #fff;
 
   &:hover {
-    background-color: #B13523;
+    background-color: #CC3925;
   }
 }
 
@@ -2260,12 +2260,12 @@ a:focus:not(:focus-visible),
    DANGER SYSTEM — 2026-12-21
    Every danger/delete control (and every red action button) uses the exact
    same 3D effect as the blue action buttons (.btn-pop shadow, no border):
-     idle  #5E261B + 70% white text
-     hover #B13523 + 100% white text
+     idle  #692D21 + 70% white text
+     hover #CC3925 + 100% white text
    ======================================================================= */
 :root {
-  --danger-btn-idle: #5E261B;
-  --danger-btn-hover: #B13523;
+  --danger-btn-idle: #692D21;
+  --danger-btn-hover: #CC3925;
   --danger-btn-text-idle: rgba(255, 255, 255, 0.70);
   --danger-btn-text-hover: #ffffff;
   --danger-btn-shadow:

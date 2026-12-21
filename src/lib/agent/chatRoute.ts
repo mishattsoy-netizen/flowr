@@ -459,7 +459,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               })()
             }, 400)
           } else {
-            sendStatus('Processing…', true)
+            // Cloud providers (Gemini, OpenRouter) report no progress — plain status + elapsed
+            // timer only. The progress bar is reserved for local model loading / prompt
+            // processing (llama-server frames, LM Studio log polling), never for cloud.
+            sendStatus('Thinking…')
           }
 
           for await (const ev of engine.stream({

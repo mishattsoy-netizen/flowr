@@ -75,7 +75,7 @@ export function meterInfo(input: MeterInput): MeterInfo | null {
 export function toneColor(tone: MeterTone): string {
   switch (tone) {
     case 'danger':
-      return '#B13523'
+      return '#CC3925'
     case 'warn':
       return '#D9A441'
     default:
