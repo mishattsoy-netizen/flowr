@@ -25,7 +25,7 @@ export function PopupButton({ variant = "secondary", className, type = "button",
         "inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] px-4 text-[13.5px] font-medium leading-none transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bone-30)] disabled:pointer-events-none disabled:opacity-50",
         variant === "secondary" &&
-          "border border-[var(--bone-15)] bg-[var(--bone-5)] text-[var(--bone-100)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-10)]",
+          "btn-cancel",
         variant === "primary" &&
           "btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "danger" &&

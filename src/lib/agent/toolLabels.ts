@@ -110,8 +110,9 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'brain_add_node':
     case 'brain_update_node':
     case 'brain_link':
-    case 'brain_remove_node':
       return 'Updating the brain'
+    case 'brain_remove_node':
+      return 'Preparing deletion'
     case 'update_tasks': {
       const n = Array.isArray(a.tasks) ? a.tasks.length : 0
       return n ? `Updating ${n} task${n === 1 ? '' : 's'}` : 'Updating tasks'
@@ -180,7 +181,7 @@ export function toolTitle(name: string, _args?: unknown): string {
     case 'brain_link':
       return 'Linked memories'
     case 'brain_remove_node':
-      return 'Removed a memory'
+      return 'Requested memory deletion'
     case 'update_tasks':
       return 'Updated tasks'
     case 'delete_vault_items':
@@ -240,11 +241,13 @@ export function toolArgHint(name: string, args?: unknown): string {
     case 'brain_context':
       return clip(str(a.query) || str(a.node) || str(a.label), 52)
     case 'brain_add_node':
+      return clip(str(a.title) || str(a.label), 52)
     case 'brain_update_node':
       return clip(str(a.title) || str(a.label), 52)
     case 'brain_link':
+      return clip(str(a.from) || str(a.source), 52)
     case 'brain_remove_node':
-      return clip(str(a.from) || str(a.source) || str(a.label), 52)
+      return clip(str(a.label), 52)
     default:
       return ''
   }
@@ -534,6 +537,25 @@ export function parseVaultRefs(text: string): VaultRef[] {
     out.push({ kind, title: title || titleFromPath(path), path, ...(snippet ? { snippet } : {}) })
   }
   return out
+}
+
+/** Parse memory/brain tool results into brain pills for the step list. */
+export function brainPillsFor(name: string, args: unknown, detail?: string): VaultRef[] {
+  const a = asArgs(args)
+  const text = detail ?? ''
+  if (name === 'brain_add_node') {
+    const label = str(a.label).trim() || /^Added \w+ node "([^"]+)"/.exec(text)?.[1]?.trim() || ''
+    if (!label) return []
+    const rawPath = /path (\S+)\s*$/.exec(text.trim())?.[1]?.replace(/\.$/, '')
+    return [{ kind: 'brain', title: label, ...(rawPath ? { path: rawPath } : {}) }]
+  }
+  if (name === 'brain_update_node') {
+    const label =
+      /^Updated brain node (b_[0-9a-z]+) "([^"]+)"/.exec(text)?.[2]?.trim() || str(a.label).trim() || ''
+    if (!label) return []
+    return [{ kind: 'brain', title: label }]
+  }
+  return []
 }
 
 /** Parse single-note results: `Created note "Title" at notes/x.md.` */

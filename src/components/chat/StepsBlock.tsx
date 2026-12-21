@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
 import {
+  brainPillsFor,
   parseChatResults,
   parseNoteResult,
   parseSearchResults,
@@ -31,6 +32,7 @@ import {
   toolTitle,
   type ToolKind,
 } from '@/lib/agent/toolLabels'
+import { isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { VaultRefPill } from './VaultRefPill'
 import { parseDeleteConfirmation, type DeleteItem } from './DeleteConfirmCard'
 
@@ -238,18 +240,24 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const taskList = tool.name === 'list_tasks' || tool.name === 'update_tasks'
   const multiTaskPills = taskList && pills.length > 1
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
+  const brainRefs = !running ? brainPillsFor(tool.name, tool.args, text) : []
   const chatRefs = !running && tool.name === 'read_chat' ? parseChatResults(text) : []
   const chatRef = chatRefs[0] ?? null
+  const isDeleteTool =
+    isDeleteRequestTool(tool.name) || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
+  const deleteItems: DeleteItem[] = isDeleteTool ? parseDeleteConfirmation(text) : []
+  const singleDelete = isDeleteTool && deleteItems.length === 1 ? deleteItems[0] : null
+  const isDelete = isDeleteRequestTool(tool.name)
   const hintShownByPill =
-    singleTask || (pills.length > 0 && (taskList || tool.name === 'create_task' || tool.name === 'update_task'))
+    singleTask ||
+    brainRefs.length > 0 ||
+    (pills.length > 0 && (taskList || tool.name === 'create_task' || tool.name === 'update_task'))
   const showHint =
     !!hint &&
     !hintShownByPill &&
+    deleteItems.length === 0 &&
     !(chatRef && hint.toLowerCase() === chatRef.title.toLowerCase()) &&
     !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
-  const isDeleteTool = tool.name === 'delete_vault_items' || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
-  const deleteItems: DeleteItem[] = isDeleteTool ? parseDeleteConfirmation(text) : []
-  const isDelete = tool.name === 'delete_vault_items'
   const vaultRefs =
     !running &&
     (tool.name === 'list_content' ||
@@ -275,6 +283,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
     deleteItems.length === 0 &&
     !singleTask &&
     !noteRef &&
+    brainRefs.length === 0 &&
     !chatRef &&
     tool.name !== 'ask_user'
 
@@ -316,6 +325,18 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             {showHint ? <span className="text-[14px] text-[var(--bone-60)]">{hint}</span> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
+            {brainRefs.map((r, i) => (
+              <VaultRefPill key={`${r.title}-${i}`} kind="brain" title={r.title} path={r.path} />
+            ))}
+            {singleDelete ? (
+              <VaultRefPill
+                kind={singleDelete.kind === 'memory' ? 'brain' : singleDelete.kind}
+                title={singleDelete.title}
+                path={singleDelete.path}
+                status={singleDelete.status}
+                interactive={false}
+              />
+            ) : null}
             {chatRef
               ? chatRefs.slice(0, 5).map((r, i) => (
                   <VaultRefPill key={`${r.path}-${i}`} kind="chat" title={r.title} path={r.path} />
@@ -351,7 +372,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               {deleteItems.map((it) => (
                 <VaultRefPill
                   key={`${it.kind}:${it.id}`}
-                  kind={it.kind}
+                  kind={it.kind === 'memory' ? 'brain' : it.kind}
                   title={it.title}
                   path={it.path}
                   status={it.status}

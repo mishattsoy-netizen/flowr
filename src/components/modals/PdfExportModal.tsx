@@ -903,7 +903,7 @@ export function PdfExportModal() {
             <div className="p-5 border-t border-[var(--bone-6)] flex items-center gap-2 shrink-0">
               <button
                 onClick={closeModal}
-                className="flex-1 h-7 rounded-[var(--radius-small)] text-[11px] font-semibold transition-none cursor-pointer flex items-center justify-center bg-[var(--bone-6)] hover:bg-[var(--hover-bg)] text-[var(--bone-60)] hover:text-[var(--bone-100)]"
+                className="btn-cancel h-7 flex-1 rounded-[7px] px-2 text-[11px]"
               >
                 Cancel
               </button>

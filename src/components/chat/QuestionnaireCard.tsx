@@ -135,7 +135,7 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
       <div className="flex items-center gap-2">
         <ListChecks className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
         <p className="min-w-0 flex-1 truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{headerTitle}</p>
-        <span className="shrink-0 text-[12px] tabular-nums text-[var(--bone-40)]">
+        <span className="shrink-0 pr-1.5 text-[12px] tabular-nums text-[var(--bone-35)]">
           {stage === 'review' ? 'Review' : `${idx + 1} of ${total}`}
         </span>
       </div>
@@ -164,6 +164,9 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
               </span>
             ) : null}
           </p>
+          {q.type === 'multi' ? (
+            <p className="mt-1 text-[11.5px] leading-snug text-[var(--bone-40)]">Select all that apply</p>
+          ) : null}
 
           {q.type === 'text' ? (
             <textarea
@@ -177,7 +180,7 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
             />
           ) : (
             <div className="mt-2 flex flex-col gap-0.5 rounded-[8px] bg-[var(--bone-3)] p-1">
-              {q.options.map((opt) => {
+              {q.options.map((opt, optIndex) => {
                 const on = q.type === 'single' ? !st.other && st.chosen[0] === opt.label : st.chosen.includes(opt.label)
                 return (
                   <button
@@ -191,6 +194,9 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                       on && 'bg-[var(--bone-10)]',
                     )}
                   >
+                    <span className="mt-[2px] w-4 shrink-0 text-right text-[12px] tabular-nums leading-[16px] text-[var(--bone-35)]">
+                      {optIndex + 1}.
+                    </span>
                     <span
                       className={cn(
                         'mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center border transition-colors',
@@ -230,6 +236,9 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                   st.other && 'bg-[var(--bone-10)]',
                 )}
               >
+                <span className="w-4 shrink-0 text-right text-[12px] tabular-nums leading-[16px] text-[var(--bone-35)]">
+                  {q.options.length + 1}.
+                </span>
                 <span
                   className={cn(
                     'flex h-4 w-4 shrink-0 items-center justify-center border transition-colors',
@@ -302,7 +311,7 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
             type="button"
             disabled={busy !== null}
             onClick={() => void cancel()}
-            className="rounded-[6px] px-1.5 py-1 text-[12.5px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-50"
+            className="btn-cancel h-8 rounded-[8px] px-3.5 text-[13px]"
           >
             Cancel
           </button>

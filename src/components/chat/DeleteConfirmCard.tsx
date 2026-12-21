@@ -7,12 +7,12 @@ import { vaultClient } from '@/data/vaultClient'
 import { hydrateFromVault } from '@/data/vaultSync'
 import { useChatStore } from '@/data/chatStore'
 import { formatCountdown } from '@/lib/chat/toolCards'
-import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
+import type { TaskStatus } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { useCardTimeout } from './useCardTimeout'
 
 export interface DeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory'
   id: string
   title: string
   path?: string
@@ -94,7 +94,8 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
       const failures: string[] = []
       for (const it of chosen) {
         try {
-          if (it.kind === 'task') await vaultClient.deleteTask(it.id)
+          if (it.kind === 'memory') await vaultClient.removeBrainNode(it.id)
+          else if (it.kind === 'task') await vaultClient.deleteTask(it.id)
           else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
           else if (it.kind === 'chat') await vaultClient.deleteChat(it.id)
           else await vaultClient.deleteEntity(it.path || it.id)
@@ -143,7 +144,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
 
   return (
     <div className="w-full max-w-[460px] rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-4">
-      <div className="text-[15px] font-medium text-[var(--bone-100)]">Select files to delete</div>
+      <div className="text-[15px] font-medium text-[var(--bone-100)]">Select items to delete</div>
       <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-60)]">
         Choose what to remove from the vault. This can’t be undone.
       </p>
@@ -169,7 +170,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
                 {on ? <Check className="h-3 w-3" strokeWidth={2.6} /> : null}
               </span>
               <VaultRefPill
-                kind={it.kind as VaultRefKind}
+                kind={it.kind === 'memory' ? 'brain' : it.kind}
                 title={it.title}
                 path={it.path}
                 status={it.status as TaskStatus | undefined}
@@ -198,7 +199,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
               type="button"
               onClick={() => void cancel()}
               disabled={state === 'working'}
-              className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-[15px] text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+              className="btn-cancel h-8 rounded-[8px] px-[15px] text-[14px]"
             >
               Cancel
             </button>

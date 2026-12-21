@@ -513,6 +513,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolResults: Array<{ id: string; name: string; ok: boolean; summary: string }> = []
           const toolLines: string[] = []
           let text = ''
+          let currentHop: number | null = null
           let reasoningFull = ''
           const turnStartedAt = Date.now()
           let doneText = ''
@@ -624,6 +625,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           }
 
           const streamStartedAt = Date.now()
+          // A model hop that calls tools writes live narration; it must never pile into the final answer.
+          // Flush the current draft as narration when the hop ends (first tool call or a new hop's text).
+          const flushNarration = () => {
+            if (!text) return
+            const piece = text
+            text = ''
+            send({ type: 'narration', text: piece })
+            send({ type: 'text_reset' })
+            writeJournal({ type: 'narration', text: piece })
+          }
           if (!aborted) {
             if (localProvider) {
               const prov = cfg.model.provider as 'ollama' | 'lmstudio'
@@ -688,17 +699,22 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   send({ type: 'progress', phase: ev.phase, pct: ev.pct })
                 }
                 break
-              case 'text':
+              case 'text': {
+                const hopId = typeof ev.hop === 'number' ? ev.hop : null
+                if (hopId !== null && currentHop !== null && hopId !== currentHop) flushNarration()
+                if (hopId !== null) currentHop = hopId
                 text += ev.delta
                 send({ content: ev.delta })
                 writeJournal({ type: 'text', delta: ev.delta })
                 break
+              }
               case 'thinking':
                 if (reasoningFull.length < 20_000) reasoningFull += ev.delta.slice(0, 20_000 - reasoningFull.length)
                 send({ type: 'thinking', delta: ev.delta })
                 writeJournal({ type: 'thinking', delta: ev.delta })
                 break
               case 'tool_call':
+                flushNarration()
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })

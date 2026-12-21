@@ -649,12 +649,22 @@ function handleFileRemoved(path: string, id: string | null): void {
  * Apply external vault changes (SSE) to the store. `onBroken` is called when a
  * file on disk fails to parse (surface it as a toast).
  */
-export function startVaultEvents(opts: { onBroken?: (message: string, path: string) => void } = {}): () => void {
+export function startVaultEvents(
+  opts: {
+    onBroken?: (message: string, path: string) => void;
+    /** Chat markdown files live in chatStore (not the entity store) — forward their events there. */
+    onChatFileEvent?: (e: Extract<VaultEvent, { type: 'file_changed' | 'file_removed' }>) => void;
+  } = {},
+): () => void {
   unsubscribeEvents?.();
   unsubscribeEvents = subscribeVaultEvents((e) => {
     if (hydrating) return;
     if (e.type === 'file_broken') {
       opts.onBroken?.(e.error, e.path);
+      return;
+    }
+    if ((e.type === 'file_removed' || e.type === 'file_changed') && e.path.startsWith('chats/') && e.path.endsWith('.md')) {
+      opts.onChatFileEvent?.(e);
       return;
     }
     if (e.type === 'file_removed') {

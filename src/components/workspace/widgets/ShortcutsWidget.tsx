@@ -329,7 +329,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   setNewValue('');
                   setShowPageDropdown(false);
                 }}
-                className="px-[11px] py-1 text-[12px] font-semibold text-[var(--bone-60)] hover:text-[var(--bone-100)] transition-colors cursor-pointer outline-none focus:outline-none"
+                className="btn-cancel h-7 rounded-[7px] px-3 text-[11px]"
               >
                 Cancel
               </button>

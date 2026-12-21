@@ -59,7 +59,7 @@ export function RenameModal() {
         <div className="flex items-center justify-end gap-3">
           <button
             onClick={closeModal}
-            className="btn-secondary"
+            className="btn-cancel h-9 rounded-[10px] px-4 text-[13px]"
           >
             Cancel
           </button>

@@ -375,7 +375,7 @@ export function MemorySettingsPanel({
                       type="button"
                       disabled={groupBusy}
                       onClick={() => setConfirmRemove(null)}
-                      className="inline-flex h-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-2.5 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-40"
+                      className="btn-cancel h-7 shrink-0 rounded-[8px] px-2.5 text-[12px]"
                     >
                       Cancel
                     </button>

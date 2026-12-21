@@ -23,11 +23,22 @@ function pathBase(p: string): string {
 const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
 
 interface ResolvedDeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory'
   id: string
   title: string
   path?: string
   status?: string
+}
+
+/** Shared pending-confirmation payload for every agent delete request (vault items + memory nodes). */
+export function buildDeletePayload(items: ResolvedDeleteItem[], missing: string[] = []): string {
+  return JSON.stringify({
+    confirmation: 'delete',
+    id: `del_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+    at: Date.now(),
+    items,
+    missing,
+  })
 }
 
 export function contentTools(repo: VaultRepo): ToolDef[] {
@@ -190,7 +201,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'delete_vault_items',
       description:
-        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats). NEVER delete by yourself. ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
+        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats, memory nodes). NEVER delete by yourself. ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Memory/brain nodes are vault content too: request them with kind "memory" and include the id/path when known. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
       parameters: {
         type: 'object',
         required: ['items'],
@@ -200,9 +211,10 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
             items: {
               type: 'object',
               properties: {
-                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat'] },
+                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat', 'memory'] },
+                id: { type: 'string', description: 'Exact item id when known (b_…, t_…, n_…, c_…, k_…).' },
                 title: { type: 'string', description: 'Human title (preferred when you know it).' },
-                path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…).' },
+                path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…, brain/…).' },
               },
               required: ['kind'],
             },
@@ -212,7 +224,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
       },
       async execute(args) {
         const rawItems = Array.isArray(args.items) ? (args.items as Array<Record<string, unknown>>) : []
-        if (!rawItems.length) return errorResult('items is required: [{kind: "note"|"canvas"|"task"|"chat", title? or path?}].')
+        if (!rawItems.length) return errorResult('items is required: [{kind: "note"|"canvas"|"task"|"chat"|"memory", id? or title? or path?}].')
         const tree = await repo.listTree()
         const tasks = await repo.listTasks()
         const chats = await repo.listChats()
@@ -223,6 +235,42 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           const kind = String(it.kind ?? '').toLowerCase()
           const path = typeof it.path === 'string' ? it.path.trim().replace(/^\/+/, '') : ''
           const title = typeof it.title === 'string' ? it.title.trim() : ''
+          const itemId = typeof it.id === 'string' ? it.id.trim() : ''
+          if (kind === 'memory' || kind === 'brain') {
+            const qId = itemId.toLowerCase()
+            const qPath = path.toLowerCase()
+            const qTitle = title.toLowerCase()
+            if (!qId && !qPath && !qTitle) {
+              missing.push('unnamed memory')
+              continue
+            }
+            const brains = await repo.listBrains()
+            const nodes: Array<{ id: string; label?: string; path?: string }> = []
+            for (const brain of brains) {
+              const graph = await repo.getBrainGraph(brain)
+              for (const n of graph.nodes) nodes.push({ id: n.id, label: n.label, path: n.path })
+            }
+            let pool = nodes.filter(
+              (n) =>
+                (!!qId && n.id.toLowerCase() === qId) ||
+                (!!qPath && (n.path ?? '').toLowerCase() === qPath) ||
+                (!!qTitle && (n.label ?? '').trim().toLowerCase() === qTitle),
+            )
+            if (!pool.length && qTitle && !qId && !qPath) {
+              pool = nodes.filter((n) => (n.label ?? '').toLowerCase().includes(qTitle))
+            }
+            if (pool.length) {
+              for (const n of pool) {
+                const key = `memory:${n.id}`
+                if (!resolved.some((r) => `${r.kind}:${r.id}` === key)) {
+                  resolved.push({ kind: 'memory', id: n.id, title: n.label?.trim() || n.id, ...(n.path ? { path: n.path } : {}) })
+                }
+              }
+            } else {
+              missing.push('memory ' + (title || path || itemId))
+            }
+            continue
+          }
           if (kind === 'chat') {
             const q = (path || title).toLowerCase()
             if (!q) {
@@ -294,9 +342,9 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         }
 
         if (!resolved.length) {
-          return errorResult(`Nothing matched: ${missing.join(', ')}. Use list_content / list_tasks / list_chats to find the exact titles.`)
+          return errorResult(`Nothing matched: ${missing.join(', ')}. Use list_content / list_tasks / list_chats / brain_context to find the exact titles.`)
         }
-        return JSON.stringify({ confirmation: 'delete', id: `del_${randomUUID().replace(/-/g, '').slice(0, 12)}`, at: Date.now(), items: resolved, missing })
+        return buildDeletePayload(resolved, missing)
       },
     },
   ]

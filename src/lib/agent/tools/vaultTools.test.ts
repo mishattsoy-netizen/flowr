@@ -285,15 +285,45 @@ describe('brain tools', () => {
     expect(isError(await call('brain_link', { from: a, to: b, from_side: 'middle' }))).toBe(true)
   })
 
-  it('brain_remove_node removes the node and drops links pointing at it', async () => {
+  it('brain_remove_node only prepares a delete confirmation payload; links drop once the repo removes it', async () => {
     const a = (await call('brain_add_node', { type: 'memory', label: 'A', content: 'a' })).match(/b_[0-9a-f]{8}/)![0]
     const b = (await call('brain_add_node', { type: 'memory', label: 'B', content: 'b' })).match(/b_[0-9a-f]{8}/)![0]
     await call('brain_link', { from: a, to: b })
-    expect(await call('brain_remove_node', { id: b })).toBe(`Removed brain node ${b}.`)
+    const pending = JSON.parse(await call('brain_remove_node', { id: b })) as {
+      confirmation: string
+      id: string
+      at: number
+      items: Array<{ kind: string; id: string; title: string; path?: string }>
+    }
+    expect(pending).toMatchObject({
+      confirmation: 'delete',
+      id: expect.stringMatching(/^del_/),
+      at: expect.any(Number),
+      items: [{ kind: 'memory', id: b, title: 'B' }],
+    })
+    expect(pending.items[0].path).toMatch(/^brain\/main\/.+\.md$/)
+    // Nothing is deleted until the user confirms in the UI.
+    const before = await repo.getBrainGraph('main')
+    expect(before.nodes.map((n) => n.id).sort()).toEqual([a, b].sort())
+    expect(before.edges).toHaveLength(1)
+
+    await repo.removeBrainNode(b)
     const graph = await repo.getBrainGraph('main')
     expect(graph.nodes.map((n) => n.id)).toEqual([a])
     expect(graph.edges).toEqual([])
     expect(isError(await call('brain_remove_node', { id: b }))).toBe(true)
+  })
+
+  it('delete_vault_items resolves memory nodes by id or title and still only requests confirmation', async () => {
+    const a = (await call('brain_add_node', { type: 'memory', label: 'Favourite colour', content: 'blue' })).match(/b_[0-9a-f]{8}/)![0]
+    const payload = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'memory', title: 'favourite colour' }] })) as {
+      confirmation: string
+      items: Array<{ kind: string; id: string; title: string }>
+    }
+    expect(payload.confirmation).toBe('delete')
+    expect(payload.items).toMatchObject([{ kind: 'memory', id: a, title: 'Favourite colour' }])
+    expect((await repo.getBrainGraph('main')).nodes.some((n) => n.id === a)).toBe(true)
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'memory', title: 'does not exist' }] }))).toBe(true)
   })
 
   it('validates node types, labels, brains and updates', async () => {

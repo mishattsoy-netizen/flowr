@@ -724,7 +724,7 @@ export function MemoryDialog({
                 type="button"
                 onClick={onClose}
                 disabled={busy !== null}
-                className="inline-flex h-10 items-center justify-center rounded-[10px] bg-[var(--bone-10)] px-4 text-[13.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+                className="btn-cancel h-10 rounded-[10px] px-4 text-[13.5px]"
               >
                 Cancel
               </button>

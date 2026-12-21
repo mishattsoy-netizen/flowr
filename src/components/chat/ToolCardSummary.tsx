@@ -68,15 +68,19 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
       {open && hasDetails ? (
         <div className="w-full max-w-[480px] rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] px-3 py-2.5">
           {card.title ? (
-            <div className="mb-2 text-[12.5px] font-medium leading-snug text-[var(--bone-80)]">{card.title}</div>
+            <div className="mb-2.5 text-[14px] font-semibold leading-snug text-[var(--bone-100)]">{card.title}</div>
           ) : null}
           {answers.length > 0 ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {answers.map((a, i) => (
-                <div key={i}>
-                  <div className="text-[12px] leading-snug text-[var(--bone-50)]">{a.question}</div>
-                  <div className="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--bone-90)]">
-                    {a.answer.trim() || 'Skipped'}
+                <div key={i} className="flex flex-col gap-0.5">
+                  <div className="text-[12px] leading-snug text-[var(--bone-45)]">
+                    <span className="mr-1 tabular-nums text-[var(--bone-35)]">{i + 1}.</span>
+                    {a.question}
+                  </div>
+                  <div className="flex items-start gap-1.5 text-[13px] font-medium leading-relaxed text-[var(--bone-90)]">
+                    <span className="mt-[1px] shrink-0 text-[var(--bone-45)]">•</span>
+                    <span className="min-w-0 whitespace-pre-wrap break-words">{a.answer.trim() || 'Skipped'}</span>
                   </div>
                 </div>
               ))}

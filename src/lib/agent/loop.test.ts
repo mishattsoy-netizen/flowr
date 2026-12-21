@@ -508,7 +508,7 @@ describe('built-in loop — abort', () => {
     const promise = run(engine, { prompt: 'go', signal: ctrl.signal })
     setTimeout(() => ctrl.abort(), 15)
     const events = await promise
-    expect(events.filter((e) => e.type === 'text')).toEqual([{ type: 'text', delta: 'partial' }])
+    expect(events.filter((e) => e.type === 'text')).toEqual([{ type: 'text', delta: 'partial', hop: 1 }])
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'partial', steps: 0, aborted: true })
   })
 
@@ -639,6 +639,42 @@ describe('built-in loop — context management', () => {
       type: 'done',
       text: 'Select what to delete below, then choose Delete or Cancel.',
       steps: 1,
+    })
+  })
+
+  it('hard-stops the turn after a brain_remove_node confirmation payload too', async () => {
+    const del = vi.fn(async () =>
+      JSON.stringify({
+        confirmation: 'delete',
+        id: 'del_mem1',
+        at: 1,
+        items: [{ kind: 'memory', id: 'b_1', title: 'Memory A', path: 'brain/main/a.md' }],
+        missing: [],
+      }),
+    )
+    const runTool = vi.fn(async () => 'SHOULD NOT RUN')
+    const { client, calls } = scriptedModel([
+      {
+        toolCalls: [
+          call('m1', 'brain_remove_node', { id: 'b_1' }),
+          call('r1', 'run_command', { command: 'rm brain/main/a.md' }),
+        ],
+      },
+      { deltas: ['This second hop must never run.'] },
+    ])
+    const tools = makeTools([
+      { name: 'brain_remove_node', execute: del },
+      { name: 'run_command', execute: runTool },
+    ])
+    const events = await run(makeEngine(client, tools), { prompt: 'forget memory A' })
+    expect(calls).toHaveLength(1)
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(runTool).not.toHaveBeenCalled()
+    const skipped = events.find((e) => e.type === 'tool_result' && e.name === 'run_command')
+    expect(skipped).toMatchObject({ ok: false })
+    expect(events[events.length - 1]).toMatchObject({
+      type: 'done',
+      text: 'Select what to delete below, then choose Delete or Cancel.',
     })
   })
 

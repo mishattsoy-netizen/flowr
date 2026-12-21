@@ -81,7 +81,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => decide('deny')}
-              className="flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+              className="btn-cancel h-8 rounded-[8px] px-3 text-[13px]"
             >
               Deny
             </button>

@@ -15,6 +15,7 @@ export type JournalEvent =
   | { type: 'user'; at: number; content: string }
   | { type: 'status'; at: number; label: string }
   | { type: 'text'; at: number; delta: string }
+  | { type: 'narration'; at: number; text: string }
   | { type: 'thinking'; at: number; delta: string }
   | { type: 'tool_call'; at: number; id: string; name: string; args: unknown }
   | { type: 'tool_result'; at: number; id: string; name: string; ok: boolean; summary: string; detail?: string }
@@ -155,6 +156,11 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
         text += ev.delta
         status = null
         break
+      case 'narration':
+        // Pre-tool narration is live-only; the recovered answer keeps only the actual answer text.
+        text = ''
+        status = null
+        break
       case 'thinking':
         reasoning += ev.delta
         status = null
@@ -202,7 +208,7 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
         steps = ev.steps
         aborted = ev.aborted === true
         if (ev.model) model = ev.model
-        if (ev.final && !text) text = ev.final
+        if (ev.final) text = ev.final
         status = null
         break
       case 'compressed':

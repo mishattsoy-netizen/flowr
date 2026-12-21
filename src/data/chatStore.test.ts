@@ -523,6 +523,73 @@ describe('conversations', () => {
     expect(useChatStore.getState().conversations[0].favorite).toBe(true)
   })
 
+  it('openChat treats a 404 chat as deleted on disk without a red error', async () => {
+    useChatStore.setState({ conversations: [summary('k_gone', '2026-12-20T09:00:00.000Z')] })
+    mockFetch((c) => {
+      if (c.url === '/api/vault/chats/k_gone') return json({ error: 'chat not found: k_gone' }, 404)
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().openChat('k_gone')
+    const st = useChatStore.getState()
+    expect(st.mode).toBe('new')
+    expect(st.activeChatId).toBeNull()
+    expect(st.messages).toEqual([])
+    expect(st.conversations.map((c) => c.id)).toEqual([])
+    expect(st.notice).toBeNull()
+  })
+
+  it('removeChat treats a 404 as already deleted', async () => {
+    useChatStore.setState({
+      conversations: [summary('c1', '2026-12-20T09:00:00.000Z'), summary('c2', '2026-12-19T09:00:00.000Z')],
+      mode: 'chat',
+      activeChatId: 'c1',
+      messages: [{ id: 'u', role: 'user', content: 'hi', tools: [] }],
+    })
+    mockFetch((c) => {
+      if (c.url === '/api/vault/chats/c1' && c.method === 'DELETE') return json({ error: 'chat not found: c1' }, 404)
+      return json({}, 500)
+    })
+    await useChatStore.getState().removeChat('c1')
+    const st = useChatStore.getState()
+    expect(st.conversations.map((c) => c.id)).toEqual(['c2'])
+    expect(st.mode).toBe('new')
+    expect(st.activeChatId).toBeNull()
+    expect(st.notice).toBeNull()
+  })
+
+  it('applyChatFileEvent prunes an externally deleted chat and resets it when active', async () => {
+    useChatStore.setState({
+      conversations: [summary('c1', '2026-12-20T09:00:00.000Z'), summary('c2', '2026-12-19T09:00:00.000Z')],
+      mode: 'chat',
+      activeChatId: 'c1',
+      messages: [{ id: 'u', role: 'user', content: 'hi', tools: [] }],
+    })
+    mockFetch((c) => {
+      if (c.url === '/api/vault/chats') return json({ chats: [summary('c2', '2026-12-19T09:00:00.000Z')] })
+      return json({}, 500)
+    })
+    useChatStore.getState().applyChatFileEvent({ type: 'file_removed', path: 'chats/c1.md', id: 'c1' })
+    let st = useChatStore.getState()
+    expect(st.conversations.map((c) => c.id)).toEqual(['c2'])
+    expect(st.mode).toBe('new')
+    expect(st.activeChatId).toBeNull()
+    expect(st.messages).toEqual([])
+    expect(st.notice).toBeNull()
+
+    mockFetch((c) => {
+      if (c.url === '/api/vault/chats') {
+        return json({ chats: [summary('c2', '2026-12-19T09:00:00.000Z'), summary('c3', '2026-12-21T09:00:00.000Z')] })
+      }
+      return json({}, 500)
+    })
+    useChatStore.getState().applyChatFileEvent({ type: 'file_changed', path: 'chats/c3.md', id: 'c3' })
+    await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
+    st = useChatStore.getState()
+    expect(st.conversations.map((c) => c.id)).toEqual(['c3', 'c2'])
+  })
+
   it('removeChat deletes the file, drops it from the list and resets the active chat', async () => {
     useChatStore.setState({
       conversations: [summary('c1', '2026-12-20T09:00:00.000Z'), summary('c2', '2026-12-19T09:00:00.000Z')],
@@ -545,6 +612,50 @@ describe('conversations', () => {
 })
 
 describe('reliability: error cards, continue/retry, recovery and background sessions', () => {
+  it('streams pre-tool narration separately and keeps only the final answer after done', async () => {
+    useChatStore.setState({ mode: 'new', messages: [] })
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { type: 'session', chatId: 'k_narr', turnId: 't1' },
+          { content: 'I am listing the files. ' },
+          { type: 'narration', text: 'I am listing the files. ' },
+          { type: 'text_reset' },
+          { type: 'tool_call', id: 't1', name: 'list_content', args: {} },
+          { type: 'tool_result', id: 't1', name: 'list_content', ok: true, summary: '3 items' },
+          { content: 'Done. ' },
+          { content: 'Found 2 notes.' },
+          { type: 'done', content: '', final: 'Done. Found 2 notes.', chatId: 'k_narr', model: 'fake', toolResults: [], steps: 1, turnId: 't1' },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().send('list my files')
+    const a = lastAssistant()
+    expect(a.content).toBe('Done. Found 2 notes.')
+    expect(a.narration).toBeUndefined()
+    expect(a.tools).toHaveLength(1)
+    expect(a.content).not.toContain('I am listing')
+  })
+
+  it('prefers the authoritative final frame over streamed draft text', async () => {
+    useChatStore.setState({ mode: 'new', messages: [] })
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { type: 'session', chatId: 'k_fin', turnId: 't1' },
+          { content: 'draft text' },
+          { type: 'done', content: '', final: 'clean final', chatId: 'k_fin', model: 'fake', toolResults: [], steps: 1, turnId: 't1' },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().send('hi')
+    expect(lastAssistant().content).toBe('clean final')
+  })
+
   it('stores a structured error card from an error envelope frame', async () => {
     mockFetch((c) => {
       if (c.url === '/api/ai/chat') {

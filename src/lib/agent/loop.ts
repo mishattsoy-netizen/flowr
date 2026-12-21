@@ -1,6 +1,7 @@
 import type { AgentEngine, AgentEvent, AgentTurn, ToolContext, ToolDef } from './engine'
 import type { ChatMessage, ModelClient, ModelResponse, ModelToolCall } from './models/types'
 import { ModelError } from './models/types'
+import { isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { toolStatusLabel } from './toolLabels'
 import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
@@ -282,7 +283,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               armSlow(20_000)
               hopText += t
               deltaEmitted = true
-              emit({ type: 'text', delta: t })
+              emit({ type: 'text', delta: t, hop })
             },
             onProgress: (fraction, phase) => {
               emit({ type: 'progress', phase: phase ?? 'prompt', pct: Math.round(Math.min(1, Math.max(0, fraction)) * 100) })
@@ -307,7 +308,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           clearSlow()
           if (!deltaEmitted && res.text) {
             hopText = res.text
-            emit({ type: 'text', delta: res.text })
+            emit({ type: 'text', delta: res.text, hop })
           }
           return { res: { ...res, text: res.text || hopText }, aborted: false, hopText }
         } catch (err) {
@@ -545,7 +546,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
 
       const finalizeItem = async (k: number, rawText: string, pre?: { ok: boolean }): Promise<void> => {
         const item = items[k]
-        if (item.call.name === 'delete_vault_items' && isDeleteConfirmationResult(rawText)) {
+        if (isDeleteRequestTool(item.call.name) && isDeleteConfirmationResult(rawText)) {
           pendingCard = 'delete'
         }
         if (item.call.name === 'ask_user' && isAskUserResult(rawText)) {
@@ -660,13 +661,14 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       // Abort raced with a provider that resolved anyway (e.g. cancelled request returned empty): stop now.
       if (signal?.aborted) {
         aborted = true
-        lastText = hopText || res.text || lastText
+        const streamed = hopText || res.text || ''
+        // Text from a hop that also requested tools is narration, not a partial answer.
+        lastText = (res.toolCalls?.length ?? 0) > 0 ? '' : streamed || lastText
         break
       }
       steps = hop
       if (res.usage) emit({ type: 'usage', promptTokens: res.usage.promptTokens, completionTokens: res.usage.completionTokens })
       const text = res.text ?? ''
-      lastText = text
       const toolCalls = (isFinalCall ? [] : (res.toolCalls ?? [])).map((c) => {
         let id = c.id
         while (seenCallIds.has(id)) id = `${c.id}_${++callIdSeq}`
@@ -680,6 +682,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           /\b(?:queued|marked|scheduled|added)\b[^\n]{0,120}\bfor deletion\b|\bplease confirm below\b|\bconfirm below\b/i.test(text)
         if (!nudged && toolCallsExecuted === 0 && phantomDelete) {
           nudged = true
+          lastText = ''
           nudgeText =
             'You told the user something was queued for deletion, but you did not call the delete_vault_items tool. Call delete_vault_items now with the matching items ({kind, title}) so the confirmation card is shown. Never claim something is queued for confirmation without calling the tool.'
           messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
@@ -687,14 +690,18 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         }
         if (!text.trim() && !nudged) {
           nudged = true
+          lastText = ''
           nudgeText = "Your previous reply was empty. Answer the user's last message."
           messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
           continue
         }
+        lastText = text
         finalText = text
         break
       }
       toolCallsExecuted += toolCalls.length
+      // Tool-hop text is live narration, not the answer — never let it leak into a stopped/aborted final.
+      lastText = ''
       await executeCalls(toolCalls, text, res.signature)
       if (pendingCard) {
         finalText =

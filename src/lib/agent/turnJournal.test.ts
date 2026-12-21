@@ -77,6 +77,21 @@ describe('turn journal', () => {
     expect(stopped!.aborted).toBe(true)
   })
 
+  it('reconstruct keeps only the final answer after narration events', () => {
+    const rec = reconstructTurn('k_narr', [
+      { type: 'start', at: 1, turnId: 't1', prompt: 'delete memories' },
+      { type: 'text', at: 2, delta: 'I am listing the files.' },
+      { type: 'narration', at: 3, text: 'I am listing the files.' },
+      { type: 'tool_call', at: 4, id: 'c1', name: 'read_content', args: {} },
+      { type: 'tool_result', at: 5, id: 'c1', name: 'read_content', ok: true, summary: 'ok' },
+      { type: 'text', at: 6, delta: 'Done. ' },
+      { type: 'text', at: 7, delta: 'I removed nothing.' },
+      { type: 'done', at: 8, final: 'Done. I removed nothing.', steps: 2 },
+    ])
+    expect(rec!.text).toBe('Done. I removed nothing.')
+    expect(rec!.text).not.toContain('I am listing')
+  })
+
   it('discard removes the dirty journal from disk', () => {
     const vault = tmpVault()
     appendTurnEvent(vault, 'k_drop', { type: 'start', at: 1, turnId: 't', prompt: 'x' })

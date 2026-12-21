@@ -290,6 +290,13 @@ export function formatQuestionnaireFollowUp(payload: QuestionnairePayload, answe
 }
 
 /** X button auto-expire deadline. Returns null when the timeout is disabled (0 / invalid). */
+export const DELETE_REQUEST_TOOLS = ['delete_vault_items', 'brain_remove_node'] as const
+
+/** Tools that only request deletion and must wait for the in-chat confirmation card. */
+export function isDeleteRequestTool(name: string): boolean {
+  return name === 'delete_vault_items' || name === 'brain_remove_node'
+}
+
 export function cardDeadline(at: number | undefined, timeoutMin: number | undefined): number | null {
   if (typeof timeoutMin !== 'number' || !Number.isFinite(timeoutMin) || timeoutMin <= 0) return null
   if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null

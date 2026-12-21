@@ -309,6 +309,40 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toHaveLength(22)
   })
 
+  it('emits narration frames for tool-hop text and persists only the final answer', async () => {
+    const m = scriptedModel([
+      { deltas: ['I am listing the files. '], toolCalls: [toolCall('t1', 'list_tasks')] },
+      { deltas: ['I am checking your tasks. '], toolCalls: [toolCall('t2', 'list_tasks')] },
+      { deltas: ['All done — ', 'you have 0 tasks.'] },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'check my tasks' })))
+    expect(done).toBe(true)
+    expect(frames.filter((f) => f.type === 'narration').map((f) => f.text)).toEqual([
+      'I am listing the files. ',
+      'I am checking your tasks. ',
+    ])
+    expect(frames.filter((f) => f.type === 'text_reset')).toHaveLength(2)
+    const lastReset = frames.map((f) => f.type).lastIndexOf('text_reset')
+    const answerStream = frames
+      .slice(lastReset + 1)
+      .filter((f) => typeof f.content === 'string' && f.content)
+      .map((f) => String(f.content))
+      .join('')
+    expect(answerStream).toContain('All done')
+    expect(answerStream).not.toContain('I am listing')
+    expect(answerStream).not.toContain('I am checking')
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'All done — you have 0 tasks.' })
+
+    const chats = await repo.listChats()
+    expect(chats).toHaveLength(1)
+    const saved = await repo.getChat(chats[0].id)
+    expect(saved?.body).toContain('All done — you have 0 tasks.')
+    expect(saved?.body).not.toContain('I am listing the files')
+    expect(saved?.body).not.toContain('I am checking your tasks')
+    expect(saved?.body).toContain('"name":"list_tasks"')
+  })
+
   it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
     const existing = await repo.createChat({ title: 'Existing', model: 'fake · test' })
     await repo.appendTurn(existing.id, { role: 'user', content: 'Old question' })

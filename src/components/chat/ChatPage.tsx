@@ -37,7 +37,7 @@ import { StepsBlock, StatusLine } from './StepsBlock'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
 import { QuestionnaireCard } from './QuestionnaireCard'
 import { ToolCardSummary } from './ToolCardSummary'
-import { latestQuestionnaire } from '@/lib/chat/toolCards'
+import { latestQuestionnaire, isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { CapabilitySwitchCard } from './CapabilitySwitchCard'
 import { ApprovalCard } from './ApprovalCard'
 import { ErrorCard } from './ErrorCard'
@@ -295,7 +295,7 @@ const MessageRow = memo(function MessageRow({
       // Only offer the switch when the current chat preset still lacks the capability.
       if (req && !PRESETS[agentPreset].capabilities[req.capability]) capRequest = req
     }
-    if (!deletePayload && m.tools[i].name === 'delete_vault_items') {
+    if (!deletePayload && isDeleteRequestTool(m.tools[i].name)) {
       const found = parseDeletePayload(m.tools[i].detail)
       if (found) deletePayload = found
     }
@@ -346,6 +346,11 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {isLast && !m.streaming && pendingDelete ? (
         <DeleteConfirmCard payload={pendingDelete} timeoutMin={settings.toolCardTimeoutMin} />
+      ) : null}
+      {m.streaming && m.narration ? (
+        <p className="max-w-full whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-50)]">
+          {m.narration}
+        </p>
       ) : null}
       {isLast && !m.streaming && pendingQuestionnaire ? (
         <QuestionnaireCard payload={pendingQuestionnaire} timeoutMin={settings.toolCardTimeoutMin} />

@@ -630,6 +630,24 @@ html[data-interface-size="big"] {
   }
 }
 
+/* Cancel button style shared by popups and in-chat confirmation cards (same look as Memory → Edit suggestion Cancel). */
+@utility btn-cancel {
+  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-[var(--bone-15)] bg-[var(--bone-5)] font-medium leading-none text-[var(--bone-100)] transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out;
+
+  &:hover {
+    @apply border-[var(--bone-30)] bg-[var(--bone-10)];
+  }
+
+  &:focus-visible {
+    @apply outline-none;
+    box-shadow: 0 0 0 2px var(--bone-30);
+  }
+
+  &:disabled {
+    @apply pointer-events-none opacity-50;
+  }
+}
+
 @utility widget-shadow {
   box-shadow: none;
 }

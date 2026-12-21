@@ -98,7 +98,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
         : `request failed: ${res.status}`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return data as T;
 }
@@ -147,6 +147,9 @@ export const vaultClient = {
 
   // chats
   listChats: () => api<{ chats: ChatSummary[] }>('/api/vault/chats'),
+  // brain / memory nodes
+  removeBrainNode: (id: string) =>
+    api<{ ok: true }>('/api/vault/brain', json('POST', { action: 'remove_node', node_id: id })),
   createChat: (input: { title?: string; model?: string; workspace?: string } = {}) =>
     api<ChatEntity>('/api/vault/chats', json('POST', input)),
   getChat: (id: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`),

@@ -2,6 +2,7 @@ import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { buildBrainPromptSection, DEFAULT_BRAIN } from '@/lib/vault/brain'
 import { errorResult, bool, num, str } from './util'
+import { buildDeletePayload } from './content'
 
 const NODE_TYPES = ['memory', 'entity', 'workspace', 'section'] as const
 type NodeType = (typeof NODE_TYPES)[number]
@@ -155,7 +156,8 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
     },
     {
       name: 'brain_remove_node',
-      description: 'Remove a brain node by id. Links pointing at it are removed from the other nodes too.',
+      description:
+        'Ask the user to confirm removing a brain node (a memory). NEVER remove it yourself — this tool only prepares the in-chat delete confirmation card. Use it whenever the user asks to delete/forget a memory or brain node (including repeated requests after a cancel). After calling it, END YOUR TURN immediately with one short sentence and wait; do not call any more tools. Never remove memory files via run_command / shell commands. After the user confirms or cancels, the app sends you a follow-up message.',
       parameters: {
         type: 'object',
         required: ['id'],
@@ -168,9 +170,11 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
         const id = str(args, 'id')
         if (!id) return errorResult('id is required.')
         const graph = await repo.getBrainGraph(brainName(args))
-        if (!graph.nodes.some((n) => n.id === id)) return errorResult(`Brain node not found: ${id}.`)
-        await repo.removeBrainNode(id)
-        return `Removed brain node ${id}.`
+        const node = graph.nodes.find((n) => n.id === id)
+        if (!node) return errorResult(`Brain node not found: ${id}. Use brain_context to see the current nodes and ids.`)
+        return buildDeletePayload([
+          { kind: 'memory', id: node.id, title: node.label?.trim() || node.id, ...(node.path ? { path: node.path } : {}) },
+        ])
       },
     },
   ]

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef } from 'react';
 import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
 import { useStore } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
 
 // The /app interior is rendered client-only (ssr: false) on purpose.
@@ -94,6 +95,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       if (useStore.getState().vaultInfo?.exists) {
         stopEventsRef.current = startVaultEvents({
           onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
+          onChatFileEvent: (e) => useChatStore.getState().applyChatFileEvent(e),
         });
       }
     })();
@@ -120,6 +122,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       stopEventsRef.current?.();
       stopEventsRef.current = startVaultEvents({
         onBroken: (message, path) => console.warn(`[vault] broken file ${path}: ${message}`),
+        onChatFileEvent: (e) => useChatStore.getState().applyChatFileEvent(e),
       });
     }
   }, []);

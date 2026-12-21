@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  brainPillsFor,
   countWords,
   parseNoteResult,
   parseSearchResults,
@@ -154,6 +155,16 @@ describe('toolLabels', () => {
       path: 'notes/draft.md',
     })
     expect(parseNoteResult('No results for "x".')).toBeNull()
+  })
+
+  it('brainPillsFor parses memory add/update results into brain pills', () => {
+    expect(brainPillsFor('brain_add_node', { label: 'Prefers tea' }, 'Added memory node "Prefers tea" — id b_12345678, path brain/main/prefers-tea.md.')).toEqual([
+      { kind: 'brain', title: 'Prefers tea', path: 'brain/main/prefers-tea.md' },
+    ])
+    expect(brainPillsFor('brain_update_node', { id: 'b_12345678' }, 'Updated brain node b_12345678 "Prefers tea".')).toEqual([
+      { kind: 'brain', title: 'Prefers tea' },
+    ])
+    expect(brainPillsFor('brain_remove_node', { id: 'b_12345678' }, '{}')).toEqual([])
   })
 
   it('countWords counts streamed words', () => {

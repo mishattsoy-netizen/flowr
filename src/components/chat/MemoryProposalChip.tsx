@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, LibraryBig, Loader2, X } from 'lucide-react';
 import { Tooltip } from '@/components/layout/Tooltip';
 import type { MemoryProposal } from '@/lib/memory/types';
 import { memoryClient } from '@/data/memoryClient';
@@ -54,17 +54,20 @@ export function MemoryProposalChip({
 
   return (
     <div className="w-fit max-w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[13px] font-medium leading-snug text-[var(--bone-100)]">
+      <div className="flex items-center gap-2.5">
+        <Tooltip content="Open Memory">
+          <button
+            type="button"
+            onClick={openMemory}
+            aria-label="Open Memory"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+          >
+            <LibraryBig className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </Tooltip>
+        <div className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-[var(--bone-100)]">
           Flowr wants to remember {proposals.length === 1 ? 'this' : `${proposals.length} things`}
         </div>
-        <button
-          type="button"
-          onClick={openMemory}
-          className="text-[11.5px] font-normal text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
-        >
-          Open Memory
-        </button>
       </div>
       <div className="mt-2 flex flex-col gap-1.5">
         {proposals.slice(0, 4).map((p) => (

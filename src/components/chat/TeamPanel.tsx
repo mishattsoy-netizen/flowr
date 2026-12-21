@@ -74,7 +74,7 @@ export function TeamPanel({
                   <button
                     type="button"
                     onClick={() => onCancel(w.id)}
-                    className="h-6 rounded-[6px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-15)]"
+                    className="btn-cancel h-6 rounded-[6px] px-2 text-[11.5px]"
                   >
                     Cancel
                   </button>

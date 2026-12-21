@@ -89,7 +89,7 @@ export function WorkspaceDescriptionPopup({
             <button
               type="button"
               onClick={onCancel}
-              className="h-9 px-3 rounded-[10px] text-[13px] text-[var(--bone-60)] border-none outline-none bg-transparent hover:bg-[var(--hover-bg)]"
+              className="btn-cancel h-9 rounded-[10px] px-3 text-[13px]"
             >
               Cancel
             </button>
