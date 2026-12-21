@@ -559,10 +559,32 @@ html[data-interface-size="big"] {
 }
 
 @utility popup-item-danger {
-  @apply popup-item !text-danger;
+  @apply popup-item;
+  color: #E0796F;
+  opacity: 1;
 
   &:hover {
-    @apply !bg-danger/10 !text-danger;
+    color: #E0796F;
+    background-color: rgba(229, 72, 77, 0.10);
+    opacity: 1;
+  }
+}
+
+/* One delete language everywhere: red icon/text + soft red wash on hover. */
+@utility delete-hover {
+  &:hover {
+    color: #E0796F;
+    background-color: rgba(229, 72, 77, 0.10);
+  }
+}
+
+/* Solid red confirm button (pairs with btn-pop). */
+@utility btn-delete-solid {
+  background-color: #E5484D;
+  color: #fff;
+
+  &:hover {
+    background-color: #CC3A40;
   }
 }
 

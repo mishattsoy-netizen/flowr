@@ -8,9 +8,11 @@ import {
   Bookmark,
   Calendar as CalendarIcon,
   Check,
+  ChevronDown,
   Flag,
   Folder,
   Globe,
+  Info,
   Loader2,
   Tag,
   Trash2,
@@ -63,16 +65,16 @@ export interface MemoryDialogProps {
   onClose: () => void;
 }
 
-const ROW_GRID = 'grid min-h-[40px] grid-cols-[160px_1fr] items-center gap-3 py-1';
-const ICON = 'mt-[2px] h-4 w-4 shrink-0 text-[var(--bone-100)] opacity-35';
-const SUBLABEL = 'mt-0.5 block text-[11.5px] leading-[1.35] text-[var(--bone-35)]';
-const PILL =
-  'inline-flex items-center justify-self-start gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-medium leading-none border-none outline-none cursor-pointer transition-[filter] hover:brightness-110';
+const TILE = 'flex min-h-[80px] flex-col gap-2 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-3';
+const TILE_LABEL = 'inline-flex w-fit max-w-full items-center gap-2 text-[12px] leading-none text-[var(--bone-60)]';
+const TILE_ICON = 'flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--bone-100)] opacity-35';
+const PILL_FILL =
+  'flex h-[34px] w-full items-center justify-between gap-2 rounded-[8px] px-3 text-[12.5px] font-medium leading-none border-none outline-none cursor-pointer transition-[filter] hover:brightness-110';
 const MENU = 'popup-glass-small !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[160px] z-[460]';
 const MENU_ITEM =
   'w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none';
 const DATE_BTN =
-  'inline-flex h-9 min-w-[174px] items-center justify-between gap-2 rounded-[8px] bg-[var(--bone-6)] px-3 text-[12.5px] font-medium transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none';
+  'inline-flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium transition-colors outline-none hover:brightness-110';
 
 function tint(color: string): { backgroundColor: string; color: string } {
   return { backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`, color };
@@ -84,11 +86,13 @@ function DateField({
   onChange,
   placeholder,
   ariaLabel,
+  align = 'end',
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   ariaLabel: string;
+  align?: 'start' | 'end';
 }) {
   const [open, setOpen] = useState(false);
   const selected = value ? dateFromInputValue(value) : undefined;
@@ -106,7 +110,7 @@ function DateField({
       </PopoverTrigger>
       <PopoverContent
         className="popup-glass-small !w-[264px] !p-0 !rounded-[12px] overflow-hidden border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] z-[460]"
-        align="end"
+        align={align}
         sideOffset={6}
       >
         <Calendar
@@ -143,6 +147,42 @@ function DateField({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function ParamTile({
+  icon,
+  label,
+  hint,
+  className,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const labelNode = (
+    <span className="inline-flex items-center gap-1.5">
+      {label}
+      {hint ? <Info className="h-3 w-3 opacity-45" strokeWidth={2} /> : null}
+    </span>
+  );
+  return (
+    <div className={cn(TILE, className)}>
+      <div className={TILE_LABEL}>
+        <span className={TILE_ICON}>{icon}</span>
+        {hint ? (
+          <Tooltip content={hint}>
+            <span className="inline-flex cursor-default items-center">{labelNode}</span>
+          </Tooltip>
+        ) : (
+          labelNode
+        )}
+      </div>
+      <div className="flex flex-1 items-center">{children}</div>
+    </div>
   );
 }
 
@@ -297,16 +337,6 @@ export function MemoryDialog({
     }
   };
 
-  const rowLabel = (icon: ReactNode, label: ReactNode, helper?: ReactNode) => (
-    <div className="flex min-w-0 items-start gap-2.5">
-      {icon}
-      <span className="min-w-0">
-        <span className="block text-[13.5px] leading-snug text-[var(--bone-70)]">{label}</span>
-        {helper ? <span className={SUBLABEL}>{helper}</span> : null}
-      </span>
-    </div>
-  );
-
   return (
     <Portal>
       <div className="fixed inset-0 z-[400] flex items-center justify-center p-5">
@@ -391,196 +421,218 @@ export function MemoryDialog({
 
           <div className="mx-4 h-px bg-[var(--bone-10)]" />
 
-          {/* Field rows — labels and controls sit close together */}
-          <div className="flex flex-col px-4 py-2.5">
-            <div className={ROW_GRID}>
-              {rowLabel(<Flag className={ICON} strokeWidth={2} />, 'Importance')}
-              <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
-                <PopoverTrigger asChild>
-                  <button type="button" className={cn(PILL, prio.className)}>
-                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', prio.dotClass)} />
-                    {prio.label}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className={MENU} align="start" sideOffset={4}>
-                  {(['high', 'normal', 'low'] as const).map((opt) => {
-                    const meta = priorityMeta(opt);
-                    const active = priority === opt;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          setPriority(opt);
-                          setPriorityOpen(false);
-                        }}
-                        className={cn(MENU_ITEM, active ? meta.className : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
-                      >
-                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', meta.dotClass)} />
-                        <span>{meta.label}</span>
-                        {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
-                      </button>
-                    );
-                  })}
-                </PopoverContent>
-              </Popover>
-            </div>
+          {/* Parameter tiles */}
+          <div className="px-4 pb-3 pt-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <ParamTile icon={<Flag className="h-3.5 w-3.5" strokeWidth={2} />} label="Importance">
+                <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" className={cn(PILL_FILL, prio.className)}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', prio.dotClass)} />
+                        <span className="truncate">{prio.label}</span>
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className={MENU} align="start" sideOffset={4}>
+                    {(['high', 'normal', 'low'] as const).map((opt) => {
+                      const meta = priorityMeta(opt);
+                      const active = priority === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            setPriority(opt);
+                            setPriorityOpen(false);
+                          }}
+                          className={cn(MENU_ITEM, active ? meta.className : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
+                        >
+                          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', meta.dotClass)} />
+                          <span>{meta.label}</span>
+                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                        </button>
+                      );
+                    })}
+                  </PopoverContent>
+                </Popover>
+              </ParamTile>
 
-            <div className={ROW_GRID}>
-              {rowLabel(<Folder className={ICON} strokeWidth={2} />, 'Group')}
-              <Popover open={groupOpen} onOpenChange={setGroupOpen}>
-                <PopoverTrigger asChild>
-                  <button type="button" className={PILL} style={tint(groupTone)}>
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: groupTone }} />
-                    <span className="max-w-[190px] truncate">{group}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className={MENU} align="start" sideOffset={4}>
-                  {groupOptions.map((g) => {
-                    const color = groupColor(g.name, groups);
-                    const active = group === g.name;
-                    return (
-                      <button
-                        key={g.id || g.name}
-                        type="button"
-                        onClick={() => {
-                          setGroup(g.name);
-                          setGroupOpen(false);
-                        }}
-                        className={cn(MENU_ITEM, active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
-                      >
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                        <span className="truncate">{g.name}</span>
-                        {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
-                      </button>
-                    );
-                  })}
-                </PopoverContent>
-              </Popover>
-            </div>
+              <ParamTile icon={<Folder className="h-3.5 w-3.5" strokeWidth={2} />} label="Group">
+                <Popover open={groupOpen} onOpenChange={setGroupOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" className={PILL_FILL} style={tint(groupTone)}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: groupTone }} />
+                        <span className="truncate">{group}</span>
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className={MENU} align="start" sideOffset={4}>
+                    {groupOptions.map((g) => {
+                      const color = groupColor(g.name, groups);
+                      const active = group === g.name;
+                      return (
+                        <button
+                          key={g.id || g.name}
+                          type="button"
+                          onClick={() => {
+                            setGroup(g.name);
+                            setGroupOpen(false);
+                          }}
+                          className={cn(MENU_ITEM, active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
+                        >
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                          <span className="truncate">{g.name}</span>
+                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                        </button>
+                      );
+                    })}
+                  </PopoverContent>
+                </Popover>
+              </ParamTile>
 
-            <div className={ROW_GRID}>
-              {rowLabel(<Bookmark className={ICON} strokeWidth={2} />, 'Always include', 'Goes into every conversation')}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={pinned}
-                aria-label="Always include"
-                onClick={() => setPinned((v) => !v)}
-                className="justify-self-start"
+              <ParamTile
+                icon={<Bookmark className="h-3.5 w-3.5" strokeWidth={2} />}
+                label="Always include"
+                hint="Goes into every conversation"
               >
-                <Switch checked={pinned} />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pinned}
+                  aria-label="Always include"
+                  onClick={() => setPinned((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2"
+                >
+                  <span className="text-[12.5px] font-medium text-[var(--bone-80)]">{pinned ? 'On' : 'Off'}</span>
+                  <Switch checked={pinned} />
+                </button>
+              </ParamTile>
 
-            <div className={ROW_GRID}>
-              {rowLabel(<CalendarIcon className={ICON} strokeWidth={2} />, 'Temporary', 'Only for a trip, event or short period')}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={temporary}
-                aria-label="Temporary memory"
-                onClick={() => setTemporary((v) => !v)}
-                className="justify-self-start"
+              <ParamTile
+                icon={<CalendarIcon className="h-3.5 w-3.5" strokeWidth={2} />}
+                label="Temporary"
+                hint="Only for a trip, event or short period"
               >
-                <Switch checked={temporary} />
-              </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={temporary}
+                  aria-label="Temporary memory"
+                  onClick={() => setTemporary((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2"
+                >
+                  <span className="text-[12.5px] font-medium text-[var(--bone-80)]">{temporary ? 'On' : 'Off'}</span>
+                  <Switch checked={temporary} />
+                </button>
+              </ParamTile>
+
+              <ParamTile icon={<Tag className="h-3.5 w-3.5" strokeWidth={2} />} label="Tags">
+                <Popover open={tagsOpen} onOpenChange={setTagsOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(PILL_FILL, !tagList.length && 'bg-[var(--bone-10)] text-[var(--bone-60)] hover:text-[var(--bone-100)]')}
+                      style={tagList.length ? tint('#14B8A6') : undefined}
+                    >
+                      <span className="truncate">
+                        {tagList.length
+                          ? `${shownTags}${tagList.length > 3 ? ` +${tagList.length - 3}` : ''}`
+                          : 'None'}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="popup-glass-small !w-[240px] !p-2 !rounded-[12px] z-[460]" align="start" sideOffset={4}>
+                    <input
+                      autoFocus
+                      aria-label="Tags"
+                      value={tagsText}
+                      onChange={(e) => setTagsText(e.target.value)}
+                      placeholder="Separate with commas"
+                      className="h-9 w-full rounded-[8px] bg-[var(--bone-6)] px-3 text-[12.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+                    />
+                    <div className="mt-1.5 px-1 text-[11px] leading-[1.4] text-[var(--bone-35)]">Optional shortcuts for finding this memory.</div>
+                  </PopoverContent>
+                </Popover>
+              </ParamTile>
+
+              <ParamTile icon={<Globe className="h-3.5 w-3.5" strokeWidth={2} />} label="Applies to">
+                <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
+                  <PopoverTrigger asChild>
+                    <button type="button" className={cn(PILL_FILL, 'bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-100)]')}>
+                      <span className="truncate">
+                        {scopeType === 'global' ? 'Everywhere' : scopeType === 'workspace' ? 'One workspace' : 'One folder'}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className={MENU} align="start" sideOffset={4}>
+                    {([
+                      { value: 'global', label: 'Everywhere' },
+                      { value: 'workspace', label: 'One workspace' },
+                      { value: 'folder', label: 'One folder' },
+                    ] as const).map((opt) => {
+                      const active = scopeType === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            setScopeType(opt.value);
+                            setScopeOpen(false);
+                          }}
+                          className={cn(MENU_ITEM, active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
+                        >
+                          <span className="truncate">{opt.label}</span>
+                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                        </button>
+                      );
+                    })}
+                  </PopoverContent>
+                </Popover>
+              </ParamTile>
+
+              {scopeType !== 'global' && (
+                <ParamTile
+                  icon={<Folder className="h-3.5 w-3.5" strokeWidth={2} />}
+                  label={scopeType === 'workspace' ? 'Workspace' : 'Folder'}
+                  className="col-span-2"
+                >
+                  <input
+                    aria-label={scopeType === 'workspace' ? 'Workspace name' : 'Folder path'}
+                    value={scopeId}
+                    onChange={(e) => setScopeId(e.target.value)}
+                    placeholder={scopeType === 'workspace' ? 'Workspace name' : 'notes/Workspace/Group'}
+                    className="h-9 w-full rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-35)]"
+                  />
+                </ParamTile>
+              )}
             </div>
 
             {temporary && (
-              <>
-                <div className={ROW_GRID}>
-                  {rowLabel(<CalendarIcon className={ICON} strokeWidth={2} />, 'Starts')}
-                  <div className="justify-self-start">
-                    <DateField value={startDate} onChange={setStartDate} placeholder="Add start date" ariaLabel="Starts" />
+              <div className="mt-2.5 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-3">
+                <div className={TILE_LABEL}>
+                  <span className={TILE_ICON}>
+                    <CalendarIcon className="h-3.5 w-3.5" strokeWidth={2} />
+                  </span>
+                  <span>Temporary dates</span>
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                  <div>
+                    <div className="mb-1.5 flex items-center gap-1 text-[11px] leading-none text-[var(--bone-45)]">
+                      Starts <span className="text-[var(--bone-30)]">optional</span>
+                    </div>
+                    <DateField value={startDate} onChange={setStartDate} placeholder="Add start date" ariaLabel="Starts" align="start" />
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[11px] leading-none text-[var(--bone-45)]">Ends on</div>
+                    <DateField value={endDate} onChange={setEndDate} placeholder="Choose end date" ariaLabel="Ends on" align="end" />
                   </div>
                 </div>
-                <div className={ROW_GRID}>
-                  {rowLabel(<CalendarIcon className={ICON} strokeWidth={2} />, 'Ends on')}
-                  <div className="justify-self-start">
-                    <DateField value={endDate} onChange={setEndDate} placeholder="Choose end date" ariaLabel="Ends on" />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className={ROW_GRID}>
-              {rowLabel(<Tag className={ICON} strokeWidth={2} />, 'Tags')}
-              <Popover open={tagsOpen} onOpenChange={setTagsOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(
-                      PILL,
-                      'max-w-[270px]',
-                      tagList.length ? '' : 'bg-[var(--bone-10)] text-[var(--bone-60)] hover:text-[var(--bone-100)]',
-                    )}
-                    style={tagList.length ? tint('#14B8A6') : undefined}
-                  >
-                    <span className="truncate">
-                      {tagList.length
-                        ? `${shownTags}${tagList.length > 3 ? ` +${tagList.length - 3}` : ''}`
-                        : 'None'}
-                    </span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="popup-glass-small !w-[240px] !p-2 !rounded-[12px] z-[460]" align="start" sideOffset={4}>
-                  <input
-                    autoFocus
-                    aria-label="Tags"
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    placeholder="Separate with commas"
-                    className="h-9 w-full rounded-[8px] bg-[var(--bone-6)] px-3 text-[12.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
-                  />
-                  <div className="mt-1.5 px-1 text-[11px] leading-[1.4] text-[var(--bone-35)]">Optional shortcuts for finding this memory.</div>
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className={ROW_GRID}>
-              {rowLabel(<Globe className={ICON} strokeWidth={2} />, 'Applies to')}
-              <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
-                <PopoverTrigger asChild>
-                  <button type="button" className={cn(PILL, 'justify-self-start bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-100)]')}>
-                    {scopeType === 'global' ? 'Everywhere' : scopeType === 'workspace' ? 'One workspace' : 'One folder'}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className={MENU} align="start" sideOffset={4}>
-                  {([
-                    { value: 'global', label: 'Everywhere' },
-                    { value: 'workspace', label: 'One workspace' },
-                    { value: 'folder', label: 'One folder' },
-                  ] as const).map((opt) => {
-                    const active = scopeType === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => {
-                          setScopeType(opt.value);
-                          setScopeOpen(false);
-                        }}
-                        className={cn(MENU_ITEM, active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
-                      >
-                        <span className="truncate">{opt.label}</span>
-                        {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
-                      </button>
-                    );
-                  })}
-                </PopoverContent>
-              </Popover>
-            </div>
-            {scopeType !== 'global' && (
-              <div className={ROW_GRID}>
-                {rowLabel(<Folder className={ICON} strokeWidth={2} />, scopeType === 'workspace' ? 'Workspace' : 'Folder')}
-                <input
-                  aria-label={scopeType === 'workspace' ? 'Workspace name' : 'Folder path'}
-                  value={scopeId}
-                  onChange={(e) => setScopeId(e.target.value)}
-                  placeholder={scopeType === 'workspace' ? 'Workspace name' : 'notes/Workspace/Group'}
-                  className="h-9 w-full max-w-[240px] justify-self-start rounded-[8px] bg-[var(--bone-6)] px-3 text-[12.5px] font-medium text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]"
-                />
               </div>
             )}
           </div>
@@ -650,7 +702,7 @@ export function MemoryDialog({
                         onDelete(memory);
                         onClose();
                       }}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[#E5484D]/10 hover:text-[#E0796F] disabled:opacity-40"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors delete-hover disabled:opacity-40"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={2} />
                     </button>

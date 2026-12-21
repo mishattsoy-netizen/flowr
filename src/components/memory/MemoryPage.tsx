@@ -7,6 +7,7 @@ import {
   Check,
   LayoutGrid,
   LayoutList,
+  Map as MapIcon,
   Pencil,
   Plus,
   Settings,
@@ -37,10 +38,10 @@ import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
 import { groupColor } from './memoryUi';
 
 type View = 'cards' | 'grid' | 'map';
-const VIEWS: Array<{ value: View; label: string }> = [
-  { value: 'cards', label: 'Cards' },
-  { value: 'grid', label: 'Grid' },
-  { value: 'map', label: 'Map' },
+const VIEWS: Array<{ value: View; label: string; icon: React.ReactNode }> = [
+  { value: 'cards', label: 'Cards', icon: <LayoutList className="h-3.5 w-3.5" strokeWidth={2} /> },
+  { value: 'grid', label: 'Grid', icon: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} /> },
+  { value: 'map', label: 'Map', icon: <MapIcon className="h-3.5 w-3.5" strokeWidth={2} /> },
 ];
 
 const OP_LABELS: Record<MemoryProposal['op'], string> = {

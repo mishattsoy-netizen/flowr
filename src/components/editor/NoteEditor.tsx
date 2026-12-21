@@ -320,7 +320,7 @@ function TagItem({
           <button
             onClick={handleDelete}
             aria-label={`Delete tag ${tag}`}
-            className="hover:text-danger rounded-full p-0.5 transition-all opacity-60 hover:opacity-100"
+            className="text-[var(--bone-60)] delete-hover rounded-full p-0.5 transition-all opacity-60 hover:opacity-100"
           >
             <X strokeWidth={2} className="w-3 h-3" />
           </button>
@@ -3016,7 +3016,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
                 openModal({ kind: 'deleteConfirm', entityId: entity.id });
                 setOptionsMenuPos(null);
               }}
-              className="popup-item flex items-center gap-2 w-full text-left text-red-500 hover:text-red-400 hover:bg-red-500/10"
+              className="popup-item-danger flex items-center gap-2 w-full text-left"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>

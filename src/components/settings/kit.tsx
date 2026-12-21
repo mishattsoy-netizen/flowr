@@ -250,7 +250,8 @@ export function Segmented<T extends string>({
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
-              active ? "font-medium text-[var(--bone-100)]" : "font-normal text-[var(--bone-60)] hover:text-[var(--bone-100)]",
+              "font-medium",
+              active ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] hover:text-[var(--bone-100)]",
             )}
           >
             {o.icon ? (
@@ -683,7 +684,7 @@ export function SettingsButton({
         variant === "primary" &&
           "btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
-        variant === "danger" && "btn-pop bg-[#c2493f] text-white hover:bg-[#cc554b]",
+        variant === "danger" && "btn-pop btn-delete-solid",
         className,
       )}
       {...props}

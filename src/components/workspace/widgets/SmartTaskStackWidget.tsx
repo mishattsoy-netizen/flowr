@@ -309,7 +309,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); hideTab(tab.id); }}
-                    className="absolute -top-0.5 -right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-background border border-border text-muted-foreground hover:text-red-400 hover:border-red-400/40 opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
+                    className="absolute -top-0.5 -right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-background border border-border text-[var(--bone-60)] delete-hover opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
                   >
                     <X strokeWidth={2} className="w-2 h-2" />
                   </button>

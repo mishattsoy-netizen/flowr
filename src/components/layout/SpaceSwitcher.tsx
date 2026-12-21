@@ -113,7 +113,7 @@ export function SpaceSwitcher() {
                       setOptionsOpenFor(null);
                       setOpen(false);
                     }}
-                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--hover-bg)] gap-2 text-red-400"
+                    className="popup-item-danger gap-2 text-sm"
                   >
                     <Trash2 strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
                     <span>Delete</span>

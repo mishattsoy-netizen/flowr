@@ -10,7 +10,7 @@ import { expiryLabel, formatMemoryDate, memoryPercent } from './memoryUi';
 const ICON_BTN =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 const DELETE_BTN =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[#E5484D]/10 hover:text-[#E0796F]';
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors delete-hover';
 
 export function MemoryCard({
   memory,

@@ -1336,7 +1336,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
-                        <Pen strokeWidth={2} className="w-[18px] h-[18px]" />
+                        <MessageCircle strokeWidth={2} className="w-[18px] h-[18px]" />
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">New Chat</span>
                     </button>
@@ -1755,6 +1755,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                         const rect = e.currentTarget.getBoundingClientRect();
                         setNewPagePopupPos({ x: rect.right + 4, y: rect.top });
                       }}
+                      onMouseEnter={(e) => {
+                        if (newPagePopupPos) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setNewPagePopupPos({ x: rect.right + 4, y: rect.top });
+                      }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 group border border-transparent",
                         newPagePopupPos
@@ -1763,7 +1768,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
-                        <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
+                        <Pen strokeWidth={2} className="w-[18px] h-[18px]" />
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">New Page</span>
                       <ChevronRight

@@ -1457,7 +1457,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setInlineLabelInput(activeInlineBtn.label);
                           setIsEditingInlineLabel(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1540,7 +1540,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                         setInlineUrlInput(activeInlineBtn.url);
                         setIsEditingInlineUrl(false);
                       }}
-                      className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 cursor-pointer"
+                      className="w-5 h-5 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1618,7 +1618,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                     e.stopPropagation();
                     deleteInlineButton();
                   }}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 opacity-60 hover:opacity-100 transition-colors cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-[#E0796F] delete-hover opacity-60 hover:opacity-100 transition-colors cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                   <span className="text-[10px] font-bold uppercase tracking-wider">Delete</span>
@@ -1998,7 +1998,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
 
           <button
             onClick={handleMenuDelete}
-            className="popup-item group w-full flex items-center gap-2 px-3 py-[4px] text-sm cursor-pointer !text-danger hover:!bg-danger/10"
+            className="popup-item-danger group w-full flex items-center gap-2 px-3 py-[4px] text-sm cursor-pointer"
           >
             <div className="w-4 h-4 shrink-0 flex items-center justify-center">
               <Trash2 strokeWidth={2} className="w-4 h-4" />
@@ -2447,7 +2447,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setLabelInput(block.content || '');
                           setIsEditingLabel(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2522,7 +2522,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setUrlInput(block.linkUrl || '');
                           setIsEditingUrl(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>

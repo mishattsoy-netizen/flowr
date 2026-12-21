@@ -1953,7 +1953,7 @@ export function CanvasStylePanel({
           <Tooltip content="Delete" position="top" delay={300}>
             <button
               onClick={onDeleteSelection}
-              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--sys-color)] text-[var(--color-danger)] opacity-70 hover:opacity-100 hover:bg-danger/10 transition-none cursor-pointer"
+              className="flex-1 h-7 rounded-[var(--radius-small)] border border-transparent outline-none flex items-center justify-center bg-[var(--sys-color)] text-[#E0796F] opacity-70 hover:opacity-100 delete-hover transition-none cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

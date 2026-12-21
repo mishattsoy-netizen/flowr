@@ -31,6 +31,7 @@ import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
+import { Tooltip } from '@/components/layout/Tooltip'
 
 const PANEL =
   'absolute z-50 rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
@@ -262,50 +263,60 @@ function ContextRing({
                 : `Shortening older tool results above ${threshold}%.`}
             </p>
           ) : null}
+          <div className="popup-divider" />
+          <Tooltip
+            content={
+              !canCompress
+                ? 'Needs at least 5% of context used.'
+                : compressing
+                  ? 'Compressing…'
+                  : 'Summarise older messages into a shorter summary.'
+            }
+          >
+            <div className="px-1 pb-0.5 pt-2">
+              <button
+                type="button"
+                onClick={onCompress}
+                disabled={compressOff}
+                className={cn(
+                  'flex h-8 w-full items-center justify-center gap-1.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[14px] font-medium leading-none text-white transition-opacity duration-150',
+                  compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
+                )}
+              >
+                {compressing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                ) : (
+                  <Minimize2 className="h-4 w-4" strokeWidth={2} />
+                )}
+                {compressing ? 'Compressing…' : 'Compress now'}
+              </button>
+            </div>
+          </Tooltip>
           {breakdown ? (
-            <div className="px-2.5 pb-2.5 pt-0.5">
+            <div className="px-2.5 pb-2.5 pt-2">
               <div className="mb-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-35)]">
                 Prompt breakdown · estimated
               </div>
               <BudgetBar
                 compact
+                hideBar
                 total={win}
                 ariaLabel="Prompt token breakdown"
                 segments={[
-                  { key: 'system', label: 'System & tools', tokens: breakdown.segments.systemAndTools, color: BUDGET_COLORS.system },
+                  {
+                    key: 'system',
+                    label: 'System & tools',
+                    tokens: breakdown.segments.systemAndTools + breakdown.segments.dynamic,
+                    color: BUDGET_COLORS.system,
+                  },
                   { key: 'vault', label: 'Vault guide', tokens: breakdown.segments.vaultGuide, color: BUDGET_COLORS.vaultGuide },
                   { key: 'instructions', label: 'Your instructions', tokens: breakdown.segments.instructions, color: BUDGET_COLORS.instructions },
                   { key: 'skills', label: 'Skills', tokens: breakdown.segments.skills, color: BUDGET_COLORS.skills },
                   { key: 'memories', label: 'Memories', tokens: breakdown.segments.memories, color: BUDGET_COLORS.memories },
                   { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: BUDGET_COLORS.history },
-                  { key: 'dynamic', label: 'Date & time', tokens: breakdown.segments.dynamic, color: BUDGET_COLORS.dynamic },
                 ]}
               />
             </div>
-          ) : null}
-          <div className="popup-divider" />
-          <div className="px-1 pb-0.5 pt-2">
-            <button
-              type="button"
-              onClick={onCompress}
-              disabled={compressOff}
-              className={cn(
-                'flex h-8 w-full items-center justify-center gap-1.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[14px] font-medium leading-none text-white transition-opacity duration-150',
-                compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
-              )}
-            >
-              {compressing ? (
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-              ) : (
-                <Minimize2 className="h-4 w-4" strokeWidth={2} />
-              )}
-              {compressing ? 'Compressing…' : 'Compress now'}
-            </button>
-          </div>
-          {!canCompress ? (
-            <p className="px-2 pb-1.5 pt-1 text-center text-[12px] leading-relaxed text-[var(--bone-35)]">
-              Needs at least 5% of context used.
-            </p>
           ) : null}
         </div>
       ) : null}

@@ -2008,7 +2008,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <Tooltip content="Delete (Delete/Backspace)" position="top" delay={300}>
                         <button
                           onClick={handleDeleteSelection}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-danger/70 hover:text-danger hover:bg-danger/10 transition-none"
+                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[#E0796F] opacity-70 hover:opacity-100 delete-hover transition-none"
                         >
                           <span className="opacity-70 group-hover:opacity-100"><Trash2 className="w-3.5 h-3.5 text-[var(--color-danger)]" /></span>
                         </button>

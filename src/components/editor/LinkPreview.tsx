@@ -75,7 +75,7 @@ export function LinkPreview({ url, rect, onRemove, onMouseEnter, onMouseLeave }:
           </button>
           <button
             onClick={onRemove}
-                        className="p-1.5 rounded-lg hover:bg-danger/10 text-muted-foreground hover:text-danger"
+                        className="p-1.5 rounded-lg text-[var(--bone-60)] delete-hover"
           >
             <Trash strokeWidth={2} className="w-3.5 h-3.5" />
           </button>

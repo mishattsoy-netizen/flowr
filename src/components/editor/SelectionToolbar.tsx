@@ -431,7 +431,7 @@ export function SelectionToolbar({
                 <button onClick={applyLink} className="w-6 h-6 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-green-500 hover:text-green-400 cursor-pointer">
                   <Check strokeWidth={2.5} className="w-3 h-3" />
                 </button>
-                <button onClick={removeLink} className="w-6 h-6 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-red-500 hover:text-red-400 cursor-pointer">
+                <button onClick={removeLink} className="w-6 h-6 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer">
                   <X strokeWidth={2.5} className="w-3 h-3" />
                 </button>
               </div>

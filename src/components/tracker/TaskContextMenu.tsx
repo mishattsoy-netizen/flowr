@@ -986,7 +986,7 @@ export function TaskContextMenu({
 
       <div className="popup-divider" />
 
-      <button className="popup-item gap-2.5 !text-danger hover:!bg-danger/10" onClick={() => act(() => {
+      <button className="popup-item-danger gap-2.5" onClick={() => act(() => {
         targetIds.forEach(id => deleteTask(id));
         useStore.getState().clearTaskSelection();
       })}>

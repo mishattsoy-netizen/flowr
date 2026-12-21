@@ -690,18 +690,8 @@ export default function ChatPage() {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         {empty ? (
-          <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
-            <div
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[300px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[100px]"
-              style={{
-                backgroundColor:
-                  mode === 'temp'
-                    ? 'color-mix(in srgb, var(--bone-100) 14%, transparent)'
-                    : 'color-mix(in srgb, var(--accent) 16%, transparent)',
-                zIndex: 0,
-              }}
-            />
-            <div className="relative z-10 flex w-full flex-col items-center">
+          <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
+            <div className="flex w-full flex-col items-center">
               <div className="flex flex-col items-center px-7 text-center">
                 {mode === 'temp' ? (
                   <>

@@ -655,7 +655,7 @@ export function BrainSidebarContent() {
                 <div className="h-px bg-[var(--bone-6)] mx-1.5 my-[2px]" />
                 <button
                   type="button"
-                  className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none !text-danger hover:!bg-danger/10"
+                  className="popup-item-danger group w-full flex items-center gap-2 px-3 text-sm transition-none"
                   onClick={() => handleDeleteNode(brainId, node)}
                 >
                   <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
@@ -709,7 +709,7 @@ export function BrainSidebarContent() {
                 <div className="h-px bg-[var(--bone-6)] mx-1.5 my-[2px]" />
                 <button
                   type="button"
-                  className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none !text-danger hover:!bg-danger/10"
+                  className="popup-item-danger group w-full flex items-center gap-2 px-3 text-sm transition-none"
                   onClick={() => handleDeleteBrain(brainId)}
                 >
                   <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />

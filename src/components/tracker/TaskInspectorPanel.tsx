@@ -872,7 +872,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     onEdit={(id, newText) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text: newText } : s))}
                   />
                   <button onClick={() => removeSubtask(sub.id)}
-                    className="mt-[3px] text-[var(--bone-30)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer shrink-0">
+                    className="mt-[3px] flex h-5 w-5 items-center justify-center rounded text-[var(--bone-30)] delete-hover transition-colors opacity-0 group-hover:opacity-100 cursor-pointer shrink-0">
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
@@ -945,7 +945,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                         e.stopPropagation();
                         handleRemoveAttachment(att.url);
                       }}
-                      className="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] hover:text-red-400 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-30 hover:opacity-100 cursor-pointer"
+                      className="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] delete-hover transition-all opacity-0 group-hover:opacity-30 hover:opacity-100 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
                     </button>
@@ -989,7 +989,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       <div className="shrink-0 px-5 py-3 border-t border-[var(--bone-6)] flex items-center justify-between bg-sidebar">
         {isEditing ? (
           <button onClick={handleDelete}
-            className="px-4 py-2 rounded-[8px] bg-red-500/8 text-red-400/80 hover:bg-red-500/15 hover:text-red-400 flex items-center gap-1.5 text-sm font-semibold transition-all cursor-pointer">
+            className="btn-pop btn-delete-solid px-4 py-2 rounded-[8px] flex items-center gap-1.5 text-sm font-semibold cursor-pointer">
             <Trash2 strokeWidth={2.5} className="w-4 h-4 shrink-0" />
             <span>Delete</span>
           </button>

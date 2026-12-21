@@ -39,6 +39,7 @@ export function BudgetBar({
   className,
   legend = true,
   compact = false,
+  hideBar = false,
 }: {
   segments: BudgetSegment[];
   total: number;
@@ -46,6 +47,8 @@ export function BudgetBar({
   className?: string;
   legend?: boolean;
   compact?: boolean;
+  /** Show only the legend (e.g. the composer popover already has its own context bar). */
+  hideBar?: boolean;
 }) {
   const safeTotal = Math.max(1, total);
   const shown = segments.filter((s) => s.tokens > 0);
@@ -54,6 +57,7 @@ export function BudgetBar({
 
   return (
     <div className={className}>
+      {!hideBar ? (
       <div
         role="img"
         aria-label={ariaLabel ?? 'Budget usage'}
@@ -72,6 +76,7 @@ export function BudgetBar({
         ))}
         {free > 0 && shown.length === 0 ? <span className="h-full w-full" /> : null}
       </div>
+      ) : null}
       {legend ? (
         <div className={cn('mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5', compact ? 'text-[11.5px]' : 'text-[12px]')}>
           {segments.map((s) => (

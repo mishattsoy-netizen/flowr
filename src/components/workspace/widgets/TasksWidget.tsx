@@ -108,7 +108,7 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
                 onClick={() => setActiveTab(tab)}
                 className={cn(
                   "relative pb-2 px-3.5 font-semibold transition-colors duration-200 ease-in-out flex items-center gap-1.5 border-none bg-transparent cursor-pointer text-[13px] focus:outline-none",
-                  isActive ? "text-[var(--bone-100)] font-bold" : "text-[var(--bone-30)] hover:text-[var(--bone-60)]"
+                  isActive ? "text-[var(--bone-100)] font-medium" : "text-[var(--bone-30)] hover:text-[var(--bone-60)] font-medium"
                 )}
               >
                 <span>{label}</span>

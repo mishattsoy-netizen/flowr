@@ -91,7 +91,7 @@ export function ChatHistoryPanel() {
               <p className="text-sm text-muted-foreground mb-6">This will permanently delete this conversation and all its messages. This cannot be undone.</p>
               <div className="flex items-center justify-end gap-3">
                 <button onClick={() => setConfirmDeleteId(null)} className="px-4 py-2 border border-border/50 text-sm rounded-full text-muted-foreground hover:text-foreground hover:bg-hover">Cancel</button>
-                <button onClick={handleDeleteConfirm} className="px-4 py-2 text-sm rounded-full bg-danger hover:bg-danger/80 text-white font-medium">Delete</button>
+                <button onClick={handleDeleteConfirm} className="px-4 py-2 text-sm rounded-full btn-pop btn-delete-solid font-medium">Delete</button>
               </div>
             </div>
           </div>
@@ -232,7 +232,7 @@ export function ChatHistoryPanel() {
             </button>
             <button
               onClick={() => { setConfirmDeleteId(menuOpenId); setMenuOpenId(null); }}
-              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[4px] text-left text-[13px] tracking-wide text-[#E5484D] transition-colors hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]"
+              className="popup-item-danger gap-2.5 text-left text-[13px] tracking-wide"
             >
               <Trash2 strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-80" />
               Delete
