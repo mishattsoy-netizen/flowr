@@ -928,3 +928,7 @@ Sans card titles, dim last edited, group counts beside titles, budget bar includ
 
 ### Chat landing redesign + sidebar consistency ✅ done (2026-12-21)
 Sidebar stays identical between Chat and Memory (New Chat / Temp Chat / Memory + history), Memory gear uses LibraryBig. New Chat and Temp Chat empty states rebuilt with centered hero, composer, starter prompt list and idle top header; starter click inserts + focuses the composer.
+
+
+### UI polish 3 — memory tiles, delete colours, context popover ✅ done (2026-12-21)
+Memory popup parameter tiles with tooltip hints; unified delete hover/solid colours; Cards/Grid/Map icons; constant Segmented weight; landing glow removed; context popover single bar, merged system+date/time, breakdown under Compress now, disabled reason in tooltip.
