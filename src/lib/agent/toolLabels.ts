@@ -124,6 +124,8 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'request_capability':
       return 'Checking agent capabilities'
     case 'run_command': {
+      const d = clip(str(a.description).replace(/[.!?]+$/, ''), 64)
+      if (d) return d
       const c = clip(str(a.command), 40)
       return c ? `Running ${c}` : 'Running a command'
     }
@@ -220,7 +222,7 @@ export function toolArgHint(name: string, args?: unknown): string {
       return n ? `${n} item${n === 1 ? '' : 's'}` : ''
     }
     case 'run_command':
-      return clip(str(a.command), 52)
+      return clip(str(a.description) || str(a.command), 64)
     case 'brain_context':
       return clip(str(a.query) || str(a.node) || str(a.label), 52)
     case 'brain_add_node':

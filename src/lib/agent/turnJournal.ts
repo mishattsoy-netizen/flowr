@@ -18,7 +18,7 @@ export type JournalEvent =
   | { type: 'thinking'; at: number; delta: string }
   | { type: 'tool_call'; at: number; id: string; name: string; args: unknown }
   | { type: 'tool_result'; at: number; id: string; name: string; ok: boolean; summary: string; detail?: string }
-  | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; reason?: string }
+  | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string }
   | { type: 'approval_resolved'; at: number; id: string; decision: ApprovalDecision }
   | { type: 'usage'; at: number; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; at: number; messagesCovered: number; tokensBefore: number; tokensAfter: number }
@@ -40,6 +40,7 @@ export interface RecoveredApproval {
   id: string
   command: string
   prefix: string
+  description?: string
   reason?: string
   decision: ApprovalDecision | null
 }
@@ -179,6 +180,7 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
           id: ev.id,
           command: ev.command,
           prefix: ev.prefix,
+          ...(ev.description ? { description: ev.description } : {}),
           ...(ev.reason ? { reason: ev.reason } : {}),
           decision: null,
         })

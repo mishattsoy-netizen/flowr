@@ -258,6 +258,10 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
       ? parseVaultRefs(tool.detail)
       : []
   const shell = !running && tool.name === 'run_command' ? parseShellResult(text) : null
+  const shellArgs =
+    tool.name === 'run_command' && tool.args && typeof tool.args === 'object' ? (tool.args as Record<string, unknown>) : null
+  const shellDescription = typeof shellArgs?.description === 'string' ? shellArgs.description.trim() : ''
+  const shellCommand = typeof shellArgs?.command === 'string' ? shellArgs.command.trim() : ''
 
   const showGenericText =
     !failed &&
@@ -323,6 +327,18 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
       </div>
       <Collapse open={open}>
         <div className="pl-[38px] pr-3 pb-2.5">
+          {tool.name === 'run_command' && (shellDescription || shellCommand) ? (
+            <div className="mb-2 space-y-1.5">
+              {shellDescription ? (
+                <p className="text-[13px] leading-relaxed text-[var(--bone-70)]">{shellDescription}</p>
+              ) : null}
+              {shellCommand ? (
+                <pre className="max-h-[80px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] px-2.5 py-1.5 font-mono text-[12px] leading-relaxed text-[var(--bone-60)]">
+                  {shellCommand}
+                </pre>
+              ) : null}
+            </div>
+          ) : null}
           {failed ? (
             <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
               {shell?.error || tool.detail || tool.summary || 'The tool call failed.'}

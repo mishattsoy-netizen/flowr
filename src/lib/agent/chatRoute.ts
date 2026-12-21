@@ -582,6 +582,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               id: approvalReq.id,
               command: approvalReq.command,
               prefix: approvalReq.prefix,
+              ...(approvalReq.description ? { description: approvalReq.description } : {}),
               ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
             })
             writeJournal({
@@ -589,6 +590,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               id: approvalReq.id,
               command: approvalReq.command,
               prefix: approvalReq.prefix,
+              ...(approvalReq.description ? { description: approvalReq.description } : {}),
               ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
             })
             const decision = await approvalBridge.request(approvalReq, signal)

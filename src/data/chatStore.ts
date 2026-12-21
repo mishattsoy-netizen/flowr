@@ -34,6 +34,7 @@ export interface UiApproval {
   id: string
   command: string
   prefix: string
+  description?: string
   reason?: string
   /** null while waiting for the user; set once decided. */
   decision?: ApprovalChoice | null
@@ -998,6 +999,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     id,
                     command: String(frame.command ?? ''),
                     prefix: String(frame.prefix ?? ''),
+                    ...(typeof frame.description === 'string' && frame.description ? { description: frame.description } : {}),
                     ...(typeof frame.reason === 'string' && frame.reason ? { reason: frame.reason } : {}),
                     decision: null,
                   },

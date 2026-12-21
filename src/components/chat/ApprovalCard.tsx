@@ -49,6 +49,9 @@ export function ApprovalCard({
           )
         ) : null}
       </div>
+      {approval.description ? (
+        <p className="mt-2 text-[13px] leading-relaxed text-[var(--bone-70)]">{approval.description}</p>
+      ) : null}
       <pre className="mt-2 max-h-[120px] overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bone-3)] px-2.5 py-2 font-mono text-[12px] leading-relaxed text-[var(--bone-90)]">
         {approval.command}
       </pre>

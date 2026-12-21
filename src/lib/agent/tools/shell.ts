@@ -195,6 +195,7 @@ export function runShellCommand(opts: {
 interface AuditEntry {
   time: string
   command: string
+  description?: string
   cwd: string
   exit: number | null
   decision: string
@@ -247,15 +248,20 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
   return {
     name: 'run_command',
     description:
-      'Run a shell command on the user\'s computer inside the vault folder (cmd on Windows, /bin/sh elsewhere). Use it for coding, git, tests and inspecting files with real tools. Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the vault root and must stay inside it. Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
+      'Run a shell command on the user\'s computer inside the vault folder (cmd on Windows, /bin/sh elsewhere). Use it for coding, git, tests and inspecting files with real tools. Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the vault root and must stay inside it. REQUIRED: pass a `description` — one plain-language sentence for a non-programmer explaining what this command does and why; it is shown to the user before approval and in the step list (never put the raw command or jargon in it). Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
     parameters: {
       type: 'object',
       properties: {
         command: { type: 'string', description: 'The shell command to run.' },
+        description: {
+          type: 'string',
+          description:
+            'Required. One plain-language sentence explaining what this command does and why, written for a non-programmer (e.g. "Checks whether yt-dlp is already installed"). Shown to the user before approval and in the step list.',
+        },
         workdir: { type: 'string', description: 'Optional working directory inside the vault, relative to the vault root.' },
         timeout_s: { type: 'number', description: 'Optional timeout in seconds (1–600). Defaults to the shell policy timeout.' },
       },
-      required: ['command'],
+      required: ['command', 'description'],
       additionalProperties: false,
     },
     capability: 'shell',
@@ -266,6 +272,15 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
       if (!vaultDir) return JSON.stringify({ error: 'No vault is open — run_command cannot start.' })
       const command = typeof args.command === 'string' ? args.command.trim() : ''
       if (!command) return JSON.stringify({ error: 'command is required.' })
+      const description =
+        typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
+      if (!description || description.toLowerCase() === command.toLowerCase()) {
+        return JSON.stringify({
+          error:
+            'description is required: add one plain-language sentence explaining what this command does and why (for the user — not the raw command). Call run_command again with both command and description.',
+          needsDescription: true,
+        })
+      }
 
       // Safety: shell deletion/move is blocked inside the vault so it can never bypass the
       // in-chat delete confirmation card (delete_vault_items).
@@ -274,6 +289,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         await appendShellLog(vaultDir, {
           time: new Date().toISOString(),
           command,
+          description,
           cwd: vaultDir,
           exit: null,
           decision: 'deny',
@@ -299,6 +315,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         await appendShellLog(vaultDir, {
           time: new Date().toISOString(),
           command,
+          description,
           cwd: real.dir,
           exit: null,
           decision: 'deny',
@@ -312,13 +329,14 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         if (typeof ctx.requestApproval !== 'function') {
           return JSON.stringify({ error: 'This command needs approval, but no approval channel is available here — command not run.' })
         }
-        const req = { id: randomUUID(), command, prefix: cls.prefix, reason: cls.reason }
+        const req = { id: randomUUID(), command, prefix: cls.prefix, description, reason: cls.reason }
         let decision = await ctx.requestApproval(req)
         if (ctx.signal?.aborted) decision = 'deny'
         if (decision === 'deny') {
           await appendShellLog(vaultDir, {
             time: new Date().toISOString(),
             command,
+            description,
             cwd: real.dir,
             exit: null,
             decision: 'denied',
@@ -353,6 +371,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
       await appendShellLog(vaultDir, {
         time: new Date().toISOString(),
         command,
+        description,
         cwd: real.dir,
         exit: res.exit_code,
         decision: decisionLabel,

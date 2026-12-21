@@ -25,6 +25,13 @@ describe('toolLabels', () => {
     expect(toolStatusLabel('mystery_tool', {})).toBe('Running mystery_tool…')
     expect(toolStatusLabel('list_tasks', {})).toBe('Listing tasks…')
     expect(toolStatusLabel('update_tasks', { tasks: ['a', 'b', 'c'] })).toBe('Updating 3 tasks…')
+    expect(
+      toolStatusLabel('run_command', {
+        command: 'pip install yt-dlp',
+        description: 'Installs the yt-dlp downloader so I can fetch the reel.',
+      }),
+    ).toBe('Installs the yt-dlp downloader so I can fetch the reel…')
+    expect(toolStatusLabel('run_command', { command: 'pip install yt-dlp' })).toBe('Running pip install yt-dlp…')
   })
 
   it('titles, hints, kinds and raw-data rules', () => {
@@ -33,6 +40,10 @@ describe('toolLabels', () => {
     expect(toolArgHint('search_content', { query: 'maturita' })).toBe('maturita')
     expect(toolArgHint('web_extract', { url: 'https://example.com/a/b' })).toBe('example.com/a/b')
     expect(toolArgHint('web_search', { query: 'x'.repeat(80) })).toHaveLength(52)
+    expect(
+      toolArgHint('run_command', { command: 'pip install yt-dlp', description: 'Installs the video downloader' }),
+    ).toBe('Installs the video downloader')
+    expect(toolArgHint('run_command', { command: 'echo hi' })).toBe('echo hi')
     expect(toolKind('web_search')).toBe('web')
     expect(toolKind('create_task')).toBe('task')
     expect(toolKind('update_content')).toBe('note')

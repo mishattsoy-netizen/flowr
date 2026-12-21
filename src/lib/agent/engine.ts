@@ -72,6 +72,8 @@ export interface ApprovalRequest {
   command: string
   /** First tokens of the command, e.g. "git status" — what "Always allow" stores. */
   prefix: string
+  /** Plain-language one-line explanation of what the command does and why (from the model). */
+  description?: string
   reason?: string
 }
 

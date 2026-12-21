@@ -56,13 +56,15 @@ async function runTurn(opts: {
   body: Record<string, unknown>
   decision?: 'allow_once' | 'allow_always' | 'deny'
   command: string
+  description?: string
   abortOnRequest?: boolean
 }): Promise<{ frames: Array<Record<string, unknown>>; bridge: ApprovalBridge }> {
   const bridge = new ApprovalBridge()
+  const description = opts.description ?? 'Runs a test command for the approval flow.'
   const chat = createChatHandler({
     getVault: async () => service,
     createModel: () => scriptedModel([
-      { toolCalls: [{ id: 'tc1', name: 'run_command', arguments: JSON.stringify({ command: opts.command }) }] },
+      { toolCalls: [{ id: 'tc1', name: 'run_command', arguments: JSON.stringify({ command: opts.command, description }) }] },
       { text: 'Finished the command.' },
     ]),
     readEnv: () => ({}),
@@ -126,7 +128,11 @@ describe('run_command approval bridge (chat route + approval route)', () => {
     const { frames, bridge } = await runTurn({ body: {}, decision: 'allow_once', command: cmd })
 
     const request = frames.find((f) => f.type === 'approval_request')
-    expect(request).toMatchObject({ command: cmd, prefix: 'node -e' })
+    expect(request).toMatchObject({
+      command: cmd,
+      prefix: 'node -e',
+      description: 'Runs a test command for the approval flow.',
+    })
     expect(typeof request?.id).toBe('string')
     expect(frames.find((f) => f.type === 'approval_resolved')).toMatchObject({ id: request?.id, decision: 'allow_once' })
 
