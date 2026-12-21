@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react', 'gsap'],
   },
   output: 'standalone',
+  serverExternalPackages: ['pdfjs-dist'],
   // The desktop dev mode (PORT=3200 npx electron electron/main.js) loads the
   // dev server at http://127.0.0.1:<port>. Next 16 blocks /_next/* dev
   // resources from origins it doesn't know, which left the Electron window on

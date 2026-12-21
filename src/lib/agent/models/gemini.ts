@@ -148,7 +148,15 @@ function toGeminiContents(messages: ChatMessage[]): { system: string; contents: 
     if (m.role === 'system') {
       if (m.content?.trim()) systemParts.push(m.content)
     } else if (m.role === 'user') {
-      push('user', [{ text: m.content ?? '' }])
+      const parts: Array<Record<string, unknown>> = []
+      if (m.content) parts.push({ text: m.content })
+      for (const a of m.attachments ?? []) {
+        if (a.kind === 'image' || a.kind === 'video') {
+          parts.push({ inlineData: { mimeType: a.mime, data: a.data.toString('base64') } })
+        }
+      }
+      if (!parts.length) parts.push({ text: '' })
+      push('user', parts)
     } else if (m.role === 'assistant') {
       const parts: Array<Record<string, unknown>> = []
       let pendingSig = m.signature

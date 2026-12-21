@@ -1,6 +1,6 @@
 # Attachments & rich input — scope
 
-> Status: **backlog / scope** (2026-12-21). Planned as **Slice 5e** in `docs/plan-v0.1.md`, after 5c (Memory) and 5d (Reliability), before Slice 6.
+> Status: **implemented in Slice 5e** (2026-12-21). Added the free MIT `pdfjs-dist` dependency for server-side PDF text extraction.
 > Goal: chat input stops being text-only — paste, drop or upload files; large text pastes become attachments; files reach the model only in a form the selected model actually supports, with clear warnings instead of silent failures.
 
 ## Today (why this is needed)

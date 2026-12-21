@@ -80,6 +80,7 @@ export function createModelClient(cfg: ModelClientConfig, env: ModelEnv): ModelC
 export { ModelError, isRetryableStatus } from './types'
 export type {
   ChatMessage,
+  ModelAttachment,
   ModelClient,
   ModelClientConfig,
   ModelEnv,

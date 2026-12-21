@@ -1,9 +1,19 @@
 import type { ToolSchema } from '../engine'
 
+/** Multimodal attachment passed to a model adapter (bytes stay in memory for this turn only). */
+export interface ModelAttachment {
+  kind: 'image' | 'video';
+  mime: string;
+  data: Buffer;
+  name?: string;
+}
+
 /** OpenAI-style chat message used between the loop and every model client. */
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
   content: string
+  /** Image/video parts on a user message (current turn). Never persisted in transcripts. */
+  attachments?: ModelAttachment[]
   tool_calls?: Array<{
     id: string
     type: 'function'

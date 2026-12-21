@@ -43,6 +43,10 @@ import type { FlowrConfig } from '@/lib/vault/schemas';
 import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
 import { scheduleMemoryReview } from './memoryReview';
 import { appendUsage } from './usageStore';
+import { getModelCapabilities } from './modelCapabilities';
+import { validateAttachments } from '@/lib/attachments/rules';
+import type { AttachmentMeta } from '@/lib/attachments/types';
+import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } from '@/lib/vault/attachments';
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -77,6 +81,8 @@ export interface ChatRouteDeps {
   approvalBridge?: ApprovalBridge
   /** Background memory review (tests inject a no-op or scripted variant; vitest disables the default). */
   memoryReview?: typeof scheduleMemoryReview | null;
+  /** Model capability lookup (tests inject deterministic caps). */
+  getCapabilities?: typeof getModelCapabilities
   /** Per-chat turn session registry (tests inject their own; production shares one on globalThis). */
   sessions?: TurnSessionRegistry
   /** Engine knobs (tests / future presets). */
@@ -235,8 +241,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     if (!body) return jsonError('Request body must be a JSON object.')
     const mode: 'normal' | 'continue' | 'retry' =
       body.mode === 'continue' ? 'continue' : body.mode === 'retry' ? 'retry' : 'normal'
-    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt && mode === 'normal') return sseError('prompt is required.')
+    let prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    const typedPrompt = prompt
+    const hasRawAttachments = Array.isArray(body.attachments) && body.attachments.length > 0
+    if (!prompt && !hasRawAttachments && mode === 'normal') return sseError('prompt is required.')
     const isTemp = body.isTempChat === true
     const requestedChatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
     if (mode !== 'normal' && (!requestedChatId || isTemp)) {
@@ -318,6 +326,46 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return fail(info)
           }
 
+          // Slice 5e — resolve uploaded attachments, gate by model capability, and build model input.
+          let attachments: AttachmentMeta[] = []
+          const attachmentParts: import('./models/types').ModelAttachment[] = []
+          let attachmentText = ''
+          try {
+            attachments = await resolveAttachmentsForSend(vaultDir, body.attachments, { temp: isTemp })
+          } catch (e) {
+            return fail(classifyAgentError({ message: errorMessage(e), provider: cfg.model.provider, model: cfg.model.model }))
+          }
+          if (attachments.length) {
+            const getCaps = deps.getCapabilities ?? getModelCapabilities
+            const caps = await getCaps(cfg.model.provider, cfg.model.model, cfg)
+            const check = validateAttachments(attachments, caps)
+            if (!check.ok) {
+              return fail(
+                classifyAgentError({
+                  message: `Attachment not supported — ${check.reason || 'remove it or switch models.'}`,
+                  provider: cfg.model.provider,
+                  model: cfg.model.model,
+                }),
+              )
+            }
+            const blocks: string[] = []
+            for (const att of attachments) {
+              if (att.kind === 'image' || att.kind === 'video') {
+                try {
+                  const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+                  attachmentParts.push({ kind: att.kind, mime: att.mime, data: bytes, name: att.name })
+                } catch (e) {
+                  return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))
+                }
+              } else if (att.kind === 'text' || att.kind === 'pdf') {
+                const text = await readAttachmentText(vaultDir, att)
+                if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
+              }
+            }
+            if (!prompt) prompt = 'Please see the attached files.'
+            attachmentText = blocks.join('\n\n').slice(0, 40_000)
+          }
+
           const agentPreset = effectivePresetConfig({
             preset: chatPreset ?? normalizePreset(cfg.agent.preset),
             overrides: cfg.agent.overrides,
@@ -397,6 +445,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 },
               ]
             }
+            if (mode === 'normal' && attachmentText) turnPrompt = `${prompt}\n\n${attachmentText}`
           }
 
           let chatId: string | null = chat?.id ?? null
@@ -419,7 +468,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           }
           if (!isTemp && chatId) {
             if (mode === 'normal') {
-              const afterUser = await repo.appendTurn(chatId, { role: 'user', content: prompt })
+              const afterUser = await repo.appendTurn(chatId, {
+                role: 'user',
+                content: typedPrompt,
+                ...(attachments.length ? { meta: formatTurnMeta({ attachments }) } : {}),
+              })
               chatPath = afterUser.path
             }
             journalVaultDir = vaultDir
@@ -434,7 +487,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               model: model.label,
             })
             if (mode === 'normal') {
-              appendTurnEvent(vaultDir, chatId, { type: 'user', at: Date.now(), content: prompt })
+              appendTurnEvent(vaultDir, chatId, { type: 'user', at: Date.now(), content: typedPrompt })
             }
           }
 
@@ -689,6 +742,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (!aborted) for await (const ev of engine.stream({
             prompt: modelPrompt,
             history: toAgentHistory(history),
+            ...(attachmentParts.length ? { attachments: attachmentParts } : {}),
             chatId: chatId ?? undefined,
             signal,
             effort,

@@ -7,6 +7,7 @@ import { migrateBrainToMemories } from '@/lib/memory/migration';
 import { createModelClient } from '@/lib/agent/models';
 import { resumeMemoryReviewQueue } from '@/lib/agent/memoryReview';
 import { readEnv as readVaultEnv } from './env';
+import { cleanupOrphanAttachments, cleanupTempAttachments } from './attachments';
 import type { VaultEvent } from './watch';
 
 /**
@@ -80,6 +81,9 @@ let service: VaultService | null = null;
 let serviceDir: string | null = null;
 
 function buildService(dir: string): VaultService {
+  // Temp chat attachments never persist across a server restart; unsent chat assets are orphans.
+  void cleanupTempAttachments(dir).catch(() => {});
+  void cleanupOrphanAttachments(dir).catch(() => []);
   const subscribers = new Set<(e: VaultEvent) => void>();
   const repo = createRepo(dir, {
     watch: true,

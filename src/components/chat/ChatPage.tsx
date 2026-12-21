@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -10,7 +10,12 @@ import {
   Copy,
   Download,
   Eraser,
+  File as FileIcon,
+  FileAudio,
+  FileImage,
   FileSearch,
+  FileText,
+  FileVideo,
   History,
   Lightbulb,
   ListTodo,
@@ -23,6 +28,7 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip } from '@/components/layout/Tooltip'
@@ -53,9 +59,123 @@ import { ChatMarkdown } from './ChatMarkdown'
 import { MemoryProposalChip } from './MemoryProposalChip'
 import { memoryClient } from '@/data/memoryClient'
 import type { MemoryProposal } from '@/lib/memory/types'
+import { uploadAttachment, useModelCapability } from '@/data/attachmentsClient'
+import {
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  IMAGE_TOKEN_ESTIMATE,
+  attachmentUrl,
+  formatBytes,
+  formatCharCount,
+  type AttachmentMeta,
+} from '@/lib/attachments/types'
+import { validateAttachments } from '@/lib/attachments/rules'
 
-const MAX_ATTACHMENT_CHARS = 20_000
-const MAX_ATTACHMENTS = 5
+function AttachmentKindIcon({ kind, className }: { kind: AttachmentMeta['kind']; className?: string }) {
+  const Icon = kind === 'image' ? FileImage : kind === 'pdf' ? FileText : kind === 'video' ? FileVideo : kind === 'audio' ? FileAudio : kind === 'text' ? FileText : FileIcon
+  return <Icon className={cn('h-4 w-4', className)} strokeWidth={1.9} />
+}
+
+function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: AttachmentMeta) => void }) {
+  if (att.kind === 'image' && !att.error) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen(att)}
+        title={att.name}
+        className="overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)] transition-colors hover:border-[var(--bone-20)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={attachmentUrl(att)} alt={att.name} className="max-h-[220px] max-w-[320px] object-cover" />
+      </button>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(att)}
+      title={att.name}
+      className="flex max-w-[260px] items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] px-2.5 py-2 text-left transition-colors hover:border-[var(--bone-20)]"
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+        <AttachmentKindIcon kind={att.kind} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
+        <span className="block text-[11px] text-[var(--bone-50)]">
+          {att.error || att.notice || `${att.kind.toUpperCase()} · ${formatBytes(att.size)}${att.chars ? ` · ${formatCharCount(att.chars)} chars` : ''}`}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const url = attachmentUrl(att)
+  return (
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-6" onClick={onClose}>
+      <div
+        className="flex max-h-[88vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[14px] border border-[var(--bone-12)] bg-[var(--surface-card)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--bone-8)] px-3.5">
+          <AttachmentKindIcon kind={att.kind} className="text-[var(--bone-60)]" />
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
+          <span className="shrink-0 text-[11.5px] text-[var(--bone-50)]">{formatBytes(att.size)}</span>
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-7 items-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--bone-10)]"
+          >
+            Open original
+          </a>
+          <button
+            type="button"
+            aria-label="Close preview"
+            onClick={onClose}
+            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          >
+            <X className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto bg-black/20 p-4">
+          {att.kind === 'image' && !att.error ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={att.name} className="mx-auto max-h-[72vh] max-w-full rounded-[8px] object-contain" />
+          ) : att.kind === 'video' && !att.error ? (
+            <video src={url} controls className="mx-auto max-h-[72vh] w-full rounded-[8px]" />
+          ) : att.kind === 'audio' && !att.error ? (
+            <audio src={url} controls className="mx-auto mt-4 w-full" />
+          ) : (
+            <div className="space-y-3 text-[13px] leading-relaxed text-[var(--bone-80)]">
+              {att.error ? <p className="text-danger">{att.error}</p> : null}
+              {att.notice ? <p className="text-amber-500">{att.notice}</p> : null}
+              {att.chars ? (
+                <p className="text-[12px] text-[var(--bone-60)]">
+                  {att.kind === 'pdf' ? `PDF${att.pages ? ` · ${att.pages} pages` : ''} · ` : ''}
+                  {formatCharCount(att.chars)} chars{att.truncated ? ' · truncated for the model' : ''}
+                </p>
+              ) : null}
+              {att.preview ? (
+                <pre className="max-h-[52vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 font-sans text-[13px] text-[var(--bone-80)]">{att.preview}</pre>
+              ) : !att.notice && !att.error ? (
+                <p className="text-[var(--bone-60)]">No preview available. Use “Open original” to view this file.</p>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -271,6 +391,7 @@ const MessageRow = memo(function MessageRow({
   isLast,
   isLatest,
   agentPreset,
+  onPreviewAttachment,
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
@@ -279,20 +400,30 @@ const MessageRow = memo(function MessageRow({
   /** Latest message of any kind — approval cards must render while the reply is still streaming. */
   isLatest: boolean
   agentPreset: AgentPresetId
+  onPreviewAttachment: (att: AttachmentMeta) => void
 }) {
   if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
   if (m.role === 'user') {
     return (
-      <div className="group flex justify-end">
-        <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
-          {m.quote ? (
-            <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[13px] leading-snug text-[var(--bone-60)]">
-              <span className="shrink-0 font-medium">{m.quote.author === 'you' ? 'You' : 'Flowr'}:</span>
-              <span className="line-clamp-2">“{m.quote.text}”</span>
-            </div>
-          ) : null}
-          {m.content}
-        </div>
+      <div className="group flex flex-col items-end gap-1.5">
+        {m.attachments?.length ? (
+          <div className="flex max-w-[82%] flex-wrap justify-end gap-1.5">
+            {m.attachments.map((att) => (
+              <UserAttachment key={`${att.id}-${att.name}`} att={att} onOpen={onPreviewAttachment} />
+            ))}
+          </div>
+        ) : null}
+        {m.content || m.quote ? (
+          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
+            {m.quote ? (
+              <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[13px] leading-snug text-[var(--bone-60)]">
+                <span className="shrink-0 font-medium">{m.quote.author === 'you' ? 'You' : 'Flowr'}:</span>
+                <span className="line-clamp-2">“{m.quote.text}”</span>
+              </div>
+            ) : null}
+            {m.content}
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -477,7 +608,12 @@ export default function ChatPage() {
 
   const [input, setInput] = useState('')
   const [composerFocus, setComposerFocus] = useState(0)
-  const [attachments, setAttachments] = useState<{ id: string; name: string; text: string }[]>([])
+  const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
+  const [attachmentNote, setAttachmentNote] = useState<string | null>(null)
+  const [previewAttachment, setPreviewAttachment] = useState<AttachmentMeta | null>(null)
+  const [dragActive, setDragActive] = useState(false)
+  const { capability } = useModelCapability()
+  const openAttachmentPreview = useCallback((att: AttachmentMeta) => setPreviewAttachment(att), [])
   const [pendingMine, setPendingMine] = useState<MemoryProposal[]>([])
   const [memoryReviewQueued, setMemoryReviewQueued] = useState(0)
   const memoryPendingSigRef = useRef('')
@@ -520,6 +656,8 @@ export default function ChatPage() {
     stickRef.current = true
     setEditingTitle(false)
     setAttachments([])
+    setAttachmentNote(null)
+    setPreviewAttachment(null)
     setInput('')
   }, [activeChatId, mode])
 
@@ -572,8 +710,15 @@ export default function ChatPage() {
   const activeConv = conversations.find((c) => c.id === activeChatId) ?? null
   const title = mode === 'temp' ? 'Temporary Chat' : (activeConv?.title ?? 'New Chat')
   const canEditTitle = mode === 'chat' && !!activeConv
+  const validation = useMemo(() => validateAttachments(attachments, capability), [attachments, capability])
+  const attachmentStates = validation.states
+  const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
-  const estimate = estimateHistoryTokens(messages)
+  const attachmentTokens = attachments.reduce(
+    (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
+    0,
+  )
+  const estimate = estimateHistoryTokens(messages) + attachmentTokens
   const empty = messages.length === 0
 
   const pickStarter = useCallback(
@@ -593,19 +738,69 @@ export default function ChatPage() {
   }, [])
   useEffect(resizeTextarea, [input, resizeTextarea])
 
-  const onFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return
-    const next: { id: string; name: string; text: string }[] = []
-    for (const f of Array.from(files).slice(0, MAX_ATTACHMENTS - attachments.length)) {
+  const onFiles = async (files: FileList | File[] | null) => {
+    const list = Array.from(files ?? [])
+    if (!list.length) return
+    if (mode === 'temp' && list.length) setAttachmentNote(null)
+    const room = MAX_ATTACHMENTS - attachments.length
+    if (room <= 0) {
+      setAttachmentNote(`Max ${MAX_ATTACHMENTS} attachments per message — remove one first.`)
+      return
+    }
+    const accepted = list.slice(0, room)
+    if (list.length > accepted.length) {
+      setAttachmentNote(`Only ${accepted.length} of ${list.length} files added — max ${MAX_ATTACHMENTS} attachments per message.`)
+    }
+    const temp = mode === 'temp'
+    let seq = 0
+    for (const f of accepted) {
+      seq += 1
+      if (f.size > MAX_ATTACHMENT_BYTES) {
+        const id = `err-${Date.now()}-${seq}`
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id,
+            kind: 'other' as const,
+            name: f.name || 'file',
+            mime: f.type || 'application/octet-stream',
+            size: f.size,
+            path: '',
+            error: `File is too large — max ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB`,
+          },
+        ].slice(0, MAX_ATTACHMENTS))
+        continue
+      }
       try {
-        const raw = await f.text()
-        next.push({ id: `${f.name}-${Date.now()}-${next.length}`, name: f.name, text: raw.slice(0, MAX_ATTACHMENT_CHARS) })
-      } catch {
-        // skip unreadable file
+        const meta = await uploadAttachment(f, temp)
+        setAttachments((prev) => {
+          if (prev.some((a) => a.id === meta.id)) return prev
+          if (prev.length >= MAX_ATTACHMENTS) return prev
+          return [...prev, meta]
+        })
+      } catch (err) {
+        const id = `err-${Date.now()}-${seq}`
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id,
+            kind: 'other' as const,
+            name: f.name || 'file',
+            mime: f.type || 'application/octet-stream',
+            size: f.size,
+            path: '',
+            error: err instanceof Error ? err.message : String(err),
+          },
+        ].slice(0, MAX_ATTACHMENTS))
       }
     }
-    setAttachments((prev) => [...prev, ...next].slice(0, MAX_ATTACHMENTS))
-    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const onLargePaste = (text: string) => {
+    const label = `Pasted text · ${formatCharCount(text.length)} chars.txt`
+    const file = new File([text], label, { type: 'text/plain' })
+    setAttachmentNote('Large paste added as a text attachment — the message box stays clean.')
+    void onFiles([file])
   }
 
   // Floating Reply button when text is selected inside a message.
@@ -644,15 +839,13 @@ export default function ChatPage() {
     if (isBusy) return
     const text = input.trim()
     if (!text && attachments.length === 0) return
-    let prompt = text
-    if (attachments.length > 0) {
-      const blocks = attachments.map((a) => `[Attached file: ${a.name}]\n${a.text}`)
-      prompt = [text, ...blocks].filter(Boolean).join('\n\n')
-    }
+    if (!validation.ok) return
+    const outgoing = attachments
     setInput('')
     setAttachments([])
+    setAttachmentNote(null)
     stickRef.current = true
-    await send(prompt)
+    await send(text, outgoing.length ? { attachments: outgoing } : undefined)
   }
 
   const saveTitle = () => {
@@ -720,11 +913,20 @@ export default function ChatPage() {
       onStop={stop}
       isStreaming={isStreaming}
       isCompressing={isCompressing}
-      sendDisabled={isBusy || (!input.trim() && attachments.length === 0)}
+      sendDisabled={isBusy || (!input.trim() && attachments.length === 0) || (attachments.length > 0 && !validation.ok)}
       attachments={attachments}
-      onRemoveAttachment={(id) => setAttachments((prev) => prev.filter((x) => x.id !== id))}
+      attachmentStates={attachmentStates}
+      attachmentIssue={attachmentIssue}
+      attachmentNote={attachmentNote}
+      capability={capability}
+      onRemoveAttachment={(id) => {
+        setAttachments((prev) => prev.filter((x) => x.id !== id))
+        setAttachmentNote(null)
+      }}
+      onPreviewAttachment={openAttachmentPreview}
       fileInputRef={fileRef}
       onFilesAdded={(files) => void onFiles(files)}
+      onLargePaste={onLargePaste}
       usage={lastUsage}
       estimateTokens={estimate}
       window={contextWindow ?? DEFAULT_CONTEXT_WINDOW}
@@ -744,7 +946,30 @@ export default function ChatPage() {
   )
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col bg-background">
+    <div
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col bg-background"
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes('Files')) return
+        e.preventDefault()
+        setDragActive(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragActive(false)
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files?.length) return
+        e.preventDefault()
+        setDragActive(false)
+        void onFiles(e.dataTransfer.files)
+      }}
+    >
+      {dragActive ? (
+        <div className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-black/55 p-6">
+          <div className="rounded-[14px] border border-dashed border-[var(--bone-30)] bg-[var(--surface-card)] px-5 py-3 text-[13.5px] font-medium text-[var(--bone-90)]">
+            Drop files to attach
+          </div>
+        </div>
+      ) : null}
       {/* Header: title + actions (hidden on the empty landing screen) */}
       {!empty ? (
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-7">
@@ -861,6 +1086,7 @@ export default function ChatPage() {
                   isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
                   isLatest={i === messages.length - 1}
                   agentPreset={effectiveAgentPreset}
+                  onPreviewAttachment={openAttachmentPreview}
                 />
               </div>
             ))}
@@ -875,6 +1101,9 @@ export default function ChatPage() {
 
       {/* Composer — on the empty landing it sits inside the centered hero above */}
       {!empty ? composer : null}
+      {previewAttachment ? (
+        <AttachmentViewerModal att={previewAttachment} onClose={() => setPreviewAttachment(null)} />
+      ) : null}
       {selPopup ? (
         <div
           className="fixed z-[80] -translate-x-1/2 -translate-y-full rounded-[8px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.3)]"

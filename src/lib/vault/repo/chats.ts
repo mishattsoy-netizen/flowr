@@ -7,6 +7,7 @@ import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
 import { CHAT_SUMMARY_MARKER, formatTurnMeta } from '@/lib/chat/transcript';
 import { chatErrorPending, chatNeedsInput } from '@/lib/chat/pendingInput';
+import { cleanupOrphanAttachments } from '@/lib/vault/attachments';
 import { formatToolCardComment, isValidToolCardRecord, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards';
 
 export { CHAT_SUMMARY_MARKER };
@@ -236,6 +237,7 @@ export function chatsOps(ctx: RepoContext) {
     if (!path) throw new Error(`chat not found: ${chatId}`);
     await ctx.writer.trash(path);
     ctx.index.removeDoc(chatId);
+    await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
   }
 
   return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatFavorite, renameChat, deleteChat };

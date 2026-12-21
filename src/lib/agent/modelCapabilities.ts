@@ -1,0 +1,181 @@
+import type { ModelCapabilities } from '@/lib/attachments/types';
+import type { ModelProviderId } from '@/lib/agent/models/types';
+import type { FlowrConfig } from '@/lib/vault/schemas';
+
+const TTL_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 4_000;
+const DEFAULT_MAX_IMAGES = 8;
+const DEFAULT_MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+interface CacheEntry {
+  at: number;
+  caps: ModelCapabilities;
+}
+
+const cache = new Map<string, CacheEntry>();
+const inflight = new Map<string, Promise<ModelCapabilities>>();
+
+export function clearModelCapabilityCache(): void {
+  cache.clear();
+  inflight.clear();
+}
+
+function normalizeBase(url: string | undefined, fallback: string): string {
+  return (url?.trim() || fallback).replace(/\/+$/, '');
+}
+
+function geminiCapabilities(model: string): ModelCapabilities {
+  const id = model.toLowerCase();
+  const legacyTextOnly = /^gemini-(1\.0|pro-vision|embedding)/.test(id);
+  return {
+    provider: 'gemini',
+    model,
+    vision: /^gemini-/.test(id) && !legacyTextOnly,
+    video: /^gemini-(1\.5|2|3|4|pro|flash|ultra)/.test(id),
+    maxImageCount: 16,
+    maxImageBytes: DEFAULT_MAX_IMAGE_BYTES,
+  };
+}
+
+async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { accept: 'application/json', ...(init?.headers ?? {}) },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function modalityPortal(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string').map((s) => s.toLowerCase());
+  if (typeof value === 'string') return value.split(/[|,/]/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return [];
+}
+
+async function lookupOpenRouter(model: string, baseUrl: string): Promise<ModelCapabilities> {
+  const data = (await fetchJson(`${baseUrl}/models`)) as { data?: Array<Record<string, unknown>> };
+  const list = Array.isArray(data?.data) ? data.data : [];
+  const hit = list.find((m) => {
+    const id = typeof m.id === 'string' ? m.id : '';
+    return id === model || id.toLowerCase() === model.toLowerCase();
+  });
+  if (!hit) {
+    return { provider: 'openrouter', model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+  }
+  const arch = (hit.architecture ?? {}) as Record<string, unknown>;
+  const mods = modalityPortal(arch.input_modalities ?? hit.input_modalities);
+  return {
+    provider: 'openrouter',
+    model,
+    vision: mods.includes('image'),
+    // OpenAI-compatible adapter sends images only; video stays gated to native Gemini.
+    video: false,
+    maxImageCount: mods.includes('image') ? DEFAULT_MAX_IMAGES : 0,
+    maxImageBytes: mods.includes('image') ? DEFAULT_MAX_IMAGE_BYTES : 0,
+  };
+}
+
+async function lookupOllama(model: string, baseUrl: string): Promise<ModelCapabilities> {
+  const data = (await fetchJson(`${baseUrl}/api/show`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model }),
+  })) as { capabilities?: unknown; model_info?: Record<string, unknown> };
+  const caps = Array.isArray(data?.capabilities)
+    ? data.capabilities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
+    : null;
+  // Older Ollama servers: infer vision from projector/multimodal info when capabilities is absent.
+  const infoKeys = Object.keys(data?.model_info ?? {}).join(' ').toLowerCase();
+  const vision = caps ? caps.includes('vision') : /clip|vision|projector/.test(infoKeys);
+  return {
+    provider: 'ollama',
+    model,
+    vision,
+    video: false,
+    maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
+    maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
+    ...(caps ? {} : { unknown: true }),
+  };
+}
+
+async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapabilities> {
+  let data: unknown;
+  try {
+    data = await fetchJson(`${lmRoot}/api/v0/models`);
+  } catch {
+    return { provider: 'lmstudio', model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+  }
+  const list = Array.isArray((data as { data?: unknown })?.data)
+    ? ((data as { data: unknown[] }).data as Array<Record<string, unknown>>)
+    : Array.isArray(data)
+      ? (data as Array<Record<string, unknown>>)
+      : [];
+  const hit = list.find((m) => {
+    const id = typeof m.id === 'string' ? m.id : typeof m.model === 'string' ? m.model : '';
+    return id === model || id.toLowerCase() === model.toLowerCase();
+  });
+  let vision = false;
+  if (hit) {
+    const caps = modalityPortal(hit.capabilities ?? (hit.vision === true ? ['vision'] : null));
+    const arch = (hit.architecture ?? {}) as Record<string, unknown>;
+    const mods = modalityPortal(arch.input_modalities ?? hit.input_modalities);
+    vision = hit.vision === true || caps.includes('vision') || caps.includes('image') || mods.includes('image');
+  }
+  return {
+    provider: 'lmstudio',
+    model,
+    vision,
+    video: false,
+    maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
+    maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
+    ...(hit ? {} : { unknown: true }),
+  };
+}
+
+/**
+ * Capability lookup with 5-minute caching. Unknown / unreachable providers are treated as
+ * text-only (never silently send an image to a model that might not accept it).
+ */
+export async function getModelCapabilities(
+  provider: string,
+  model: string,
+  cfg?: Pick<FlowrConfig, 'local'>,
+): Promise<ModelCapabilities> {
+  const providerId = provider as ModelProviderId;
+  const key = `${provider}:${model}`;
+  const now = Date.now();
+  const cached = cache.get(key);
+  if (cached && now - cached.at < TTL_MS) return cached.caps;
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const task = (async (): Promise<ModelCapabilities> => {
+    let caps: ModelCapabilities;
+    try {
+      if (providerId === 'gemini') {
+        caps = geminiCapabilities(model);
+      } else if (providerId === 'openrouter') {
+        const base = normalizeBase(undefined, 'https://openrouter.ai/api/v1');
+        caps = await lookupOpenRouter(model, base);
+      } else if (providerId === 'ollama') {
+        const base = normalizeBase(cfg?.local?.ollama_url, 'http://127.0.0.1:11434');
+        caps = await lookupOllama(model, base);
+      } else if (providerId === 'lmstudio') {
+        const root = normalizeBase(cfg?.local?.lmstudio_url, 'http://127.0.0.1:1234').replace(/\/v1$/i, '');
+        caps = await lookupLmStudio(model, root);
+      } else {
+        caps = { provider: String(provider), model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+      }
+    } catch {
+      caps = { provider: String(provider), model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+    }
+    cache.set(key, { at: Date.now(), caps });
+    return caps;
+  })();
+  inflight.set(key, task);
+  try {
+    return await task;
+  } finally {
+    inflight.delete(key);
+  }
+}

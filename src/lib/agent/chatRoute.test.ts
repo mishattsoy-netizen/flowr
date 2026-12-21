@@ -18,6 +18,7 @@ import type { VaultService } from '@/lib/vault/service'
 import { TurnSessionRegistry } from './sessions'
 import { createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
 import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJournal'
+import { storeAttachment } from '@/lib/vault/attachments'
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -82,12 +83,13 @@ let vaultDir: string
 let repo: VaultRepo
 let service: VaultService
 
-function handlers(model: ModelClient, engineOptions: ChatRouteDeps['engineOptions'] = {}) {
+function handlers(model: ModelClient, engineOptions: ChatRouteDeps['engineOptions'] = {}, extra: Partial<ChatRouteDeps> = {}) {
   const deps: ChatRouteDeps = {
     getVault: async () => service,
     createModel: () => model,
     readEnv: () => ({}),
     engineOptions: { retryDelaysMs: [1, 1], ...engineOptions },
+    ...extra,
   }
   return {
     chat: createChatHandler(deps),
@@ -1062,5 +1064,49 @@ describe('ask_user questionnaire tool', () => {
     const res = frames.find((f) => f.type === 'tool_result' && f.name === 'ask_user')
     expect(res).toMatchObject({ ok: false })
     expect(String(res?.detail)).toMatch(/non-empty array/i)
+  })
+})
+
+describe('Slice 5e — attachments in chat', () => {
+  const vision = { provider: 'gemini', model: 'gemini-2.5-flash', vision: true, video: true, maxImageCount: 4, maxImageBytes: 1024 * 1024 }
+  const textOnly = { provider: 'ollama', model: 'qwen3', vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true }
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+  it('inlines extracted text for the model and persists attachment metadata without duplicating text', async () => {
+    const full = 'secret attachment body '.repeat(80)
+    const att = await storeAttachment(vaultDir, { name: 'notes.txt', bytes: Buffer.from(full) })
+    const m = scriptedModel([{ text: 'done' }])
+    const { chat } = handlers(m.client, {}, { getCapabilities: async () => vision })
+    const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'summarize', attachments: [{ id: att.id }] })))
+    expect(done).toBe(true)
+    expect(frames.some((f) => typeof f.error === 'string')).toBe(false)
+    const sent = m.calls[0].messages[m.calls[0].messages.length - 1]
+    expect(sent.content).toContain('[Attached file: notes.txt]')
+    expect(sent.content).toContain(full.trim())
+    expect(sent.attachments).toBeUndefined()
+    const chats = await repo.listChats()
+    const saved = await repo.getChat(chats[0].id)
+    const turns = parseChatTurns(saved!.body)
+    expect(turns[0].content).toBe('summarize')
+    expect(turns[0].meta?.attachments?.[0]).toMatchObject({ id: att.id, name: 'notes.txt', kind: 'text', chars: full.length })
+    expect(saved!.body).not.toContain(full.trim())
+  })
+
+  it('sends image bytes only to vision models and blocks text-only models before the model call', async () => {
+    const img = await storeAttachment(vaultDir, { name: 'pixel.png', bytes: png })
+    const blockedModel = scriptedModel([{ text: 'should not run' }])
+    const blocked = handlers(blockedModel.client, {}, { getCapabilities: async () => textOnly })
+    const res1 = await readSse(await blocked.chat(postJson('http://localhost/api/ai/chat', { prompt: 'describe', attachments: [{ id: img.id }] })))
+    expect(String(res1.frames.find((f) => typeof f.error === 'string')?.error)).toMatch(/not supported/i)
+    expect(blockedModel.calls).toHaveLength(0)
+
+    const visionModel = scriptedModel([{ text: 'a pixel' }])
+    const ok = handlers(visionModel.client, {}, { getCapabilities: async () => vision })
+    const res2 = await readSse(await ok.chat(postJson('http://localhost/api/ai/chat', { prompt: 'describe', attachments: [{ id: img.id }] })))
+    expect(res2.done).toBe(true)
+    expect(res2.frames.some((f) => typeof f.error === 'string')).toBe(false)
+    const sent = visionModel.calls[0].messages[visionModel.calls[0].messages.length - 1]
+    expect(sent.attachments?.[0]).toMatchObject({ kind: 'image', mime: 'image/png' })
+    expect(sent.attachments?.[0].data.equals(png)).toBe(true)
   })
 })

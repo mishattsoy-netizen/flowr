@@ -13,7 +13,10 @@ export interface AgentHistoryItem {
 
 export interface AgentTurn {
   prompt: string
+  /** Legacy image shortcut (kept for compatibility); prefer `attachments`. */
   images?: { mime: string; data: Buffer }[]
+  /** Multimodal attachments for this turn (images/videos only — text/PDF are inlined in `prompt`). */
+  attachments?: import('./models/types').ModelAttachment[]
   history?: AgentHistoryItem[]
   chatId?: string
   signal?: AbortSignal

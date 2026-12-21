@@ -95,6 +95,8 @@ export interface UiMessage {
   errorInfo?: AgentErrorInfo | null
   /** The user dismissed the full error card; it collapses to a compact history chip. */
   errorDismissed?: boolean
+  /** User-turn attachments (metadata only; bytes are served from the vault). */
+  attachments?: import('@/lib/attachments/types').AttachmentMeta[]
   /** Recovered interrupted turn shown as a synthetic message before its journal is resumed/discarded. */
   recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
@@ -137,6 +139,8 @@ export interface SendOptions {
   hideUser?: boolean
   /** Partial assistant text passed to a continue request after an interrupted restart. */
   partialText?: string
+  /** Uploaded attachments for this user turn (Slice 5e). */
+  attachments?: import('@/lib/attachments/types').AttachmentMeta[]
 }
 
 export interface ReplyTarget {
@@ -478,6 +482,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.stopped ? { stopped: true } : {}),
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
     ...(meta?.errorDismissed ? { errorDismissed: true } : {}),
+    ...(meta?.attachments?.length ? { attachments: meta.attachments } : {}),
     ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
 }
@@ -886,7 +891,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const busy = s.isStreaming || s.isCompressing || !!existing?.isStreaming || !!existing?.isCompressing
       if (busy) return
       const hideUser = opts?.hideUser === true
-      if (!text && mode === 'normal' && !hideUser) return
+      if (!text && mode === 'normal' && !hideUser && !(opts?.attachments?.length)) return
       if (mode === 'normal' && !hideUser && (text === '/continue' || text === '/retry')) {
         if (text === '/continue') await get().continueReply()
         else await get().retryReply()
@@ -909,6 +914,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         content: text,
         tools: [],
         ...(reply ? { quote: { author: reply.author, text: reply.text } } : {}),
+        ...(opts?.attachments?.length ? { attachments: opts.attachments } : {}),
       }
       const aId = nextId('a')
       const startedAt = opts?.startedAt ?? Date.now()
@@ -966,6 +972,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}),
+            ...(opts?.attachments?.length ? { attachments: opts.attachments.map((a) => ({ id: a.id })) } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
             ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
           }),

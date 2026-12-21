@@ -222,7 +222,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
 
     let messages: ChatMessage[] = [{ role: 'system', content: composeSystem() }]
     for (const h of turn.history ?? []) messages.push({ role: h.role, content: h.content })
-    messages.push({ role: 'user', content: turn.prompt })
+    const turnParts = turn.attachments?.length
+      ? turn.attachments
+      : (turn.images ?? []).map((im) => ({ kind: 'image' as const, mime: im.mime, data: im.data }))
+    messages.push({ role: 'user', content: turn.prompt, ...(turnParts.length ? { attachments: turnParts } : {}) })
 
     let hop = 0
     // Providers that synthesise tool-call ids per response (Gemini, Ollama fallbacks) restart at

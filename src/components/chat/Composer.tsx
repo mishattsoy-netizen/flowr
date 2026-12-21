@@ -2,11 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowUp,
   Check,
   ChevronLeft,
   ChevronRight,
+  File as FileIcon,
+  FileAudio,
+  FileImage,
+  FileText,
   FileUp,
+  FileVideo,
   FolderOpen,
   GitBranch,
   Loader2,
@@ -22,6 +28,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
+import { getModelCapabilitiesClient } from '@/data/attachmentsClient'
 import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
@@ -32,16 +39,21 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
+import {
+  PASTE_TEXT_CHARS,
+  PASTE_TEXT_LINES,
+  attachmentUrl,
+  formatBytes,
+  type AttachmentMeta,
+  type AttachmentState,
+  type ModelCapabilities,
+} from '@/lib/attachments/types'
 
 const PANEL = 'flowr-menu absolute z-50'
 const ROW = 'flowr-menu-item disabled:cursor-default'
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
-export interface ComposerAttachment {
-  id: string
-  name: string
-  text: string
-}
+export type ComposerAttachment = AttachmentMeta
 
 interface ComposerProps {
   input: string
@@ -52,10 +64,16 @@ interface ComposerProps {
   isStreaming: boolean
   isCompressing: boolean
   sendDisabled: boolean
-  attachments: ComposerAttachment[]
+  attachments: AttachmentMeta[]
+  attachmentStates: Record<string, AttachmentState>
+  attachmentIssue: string | null
+  attachmentNote: string | null
+  capability: ModelCapabilities | null
   onRemoveAttachment: (id: string) => void
+  onPreviewAttachment: (att: AttachmentMeta) => void
   fileInputRef: React.RefObject<HTMLInputElement | null>
-  onFilesAdded: (files: FileList | null) => void
+  onFilesAdded: (files: FileList | File[] | null) => void
+  onLargePaste: (text: string) => void
   usage: { promptTokens?: number | null; completionTokens?: number | null } | null
   estimateTokens: number
   window: number
@@ -339,6 +357,7 @@ export function Composer(props: ComposerProps) {
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
+  const [optionCaps, setOptionCaps] = useState<Record<string, boolean>>({})
   const rootRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -424,6 +443,28 @@ export function Composer(props: ComposerProps) {
     return options.filter((o) => `${o.model} ${PROVIDER_LABEL[o.provider] ?? o.provider}`.toLowerCase().includes(q))
   }, [options, query])
 
+  useEffect(() => {
+    if (openMenu !== 'model' || modelView !== 'models' || props.attachments.length === 0) return
+    const missing = filtered.filter((o) => !(o.key in optionCaps))
+    if (!missing.length) return
+    let live = true
+    void Promise.all(
+      missing.map(async (o) => {
+        try {
+          const caps = await getModelCapabilitiesClient(o.provider, o.model)
+          return [o.key, caps.vision] as const
+        } catch {
+          return [o.key, false] as const
+        }
+      }),
+    ).then((entries) => {
+      if (live) setOptionCaps((prev) => ({ ...prev, ...Object.fromEntries(entries) }))
+    })
+    return () => {
+      live = false
+    }
+  }, [openMenu, modelView, filtered, optionCaps, props.attachments.length])
+
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
@@ -453,22 +494,109 @@ export function Composer(props: ComposerProps) {
     void Promise.resolve(startRecording()).catch(() => setVoiceNote('Microphone unavailable — check Windows privacy settings.'))
   }
 
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const dt = e.clipboardData
+    if (!dt) return
+    const files = Array.from(dt.files ?? [])
+    if (files.length > 0) {
+      e.preventDefault()
+      props.onFilesAdded(files)
+      return
+    }
+    const text = dt.getData('text/plain')
+    if (!text) return
+    const lines = text.split(/\r?\n/).length
+    if (text.length > PASTE_TEXT_CHARS || lines > PASTE_TEXT_LINES) {
+      e.preventDefault()
+      props.onLargePaste(text)
+    }
+  }
+
+  const hasUnsupported = Object.values(props.attachmentStates).some((s) => s.status === 'unsupported')
+
   return (
     <div ref={rootRef} className="relative mx-auto w-full max-w-[800px] px-7 pb-5">
       {props.attachments.length > 0 ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
-          {props.attachments.map((a) => (
+          {props.attachments.map((a) => {
+            const st = props.attachmentStates[a.id]
+            const isImage = a.kind === 'image' && !a.error
+            const Icon = a.kind === 'image' ? FileImage : a.kind === 'pdf' ? FileText : a.kind === 'video' ? FileVideo : a.kind === 'audio' ? FileAudio : a.kind === 'text' ? FileText : FileIcon
+            return (
+              <div
+                key={a.id}
+                className="inline-flex max-w-[290px] items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] p-1 pr-1.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => props.onPreviewAttachment(a)}
+                  aria-label={`Preview ${a.name}`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]"
+                >
+                  {isImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={attachmentUrl(a)} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Icon className="h-4 w-4" strokeWidth={1.9} />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => props.onPreviewAttachment(a)}
+                  className="min-w-0 flex-1 text-left"
+                  title={a.name}
+                >
+                  <span className="block truncate text-[12.5px] font-medium leading-tight text-[var(--bone-90)]">{a.name}</span>
+                  <span
+                    className={cn(
+                      'mt-0.5 block truncate text-[11px] leading-tight',
+                      st?.status === 'error'
+                        ? 'text-danger'
+                        : st?.status === 'unsupported'
+                          ? 'text-amber-500'
+                          : 'text-[var(--bone-50)]',
+                    )}
+                    title={st?.label || formatBytes(a.size)}
+                  >
+                    {st?.label || `${formatBytes(a.size)} · reading…`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => props.onRemoveAttachment(a.id)}
+                  aria-label={`Remove ${a.name}`}
+                  title="Remove attachment"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+      {props.attachmentNote ? (
+        <p className="mb-2 text-[12px] leading-snug text-[var(--bone-60)]">{props.attachmentNote}</p>
+      ) : null}
+      {props.attachmentIssue ? (
+        <div className="mb-2 flex items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2.5 py-1.5 text-[12.5px] leading-snug text-[var(--bone-70)]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" strokeWidth={2} />
+          <span className="min-w-0 flex-1">{props.attachmentIssue}</span>
+          {hasUnsupported ? (
             <button
-              key={a.id}
               type="button"
-              onClick={() => props.onRemoveAttachment(a.id)}
-              title="Remove attachment"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)]"
+              onClick={() => {
+                setOpenMenu('model')
+                setModelView('models')
+                setQuery('')
+                setEffortOpen(false)
+                setAgentOpen(false)
+              }}
+              className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
             >
-              {a.name}
-              <X className="h-3 w-3 opacity-70" strokeWidth={2} />
+              Switch model
             </button>
-          ))}
+          ) : null}
         </div>
       ) : null}
 
@@ -518,7 +646,7 @@ export function Composer(props: ComposerProps) {
                   }}
                 >
                   <FileUp className={ICON} strokeWidth={2} />
-                  Upload file
+                  Upload files
                 </button>
                 <button type="button" className={ROW} disabled>
                   <FolderOpen className={ICON} strokeWidth={2} />
@@ -537,9 +665,11 @@ export function Composer(props: ComposerProps) {
             ref={props.fileInputRef}
             type="file"
             multiple
-            accept=".txt,.md,.markdown,.json,.csv,.yaml,.yml,.log,text/*"
             className="hidden"
-            onChange={(e) => props.onFilesAdded(e.target.files)}
+            onChange={(e) => {
+              props.onFilesAdded(e.target.files)
+              e.target.value = ''
+            }}
           />
 
           <textarea
@@ -549,6 +679,7 @@ export function Composer(props: ComposerProps) {
             readOnly={isCompressing}
             onChange={(e) => onInput(e.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={onPaste}
             placeholder={isCompressing ? 'Compressing the conversation…' : 'Write a message…'}
             aria-label="Message Flowr AI"
             className="min-h-[36px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-[7px] text-[15px] leading-[1.45] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
@@ -793,6 +924,11 @@ export function Composer(props: ComposerProps) {
                     </button>
                     <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
                   </div>
+                  {props.attachments.length > 0 ? (
+                    <p className="px-2.5 pb-1.5 pt-0.5 text-[12px] leading-snug text-[var(--bone-60)]">
+                      Pick a vision-capable model for images (badge below).
+                    </p>
+                  ) : null}
                   <div className="relative mb-1 px-1">
                     <Search
                       className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
@@ -823,6 +959,11 @@ export function Composer(props: ComposerProps) {
                             <span className="shrink-0 text-[11.5px] font-normal text-[var(--bone-35)]">
                               {PROVIDER_LABEL[o.provider] ?? o.provider}
                             </span>
+                            {props.attachments.length > 0 && optionCaps[o.key] === true ? (
+                              <span className="shrink-0 rounded-[5px] bg-[var(--tone-green-soft)] px-1.5 py-[1px] text-[10.5px] font-medium text-[#22C55E]">
+                                Vision
+                              </span>
+                            ) : null}
                             {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
                           </button>
                         )

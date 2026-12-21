@@ -56,6 +56,8 @@ function safeParseArgs(raw: string): Record<string, unknown> {
 function toOllamaMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {
   return messages.map((m) => {
     const out: Record<string, unknown> = { role: m.role, content: m.content ?? '' }
+    const images = m.role === 'user' ? (m.attachments ?? []).filter((a) => a.kind === 'image') : []
+    if (images.length) out.images = images.map((a) => a.data.toString('base64'))
     if (m.role === 'assistant' && m.tool_calls?.length) {
       out.tool_calls = m.tool_calls.map((tc) => ({
         function: { name: tc.function.name, arguments: safeParseArgs(tc.function.arguments) },

@@ -44,6 +44,18 @@ interface StreamChunk {
 
 function cleanMessages(messages: ChatMessage[]): Array<Record<string, unknown>> {
   return messages.map((m) => {
+    const images = m.role === 'user' ? (m.attachments ?? []).filter((a) => a.kind === 'image') : []
+    if (images.length) {
+      const parts: Array<Record<string, unknown>> = []
+      if (m.content) parts.push({ type: 'text', text: m.content })
+      for (const a of images) {
+        parts.push({
+          type: 'image_url',
+          image_url: { url: `data:${a.mime};base64,${a.data.toString('base64')}` },
+        })
+      }
+      return { role: m.role, content: parts }
+    }
     const out: Record<string, unknown> = { role: m.role, content: m.content ?? '' }
     if (m.role === 'assistant' && m.tool_calls?.length) out.tool_calls = m.tool_calls
     if (m.role === 'tool') {

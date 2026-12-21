@@ -1,6 +1,7 @@
 import type { ChatMessage } from '@/lib/agent/models/types'
 import type { AgentErrorInfo } from '@/lib/agent/errors'
 import { parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
+import type { AttachmentMeta } from '@/lib/attachments/types'
 
 /**
  * Markdown chat transcripts (docs/agent-loop.md §7 / §7b).
@@ -44,6 +45,8 @@ export interface TurnMeta {
   error?: AgentErrorInfo
   /** The user dismissed the error card; it stays a compact history chip on reload. */
   errorDismissed?: boolean
+  /** User-turn attachments (Slice 5e) — metadata only; extracted text lives in the vault cache. */
+  attachments?: AttachmentMeta[]
 }
 
 export interface TranscriptTurn {
@@ -69,7 +72,7 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
   const flush = () => {
     if (!cur) return
     const content = cur.content.trim()
-    if (content || cur.tools.length || cur.cards?.length || cur.meta?.stopped || cur.meta?.error) turns.push({ ...cur, content })
+    if (content || cur.tools.length || cur.cards?.length || cur.meta?.stopped || cur.meta?.error || cur.meta?.attachments?.length) turns.push({ ...cur, content })
     cur = null
   }
 
@@ -187,7 +190,12 @@ export function buildChatHistoryFromTurns(
 ): ChatMessage[] {
   const cleanSummary = summary?.trim()
   const covers = cleanSummary ? Math.max(0, Math.min(turns.length, Math.trunc(summaryCovers ?? 0))) : 0
-  const tail = turns.slice(covers).map((t) => ({ role: t.role, content: t.content }) as ChatMessage)
+  const tail = turns.slice(covers).map((t) => {
+    const files = t.role === 'user' && t.meta?.attachments?.length
+      ? `\n\n[Attached files in this turn: ${t.meta.attachments.map((a) => a.name).join(', ')} — contents were extracted in the original turn and are not re-sent here.]`
+      : ''
+    return { role: t.role, content: `${t.content}${files}` } as ChatMessage
+  })
   const lim = Math.max(0, Math.trunc(limit))
   const kept = lim > 0 && tail.length > lim ? tail.slice(tail.length - lim) : tail
   const out: ChatMessage[] = []
