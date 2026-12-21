@@ -256,7 +256,7 @@ function TrackerWorkspaceItem({
           )}
         </div>
 
-        <span className="ml-[7px] flex-1 text-left text-[15px] leading-snug translate-y-[0.7px] truncate">{ws.title}</span>
+        <span className="ml-[7px] flex-1 text-left text-[15px] truncate">{ws.title}</span>
         {count > 0 && (
           <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-70)]">
             {count}
@@ -1532,7 +1532,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                                     ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
                                                     : null;
                                             if (!dot) return null;
-                                            return <span aria-label={dot.label} title={dot.label} className={cn('h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
+                                            return <span aria-label={dot.label} title={dot.label} className={cn('mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
                                           })()}
                                           {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
                                           <span className="truncate">{stripHtml(conv.title)}</span>
@@ -1711,7 +1711,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                       )}>
                                         <Tag strokeWidth={2} className="w-[18px] h-[18px]" />
                                       </div>
-                                      <span className="ml-[7px] flex-1 text-left text-[15px] leading-snug translate-y-[0.7px] truncate">{tag}</span>
+                                      <span className="ml-[7px] flex-1 text-left text-[15px] truncate">{tag}</span>
                                       {tagCount > 0 && (
                                         <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-70)]">
                                           {tagCount}

@@ -14,6 +14,21 @@ function treeLine(e: { kind: string; path: string; id: string | null; title: str
   return e.title && e.title !== e.path ? `[${e.kind}] ${e.path} — ${e.title}` : `[${e.kind}] ${e.path}`
 }
 
+function pathBase(p: string): string {
+  const parts = p.split('/').filter(Boolean)
+  return (parts[parts.length - 1] ?? p).replace(/\.(md|excalidraw)$/, '')
+}
+
+const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
+
+interface ResolvedDeleteItem {
+  kind: 'note' | 'canvas' | 'task' | 'chat'
+  id: string
+  title: string
+  path?: string
+  status?: string
+}
+
 export function contentTools(repo: VaultRepo): ToolDef[] {
   return [
     {
@@ -169,6 +184,118 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           tags: strArray(args, 'tags'),
         })
         return `Updated note "${next.title}" at ${next.path}.`
+      },
+    },
+    {
+      name: 'delete_vault_items',
+      description:
+        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats). NEVER delete by yourself. ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
+      parameters: {
+        type: 'object',
+        required: ['items'],
+        properties: {
+          items: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat'] },
+                title: { type: 'string', description: 'Human title (preferred when you know it).' },
+                path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…).' },
+              },
+              required: ['kind'],
+            },
+            description: 'Items the user should choose from to delete.',
+          },
+        },
+      },
+      async execute(args) {
+        const rawItems = Array.isArray(args.items) ? (args.items as Array<Record<string, unknown>>) : []
+        if (!rawItems.length) return errorResult('items is required: [{kind: "note"|"canvas"|"task"|"chat", title? or path?}].')
+        const tree = await repo.listTree()
+        const tasks = await repo.listTasks()
+        const chats = await repo.listChats()
+        const resolved: ResolvedDeleteItem[] = []
+        const missing: string[] = []
+
+        for (const it of rawItems) {
+          const kind = String(it.kind ?? '').toLowerCase()
+          const path = typeof it.path === 'string' ? it.path.trim().replace(/^\/+/, '') : ''
+          const title = typeof it.title === 'string' ? it.title.trim() : ''
+          if (kind === 'chat') {
+            const q = (path || title).toLowerCase()
+            if (!q) {
+              missing.push('unnamed chat')
+              continue
+            }
+            const exact = chats.filter(
+              (c) => c.title.trim().toLowerCase() === q || c.id.toLowerCase() === q || c.path.toLowerCase() === q,
+            )
+            const pool = exact.length
+              ? exact
+              : chats.filter((c) => c.title.toLowerCase().includes(q) || c.path.toLowerCase().includes(q))
+            if (pool.length === 1) {
+              const c = pool[0]
+              resolved.push({ kind: 'chat', id: c.id, title: c.title || pathBase(c.path), path: c.path })
+            } else {
+              missing.push('chat ' + (title || path))
+            }
+            continue
+          }
+          if (kind === 'task') {
+            const pathLc = path.toLowerCase()
+            const titleLc = title.toLowerCase()
+            let pool: typeof tasks = []
+            if (pathLc) {
+              pool = tasks.filter((t) => t.path.toLowerCase() === pathLc)
+            }
+            if (!pool.length && titleLc) {
+              const exact = tasks.filter((t) => t.title.trim().toLowerCase() === titleLc)
+              if (exact.length) pool = exact
+              else if (!pathLc) pool = tasks.filter((t) => t.title.toLowerCase().includes(titleLc))
+            }
+            if (!pool.length) {
+              const idq = (path || title).trim().toLowerCase()
+              if (idq) pool = tasks.filter((t) => t.id.toLowerCase() === idq)
+            }
+            if (pool.length) {
+              // Duplicate titles are common (e.g. after a stopped-and-continued turn): return every match
+              // so the confirmation card lets the user pick exactly which files to delete.
+              for (const t of pool) {
+                const key = `task:${t.id}`
+                if (!resolved.some((r) => `${r.kind}:${r.id}` === key)) {
+                  resolved.push({ kind: 'task', id: t.id, title: t.title, path: t.path, status: t.status })
+                }
+              }
+            } else {
+              missing.push('task ' + (title || path))
+            }
+            continue
+          }
+          const tk = TREE_KIND[kind]
+          if (!tk) {
+            missing.push(`${kind || '?'} ${title || path}`)
+            continue
+          }
+          const docs = tree.filter((e) => e.kind === kind)
+          let hit = path ? docs.find((d) => d.path === path || d.path === `${path}.md`) : undefined
+          if (!hit && title) {
+            const lq = title.toLowerCase()
+            const exact = docs.filter((d) => (d.title ?? '').trim().toLowerCase() === lq)
+            const pool = exact.length
+              ? exact
+              : docs.filter((d) => (d.title ?? '').toLowerCase().includes(lq) || d.path.toLowerCase().includes(lq))
+            if (pool.length === 1) hit = pool[0]
+          }
+          const hitId = hit?.id ?? hit?.path ?? ''
+          if (hit && hitId) resolved.push({ kind: tk as 'note' | 'canvas', id: hitId, title: hit.title || pathBase(hit.path ?? ''), path: hit.path ?? undefined })
+          else missing.push(`${kind} ${title || path}`)
+        }
+
+        if (!resolved.length) {
+          return errorResult(`Nothing matched: ${missing.join(', ')}. Use list_content / list_tasks / list_chats to find the exact titles.`)
+        }
+        return JSON.stringify({ confirmation: 'delete', items: resolved, missing })
       },
     },
   ]

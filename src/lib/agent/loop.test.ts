@@ -611,6 +611,37 @@ describe('built-in loop — context management', () => {
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 2 })
   })
 
+  it('hard-stops the turn after a delete confirmation and skips any queued tool calls', async () => {
+    const del = vi.fn(async () =>
+      JSON.stringify({ confirmation: 'delete', items: [{ kind: 'task', id: 't_1', title: 'A' }], missing: [] }),
+    )
+    const runTool = vi.fn(async () => 'SHOULD NOT RUN')
+    const { client, calls } = scriptedModel([
+      {
+        toolCalls: [
+          call('d1', 'delete_vault_items', { items: [{ kind: 'task', title: 'A' }] }),
+          call('r1', 'run_command', { command: 'rm tasks/a.md' }),
+        ],
+      },
+      { deltas: ['This second hop must never run.'] },
+    ])
+    const tools = makeTools([
+      { name: 'delete_vault_items', execute: del },
+      { name: 'run_command', execute: runTool },
+    ])
+    const events = await run(makeEngine(client, tools), { prompt: 'delete A' })
+    expect(calls).toHaveLength(1)
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(runTool).not.toHaveBeenCalled()
+    const skipped = events.find((e) => e.type === 'tool_result' && e.name === 'run_command')
+    expect(skipped).toMatchObject({ ok: false })
+    expect(events[events.length - 1]).toEqual({
+      type: 'done',
+      text: 'Select what to delete below, then choose Delete or Cancel.',
+      steps: 1,
+    })
+  })
+
   it('does not call the compactor below the threshold', async () => {
     const compactor = vi.fn(async (_msgs: ChatMessage[], _opts: { limitTokens: number }) => ({ summary: 'x' }))
     const { client } = scriptedModel([{ toolCalls: [call('c1', 'ping')] }, { deltas: ['ok'] }])

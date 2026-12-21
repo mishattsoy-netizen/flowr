@@ -837,4 +837,84 @@ describe('reliability: error cards, continue/retry, recovery and background sess
     expect(st.activeChatId).toBe('k_late')
     expect(st.messages.some((m) => m.content === 'Late answer')).toBe(true)
   })
+
+  it('stopping, leaving and returning restores the stopped notice instead of a stuck Processing animation', async () => {
+    let ctl: ReadableStreamDefaultController<Uint8Array> | null = null
+    const enc = new TextEncoder()
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            ctl = controller
+            controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'session', chatId: 'k_stale', turnId: 't1' })}\n\n`))
+            controller.enqueue(enc.encode(`data: ${JSON.stringify({ status: 'Processing…', progress: true })}\n\n`))
+          },
+        })
+        if (c.signal) {
+          c.signal.addEventListener('abort', () => {
+            try {
+              ctl!.error(new DOMException('Aborted', 'AbortError'))
+            } catch {
+              /* already closed */
+            }
+          })
+        }
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [summary('k_stale', '2026-12-21T12:00:00.000Z', { title: 'hey' })] })
+      if (c.url === '/api/ai/chat/stop') return json({ ok: true })
+      return json({}, 500)
+    })
+    useChatStore.setState({ mode: 'chat', activeChatId: 'k_stale', messages: [] })
+    const p = useChatStore.getState().send('delete them')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(lastAssistant().status).toBe('Processing…')
+    expect(lastAssistant().streaming).toBe(true)
+
+    useChatStore.getState().stop()
+    await p
+    expect(lastAssistant()).toMatchObject({ streaming: false, stopped: true, status: null })
+    // Leave and come back: no live Processing animation may be revived from a stale snapshot.
+    useChatStore.getState().newChat()
+    await useChatStore.getState().openChat('k_stale')
+    const st = useChatStore.getState()
+    const last = st.messages.filter((m) => m.role === 'assistant').at(-1)!
+    expect(last).toMatchObject({ streaming: false, stopped: true, status: null, statusProgress: false })
+    expect(last.status).toBeNull()
+  })
+
+  it('settles an orphaned streaming message before starting the next turn in the same chat', async () => {
+    useChatStore.setState({
+      mode: 'chat',
+      activeChatId: 'k_orphan',
+      messages: [
+        { id: 'u1', role: 'user', content: 'first', tools: [] },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: 'partial text',
+          tools: [],
+          streaming: true,
+          status: 'Processing…',
+          statusProgress: true,
+          startedAt: Date.now() - 5000,
+        },
+      ],
+    })
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { content: 'Second reply' },
+          { type: 'done', final: 'Second reply', model: 'fake', chatId: 'k_orphan', toolResults: [], steps: 1 },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().send('next')
+    const msgs = useChatStore.getState().messages
+    const old = msgs.find((m) => m.id === 'a1')!
+    expect(old).toMatchObject({ streaming: false, stopped: true, status: null, statusProgress: false, progressPct: null })
+    expect(msgs.at(-1)).toMatchObject({ role: 'assistant', content: 'Second reply', streaming: false })
+  })
 })

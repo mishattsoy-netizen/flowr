@@ -356,7 +356,7 @@ const MessageRow = memo(function MessageRow({
         <div
           className={cn(
             'inline-flex w-fit items-center gap-2 rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1',
-            isLast ? 'pl-2.5 pr-1' : 'px-2.5',
+            isLast ? 'pl-2 pr-1' : 'pl-1 pr-2.5',
           )}
         >
           <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-[var(--bone-60)]">

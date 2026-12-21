@@ -98,6 +98,54 @@ export function programToken(command: string): string {
   return (parts[parts.length - 1] || raw).toLowerCase()
 }
 
+const VAULT_MUTATION_PROGRAMS = new Set([
+  'rm',
+  'rmdir',
+  'unlink',
+  'shred',
+  'truncate',
+  'del',
+  'erase',
+  'rd',
+  'mv',
+  'move',
+  'ren',
+  'rename',
+  'remove-item',
+  'ri',
+  'move-item',
+  'rename-item',
+  'clear-content',
+])
+
+/**
+ * Shell `run_command` must never be a back door for deleting or moving vault items — those go
+ * through the delete_vault_items confirmation card. Returns a short reason when blocked.
+ */
+export function vaultMutationCommandReason(command: string): string | null {
+  const segments = command
+    .split(/&&|\|\||[;|\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  for (const seg of segments) {
+    const prog = programToken(seg)
+    if (VAULT_MUTATION_PROGRAMS.has(prog)) return `\`${prog}\` can delete or move files`
+    if (prog === 'git') {
+      const action = norm(seg).split(' ')[1]?.toLowerCase()
+      if (action === 'rm' || action === 'mv' || action === 'clean') return `\`git ${action}\` can delete files`
+    }
+    if (/\bfind\b[^\n]*-delete\b/i.test(seg)) return '`find -delete` deletes files'
+    if (prog === 'xargs' && /\b(?:rm|rmdir|unlink|del|erase|remove-item)\b/i.test(seg)) return '`xargs` with a delete command'
+    if (
+      /^(?:sh|bash|zsh|cmd|powershell|pwsh)(?:\.exe)?$/i.test(prog) &&
+      /\b(?:rm|rmdir|unlink|del|erase|remove-item|move-items?|remove-item)\b/i.test(seg)
+    ) {
+      return 'a shell invoked with a delete command'
+    }
+  }
+  return null
+}
+
 /**
  * Classify one command against the policy.
  * Order: user deny prefixes + builtin dangerous rules → allow; `auto` → allow;

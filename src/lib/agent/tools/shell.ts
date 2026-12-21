@@ -11,6 +11,7 @@ import {
   matchesPrefix,
   resolveWorkdir,
   shellPolicyFromConfig,
+  vaultMutationCommandReason,
   type ShellPolicy,
 } from '../shell/policy'
 
@@ -265,6 +266,24 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
       if (!vaultDir) return JSON.stringify({ error: 'No vault is open — run_command cannot start.' })
       const command = typeof args.command === 'string' ? args.command.trim() : ''
       if (!command) return JSON.stringify({ error: 'command is required.' })
+
+      // Safety: shell deletion/move is blocked inside the vault so it can never bypass the
+      // in-chat delete confirmation card (delete_vault_items).
+      const mutationReason = vaultMutationCommandReason(command)
+      if (mutationReason) {
+        await appendShellLog(vaultDir, {
+          time: new Date().toISOString(),
+          command,
+          cwd: vaultDir,
+          exit: null,
+          decision: 'deny',
+          decision_source: 'vault delete guard',
+        })
+        return JSON.stringify({
+          error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — use delete_vault_items so the user can confirm in the chat.`,
+          blocked: true,
+        })
+      }
 
       const policy: ShellPolicy = shellPolicyFromConfig((await deps.repo.getConfig()).shell)
       const work = resolveWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined)

@@ -7,6 +7,7 @@ import {
   programToken,
   resolveWorkdir,
   shellPolicyFromConfig,
+  vaultMutationCommandReason,
   DEFAULT_SHELL_POLICY,
   type ShellPolicy,
 } from './policy'
@@ -111,6 +112,43 @@ describe('classifyCommand — deny rules always win', () => {
       'npm test',
     ]
     for (const cmd of ok) expect(classifyCommand(cmd, auto).decision).toBe('allow')
+  })
+})
+
+describe('vaultMutationCommandReason — shell delete/move guard', () => {
+  it('blocks delete and move programs, including compound commands and git rm', () => {
+    const blocked = [
+      'rm tasks/a.md',
+      'rm -f tasks/*.md',
+      'del tasks\\a.md',
+      'erase notes\\x.md',
+      'rd /s /q notes',
+      'Remove-Item -Recurse notes',
+      'mv tasks/a.md tasks/b.md',
+      'move notes\\a.md notes\\b.md',
+      'ren tasks\\a.md b.md',
+      'git rm tasks/a.md',
+      'git mv tasks/a.md tasks/b.md',
+      'echo ok && rm tasks/a.md',
+      'find tasks -name "*.md" -delete',
+      'xargs rm < files.txt',
+      'bash -c "rm tasks/a.md"',
+      'powershell -Command "Remove-Item tasks/x.md"',
+    ]
+    for (const cmd of blocked) expect(vaultMutationCommandReason(cmd), cmd).toBeTruthy()
+  })
+
+  it('allows ordinary commands', () => {
+    const allowed = [
+      'npm test',
+      'git status',
+      'git push origin main',
+      'docker rm app',
+      'node -e "console.log(1)"',
+      'echo "rm tasks/a.md"',
+      'ls tasks',
+    ]
+    for (const cmd of allowed) expect(vaultMutationCommandReason(cmd), cmd).toBeNull()
   })
 })
 

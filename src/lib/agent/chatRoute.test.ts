@@ -823,6 +823,29 @@ describe('chat route — reliability (stop, continue, retry, journal)', () => {
     expect(saved!.body).toContain('about risk management.')
   })
 
+  it('continue history tells the model which tools already ran in a stopped attempt', async () => {
+    const chat = await repo.createChat({ title: 'Continue tools' })
+    await repo.appendTurn(chat.id, { role: 'user', content: 'create tasks' })
+    const toolLog = formatToolLog('create_task', { title: 'Alpha task' }, true, 'Created task "Alpha task".')
+    await repo.appendTurn(chat.id, {
+      role: 'assistant',
+      content: '',
+      toolLog,
+      meta: JSON.stringify({ stopped: true }),
+    })
+    const m = scriptedModel([{ text: 'Finished.' }])
+    const handler = createChatHandler(relDeps(m.client, new TurnSessionRegistry()))
+    const res = await handler(postJson('http://localhost/api/ai/chat', { prompt: '', mode: 'continue', chatId: chat.id }))
+    const { done } = await readSse(res)
+    expect(done).toBe(true)
+    const snapshot = m.snapshots[0]
+    const stoppedCtx = snapshot.find((x) => x.role === 'assistant')
+    expect(stoppedCtx?.content).toContain('create_task')
+    expect(stoppedCtx?.content).toContain('Alpha task')
+    expect(stoppedCtx?.content).toMatch(/do not repeat successful side effects/i)
+    expect(snapshot.at(-1)?.content).toContain('Never repeat tool calls that already succeeded')
+  })
+
   it('continue after a crash passes journal partialText to the model without duplicating the user turn', async () => {
     const sessions = new TurnSessionRegistry()
     const chat = await repo.createChat({ title: 'Crash continue' })

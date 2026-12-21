@@ -53,17 +53,20 @@ describe('registerBuiltinTools', () => {
         'create_content',
         'create_task',
         'delete_vault_items',
+        'list_chats',
         'list_content',
         'list_tasks',
+        'read_chat',
         'read_content',
         'request_capability',
         'run_command',
+        'search_chats',
         'search_content',
         'update_content',
         'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(16)
+    expect(builtinTools({ repo })).toHaveLength(19)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -77,7 +80,17 @@ describe('registerBuiltinTools', () => {
       .filter((t) => t.parallelSafe)
       .map((t) => t.name)
       .sort()
-    expect(safe).toEqual(['brain_context', 'list_content', 'list_tasks', 'read_content', 'request_capability', 'search_content'])
+    expect(safe).toEqual([
+      'brain_context',
+      'list_chats',
+      'list_content',
+      'list_tasks',
+      'read_chat',
+      'read_content',
+      'request_capability',
+      'search_chats',
+      'search_content',
+    ])
   })
 })
 
@@ -375,5 +388,45 @@ describe('batch and delete tools', () => {
 
     expect(isError(await call('delete_vault_items', { items: [] }))).toBe(true)
     expect(isError(await call('delete_vault_items', { items: [{ kind: 'note', title: 'Ghost' }] }))).toBe(true)
+  })
+
+  it('delete_vault_items resolves chats (by title or path) into the confirmation card payload', async () => {
+    const chat = await repo.createChat({ title: 'Old planning chat' })
+    await repo.appendTurn(chat.id, { role: 'user', content: 'plan' })
+    const byTitle = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'chat', title: 'Old planning chat' }] })) as {
+      confirmation: string
+      items: Array<Record<string, string>>
+    }
+    expect(byTitle.confirmation).toBe('delete')
+    expect(byTitle.items[0]).toMatchObject({ kind: 'chat', title: 'Old planning chat', path: chat.path })
+    expect(byTitle.items[0].id).toBe(chat.id)
+    expect(await repo.listChats()).toHaveLength(1) // nothing deleted yet
+
+    const byPath = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'chat', path: chat.path }] })) as {
+      items: Array<Record<string, string>>
+    }
+    expect(byPath.items[0]).toMatchObject({ kind: 'chat', id: chat.id })
+  })
+
+  it('delete_vault_items resolves tasks by path and returns every duplicate-title match for the card', async () => {
+    await call('create_task', { title: 'Duplicate task' })
+    await call('create_task', { title: 'Duplicate task' })
+    const tasks = (await repo.listTasks()).filter((t) => t.title === 'Duplicate task')
+    expect(tasks).toHaveLength(2)
+
+    const byTitle = JSON.parse(
+      await call('delete_vault_items', { items: [{ kind: 'task', title: 'Duplicate task' }] }),
+    ) as { items: Array<Record<string, string>> }
+    expect(byTitle.items).toHaveLength(2)
+    expect(new Set(byTitle.items.map((i) => i.id))).toEqual(new Set(tasks.map((t) => t.id)))
+
+    // Passing a task path must resolve that exact task (used to fail: only title/id were searched).
+    const byPath = JSON.parse(
+      await call('delete_vault_items', { items: [{ kind: 'task', path: tasks[0].path }] }),
+    ) as { items: Array<Record<string, string>> }
+    expect(byPath.items).toHaveLength(1)
+    expect(byPath.items[0]).toMatchObject({ kind: 'task', id: tasks[0].id, path: tasks[0].path })
+    // still nothing deleted
+    expect((await repo.listTasks()).filter((t) => t.title === 'Duplicate task')).toHaveLength(2)
   })
 })

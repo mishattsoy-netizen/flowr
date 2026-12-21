@@ -30,6 +30,21 @@ describe('run_command tool', () => {
     await fs.rm(vaultDir, { recursive: true, force: true })
   })
 
+  it('blocks shell deletion/move inside the vault so it cannot bypass the confirmation card', async () => {
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    await fs.mkdir(path.join(vaultDir, 'tasks'), { recursive: true })
+    const target = path.join(vaultDir, 'tasks', 'keep.md')
+    await fs.writeFile(target, 'keep me', 'utf8')
+    for (const command of ['rm tasks/keep.md', 'mv tasks/keep.md tasks/moved.md', 'del tasks\\keep.md']) {
+      const res = JSON.parse(await tool.execute({ command }, { vaultDir }))
+      expect(res.blocked, command).toBe(true)
+      expect(res.error).toContain('delete_vault_items')
+    }
+    expect(await fs.readFile(target, 'utf8')).toBe('keep me')
+    expect(await fs.readdir(path.join(vaultDir, 'tasks'))).toEqual(['keep.md'])
+  })
+
   it('runs a command, captures stdout and exit code', async () => {
     const repo = makeRepo({ shell: { mode: 'auto' } })
     const tool = createRunCommandTool({ repo })

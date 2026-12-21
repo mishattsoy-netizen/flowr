@@ -313,6 +313,51 @@ function recoveredToUi(turn: RecoveredTurn): UiMessage {
   }
 }
 
+/**
+ * An idle session must never keep a streaming/thinking animation alive. Used when a transcript
+ * snapshot is restored or before a new turn starts, so orphaned streaming flags always settle.
+ */
+function settleOrphanStreaming(arr: UiMessage[]): UiMessage[] {
+  if (!arr.some((m) => m.streaming)) return arr
+  const now = Date.now()
+  return arr.map((m) =>
+    m.streaming
+      ? {
+          ...m,
+          streaming: false,
+          stopped: true,
+          status: null,
+          statusProgress: false,
+          progressPct: null,
+          durationMs: m.startedAt ? now - m.startedAt : m.durationMs,
+        }
+      : m,
+  )
+}
+
+function stoppedMessagePatch(m: UiMessage, now = Date.now()): UiMessage {
+  if (!m.streaming) return m
+  return {
+    ...m,
+    streaming: false,
+    stopped: true,
+    status: null,
+    statusProgress: false,
+    progressPct: null,
+    durationMs: m.startedAt ? now - m.startedAt : m.durationMs,
+  }
+}
+
+/** Keep a client snapshot only for live or visibly unfinished turns; settled chats reload from disk. */
+function stashOnLeave(key: string, messages: UiMessage[], sess: ChatSessionState | undefined): void {
+  const keep =
+    !!sess?.isStreaming ||
+    !!sess?.isCompressing ||
+    messages.some((m) => m.stopped || m.errorInfo || (m.approvals?.length ?? 0) > 0)
+  if (keep) backgroundMessages.set(key, messages)
+  else backgroundMessages.delete(key)
+}
+
 const PROVIDER_LABELS: Record<string, string> = {
   ollama: 'Ollama',
   lmstudio: 'LM Studio',
@@ -588,7 +633,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
       // Keep a streaming background chat alive when you start/view another chat.
-      if (oldSess?.isStreaming || oldSess?.isCompressing) backgroundMessages.set(oldKey, st.messages)
+      stashOnLeave(oldKey, st.messages, oldSess)
       set({
         mode: 'new',
         activeChatId: null,
@@ -610,8 +655,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         sessionControllers.get('temp')?.abort()
         sessionControllers.delete('temp')
         backgroundMessages.delete('temp')
-      } else if (oldSess?.isStreaming || oldSess?.isCompressing) {
-        backgroundMessages.set(oldKey, st.messages)
+      } else {
+        stashOnLeave(oldKey, st.messages, oldSess)
       }
       const sessions = { ...st.sessions }
       delete sessions.temp
@@ -633,9 +678,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const st = get()
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
-      if (oldKey !== id && (oldSess?.isStreaming || oldSess?.isCompressing)) {
-        backgroundMessages.set(oldKey, st.messages)
-      }
+      if (oldKey !== id) stashOnLeave(oldKey, st.messages, oldSess)
       const liveSess = st.sessions[id]
       const liveBuf = backgroundMessages.get(id)
       const sessions = { ...st.sessions }
@@ -646,10 +689,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
       if (liveSess && liveBuf) {
         // Switching back to a chat that kept streaming in the background: show its live transcript.
+        // Once opened, the active state owns the messages; drop the background copy so it can't go stale.
+        const restored = liveSess.isStreaming || liveSess.isCompressing ? liveBuf : settleOrphanStreaming(liveBuf)
+        backgroundMessages.delete(id)
         set({
           mode: 'chat',
           activeChatId: id,
-          messages: liveBuf,
+          messages: restored,
           isStreaming: liveSess.isStreaming,
           notice: null,
           lastUsage: null,
@@ -660,6 +706,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         })
         return
       }
+      // No live buffer: disk is the source of truth; clear any stray background snapshot for this chat.
+      backgroundMessages.delete(id)
       set({
         mode: 'chat',
         activeChatId: id,
@@ -709,7 +757,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
       set({ notice: null })
 
-      const prev = s.messages
+      const prev = settleOrphanStreaming(s.messages)
       const reply = mode === 'normal' && !hideUser ? s.replyTo : null
       const promptForModel = reply ? `${formatQuotePrompt(reply)}\n\n${text}` : text
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
@@ -1128,22 +1176,15 @@ export const useChatStore = create<ChatState>()((set, get) => {
         }).catch(() => {})
       }
       ctrl?.abort()
+      const now = Date.now()
+      const patchStopped = (arr: UiMessage[]) => arr.map((m) => stoppedMessagePatch(m, now))
       set((s) => ({
         isStreaming: false,
-        messages: s.messages.map((m) =>
-          m.streaming
-            ? {
-                ...m,
-                streaming: false,
-                stopped: true,
-                status: null,
-                statusProgress: false,
-                progressPct: null,
-                durationMs: m.startedAt ? Date.now() - m.startedAt : m.durationMs,
-              }
-            : m,
-        ),
+        messages: patchStopped(s.messages),
       }))
+      // Keep a stashed background snapshot for the same chat in sync too (prevents an old
+      // streaming/Processing animation from coming back when the chat is reopened).
+      if (backgroundMessages.has(key)) backgroundMessages.set(key, patchStopped(backgroundMessages.get(key)!))
       updateSession(key, { isStreaming: false, status: null, waitingApproval: false })
     },
 

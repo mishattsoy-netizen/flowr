@@ -16,6 +16,7 @@ import { estimateTokens } from './context'
 import {
   buildChatHistory,
   buildChatHistoryFromTurns,
+  buildContinueHistory,
   buildCompressPrompt,
   compressibleTurns,
   formatToolLog,
@@ -366,13 +367,19 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             for (let i = turns.length - 1; i >= 0; i--) if (turns[i].role === 'user') { lastUser = i; break }
             if (lastUser < 0) return fail(classifyAgentError({ message: 'Nothing to continue — this chat has no user message.' }))
             memoryPrompt = turns[lastUser].content || prompt
-            history = buildChatHistory(chat, historyLimit)
+            const covers = typeof chat.summary_covers === 'number' ? chat.summary_covers : 0
+            history = buildContinueHistory(
+              turns,
+              historyLimit,
+              chat.summary && covers <= turns.length ? chat.summary : null,
+              chat.summary_covers,
+            )
             const partial = [...turns].reverse().find((t) => t.role === 'assistant')?.content?.trim() ?? ''
             const bodyPartial = typeof body.partialText === 'string' ? body.partialText.trim() : ''
             if (!partial && bodyPartial) history.push({ role: 'assistant', content: bodyPartial })
             turnPrompt = partial || bodyPartial
-              ? 'Continue the previous reply from where it stopped. Do not repeat the text that was already written — pick up from the last sentence and finish the answer.'
-              : 'The previous reply was stopped before any text was written. Answer the user’s last message now. Do not ask them to repeat it.'
+              ? 'Continue the previous reply from where it stopped. Do not repeat the text that was already written — pick up from the last sentence and finish the answer. Never repeat tool calls that already succeeded before the stop.'
+              : 'The previous reply was stopped before any text was written. Answer the user’s last message now. Do not ask them to repeat it. Never repeat tool calls that already succeeded before the stop.'
           } else {
             history = chat ? buildChatHistory(chat, historyLimit) : normalizeHistory(body.history, historyLimit)
           }

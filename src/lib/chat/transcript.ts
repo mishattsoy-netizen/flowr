@@ -182,6 +182,48 @@ export function buildChatHistoryFromTurns(
   return [...out, ...kept]
 }
 
+function continueToolSummary(line: string): string {
+  const trimmed = line.trim()
+  try {
+    if (trimmed.startsWith('{')) {
+      const j = JSON.parse(trimmed) as { name?: unknown; ok?: unknown; args?: unknown }
+      if (typeof j.name === 'string') {
+        const args = j.args && typeof j.args === 'object' ? JSON.stringify(j.args) : ''
+        const shortArgs = args.length > 260 ? `${args.slice(0, 257)}…` : args
+        const status = j.ok === false ? 'failed' : 'succeeded'
+        return `${j.name}${shortArgs && shortArgs !== '{}' ? `(${shortArgs})` : ''} ${status}`
+      }
+    }
+  } catch {
+    /* fall through to the legacy tool line */
+  }
+  return trimmed
+}
+
+/**
+ * History for a Continue request. A stopped attempt that already executed tools is annotated with
+ * what already ran, so the model doesn't blindly repeat side-effecting calls (duplicate tasks etc.).
+ */
+export function buildContinueHistory(
+  turns: TranscriptTurn[],
+  limit = 30,
+  summary?: string | null,
+  summaryCovers?: number | null,
+): ChatMessage[] {
+  const annotated = turns.map((t) => {
+    if (t.role !== 'assistant' || !t.meta?.stopped || !t.tools.length) return t
+    const done = t.tools.map(continueToolSummary).join('; ')
+    const text = t.content.trim()
+    return {
+      ...t,
+      content: text
+        ? `${text}\n\n[Reply stopped before it finished. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`
+        : `[Reply stopped before any answer text. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`,
+    }
+  })
+  return buildChatHistoryFromTurns(annotated, limit, summary, summaryCovers)
+}
+
 /** History messages for the next turn: [summary-as-context?] + turns after the covered prefix. */
 export function buildChatHistory(
   chat: { body: string; summary?: string | null; summary_covers?: number | null },
