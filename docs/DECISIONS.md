@@ -163,3 +163,8 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 ## 2026-12-21 — Red tokens updated again: main #CC3925, dark #692D21
 - Main red `#B13523` → `#CC3925`; dark/dimmed `#5E261B` → `#692D21` everywhere (TONES, Tailwind reds, `--tone-red`, `--color-danger`, delete-button vars, hardcoded component hexes, canvas red, meter danger color, tests). Delete buttons idle `#692D21` + 70% white + `.btn-pop` shadow → hover `#CC3925` + 100% white; dots/pill text/pill soft bg/error boxes/badges use `#CC3925`.
 - Dev server restarted for stale CSS; verified live: idle bg rgb(105,45,33) / 70% white, hover rgb(204,57,37) / white; bin icon glyph and Overdue dot rgb(204,57,37).
+
+
+## 2026-12-21 — Composer stop/recording buttons use main red; recording gets 3-bar indicator
+- Composer Stop generating square and Stop recording button now use a new `.btn-main-red` utility: main red `#CC3925`, white text/icon, exact `.btn-pop` shadow (`--danger-btn-shadow`), hover brightness 1.1 — NOT the dimmed `#692D21` used for delete buttons idle. So only delete/danger buttons stay dimmed.
+- Recording state is now a wider h-9 button with the same styling, containing an animated three-bar white indicator (`.rec-bar` 3px bars, staggered 0.15s/0.3s, `flowr-rec-bar` 0.9s keyframes height 5px→15px) + `Recording` label; aria-label stays "Stop recording". Reduced-motion fallback disables animation. Browser mic test hit headless `NotAllowedError: Permission denied`, so live recording-state click wasn't exercised; CSS/DOM probe confirmed bg rgb(204,57,37), white text, same shadow, 3 animated bars, width 85px.

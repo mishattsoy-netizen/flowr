@@ -367,7 +367,7 @@ export function Composer(props: ComposerProps) {
     const len = el.value.length
     el.setSelectionRange(len, len)
   }, [props.focusSignal])
-  const { isRecording, volume, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
+  const { isRecording, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
 
   const loadCfg = useCallback(async (spinner = false) => {
     if (spinner) setRefreshing(true)
@@ -559,17 +559,21 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="btn-danger flex h-8 items-center gap-2 rounded-[12px] px-2.5 text-[13px] font-medium"
+              className="btn-main-red flex h-9 items-center gap-2 rounded-[12px] px-3 text-[13px] font-medium"
             >
-              <span className="inline-block h-2 w-2 rounded-full bg-white" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
-              Stop
+              <span className="flex h-4 items-end gap-[2px]" aria-hidden="true">
+                <span className="rec-bar" />
+                <span className="rec-bar" />
+                <span className="rec-bar" />
+              </span>
+              <span>Recording</span>
             </button>
           ) : isStreaming ? (
             <button
               type="button"
               aria-label="Stop generating"
               onClick={onStop}
-              className="btn-danger flex h-9 w-9 items-center justify-center rounded-[12px]"
+              className="btn-main-red flex h-9 w-9 items-center justify-center rounded-[12px]"
             >
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>
