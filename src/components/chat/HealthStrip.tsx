@@ -183,52 +183,56 @@ export function HealthStrip() {
     <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
       <div
         className={cn(
-          'flex w-full gap-[7px] rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 text-[12.5px] leading-snug',
+          'flex w-full gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] py-1.5 pl-[11px] pr-1.5 text-[12.5px] leading-snug',
           multiLine ? 'items-start' : 'items-center',
         )}
         role="status"
       >
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center">
-          <AlertCircle
-            className={cn('h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500')}
-            strokeWidth={2}
-          />
-        </span>
-        <div ref={contentRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          {issues.map((c) => (
-            <span key={c.id} className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="pt-px text-[var(--bone-70)]">{c.message}</span>
-              {c.id === 'turns' && interrupted.length ? (
-                <button
-                  type="button"
-                  onClick={() => openInterruptedChat(interrupted[0].chatId)}
-                  className="flex h-6 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
-                >
-                  Open interrupted chat
-                </button>
-              ) : null}
-              {c.fix ? (
-                <button
-                  type="button"
-                  disabled={busy === c.id}
-                  onClick={() => void runFix(c, c.fix!)}
-                  className="flex h-6 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-                >
-                  {busy === c.id ? 'Working…' : c.fix.label}
-                </button>
-              ) : null}
-              {c.id === 'memory' && c.status !== 'ok' ? (
-                <button
-                  type="button"
-                  disabled={busy === c.id}
-                  onClick={() => void runAction(c, 'clear_memory')}
-                  className="flex h-6 items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-50"
-                >
-                  Clear queue
-                </button>
-              ) : null}
-            </span>
-          ))}
+        <AlertCircle
+          className={cn('h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500', multiLine && 'mt-[5px]')}
+          strokeWidth={2}
+        />
+        <div ref={contentRef} className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          {issues.map((c) => {
+            const isTurns = c.id === 'turns'
+            return (
+              <span
+                key={c.id}
+                className={cn('inline-flex min-w-0 items-center gap-3', isTurns && 'flex-1 justify-between')}
+              >
+                <span className={cn('pt-px text-[var(--bone-70)]', isTurns && 'min-w-0 flex-1')}>{c.message}</span>
+                {isTurns && interrupted.length ? (
+                  <button
+                    type="button"
+                    onClick={() => openInterruptedChat(interrupted[0].chatId)}
+                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+                  >
+                    Open interrupted chat
+                  </button>
+                ) : null}
+                {c.fix ? (
+                  <button
+                    type="button"
+                    disabled={busy === c.id}
+                    onClick={() => void runFix(c, c.fix!)}
+                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+                  >
+                    {busy === c.id ? 'Working…' : c.fix.label}
+                  </button>
+                ) : null}
+                {c.id === 'memory' && c.status !== 'ok' ? (
+                  <button
+                    type="button"
+                    disabled={busy === c.id}
+                    onClick={() => void runAction(c, 'clear_memory')}
+                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-50"
+                  >
+                    Clear queue
+                  </button>
+                ) : null}
+              </span>
+            )
+          })}
         </div>
         {!hasInterrupted ? (
           <button
