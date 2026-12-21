@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -8,7 +8,6 @@ import {
   KEY_TEST_TARGET,
   LOCAL_SERVERS,
   localClient,
-  type KeyState,
   type KeysState,
   type LocalConfigState,
   type LocalProviderId,
@@ -101,16 +100,13 @@ function errorText(err: unknown): string {
   return msg || "Something went wrong.";
 }
 
-function Dot({ tone }: { tone: "gray" | "amber" | "green" | "red" | "pulse" }) {
+function Dot({ tone }: { tone: "blue" | "pulse" }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "h-2 w-2 shrink-0 rounded-full",
-        tone === "gray" && "bg-[var(--bone-30)]",
-        tone === "amber" && "bg-[#D9A441]",
-        tone === "green" && "bg-[#22C55E]",
-        tone === "red" && "bg-[#CC3925]",
+        tone === "blue" && "bg-[var(--brand-blue)]",
         tone === "pulse" && "animate-pulse bg-[var(--bone-60)]",
       )}
     />
@@ -173,6 +169,14 @@ export function ProvidersPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [tests, setTests] = useState<Record<string, TestState>>({});
+  const testTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    const timers = testTimers.current;
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -192,7 +196,21 @@ export function ProvidersPage() {
 
   const keyMeta = (key: ProviderKeyName) => KEY_PROVIDERS.find((p) => p.key === key)!;
   const serverMeta = (id: LocalProviderId) => LOCAL_SERVERS.find((s) => s.id === id)!;
-  const setTest = (id: string, state: TestState) => setTests((prev) => ({ ...prev, [id]: state }));
+  const setTest = (id: string, state: TestState) => {
+    const prev = testTimers.current[id];
+    if (prev) {
+      clearTimeout(prev);
+      delete testTimers.current[id];
+    }
+    setTests((p) => ({ ...p, [id]: state }));
+    // Key-valid / models-available result is temporary feedback — fade it out after a few seconds.
+    if (state.status === "ok" || state.status === "fail") {
+      testTimers.current[id] = setTimeout(() => {
+        delete testTimers.current[id];
+        setTests((p) => ({ ...p, [id]: { status: "idle" } }));
+      }, 4000);
+    }
+  };
 
   const patchKeys = (keys: KeysState) => setCfg((prev) => (prev ? { ...prev, keys } : prev));
 
@@ -355,18 +373,11 @@ export function ProvidersPage() {
   const searxngConfigured = !!(cfg.web.searxng_url ?? "").trim();
   const connectedCount = localConnected.length + keysConnected.length + (searxngConfigured ? 1 : 0);
 
-  const keyDot = (key: ProviderKeyName, state: KeyState | undefined, test: TestState | undefined) => {
-    if (test?.status === "ok") return "green" as const;
-    if (test?.status === "fail") return "red" as const;
-    return state?.configured ? ("amber" as const) : ("gray" as const);
-  };
-
   const connectedRow = (opts: {
     id: string;
     monogram: string;
     title: string;
     status: string;
-    tone: "green" | "amber" | "red" | "gray" | "pulse";
     testKeyName: string;
     onTest: () => void;
     menu: Array<{ label: string; danger?: boolean; onSelect: () => void }>;
@@ -378,7 +389,7 @@ export function ProvidersPage() {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{opts.title}</span>
-            <Dot tone={test?.status === "testing" ? "pulse" : opts.tone} />
+            <Dot tone={test?.status === "testing" ? "pulse" : "blue"} />
           </div>
           <div className="mt-0.5 break-words text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
             {opts.status}
@@ -432,7 +443,6 @@ export function ProvidersPage() {
                 monogram: s.id,
                 title: s.label,
                 status: `Running · ${probe.models?.length ?? 0} model${(probe.models?.length ?? 0) === 1 ? "" : "s"}`,
-                tone: "green",
                 testKeyName: `local:${s.id}`,
                 onTest: () => void testServer(s.id),
                 menu: [
@@ -448,13 +458,11 @@ export function ProvidersPage() {
             })}
             {keysConnected.map((p) => {
               const state = cfg.keys[p.key];
-              const test = tests[`key:${p.key}`];
               return connectedRow({
                 id: p.key,
                 monogram: p.key,
                 title: p.label,
                 status: `Key saved · ends in ${state.last4 ?? "••••"}`,
-                tone: keyDot(p.key, state, test),
                 testKeyName: `key:${p.key}`,
                 onTest: () => void testKey(p.key),
                 menu: [
@@ -475,7 +483,6 @@ export function ProvidersPage() {
                   monogram: "searxng",
                   title: "SearXNG",
                   status: cfg.web.searxng_url ?? "",
-                  tone: tests.searxng?.status === "ok" ? "green" : tests.searxng?.status === "fail" ? "red" : "amber",
                   testKeyName: "searxng",
                   onTest: () => void testSearxng(),
                   menu: [
@@ -544,7 +551,7 @@ export function ProvidersPage() {
                         </div>
                       </div>
                       {configured && !isEditing ? (
-                        <span className="flex items-center gap-1 text-[12px] text-[#22C55E]">
+                        <span className="flex items-center gap-1 text-[12px] text-[var(--brand-blue)]">
                           <Check className="h-3.5 w-3.5" strokeWidth={2} />
                           Connected
                         </span>

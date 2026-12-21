@@ -140,7 +140,7 @@ export function Switch({ checked }: { checked: boolean }) {
       <span
         className={cn(
           "flowr-switch-knob absolute left-[3px] h-[16px] w-[16px] rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.35)]",
-          checked ? "translate-x-[16px] bg-white" : "translate-x-0 bg-[var(--bone-70)]",
+          checked ? "bg-white" : "bg-[var(--bone-70)]",
         )}
       />
     </span>

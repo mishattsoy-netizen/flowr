@@ -2545,6 +2545,7 @@ a:focus:not(:focus-visible),
 .toggle-switch .toggle-label::before {
   transition:
     transform var(--dur-toggle) var(--ease-spring),
+    width var(--dur-toggle) var(--ease-spring),
     background-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -2562,9 +2563,13 @@ a:focus:not(:focus-visible),
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .flowr-switch-knob {
+  transform: translateX(0);
   transition:
     transform var(--dur-toggle) var(--ease-spring),
     background-color var(--dur-fast) var(--ease-out);
+}
+.flowr-switch[data-checked='true'] .flowr-switch-knob {
+  transform: translateX(16px);
 }
 .flowr-switch:active .flowr-switch-knob {
   transform: scaleX(1.1);
