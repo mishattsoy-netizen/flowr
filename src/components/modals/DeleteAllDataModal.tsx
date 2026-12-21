@@ -29,6 +29,7 @@ export function DeleteAllDataModal() {
 
   return (
     <Popup
+      tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
       title="Erase all data in this vault?"
       description="Every task, note, canvas, group, chat and shortcut in the selected vault will be permanently deleted, along with the vault itself. This can't be undone."

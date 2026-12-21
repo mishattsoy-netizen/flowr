@@ -1393,7 +1393,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                           <span
                             aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
                             title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            className="mr-[2px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                            className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
                           />
                         ) : null}
                       </span>
@@ -1406,6 +1406,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
 
                   {chatConfirmDeleteId && (
                     <Popup
+                      tone="danger"
                       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
                       title={`Delete "${chatConversations.find(c => c.id === chatConfirmDeleteId)?.title || 'Chat'}"?`}
                       description="This chat and all its messages will be removed from your vault. This can't be undone."

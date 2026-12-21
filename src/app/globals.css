@@ -2422,6 +2422,17 @@ a:focus:not(:focus-visible),
   --dur-toggle: 160ms;
 }
 
+/* Shared danger badge: same badge background + icon color everywhere (in-chat error cards and danger popups). */
+.danger-icon-badge {
+  background-color: var(--tone-red-soft);
+  color: var(--tone-red);
+  border: 0;
+  box-shadow: none;
+}
+.danger-icon-badge svg {
+  color: currentColor;
+}
+
 .btn-pop,
 .btn-main-red,
 .btn-danger,
@@ -2616,3 +2627,4 @@ a:focus:not(:focus-visible),
     animation: flowr-spin 1.4s linear infinite !important;
   }
 }
+/* end action motion system */

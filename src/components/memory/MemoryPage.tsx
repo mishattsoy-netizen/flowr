@@ -843,6 +843,7 @@ export function MemoryPage() {
 
       {deleteTarget && (
         <Popup
+          tone="danger"
           icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
           title={`Delete “${deleteTarget.title}”?`}
           description="This memory will be removed from your vault. This can't be undone."

@@ -32,12 +32,14 @@ export function RecoveryCard({ turn }: { turn: RecoveredTurn }) {
   return (
     <div className="w-full max-w-[520px] rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-4">
       <div className="flex items-start gap-2.5">
-        <span className="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-70)]">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bone-6)] text-[var(--bone-70)]">
           <History className="h-3.5 w-3.5" strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">This reply was interrupted</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-70)]">
+          <div className="flex min-h-6 items-center">
+            <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">This reply was interrupted</p>
+          </div>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--bone-70)]">
             Flowr stopped before the answer finished. What was already done is kept above.
           </p>
           <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">

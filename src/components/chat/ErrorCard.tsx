@@ -59,12 +59,14 @@ export function ErrorCard({
   return (
     <div className="w-full max-w-[520px] rounded-[14px] border border-[var(--tone-red-border)] bg-[var(--surface-card)] p-4">
       <div className="flex items-start gap-2.5">
-        <span className="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--tone-red-soft)] text-danger">
+        <span className="danger-icon-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full">
           <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{info.title}</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-70)]">{info.message}</p>
+          <div className="flex min-h-6 items-center">
+            <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">{info.title}</p>
+          </div>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--bone-70)]">{info.message}</p>
           {info.hint ? <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">{info.hint}</p> : null}
         </div>
       </div>

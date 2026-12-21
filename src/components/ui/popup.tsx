@@ -39,6 +39,8 @@ export function PopupButton({ variant = "secondary", className, type = "button",
 
 export interface PopupProps {
   icon?: React.ReactNode;
+  /** Use "danger" for destructive dialogs: same icon/badge colors as in-chat danger cards. */
+  tone?: "default" | "danger";
   title: React.ReactNode;
   description?: React.ReactNode;
   /** small element on the right side of the header row (e.g. step dots) */
@@ -57,6 +59,7 @@ export interface PopupProps {
 
 export function Popup({
   icon,
+  tone = "default",
   title,
   description,
   headerRight,
@@ -100,7 +103,14 @@ export function Popup({
         >
           <div className="flex items-center gap-4">
             {icon ? (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)] [&_svg]:h-5 [&_svg]:w-5">
+              <div
+                className={cn(
+                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full [&_svg]:h-5 [&_svg]:w-5",
+                  tone === "danger"
+                    ? "danger-icon-badge"
+                    : "border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)]",
+                )}
+              >
                 {icon}
               </div>
             ) : null}
