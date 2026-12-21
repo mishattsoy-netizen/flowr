@@ -932,3 +932,7 @@ Sidebar stays identical between Chat and Memory (New Chat / Temp Chat / Memory +
 
 ### UI polish 3 — memory tiles, delete colours, context popover ✅ done (2026-12-21)
 Memory popup parameter tiles with tooltip hints; unified delete hover/solid colours; Cards/Grid/Map icons; constant Segmented weight; landing glow removed; context popover single bar, merged system+date/time, breakdown under Compress now, disabled reason in tooltip.
+
+
+### UI polish 4 — one palette + memory popup fit ✅ done (2026-12-21)
+Unified semantic colour palette across pills/dots/priority/kanban/settings/buttons/delete; memory popup arrows (right → down), one-line switch tiles below Tags/Applies, no-scroll temporary dates, sans title, dimmer memory text.
