@@ -42,6 +42,7 @@ import { getVault as getVaultService, type VaultService } from '@/lib/vault/serv
 import type { FlowrConfig } from '@/lib/vault/schemas';
 import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
 import { scheduleMemoryReview } from './memoryReview';
+import { appendUsage } from './usageStore';
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -520,6 +521,33 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let errored: string | null = null
           let erroredInfo: AgentErrorInfo | null = null
           let usage: { promptTokens: number; completionTokens: number } | null = null
+          let usageIn = 0
+          let usageOut = 0
+          let usageRequests = 0
+          let usageRecorded = false
+          // Durable per-turn token ledger for Settings → Usage. Provider usage events are summed
+          // across hops; local providers that omit usage fall back to an estimate + 1 request.
+          const recordUsage = (finalText: string, allowEstimate: boolean) => {
+            if (usageRecorded) return
+            usageRecorded = true
+            if (usageRequests === 0 && (!allowEstimate || !finalText.trim())) return
+            try {
+              const requests = usageRequests > 0 ? usageRequests : 1
+              appendUsage(vaultDir, {
+                at: (deps.now?.() ?? new Date()).getTime(),
+                provider: cfg.model.provider,
+                model: cfg.model.model,
+                modelLabel: model.label,
+                promptTokens: usageRequests > 0 ? usageIn : estimateTokens([{ role: 'user', content: turnPrompt }]),
+                completionTokens: usageRequests > 0 ? usageOut : estimateTokens([{ role: 'assistant', content: finalText }]),
+                requests,
+                durationMs: Date.now() - turnStartedAt,
+                chatId: chatId ?? null,
+              })
+            } catch {
+              /* usage ledger is best-effort and must never break a reply */
+            }
+          }
 
           // Initial status + real "Loading local model" polling for local providers (task 5.9b).
           let lastStatus: string | null = null
@@ -686,11 +714,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   ...(ev.detail ? { detail: ev.detail } : {}),
                 })
                 break
-              case 'usage':
-                usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
-                send({ type: 'usage', promptTokens: ev.promptTokens, completionTokens: ev.completionTokens })
-                writeJournal({ type: 'usage', promptTokens: ev.promptTokens, completionTokens: ev.completionTokens })
+              case 'usage': {
+                const promptTokens = Math.max(0, Number(ev.promptTokens) || 0)
+                const completionTokens = Math.max(0, Number(ev.completionTokens) || 0)
+                usageIn += promptTokens
+                usageOut += completionTokens
+                usageRequests += 1
+                usage = { promptTokens, completionTokens }
+                send({ type: 'usage', promptTokens, completionTokens })
+                writeJournal({ type: 'usage', promptTokens, completionTokens })
                 break
+              }
               case 'compressed':
                 send({ type: 'compressed', messagesCovered: ev.messagesCovered, tokensBefore: ev.tokensBefore, tokensAfter: ev.tokensAfter })
                 writeJournal({
@@ -750,6 +784,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               }
             }
             if (session) sessions.finish(session, 'error')
+            recordUsage('', usageRequests > 0)
             send({
               ...toErrorEnvelope(info),
               model: model.label,
@@ -762,6 +797,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
 
           const final = text.length ? text : doneText
           const stopped = aborted === true
+          recordUsage(final, true)
           if (chatId && !isTemp) {
             if (final.trim() || stopped) {
               const turnMeta = formatTurnMeta({

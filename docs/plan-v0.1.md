@@ -697,14 +697,14 @@ export interface ModelClient {
 
 ---
 
-## Slice 5d — Reliability & real-product scenarios (after 5c, before Slice 6) 🔶 implementation built — live Electron/LM Studio E2E + real usage meters pending
+## Slice 5d — Reliability & real-product scenarios (after 5c, before Slice 6) 🔶 implementation built; live LM Studio stop/continue, kill-recovery, error-card and usage metering verified — remaining live reruns in Electron window (rate-limit, corrupt index, concurrent local chats)
 
 > **Scope:** `docs/reliability-scope.md`. Goal: the app survives quitting mid-run, provider errors/quotas, stop→continue, multiple concurrent chats, subagents, and prevents breaking actions through durable state, preflight checks, backups and recovery UX.
 
 ### Task 5d.1: Durable turn journal, quit/crash recovery, stop→continue ✅ done
 **Files:** server turn journal `.flowr/state/turns/<chatId>.jsonl`, `chatRoute.ts`, `loop.ts`, transcript finalize; `chatStore.ts` recovery state; chat recovery card + Continue/Retry/Discard; abort turn meta; shutdown cleanup. Tests: process-kill simulation, no duplicate transcript, Continue after stop/error/restart.
 
-### Task 5d.2: Error taxonomy + in-chat error cards + actions ✅ done (real usage page metering still open)
+### Task 5d.2: Error taxonomy + in-chat error cards + actions ✅ done
 
 **Files:** shared error envelope `{error, code, hint, actions}` across chat/tool routes, `src/lib/agent/errors.ts`, chat error card component, provider mapping (401/404/429/quota/5xx/network/local-off/model-loading/context), usage/quota meters, retry/fallback/compress/settings actions. Tests with mocked provider failures.
 
@@ -723,7 +723,7 @@ export interface ModelClient {
 ### Task 5d.6: Subagent visualization foundation ✅ foundation done (worker reducer + TeamPanel + tests; delegation tool lands later)
 **Files:** session/event model supports child worker events + parent timeline; team panel UI (status, timer, steps, expandable log, cancel, partial results); limits from preset; approval proxy. Deferred until delegation capability lands; design interface now. Verify with fake delegation scenario.
 
-### Task 5d.7: Failure/suggestion UX polish + fault-injection suite 🔶 build + unit fault tests done — live Electron/LM Studio fault run pending
+### Task 5d.7: Failure/suggestion UX polish + fault-injection suite 🔶 build + unit fault tests + live LM Studio pass done (stop→Continue, kill→recovery, offline error card, real Usage page) — remaining live reruns: rate-limit, corrupt index, orphan processes, concurrent local chats in Electron window
 **Files:** consistent notice/warning/suggestion cards + toasts with actions, empty/skeleton/disabled-with-reason states, "don't ask again" prefs; automated fault-injection scenario tests (kill, stop/continue, rate-limit, offline, corrupt files, concurrent chats). Verify live with LM Studio + mocked failures.
 
 ---

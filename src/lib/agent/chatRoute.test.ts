@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { createChatHandler, createCompressHandler, type ChatRouteDeps } from './chatRoute'
+import { readUsage } from './usageStore'
 import {
   buildChatHistory,
   buildCompressPrompt,
@@ -20,7 +21,9 @@ import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJo
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
-type Step = { text?: string; deltas?: string[]; reasoning?: string[]; toolCalls?: ModelToolCall[] } | { throws: unknown }
+type Step =
+  | { text?: string; deltas?: string[]; reasoning?: string[]; toolCalls?: ModelToolCall[]; usage?: { promptTokens: number; completionTokens: number } }
+  | { throws: unknown }
 
 function scriptedModel(steps: Step[], label = 'fake · test') {
   const calls: ModelRequest[] = []
@@ -38,7 +41,7 @@ function scriptedModel(steps: Step[], label = 'fake · test') {
       for (const r of step.reasoning ?? []) req.onReasoning?.(r)
       for (const d of step.deltas ?? []) req.onDelta?.(d)
       const text = step.text ?? step.deltas?.join('') ?? ''
-      return { text, toolCalls: step.toolCalls ?? [], finishReason: step.toolCalls?.length ? 'tool_calls' : 'stop' }
+      return { text, toolCalls: step.toolCalls ?? [], finishReason: step.toolCalls?.length ? 'tool_calls' : 'stop', ...(step.usage ? { usage: step.usage } : {}) }
     },
   }
   return { client, calls, snapshots, toolLists }
@@ -233,6 +236,36 @@ describe('chat route — plain answers and transcripts', () => {
     expect(frames.some((f) => f.progress === true)).toBe(false)
     expect(frames.some((f) => f.type === 'progress')).toBe(false)
   })
+
+  it('records per-turn token usage in the durable usage ledger', async () => {
+    const m = scriptedModel([{ text: 'Tracked reply', usage: { promptTokens: 120, completionTokens: 30 } }])
+    const { chat } = handlers(m.client)
+    const { frames } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'count my tokens' })))
+    const final = frames.at(-1) as { chatId?: string }
+    const rows = readUsage(vaultDir)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      modelLabel: 'fake · test',
+      promptTokens: 120,
+      completionTokens: 30,
+      requests: 1,
+      chatId: final.chatId,
+    })
+    expect(rows[0].durationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('falls back to estimated tokens when a provider omits usage events', async () => {
+    const m = scriptedModel([{ text: 'Local answer without usage frames' }])
+    const { chat } = handlers(m.client)
+    await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello local model', isTempChat: true })))
+    const rows = readUsage(vaultDir)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].requests).toBe(1)
+    expect(rows[0].promptTokens).toBeGreaterThan(0)
+    expect(rows[0].completionTokens).toBeGreaterThan(0)
+    expect(rows[0].chatId).toBeNull()
+  })
+
   it('streams SSE frames, creates the chat lazily and writes the markdown transcript', async () => {
     const m = scriptedModel([{ deltas: ['Hello', ' world'] }])
     const { chat } = handlers(m.client)

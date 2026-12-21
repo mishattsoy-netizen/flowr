@@ -1,74 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
 import { Segmented, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
 
 /**
- * Settings → Usage: spending and model usage. No tracking exists yet, so the
- * page shows a clearly labelled Preview built from fixed sample data — the
- * chart and table are the real components, they just receive mock numbers.
+ * Settings → Usage: real token ledger from `.flowr/state/usage.jsonl` plus live OpenRouter credit
+ * quota. Local models are free; providers that omit usage frames fall back to an estimate.
  */
 
-type Range = "today" | "7d" | "30d" | "all";
-
-const RANGES: Array<{ value: Range; label: string }> = [
+const RANGES: Array<{ value: UsageRange; label: string }> = [
   { value: "today", label: "Today" },
   { value: "7d", label: "7 days" },
   { value: "30d", label: "30 days" },
   { value: "all", label: "All" },
 ];
 
-interface Day {
-  label: string;
-  inTok: number;
-  outTok: number;
-}
-
-/** Deterministic sample series so the preview never jumps between renders. */
-function sampleSeries(range: Range): Day[] {
-  const noise = (i: number, salt: number) => ((Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453) % 1 + 1) % 1;
-  if (range === "today") {
-    return Array.from({ length: 12 }, (_, i) => ({
-      label: `${String(8 + i).padStart(2, "0")}:00`,
-      inTok: Math.round(1800 + noise(i, 1) * 5200),
-      outTok: Math.round(600 + noise(i, 2) * 2100),
-    }));
-  }
-  if (range === "7d") {
-    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    return names.map((label, i) => ({
-      label,
-      inTok: Math.round(14000 + noise(i, 3) * 26000),
-      outTok: Math.round(4200 + noise(i, 4) * 9800),
-    }));
-  }
-  if (range === "30d") {
-    return Array.from({ length: 30 }, (_, i) => ({
-      label: String(i + 1),
-      inTok: Math.round(6000 + noise(i, 5) * 32000),
-      outTok: Math.round(1800 + noise(i, 6) * 11000),
-    }));
-  }
-  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((label, i) => ({
-    label,
-    inTok: Math.round(180000 + noise(i, 7) * 520000),
-    outTok: Math.round(56000 + noise(i, 8) * 150000),
-  }));
-}
-
-const SAMPLE_MODELS = [
-  { share: 0.55, model: "qwen/qwen3.5-9b", provider: "LM Studio", inPrice: 0, outPrice: 0 },
-  { share: 0.3, model: "anthropic/claude-3.5-haiku", provider: "OpenRouter", inPrice: 0.8, outPrice: 4 },
-  { share: 0.15, model: "gemini-2.0-flash", provider: "Gemini API", inPrice: 0.1, outPrice: 0.4 },
-];
-
-function PreviewTag() {
-  return (
-    <span className="rounded-full border border-[var(--bone-12)] px-2 py-[3px] text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
-      Preview
-    </span>
-  );
+interface UsageResponse {
+  records?: UsageRecord[];
+  quotas?: { openrouter?: ProviderQuota | null };
+  error?: string;
 }
 
 function compact(n: number): string {
@@ -77,8 +30,28 @@ function compact(n: number): string {
   return String(n);
 }
 
-function usd(n: number): string {
-  return n === 0 ? "$0.00" : n < 0.01 ? "<$0.01" : `$${n.toFixed(2)}`;
+function providerName(id: string): string {
+  if (id === "lmstudio") return "LM Studio";
+  if (id === "ollama") return "Ollama";
+  if (id === "openrouter") return "OpenRouter";
+  if (id === "gemini") return "Gemini";
+  return id;
+}
+
+function loadPref(key: string): string | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePref(key: string, value: string) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  } catch {
+    /* prefs are best-effort */
+  }
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -92,41 +65,89 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 export function UsagePage() {
-  const [range, setRange] = useState<Range>("7d");
-  const [budget, setBudget] = useState("10");
-  const [warn, setWarn] = useState(true);
+  const [range, setRange] = useState<UsageRange>("7d");
+  const [records, setRecords] = useState<UsageRecord[] | null>(null);
+  const [quota, setQuota] = useState<ProviderQuota | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [budget, setBudget] = useState(() => loadPref("flowr.usage.budget") ?? "10");
+  const [warn, setWarn] = useState(() => {
+    const v = loadPref("flowr.usage.warn");
+    return v === null ? true : v === "1";
+  });
 
-  const data = useMemo(() => sampleSeries(range), [range]);
-  const totals = useMemo(() => {
-    const tokensIn = data.reduce((a, d) => a + d.inTok, 0);
-    const tokensOut = data.reduce((a, d) => a + d.outTok, 0);
-    const requests = Math.round((tokensIn + tokensOut) / 1400);
-    const cost = SAMPLE_MODELS.reduce((a, m) => {
-      const share = m.share;
-      return a + (tokensIn * share * m.inPrice + tokensOut * share * m.outPrice) / 1_000_000;
-    }, 0);
-    return { tokensIn, tokensOut, requests, cost };
-  }, [data]);
+  useEffect(() => {
+    savePref("flowr.usage.budget", budget);
+  }, [budget]);
+  useEffect(() => {
+    savePref("flowr.usage.warn", warn ? "1" : "0");
+  }, [warn]);
 
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    void (async () => {
+      try {
+        const res = await fetch("/api/vault/usage");
+        const j = (await res.json()) as UsageResponse;
+        if (!res.ok || j.error) throw new Error(j.error || `HTTP ${res.status}`);
+        if (!live) return;
+        setRecords(Array.isArray(j.records) ? j.records : []);
+        setQuota(j.quotas?.openrouter ?? null);
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "Could not load usage.");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [reloadKey]);
+
+  const loading = records === null && !error;
+  const summary = useMemo(() => summarizeUsage(records ?? [], range), [records, range]);
+  const data = summary.buckets;
+  const totals = summary.totals;
   const maxDay = Math.max(1, ...data.map((d) => d.inTok + d.outTok));
   const dense = data.length > 12;
+  const hasRangeUsage = totals.requests > 0 || totals.tokensIn > 0 || totals.tokensOut > 0;
   const budgetNum = Number(budget);
-  const budgetPct = Number.isFinite(budgetNum) && budgetNum > 0 ? Math.min(100, (totals.cost / budgetNum) * 100) : 0;
+  const spent = quota?.ok && typeof quota.totalUsage === "number" ? quota.totalUsage : null;
+  const budgetPct = spent !== null && Number.isFinite(budgetNum) && budgetNum > 0 ? Math.min(100, (spent / budgetNum) * 100) : null;
+  const quotaTotal = quota?.ok ? (quota.totalCredits ?? 0) : 0;
+  const quotaUsed = quota?.ok ? (quota.totalUsage ?? 0) : 0;
+  const quotaPct = quotaTotal > 0 ? Math.min(100, (quotaUsed / quotaTotal) * 100) : 0;
 
   return (
-    <SettingsPage title="Usage" lead="How much you use AI models and what it costs. Local models are free; cloud usage is estimated from token counts.">
+    <SettingsPage
+      title="Usage"
+      lead="How much you use AI models. Local models are free; cloud token counts come from providers where reported."
+    >
+      {error ? (
+        <div className="flex items-center gap-2 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-danger">
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span className="flex-1">Could not load usage: {error}</span>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="shrink-0 rounded-[6px] bg-[var(--bone-10)] px-2 py-1 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
       <div>
-        <Segmented<Range> ariaLabel="Time range" value={range} onChange={setRange} options={RANGES} />
+        <Segmented<UsageRange> ariaLabel="Time range" value={range} onChange={setRange} options={RANGES} />
       </div>
 
       <div className="grid grid-cols-4 gap-3">
-        <Tile label="Tokens in" value={compact(totals.tokensIn)} sub="Sent to the model" />
-        <Tile label="Tokens out" value={compact(totals.tokensOut)} sub="Written by the model" />
-        <Tile label="Requests" value={compact(totals.requests)} sub="Across all chats" />
-        <Tile label="Estimated cost" value={usd(totals.cost)} sub="Cloud models only" />
+        <Tile label="Tokens in" value={loading ? "…" : compact(totals.tokensIn)} sub="Sent to the model" />
+        <Tile label="Tokens out" value={loading ? "…" : compact(totals.tokensOut)} sub="Written by the model" />
+        <Tile label="Requests" value={loading ? "…" : compact(totals.requests)} sub="Model calls in this range" />
+        <Tile label="Models" value={loading ? "…" : compact(totals.models)} sub="Used in this range" />
       </div>
 
-      <SettingsSection label="Tokens over time" action={<PreviewTag />}>
+      <SettingsSection label="Tokens over time">
         <div className="px-4 pb-4 pt-4">
           <div className="flex items-center gap-4 pb-3 text-[11.5px] leading-none text-[var(--bone-60)]">
             <span className="flex items-center gap-1.5">
@@ -137,66 +158,155 @@ export function UsagePage() {
               <span className="h-2 w-2 rounded-[3px] bg-[var(--tone-blue-strong)]" />
               Tokens out
             </span>
-            <span className="ml-auto tabular-nums text-[var(--bone-35)]">Peak {compact(maxDay)} tokens</span>
+            <span className="ml-auto tabular-nums text-[var(--bone-35)]">
+              {hasRangeUsage ? `Peak ${compact(maxDay)} tokens` : null}
+            </span>
           </div>
-          <div className={cn("flex h-[150px] items-end border-b border-[var(--bone-10)]", dense ? "gap-[3px]" : "gap-2")} role="img" aria-label="Tokens per period, preview chart">
-            {data.map((d, i) => {
-              const inH = (d.inTok / maxDay) * 100;
-              const outH = (d.outTok / maxDay) * 100;
-              return (
-                <div key={`${d.label}-${i}`} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.label} · in ${compact(d.inTok)} · out ${compact(d.outTok)}`}>
-                  <div className="w-full rounded-t-[3px] bg-[var(--tone-blue-strong)]" style={{ height: `${outH}%` }} />
-                  <div className={cn("w-full bg-[var(--brand-blue)]", inH > 0 && outH === 0 && "rounded-t-[3px]")} style={{ height: `${inH}%` }} />
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex justify-between text-[11px] leading-none text-[var(--bone-35)]">
-            <span>{data[0]?.label}</span>
-            {data.length > 2 ? <span>{data[Math.floor(data.length / 2)]?.label}</span> : null}
-            <span>{data[data.length - 1]?.label}</span>
-          </div>
+          {loading ? (
+            <div className="flex h-[150px] items-center justify-center border-b border-[var(--bone-10)] text-[12.5px] text-[var(--bone-40)]">
+              Loading usage…
+            </div>
+          ) : hasRangeUsage ? (
+            <>
+              <div
+                className={cn("flex h-[150px] items-end border-b border-[var(--bone-10)]", dense ? "gap-[3px]" : "gap-2")}
+                role="img"
+                aria-label="Tokens per period"
+              >
+                {data.map((d, i) => {
+                  const inH = (d.inTok / maxDay) * 100;
+                  const outH = (d.outTok / maxDay) * 100;
+                  return (
+                    <div
+                      key={`${d.label}-${i}`}
+                      className="flex h-full min-w-0 flex-1 flex-col justify-end"
+                      title={`${d.label} · in ${compact(d.inTok)} · out ${compact(d.outTok)}`}
+                    >
+                      <div className="w-full rounded-t-[3px] bg-[var(--tone-blue-strong)]" style={{ height: `${outH}%` }} />
+                      <div
+                        className={cn("w-full bg-[var(--brand-blue)]", inH > 0 && outH === 0 && "rounded-t-[3px]")}
+                        style={{ height: `${inH}%` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex justify-between text-[11px] leading-none text-[var(--bone-35)]">
+                <span>{data[0]?.label}</span>
+                {data.length > 2 ? <span>{data[Math.floor(data.length / 2)]?.label}</span> : null}
+                <span>{data[data.length - 1]?.label}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-[150px] items-center justify-center border-b border-[var(--bone-10)] text-center text-[12.5px] leading-relaxed text-[var(--bone-45)]">
+              {records && records.length > 0
+                ? "No usage recorded in this range."
+                : "No usage recorded yet. Send a message and token counts will appear here."}
+            </div>
+          )}
         </div>
       </SettingsSection>
 
-      <SettingsSection label="By model" action={<PreviewTag />}>
-        <div className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[12px] font-medium text-[var(--bone-35)]">
+      <SettingsSection label="By model">
+        <div className="grid grid-cols-[1fr_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[12px] font-medium text-[var(--bone-35)]">
           <span>Model</span>
           <span className="text-right">Requests</span>
           <span className="text-right">Tokens</span>
-          <span className="text-right">Cost</span>
         </div>
-        {SAMPLE_MODELS.map((m) => {
-          const tok = Math.round((totals.tokensIn + totals.tokensOut) * m.share);
-          const req = Math.round(totals.requests * m.share);
-          const cost = ((totals.tokensIn * m.share * m.inPrice + totals.tokensOut * m.share * m.outPrice) / 1_000_000) * 1;
-          return (
-            <div key={m.model} className="grid grid-cols-[1fr_72px_72px_72px] items-center gap-2 px-4 py-3">
+        {loading ? (
+          <div className="px-4 py-5 text-[12.5px] text-[var(--bone-40)]">Loading usage…</div>
+        ) : summary.models.length === 0 ? (
+          <div className="px-4 py-5 text-[12.5px] text-[var(--bone-45)]">
+            {records && records.length > 0 ? "No model usage in this range." : "No model usage yet."}
+          </div>
+        ) : (
+          summary.models.map((m) => (
+            <div key={`${m.provider}:${m.model}:${m.label}`} className="grid grid-cols-[1fr_72px_72px] items-center gap-2 px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate font-mono text-[12.5px] leading-snug text-[var(--bone-100)]">{m.model}</div>
-                <div className="mt-0.5 text-[11.5px] leading-none text-[var(--bone-60)]">{m.provider}</div>
+                <div className="truncate font-mono text-[12.5px] leading-snug text-[var(--bone-100)]" title={m.model}>
+                  {m.model || m.label}
+                </div>
+                <div className="mt-0.5 text-[11.5px] leading-none text-[var(--bone-60)]">{providerName(m.provider)}</div>
               </div>
-              <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{compact(req)}</span>
-              <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{compact(tok)}</span>
-              <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{usd(cost)}</span>
+              <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{compact(m.requests)}</span>
+              <span
+                className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]"
+                title={`in ${m.promptTokens.toLocaleString()} · out ${m.completionTokens.toLocaleString()}`}
+              >
+                {compact(m.promptTokens + m.completionTokens)}
+              </span>
             </div>
-          );
-        })}
+          ))
+        )}
+      </SettingsSection>
+
+      <SettingsSection label="Provider quota">
+        <div className="space-y-3 px-4 pb-4 pt-4">
+          {quota?.ok ? (
+            <div>
+              <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                <span className="text-[var(--bone-70)]">OpenRouter credits</span>
+                <span className={cn("font-medium tabular-nums", quotaPct >= 80 ? "text-danger" : "text-[var(--bone-100)]")}>
+                  ${(quota.remaining ?? Math.max(0, quotaTotal - quotaUsed)).toFixed(2)} left
+                </span>
+              </div>
+              <div className="mt-2 h-[5px] overflow-hidden rounded-full bg-[var(--bone-10)]">
+                <span
+                  className="block h-full rounded-full transition-[width]"
+                  style={{ width: `${quotaPct}%`, background: quotaPct >= 80 ? "#CC3925" : "var(--brand-blue)" }}
+                />
+              </div>
+              <div className="mt-1.5 flex justify-between text-[11.5px] leading-none text-[var(--bone-40)]">
+                <span>${quotaUsed.toFixed(2)} used</span>
+                <span>${quotaTotal.toFixed(2)} total credits</span>
+              </div>
+            </div>
+          ) : quota && quota.ok === false ? (
+            <div className="flex items-center gap-2 text-[12.5px] leading-relaxed text-[var(--bone-55)]">
+              <span className="flex-1">OpenRouter credits could not be checked{quota.error ? ` — ${quota.error}` : "."}</span>
+              <button
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="shrink-0 rounded-[6px] bg-[var(--bone-10)] px-2 py-1 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+              >
+                Retry
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="text-[12.5px] text-[var(--bone-40)]">Checking provider quota…</div>
+          ) : (
+            <div className="text-[12.5px] leading-relaxed text-[var(--bone-55)]">
+              No OpenRouter key connected. Add one in Settings → Providers to see live credits here.
+            </div>
+          )}
+          <div className="text-[12px] leading-relaxed text-[var(--bone-40)]">
+            Local models (LM Studio, Ollama) run on your machine and use no credits. Cloud token counts come from
+            provider usage where reported.
+          </div>
+        </div>
       </SettingsSection>
 
       <SettingsSection label="Budget">
+        {warn && budgetPct !== null && budgetPct >= 80 ? (
+          <div className="mx-4 mb-3 mt-4 flex items-center gap-2 rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3 py-2 text-[12.5px] text-danger">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            {budgetPct >= 100 ? "Spend budget reached." : `You have used ${Math.round(budgetPct)}% of your spend budget.`}
+          </div>
+        ) : null}
         <SettingsRow
-          title="Monthly budget"
+          title="Spend budget"
           description={
-            Number.isFinite(budgetNum) && budgetNum > 0
-              ? `${Math.round(budgetPct)}% of this month's budget is used in the preview above.`
-              : "Set a monthly limit to see how close you are."
+            !Number.isFinite(budgetNum) || budgetNum <= 0
+              ? "Set a limit to get a quiet warning when OpenRouter account usage approaches it."
+              : spent === null
+                ? "Connect OpenRouter to compare its account usage against this limit."
+                : `$${spent.toFixed(2)} of $${budgetNum.toFixed(2)} OpenRouter account usage is used (${Math.round(budgetPct ?? 0)}%).`
           }
           control={
             <div className="flex items-center gap-1.5">
               <span className="text-[13px] text-[var(--bone-60)]">$</span>
               <TextInput
-                aria-label="Monthly budget in dollars"
+                aria-label="Spend budget in dollars"
                 inputMode="decimal"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value.replace(/[^0-9.]/g, ""))}
@@ -207,13 +317,16 @@ export function UsagePage() {
         />
         <SettingsToggleRow
           title="Warn me at 80%"
-          description="Show a quiet reminder in the app when you reach 80% of your budget."
+          description="Show a quiet warning on this page when OpenRouter usage reaches 80% of the budget."
           checked={warn}
           onChange={setWarn}
         />
       </SettingsSection>
 
-      <SettingsNote>Usage tracking arrives together with the agent loop. Everything on this page is sample data for now.</SettingsNote>
+      <SettingsNote>
+        Counts are stored locally in your vault. Token totals cover replies from the agent loop; compression and
+        background memory reviews are not included yet.
+      </SettingsNote>
     </SettingsPage>
   );
 }
