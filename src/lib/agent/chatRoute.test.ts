@@ -405,6 +405,27 @@ describe('chat route — plain answers and transcripts', () => {
     expect(saved?.body).toContain('"detail":"Created task \\"Review trading notes\\" — status todo."} -->')
   })
 
+  it('normal message after an unanswered interrupted turn gets a synthetic assistant closure in history', async () => {
+    const existing = await repo.createChat({ title: 'Interrupted', model: 'fake · test' })
+    await repo.appendTurn(existing.id, { role: 'user', content: 'Here are my answers to your questions' })
+    const m = scriptedModel([{ deltas: ['Hey! How can I help?'] }])
+    const { chat } = handlers(m.client)
+    await readSse(
+      await chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'hey' })),
+    )
+    const sent = m.snapshots[0]
+    const assistantClosure = sent.find((msg) => msg.role === 'assistant' && /previous reply was interrupted/i.test(msg.content))
+    expect(assistantClosure).toBeTruthy()
+    expect(sent.at(-1)?.role).toBe('user')
+    expect(sent.at(-1)?.content).toContain('hey')
+    // The interrupted user turn is closed by a synthetic assistant note before the new prompt.
+    const closureIdx = sent.findIndex((msg) => msg.role === 'assistant' && /previous reply was interrupted/i.test(msg.content))
+    const oldTurnIdx = sent.findIndex((msg) => msg.role === 'user' && msg.content.includes('Here are my answers'))
+    expect(oldTurnIdx).toBeGreaterThanOrEqual(0)
+    expect(closureIdx).toBeGreaterThan(oldTurnIdx)
+    expect(closureIdx).toBe(sent.length - 2)
+  })
+
   it('temp chats write nothing to disk and use the client-supplied history', async () => {
     const m = scriptedModel([{ deltas: ['ok'] }])
     const { chat } = handlers(m.client)

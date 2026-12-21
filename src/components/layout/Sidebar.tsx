@@ -1393,7 +1393,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                           <span
                             aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
                             title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                            className="mr-[10px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
                           />
                         ) : null}
                       </span>

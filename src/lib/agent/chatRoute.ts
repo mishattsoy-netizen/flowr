@@ -383,6 +383,20 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               : 'The previous reply was stopped before any text was written. Answer the user’s last message now. Do not ask them to repeat it. Never repeat tool calls that already succeeded before the stop.'
           } else {
             history = chat ? buildChatHistory(chat, historyLimit) : normalizeHistory(body.history, historyLimit)
+            // A previous interrupted/failed turn can leave a trailing unanswered user message in the
+            // transcript. Without closing it, the model treats the next "hey" as a nudge to finish the
+            // old task. Tell the model that old turn is history and answer only the new message.
+            const lastHist = history[history.length - 1]
+            if (mode === 'normal' && lastHist?.role === 'user') {
+              history = [
+                ...history,
+                {
+                  role: 'assistant',
+                  content:
+                    '[The previous reply was interrupted or failed before it finished. Do not continue or answer the previous user message — treat it as history and answer only the new user message below.]',
+                },
+              ]
+            }
           }
 
           let chatId: string | null = chat?.id ?? null

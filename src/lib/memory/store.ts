@@ -20,12 +20,37 @@ export async function readJsonFile<T>(vaultDir: string, rel: string, fallback: T
   }
 }
 
-export async function writeJsonFile(vaultDir: string, rel: string, value: unknown): Promise<void> {
+// Writes to the same JSON path are serialized, so concurrent memory/pending mutations cannot
+// interleave and Windows rename-over-existing can't hit EPERM from a same-process race.
+const writeQueues = new Map<string, Promise<void>>();
+
+export function writeJsonFile(vaultDir: string, rel: string, value: unknown): Promise<void> {
   const abs = path.join(vaultDir, rel);
-  await fs.mkdir(path.dirname(abs), { recursive: true });
-  const tmp = `${abs}.tmp-${process.pid}-${Date.now()}`;
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
-  await fs.rename(tmp, abs);
+  const run = async () => {
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    const tmp = `${abs}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    await fs.writeFile(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fs.rename(tmp, abs);
+        return;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+        if (!retryable || attempt >= 5) {
+          await fs.unlink(tmp).catch(() => {});
+          throw e;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt));
+      }
+    }
+  };
+  const tail = (writeQueues.get(abs) ?? Promise.resolve()).catch(() => {}).then(run);
+  writeQueues.set(abs, tail);
+  void tail.finally(() => {
+    if (writeQueues.get(abs) === tail) writeQueues.delete(abs);
+  }).catch(() => {});
+  return tail;
 }
 
 export async function readPending(vaultDir: string): Promise<MemoryPendingFile> {

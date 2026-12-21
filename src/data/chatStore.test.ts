@@ -591,6 +591,35 @@ describe('conversations', () => {
     expect(st.conversations.map((c) => c.id)).toEqual(['c3', 'c2'])
   })
 
+  it('removeChat is optimistic: the row and active chat clear before the server responds', async () => {
+    useChatStore.setState({
+      conversations: [summary('c1', '2026-12-20T09:00:00.000Z'), summary('c2', '2026-12-19T09:00:00.000Z')],
+      mode: 'chat',
+      activeChatId: 'c1',
+      messages: [{ id: 'u', role: 'user', content: 'hi', tools: [] }],
+    })
+    let release: (() => void) | null = null
+    mockFetch((c) => {
+      if (c.url === '/api/vault/chats/c1' && c.method === 'DELETE') {
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(json({ ok: true }))
+        })
+      }
+      return json({}, 500)
+    })
+    const pending = useChatStore.getState().removeChat('c1')
+    await Promise.resolve()
+    let st = useChatStore.getState()
+    expect(st.conversations.map((c) => c.id)).toEqual(['c2'])
+    expect(st.mode).toBe('new')
+    expect(st.activeChatId).toBeNull()
+    expect(st.messages).toEqual([])
+    release!()
+    await pending
+    st = useChatStore.getState()
+    expect(st.conversations.map((c) => c.id)).toEqual(['c2'])
+  })
+
   it('removeChat deletes the file, drops it from the list and resets the active chat', async () => {
     useChatStore.setState({
       conversations: [summary('c1', '2026-12-20T09:00:00.000Z'), summary('c2', '2026-12-19T09:00:00.000Z')],
@@ -817,6 +846,59 @@ describe('reliability: error cards, continue/retry, recovery and background sess
     expect(st.recovery).toBeNull()
     expect(st.messages.some((m) => m.recovered)).toBe(false)
     expect(calls.length).toBeGreaterThan(0)
+  })
+
+  it('a normal message after a pending recovery clears recovery and sends the new text, not a continue', async () => {
+    const recoveryTurn = {
+      chatId: 'k_rec2',
+      turnId: 't1',
+      mode: 'normal' as const,
+      prompt: 'old task',
+      text: 'Drafting',
+      reasoning: '',
+      tools: [],
+      approvals: [],
+      status: null,
+      error: null,
+      usage: null,
+      startedAt: 1,
+      updatedAt: 2,
+      aborted: false,
+      done: false,
+      steps: 1,
+    }
+    useChatStore.setState({
+      conversations: [summary('k_rec2', '2026-12-21T10:00:00.000Z')],
+      mode: 'chat',
+      activeChatId: 'k_rec2',
+      recovery: recoveryTurn,
+      messages: [
+        { id: 'u1', role: 'user', content: 'old task', tools: [] },
+        { id: 'a1', role: 'assistant', content: 'Drafting', tools: [], recovered: recoveryTurn },
+      ],
+    })
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { type: 'session', chatId: 'k_rec2', turnId: 't2' },
+          { content: 'Hey! How can I help?' },
+          { type: 'done', content: '', final: 'Hey! How can I help?', chatId: 'k_rec2', model: 'fake', toolResults: [], steps: 1, turnId: 't2' },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [] })
+      return json({}, 500)
+    })
+    await useChatStore.getState().send('hey')
+    const st = useChatStore.getState()
+    expect(st.recovery).toBeNull()
+    const chatCall = calls.find((c) => c.url === '/api/ai/chat')
+    const sentBody = (chatCall?.body ?? {}) as { prompt?: string; mode?: string }
+    expect(sentBody.prompt).toBe('hey')
+    expect(sentBody.mode).toBeUndefined()
+    expect(st.messages.some((m) => m.role === 'user' && m.content === 'hey')).toBe(true)
+    // The old interrupted reply stays in the transcript (rendered as a compact history chip when older).
+    expect(st.messages.some((m) => m.recovered)).toBe(true)
+    expect(st.messages.at(-1)?.content).toBe('Hey! How can I help?')
   })
 
   it('switching chats keeps a background stream alive, marks it unread and restores its live transcript', async () => {

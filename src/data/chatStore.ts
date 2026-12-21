@@ -889,6 +889,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({ notice: null })
 
       const prev = settleOrphanStreaming(s.messages)
+      const clearRecovery = mode === 'normal' && !hideUser
       const reply = mode === 'normal' && !hideUser ? s.replyTo : null
       const promptForModel = reply ? `${formatQuotePrompt(reply)}\n\n${text}` : text
       const history = s.mode === 'temp' ? tempTurns(prev) : undefined
@@ -931,6 +932,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         messages: hideUser ? [...prev, assistant] : [...prev, userMsg, assistant],
         isStreaming: true,
         replyTo: null,
+        ...(clearRecovery ? { recovery: null } : {}),
       })
 
       const patchA = (patch: (m: UiMessage) => UiMessage) => patchMessageFor(sessionKey, aId, patch)
@@ -1508,6 +1510,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     removeChat: async (id) => {
+      const before = get().conversations
       const forgetLocal = () => {
         const sessions = { ...get().sessions }
         delete sessions[id]
@@ -1520,15 +1523,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
         }))
         if (get().activeChatId === id) get().newChat()
       }
+      // Optimistic: the row disappears and the chat closes immediately; the disk delete follows.
+      forgetLocal()
       try {
         await vaultClient.deleteChat(id)
-        forgetLocal()
       } catch (e) {
-        if (isChatNotFound(e)) {
-          forgetLocal()
-          return
-        }
-        set({ notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
+        if (isChatNotFound(e)) return
+        set({ conversations: before, notice: { kind: 'error', text: e instanceof Error ? e.message : String(e) } })
       }
     },
 

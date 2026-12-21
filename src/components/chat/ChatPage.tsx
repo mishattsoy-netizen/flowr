@@ -1,8 +1,9 @@
 'use client'
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Check,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Download,
   Eraser,
   FileSearch,
+  History,
   Lightbulb,
   ListTodo,
   MessageCircle,
@@ -251,6 +253,16 @@ function MessageActions({ message }: { message: UiMessage }) {
   )
 }
 
+/** Compact history chip for a past error or interrupted reply (same system as Questions answered / Stopped by you). */
+function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: string; title?: string }) {
+  return (
+    <div className="chip-compact w-fit pr-2.5" title={title}>
+      <span className="chip-compact-icon">{icon}</span>
+      <span className="chip-compact-label">{label}</span>
+    </div>
+  )
+}
+
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
 // collapse the browser selection before the user can click Reply.
 const MessageRow = memo(function MessageRow({
@@ -376,7 +388,17 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} streaming={!!m.streaming || !!m.stopped} /> : null}
-      {m.recovered ? <RecoveryCard turn={m.recovered} /> : null}
+      {m.recovered ? (
+        isLast && !m.streaming ? (
+          <RecoveryCard turn={m.recovered} />
+        ) : (
+          <HistoryNoticeChip
+            icon={<History className="h-3.5 w-3.5" strokeWidth={2} />}
+            label="Reply interrupted"
+            title="This reply was interrupted before it finished."
+          />
+        )
+      ) : null}
       {m.stopped && !m.recovered && !m.streaming ? (
         <div
           className={cn(
@@ -401,11 +423,27 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {m.errorInfo ? (
-        <ErrorCard info={m.errorInfo} />
+        isLast && !m.streaming ? (
+          <ErrorCard info={m.errorInfo} />
+        ) : (
+          <HistoryNoticeChip
+            icon={<AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />}
+            label={m.errorInfo.title}
+            title={m.errorInfo.message}
+          />
+        )
       ) : m.error ? (
-        <div className="rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
-          {m.error}
-        </div>
+        isLast && !m.streaming ? (
+          <div className="rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
+            {m.error}
+          </div>
+        ) : (
+          <HistoryNoticeChip
+            icon={<AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />}
+            label="Error"
+            title={m.error}
+          />
+        )
       ) : null}
       {!m.streaming && m.content ? <MessageActions message={m} /> : null}
     </div>

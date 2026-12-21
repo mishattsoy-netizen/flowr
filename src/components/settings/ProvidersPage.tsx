@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   KEY_PROVIDERS,
@@ -32,6 +32,43 @@ import {
  */
 
 type TestState = { status: "idle" | "testing" | "ok" | "fail"; detail?: string };
+
+/** Keep the testing state visible long enough to read (not a flash), without feeling slow. */
+const MIN_TEST_MS = 400;
+async function withMinTestDelay<T>(p: Promise<T>): Promise<T> {
+  const [res] = await Promise.all([p, new Promise((resolve) => setTimeout(resolve, MIN_TEST_MS))]);
+  return res;
+}
+
+function TestBadge({ test }: { test: TestState | undefined }) {
+  if (!test || test.status === "idle") return null;
+  if (test.status === "testing") {
+    return (
+      <span className="status-enter inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[3px] text-[11.5px] font-medium leading-none text-[var(--bone-70)]">
+        <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.2} />
+        Testing…
+      </span>
+    );
+  }
+  const ok = test.status === "ok";
+  return (
+    <span
+      className={cn(
+        "status-enter inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-[3px] text-[11.5px] font-medium leading-none",
+        ok
+          ? "bg-[var(--tone-green-soft)] text-[#22C55E]"
+          : "bg-[var(--tone-red-soft)] text-[#CC3925]",
+      )}
+    >
+      {ok ? (
+        <CheckCircle2 className="h-3 w-3" strokeWidth={2.2} />
+      ) : (
+        <AlertCircle className="h-3 w-3" strokeWidth={2.2} />
+      )}
+      {test.detail ?? (ok ? "Works" : "Failed")}
+    </span>
+  );
+}
 
 const MONOGRAM: Record<string, string> = {
   ollama: "Ol",
@@ -198,7 +235,7 @@ export function ProvidersPage() {
     setTest(`local:${id}`, { status: "testing" });
     try {
       await localClient.patchConfig({ local: { [urlKey]: url.trim() } });
-      const next = await localClient.getConfig();
+      const next = await withMinTestDelay(localClient.getConfig());
       setCfg(next);
       const probe = next.local[id];
       setTest(`local:${id}`, {
@@ -220,7 +257,7 @@ export function ProvidersPage() {
     setBusy(`test:${id}`);
     setTest(`local:${id}`, { status: "testing" });
     try {
-      const res = await localClient.testProvider(id);
+      const res = await withMinTestDelay(localClient.testProvider(id));
       setTest(`local:${id}`, { status: res.ok ? "ok" : "fail", detail: res.detail });
     } catch (err) {
       setTest(`local:${id}`, { status: "fail", detail: errorText(err) });
@@ -235,7 +272,7 @@ export function ProvidersPage() {
     setBusy(`test:${key}`);
     setTest(`key:${key}`, { status: "testing" });
     try {
-      const res = await localClient.testProvider(target);
+      const res = await withMinTestDelay(localClient.testProvider(target));
       setTest(`key:${key}`, { status: res.ok ? "ok" : "fail", detail: res.detail });
     } catch (err) {
       setTest(`key:${key}`, { status: "fail", detail: errorText(err) });
@@ -248,7 +285,7 @@ export function ProvidersPage() {
     setBusy("test:searxng");
     setTest("searxng", { status: "testing" });
     try {
-      const res = await localClient.testProvider("searxng");
+      const res = await withMinTestDelay(localClient.testProvider("searxng"));
       setTest("searxng", { status: res.ok ? "ok" : "fail", detail: res.detail });
     } catch (err) {
       setTest("searxng", { status: "fail", detail: errorText(err) });
@@ -318,16 +355,6 @@ export function ProvidersPage() {
   const searxngConfigured = !!(cfg.web.searxng_url ?? "").trim();
   const connectedCount = localConnected.length + keysConnected.length + (searxngConfigured ? 1 : 0);
 
-  const statusLine = (id: string, test: TestState | undefined): React.ReactNode => {
-    if (!test || test.status === "idle") return null;
-    if (test.status === "testing") return <span className="text-[var(--bone-60)]">Testing…</span>;
-    return (
-      <span className={test.status === "ok" ? "text-[#22C55E]" : "text-[#CC3925]"}>
-        {test.detail ?? (test.status === "ok" ? "Works" : "Failed")}
-      </span>
-    );
-  };
-
   const keyDot = (key: ProviderKeyName, state: KeyState | undefined, test: TestState | undefined) => {
     if (test?.status === "ok") return "green" as const;
     if (test?.status === "fail") return "red" as const;
@@ -356,15 +383,27 @@ export function ProvidersPage() {
           <div className="mt-0.5 break-words text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
             {opts.status}
             {test && test.status !== "idle" ? (
-              <>
-                {" · "}
-                {statusLine(opts.testKeyName, test)}
-              </>
+              <div className="mt-1">
+                <TestBadge test={test} />
+              </div>
             ) : null}
           </div>
         </div>
-        <SettingsButton variant="secondary" className="h-8 px-3 text-[12.5px]" disabled={busy !== null} onClick={opts.onTest}>
-          {test?.status === "testing" ? "Testing…" : "Test"}
+        <SettingsButton
+          variant="secondary"
+          className="h-8 px-3 text-[12.5px]"
+          disabled={busy !== null}
+          aria-busy={test?.status === "testing"}
+          onClick={opts.onTest}
+        >
+          {test?.status === "testing" ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.2} />
+              Testing…
+            </>
+          ) : (
+            "Test"
+          )}
         </SettingsButton>
         <RowMenu items={opts.menu} disabled={busy !== null} />
       </div>
@@ -562,15 +601,9 @@ export function ProvidersPage() {
                           </SettingsButton>
                         </div>
                         {test && test.status !== "idle" ? (
-                          <p className="mb-0.5 mt-1.5 px-2 text-[12px]">
-                            {test.status === "ok" ? (
-                              <span className="text-[#22C55E]">{test.detail ?? "Works"}</span>
-                            ) : test.status === "fail" ? (
-                              <span className="text-[#CC3925]">{test.detail ?? "Failed"}</span>
-                            ) : (
-                              <span className="text-[var(--bone-60)]">Checking…</span>
-                            )}
-                          </p>
+                          <div className="mb-0.5 mt-1.5 px-2 text-[12px]">
+                            <TestBadge test={test} />
+                          </div>
                         ) : null}
                       </div>
                     ) : null}

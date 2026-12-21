@@ -293,26 +293,33 @@ export function MemoryPage() {
   };
 
   const approvePending = async (p: MemoryProposal, edits?: Partial<MemoryProposal>) => {
-    setPendingBusy(p.id);
+    // Optimistic: the pending card disappears immediately; refresh syncs the approved memory.
+    const before = data;
+    setData((prev) => (prev ? { ...prev, pending: prev.pending.filter((x) => x.id !== p.id) } : prev));
     setActionError(null);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     try {
       await memoryClient.approvePending(p.id, edits);
       setNotice('Memory saved.');
       await refresh();
     } catch (e) {
+      setData(before);
       setActionError(e instanceof Error ? e.message : 'Could not approve');
-    } finally {
-      setPendingBusy(null);
     }
   };
 
   const discardPending = async (p: MemoryProposal) => {
+    // Optimistic: discard feels instant; rollback only if the request actually fails.
+    const before = data;
+    setData((prev) => (prev ? { ...prev, pending: prev.pending.filter((x) => x.id !== p.id) } : prev));
     setPendingBusy(p.id);
     setActionError(null);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     try {
       await memoryClient.discardPending(p.id);
       await refresh();
     } catch (e) {
+      setData(before);
       setActionError(e instanceof Error ? e.message : 'Could not discard');
     } finally {
       setPendingBusy(null);

@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import { migrateBrainToMemories } from './migration'
 import { applyMemoryOp, approvePendingProposal, discardPendingProposal, normalizeProposal } from './service'
-import { addPendingProposals, readActivity, readPending, MEMORY_PENDING_REL } from './store'
+import { addPendingProposals, readActivity, readPending, writeJsonFile, MEMORY_PENDING_REL } from './store'
 import { fitMemoryBody, looksLikeSecret } from './validate'
 import { serializeMd } from '@/lib/vault/frontmatter'
 import { BrainNodeFrontmatter } from '@/lib/vault/schemas'
@@ -247,5 +247,15 @@ describe('memory service — proposals, approvals, safety', () => {
     expect(activity.map((a) => a.action)).toEqual(expect.arrayContaining(['created', 'discarded']))
     const raw = await fs.readFile(path.join(vaultDir, '.flowr/logs/memory.jsonl'), 'utf8')
     expect(raw.split('\n').filter(Boolean).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('serializes concurrent JSON writes without leaving temp files or corrupting the file', async () => {
+    const rel = '.flowr/cache/memory/qa-concurrent.json'
+    await Promise.all(Array.from({ length: 12 }, (_, i) => writeJsonFile(vaultDir, rel, { i })))
+    const abs = path.join(vaultDir, rel)
+    const parsed = JSON.parse(await fs.readFile(abs, 'utf8')) as { i: number }
+    expect(typeof parsed.i).toBe('number')
+    const leftovers = (await fs.readdir(path.dirname(abs))).filter((f) => f.includes('.tmp-'))
+    expect(leftovers).toEqual([])
   })
 })

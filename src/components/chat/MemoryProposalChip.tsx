@@ -19,17 +19,24 @@ export function MemoryProposalChip({
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
-  if (!proposals.length) return null;
+  const visible = proposals.filter((p) => !dismissed.has(p.id));
+  if (!visible.length) return null;
 
   const approve = async (id: string) => {
     setBusy(id);
+    setDismissed((prev) => new Set(prev).add(id));
     try {
       await memoryClient.approvePending(id);
       onChanged();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     } catch {
-      // chip stays; Memory page shows the pending item if something failed
+      setDismissed((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     } finally {
       setBusy(null);
     }
@@ -37,12 +44,18 @@ export function MemoryProposalChip({
 
   const discard = async (id: string) => {
     setBusy(id);
+    setDismissed((prev) => new Set(prev).add(id));
     try {
       await memoryClient.discardPending(id);
       onChanged();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     } catch {
-      // ignore
+      setDismissed((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      setBusy(null);
     } finally {
       setBusy(null);
     }
@@ -70,7 +83,7 @@ export function MemoryProposalChip({
         </div>
       </div>
       <div className="mt-2 flex flex-col gap-1.5">
-        {proposals.slice(0, 4).map((p) => (
+        {visible.slice(0, 4).map((p) => (
           <div key={p.id} className="flex items-center gap-2">
             <Tooltip content={p.body || p.title}>
               <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal leading-snug text-[var(--bone-70)]">
@@ -101,9 +114,9 @@ export function MemoryProposalChip({
           </div>
         ))}
       </div>
-      {proposals.length > 4 ? (
+      {visible.length > 4 ? (
         <div className="mt-2 text-[11.5px] font-normal text-[var(--bone-35)]">
-          +{proposals.length - 4} more on the Memory page
+          +{visible.length - 4} more on the Memory page
         </div>
       ) : null}
     </div>
