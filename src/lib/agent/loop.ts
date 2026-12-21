@@ -27,6 +27,16 @@ export function isDeleteConfirmationResult(text: string): boolean {
   }
 }
 
+/** True when an ask_user tool result is a questionnaire waiting for the user's answers. */
+export function isAskUserResult(text: string): boolean {
+  try {
+    const j = JSON.parse(text) as { kind?: unknown; questions?: unknown }
+    return j?.kind === 'ask_user' && Array.isArray(j.questions) && j.questions.length > 0
+  } catch {
+    return false
+  }
+}
+
 export interface BuiltinEngineDeps {
   model: ModelClient
   tools: ToolRegistry
@@ -223,8 +233,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     let nudged = false
     let halted: string | null = null
     let aborted = false
-    // Once delete_vault_items shows a confirmation payload, the turn MUST stop and wait for the user.
-    let deleteConfirmationShown = false
+    // Once delete_vault_items / ask_user returns a payload for the user, the turn MUST stop and wait.
+    let pendingCard: 'delete' | 'ask' | null = null
 
     if (!turn.suppressInitialStatus) emit({ type: 'status', label: 'Thinking…' })
 
@@ -536,7 +546,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       const finalizeItem = async (k: number, rawText: string, pre?: { ok: boolean }): Promise<void> => {
         const item = items[k]
         if (item.call.name === 'delete_vault_items' && isDeleteConfirmationResult(rawText)) {
-          deleteConfirmationShown = true
+          pendingCard = 'delete'
+        }
+        if (item.call.name === 'ask_user' && isAskUserResult(rawText)) {
+          pendingCard = 'ask'
         }
         let text = await capResult(rawText)
         const ok = pre ? pre.ok : !isToolResultFailure(rawText)
@@ -552,10 +565,14 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       let i = 0
       while (i < items.length) {
         const item = items[i]
-        if (deleteConfirmationShown) {
-          // A confirmation card is waiting for the user — never execute or request more tools in this turn.
+        if (pendingCard) {
+          // A card is waiting for the user — never execute or request more tools in this turn.
           emit({ type: 'tool_call', id: item.call.id, name: item.call.name, args: eventArgs(item.call) })
-          await finalizeItem(i, 'Skipped — the deletion confirmation card is waiting for the user to confirm or cancel.', { ok: false })
+          const why =
+            pendingCard === 'delete'
+              ? 'the deletion confirmation card is waiting for the user to confirm or cancel'
+              : 'the question card is waiting for the user to answer'
+          await finalizeItem(i, `Skipped — ${why}.`, { ok: false })
           i++
           continue
         }
@@ -679,8 +696,11 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       }
       toolCallsExecuted += toolCalls.length
       await executeCalls(toolCalls, text, res.signature)
-      if (deleteConfirmationShown) {
-        finalText = 'Select what to delete below, then choose Delete or Cancel.'
+      if (pendingCard) {
+        finalText =
+          pendingCard === 'delete'
+            ? 'Select what to delete below, then choose Delete or Cancel.'
+            : 'Answer the questions above, then send your answers.'
         break
       }
     }

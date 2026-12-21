@@ -11,6 +11,7 @@ import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
 import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/lib/agent/errors'
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import type { WorkerState } from '@/lib/agent/workers'
+import type { ToolCardRecord } from '@/lib/chat/toolCards'
 
 /**
  * Vault-backed chat store (task 5.9). Replaces the legacy Supabase-era chat slice
@@ -36,6 +37,8 @@ export interface UiApproval {
   prefix: string
   description?: string
   reason?: string
+  /** Client timestamp when the approval request arrived (drives the auto-deny timeout). */
+  createdAt?: number
   /** null while waiting for the user; set once decided. */
   decision?: ApprovalChoice | null
   /** True while the decision POST is in flight. */
@@ -84,6 +87,8 @@ export interface UiMessage {
   recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
   approvals?: UiApproval[]
+  /** Persisted resolved card summaries (questionnaire answers / deletion results) for history. */
+  toolCards?: ToolCardRecord[]
   /** Subagent workers for this reply (5d.6 foundation — rendered by TeamPanel when present). */
   workers?: WorkerState[]
   /** Before/after card shown on the summary message after a compression. */
@@ -101,6 +106,10 @@ export interface ChatDisplaySettings {
   processAfter: 'show' | 'collapse' | 'hide'
   /** Context meter style in the composer: linear (default), circle, or percentage pill. */
   contextBar: 'linear' | 'circle' | 'percent'
+  /** Resolved in-chat tool cards in history: keep compact summaries or hide automatically. */
+  toolCards: 'keep' | 'hide'
+  /** Minutes before pending question/delete/approval cards auto-cancel. 0 = keep waiting indefinitely. */
+  toolCardTimeoutMin: number
 }
 
 export interface SendOptions {
@@ -180,16 +189,25 @@ export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
   toolDisplay: 'compact',
   processAfter: 'show',
   contextBar: 'linear',
+  toolCards: 'keep',
+  toolCardTimeoutMin: 3,
 }
 
 /** Map flowr.yaml `ui.chat` (snake_case, raw) → display settings with safe defaults. */
 export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
   const chat = (raw as { chat?: Record<string, unknown> } | undefined | null)?.chat ?? {}
+  const rawTimeout = chat.tool_card_timeout_min
+  const timeout =
+    typeof rawTimeout === 'number' && Number.isFinite(rawTimeout) && rawTimeout >= 0
+      ? Math.min(120, Math.round(rawTimeout))
+      : DEFAULT_CHAT_SETTINGS.toolCardTimeoutMin
   return {
     showThinking: typeof chat.show_thinking === 'boolean' ? chat.show_thinking : DEFAULT_CHAT_SETTINGS.showThinking,
     toolDisplay: chat.tool_display === 'extended' ? 'extended' : 'compact',
     processAfter: chat.process_after === 'collapse' || chat.process_after === 'hide' ? chat.process_after : 'show',
     contextBar: chat.context_bar === 'circle' ? 'circle' : chat.context_bar === 'percent' ? 'percent' : 'linear',
+    toolCards: chat.tool_cards === 'hide' ? 'hide' : 'keep',
+    toolCardTimeoutMin: timeout,
   }
 }
 
@@ -267,6 +285,8 @@ export interface ChatState {
   setAgentPreset: (preset: ChatAgentPreset | null) => void
   /** Answer a pending run_command approval (POST /api/ai/chat/approval). */
   resolveApproval: (id: string, decision: ApprovalChoice) => Promise<void>
+  /** Persist + show a resolved in-chat card summary (questionnaire / deletion). */
+  recordToolCard: (card: ToolCardRecord) => Promise<void>
 }
 
 let seq = 0
@@ -422,6 +442,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.model ? { model: meta.model } : {}),
     ...(meta?.stopped ? { stopped: true } : {}),
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
+    ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
 }
 
@@ -1001,6 +1022,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     prefix: String(frame.prefix ?? ''),
                     ...(typeof frame.description === 'string' && frame.description ? { description: frame.description } : {}),
                     ...(typeof frame.reason === 'string' && frame.reason ? { reason: frame.reason } : {}),
+                    createdAt: Date.now(),
                     decision: null,
                   },
                 ],
@@ -1361,6 +1383,43 @@ export const useChatStore = create<ChatState>()((set, get) => {
     clearNotice: () => set({ notice: null }),
     setReplyTo: (target) => set({ replyTo: target }),
     setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
+
+    recordToolCard: async (card) => {
+      const s = get()
+      const key = chatSessionKey(s)
+      const patchCards = (arr: UiMessage[]): UiMessage[] => {
+        let idx = -1
+        for (let i = arr.length - 1; i >= 0; i--) {
+          if (arr[i].role === 'assistant') {
+            idx = i
+            break
+          }
+        }
+        if (idx < 0) return arr
+        return arr.map((m, i) =>
+          i === idx
+            ? { ...m, toolCards: [...(m.toolCards ?? []).filter((c) => c.id !== card.id), card] }
+            : m,
+        )
+      }
+      if (key === chatSessionKey(get())) {
+        set((st) => ({ messages: patchCards(st.messages) }))
+      } else {
+        const arr = backgroundMessages.get(key)
+        if (arr) backgroundMessages.set(key, patchCards(arr))
+      }
+      const chatId = s.mode === 'chat' ? s.activeChatId : null
+      if (!chatId || s.mode === 'temp') return
+      try {
+        await fetch('/api/ai/chat/card', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ chatId, card }),
+        })
+      } catch {
+        /* the card stays visible locally; persistence is best-effort */
+      }
+    },
 
     setModelSelection: async (patch) => {
       const cur: ModelSelection = get().modelSelection ?? { provider: 'ollama', model: '', effort: null, thinking: null }

@@ -1,5 +1,6 @@
 import type { ChatMessage } from '@/lib/agent/models/types'
 import type { AgentErrorInfo } from '@/lib/agent/errors'
+import { parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
 
 /**
  * Markdown chat transcripts (docs/agent-loop.md §7 / §7b).
@@ -48,6 +49,8 @@ export interface TranscriptTurn {
   content: string
   /** Tool log lines like `create_task {"title":"x"} → ok`. */
   tools: string[]
+  /** Resolved in-chat cards (questionnaire answers / deletion result) stored as `<!-- card: {...} -->`. */
+  cards?: ToolCardRecord[]
   /** Per-turn UI state (reasoning, duration, usage…) stored as `<!-- turn: {...} -->`. */
   meta?: TurnMeta
 }
@@ -64,7 +67,7 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
   const flush = () => {
     if (!cur) return
     const content = cur.content.trim()
-    if (content || cur.tools.length || cur.meta?.stopped || cur.meta?.error) turns.push({ ...cur, content })
+    if (content || cur.tools.length || cur.cards?.length || cur.meta?.stopped || cur.meta?.error) turns.push({ ...cur, content })
     cur = null
   }
 
@@ -97,6 +100,12 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
       }
       continue
     }
+    const card = trimmed.startsWith('<!--') ? parseToolCardLine(trimmed) : null
+    if (card) {
+      if (!cur.cards) cur.cards = []
+      cur.cards.push(card)
+      continue
+    }
     if (COMMENT_RE.test(trimmed)) continue
     cur.content += `${line}\n`
   }
@@ -121,7 +130,9 @@ export function formatToolLog(name: string, args: unknown, ok: boolean, detail?:
   const payload: Record<string, unknown> = { name, ok }
   if (args !== undefined && args !== null) payload.args = args
   if (detail) {
-    payload.detail = detail.length > TOOL_DETAIL_MAX_CHARS ? `${detail.slice(0, TOOL_DETAIL_MAX_CHARS)}…` : detail
+    // Questionnaires must survive intact so the card can still be rendered after a reload.
+    const max = name === 'ask_user' ? 6000 : TOOL_DETAIL_MAX_CHARS
+    payload.detail = detail.length > max ? `${detail.slice(0, max)}…` : detail
   }
   return JSON.stringify(payload).replace(/-->/g, '--\\u003e')
 }

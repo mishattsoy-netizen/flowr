@@ -1,12 +1,14 @@
 import type { ToolRegistry } from '../registry'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { contentTools } from './content'
+import { chatTools } from './chats'
 import { taskTools } from './tasks'
 import { brainTools } from './brain'
 import { batchTools } from './batch'
 import { createWebTools, type WebToolsConfig } from '../web'
 import { PRESETS, requestCapabilityTool, type AgentPresetConfig } from '../presets'
 import { createRunCommandTool } from './shell'
+import { createAskUserTool } from './askUser'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
 
@@ -25,7 +27,7 @@ export interface BuiltinToolDeps {
 export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   const { repo } = deps
   const preset = deps.preset ?? PRESETS.default
-  const tools = [...contentTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo)]
+  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), createAskUserTool()]
   if (deps.web && preset.capabilities.web) {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }

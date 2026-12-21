@@ -8,6 +8,7 @@ import {
   Globe,
   Lightbulb,
   ListTodo,
+  MessageCircleQuestion,
   MessageSquare,
   Terminal,
   Trash2,
@@ -41,6 +42,7 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
   command: Terminal,
   delete: Trash2,
   chat: MessageSquare,
+  question: MessageCircleQuestion,
   other: Wrench,
 }
 
@@ -273,7 +275,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
     deleteItems.length === 0 &&
     !singleTask &&
     !noteRef &&
-    !chatRef
+    !chatRef &&
+    tool.name !== 'ask_user'
 
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
@@ -414,6 +417,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             </p>
           ) : isDelete ? (
             <p className="text-[13.5px] leading-relaxed text-[var(--bone-70)]">Confirmation card shown in the chat.</p>
+          ) : tool.name === 'ask_user' ? (
+            <p className="text-[13.5px] leading-relaxed text-[var(--bone-70)]">Question card shown in the chat.</p>
           ) : shell ? (
             <div className="space-y-2">
               <p className="text-[12.5px] font-normal text-[var(--bone-60)]">

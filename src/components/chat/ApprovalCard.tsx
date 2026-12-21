@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, Terminal, X } from 'lucide-react';
-import type { ApprovalChoice, UiApproval } from '@/data/chatStore';
-import { cn } from '@/lib/utils';
+import { useState, useRef } from 'react'
+import { Check, Terminal, X } from 'lucide-react'
+import type { ApprovalChoice, UiApproval } from '@/data/chatStore'
+import { cn } from '@/lib/utils'
+import { formatCountdown } from '@/lib/chat/toolCards'
+import { useCardTimeout } from './useCardTimeout'
 
 const DECIDED_LABEL: Record<ApprovalChoice, string> = {
   allow_once: 'Allowed once',
@@ -18,9 +20,11 @@ const DECIDED_LABEL: Record<ApprovalChoice, string> = {
  */
 export function ApprovalCard({
   approval,
+  timeoutMin,
   onDecide,
 }: {
   approval: UiApproval;
+  timeoutMin: number;
   onDecide: (id: string, decision: ApprovalChoice) => void;
 }) {
   const [decidedLocally, setDecidedLocally] = useState<ApprovalChoice | null>(null);
@@ -28,11 +32,19 @@ export function ApprovalCard({
   const waiting = !decision;
   const busy = approval.sending === true;
 
+  const decidedRef = useRef(false)
   const decide = (choice: ApprovalChoice) => {
-    if (!waiting || busy) return;
+    if (!waiting || busy || decidedRef.current) return;
+    decidedRef.current = true;
     setDecidedLocally(choice);
     onDecide(approval.id, choice);
   };
+  const { remainingMs } = useCardTimeout({
+    createdAt: approval.createdAt,
+    timeoutMin,
+    active: waiting && !busy,
+    onExpire: () => decide('deny'),
+  });
 
   return (
     <div className="w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
@@ -60,7 +72,11 @@ export function ApprovalCard({
           <p className="mt-2 text-[12.5px] font-normal leading-snug text-[var(--bone-60)]">
             Runs inside your vault folder. Stdin is closed — interactive commands time out.
           </p>
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-[11.5px] leading-none text-[var(--bone-35)]">
+              {remainingMs !== null ? `Auto-denies in ${formatCountdown(remainingMs)}` : null}
+            </span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={busy}
@@ -89,6 +105,7 @@ export function ApprovalCard({
             >
               Run once
             </button>
+            </div>
           </div>
         </>
       ) : null}

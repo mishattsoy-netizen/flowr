@@ -18,6 +18,8 @@ interface GeminiPart {
   /** Thought-summary parts carry thought: true (docs: includeThoughts). */
   thought?: boolean
   functionCall?: { name?: string; args?: Record<string, unknown> }
+  /** Opaque signature Gemini 3+ attaches to parts; must be echoed back verbatim. */
+  thoughtSignature?: string
 }
 
 /**
@@ -149,9 +151,18 @@ function toGeminiContents(messages: ChatMessage[]): { system: string; contents: 
       push('user', [{ text: m.content ?? '' }])
     } else if (m.role === 'assistant') {
       const parts: Array<Record<string, unknown>> = []
-      if (m.content) parts.push({ text: m.content })
+      let pendingSig = m.signature
+      if (m.content) {
+        parts.push({ text: m.content, ...(pendingSig ? { thoughtSignature: pendingSig } : {}) })
+        pendingSig = undefined
+      }
       for (const tc of m.tool_calls ?? []) {
-        parts.push({ functionCall: { name: tc.function.name, args: parseArgsObject(tc.function.arguments) } })
+        const sig = tc.signature ?? pendingSig
+        if (sig) pendingSig = undefined
+        parts.push({
+          functionCall: { name: tc.function.name, args: parseArgsObject(tc.function.arguments) },
+          ...(sig ? { thoughtSignature: sig } : {}),
+        })
       }
       push('model', parts)
     } else if (m.role === 'tool') {
@@ -161,6 +172,19 @@ function toGeminiContents(messages: ChatMessage[]): { system: string; contents: 
     }
   }
   return { system: systemParts.join('\n\n'), contents }
+}
+
+/**
+ * Gemini 3+ requires every functionCall part in the history to carry a
+ * thoughtSignature. Calls we captured ourselves already have the real one;
+ * history from another model / an older chat has none — Google's documented
+ * escape hatch is this placeholder (degraded, but accepted).
+ */
+export const SKIP_THOUGHT_SIGNATURE = 'skip_thought_signature_validator'
+
+/** True when the model enforces thought signatures on function calls (Gemini 3+). */
+export function needsThoughtSignatures(modelId: string): boolean {
+  return /^gemini-(3|4)/i.test(modelId.replace(/^models\//, ''))
 }
 
 function mapFinishReason(raw: string | undefined): string {
@@ -195,6 +219,15 @@ export function gemini(opts: GeminiOptions): ModelClient {
     const { signal, dispose } = timeoutSignal(req.signal, timeoutMs)
     try {
       const { system, contents } = toGeminiContents(req.messages)
+      if (needsThoughtSignatures(modelId)) {
+        for (const content of contents) {
+          if (content.role !== 'model') continue
+          const callParts = content.parts.filter((part) => part.functionCall !== undefined)
+          if (!callParts.length) continue
+          if (content.parts.some((part) => typeof part.thoughtSignature === 'string' && part.thoughtSignature)) continue
+          callParts[0].thoughtSignature = SKIP_THOUGHT_SIGNATURE
+        }
+      }
       const body: Record<string, unknown> = { contents }
       if (system) body.systemInstruction = { parts: [{ text: system }] }
       const genConfig: Record<string, unknown> = {}
@@ -245,6 +278,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
       let usage: ModelUsage | undefined
       let reportedModel: string | undefined
       let sawChunk = false
+      let textSignature: string | undefined
       const calls: ModelToolCall[] = []
 
       try {
@@ -270,13 +304,16 @@ export function gemini(opts: GeminiOptions): ModelClient {
           const cand = chunk.candidates?.[0]
           if (!cand) return
           for (const part of cand.content?.parts ?? []) {
+            const sig = typeof part.thoughtSignature === 'string' && part.thoughtSignature ? part.thoughtSignature : undefined
             if (typeof part.text === 'string' && part.text.length > 0) {
               if (part.thought === true) {
                 reasoning += part.text
+                if (sig) textSignature = sig
                 req.onReasoning?.(part.text)
                 continue
               }
               text += part.text
+              if (sig) textSignature = sig
               req.onDelta?.(part.text)
             }
             if (part.functionCall?.name) {
@@ -286,7 +323,10 @@ export function gemini(opts: GeminiOptions): ModelClient {
                 id: `call_${calls.length}_${part.functionCall.name}`,
                 name: part.functionCall.name,
                 arguments: args && typeof args === 'object' ? JSON.stringify(args) : '',
+                ...(sig ? { signature: sig } : {}),
               })
+            } else if (sig) {
+              textSignature = sig
             }
           }
           if (cand.finishReason) finishReason = mapFinishReason(cand.finishReason)
@@ -305,6 +345,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
         finishReason: finishReason ?? 'stop',
         ...(usage ? { usage } : {}),
         ...(reportedModel ? { model: reportedModel } : {}),
+        ...(textSignature ? { signature: textSignature } : {}),
       }
     } catch (err) {
       throw toModelError(provider, err, { baseUrl, callerSignal: req.signal, timeoutMs })

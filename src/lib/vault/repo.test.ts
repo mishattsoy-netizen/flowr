@@ -296,7 +296,14 @@ describe('config and env', () => {
     const again = await repo.getConfig();
     expect(again.model.provider).toBe('openrouter');
     expect((again as unknown as Record<string, unknown>).ui).toEqual({
-      chat: { show_thinking: false, tool_display: 'compact', process_after: 'show', context_bar: 'linear' },
+      chat: {
+        show_thinking: false,
+        tool_display: 'compact',
+        process_after: 'show',
+        context_bar: 'linear',
+        tool_cards: 'keep',
+        tool_card_timeout_min: 3,
+      },
     });
   });
 

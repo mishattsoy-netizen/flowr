@@ -6,6 +6,7 @@ import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
 import { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
+import { formatToolCardComment, isValidToolCardRecord, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards';
 
 export { CHAT_SUMMARY_MARKER };
 
@@ -114,6 +115,25 @@ export function chatsOps(ctx: RepoContext) {
     return toSummary(next, path, nextBody);
   }
 
+  /** Append a resolved in-chat card summary (`<!-- card: … -->`) to the last turn (no new heading). */
+  async function appendChatCard(chatId: string, card: ToolCardRecord): Promise<ChatEntity> {
+    if (!isValidToolCardRecord(card)) throw new Error('invalid tool card record');
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    if (body.split('\n').some((line) => parseToolCardLine(line)?.id === card.id)) {
+      return toSummary(data as Loose, path, body);
+    }
+    const line = formatToolCardComment(card);
+    const nextBody = body.trim() ? `${body.trimEnd()}\n\n${line}` : line;
+    const next = { ...(data as Loose), updated: nowIso() };
+    const content = serializeMd(next, nextBody);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, nextBody);
+  }
+
   /** Write the compressed summary into the frontmatter and mark the original turns. */
   async function setChatSummary(chatId: string, input: { summary: string; covers: number; tokensBefore?: number; tokensAfter?: number }): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
@@ -182,7 +202,7 @@ export function chatsOps(ctx: RepoContext) {
     ctx.index.removeDoc(chatId);
   }
 
-  return { listChats, getChat, createChat, appendTurn, setChatSummary, setChatFavorite, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, setChatSummary, setChatFavorite, renameChat, deleteChat };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

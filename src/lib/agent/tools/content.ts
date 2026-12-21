@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { blocksToMarkdown, markdownToBlocks } from '@/lib/vault/noteFormat'
+import { randomUUID } from 'node:crypto'
 import { errorResult, safeVaultRel, str, strArray, num } from './util'
 
 const READ_MAX_CHARS = 100_000
@@ -295,7 +296,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         if (!resolved.length) {
           return errorResult(`Nothing matched: ${missing.join(', ')}. Use list_content / list_tasks / list_chats to find the exact titles.`)
         }
-        return JSON.stringify({ confirmation: 'delete', items: resolved, missing })
+        return JSON.stringify({ confirmation: 'delete', id: `del_${randomUUID().replace(/-/g, '').slice(0, 12)}`, at: Date.now(), items: resolved, missing })
       },
     },
   ]

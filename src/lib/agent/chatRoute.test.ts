@@ -306,7 +306,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(21)
+    expect(m.toolLists[0]).toHaveLength(22)
   })
 
   it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
@@ -391,7 +391,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(21)
+    expect(m.toolLists[0]).toHaveLength(22)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -941,5 +941,63 @@ describe('chat route — reliability (stop, continue, retry, journal)', () => {
     expect(listDirtyJournals(vaultDir)).not.toContain(chat.id)
     const after = await getHandler(new Request(`http://localhost/api/ai/chat/journal?chatId=${chat.id}`))
     expect(((await after.json()) as { turn: unknown }).turn).toBeNull()
+  })
+})
+
+describe('ask_user questionnaire tool', () => {
+  it('returns the payload, stops the turn and preserves the full questionnaire in the transcript', async () => {
+    const m = scriptedModel([
+      {
+        toolCalls: [
+          toolCall('q1', 'ask_user', {
+            title: 'Choose a way',
+            questions: [
+              { id: 'approach', question: 'How should I get the reel transcript?', options: [{ label: 'Local transcription' }, { label: 'Paste it yourself' }] },
+              { id: 'extra', question: 'Anything else?', type: 'text', optional: true },
+            ],
+          }),
+          toolCall('t2', 'create_task', { title: 'Should not be created' }),
+        ],
+      },
+      { text: 'waiting should not happen' },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'ask me' })))
+    expect(done).toBe(true)
+    expect(m.calls).toHaveLength(1)
+
+    const askRes = frames.find((f) => f.type === 'tool_result' && f.name === 'ask_user')
+    expect(askRes).toMatchObject({ name: 'ask_user', ok: true })
+    const payload = JSON.parse(String(askRes?.detail)) as { kind: string; id: string; questions: Array<{ id: string; type: string }> }
+    expect(payload.kind).toBe('ask_user')
+    expect(payload.questions[0]).toMatchObject({ id: 'approach', type: 'single' })
+    expect(payload.questions[1]).toMatchObject({ id: 'extra', type: 'text' })
+
+    const skipped = frames.find((f) => f.type === 'tool_result' && f.name === 'create_task')
+    expect(skipped).toMatchObject({ name: 'create_task', ok: false })
+    expect(String(skipped?.detail)).toMatch(/question card is waiting/i)
+    expect(await fs.readdir(path.join(vaultDir, 'tasks'))).toEqual([])
+
+    const chats = await repo.listChats()
+    expect(chats).toHaveLength(1)
+    const saved = await repo.getChat(chats[0].id)
+    expect(saved?.body).toContain('"name":"ask_user"')
+    expect(saved?.body).toContain('\\"kind\\":\\"ask_user\\"')
+    expect(saved?.body).toContain('\\"question\\":\\"Anything else?\\"')
+    expect(saved?.body).toMatch(/Answer the questions above/)
+  })
+
+  it('reports invalid ask_user arguments as a normal tool error and lets the loop continue', async () => {
+    const m = scriptedModel([
+      { toolCalls: [toolCall('bad', 'ask_user', { questions: [] })] },
+      { text: 'I could not build the question card.' },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'ask' })))
+    expect(done).toBe(true)
+    expect(m.calls).toHaveLength(2)
+    const res = frames.find((f) => f.type === 'tool_result' && f.name === 'ask_user')
+    expect(res).toMatchObject({ ok: false })
+    expect(String(res?.detail)).toMatch(/non-empty array/i)
   })
 })

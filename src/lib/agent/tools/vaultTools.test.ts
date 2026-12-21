@@ -45,6 +45,7 @@ describe('registerBuiltinTools', () => {
   it('registers the content, task and brain tools with final names', () => {
     expect(reg.names().sort()).toEqual(
       [
+        'ask_user',
         'brain_add_node',
         'brain_context',
         'brain_link',
@@ -66,7 +67,7 @@ describe('registerBuiltinTools', () => {
         'update_tasks',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(19)
+    expect(builtinTools({ repo })).toHaveLength(20)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

@@ -56,6 +56,8 @@ export interface LocalConfigState {
       tool_display: 'compact' | 'extended'
       process_after: 'show' | 'collapse' | 'hide'
       context_bar?: 'linear' | 'circle' | 'percent'
+      tool_cards?: 'keep' | 'hide'
+      tool_card_timeout_min?: number
     }
   };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
@@ -117,6 +119,7 @@ export const localClient = {
     shell?: Partial<LocalConfigState['shell']>;
     personalization?: Partial<LocalConfigState['personalization']>;
     memory?: Partial<LocalConfigState['memory']>;
+    ui?: { chat?: Record<string, unknown> };
   }) =>
     api<{
       model: LocalConfigState['model'];
@@ -126,6 +129,7 @@ export const localClient = {
       shell: LocalConfigState['shell'];
       personalization: LocalConfigState['personalization'];
       memory: LocalConfigState['memory'];
+      ui?: LocalConfigState['ui'];
     }>('/api/local/config', { method: 'PUT', body: JSON.stringify(patch) }),
   saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>
     api<{ keys: KeysState }>('/api/local/config', { method: 'POST', body: JSON.stringify(payload) }),

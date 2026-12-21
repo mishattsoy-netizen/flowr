@@ -1,51 +1,85 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Check, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
 import { hydrateFromVault } from '@/data/vaultSync'
-import { useChatStore, type UiToolCall } from '@/data/chatStore'
+import { useChatStore } from '@/data/chatStore'
+import { formatCountdown } from '@/lib/chat/toolCards'
 import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
+import { useCardTimeout } from './useCardTimeout'
 
 export interface DeleteItem {
-  kind: 'note' | 'canvas' | 'task'
+  kind: 'note' | 'canvas' | 'task' | 'chat'
   id: string
   title: string
   path?: string
   status?: TaskStatus
 }
 
+export interface DeletePayload {
+  id: string
+  at: number
+  items: DeleteItem[]
+}
+
 /** Read the pending-confirmation payload from a delete_vault_items tool result. */
-export function parseDeleteConfirmation(detail?: string): DeleteItem[] {
-  if (!detail) return []
+export function parseDeletePayload(detail?: string): DeletePayload | null {
+  if (!detail) return null
   try {
-    const j = JSON.parse(detail) as { confirmation?: string; items?: DeleteItem[] }
-    if (j.confirmation === 'delete' && Array.isArray(j.items)) {
-      return j.items.filter((i) => i && typeof i.id === 'string' && typeof i.title === 'string')
+    const j = JSON.parse(detail) as { confirmation?: string; id?: unknown; at?: unknown; items?: DeleteItem[] }
+    if (j.confirmation !== 'delete' || !Array.isArray(j.items)) return null
+    const items = j.items.filter((i) => i && typeof i.id === 'string' && typeof i.title === 'string')
+    if (!items.length) return null
+    return {
+      id: typeof j.id === 'string' && j.id ? j.id : 'delete-legacy',
+      at: typeof j.at === 'number' && Number.isFinite(j.at) ? j.at : Date.now(),
+      items,
     }
   } catch {
-    /* not a confirmation payload */
+    return null
   }
-  return []
+}
+
+/** Back-compat helper: parsed items only. */
+export function parseDeleteConfirmation(detail?: string): DeleteItem[] {
+  return parseDeletePayload(detail)?.items ?? []
 }
 
 const keyOf = (i: DeleteItem) => `${i.kind}:${i.id}`
 
 /**
  * In-chat deletion confirmation (task 5.9b): checkbox list of vault item pills,
- * red Delete / Cancel at the bottom. Deleting goes through the vault API, then
- * the chat sends a follow-up turn so the agent can confirm.
+ * red Delete / Cancel at the bottom. Resolved state is saved as a compact history card
+ * (when Keep is enabled) and the follow-up turn is sent hidden. Empty rooms auto-cancel.
  */
-export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; startedAt?: number }) {
+export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayload; timeoutMin: number }) {
+  const { items, id: cardId } = payload
   const [selected, setSelected] = useState<Set<string>>(() => new Set(items.map(keyOf)))
-  const [state, setState] = useState<'idle' | 'working' | 'done' | 'cancelled'>('idle')
+  const [state, setState] = useState<'idle' | 'working' | 'done' | 'cancelled' | 'expired'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [removed, setRemoved] = useState(0)
+  const expiredRef = useRef(false)
+
+  const chosen = items.filter((i) => selected.has(keyOf(i)))
+
+  const expire = () => {
+    if (state !== 'idle' || expiredRef.current) return
+    expiredRef.current = true
+    setState('expired')
+    void useChatStore.getState().recordToolCard({
+      id: cardId,
+      kind: 'delete',
+      status: 'expired',
+      at: Date.now(),
+      items: items.map((it) => ({ kind: it.kind, title: it.title, ...(it.path ? { path: it.path } : {}) })),
+    })
+  }
+  const { remainingMs } = useCardTimeout({ createdAt: payload.at, timeoutMin, active: state === 'idle', onExpire: expire })
 
   if (!items.length) return null
-  const chosen = items.filter((i) => selected.has(keyOf(i)))
 
   const toggle = (k: string) => {
     if (state !== 'idle') return
@@ -62,6 +96,7 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
         try {
           if (it.kind === 'task') await vaultClient.deleteTask(it.id)
           else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
+          else if (it.kind === 'chat') await vaultClient.deleteChat(it.id)
           else await vaultClient.deleteEntity(it.path || it.id)
         } catch (err) {
           failures.push(`${it.title}: ${err instanceof Error ? err.message : String(err)}`)
@@ -75,16 +110,17 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
       }
       setRemoved(chosen.length)
       setState('done')
+      await useChatStore.getState().recordToolCard({
+        id: cardId,
+        kind: 'delete',
+        status: 'deleted',
+        at: Date.now(),
+        items: chosen.map((it) => ({ kind: it.kind, title: it.title, ...(it.path ? { path: it.path } : {}) })),
+      })
       const names = chosen.map((c) => `"${c.title}"`).join(', ')
-      const payload = JSON.stringify({ confirmation: 'delete', items: chosen })
-      const stamp = Date.now()
-      const steps: UiToolCall[] = [
-        { id: `confirm-${stamp}`, name: 'delete_confirmed', args: { count: chosen.length }, state: 'ok', detail: payload },
-        { id: `deleted-${stamp}`, name: 'delete_completed', args: { count: chosen.length }, state: 'ok', detail: payload },
-      ]
       void useChatStore.getState().send(
         `Confirmed: delete ${names}. ${chosen.length === 1 ? 'It is' : 'They are'} removed from the vault — confirm briefly.`,
-        { preSteps: steps, initialStatus: 'Deleting files…', startedAt: startedAt ?? Date.now() },
+        { hideUser: true },
       )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -92,10 +128,17 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
     }
   }
 
-  const cancel = () => {
+  const cancel = async () => {
     if (state !== 'idle') return
     setState('cancelled')
-    void useChatStore.getState().send('Cancelled — do not delete anything.')
+    await useChatStore.getState().recordToolCard({
+      id: cardId,
+      kind: 'delete',
+      status: 'cancelled',
+      at: Date.now(),
+      items: items.map((it) => ({ kind: it.kind, title: it.title, ...(it.path ? { path: it.path } : {}) })),
+    })
+    void useChatStore.getState().send('Cancelled — do not delete anything.', { hideUser: true })
   }
 
   return (
@@ -140,33 +183,38 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
       {error ? <p className="mt-2 text-[13px] leading-relaxed text-danger">{error}</p> : null}
 
       {state === 'done' ? (
-        <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">
-          Deleted {removed} item{removed === 1 ? '' : 's'}.
-        </p>
+        <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">Deleted {removed} item{removed === 1 ? '' : 's'}.</p>
       ) : state === 'cancelled' ? (
         <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">Deletion cancelled.</p>
+      ) : state === 'expired' ? (
+        <p className="mt-3 text-[13.5px] text-[var(--bone-60)]">Deletion cancelled — timed out.</p>
       ) : (
-        <div className="mt-3.5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={state === 'working'}
-            className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-[15px] text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void confirm()}
-            disabled={!chosen.length || state === 'working'}
-            className={cn(
-              'btn-danger flex h-8 items-center gap-1.5 rounded-[8px] px-[15px] text-[14px] font-medium',
-              (!chosen.length || state === 'working') && 'cursor-default opacity-40',
-            )}
-          >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            {state === 'working' ? 'Deleting…' : chosen.length > 1 ? `Delete ${chosen.length}` : 'Delete'}
-          </button>
+        <div className="mt-3.5 flex items-center justify-between gap-2">
+          <span className="text-[11.5px] leading-none text-[var(--bone-35)]">
+            {remainingMs !== null ? `Cancels in ${formatCountdown(remainingMs)}` : null}
+          </span>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => void cancel()}
+              disabled={state === 'working'}
+              className="h-8 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-[15px] text-[14px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirm()}
+              disabled={!chosen.length || state === 'working'}
+              className={cn(
+                'btn-danger flex h-8 items-center gap-1.5 rounded-[8px] px-[15px] text-[14px] font-medium',
+                (!chosen.length || state === 'working') && 'cursor-default opacity-40',
+              )}
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              {state === 'working' ? 'Deleting…' : chosen.length > 1 ? `Delete ${chosen.length}` : 'Delete'}
+            </button>
+          </div>
         </div>
       )}
     </div>

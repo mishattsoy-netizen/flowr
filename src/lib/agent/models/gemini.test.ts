@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { gemini, toGeminiSchema } from './gemini'
-import { ModelError } from './types'
+import { SKIP_THOUGHT_SIGNATURE, gemini, needsThoughtSignatures, toGeminiSchema } from './gemini'
+import { ModelError, type ModelRequest } from './types'
 import { jsonResponse, lastRequestBody, lastRequestHeaders, sse, stubFetch, streamResponse } from './testHelpers'
 
 const KEY = 'test-gemini-key'
@@ -197,5 +197,70 @@ describe('toGeminiSchema (function declarations)', () => {
     expect(out.additionalProperties).toBeUndefined();
     expect(out.required).toEqual(['path']);
     expect(out.properties.path).toEqual({ type: 'string', description: 'p' });
+  })
+})
+
+describe('gemini — thought signatures (Gemini 3 function calling)', () => {
+  it('captures thoughtSignature from streamed functionCall parts', async () => {
+    stubFetch(() =>
+      streamResponse(
+        sse([
+          chunk([{ functionCall: { name: 'web_search', args: { query: 'x' } }, thoughtSignature: 'sig-abc' }]),
+          chunk([{ functionCall: { name: 'list_tasks', args: {} } }], 'STOP'),
+        ]),
+      ),
+    )
+    const client = gemini({ apiKey: KEY, model: 'gemini-3.5-flash-lite' })
+    const res = await client.chat({ messages: [{ role: 'user', content: 'q' }] })
+    expect(res.toolCalls[0].signature).toBe('sig-abc')
+    expect(res.toolCalls[1].signature).toBeUndefined()
+  })
+
+  it('echoes stored signatures back on functionCall / text parts', async () => {
+    const fetchFn = stubFetch(() => streamResponse(sse([chunk([{ text: 'ok' }], 'STOP')])))
+    const client = gemini({ apiKey: KEY, model: 'gemini-3.5-flash-lite' })
+    await client.chat({
+      messages: [
+        { role: 'user', content: 'q' },
+        {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'web_search', arguments: '{}' }, signature: 'sig-call-1' },
+            { id: 'c2', type: 'function', function: { name: 'list_tasks', arguments: '{}' } },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'c1', name: 'web_search', content: 'res' },
+        { role: 'tool', tool_call_id: 'c2', name: 'list_tasks', content: '[]' },
+      ],
+    })
+    const body = lastRequestBody(fetchFn)
+    const contents = body.contents as Array<{ role: string; parts: Array<Record<string, unknown>> }>
+    const callPart = contents[1].parts[0]
+    expect(callPart.thoughtSignature).toBe('sig-call-1')
+    // second call was sent by the model without a signature — the real one is not duplicated onto it
+    expect(contents[1].parts[1].thoughtSignature).toBeUndefined()
+  })
+
+  it('adds Google\'s placeholder signature only for Gemini 3+ history that has none', async () => {
+    const legacy: ModelRequest = {
+      messages: [
+        { role: 'user', content: 'q' },
+        { role: 'assistant', content: 'checking', tool_calls: [{ id: 'c1', type: 'function' as const, function: { name: 't', arguments: '{}' } }] },
+        { role: 'tool', tool_call_id: 'c1', name: 't', content: 'r' },
+      ],
+      tools: [{ name: 't', description: 't', parameters: { type: 'object', properties: {} } }],
+    }
+    const fetch3 = stubFetch(() => streamResponse(sse([chunk([{ text: 'ok' }], 'STOP')])))
+    await gemini({ apiKey: KEY, model: 'gemini-3.5-flash-lite' }).chat(legacy)
+    const parts3 = (lastRequestBody(fetch3).contents as Array<{ parts: Array<Record<string, unknown>> }>)[1].parts
+    expect(parts3[1].thoughtSignature).toBe(SKIP_THOUGHT_SIGNATURE)
+
+    const fetch2 = stubFetch(() => streamResponse(sse([chunk([{ text: 'ok' }], 'STOP')])))
+    await gemini({ apiKey: KEY, model: 'gemini-2.5-flash' }).chat(legacy)
+    const parts2 = (lastRequestBody(fetch2).contents as Array<{ parts: Array<Record<string, unknown>> }>)[1].parts
+    expect(parts2[1].thoughtSignature).toBeUndefined()
+    expect(needsThoughtSignatures('models/gemini-3-pro')).toBe(true)
+    expect(needsThoughtSignatures('gemini-2.5-pro')).toBe(false)
   })
 })

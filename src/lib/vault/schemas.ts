@@ -182,10 +182,16 @@ export const FlowrConfig = z
             process_after: z.enum(['show', 'collapse', 'hide']).default('show'),
             /** Context meter style above the composer: linear (default), circle, or a percentage pill. */
             context_bar: z.enum(['linear', 'circle', 'percent']).default('linear'),
+            /** Resolved in-chat card history: keep compact summaries or hide automatically. */
+            tool_cards: z.enum(['keep', 'hide']).default('keep'),
+            /** Minutes before pending question/delete/approval cards auto-cancel (0 = wait forever). */
+            tool_card_timeout_min: z.number().min(0).max(120).default(3),
           })
-          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear' }),
+          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 }),
       })
-      .default({ chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear' } }),
+      .default({
+        chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 },
+      }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })
       .default({ allow_private_urls: false }),

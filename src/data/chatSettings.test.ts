@@ -12,9 +12,37 @@ describe('chatSettingsFromConfig', () => {
   it('maps snake_case config values and ignores invalid ones', () => {
     expect(
       chatSettingsFromConfig({ chat: { show_thinking: false, tool_display: 'extended', process_after: 'hide', context_bar: 'circle' } }),
-    ).toEqual({ showThinking: false, toolDisplay: 'extended', processAfter: 'hide', contextBar: 'circle' })
+    ).toEqual({
+      showThinking: false,
+      toolDisplay: 'extended',
+      processAfter: 'hide',
+      contextBar: 'circle',
+      toolCards: 'keep',
+      toolCardTimeoutMin: 3,
+    })
     expect(
       chatSettingsFromConfig({ chat: { show_thinking: 'yes', tool_display: 'huge', process_after: 'collapse' } }),
-    ).toEqual({ showThinking: true, toolDisplay: 'compact', processAfter: 'collapse', contextBar: 'linear' })
+    ).toEqual({
+      showThinking: true,
+      toolDisplay: 'compact',
+      processAfter: 'collapse',
+      contextBar: 'linear',
+      toolCards: 'keep',
+      toolCardTimeoutMin: 3,
+    })
+  })
+
+  it('maps tool card history and timeout settings with clamps', () => {
+    expect(chatSettingsFromConfig({ chat: { tool_cards: 'hide', tool_card_timeout_min: 10 } })).toMatchObject({
+      toolCards: 'hide',
+      toolCardTimeoutMin: 10,
+    })
+    expect(chatSettingsFromConfig({ chat: { tool_cards: 'nope', tool_card_timeout_min: 0 } })).toMatchObject({
+      toolCards: 'keep',
+      toolCardTimeoutMin: 0,
+    })
+    expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: 999 } }).toolCardTimeoutMin).toBe(120)
+    expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: -5 } }).toolCardTimeoutMin).toBe(3)
+    expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: '3' } }).toolCardTimeoutMin).toBe(3)
   })
 })

@@ -4,10 +4,18 @@ import type { ToolSchema } from '../engine'
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
   content: string
-  tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>
+  tool_calls?: Array<{
+    id: string
+    type: 'function'
+    function: { name: string; arguments: string }
+    /** Opaque provider token for this call (Gemini thoughtSignature) — echo it back unchanged. */
+    signature?: string
+  }>
   tool_call_id?: string
   /** Tool name for `role: 'tool'` messages (required by Gemini, useful elsewhere). */
   name?: string
+  /** Opaque provider token for the assistant text part (Gemini thoughtSignature). */
+  signature?: string
 }
 
 export interface ModelToolCall {
@@ -17,6 +25,8 @@ export interface ModelToolCall {
   arguments: string
   /** True when the stream ended before the arguments were complete. Never execute these. */
   truncated?: boolean
+  /** Opaque provider token attached to this call (Gemini thoughtSignature). */
+  signature?: string
 }
 
 export interface ModelUsage {
@@ -66,6 +76,8 @@ export interface ModelResponse {
   usage?: ModelUsage
   /** Model id the provider reported answering (may differ from the requested alias). */
   model?: string
+  /** Opaque provider token for the assistant text part (Gemini thoughtSignature). */
+  signature?: string
 }
 
 export interface ModelClient {

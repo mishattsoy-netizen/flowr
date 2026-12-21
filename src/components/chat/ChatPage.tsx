@@ -34,7 +34,10 @@ import {
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock, StatusLine } from './StepsBlock'
-import { DeleteConfirmCard, parseDeleteConfirmation } from './DeleteConfirmCard'
+import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
+import { QuestionnaireCard } from './QuestionnaireCard'
+import { ToolCardSummary } from './ToolCardSummary'
+import { latestQuestionnaire } from '@/lib/chat/toolCards'
 import { CapabilitySwitchCard } from './CapabilitySwitchCard'
 import { ApprovalCard } from './ApprovalCard'
 import { ErrorCard } from './ErrorCard'
@@ -284,7 +287,7 @@ const MessageRow = memo(function MessageRow({
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
   const showSteps = hasSteps && !hideProcess
   const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
-  let deleteItems: ReturnType<typeof parseDeleteConfirmation> = []
+  let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
     if (!capRequest && m.tools[i].name === 'request_capability') {
@@ -292,11 +295,15 @@ const MessageRow = memo(function MessageRow({
       // Only offer the switch when the current chat preset still lacks the capability.
       if (req && !PRESETS[agentPreset].capabilities[req.capability]) capRequest = req
     }
-    if (!deleteItems.length && m.tools[i].name === 'delete_vault_items') {
-      const found = parseDeleteConfirmation(m.tools[i].detail)
-      if (found.length) deleteItems = found
+    if (!deletePayload && m.tools[i].name === 'delete_vault_items') {
+      const found = parseDeletePayload(m.tools[i].detail)
+      if (found) deletePayload = found
     }
   }
+  const questionnaire = latestQuestionnaire(m.tools)
+  const resolvedCardIds = new Set((m.toolCards ?? []).map((c) => c.id))
+  const pendingDelete = deletePayload && !resolvedCardIds.has(deletePayload.id) ? deletePayload : null
+  const pendingQuestionnaire = questionnaire && !resolvedCardIds.has(questionnaire.id) ? questionnaire : null
   return (
     <div className="group flex flex-col gap-2">
       {m.contextCompressed ? (
@@ -330,8 +337,18 @@ const MessageRow = memo(function MessageRow({
           />
         </div>
       ) : null}
-      {isLast && !m.streaming && deleteItems.length > 0 ? (
-        <DeleteConfirmCard items={deleteItems} startedAt={m.startedAt} />
+      {settings.toolCards === 'keep' && (m.toolCards?.length ?? 0) > 0 ? (
+        <div className="flex flex-col items-start gap-1.5">
+          {m.toolCards!.map((card) => (
+            <ToolCardSummary key={card.id} card={card} />
+          ))}
+        </div>
+      ) : null}
+      {isLast && !m.streaming && pendingDelete ? (
+        <DeleteConfirmCard payload={pendingDelete} timeoutMin={settings.toolCardTimeoutMin} />
+      ) : null}
+      {isLast && !m.streaming && pendingQuestionnaire ? (
+        <QuestionnaireCard payload={pendingQuestionnaire} timeoutMin={settings.toolCardTimeoutMin} />
       ) : null}
       {isLast && !m.streaming && capRequest ? (
         <CapabilitySwitchCard
@@ -345,6 +362,7 @@ const MessageRow = memo(function MessageRow({
             <ApprovalCard
               key={a.id}
               approval={a}
+              timeoutMin={settings.toolCardTimeoutMin}
               onDecide={(id, decision) => void useChatStore.getState().resolveApproval(id, decision)}
             />
           ))}

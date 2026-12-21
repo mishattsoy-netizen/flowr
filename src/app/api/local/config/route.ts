@@ -195,6 +195,13 @@ export async function PUT(req: Request): Promise<Response> {
       if (chat.tool_display === 'compact' || chat.tool_display === 'extended') next.tool_display = chat.tool_display;
       if (chat.process_after === 'show' || chat.process_after === 'collapse' || chat.process_after === 'hide') next.process_after = chat.process_after;
       if (chat.context_bar === 'linear' || chat.context_bar === 'circle' || chat.context_bar === 'percent') next.context_bar = chat.context_bar;
+      if (chat.tool_cards === 'keep' || chat.tool_cards === 'hide') next.tool_cards = chat.tool_cards;
+      if (chat.tool_card_timeout_min !== undefined) {
+        if (typeof chat.tool_card_timeout_min !== 'number' || !Number.isFinite(chat.tool_card_timeout_min)) {
+          return fail(400, 'ui.chat.tool_card_timeout_min must be a number (minutes; 0 = never).');
+        }
+        next.tool_card_timeout_min = clampInt(chat.tool_card_timeout_min, 0, 120);
+      }
       if (Object.keys(next).length > 0) patch.ui = { chat: next };
     }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');

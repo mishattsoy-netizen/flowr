@@ -123,6 +123,8 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Deleting files'
     case 'request_capability':
       return 'Checking agent capabilities'
+    case 'ask_user':
+      return 'Asking you a question'
     case 'run_command': {
       const d = clip(str(a.description).replace(/[.!?]+$/, ''), 64)
       if (d) return d
@@ -151,6 +153,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Listed the vault'
     case 'request_capability':
       return 'Checked agent capabilities'
+    case 'ask_user':
+      return 'Asked you questions'
     case 'run_command':
       return 'Ran a command'
     case 'search_content':
@@ -223,6 +227,16 @@ export function toolArgHint(name: string, args?: unknown): string {
     }
     case 'run_command':
       return clip(str(a.description) || str(a.command), 64)
+    case 'ask_user': {
+      const qs = Array.isArray(a.questions) ? a.questions : []
+      const title = str(a.title)
+      if (title) return clip(title, 64)
+      if (qs.length === 1) {
+        const q = qs[0] && typeof qs[0] === 'object' ? (qs[0] as Record<string, unknown>) : null
+        return clip(str(q?.question), 64)
+      }
+      return qs.length ? `${qs.length} questions` : ''
+    }
     case 'brain_context':
       return clip(str(a.query) || str(a.node) || str(a.label), 52)
     case 'brain_add_node':
@@ -289,9 +303,10 @@ export function parseShellResult(detail: string | null | undefined): ShellResult
 }
 
 /** Tool kinds drive the step icon. */
-export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'chat' | 'other'
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'chat' | 'question' | 'other'
 export function toolKind(name: string): ToolKind {
   if (name.startsWith('delete')) return 'delete'
+  if (name === 'ask_user') return 'question'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'
   if (name.includes('task')) return 'task'

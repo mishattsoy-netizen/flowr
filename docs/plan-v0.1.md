@@ -723,6 +723,11 @@ export interface ModelClient {
 ### Task 5d.6: Subagent visualization foundation ✅ foundation done (worker reducer + TeamPanel + tests; delegation tool lands later)
 **Files:** session/event model supports child worker events + parent timeline; team panel UI (status, timer, steps, expandable log, cancel, partial results); limits from preset; approval proxy. Deferred until delegation capability lands; design interface now. Verify with fake delegation scenario.
 
+### In-chat questions & tool-card history (added 2026-12-21, alongside 5d)
+- `ask_user` tool + `QuestionnaireCard` (one-by-one → review/edit → hidden follow-up; 1–6 questions, single/multi/text, Other write-in, optional Skip); loop hard-stops after the payload like delete confirmations.
+- Resolved cards persist as `<!-- card: {…} -->` comments (`POST /api/ai/chat/card`, `appendChatCard`, `parseChatTurns`), shown as compact expandable `ToolCardSummary` rows.
+- Settings → General → Chat saves `ui.chat.tool_cards` (`keep` / `hide`) and `ui.chat.tool_card_timeout_min` (`0` = never; default 3). Expired cards: question/delete → cancelled (no model turn), shell approval → auto-deny. Countdowns: `Cancels in m:ss` / `Auto-denies in m:ss`.
+
 ### Task 5d.7: Failure/suggestion UX polish + fault-injection suite 🔶 build + unit fault tests + live LM Studio pass done (stop→Continue, kill→recovery, offline error card, real Usage page) — remaining live reruns: rate-limit, corrupt index, orphan processes, concurrent local chats in Electron window
 **Files:** consistent notice/warning/suggestion cards + toasts with actions, empty/skeleton/disabled-with-reason states, "don't ask again" prefs; automated fault-injection scenario tests (kill, stop/continue, rate-limit, offline, corrupt files, concurrent chats). Verify live with LM Studio + mocked failures.
 

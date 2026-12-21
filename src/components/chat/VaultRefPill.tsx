@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Layers,
   ListTodo,
+  MessageSquare,
   Puzzle,
   Wand2,
   type LucideIcon,
@@ -17,6 +18,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
 import { useStore } from '@/data/store'
+import { useChatStore } from '@/data/chatStore'
 
 /** Task pills: soft status background + full-strength status text and status icon. */
 const STATUS_STYLE: Record<TaskStatus, { cls: string; Icon: LucideIcon }> = {
@@ -34,6 +36,7 @@ const KIND_ICON: Record<VaultRefKind, LucideIcon> = {
   workspace: Layers,
   skill: Wand2,
   plugin: Puzzle,
+  chat: MessageSquare,
 }
 
 interface EntityLike {
@@ -59,6 +62,13 @@ export function openVaultRef(kind: VaultRefKind, path?: string, title?: string):
       return
     }
     if (kind === 'folder') return
+    if (kind === 'chat') {
+      const cs = useChatStore.getState()
+      const conv = cs.conversations.find((c) => (path ? c.path === path : false) || (title ? c.title === title : false))
+      if (conv) void cs.openChat(conv.id)
+      st.setActiveEntityId('chat')
+      return
+    }
     const ents = ((st.entities ?? []) as unknown as EntityLike[])
     const ent =
       (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
