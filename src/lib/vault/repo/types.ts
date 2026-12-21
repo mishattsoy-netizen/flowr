@@ -64,6 +64,8 @@ export interface ChatSummary {
   /** Token counts recorded when the chat was last compressed (for the before/after card). */
   tokensBefore?: number;
   tokensAfter?: number;
+  /** The latest assistant turn has an unresolved in-chat card (questionnaire / delete confirm). */
+  needs_input?: boolean;
 }
 
 export interface ChatEntity extends ChatSummary {

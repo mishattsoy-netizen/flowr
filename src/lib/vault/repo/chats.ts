@@ -6,6 +6,7 @@ import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
 import { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
+import { chatNeedsInput } from '@/lib/chat/pendingInput';
 import { formatToolCardComment, isValidToolCardRecord, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards';
 
 export { CHAT_SUMMARY_MARKER };
@@ -60,8 +61,8 @@ export function chatsOps(ctx: RepoContext) {
     for (const d of ctx.index.listDocs('chat')) {
       if (d.broken) continue;
       try {
-        const { body: _body, ...summary } = await readChat(d.path);
-        out.push(summary);
+        const { body, ...summary } = await readChat(d.path);
+        out.push(chatNeedsInput(body) ? { ...summary, needs_input: true } : summary);
       } catch {
         // skip unreadable chat
       }

@@ -447,6 +447,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         updated_at: c.updated,
         created_at: c.created,
         is_favorite: c.favorite === true,
+        needs_input: c.needs_input === true,
       })),
     [rawChatConversations],
   );
@@ -1562,9 +1563,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                           {(() => {
                                             const sess = chatSessions[conv.id];
                                             const interrupted = interruptedChatIds.has(conv.id);
+                                            const needsInput = conv.needs_input;
                                             if (!sess) {
-                                              if (!interrupted) return null;
-                                              return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                              if (interrupted) {
+                                                return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                              }
+                                              if (needsInput) {
+                                                return <span aria-label="Needs your input — open chat to respond" title="Needs your input — open chat to respond" className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                              }
+                                              return null;
                                             }
                                             const dot = sess.error
                                               ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
@@ -1574,9 +1581,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                                   ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
                                                   : sess.isStreaming
                                                     ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
-                                                    : sess.unread
-                                                      ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
-                                                      : null;
+                                                    : needsInput
+                                                      ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
+                                                      : sess.unread
+                                                        ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
+                                                        : null;
                                             if (!dot) return null;
                                             return <span aria-label={dot.label} title={dot.label} className={cn('mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
                                           })()}

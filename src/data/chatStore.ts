@@ -1601,6 +1601,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       } catch {
         /* the card stays visible locally; persistence is best-effort */
       }
+      // Refresh summaries so the sidebar "needs input" dot clears/appears without reopening the chat.
+      void get().loadConversations().catch(() => {})
     },
 
     setModelSelection: async (patch) => {

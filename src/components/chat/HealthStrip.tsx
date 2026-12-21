@@ -148,7 +148,7 @@ export function HealthStrip() {
     <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
       <div
         className={cn(
-          'flex w-full gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 text-[12.5px] leading-snug',
+          'flex w-full gap-[7px] rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 text-[12.5px] leading-snug',
           multiLine ? 'items-start' : 'items-center',
         )}
         role="status"
@@ -162,7 +162,7 @@ export function HealthStrip() {
         <div ref={contentRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           {issues.map((c) => (
             <span key={c.id} className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="text-[var(--bone-70)]">{c.message}</span>
+              <span className="pt-px text-[var(--bone-70)]">{c.message}</span>
               {c.id === 'turns' && report?.interrupted?.length ? (
                 <button
                   type="button"
