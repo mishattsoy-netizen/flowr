@@ -1423,7 +1423,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                           <span
                             aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
                             title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            className="relative -top-[0.3px] mr-[8px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                            className="relative -top-[0.25px] mr-[8px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
                           />
                         ) : null}
                       </span>
@@ -1569,13 +1569,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                             const errorLabel = 'Error — open chat to retry or dismiss';
                                             if (!sess) {
                                               if (errorPending) {
-                                                return <span aria-label={errorLabel} title={errorLabel} className="relative -top-[0.3px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />;
+                                                return <span aria-label={errorLabel} title={errorLabel} className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />;
                                               }
                                               if (interrupted) {
-                                                return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="relative -top-[0.3px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                                return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
                                               }
                                               if (needsInput) {
-                                                return <span aria-label="Needs your input — open chat to respond" title="Needs your input — open chat to respond" className="relative -top-[0.3px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                                return <span aria-label="Needs your input — open chat to respond" title="Needs your input — open chat to respond" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
                                               }
                                               return null;
                                             }
@@ -1595,7 +1595,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                                           ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
                                                           : null;
                                             if (!dot) return null;
-                                            return <span aria-label={dot.label} title={dot.label} className={cn('relative -top-[0.3px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
+                                            return <span aria-label={dot.label} title={dot.label} className={cn('relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
                                           })()}
                                           {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
                                           <span className="truncate">{stripHtml(conv.title)}</span>
