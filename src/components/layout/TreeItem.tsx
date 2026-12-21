@@ -1103,7 +1103,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 if (e.key === 'Escape') setEditingEntityId(null);
               }}
               onClick={(e) => e.stopPropagation()}
-              className="ml-[7px] flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[15px] truncate w-full translate-y-[0.7px]"
+              className="ml-[7px] flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[15px] truncate w-full translate-y-[0.25px]"
             />
           ) : (
             <span className={cn(

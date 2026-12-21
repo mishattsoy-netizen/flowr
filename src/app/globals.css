@@ -683,12 +683,12 @@ html[data-interface-size="big"] {
 .sidebar-root span span {
   translate: none;
 }
-/* 32px rows with 15px labels: sit 2px higher than the old optical nudge (user-tuned), uniformly for
-   files, chats and action/nav rows. Count/badge spans (shrink-0) stay centered. */
+/* 32px rows with 15px labels: tuned optical nudge (6px text top), uniform for files, chats and
+   action/nav rows. Count/badge spans (shrink-0) stay centered. */
 .sidebar-root .sidebar-item-row > span:not(.shrink-0) {
-  translate: 0 -1.3px;
+  translate: 0 0.25px;
 }
-/* Nested chat title keeps the outer span's -1.3px shift (no extra double offset). */
+/* Nested chat title keeps the outer span's shift (no extra double offset). */
 .sidebar-root .sidebar-item-row > span > span.truncate {
   translate: none;
 }
