@@ -29,6 +29,19 @@ function isWordChar(ch: string | undefined): boolean {
  * closing `)` arrives. Optimistically close the target, or show just the label while it is still
  * being typed. Complete links (ending with `)`) are left untouched.
  */
+function isRawLinkText(s: string): boolean {
+  const t = s.trim()
+  return (
+    /^https?:\/\//i.test(t) ||
+    /^www\./i.test(t) ||
+    /^(?:flowr:)?(?:notes|canvases|brain|tasks|chats)\//i.test(t)
+  )
+}
+
+function hasLinkTargetPrefix(target: string): boolean {
+  return /^(?:https?:\/\/|mailto:|www\.|flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/)/i.test(target)
+}
+
 function closeTrailingLinks(text: string): string {
   const trailingMatch = /\s*$/.exec(text)
   const trailing = trailingMatch ? trailingMatch[0] : ''
@@ -44,14 +57,26 @@ function closeTrailingLinks(text: string): string {
     const label = body.slice(openIdx + 1, closeLabel)
     const target = body.slice(closeLabel + 2)
     if (label && !label.includes('\n') && !label.includes(']') && !target.includes(')') && !target.includes('\n')) {
-      if (target.length === 0) return before + label + trailing
+      if (target.length === 0) {
+        // Waiting for the first target character: don't flash a raw path as plain text.
+        return isRawLinkText(label) ? before + trailing : before + label + trailing
+      }
+      // Path-like labels must not flash as a full raw link while the target scheme is still streaming.
+      if (isRawLinkText(label) && !hasLinkTargetPrefix(target)) return before + trailing
       return `${body})${trailing}`
     }
     return text
   }
   const rest = body.slice(openIdx + 1)
-  if (!rest.includes(']') && !rest.includes('\n') && (openIdx === 0 || /[\s(]/.test(body[openIdx - 1]))) {
-    return before + rest + trailing
+  if (!rest.includes('\n') && (openIdx === 0 || /[\s(]/.test(body[openIdx - 1]))) {
+    // Label still streaming (no closing `]`) or just closed `]` waiting for `(`.
+    const closing = rest.indexOf(']')
+    const bare = closing < 0
+    const label = bare ? rest : rest.slice(0, closing)
+    const afterClose = bare ? '' : rest.slice(closing + 1)
+    if ((bare || afterClose === '') && !label.includes('[')) {
+      return isRawLinkText(label) ? before + trailing : before + label + trailing
+    }
   }
   return text
 }

@@ -74,7 +74,7 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
             <div className="flex flex-col gap-2.5">
               {answers.map((a, i) => (
                 <div key={i} className="flex flex-col gap-0.5">
-                  <div className="text-[13px] font-medium leading-snug text-[var(--bone-60)]">
+                  <div className="text-[13px] font-normal leading-snug text-[var(--bone-60)]">
                     {i + 1}. {a.question}
                   </div>
                   <div className="flex items-start gap-1.5 text-[13px] font-medium leading-relaxed text-[var(--bone-100)]">

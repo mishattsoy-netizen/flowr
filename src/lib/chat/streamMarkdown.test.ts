@@ -77,6 +77,21 @@ describe('prepareStreamingMarkdown', () => {
     )
   })
 
+  it('hides raw vault-path/URL link text until it can render as a pill/link', () => {
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md')).toBe('Memory saved at ')
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md]')).toBe('Memory saved at ')
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md](')).toBe('Memory saved at ')
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md](fl')).toBe('Memory saved at ')
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md](flowr:')).toBe(
+      'Memory saved at [brain/main/test.md](flowr:)',
+    )
+    expect(prepareStreamingMarkdown('Memory saved at [brain/main/test.md](flowr:brain/brain/main/test.md')).toBe(
+      'Memory saved at [brain/main/test.md](flowr:brain/brain/main/test.md)',
+    )
+    expect(prepareStreamingMarkdown('See [Example]')).toBe('See Example')
+    expect(prepareStreamingMarkdown('See [Example](')).toBe('See Example')
+  })
+
   it('hides a link label while its brackets are still streaming', () => {
     expect(prepareStreamingMarkdown('Done — created task:\n- [Water the plants')).toBe('Done — created task:\n- Water the plants')
     expect(prepareStreamingMarkdown('Done — created task:\n- [')).toBe('Done — created task:\n- ')

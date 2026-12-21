@@ -1387,15 +1387,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       )}
                     >
                       <LibraryBig strokeWidth={2} className="w-[18px] h-[18px]" />
-                      <span className="ml-[7px] flex flex-1 items-center gap-[6px] text-left text-[15px] tracking-wide">
+                      <span className="ml-[7px] flex flex-1 items-center justify-between gap-[6px] text-left text-[15px] tracking-wide">
+                        Memory
                         {pendingMemoryCount > 0 ? (
                           <span
                             aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
                             title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            className="h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                            className="mr-[2px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
                           />
                         ) : null}
-                        Memory
                       </span>
                     </button>
                         </>
