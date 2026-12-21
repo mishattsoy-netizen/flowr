@@ -4,6 +4,7 @@ import { readReliabilityState } from '@/lib/vault/reliabilityState'
 import { listRecoveredTurns } from '@/lib/agent/turnJournal'
 import { readReviewQueue } from '@/lib/agent/memoryReview'
 import { readTrackedProcesses } from '@/lib/agent/processRegistry'
+import { getTurnSessionRegistry } from '@/lib/agent/sessions'
 import { localModelState } from '@/lib/agent/localModelState'
 import { readEnv as readVaultEnv } from '@/lib/vault/env'
 
@@ -273,13 +274,23 @@ export async function checkVaultHealth(vault: VaultService, deps: HealthDeps = {
     /* ignore */
   }
   // 7) Interrupted turns (informational in the report; open chat shows the recovery card)
-  const interrupted = listRecoveredTurns(vaultDir).map((t) => ({
-    chatId: t.chatId,
-    turnId: t.turnId,
-    prompt: t.prompt.slice(0, 200),
-    updatedAt: t.updatedAt,
-    textPreview: t.text.slice(0, 160),
-  }))
+  const activeChats = new Set(
+    getTurnSessionRegistry()
+      .snapshot()
+      .filter((s) => !['done', 'error', 'aborted'].includes(s.status) && s.chatId)
+      .map((s) => s.chatId as string),
+  )
+  const interrupted = listRecoveredTurns(vaultDir)
+    // A journal exists for the whole duration of a live reply — only turns that are no longer
+    // running belong in the warning / sidebar dot / banner.
+    .filter((t) => !activeChats.has(t.chatId))
+    .map((t) => ({
+      chatId: t.chatId,
+      turnId: t.turnId,
+      prompt: t.prompt.slice(0, 200),
+      updatedAt: t.updatedAt,
+      textPreview: t.text.slice(0, 160),
+    }))
   if (interrupted.length > 0) {
     checks.push({
       id: 'turns',

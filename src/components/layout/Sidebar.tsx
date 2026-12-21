@@ -454,6 +454,34 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const activeChatId = useChatStore(state => state.activeChatId);
   const chatMode = useChatStore(state => state.mode);
   const chatSessions = useChatStore(state => state.sessions);
+  const [interruptedChatIds, setInterruptedChatIds] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const res = await fetch('/api/vault/health');
+        if (!res.ok) return;
+        const data = (await res.json()) as { interrupted?: Array<{ chatId?: string }> };
+        if (!alive) return;
+        const next = new Set<string>();
+        for (const t of data.interrupted ?? []) if (t.chatId) next.add(t.chatId);
+        setInterruptedChatIds(next);
+      } catch {
+        /* health check is advisory */
+      }
+    };
+    void refresh();
+    const onRefresh = () => void refresh();
+    window.addEventListener('flowr:health-refresh', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    const timer = window.setInterval(onRefresh, 30_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener('flowr:health-refresh', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+    };
+  }, []);
   const isTempChat = chatMode === 'temp';
   const pendingNewChat = chatMode === 'new';
   const isChatHistoryLoading = useChatStore(state => state.conversationsLoading);
@@ -1533,16 +1561,22 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                         <span className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
                                           {(() => {
                                             const sess = chatSessions[conv.id];
-                                            if (!sess) return null;
+                                            const interrupted = interruptedChatIds.has(conv.id);
+                                            if (!sess) {
+                                              if (!interrupted) return null;
+                                              return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                            }
                                             const dot = sess.error
                                               ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
-                                              : sess.waitingApproval
-                                                ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
-                                                : sess.isStreaming
-                                                  ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
-                                                  : sess.unread
-                                                    ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
-                                                    : null;
+                                              : interrupted
+                                                ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
+                                                : sess.waitingApproval
+                                                  ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
+                                                  : sess.isStreaming
+                                                    ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+                                                    : sess.unread
+                                                      ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
+                                                      : null;
                                             if (!dot) return null;
                                             return <span aria-label={dot.label} title={dot.label} className={cn('mr-[5px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
                                           })()}

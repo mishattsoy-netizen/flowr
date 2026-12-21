@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AlertCircle, X } from 'lucide-react'
 import type { HealthCheck, HealthFix, HealthReport } from '@/lib/health'
 import { useStore } from '@/data/store'
+import { useChatStore } from '@/data/chatStore'
 import { cn } from '@/lib/utils'
 
 const DISMISS_KEY = 'flowr.health.dismissed'
@@ -49,12 +50,34 @@ export function HealthStrip() {
 
   useEffect(() => {
     void load()
+    const onRefresh = () => void load()
+    window.addEventListener('flowr:health-refresh', onRefresh)
+    window.addEventListener('focus', onRefresh)
     const t = window.setInterval(() => void load(), 60_000)
-    return () => window.clearInterval(t)
+    return () => {
+      window.clearInterval(t)
+      window.removeEventListener('flowr:health-refresh', onRefresh)
+      window.removeEventListener('focus', onRefresh)
+    }
   }, [load])
 
+  const openInterruptedChat = (chatId: string) => {
+    void useChatStore.getState().openChat(chatId)
+    useStore.getState().setActiveEntityId('chat')
+  }
+
   const issues = useMemo(() => (report?.checks ?? []).filter((c) => c.status !== 'ok'), [report])
-  const signature = useMemo(() => issues.map((c) => `${c.id}:${c.status}`).join('|'), [issues])
+  const signature = useMemo(
+    () =>
+      issues
+        .map((c) =>
+          c.id === 'turns'
+            ? `${c.id}:${c.status}:${(report?.interrupted ?? []).map((t) => `${t.chatId}:${t.turnId}`).join(',')}`
+            : `${c.id}:${c.status}`,
+        )
+        .join('|'),
+    [issues, report],
+  )
   const contentRef = useRef<HTMLDivElement>(null)
   const [multiLine, setMultiLine] = useState(false)
 
@@ -130,18 +153,25 @@ export function HealthStrip() {
         )}
         role="status"
       >
-        <AlertCircle
-          className={cn(
-            'h-3.5 w-3.5 shrink-0',
-            hasError ? 'text-danger' : 'text-amber-500',
-            multiLine ? 'mt-[5px]' : 'mt-0',
-          )}
-          strokeWidth={2}
-        />
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+          <AlertCircle
+            className={cn('h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500')}
+            strokeWidth={2}
+          />
+        </span>
         <div ref={contentRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           {issues.map((c) => (
             <span key={c.id} className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="text-[var(--bone-70)]">{c.message}</span>
+              {c.id === 'turns' && report?.interrupted?.length ? (
+                <button
+                  type="button"
+                  onClick={() => openInterruptedChat(report.interrupted[0].chatId)}
+                  className="flex h-6 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+                >
+                  Open interrupted chat
+                </button>
+              ) : null}
               {c.fix ? (
                 <button
                   type="button"

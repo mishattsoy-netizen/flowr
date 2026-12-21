@@ -13,6 +13,10 @@ import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 
+const notifyHealthRefresh = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
+}
+
 /**
  * Vault-backed chat store (task 5.9). Replaces the legacy Supabase-era chat slice
  * for the chat surface: conversations come from /api/vault/chats, turns come from
@@ -969,6 +973,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           })
           throw new Error(nonOkInfo.message)
         }
+        // The server discards the old turn journal as soon as a new turn starts.
+        notifyHealthRefresh()
         await pumpSse(res, (frame) => {
           if (typeof frame.error === 'string') {
             streamErrored = true
@@ -1436,6 +1442,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         }
       }
       set((s) => ({ recovery: null, messages: s.messages.filter((m) => !m.recovered) }))
+      notifyHealthRefresh()
     },
 
     compress: async () => {
