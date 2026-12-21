@@ -97,6 +97,10 @@ export interface UiMessage {
   errorDismissed?: boolean
   /** User-turn attachments (metadata only; bytes are served from the vault). */
   attachments?: import('@/lib/attachments/types').AttachmentMeta[]
+  /** Assistant pre-tool commentary (kept apart from the final answer bubble). */
+  commentary?: string
+  /** Persisted final process summary, e.g. "Answered who Elon Musk is". */
+  finalStatus?: string | null
   /** Recovered interrupted turn shown as a synthetic message before its journal is resumed/discarded. */
   recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
@@ -588,6 +592,9 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
     ...(meta?.errorDismissed ? { errorDismissed: true } : {}),
     ...(meta?.attachments?.length ? { attachments: meta.attachments } : {}),
+    ...(Array.isArray(meta?.commentary) && meta.commentary.length ? { commentary: meta.commentary.join('\n\n') } : {}),
+
+    ...(typeof meta?.finalStatus === 'string' && meta.finalStatus ? { finalStatus: meta.finalStatus } : {}),
     ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
 }
@@ -1148,7 +1155,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         content: '',
         tools: opts?.preSteps ?? [],
         streaming: true,
-        status: opts?.initialStatus ?? 'thinking',
+        status: opts?.initialStatus ?? null,
         statusProgress: !!opts?.initialStatus,
         startedAt,
         statusStartedAt: startedAt,
@@ -1163,7 +1170,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         mode: s.mode,
         isStreaming: true,
         isCompressing: false,
-        status: opts?.initialStatus ?? 'thinking',
+        status: opts?.initialStatus ?? null,
         waitingApproval: false,
         unread: false,
         error: null,
@@ -1230,6 +1237,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             narrationLive: false,
               durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
               status: null,
+              finalStatus: null,
               error: frame.error as string,
               errorInfo: info,
               statusProgress: false,
@@ -1300,8 +1308,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 progressPct: null,
                 statusStartedAt:
                   frame.status !== m.status
-                    ? m.status === 'thinking' && m.startedAt
-                      ? m.startedAt
+                    ? m.status === null || m.status === 'thinking'
+                      ? (m.startedAt ?? Date.now())
                       : Date.now()
                     : (m.statusStartedAt ?? m.startedAt ?? Date.now()),
               }))
@@ -1325,13 +1333,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
               narration: undefined,
               narrationLive: false,
               narrationKey: null,
-              // Keep a short host-generated label while the answer streams (shown only when steps exist).
-              status: 'Answering…',
               statusProgress: false,
               progressPct: null,
-              statusStartedAt: m.content ? (m.statusStartedAt ?? m.startedAt ?? Date.now()) : Date.now(),
             }))
-            updateSession(sessionKey, { status: 'Answering…' })
             return
           }
           switch (frame.type) {
@@ -1364,27 +1368,33 @@ export const useChatStore = create<ChatState>()((set, get) => {
               }
               break
             }
+            case 'commentary_end':
+              // Move the streamed tool-hop draft out of the answer bubble into commentary (kept,
+              // not retracted to status): no flash/back-to-status, and the final answer streams fresh.
+              patchA((m) => {
+                const piece = m.content.trim()
+                if (!piece) return { ...m, content: '' }
+                return {
+                  ...m,
+                  commentary: m.commentary ? `${m.commentary}\n\n${piece}` : piece,
+                  content: '',
+                }
+              })
+              break
             case 'text_reset':
               // Legacy frame from older streams: clears only the answer draft.
               patchA((m) => ({ ...m, content: '' }))
               break
             case 'thinking':
-              statusLocked = false
               patchA((m) => ({
                 ...m,
                 reasoning: (m.reasoning ?? '') + String(frame.delta ?? ''),
-                status: null,
-                statusProgress: false,
-                progressPct: null,
               }))
-              updateSession(sessionKey, { status: null })
               break
             case 'tool_call':
-              statusLocked = false
               patchA((m) => ({
                 ...m,
                 narrationLive: false,
-                status: null,
                 statusProgress: false,
                 progressPct: null,
                 tools: [
@@ -1392,7 +1402,6 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   { id: String(frame.id), name: String(frame.name), args: frame.args, state: 'running' as const },
                 ],
               }))
-              updateSession(sessionKey, { status: null })
               break
             case 'tool_result':
               patchA((m) => ({
@@ -1414,7 +1423,6 @@ export const useChatStore = create<ChatState>()((set, get) => {
               if (!id) break
               patchA((m) => ({
                 ...m,
-                status: null,
                 statusProgress: false,
                 progressPct: null,
                 approvals: [
@@ -1430,7 +1438,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   },
                 ],
               }))
-              updateSession(sessionKey, { status: null, waitingApproval: true })
+              updateSession(sessionKey, { waitingApproval: true })
               break
             }
             case 'approval_resolved': {
@@ -1509,16 +1517,18 @@ export const useChatStore = create<ChatState>()((set, get) => {
               }
               const final = typeof frame.final === 'string' ? frame.final : ''
               const stopped = frame.aborted === true || frame.stopped === true
+              const finalStatus = typeof frame.finalStatus === 'string' && frame.finalStatus ? frame.finalStatus : null
               patchA((m) => ({
                 ...denyMessageApprovals(m),
                 streaming: false,
                 narration: undefined,
-            narrationLive: false,
+                narrationLive: false,
                 durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
                 status: null,
                 statusProgress: false,
                 progressPct: null,
                 content: final || m.content,
+                finalStatus: stopped ? null : finalStatus,
                 model: typeof frame.model === 'string' ? frame.model : m.model,
                 ...(stopped ? { stopped: true } : {}),
               }))
@@ -1542,6 +1552,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   status: null,
                   statusProgress: false,
                   progressPct: null,
+                  finalStatus: null,
                 }
               : m,
           )
@@ -1558,6 +1569,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             status: null,
             statusProgress: false,
             progressPct: null,
+            finalStatus: null,
             stopped: true,
           }))
           updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false })

@@ -47,6 +47,10 @@ export interface TurnMeta {
   errorDismissed?: boolean
   /** User-turn attachments (Slice 5e) — metadata only; extracted text lives in the vault cache. */
   attachments?: AttachmentMeta[]
+  /** Short pre-tool commentary lines from the assistant (kept separate from the final answer). */
+  commentary?: string[]
+  /** One-line final process summary shown frozen above the finished reply. */
+  finalStatus?: string
 }
 
 export interface TranscriptTurn {

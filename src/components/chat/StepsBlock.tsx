@@ -57,21 +57,37 @@ export function StatusText({ label, className }: { label: string; className?: st
   )
 }
 
-/** Live elapsed timer shown next to a status while the model works. */
-export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
+function formatElapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`
+}
+
+/** Live elapsed timer shown next to a status while the model works (or frozen when finished). */
+export function ElapsedTimer({ startedAt, frozenMs }: { startedAt?: number; frozenMs?: number }) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
-    if (!startedAt) return
+    if (frozenMs !== undefined || !startedAt) return
     const tick = () => setSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)))
     tick()
     const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
-  }, [startedAt])
-  if (!startedAt) return null
-  const s = seconds
+  }, [startedAt, frozenMs])
+  if (frozenMs === undefined && !startedAt) return null
+  const text = frozenMs !== undefined ? formatElapsed(frozenMs) : formatElapsed(seconds * 1000)
   return (
-    <span className="inline-flex min-w-[26px] shrink-0 items-center justify-end whitespace-nowrap text-[13px] leading-none tabular-nums text-[var(--bone-35)]">
-      {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap text-[13px] leading-none tabular-nums text-[var(--bone-35)]">
+      {text}
+    </span>
+  )
+}
+
+/** Three orange dots (AI accent) shown before the status while a turn is live. */
+export function StatusDots() {
+  return (
+    <span className="status-dots" aria-hidden="true">
+      <span />
+      <span />
+      <span />
     </span>
   )
 }
@@ -153,8 +169,9 @@ function progressFill(
 }
 
 /**
- * One-line live status: label + elapsed timer + optional trailing control (arrow) all on the same
- * row, vertically centered, with fixed 8px gaps. Blocking waits add a thin progress bar underneath.
+ * One-line live status: orange loader dots + label + elapsed timer + optional trailing control
+ * (arrow), all vertically centered on one row. Label→timer gap is 6px; timer→arrow is 8px (same as
+ * the settled "Worked for Xs ›" row). Shows only the dots while waiting for the first status label.
  */
 export function StatusLine({
   label,
@@ -177,6 +194,7 @@ export function StatusLine({
   holdMs?: number
 }) {
   const current = useStatusView(label, holdMs)
+  const hasLabel = current.trim().length > 0
   // Resuming a live turn (re-entering the chat) must not restart the fill or slide animation.
   const [fill, setFill] = useState(() => progressFill(progress, pct, current, startedAt, statusStartedAt))
   const [entered, setEntered] = useState(false)
@@ -202,19 +220,26 @@ export function StatusLine({
 
   return (
     <span className="inline-flex min-w-0 max-w-full flex-col gap-1 text-left">
-      <span className="flex min-w-0 max-w-full items-center gap-2">
-        <span className="relative flex min-w-0 items-center overflow-hidden">
-          <span
-            key={current}
-            className={cn('inline-flex min-w-0 max-w-full', entered && 'status-enter')}
-          >
-            <StatusText label={current} className="block truncate whitespace-nowrap" />
+      <span className="flex min-w-0 max-w-full items-center">
+        <StatusDots />
+        {hasLabel ? (
+          <span className="ml-2 flex min-w-0 items-center">
+            <span className="relative flex min-w-0 items-center overflow-hidden">
+              <span
+                key={current}
+                className={cn('inline-flex min-w-0 max-w-full', entered && 'status-enter')}
+              >
+                <StatusText label={current} className="block truncate whitespace-nowrap" />
+              </span>
+            </span>
+            <span className="ml-1.5 flex shrink-0 items-center">
+              <ElapsedTimer startedAt={startedAt} />
+            </span>
           </span>
-        </span>
-        <ElapsedTimer startedAt={startedAt} />
-        {trailing}
+        ) : null}
+        {hasLabel && trailing ? <span className="ml-2 flex shrink-0 items-center">{trailing}</span> : null}
       </span>
-      {progress ? (
+      {progress && hasLabel ? (
         <span className="block h-[2px] w-full min-w-[240px] overflow-hidden rounded-full bg-[var(--bone-10)]">
           <span
             className="block h-full rounded-full bg-[var(--brand-blue)] transition-[width] duration-200 ease-out"
@@ -585,8 +610,10 @@ interface StepsBlockProps {
   startedAt?: number
   /** Epoch ms when the current status label began (keeps progress fill stable across remounts). */
   statusStartedAt?: number
-  /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
+  /** Total time the reply took (ms) — shown next to the final status / in "Worked for 12s". */
   durationMs?: number
+  /** One-line final process summary (e.g. "Answered who Elon Musk is"); falls back to "Worked for Xs". */
+  finalStatus?: string | null
 }
 
 /**
@@ -603,53 +630,77 @@ export function StepsBlock({
   startedAt,
   statusStartedAt,
   durationMs,
+  finalStatus,
 }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
-  const runningTool = tools.find((t) => t.state === 'running')
   const total = tools.length + (reasoning ? 1 : 0)
-  const liveLabel = runningTool
-    ? `${toolTitle(runningTool.name, runningTool.args)} ${toolArgHint(runningTool.name, runningTool.args)}…`.trim()
-    : status || 'Thinking…'
+  const hasDetails = total > 0
+  // Live rows appear even without tools/reasoning (waiting loader → status → frozen final summary).
+  if (!streaming && !hasDetails && !finalStatus) return null
 
-  if (total === 0) return null
-
-  const settledLabel =
-    typeof durationMs === 'number' && durationMs > 0
-      ? `Worked for ${formatDuration(durationMs)}`
-      : `${total} ${total === 1 ? 'step' : 'steps'}`
+  const hasDuration = typeof durationMs === 'number' && durationMs > 0
+  const fallbackLabel = hasDuration ? `Worked for ${formatDuration(durationMs!)}` : `${total} ${total === 1 ? 'step' : 'steps'}`
+  const settledLabel = finalStatus || fallbackLabel
 
   return (
     <div className="flex flex-col">
-      <button
-        type="button"
-        onClick={() => setOpenAll((v) => !v)}
-        className="flex min-h-8 w-fit max-w-full items-center gap-2 py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
-      >
-        {streaming ? (
+      {streaming ? (
+        <button
+          type="button"
+          onClick={() => setOpenAll((v) => !v)}
+          disabled={!hasDetails}
+          className="flex min-h-8 w-fit max-w-full items-center py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)] disabled:pointer-events-none"
+        >
           <StatusLine
-            label={liveLabel}
-            progress={progress && !runningTool}
-            pct={progress && !runningTool ? (progressPct ?? null) : null}
+            label={status ?? ''}
+            progress={progress}
+            pct={progress ? (progressPct ?? null) : null}
             startedAt={startedAt}
             statusStartedAt={statusStartedAt}
             trailing={<Arrow open={openAll} />}
           />
-        ) : (
-          <>
-            <span>{settledLabel}</span>
-            <Arrow open={openAll} />
-          </>
-        )}
-      </button>
-
-      <Collapse open={openAll}>
-        <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]">
-          {reasoning ? <ReasoningStep text={reasoning} first /> : null}
-          {tools.map((t, i) => (
-            <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
-          ))}
+        </button>
+      ) : hasDetails ? (
+        <button
+          type="button"
+          onClick={() => setOpenAll((v) => !v)}
+          className="flex min-h-8 w-fit max-w-full items-center py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        >
+          <span className="flex min-w-0 max-w-full items-center">
+            <span className="truncate">{settledLabel}</span>
+            {finalStatus && hasDuration ? (
+              <span className="ml-1.5 flex shrink-0 items-center">
+                <ElapsedTimer frozenMs={durationMs} />
+              </span>
+            ) : null}
+            <span className="ml-2 flex shrink-0 items-center">
+              <Arrow open={openAll} />
+            </span>
+          </span>
+        </button>
+      ) : (
+        <div className="flex min-h-8 w-fit max-w-full items-center py-0.5 text-left text-[14px] text-[var(--bone-60)]">
+          <span className="flex min-w-0 max-w-full items-center">
+            <span className="truncate">{settledLabel}</span>
+            {finalStatus && hasDuration ? (
+              <span className="ml-1.5 flex shrink-0 items-center">
+                <ElapsedTimer frozenMs={durationMs} />
+              </span>
+            ) : null}
+          </span>
         </div>
-      </Collapse>
+      )}
+
+      {hasDetails ? (
+        <Collapse open={openAll}>
+          <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]">
+            {reasoning ? <ReasoningStep text={reasoning} first /> : null}
+            {tools.map((t, i) => (
+              <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
+            ))}
+          </div>
+        </Collapse>
+      ) : null}
     </div>
   )
 }

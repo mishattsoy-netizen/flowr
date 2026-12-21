@@ -250,14 +250,15 @@ describe('per-chat model selection', () => {
 })
 
 describe('chat route — plain answers and transcripts', () => {
-  it('cloud providers get a plain Thinking… status instead of the local progress bar', async () => {
+  it('cloud providers show no default Thinking… while waiting; first label is the narrated stage', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
     const m = scriptedModel([{ deltas: ['Hi'] }])
     const { chat } = handlers(m.client)
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
     const { frames } = await readSse(res)
-    const statuses = frames.filter((f) => typeof f.status === 'string')
-    expect(statuses[0]).toEqual({ status: 'Thinking…' })
+    const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => f.status)
+    expect(statuses[0]).toBe('Writing the answer')
+    expect(statuses).not.toContain('Thinking…')
     // no simulated/fake progress bar for cloud models — progress frames are local-only
     expect(frames.some((f) => f.progress === true)).toBe(false)
     expect(frames.some((f) => f.type === 'progress')).toBe(false)
@@ -302,7 +303,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(done).toBe(true)
 
     expect(frames[0]).toEqual({ contextWindow: 8192 })
-    expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Processing…', progress: true })
+    expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Thinking…', progress: true })
     const streamed = frames
       .filter((f) => typeof f.content === 'string' && f.content)
       .map((f) => String(f.content))
@@ -349,27 +350,30 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client)
     const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'check my tasks' })))
     expect(done).toBe(true)
-    // Tool-hop text streams tentatively into the bubble, then is retracted (text_reset) and sent
-    // as narration when the tool call arrives; the final hop streams as the answer.
-    expect(frames.filter((f) => f.type === 'narration' && typeof f.text === 'string').map((f) => f.text)).toEqual([
-      'I am listing the files. ',
-      'I am checking your tasks. ',
-    ])
-    expect(frames.filter((f) => f.type === 'text_reset').length).toBe(2)
-    let answer = ''
-    for (const f of frames) {
-      if (f.type === 'text_reset') answer = ''
-      else if (typeof f.content === 'string' && f.content) answer += String(f.content)
-    }
-    expect(answer).toBe('All done — you have 0 tasks.')
-    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'All done — you have 0 tasks.' })
+    // Tool-hop text is moved out of the answer via commentary_end (kept as commentary, not
+    // retracted to status); the final hop streams as the answer.
+    expect(frames.filter((f) => f.type === 'commentary_end')).toHaveLength(2)
+    expect(frames.some((f) => f.type === 'text_reset')).toBe(false)
+    const answer = frames
+      .filter((f) => typeof f.content === 'string' && f.content)
+      .map((f) => String(f.content))
+      .join('')
+    expect(answer).toContain('All done — you have 0 tasks.')
+    const doneFrame = frames.find((f) => f.type === 'done')
+    expect(doneFrame).toMatchObject({ type: 'done', final: 'All done — you have 0 tasks.' })
+    // Hierarchical status narration: one host label on first tool, then finalizing on the answer.
+    const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => String(f.status))
+    expect(statuses).toContain('Writing the answer')
+    expect(new Set(statuses).size).toBeLessThanOrEqual(4)
 
     const chats = await repo.listChats()
     expect(chats).toHaveLength(1)
     const saved = await repo.getChat(chats[0].id)
-    expect(saved?.body).toContain('All done — you have 0 tasks.')
-    expect(saved?.body).not.toContain('I am listing the files')
-    expect(saved?.body).not.toContain('I am checking your tasks')
+    const turns = parseChatTurns(saved!.body)
+    const lastAssistant = turns[turns.length - 1]
+    expect(lastAssistant.content).toBe('All done — you have 0 tasks.')
+    expect(lastAssistant.meta?.commentary).toEqual(['I am listing the files.', 'I am checking your tasks.'])
+    expect(lastAssistant.meta?.finalStatus).toBe('Reviewed my tasks')
     expect(saved?.body).toContain('"name":"list_tasks"')
   })
 

@@ -41,7 +41,7 @@ import {
   type UiSummary,
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
-import { StepsBlock, StatusLine } from './StepsBlock'
+import { StepsBlock } from './StepsBlock'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
 import { QuestionnaireCard } from './QuestionnaireCard'
 import { ToolCardSummary } from './ToolCardSummary'
@@ -454,8 +454,7 @@ const MessageRow = memo(function MessageRow({
   }
   const hasSteps = !!m.reasoning || m.tools.length > 0
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
-  const showSteps = hasSteps && !hideProcess
-  const showStatus = !showSteps && !!m.streaming && !!m.status && !m.content
+  const showProcess = !hideProcess && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {
@@ -481,7 +480,7 @@ const MessageRow = memo(function MessageRow({
           Context compressed · {formatTokens(m.contextCompressed.tokensBefore)} → {formatTokens(m.contextCompressed.tokensAfter)}
         </div>
       ) : null}
-      {showSteps ? (
+      {showProcess ? (
         <StepsBlock
           reasoning={settings.showThinking ? m.reasoning : undefined}
           tools={m.tools}
@@ -492,20 +491,15 @@ const MessageRow = memo(function MessageRow({
           startedAt={m.startedAt}
           statusStartedAt={m.statusStartedAt}
           durationMs={m.durationMs}
+          finalStatus={m.finalStatus ?? null}
         />
       ) : null}
-      {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
-      {showStatus ? (
-        <div className="flex items-center py-0.5">
-          <StatusLine
-            label={m.status ?? 'Thinking…'}
-            progress={!!m.statusProgress && !m.narration}
-            pct={m.progressPct ?? null}
-            startedAt={m.startedAt}
-            statusStartedAt={m.statusStartedAt}
-          />
+      {m.commentary ? (
+        <div className="max-w-full whitespace-pre-wrap break-words text-[14px] leading-[1.6] text-[var(--bone-60)]">
+          {m.commentary}
         </div>
       ) : null}
+      {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {settings.toolCards === 'keep' && (m.toolCards?.length ?? 0) > 0 ? (
         <div className="flex flex-col items-start gap-1.5">
           {m.toolCards!.map((card) => (

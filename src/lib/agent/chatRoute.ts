@@ -43,6 +43,7 @@ import type { FlowrConfig } from '@/lib/vault/schemas';
 import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
 import { scheduleMemoryReview } from './memoryReview';
 import { appendUsage } from './usageStore';
+import { FINALIZING_STATUS, LONG_RUN_STATUS, finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator';
 import { getModelCapabilities } from './modelCapabilities';
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
@@ -346,6 +347,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         let slot: AcquiredSlot | null = null
         let abortCleanup: (() => void) | null = null
         let pollStop: (() => void) | null = null
+        let longTimer: ReturnType<typeof setTimeout> | null = null
+        const clearLongTimer = () => {
+          if (longTimer) clearTimeout(longTimer)
+          longTimer = null
+        }
         const writeJournal = (ev: JournalEventInput) => {
           if (journalVaultDir && journalChatId) {
             appendTurnEvent(journalVaultDir, journalChatId, { ...ev, at: Date.now() } as Parameters<typeof appendTurnEvent>[2])
@@ -705,6 +711,21 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolResults: Array<{ id: string; name: string; ok: boolean; summary: string }> = []
           const toolLines: string[] = []
           let text = ''
+          const intentNarration = narratePrompt(typedPrompt || prompt, attachments.length > 0)
+          const commentaryParts: string[] = []
+          const toolNames: string[] = []
+          let usedTools = false
+          let phase: 'boot' | 'thinking' | 'working' | 'long' | 'final' | 'done' = 'boot'
+          const scheduleLongRun = () => {
+            clearLongTimer()
+            longTimer = setTimeout(() => {
+              if (phase === 'working') {
+                phase = 'long'
+                sendStatus(LONG_RUN_STATUS)
+              }
+            }, 9000)
+            if (typeof (longTimer as { unref?: () => void }).unref === 'function') (longTimer as { unref: () => void }).unref()
+          }
           let currentHop: number | null = null
           let reasoningFull = ''
           const turnStartedAt = Date.now()
@@ -816,16 +837,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           }
 
           const streamStartedAt = Date.now()
-          // A model hop that calls tools writes live narration; it must never pile into the final answer.
-          // Flush the current draft as narration when the hop ends (first tool call or a new hop's text).
-          // Text streams into the answer bubble immediately. If that hop turns out to call a tool,
-          // its draft is retracted from the bubble and replayed as narration (status/log only).
-          const flushNarration = () => {
-            if (!text) return
-            const piece = text
+          // Tool-hop text is model commentary, not the final answer: move it out of the answer
+          // (keeping it visible instead of retracting), then let the final hop stream into the bubble.
+          const flushCommentary = () => {
+            const piece = text.trim()
             text = ''
-            send({ type: 'text_reset' })
-            send({ type: 'narration', text: piece, ...(currentHop !== null ? { hop: currentHop } : {}) })
+            if (!piece) return
+            commentaryParts.push(piece)
+            send({ type: 'commentary_end' })
             writeJournal({ type: 'narration', text: piece })
           }
           if (!aborted) {
@@ -835,7 +854,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               const st = await localModelState(prov, baseUrl, cfg.model.model)
               const wasLoading = !!(st && !st.loaded && st.loading)
               if (wasLoading) sendStatus('Loading local model…', true)
-              else sendStatus('Processing…', true)
+              else sendStatus('Thinking…', true)
 
               let lastPct: number | null = null
               let lastStateCheck = Date.now()
@@ -846,10 +865,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   if (lastStatus === 'Loading local model…' && Date.now() - lastStateCheck > 1400) {
                     lastStateCheck = Date.now()
                     const s2 = await localModelState(prov, baseUrl, cfg.model.model)
-                    if (s2?.loaded) sendStatus('Processing…', true)
+                    if (s2?.loaded) sendStatus('Thinking…', true)
                   }
                   // Real prompt-processing progress (LM Studio server log; llama-server sends its own frames)
-                  if (prov === 'lmstudio' && (lastStatus === 'Processing…' || lastStatus === null)) {
+                  if (prov === 'lmstudio' && (lastStatus === 'Thinking…' || lastStatus === 'Loading local model…' || lastStatus === null)) {
                     const pct = await lmStudioPromptProgress(cfg.model.model, streamStartedAt)
                     if (pct !== null && pct !== lastPct && pollTimer) {
                       lastPct = pct
@@ -858,12 +877,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   }
                 })()
               }, 400)
-            } else {
-              // Cloud providers (Gemini, OpenRouter) report no progress — plain status + elapsed
-              // timer only. The progress bar is reserved for local model loading / prompt
-              // processing (llama-server frames, LM Studio log polling), never for cloud.
-              sendStatus('Thinking…')
             }
+            // Cloud providers: wait silently with only the animated loader until the first status
+            // (first tool action or first answer token) — never flash a default "Thinking…" label.
           }
 
           if (!aborted) for await (const ev of engine.stream({
@@ -881,25 +897,32 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           })) {
             if (ev.type !== 'status') stopPoll()
             switch (ev.type) {
-              case 'status':
-                if (!(ev.label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer)) {
-                  lastStatus = ev.label
-                  send({ status: ev.label, ...(ev.progress ? { progress: true } : {}) })
-                  writeJournal({ type: 'status', label: ev.label })
+              case 'status': {
+                const label = ev.label
+                if (localProvider && (label === 'Loading local model…' || label === 'Processing…' || label === 'Thinking…')) {
+                  if (label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer) break
+                  sendStatus(label, ev.progress === true)
+                  if (phase === 'boot' && label === 'Thinking…') phase = 'thinking'
+                } else if (/^Connection problem/i.test(label)) {
+                  sendStatus(label)
                 }
+                // All other engine/tool statuses are superseded by the hierarchical narration.
                 break
+              }
               case 'progress':
-                if (lastStatus === 'Processing…' || lastStatus === 'Loading local model…') {
+                if (lastStatus === 'Thinking…' || lastStatus === 'Processing…' || lastStatus === 'Loading local model…') {
                   send({ type: 'progress', phase: ev.phase, pct: ev.pct })
                 }
                 break
               case 'text': {
                 const hopId = typeof ev.hop === 'number' ? ev.hop : null
-                if (hopId !== null && currentHop !== null && hopId !== currentHop) flushNarration()
                 if (hopId !== null) currentHop = hopId
+                if (phase !== 'final') {
+                  clearLongTimer()
+                  phase = 'final'
+                  sendStatus(FINALIZING_STATUS)
+                }
                 text += ev.delta
-                // Stream into the answer bubble live. If a tool call follows in this hop,
-                // flushNarration() retracts it (text_reset) and sends it as narration instead.
                 send({ content: ev.delta })
                 writeJournal({ type: 'text', delta: ev.delta })
                 break
@@ -909,12 +932,20 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 send({ type: 'thinking', delta: ev.delta })
                 writeJournal({ type: 'thinking', delta: ev.delta })
                 break
-              case 'tool_call':
-                flushNarration()
+              case 'tool_call': {
+                flushCommentary()
+                toolNames.push(ev.name)
+                if (!usedTools || phase === 'final') {
+                  usedTools = true
+                  phase = 'working'
+                  sendStatus(localProvider ? hostToolStatus(ev.name) : intentNarration.working)
+                  scheduleLongRun()
+                }
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 break
+              }
               case 'tool_result':
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
@@ -1009,8 +1040,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return finish()
           }
 
+          clearLongTimer()
+          phase = 'done'
           const final = text.length ? text : doneText
           const stopped = aborted === true
+          const finalStatus = finalStatusFor(intentNarration, toolNames, stopped)
           recordUsage(final, true)
           if (chatId && !isTemp) {
             if (final.trim() || stopped) {
@@ -1020,6 +1054,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 ...(usage ? { tokens: usage } : {}),
                 contextWindow,
                 model: model.label,
+                ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
+                ...(finalStatus ? { finalStatus } : {}),
                 ...(stopped ? { stopped: true } : {}),
               })
               const saved = await repo.appendTurn(chatId, {
@@ -1088,11 +1124,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             steps,
             turnId,
             ...(usage ? { usage } : {}),
+            ...(finalStatus ? { finalStatus } : {}),
             ...(aborted ? { aborted: true, stopped: true } : {}),
           })
           if (session) sessions.finish(session, finalSessionStatus)
           finish()
         } catch (e) {
+          clearLongTimer()
           pollStop?.()
           const info = classifyAgentError({ message: errorMessage(e), provider: errorProvider, model: errorModel })
           writeJournal({ type: 'error', message: info.message, code: info.code })
@@ -1105,6 +1143,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (session) sessions.finish(session, 'error')
           finish()
         } finally {
+          clearLongTimer()
           // Any approval still pending when the turn ends (abort, error, disconnect) resolves as deny.
           approvalBridge.denyAll(turnApprovalIds)
           turnApprovalIds.clear()
