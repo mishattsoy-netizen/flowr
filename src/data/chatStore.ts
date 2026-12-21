@@ -93,6 +93,8 @@ export interface UiMessage {
   stopped?: boolean
   /** Structured error card model for a failed turn (Slice 5d.2). */
   errorInfo?: AgentErrorInfo | null
+  /** The user dismissed the full error card; it collapses to a compact history chip. */
+  errorDismissed?: boolean
   /** Recovered interrupted turn shown as a synthetic message before its journal is resumed/discarded. */
   recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
@@ -306,6 +308,8 @@ export interface ChatState {
   renameChat: (id: string, title: string) => Promise<void>
   setFavorite: (id: string, favorite: boolean) => Promise<void>
   clearNotice: () => void
+  /** Collapse the active chat's last error card to a compact chip so the user can keep chatting. */
+  dismissError: () => void
   setReplyTo: (target: ReplyTarget | null) => void
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
@@ -1566,6 +1570,22 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     clearNotice: () => set({ notice: null }),
+
+    dismissError: () =>
+      set((st) => {
+        let idx = -1
+        for (let i = st.messages.length - 1; i >= 0; i--) {
+          const m = st.messages[i]
+          if (m.role === 'assistant' && m.errorInfo) {
+            idx = i
+            break
+          }
+        }
+        if (idx < 0) return st
+        return {
+          messages: st.messages.map((m, i) => (i === idx ? { ...m, errorDismissed: true } : m)),
+        }
+      }),
     setReplyTo: (target) => set({ replyTo: target }),
     setChatSettings: (patch) => set({ chatSettings: { ...get().chatSettings, ...patch } }),
 

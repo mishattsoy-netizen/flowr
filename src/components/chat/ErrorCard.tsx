@@ -14,10 +14,13 @@ import { cn } from '@/lib/utils'
 export function ErrorCard({
   info,
   onRetry,
+  onDismiss,
 }: {
   info: AgentErrorInfo
   /** Override default store Retry (optional). */
   onRetry?: () => void
+  /** Dismiss the full card (collapses to a compact history chip; the chat stays usable). */
+  onDismiss?: () => void
 }) {
   const [showRaw, setShowRaw] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(() =>
@@ -70,8 +73,17 @@ export function ErrorCard({
           {info.hint ? <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">{info.hint}</p> : null}
         </div>
       </div>
-      {info.actions.length > 0 ? (
+      {onDismiss || info.actions.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          {onDismiss ? (
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="btn-press flex h-8 items-center justify-center rounded-[8px] px-2.5 text-[13px] font-medium text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            >
+              Dismiss
+            </button>
+          ) : null}
           {info.actions.map((a) => {
             const primary = a.kind === 'primary'
             const cooling = (a.id === 'retry' || a.id === 'wait') && secondsLeft > 0

@@ -423,12 +423,12 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {m.errorInfo ? (
-        isLast && !m.streaming ? (
-          <ErrorCard info={m.errorInfo} />
+        isLast && !m.streaming && !m.errorDismissed ? (
+          <ErrorCard info={m.errorInfo} onDismiss={() => useChatStore.getState().dismissError()} />
         ) : (
           <HistoryNoticeChip
             icon={<AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />}
-            label={m.errorInfo.title}
+            label={m.errorDismissed ? 'Error dismissed' : m.errorInfo.title}
             title={m.errorInfo.message}
           />
         )

@@ -114,9 +114,7 @@ export function HealthStrip() {
   const contentRef = useRef<HTMLDivElement>(null)
   const [multiLine, setMultiLine] = useState(false)
 
-  const hasInterrupted = interrupted.length > 0
-  // Interrupted replies are actionable and stay visible until resolved — don't let an old dismissal hide them.
-  const hidden = !report || !issues.length || (!hasInterrupted && !!dismissedSig && dismissedSig === signature)
+  const hidden = !report || !issues.length || (!!dismissedSig && dismissedSig === signature)
 
   // A one-line warning centers icon, message and controls; a wrapped/two-line warning anchors the
   // icon to the first row and keeps the close button in the top-right corner.
@@ -234,17 +232,15 @@ export function HealthStrip() {
             )
           })}
         </div>
-        {!hasInterrupted ? (
-          <button
-            type="button"
-            aria-label="Dismiss health warnings"
-            title="Dismiss until the problem changes"
-            onClick={dismiss}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          aria-label="Dismiss health warnings"
+          title="Dismiss until the problem changes"
+          onClick={dismiss}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+        >
+          <X className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
       </div>
     </div>
   )
