@@ -218,7 +218,7 @@ export function MemorySettingsPanel({
       description="How Flowr learns, how much it remembers and which model reviews your conversations."
       onClose={onClose}
       width={690}
-      bodyClassName="max-h-[58vh] space-y-4 overflow-y-auto pr-1"
+      bodyClassName="max-h-[58vh] space-y-4 overflow-y-auto overscroll-contain pr-1"
       actions={
         <PopupButton variant="secondary" onClick={onClose}>
           Done

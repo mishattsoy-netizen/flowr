@@ -87,7 +87,7 @@ export function Popup({
     <Portal>
       <div className="fixed inset-0 z-[400] flex items-center justify-center p-5">
         <div
-          className="flowr-popup-backdrop absolute inset-0 bg-black/55 backdrop-blur-[3px]"
+          className="flowr-popup-backdrop absolute inset-0 bg-black/60"
           onClick={canDismiss ? onClose : undefined}
         />
         <div
