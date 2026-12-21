@@ -945,3 +945,57 @@ Unified semantic colour palette across pills/dots/priority/kanban/settings/butto
 
 ### UI polish 5 — danger rules, synced menus, opaque tone fills, accent palette ✅ done (2026-12-21)
 Locked accent swatches to the semantic palette; replaced all translucent colored button/pill/tab fills with opaque tone tokens; unified soft vs main danger controls (always-red medium text/icon, red fill on hover); centralized every options popup on one menu token/CSS system.
+
+---
+
+## Backlog — captured 2026-12-22 (post-Slice 5e reliability/attachments pass)
+
+> Everything still open from the attachment/agent reliability review, the Claude suggestions, the
+> assets-tool discussion and the interactive-pages spec. Completed fixes from the same pass are
+> recorded in `docs/DECISIONS.md` (per-chat model + context, refresh reattach via
+> `/api/ai/chat/active`, real attachment history hydration, idle local timeouts, single-line host
+> status + streamed answer bubbles, Windows multi-line shell fix, `.page.html` guard).
+
+### Done in the 5e follow-up pass (for traceability)
+- [x] Hermes-aligned limits: 10 files/message, images 25 MB, PDF 50 MB / 25 pages, audio/video 64 MB, total 100 MB.
+- [x] Native PDF/file input when the model advertises it, extracted text otherwise; LM Studio `type: "vlm"` counts as vision.
+- [x] Attachment memory: `toAgentHistory()` + loop history preserve rehydrated image/PDF parts and text; retry/continue reattach last user files; no vault searching for attached files.
+- [x] Per-chat model/provider/context persistence and body model override; live background + refresh reattach through `/api/ai/chat/active`; health ignores live journals; Stop waits for journal cleanup; HealthStrip 300ms confirmation.
+- [x] Local providers use a 10-minute idle timeout reset per streamed chunk (no 120s mid-generation kill); cloud stays 120s.
+- [x] Final answers stream into the message bubble; tool-hop text retracts via `text_reset` + narration; status row shows only short host labels, single line, label + timer + arrow centered on one row with 8px gaps.
+- [x] Windows multi-line commands run via PowerShell; interactive pages blocked with prompt + `run_command` guard until implemented.
+
+### Slice 5f — Attachments v2 (next agent/UI slice)
+- [ ] **5f.1 Vault assets tool**: one read-only-by-scope tool with actions `list_assets`, `search_assets` (name/kind/date/size/message), and `attach_asset` to send an existing `assets/chat/*` file back into the current/next reply as a real attachment card. Restrict paths to the vault's `assets/chat`, reuse attachment metadata/store, no arbitrary FS access, require explicit user request to reuse/send, cap results, no shell access to `assets`. UI renders assistant-sent attachments with the same compact chips/viewer. Tests: path traversal, missing asset, duplicate attach, metadata lookup, chat round-trip.
+- [ ] **5f.2 Attachment recall v2** (Claude suggestions):
+  - [ ] Save an image caption/OCR summary on first vision use; include it in rebuilt history so non-vision models and compacted chats can recall images.
+  - [ ] Add attachment manifest lines to context (`[a1: screenshot.png, image, "…"]`) and keep them when history is trimmed/compressed.
+  - [ ] Re-attach raw image pixels only for the last 1–2 turns when the model has vision (or on explicit request); older turns rely on the caption + manifest.
+  - [ ] For large text/PDF keep extracted text in history when it fits; otherwise keep a summary + id and let the agent fetch it via assets tool (`read_attachment` / `view_attachment`).
+  - [ ] Expose `read_attachment(id)` / `view_attachment(id)` (or actions on the 5f.1 assets tool) for on-demand access.
+- [ ] **5f.3 Capability overrides & fallbacks**:
+  - [ ] Settings → Models manual capability override for local models (vision, PDF/file, audio, tools, context window).
+  - [ ] Image on a non-vision model: optional OCR/vision-fallback description instead of only blocking, with an explicit "sent as description/OCR" notice.
+  - [ ] PDF on a non-vision model: text extraction (done) plus optional page images when the model has vision.
+  - [ ] Audio transcription support/notice (currently explicitly unsupported).
+  - [ ] Keep per-attachment labels accurate: sent as image / sent as file / extracted text / description / unsupported.
+- [ ] **5f.4 Status polish v2**:
+  - [ ] Delay the first live label ~300ms so very fast replies don't flash.
+  - [ ] Aggregate repeated tool labels (e.g. "Reading notes (5)") instead of repeating identical statuses.
+  - [ ] Optional fixed-height/crossfade container for status label swaps; keep label + timer + arrow single-line and centered.
+  - [ ] Review tool label length so statuses stay one line without mid-sentence cutoffs.
+- [ ] **5f.5 Attachment gaps / housekeeping**:
+  - [ ] Office docs/archives support or clearer unsupported notice.
+  - [ ] Scanned PDF OCR path (when no native PDF model).
+  - [ ] Clean up orphan `.flowr/cache/attachments/meta` and `text` entries together with orphan assets.
+  - [ ] Optional Attachment library view/browser for `assets/chat` (user-facing, not just agent tool).
+  - [ ] Multi-file mixed-attachment regression live tests (md + image + PDF current turn and follow-up) kept in CI/QA notes.
+
+### Slice 5g — Interactive pages & inline chat widgets (spec captured)
+- Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet).
+- [ ] **5g.1 Shared sandboxed renderer**: HTML/SVG iframe (`sandbox="allow-scripts"`, no same-origin), CSP/network restrictions, auto-resize, design-system CSS variable injection, streaming-safe script execution.
+- [ ] **5g.2 Message bridge**: `sendPrompt`, `openLink`, `vault.*` (pages), `page.storage.get/set/delete/list`, `bridgeVersion`, source/schema validation.
+- [ ] **5g.3 Inline widgets**: `render_widget` tool, message history persistence, toolbar (Save as page / Copy / Download), unavailable fallback, agent guidance + design-system skill.
+- [ ] **5g.4 Interactive pages**: `.page.html` page type in vault/index/sidebar/file tree, create/read/update tools, promote widget to page, per-page storage, vault data bridge, export/templates, tests.
+- [ ] **5g.5 Security + chaos tests**: CSP, bridge validation, size limits, broken page/widget fallback, offline behavior, compiled-library allowlist.
+- [ ] **5g.6 Remove interim guard** (`run_command` `.page.html` block + prompt "not implemented" note) only when 5g lands, and update system prompt/skill docs.
