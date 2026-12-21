@@ -330,6 +330,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let attachments: AttachmentMeta[] = []
           const attachmentParts: import('./models/types').ModelAttachment[] = []
           let attachmentText = ''
+          let capabilities: import('@/lib/attachments/types').ModelCapabilities | null = null
           try {
             attachments = await resolveAttachmentsForSend(vaultDir, body.attachments, { temp: isTemp })
           } catch (e) {
@@ -338,6 +339,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (attachments.length) {
             const getCaps = deps.getCapabilities ?? getModelCapabilities
             const caps = await getCaps(cfg.model.provider, cfg.model.model, cfg)
+            capabilities = caps
             const check = validateAttachments(attachments, caps)
             if (!check.ok) {
               return fail(
@@ -350,7 +352,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             }
             const blocks: string[] = []
             for (const att of attachments) {
-              if (att.kind === 'image' || att.kind === 'video') {
+              if (att.kind === 'pdf' && capabilities?.pdf) {
+                // Native file/PDF input: send the PDF itself instead of extracted text.
+                try {
+                  const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+                  attachmentParts.push({ kind: 'pdf', mime: att.mime || 'application/pdf', data: bytes, name: att.name })
+                } catch (e) {
+                  return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))
+                }
+              } else if (att.kind === 'image' || att.kind === 'video') {
                 try {
                   const { bytes } = await readAttachmentBytes(vaultDir, att.path)
                   attachmentParts.push({ kind: att.kind, mime: att.mime, data: bytes, name: att.name })

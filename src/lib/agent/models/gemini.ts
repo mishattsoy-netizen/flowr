@@ -151,7 +151,7 @@ function toGeminiContents(messages: ChatMessage[]): { system: string; contents: 
       const parts: Array<Record<string, unknown>> = []
       if (m.content) parts.push({ text: m.content })
       for (const a of m.attachments ?? []) {
-        if (a.kind === 'image' || a.kind === 'video') {
+        if (a.kind === 'image' || a.kind === 'video' || a.kind === 'pdf') {
           parts.push({ inlineData: { mimeType: a.mime, data: a.data.toString('base64') } })
         }
       }

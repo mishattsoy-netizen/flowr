@@ -4,7 +4,7 @@ import type { FlowrConfig } from '@/lib/vault/schemas';
 
 const TTL_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4_000;
-const DEFAULT_MAX_IMAGES = 8;
+const DEFAULT_MAX_IMAGES = 10;
 const DEFAULT_MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 interface CacheEntry {
@@ -32,6 +32,7 @@ function geminiCapabilities(model: string): ModelCapabilities {
     model,
     vision: /^gemini-/.test(id) && !legacyTextOnly,
     video: /^gemini-(1\.5|2|3|4|pro|flash|ultra)/.test(id),
+    pdf: /^gemini-/.test(id) && !legacyTextOnly,
     maxImageCount: 16,
     maxImageBytes: DEFAULT_MAX_IMAGE_BYTES,
   };
@@ -61,7 +62,7 @@ async function lookupOpenRouter(model: string, baseUrl: string): Promise<ModelCa
     return id === model || id.toLowerCase() === model.toLowerCase();
   });
   if (!hit) {
-    return { provider: 'openrouter', model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+    return { provider: 'openrouter', model, vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
   }
   const arch = (hit.architecture ?? {}) as Record<string, unknown>;
   const mods = modalityPortal(arch.input_modalities ?? hit.input_modalities);
@@ -69,8 +70,9 @@ async function lookupOpenRouter(model: string, baseUrl: string): Promise<ModelCa
     provider: 'openrouter',
     model,
     vision: mods.includes('image'),
-    // OpenAI-compatible adapter sends images only; video stays gated to native Gemini.
+    // OpenAI-compatible adapter sends images/PDF files only; video stays gated to native Gemini.
     video: false,
+    pdf: mods.includes('pdf') || mods.includes('file') || mods.includes('document'),
     maxImageCount: mods.includes('image') ? DEFAULT_MAX_IMAGES : 0,
     maxImageBytes: mods.includes('image') ? DEFAULT_MAX_IMAGE_BYTES : 0,
   };
@@ -93,6 +95,7 @@ async function lookupOllama(model: string, baseUrl: string): Promise<ModelCapabi
     model,
     vision,
     video: false,
+    pdf: false,
     maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
     maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
     ...(caps ? {} : { unknown: true }),
@@ -104,7 +107,7 @@ async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapab
   try {
     data = await fetchJson(`${lmRoot}/api/v0/models`);
   } catch {
-    return { provider: 'lmstudio', model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+    return { provider: 'lmstudio', model, vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
   }
   const list = Array.isArray((data as { data?: unknown })?.data)
     ? ((data as { data: unknown[] }).data as Array<Record<string, unknown>>)
@@ -120,13 +123,16 @@ async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapab
     const caps = modalityPortal(hit.capabilities ?? (hit.vision === true ? ['vision'] : null));
     const arch = (hit.architecture ?? {}) as Record<string, unknown>;
     const mods = modalityPortal(arch.input_modalities ?? hit.input_modalities);
-    vision = hit.vision === true || caps.includes('vision') || caps.includes('image') || mods.includes('image');
+    // LM Studio /api/v0/models marks vision-language models as type: "vlm" (capabilities may only list tool_use).
+    const type = typeof hit.type === 'string' ? hit.type.toLowerCase() : '';
+    vision = hit.vision === true || type === 'vlm' || caps.includes('vision') || caps.includes('image') || mods.includes('image');
   }
   return {
     provider: 'lmstudio',
     model,
     vision,
     video: false,
+    pdf: false,
     maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
     maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
     ...(hit ? {} : { unknown: true }),
@@ -164,10 +170,10 @@ export async function getModelCapabilities(
         const root = normalizeBase(cfg?.local?.lmstudio_url, 'http://127.0.0.1:1234').replace(/\/v1$/i, '');
         caps = await lookupLmStudio(model, root);
       } else {
-        caps = { provider: String(provider), model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+        caps = { provider: String(provider), model, vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
       }
     } catch {
-      caps = { provider: String(provider), model, vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
+      caps = { provider: String(provider), model, vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
     }
     cache.set(key, { at: Date.now(), caps });
     return caps;

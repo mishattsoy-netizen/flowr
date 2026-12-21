@@ -62,11 +62,12 @@ import type { MemoryProposal } from '@/lib/memory/types'
 import { uploadAttachment, useModelCapability } from '@/data/attachmentsClient'
 import {
   MAX_ATTACHMENTS,
-  MAX_ATTACHMENT_BYTES,
   IMAGE_TOKEN_ESTIMATE,
   attachmentUrl,
   formatBytes,
   formatCharCount,
+  guessAttachmentKind,
+  maxAttachmentBytes,
   type AttachmentMeta,
 } from '@/lib/attachments/types'
 import { validateAttachments } from '@/lib/attachments/rules'
@@ -83,7 +84,7 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
         type="button"
         onClick={() => onOpen(att)}
         title={att.name}
-        className="overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)] transition-colors hover:border-[var(--bone-20)]"
+        className="overflow-hidden rounded-[12px] bg-[var(--bone-6)] transition-colors hover:bg-[var(--hover-bg)]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={attachmentUrl(att)} alt={att.name} className="max-h-[220px] max-w-[320px] object-cover" />
@@ -95,7 +96,7 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
       type="button"
       onClick={() => onOpen(att)}
       title={att.name}
-      className="flex max-w-[260px] items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] px-2.5 py-2 text-left transition-colors hover:border-[var(--bone-20)]"
+      className="flex max-w-[260px] items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
         <AttachmentKindIcon kind={att.kind} />
@@ -119,13 +120,39 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   const url = attachmentUrl(att)
+  const needsText = att.kind === 'text' || att.kind === 'pdf'
+  const [fullText, setFullText] = useState<string | null>(null)
+  const [textLoading, setTextLoading] = useState(false)
+  useEffect(() => {
+    if (!needsText || !att.textPath) {
+      setFullText(null)
+      return
+    }
+    let live = true
+    setTextLoading(true)
+    void fetch(attachmentUrl({ path: att.textPath }))
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((t) => {
+        if (live) setFullText(t)
+      })
+      .catch(() => {
+        if (live) setFullText(null)
+      })
+      .finally(() => {
+        if (live) setTextLoading(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [needsText, att.textPath])
+  const shownText = fullText ?? att.preview ?? ''
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-6" onClick={onClose}>
       <div
-        className="flex max-h-[88vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[14px] border border-[var(--bone-12)] bg-[var(--surface-card)]"
+        className="flex max-h-[88vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[14px] bg-[var(--surface-card)] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--bone-8)] px-3.5">
+        <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
           <AttachmentKindIcon kind={att.kind} className="text-[var(--bone-60)]" />
           <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
           <span className="shrink-0 text-[11.5px] text-[var(--bone-50)]">{formatBytes(att.size)}</span>
@@ -133,7 +160,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="flex h-7 items-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--bone-10)]"
+            className="flex h-7 items-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)]"
           >
             Open original
           </a>
@@ -146,7 +173,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto bg-black/20 p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-3.5">
           {att.kind === 'image' && !att.error ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={url} alt={att.name} className="mx-auto max-h-[72vh] max-w-full rounded-[8px] object-contain" />
@@ -155,17 +182,19 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
           ) : att.kind === 'audio' && !att.error ? (
             <audio src={url} controls className="mx-auto mt-4 w-full" />
           ) : (
-            <div className="space-y-3 text-[13px] leading-relaxed text-[var(--bone-80)]">
+            <div className="space-y-2.5 text-[13px] leading-relaxed text-[var(--bone-80)]">
               {att.error ? <p className="text-danger">{att.error}</p> : null}
               {att.notice ? <p className="text-amber-500">{att.notice}</p> : null}
               {att.chars ? (
                 <p className="text-[12px] text-[var(--bone-60)]">
                   {att.kind === 'pdf' ? `PDF${att.pages ? ` · ${att.pages} pages` : ''} · ` : ''}
-                  {formatCharCount(att.chars)} chars{att.truncated ? ' · truncated for the model' : ''}
+                  {formatCharCount(att.chars)} chars{att.truncated ? ' · extracted preview truncated at 15k chars' : ''}
                 </p>
               ) : null}
-              {att.preview ? (
-                <pre className="max-h-[52vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 font-sans text-[13px] text-[var(--bone-80)]">{att.preview}</pre>
+              {textLoading ? (
+                <p className="text-[12.5px] text-[var(--bone-60)]">Loading extracted text…</p>
+              ) : shownText ? (
+                <pre className="max-h-[62vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 font-sans text-[13px] leading-relaxed text-[var(--bone-80)]">{shownText}</pre>
               ) : !att.notice && !att.error ? (
                 <p className="text-[var(--bone-60)]">No preview available. Use “Open original” to view this file.</p>
               ) : null}
@@ -755,8 +784,11 @@ export default function ChatPage() {
     let seq = 0
     for (const f of accepted) {
       seq += 1
-      if (f.size > MAX_ATTACHMENT_BYTES) {
+      const fileKind = guessAttachmentKind(f.name, f.type)
+      const limitBytes = maxAttachmentBytes(fileKind)
+      if (f.size > limitBytes) {
         const id = `err-${Date.now()}-${seq}`
+        const label = fileKind === 'pdf' ? 'PDF' : fileKind === 'video' || fileKind === 'audio' ? 'Audio/video' : fileKind === 'image' ? 'Image' : 'File'
         setAttachments((prev) => [
           ...prev,
           {
@@ -766,7 +798,7 @@ export default function ChatPage() {
             mime: f.type || 'application/octet-stream',
             size: f.size,
             path: '',
-            error: `File is too large — max ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB`,
+            error: `${label} is too large — max ${Math.round(limitBytes / (1024 * 1024))} MB`,
           },
         ].slice(0, MAX_ATTACHMENTS))
         continue

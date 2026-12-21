@@ -18,7 +18,7 @@ export async function GET(req: Request): Promise<Response> {
   const model = (url.searchParams.get('model') || '').trim();
   if (!provider) return json({ error: 'provider is required.' }, 400);
   if (!model) {
-    return json({ provider, model: '', vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true });
+    return json({ provider, model: '', vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true });
   }
   try {
     const svc = await getVault();

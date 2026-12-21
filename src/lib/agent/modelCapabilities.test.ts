@@ -13,7 +13,7 @@ describe('model capability registry', () => {
     const fetchFn = vi.fn(async () =>
       jsonResponse({
         data: [
-          { id: 'google/gemini-2.5-flash', architecture: { input_modalities: ['text', 'image'] } },
+          { id: 'google/gemini-2.5-flash', architecture: { input_modalities: ['text', 'image', 'pdf'] } },
           { id: 'qwen/qwen3-8b', architecture: { input_modalities: ['text'] } },
         ],
       }),
@@ -23,6 +23,7 @@ describe('model capability registry', () => {
     expect(vis.vision).toBe(true);
     expect(vis.video).toBe(false);
     expect(vis.maxImageCount).toBeGreaterThan(0);
+    expect(vis.pdf).toBe(true);
     const text = await getModelCapabilities('openrouter', 'qwen/qwen3-8b');
     expect(text.vision).toBe(false);
     const again = await getModelCapabilities('openrouter', 'google/gemini-2.5-flash');
@@ -45,21 +46,25 @@ describe('model capability registry', () => {
     const cap = await getModelCapabilities('ollama', 'llava:latest');
     expect(cap.vision).toBe(true);
     expect(cap.video).toBe(false);
+    expect(cap.pdf).toBe(false);
   });
 
-  it('uses LM Studio /api/v0/models metadata and defaults unknown to no-vision', async () => {
+  it('uses LM Studio /api/v0/models metadata, including type vlm, and defaults unknown to no-vision', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
         jsonResponse({
           data: [
             { id: 'qwen/qwen3-vl-8b', capabilities: ['vision'] },
-            { id: 'qwen/qwen3-8b', capabilities: ['completion'] },
+            { id: 'muse-glimmer-1.5-30b-uncensored', type: 'vlm', capabilities: ['tool_use'] },
+            { id: 'qwen/qwen3-8b', type: 'llm', capabilities: ['tool_use'] },
           ],
         }),
       ),
     );
     expect((await getModelCapabilities('lmstudio', 'qwen/qwen3-vl-8b')).vision).toBe(true);
+    // Real LM Studio returns type: "vlm" (capabilities only lists tool_use) for vision models.
+    expect((await getModelCapabilities('lmstudio', 'muse-glimmer-1.5-30b-uncensored')).vision).toBe(true);
     expect((await getModelCapabilities('lmstudio', 'qwen/qwen3-8b')).vision).toBe(false);
     const missing = await getModelCapabilities('lmstudio', 'missing-model');
     expect(missing.vision).toBe(false);
@@ -70,5 +75,6 @@ describe('model capability registry', () => {
     const cap = await getModelCapabilities('gemini', 'gemini-2.5-flash');
     expect(cap.vision).toBe(true);
     expect(cap.video).toBe(true);
+    expect(cap.pdf).toBe(true);
   });
 });

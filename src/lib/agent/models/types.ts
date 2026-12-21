@@ -2,7 +2,7 @@ import type { ToolSchema } from '../engine'
 
 /** Multimodal attachment passed to a model adapter (bytes stay in memory for this turn only). */
 export interface ModelAttachment {
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'pdf';
   mime: string;
   data: Buffer;
   name?: string;

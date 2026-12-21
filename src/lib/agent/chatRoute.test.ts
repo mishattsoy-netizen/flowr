@@ -1068,8 +1068,8 @@ describe('ask_user questionnaire tool', () => {
 })
 
 describe('Slice 5e — attachments in chat', () => {
-  const vision = { provider: 'gemini', model: 'gemini-2.5-flash', vision: true, video: true, maxImageCount: 4, maxImageBytes: 1024 * 1024 }
-  const textOnly = { provider: 'ollama', model: 'qwen3', vision: false, video: false, maxImageCount: 0, maxImageBytes: 0, unknown: true }
+  const vision = { provider: 'gemini', model: 'gemini-2.5-flash', vision: true, video: true, pdf: true, maxImageCount: 10, maxImageBytes: 1024 * 1024 }
+  const textOnly = { provider: 'ollama', model: 'qwen3', vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true }
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
   it('inlines extracted text for the model and persists attachment metadata without duplicating text', async () => {

@@ -37,6 +37,7 @@ const TEXT_ONLY = (provider: string, model: string): ModelCapabilities => ({
   model,
   vision: false,
   video: false,
+  pdf: false,
   maxImageCount: 0,
   maxImageBytes: 0,
   unknown: true,

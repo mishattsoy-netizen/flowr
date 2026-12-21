@@ -8,7 +8,7 @@ import {
   resolveVaultRel,
   storeAttachment,
 } from '@/lib/vault/attachments';
-import { MAX_ATTACHMENT_BYTES } from '@/lib/attachments/types';
+import { MAX_MEDIA_BYTES } from '@/lib/attachments/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,8 +30,8 @@ export async function POST(req: Request): Promise<Response> {
     if (!file || typeof file === 'string') return json({ error: 'No file was uploaded.' }, 400);
     const temp = form.get('temp') === '1' || form.get('temp') === 'true';
     const bytes = Buffer.from(await file.arrayBuffer());
-    if (bytes.length > MAX_ATTACHMENT_BYTES) {
-      return json({ error: `File is too large — max ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB.` }, 413);
+    if (bytes.length > MAX_MEDIA_BYTES) {
+      return json({ error: `File is too large — max ${Math.round(MAX_MEDIA_BYTES / (1024 * 1024))} MB.` }, 413);
     }
     const attachment = await storeAttachment(svc.vaultDir, { name: file.name || 'file', bytes }, { temp });
     return json({ attachment });

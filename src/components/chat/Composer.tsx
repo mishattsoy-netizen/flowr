@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle,
+  AlertCircle,
   ArrowUp,
   Check,
   ChevronLeft,
@@ -28,7 +28,6 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
-import { getModelCapabilitiesClient } from '@/data/attachmentsClient'
 import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
@@ -357,7 +356,6 @@ export function Composer(props: ComposerProps) {
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
-  const [optionCaps, setOptionCaps] = useState<Record<string, boolean>>({})
   const rootRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -443,28 +441,6 @@ export function Composer(props: ComposerProps) {
     return options.filter((o) => `${o.model} ${PROVIDER_LABEL[o.provider] ?? o.provider}`.toLowerCase().includes(q))
   }, [options, query])
 
-  useEffect(() => {
-    if (openMenu !== 'model' || modelView !== 'models' || props.attachments.length === 0) return
-    const missing = filtered.filter((o) => !(o.key in optionCaps))
-    if (!missing.length) return
-    let live = true
-    void Promise.all(
-      missing.map(async (o) => {
-        try {
-          const caps = await getModelCapabilitiesClient(o.provider, o.model)
-          return [o.key, caps.vision] as const
-        } catch {
-          return [o.key, false] as const
-        }
-      }),
-    ).then((entries) => {
-      if (live) setOptionCaps((prev) => ({ ...prev, ...Object.fromEntries(entries) }))
-    })
-    return () => {
-      live = false
-    }
-  }, [openMenu, modelView, filtered, optionCaps, props.attachments.length])
-
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
@@ -525,13 +501,13 @@ export function Composer(props: ComposerProps) {
             return (
               <div
                 key={a.id}
-                className="inline-flex max-w-[290px] items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] p-1 pr-1.5"
+                className="inline-flex max-w-[290px] items-center gap-2 rounded-[10px] bg-[var(--bone-6)] p-1 pr-1.5"
               >
                 <button
                   type="button"
                   onClick={() => props.onPreviewAttachment(a)}
                   aria-label={`Preview ${a.name}`}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-10)] text-[var(--bone-60)]"
                 >
                   {isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -579,9 +555,9 @@ export function Composer(props: ComposerProps) {
         <p className="mb-2 text-[12px] leading-snug text-[var(--bone-60)]">{props.attachmentNote}</p>
       ) : null}
       {props.attachmentIssue ? (
-        <div className="mb-2 flex items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2.5 py-1.5 text-[12.5px] leading-snug text-[var(--bone-70)]">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" strokeWidth={2} />
-          <span className="min-w-0 flex-1">{props.attachmentIssue}</span>
+        <div className="mb-2 flex w-full items-center gap-3 rounded-[12px] bg-[var(--surface-card)] py-[7px] pl-3 pr-[7px] text-[12.5px] leading-snug shadow-[inset_0_0_0_1px_var(--bone-10)]">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-500" strokeWidth={2} />
+          <span className="min-w-0 flex-1 pt-px text-[var(--bone-70)]">{props.attachmentIssue}</span>
           {hasUnsupported ? (
             <button
               type="button"
@@ -924,11 +900,6 @@ export function Composer(props: ComposerProps) {
                     </button>
                     <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
                   </div>
-                  {props.attachments.length > 0 ? (
-                    <p className="px-2.5 pb-1.5 pt-0.5 text-[12px] leading-snug text-[var(--bone-60)]">
-                      Pick a vision-capable model for images (badge below).
-                    </p>
-                  ) : null}
                   <div className="relative mb-1 px-1">
                     <Search
                       className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
@@ -959,11 +930,6 @@ export function Composer(props: ComposerProps) {
                             <span className="shrink-0 text-[11.5px] font-normal text-[var(--bone-35)]">
                               {PROVIDER_LABEL[o.provider] ?? o.provider}
                             </span>
-                            {props.attachments.length > 0 && optionCaps[o.key] === true ? (
-                              <span className="shrink-0 rounded-[5px] bg-[var(--tone-green-soft)] px-1.5 py-[1px] text-[10.5px] font-medium text-[#22C55E]">
-                                Vision
-                              </span>
-                            ) : null}
                             {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
                           </button>
                         )

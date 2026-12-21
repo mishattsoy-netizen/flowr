@@ -4,8 +4,9 @@ import * as path from 'node:path';
 import {
   ATTACHMENT_TEXT_CAP,
   MAX_ATTACHMENTS,
-  MAX_ATTACHMENT_BYTES,
+  MAX_MEDIA_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
+  maxAttachmentBytes,
   type AttachmentKind,
   type AttachmentMeta,
 } from '@/lib/attachments/types';
@@ -14,7 +15,7 @@ export const TEMP_DIR_REL = '.flowr/cache/attachments/tmp';
 export const TEXT_DIR_REL = '.flowr/cache/attachments/text';
 export const META_DIR_REL = '.flowr/cache/attachments/meta';
 export const CHAT_ASSETS_REL = 'assets/chat';
-export const MAX_PDF_PAGES = 50;
+export const MAX_PDF_PAGES = 25;
 
 const SAFE_ASSET_RE = /^assets\/chat\/[a-f0-9]{16}\.[a-z0-9]{1,8}$/;
 const SAFE_TEMP_RE = /^\.flowr\/cache\/attachments\/tmp\/[a-f0-9]{16}\.[a-z0-9]{1,8}$/;
@@ -251,14 +252,19 @@ export async function storeAttachment(
   if (EXECUTABLE_EXTS.has(ext)) throw new AttachmentError('Executable files can’t be attached.');
   const bytes = input.bytes;
   if (!bytes.length) throw new AttachmentError('File is empty.');
-  if (bytes.length > MAX_ATTACHMENT_BYTES) {
-    throw new AttachmentError(`File is too large — max ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MB.`);
+  if (bytes.length > MAX_MEDIA_BYTES) {
+    throw new AttachmentError(`File is too large — max ${Math.round(MAX_MEDIA_BYTES / (1024 * 1024))} MB.`);
   }
   if (startsWithBytes(bytes, [0x4d, 0x5a]) || startsWithBytes(bytes, [0x7f, 0x45, 0x4c, 0x46])) {
     throw new AttachmentError('Executable files can’t be attached.');
   }
   const mime = sniffMime(bytes, name);
   const kind = classifyKind(mime);
+  const kindLimit = maxAttachmentBytes(kind);
+  if (bytes.length > kindLimit) {
+    const label = kind === 'pdf' ? 'PDF' : kind === 'video' || kind === 'audio' ? 'Audio/video' : kind === 'image' ? 'Image' : 'File';
+    throw new AttachmentError(`${label} is too large — max ${Math.round(kindLimit / (1024 * 1024))} MB.`);
+  }
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
   const outExt = EXT_BY_MIME[mime] || (ext.replace(/^\./, '').replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin');
   const rel = opts.temp ? `${TEMP_DIR_REL}/${id}.${outExt}` : `${CHAT_ASSETS_REL}/${id}.${outExt}`;
@@ -332,7 +338,9 @@ export async function resolveAttachmentsForSend(
     try {
       const st = await fs.stat(abs);
       if (!st.isFile()) throw new Error('not a file');
-      if (st.size > MAX_ATTACHMENT_BYTES) throw new AttachmentError(`${meta.name} is too large.`);
+      if (st.size > maxAttachmentBytes(meta.kind)) {
+        throw new AttachmentError(`${meta.name} is too large — max ${Math.round(maxAttachmentBytes(meta.kind) / (1024 * 1024))} MB.`);
+      }
       total += st.size;
       if (total > MAX_TOTAL_ATTACHMENT_BYTES) throw new AttachmentError('Attachments exceed the 50 MB total limit.');
     } catch (err) {

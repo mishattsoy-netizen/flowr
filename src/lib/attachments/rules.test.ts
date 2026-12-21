@@ -7,6 +7,7 @@ const cap = (over: Partial<ModelCapabilities> = {}): ModelCapabilities => ({
   model: 'gemini-2.5-flash',
   vision: true,
   video: true,
+  pdf: true,
   maxImageCount: 2,
   maxImageBytes: 1024,
   ...over,
@@ -38,11 +39,15 @@ describe('attachment capability rules', () => {
     expect(attachmentState(v, noVideo).status).toBe('unsupported');
   });
 
-  it('describes PDFs as extracted text or scanned notice', () => {
+  it('sends PDFs as files when the model accepts PDF/file input, otherwise extracted text', () => {
     const pdf = att({ kind: 'pdf', mime: 'application/pdf', chars: 1200 });
-    expect(attachmentState(pdf, cap()).label).toContain('text extracted');
+    expect(attachmentState(pdf, cap({ pdf: true }))).toMatchObject({ status: 'ready', mode: 'pdf' });
+    expect(attachmentState(pdf, cap({ pdf: true })).label).toContain('sent as file');
+    expect(attachmentState(pdf, cap({ pdf: false })).label).toContain('text extracted');
+    // scanned PDF works natively when the model takes files
     const scanned = att({ kind: 'pdf', mime: 'application/pdf', chars: 0, notice: 'scanned' });
-    expect(attachmentState(scanned, cap()).status).toBe('unsupported');
+    expect(attachmentState(scanned, cap({ pdf: true })).status).toBe('ready');
+    expect(attachmentState(scanned, cap({ pdf: false })).status).toBe('unsupported');
   });
 
   it('rejects audio and other binaries clearly', () => {

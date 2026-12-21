@@ -31,6 +31,8 @@ export interface ModelCapabilities {
   model: string;
   vision: boolean;
   video: boolean;
+  /** Model accepts PDF/file input natively (sent as a file, not extracted text). */
+  pdf: boolean;
   maxImageCount: number;
   maxImageBytes: number;
   /** True when the provider couldn't tell us — treated as text-only. */
@@ -40,16 +42,38 @@ export interface ModelCapabilities {
 export interface AttachmentState {
   status: 'ready' | 'unsupported' | 'error';
   label: string;
-  mode?: 'image' | 'video' | 'text' | 'reference';
+  mode?: 'image' | 'video' | 'pdf' | 'text' | 'reference';
 }
 
-export const MAX_ATTACHMENTS = 8;
+// Limits aligned with Hermes desktop/gateway attachments:
+// 10 files per message; images 25 MB; PDF 50 MB / 25 pages; audio/video 64 MB.
+export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-export const MAX_TOTAL_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+export const MAX_PDF_BYTES = 50 * 1024 * 1024;
+export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
+export const MAX_TOTAL_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 export const ATTACHMENT_TEXT_CAP = 15_000;
 export const PASTE_TEXT_CHARS = 3_000;
 export const PASTE_TEXT_LINES = 60;
 export const IMAGE_TOKEN_ESTIMATE = 1_000;
+
+export function maxAttachmentBytes(kind: AttachmentKind): number {
+  if (kind === 'pdf') return MAX_PDF_BYTES;
+  if (kind === 'video' || kind === 'audio') return MAX_MEDIA_BYTES;
+  return MAX_ATTACHMENT_BYTES;
+}
+
+/** Coarse client-side guess before upload (server sniffs real MIME). */
+export function guessAttachmentKind(name: string, mime?: string): AttachmentKind {
+  const m = (mime || '').toLowerCase();
+  const ext = name.toLowerCase().split('.').pop() || '';
+  if (m.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return 'image';
+  if (m === 'application/pdf' || ext === 'pdf') return 'pdf';
+  if (m.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)) return 'video';
+  if (m.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return 'audio';
+  if (m.startsWith('text/') || m === 'application/json' || ['txt', 'md', 'markdown', 'csv', 'json', 'yaml', 'yml', 'log'].includes(ext)) return 'text';
+  return 'other';
+}
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;

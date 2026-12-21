@@ -1,3 +1,4 @@
+import { MAX_TOTAL_ATTACHMENT_BYTES } from './types';
 import type { AttachmentMeta, AttachmentState, ModelCapabilities } from './types';
 
 function modelLabel(cap: ModelCapabilities): string {
@@ -6,34 +7,45 @@ function modelLabel(cap: ModelCapabilities): string {
 
 /** Per-chip state: what the model will actually receive for this attachment. */
 export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | null): AttachmentState {
-  if (att.error) return { status: 'error', label: att.error };
-  if (!cap) return { status: 'ready', label: 'Checking model…' };
+  if (!cap) {
+    if (att.error) return { status: 'error', label: att.error };
+    return { status: 'ready', label: 'Checking model…' };
+  }
   const name = modelLabel(cap);
   switch (att.kind) {
     case 'image':
+      if (att.error) return { status: 'error', label: att.error };
       if (!cap.vision) return { status: 'unsupported', label: `Image — ${name} can’t view images` };
       if (att.size > cap.maxImageBytes) {
         return { status: 'error', label: `Image is too large for ${name} (max ${Math.round(cap.maxImageBytes / (1024 * 1024))} MB)` };
       }
       return { status: 'ready', label: 'Image · sent as image', mode: 'image' };
     case 'video':
+      if (att.error) return { status: 'error', label: att.error };
       if (!cap.video) return { status: 'unsupported', label: `Video — not supported by ${name}` };
       return { status: 'ready', label: 'Video · sent as video', mode: 'video' };
     case 'pdf':
+      // Like Hermes: model accepts file/PDF input → send the PDF as a file; otherwise extracted text.
+      if (cap.pdf && att.path) return { status: 'ready', label: 'PDF · sent as file', mode: 'pdf' };
+      if (att.error) return { status: 'error', label: att.error };
       if (!att.chars) {
         return { status: 'unsupported', label: att.notice || 'PDF — no readable text (scanned PDF?)' };
       }
       return { status: 'ready', label: att.truncated ? 'PDF · text extracted (truncated)' : 'PDF · text extracted', mode: 'text' };
     case 'text':
+      if (att.error) return { status: 'error', label: att.error };
       return {
         status: 'ready',
         label: att.truncated ? 'Text · extracted (truncated)' : 'Text · extracted',
         mode: 'text',
       };
     case 'audio':
+      if (att.error) return { status: 'error', label: att.error };
       return { status: 'unsupported', label: 'Audio — transcription not supported yet' };
     default:
-      return { status: 'unsupported', label: att.notice || 'Unsupported file type' };
+      return att.error
+        ? { status: 'error', label: att.error }
+        : { status: 'unsupported', label: att.notice || 'Unsupported file type' };
   }
 }
 
@@ -64,8 +76,8 @@ export function validateAttachments(
     states[att.id] = st;
     if (st.status !== 'ready' && !reason) reason = st.label;
   }
-  if (!reason && totalBytes > 50 * 1024 * 1024) {
-    reason = 'Attachments exceed the 50 MB total limit';
+  if (!reason && totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+    reason = `Attachments exceed the ${Math.round(MAX_TOTAL_ATTACHMENT_BYTES / (1024 * 1024))} MB total limit`;
   }
   return { ok: !reason, states, reason };
 }
