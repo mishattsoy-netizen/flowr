@@ -128,3 +128,8 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 
 ## 2026-12-21 — All-red danger buttons: darker dimmed idle, brighter hover
 - User asked for a bit darker red and the effect on all red buttons: idle dimmed/lower opacity, bright on hover. Values in the final `DANGER SYSTEM — 2026-12-21` block of `globals.css`: `--danger-btn-idle: #C93A3F`, `--danger-btn-hover: #DC4449`, idle `opacity: .84`, hover `opacity: 1` (white text/icon + btn-pop shadow on `.btn-danger`; solid red on menu/icon danger controls too). Also applied to the composer Stop recording pill and Stop generating square (`btn-danger`), so every red button follows the same idle→hover rule. Blue buttons are unchanged.
+
+
+## 2026-12-21 — 3D stroke+shadow red danger buttons (reference values)
+- User supplied exact reference: hover `#913021` with 100% white text, idle `#5A2821` with 70% white text, with a 3D effect (stroke + shadow) on every red danger button.
+- Final `DANGER SYSTEM — 2026-12-21` block in `globals.css`: `--danger-btn-idle: #5A2821`, `--danger-btn-hover: #913021`, borders `#7D3A2E` → `#B35440`, idle text `rgba(255,255,255,.70)` → white; every danger class (`.btn-danger`, `.btn-delete-solid`, `.flowr-menu-item-danger`, `.popup-item-danger`, `.danger-soft`, `.delete-hover`) gets `border: 1px solid` + layered 3D shadow (inner top highlight, inner bottom shade, hard bottom edge, soft drop shadow), stronger on hover. Whole-button opacity is gone — idle dimness comes from the darker fill + 70% text as in the reference.
