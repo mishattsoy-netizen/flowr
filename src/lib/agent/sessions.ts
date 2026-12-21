@@ -226,7 +226,12 @@ export class TurnSessionRegistry {
     return session
   }
 
-  /** Stop every active turn (shutdown / tests). */
+  /** Every still-live session (queued/running/waiting_approval). */
+  live(): TurnSession[] {
+    return [...this.sessions.values()].filter((s) => !['done', 'error', 'aborted'].includes(s.status))
+  }
+
+  /** Stop every active turn (tests / process exit). */
   abortAll(): TurnSession[] {
     const stopped: TurnSession[] = []
     for (const s of this.sessions.values()) {

@@ -249,6 +249,8 @@ export interface ChatSessionState {
   stopping?: boolean
   /** Model that actually owns this session (per-chat selection). */
   modelSelection?: ModelSelection | null
+  /** True when this session is followed via /api/ai/chat/active (no local SSE stream). */
+  remote?: boolean
   /** Context window reported for this session's model. */
   contextWindow?: number | null
   lastUsage?: { promptTokens: number; completionTokens: number } | null
@@ -338,6 +340,82 @@ const nextId = (prefix: string) => `${prefix}-${++seq}`
 const sessionControllers = new Map<string, AbortController>()
 const sessionTurnIds = new Map<string, string>()
 const backgroundMessages = new Map<string, UiMessage[]>()
+const activePolls = new Map<string, ReturnType<typeof setTimeout>>()
+
+interface ActiveTurnPayload {
+  ok?: boolean
+  active?: boolean
+  session?: { turnId: string; status: string; kind: string; startedAt: number }
+  turn?: RecoveredTurn | null
+  live?: { status: string | null; statusAt: number | null; narration: string | null }
+  approvals?: Array<{
+    id: string
+    command: string
+    prefix: string
+    description?: string
+    reason?: string
+    decision: null
+  }>
+}
+
+async function fetchActiveTurn(chatId: string): Promise<ActiveTurnPayload | null> {
+  try {
+    const res = await fetch(`/api/ai/chat/active?chatId=${encodeURIComponent(chatId)}`)
+    if (!res.ok) return null
+    return (await res.json()) as ActiveTurnPayload
+  } catch {
+    return null
+  }
+}
+
+function remoteTurnMessage(chatId: string, data: ActiveTurnPayload): UiMessage {
+  const t = data.turn
+  const queued = data.session?.status === 'queued'
+  const liveStatus = data.live?.status?.trim() || null
+  const narration = data.live?.narration?.trim() || undefined
+  const hasText = !!t?.text?.trim()
+  const tools: UiToolCall[] = (t?.tools ?? []).map((tool, i) => ({
+    id: tool.id || `remote-tool-${i}`,
+    name: tool.name,
+    args: tool.args,
+    state: tool.summary === undefined && !tool.ok ? 'running' : tool.ok ? 'ok' : 'error',
+    ...(tool.summary ? { summary: tool.summary } : {}),
+    ...(tool.detail ? { detail: tool.detail } : {}),
+  }))
+  const status = queued
+    ? 'Waiting for the active reply to finish…'
+    : liveStatus || (t?.status ?? null) || (narration || hasText || tools.length || t?.reasoning ? null : 'Working…')
+  const startedAt = t?.startedAt || data.session?.startedAt || Date.now()
+  return {
+    id: `remote-${chatId}`,
+    role: 'assistant',
+    content: t?.text ?? '',
+    tools,
+    streaming: true,
+    ...(status ? { status } : {}),
+    statusProgress: queued || (!!status && !liveStatus && !narration && !hasText && !tools.length && !t?.reasoning),
+    ...(data.live?.statusAt ? { statusStartedAt: data.live.statusAt } : {}),
+    startedAt,
+    ...(t?.reasoning ? { reasoning: t.reasoning } : {}),
+    ...(narration ? { narration, narrationLive: false, narrationKey: 0 } : {}),
+    ...(t?.usage ? { tokens: t.usage } : {}),
+    ...(t?.model ? { model: t.model } : {}),
+    ...(data.approvals?.length
+      ? {
+          approvals: data.approvals.map((a) => ({
+            id: a.id,
+            command: a.command,
+            prefix: a.prefix,
+            ...(a.description ? { description: a.description } : {}),
+            ...(a.reason ? { reason: a.reason } : {}),
+            createdAt: Date.now(),
+            decision: null as null,
+            sending: false,
+          })),
+        }
+      : {}),
+  }
+}
 
 export function chatSessionKey(state: { mode: ChatMode; activeChatId: string | null }): string {
   return state.mode === 'chat' && state.activeChatId ? state.activeChatId : state.mode === 'temp' ? 'temp' : 'new'
@@ -660,6 +738,117 @@ export const useChatStore = create<ChatState>()((set, get) => {
     }
   }
 
+  const stopActivePoll = (chatId: string) => {
+    const timer = activePolls.get(chatId)
+    if (timer) clearTimeout(timer)
+    activePolls.delete(chatId)
+  }
+
+  const reloadAfterRemoteTurn = async (chatId: string): Promise<void> => {
+    stopActivePoll(chatId)
+    try {
+      const chat = await vaultClient.getChat(chatId)
+      const persisted = messagesFromChat(chat)
+      if (get().activeChatId === chatId && get().mode === 'chat') {
+        const meter = offlineMeterFromChat(chat)
+        const sel = modelSelectionFromChat(chat)
+        set({
+          messages: persisted,
+          isStreaming: false,
+          recovery: null,
+          lastUsage: meter.lastUsage,
+          contextWindow: meter.contextWindow ?? get().contextWindow,
+          ...(sel ? { modelSelection: sel, modelLabel: modelLabelFor(sel) } : {}),
+        })
+        updateSession(chatId, { isStreaming: false, remote: false, stopping: false, status: null, waitingApproval: false })
+      } else if (backgroundMessages.has(chatId)) {
+        backgroundMessages.set(chatId, persisted)
+        updateSession(chatId, { isStreaming: false, remote: false, stopping: false, status: null, waitingApproval: false })
+      } else {
+        updateSession(chatId, { isStreaming: false, remote: false, stopping: false, status: null, waitingApproval: false })
+      }
+    } catch {
+      updateSession(chatId, { isStreaming: false, remote: false, stopping: false, status: null, waitingApproval: false })
+      if (get().activeChatId === chatId) set({ isStreaming: false })
+    }
+    if (chatSessionKey(get()) === chatId) set({ isStreaming: false })
+    notifyHealthRefresh()
+    void get().loadConversations().catch(() => {})
+  }
+
+  const scheduleActivePoll = (chatId: string) => {
+    stopActivePoll(chatId)
+    const timer = setTimeout(() => void pollActiveTurn(chatId), 650)
+    activePolls.set(chatId, timer)
+  }
+
+  const pollActiveTurn = async (chatId: string): Promise<void> => {
+    activePolls.delete(chatId)
+    const data = await fetchActiveTurn(chatId)
+    if (get().sessions[chatId]?.stopping) return
+    if (!data) {
+      // Transient network error: retry while the session is still marked remote.
+      if (get().sessions[chatId]?.remote) scheduleActivePoll(chatId)
+      return
+    }
+    if (!data.active) {
+      await reloadAfterRemoteTurn(chatId)
+      return
+    }
+    const msg = remoteTurnMessage(chatId, data)
+    const activeNow = get().activeChatId === chatId && get().mode === 'chat'
+    if (activeNow) {
+      set((st) => ({
+        messages: st.messages.some((m) => m.id === msg.id)
+          ? st.messages.map((m) => (m.id === msg.id ? msg : m))
+          : [...st.messages, msg],
+        isStreaming: true,
+      }))
+    } else {
+      const cur = backgroundMessages.get(chatId) ?? []
+      backgroundMessages.set(
+        chatId,
+        cur.some((m) => m.id === msg.id) ? cur.map((m) => (m.id === msg.id ? msg : m)) : [...cur, msg],
+      )
+    }
+    updateSession(chatId, {
+      chatId,
+      mode: 'chat',
+      isStreaming: true,
+      remote: true,
+      status: msg.status ?? null,
+      waitingApproval: (msg.approvals?.length ?? 0) > 0,
+    })
+    scheduleActivePoll(chatId)
+  }
+
+  /** Attach the renderer to a turn that is still running on the server (e.g. after page refresh). */
+  const attachActiveTurn = async (chatId: string): Promise<boolean> => {
+    const data = await fetchActiveTurn(chatId)
+    if (!data?.active) return false
+    if (get().activeChatId !== chatId || get().mode !== 'chat') return false
+    const msg = remoteTurnMessage(chatId, data)
+    set((st) => ({
+      messages: st.messages.some((m) => m.id === msg.id)
+        ? st.messages.map((m) => (m.id === msg.id ? msg : m))
+        : [...st.messages, msg],
+      isStreaming: true,
+      recovery: null,
+    }))
+    updateSession(chatId, {
+      chatId,
+      mode: 'chat',
+      isStreaming: true,
+      remote: true,
+      stopping: false,
+      waitingApproval: (msg.approvals?.length ?? 0) > 0,
+      status: msg.status ?? 'Working…',
+      modelSelection: get().modelSelection,
+    })
+    scheduleActivePoll(chatId)
+    return true
+  }
+
   const denyMessageApprovals = (m: UiMessage): UiMessage => ({
     ...m,
     approvals: (m.approvals ?? []).map((a) => (a.decision == null ? { ...a, decision: 'deny' as const, sending: false } : a)),
@@ -834,6 +1023,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         // Once opened, the active state owns the messages; drop the background copy so it can't go stale.
         const restored = liveSess.isStreaming || liveSess.isCompressing ? liveBuf : settleOrphanStreaming(liveBuf)
         backgroundMessages.delete(id)
+        if (liveSess.remote && liveSess.isStreaming && !activePolls.has(id)) scheduleActivePoll(id)
         const conv = st.conversations.find((c) => c.id === id)
         const liveSel = liveSess.modelSelection ?? (conv ? modelSelectionFromChat(conv) : null) ?? st.modelSelection
         set({
@@ -880,7 +1070,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           lastUsage: meter.lastUsage,
           contextWindow: meter.contextWindow,
         })
-        await loadRecoveryFor(id)
+        const attached = await attachActiveTurn(id)
+        if (!attached && get().activeChatId === id) await loadRecoveryFor(id)
       } catch (e) {
         if (isChatNotFound(e)) {
           // Deleted on disk (or already gone): drop the stale row and show the deleted-chat notice.
@@ -977,6 +1168,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         unread: false,
         error: null,
         stopping: false,
+        remote: false,
         modelSelection: s.modelSelection,
       })
       set({
@@ -1425,6 +1617,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         messages: patchStopped(s.messages),
       }))
       if (backgroundMessages.has(key)) backgroundMessages.set(key, patchStopped(backgroundMessages.get(key)!))
+      const remoteSession = !!st.sessions[key]?.remote
+      if (remoteSession) stopActivePoll(key)
       const stopReq =
         chatId || turnId
           ? fetch('/api/ai/chat/stop', {
@@ -1436,9 +1630,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
           : Promise.resolve(null)
       ctrl?.abort()
       void Promise.race([stopReq, new Promise((r) => setTimeout(r, 2600))]).then(() => {
-        updateSession(key, { stopping: false })
-        notifyHealthRefresh()
-        setTimeout(() => notifyHealthRefresh(), 350)
+        if (remoteSession && chatId) {
+          void reloadAfterRemoteTurn(chatId)
+        } else {
+          updateSession(key, { stopping: false })
+          notifyHealthRefresh()
+          setTimeout(() => notifyHealthRefresh(), 350)
+        }
       })
     },
 
@@ -1499,7 +1697,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const chatId = st.activeChatId
       if (st.mode === 'chat' && chatId) {
         try {
-          await fetch(`/api/ai/chat/journal?chatId=${encodeURIComponent(chatId)}`, { method: 'DELETE' })
+          const res = await fetch(`/api/ai/chat/journal?chatId=${encodeURIComponent(chatId)}`, { method: 'DELETE' })
+          if (!res.ok) {
+            const j = (await res.json().catch(() => null)) as { error?: string } | null
+            set({ notice: { kind: 'error', text: j?.error || 'The reply is still running — stop it before discarding.' } })
+            void get().openChat(chatId)
+            return
+          }
         } catch {
           /* journal discard is best-effort */
         }

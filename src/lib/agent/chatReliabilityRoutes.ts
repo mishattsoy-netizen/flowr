@@ -1,6 +1,6 @@
 import { getApprovalBridge, type ApprovalBridge } from './approvalBridge'
 import { getTurnSessionRegistry, type TurnSessionRegistry } from './sessions'
-import { discardTurnJournal, listRecoveredTurns, recoverTurnJournal, turnJournalExists } from './turnJournal'
+import { discardTurnJournal, listRecoveredTurns, readTurnJournalEvents, reconstructTurn, recoverTurnJournal, turnJournalExists } from './turnJournal'
 import { parseChatTurns } from '@/lib/chat/transcript'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
 
@@ -61,8 +61,79 @@ export function createStopHandler(deps: StopRouteDeps = {}) {
   }
 }
 
+export interface ActiveTurnRouteDeps {
+  getVault?: () => Promise<VaultService | null>
+  sessions?: TurnSessionRegistry
+}
+
+/**
+ * GET /api/ai/chat/active?chatId=… — lets the renderer re-attach to a turn that is still running
+ * on the server after a page refresh (live status/narration/tools/approvals + journal snapshot).
+ */
+export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
+  const getVault = deps.getVault ?? getVaultService
+  return async function GET(req: Request): Promise<Response> {
+    const chatId = new URL(req.url).searchParams.get('chatId')?.trim() ?? ''
+    if (!chatId) return json({ error: 'chatId is required.' }, 400)
+    const sessions = deps.sessions ?? getTurnSessionRegistry()
+    const session = sessions.findByChat(chatId)
+    if (!session) return json({ ok: true, active: false })
+    const vault = await getVault()
+    if (!vault) return json({ ok: true, active: false })
+    const events = readTurnJournalEvents(vault.vaultDir, chatId)
+    const turn = reconstructTurn(chatId, events)
+    let liveStatus: string | null = null
+    let statusAt: number | null = null
+    let narration = ''
+    const pending = new Map<
+      string,
+      { id: string; command: string; prefix: string; description?: string; reason?: string; decision: null }
+    >()
+    for (const ev of events) {
+      if (ev.type === 'status') {
+        liveStatus = ev.label
+        statusAt = ev.at
+      } else if (ev.type === 'narration') {
+        narration = ev.text
+        liveStatus = null
+        statusAt = null
+      } else if (ev.type === 'text' || ev.type === 'tool_call' || ev.type === 'done' || ev.type === 'error') {
+        liveStatus = null
+        if (ev.type === 'text' || ev.type === 'done' || ev.type === 'error') statusAt = null
+      } else if (ev.type === 'thinking') {
+        if (!narration) liveStatus = null
+      } else if (ev.type === 'approval_request') {
+        pending.set(ev.id, {
+          id: ev.id,
+          command: ev.command,
+          prefix: ev.prefix,
+          ...(ev.description ? { description: ev.description } : {}),
+          ...(ev.reason ? { reason: ev.reason } : {}),
+          decision: null,
+        })
+      } else if (ev.type === 'approval_resolved') {
+        pending.delete(ev.id)
+      }
+    }
+    return json({
+      ok: true,
+      active: true,
+      session: {
+        turnId: session.turnId,
+        status: session.status,
+        kind: session.kind,
+        startedAt: session.startedAt,
+      },
+      turn,
+      live: { status: liveStatus, statusAt, narration: narration || null },
+      approvals: [...pending.values()],
+    })
+  }
+}
+
 export interface JournalRouteDeps {
   getVault?: () => Promise<VaultService | null>
+  sessions?: TurnSessionRegistry
 }
 
 /** GET /api/ai/chat/journal?chatId=… (or ?all=1) — dirty/partial turns for recovery cards. */
@@ -105,6 +176,12 @@ export function createJournalDiscardHandler(deps: JournalRouteDeps = {}) {
   const getVault = deps.getVault ?? getVaultService
   const run = async (chatId: string): Promise<Response> => {
     if (!chatId) return json({ error: 'chatId is required.' }, 400)
+    // A live turn owns its journal: discarding it here would only make it reappear on the next
+    // streamed event. Stop the reply first.
+    const live = (deps.sessions ?? getTurnSessionRegistry()).findByChat(chatId)
+    if (live && !['done', 'error', 'aborted'].includes(live.status)) {
+      return json({ error: 'A reply is still running for this chat — stop it before discarding.' }, 409)
+    }
     const vault = await getVault()
     if (!vault) return json({ error: 'No vault is open — open a vault first.' }, 400)
     discardTurnJournal(vault.vaultDir, chatId)

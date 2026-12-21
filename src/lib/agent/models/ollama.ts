@@ -1,6 +1,6 @@
 import type { ChatMessage, ModelClient, ModelRequest, ModelResponse, ModelUsage, ModelToolCall } from './types'
 import { ModelError } from './types'
-import { DEFAULT_TIMEOUT_MS, extractErrorMessage, readNdjson, timeoutSignal, toModelError } from './shared'
+import { DEFAULT_TIMEOUT_MS, LOCAL_IDLE_TIMEOUT_MS, extractErrorMessage, readNdjson, timeoutSignal, toModelError } from './shared'
 
 export interface OllamaOptions {
   baseUrl?: string
@@ -73,10 +73,10 @@ export function ollama(opts: OllamaOptions): ModelClient {
   const provider = 'ollama'
   const baseUrl = (opts.baseUrl ?? 'http://127.0.0.1:11434').replace(/\/+$/, '')
   const label = opts.label ?? `Ollama · ${opts.model}`
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const timeoutMs = opts.timeoutMs ?? LOCAL_IDLE_TIMEOUT_MS
 
   async function chat(req: ModelRequest): Promise<ModelResponse> {
-    const { signal, dispose } = timeoutSignal(req.signal, timeoutMs)
+    const { signal, dispose, reset } = timeoutSignal(req.signal, timeoutMs)
     try {
       const body: Record<string, unknown> = {
         model: opts.model,
@@ -133,6 +133,7 @@ export function ollama(opts: OllamaOptions): ModelClient {
 
       try {
         await readNdjson(res.body, (line) => {
+          reset()
           let chunk: OllamaChunk
           try {
             chunk = JSON.parse(line) as OllamaChunk

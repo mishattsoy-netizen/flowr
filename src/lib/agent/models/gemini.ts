@@ -224,7 +224,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
   async function chat(req: ModelRequest): Promise<ModelResponse> {
-    const { signal, dispose } = timeoutSignal(req.signal, timeoutMs)
+    const { signal, dispose, reset } = timeoutSignal(req.signal, timeoutMs)
     try {
       const { system, contents } = toGeminiContents(req.messages)
       if (needsThoughtSignatures(modelId)) {
@@ -291,6 +291,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
 
       try {
         await readSSE(res.body, (payload) => {
+          reset()
           let chunk: GeminiChunk
           try {
             chunk = JSON.parse(payload) as GeminiChunk

@@ -38,11 +38,29 @@ export function HealthStrip() {
     }
   })
 
-  const load = useCallback(async () => {
+  const reportRef = useRef<HealthReport | null>(null)
+  const confirmTimerRef = useRef<number | null>(null)
+  const load = useCallback(async (confirm = false) => {
     try {
       const res = await fetch('/api/vault/health')
       if (!res.ok) return
-      setReport((await res.json()) as HealthReport)
+      const next = (await res.json()) as HealthReport
+      const sigOf = (r: HealthReport | null) =>
+        (r?.interrupted ?? []).map((t) => `${t.chatId}:${t.turnId}`).sort().join('|')
+      const prevSig = sigOf(reportRef.current)
+      const nextSig = sigOf(next)
+      // Never flash a newly-appeared interrupted notice from a transient journal race:
+      // require it to still be there ~300ms later before showing it.
+      if (nextSig && nextSig !== prevSig && !confirm) {
+        if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current)
+        confirmTimerRef.current = window.setTimeout(() => {
+          confirmTimerRef.current = null
+          void load(true)
+        }, 300)
+        return
+      }
+      reportRef.current = next
+      setReport(next)
     } catch {
       /* health check is advisory */
     }
@@ -56,6 +74,7 @@ export function HealthStrip() {
     const t = window.setInterval(() => void load(), 60_000)
     return () => {
       window.clearInterval(t)
+      if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current)
       window.removeEventListener('flowr:health-refresh', onRefresh)
       window.removeEventListener('focus', onRefresh)
     }

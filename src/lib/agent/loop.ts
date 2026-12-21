@@ -221,7 +221,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     const toolSchemas = toolDefs.length ? toolDefs : undefined
 
     let messages: ChatMessage[] = [{ role: 'system', content: composeSystem() }]
-    for (const h of turn.history ?? []) messages.push({ role: h.role, content: h.content })
+    for (const h of turn.history ?? []) {
+      messages.push({ role: h.role, content: h.content, ...(h.attachments?.length ? { attachments: h.attachments } : {}) })
+    }
     const turnParts = turn.attachments?.length
       ? turn.attachments
       : (turn.images ?? []).map((im) => ({ kind: 'image' as const, mime: im.mime, data: im.data }))

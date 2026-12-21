@@ -16,7 +16,7 @@ import { ModelError, type ChatMessage, type ModelClient, type ModelRequest, type
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import type { VaultService } from '@/lib/vault/service'
 import { TurnSessionRegistry } from './sessions'
-import { createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
+import { createActiveTurnHandler, createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
 import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJournal'
 import { storeAttachment } from '@/lib/vault/attachments'
 
@@ -1132,5 +1132,62 @@ describe('Slice 5e — attachments in chat', () => {
     const sent = visionModel.calls[0].messages[visionModel.calls[0].messages.length - 1]
     expect(sent.attachments?.[0]).toMatchObject({ kind: 'image', mime: 'image/png' })
     expect(sent.attachments?.[0].data.equals(png)).toBe(true)
+  })
+})
+
+
+describe('attachment memory across turns (mixed text + image)', () => {
+  const vision = { provider: 'gemini', model: 'gemini-2.5-flash', vision: true, video: true, pdf: true, maxImageCount: 10, maxImageBytes: 1024 * 1024 }
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+  it('re-sends earlier image bytes and extracted text on a later turn with no new attachments', async () => {
+    const txt = await storeAttachment(vaultDir, { name: 'spec.md', bytes: Buffer.from('# Spec\nimportant details') })
+    const img = await storeAttachment(vaultDir, { name: 'scene.png', bytes: png })
+    const m = scriptedModel([{ text: 'First answer about all files.' }, { text: 'Second answer from memory.' }])
+    const { chat } = handlers(m.client, {}, { getCapabilities: async () => vision })
+    const r1 = await readSse(await chat(postJson('http://localhost/api/ai/chat', {
+      prompt: 'Review the files',
+      attachments: [{ id: txt.id }, { id: img.id }],
+    })))
+    expect(r1.done).toBe(true)
+    const firstChatId = String(r1.frames.find((f) => f.type === 'done')?.chatId)
+    const r2 = await readSse(await chat(postJson('http://localhost/api/ai/chat', {
+      prompt: 'What about the image?',
+      chatId: firstChatId,
+    })))
+    expect(r2.done).toBe(true)
+    expect(m.calls).toHaveLength(2)
+    const hist = m.calls[1].messages
+    const firstUser = hist.find((msg) => msg.role === 'user' && msg.content.includes('Review the files'))
+    expect(firstUser?.content).toContain('[Attached file: spec.md]')
+    expect(firstUser?.content).toContain('important details')
+    expect(firstUser?.attachments?.[0]).toMatchObject({ kind: 'image', mime: 'image/png' })
+    expect(firstUser?.attachments?.[0].data.equals(png)).toBe(true)
+  })
+})
+
+describe('active turn recovery endpoint', () => {
+  it('reports live status/narration/approvals for a running turn and journal discard is refused while active', async () => {
+    const sessions = new TurnSessionRegistry()
+    const chat = await repo.createChat({ title: 'Active test' })
+    const session = sessions.register({ chatId: chat.id, turnId: 't-active', kind: 'cloud' })
+    session.status = 'running'
+    appendTurnEvent(vaultDir, chat.id, { type: 'start', at: Date.now(), turnId: 't-active', prompt: 'do it', model: 'fake · test' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'narration', at: Date.now(), text: 'I am checking the files.' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'approval_request', at: Date.now(), id: 'ap1', command: 'dir', prefix: 'dir', description: 'List files' })
+    const active = createActiveTurnHandler({ sessions, getVault: async () => service })
+    const res = await active(new Request(`http://localhost/api/ai/chat/active?chatId=${chat.id}`))
+    const data = (await res.json()) as Record<string, unknown>
+    expect(data.active).toBe(true)
+    expect((data.session as Record<string, unknown>).turnId).toBe('t-active')
+    expect((data.live as Record<string, unknown>).narration).toBe('I am checking the files.')
+    expect((data.approvals as Array<Record<string, unknown>>)[0]).toMatchObject({ id: 'ap1', decision: null })
+    const discard = createJournalDiscardHandler({ sessions, getVault: async () => service })
+    const refused = await discard.DELETE(new Request(`http://localhost/api/ai/chat/journal?chatId=${chat.id}`, { method: 'DELETE' }))
+    expect(refused.status).toBe(409)
+    expect(listDirtyJournals(vaultDir)).toContain(chat.id)
+    sessions.remove(session)
+    const off = await active(new Request(`http://localhost/api/ai/chat/active?chatId=${chat.id}`))
+    expect(((await off.json()) as Record<string, unknown>).active).toBe(false)
   })
 })

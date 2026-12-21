@@ -93,14 +93,27 @@ export function runShellCommand(opts: {
     const stderr = new BoundedOutput()
     let child: ReturnType<typeof spawn>
     try {
-      // shell: true runs `cmd /c` on Windows and `/bin/sh -c` elsewhere with correct quoting.
-      child = spawn(opts.command, {
-        shell: true,
-        cwd: opts.cwd,
-        env: sanitizedEnv(opts.env ?? process.env),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      })
+      const env = sanitizedEnv(opts.env ?? process.env)
+      // On Windows cmd.exe silently does nothing for multi-line double-quoted commands (e.g.
+      // `python -c "..."` scripts) while exiting 0. Route multi-line commands through PowerShell,
+      // which preserves newlines inside quoted arguments.
+            if (isWin && (opts.command.includes('\n') || opts.command.includes('\r'))) {
+        child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', opts.command], {
+          cwd: opts.cwd,
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true,
+        })
+      } else {
+        // shell: true runs `cmd /c` on Windows and `/bin/sh -c` elsewhere with correct quoting.
+        child = spawn(opts.command, {
+          shell: true,
+          cwd: opts.cwd,
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true,
+        })
+      }
     } catch (e) {
       resolve({ exit_code: null, stdout: '', stderr: '', truncated: false, error: e instanceof Error ? e.message : String(e) })
       return
@@ -279,6 +292,16 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
           error:
             'description is required: add one plain-language sentence explaining what this command does and why (for the user — not the raw command). Call run_command again with both command and description.',
           needsDescription: true,
+        })
+      }
+
+      // Interactive pages are not implemented yet; don't let the model write an unsupported
+      // *.page.html and then tell the user it created a working page.
+      if (/\.page\.html\b/i.test(command)) {
+        return JSON.stringify({
+          error:
+            'Blocked: interactive pages (*.page.html) are not implemented in Flowr yet — do not create them. Tell the user this feature is not available yet and offer a normal Markdown note instead.',
+          blocked: true,
         })
       }
 

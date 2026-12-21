@@ -1,6 +1,6 @@
 import type { ChatMessage, ModelClient, ModelRequest, ModelResponse, ModelUsage } from './types'
 import { ModelError, isRetryableStatus } from './types'
-import { DEFAULT_TIMEOUT_MS, httpModelError, readSSE, timeoutSignal, toModelError } from './shared'
+import { DEFAULT_TIMEOUT_MS, LOCAL_IDLE_TIMEOUT_MS, httpModelError, readSSE, timeoutSignal, toModelError } from './shared'
 import { ToolCallAccumulator, finalizeToolCalls } from './toolCallAccumulator'
 
 export interface OpenAICompatOptions {
@@ -81,10 +81,10 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
   const provider = opts.provider
   const baseUrl = opts.baseUrl.replace(/\/+$/, '')
   const label = opts.label ?? `${provider} · ${opts.model}`
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const timeoutMs = opts.timeoutMs ?? (provider === 'lmstudio' ? LOCAL_IDLE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS)
 
   async function chat(req: ModelRequest): Promise<ModelResponse> {
-    const { signal, dispose } = timeoutSignal(req.signal, timeoutMs)
+    const { signal, dispose, reset } = timeoutSignal(req.signal, timeoutMs)
     try {
       const body: Record<string, unknown> = {
         model: opts.model,
@@ -151,6 +151,7 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
 
       try {
         await readSSE(res.body, (payload) => {
+          reset()
           let chunk: StreamChunk
           try {
             chunk = JSON.parse(payload) as StreamChunk

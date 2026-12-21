@@ -1,16 +1,26 @@
 import { ModelError } from './types'
 
 export const DEFAULT_TIMEOUT_MS = 120_000
+/** Local models can spend minutes thinking/streaming on consumer GPUs; 10 min of *silence* is the timeout. */
+export const LOCAL_IDLE_TIMEOUT_MS = 10 * 60_000
 
 /**
  * Abort signal = caller's signal + a timeout. `dispose()` clears the timer.
  * Distinguish the two afterwards via `callerSignal?.aborted`.
  */
-export function timeoutSignal(callerSignal: AbortSignal | undefined, timeoutMs: number): { signal: AbortSignal; dispose: () => void } {
+export function timeoutSignal(
+  callerSignal: AbortSignal | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal; dispose: () => void; reset: () => void } {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  // Node's timer keeps the event loop alive otherwise.
-  if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const arm = () => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => controller.abort(), timeoutMs)
+    // Node's timer keeps the event loop alive otherwise.
+    if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+  }
+  arm()
   const onAbort = () => controller.abort()
   if (callerSignal) {
     if (callerSignal.aborted) controller.abort()
@@ -18,8 +28,11 @@ export function timeoutSignal(callerSignal: AbortSignal | undefined, timeoutMs: 
   }
   return {
     signal: controller.signal,
+    // Call reset() whenever a chunk arrives: the timeout is an *idle* timeout, so slow local
+    // models that keep producing reasoning/answer tokens are never cut off mid-generation.
+    reset: arm,
     dispose: () => {
-      clearTimeout(timer)
+      if (timer) clearTimeout(timer)
       callerSignal?.removeEventListener('abort', onAbort)
     },
   }

@@ -5,9 +5,32 @@ import { readEnv as readVaultEnv } from '@/lib/vault/env'
 import { patchReliabilityState, clearReliabilityKey } from '@/lib/vault/reliabilityState'
 import { checkVaultHealth } from '@/lib/health'
 import { getVault } from '@/lib/vault/service'
+import { getTurnSessionRegistry } from '@/lib/agent/sessions'
+import type { HealthReport } from '@/lib/health'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+function withoutLiveJournals(report: HealthReport): HealthReport {
+  const registry = getTurnSessionRegistry()
+  const liveId = (chatId: string): boolean => {
+    const s = registry.findByChat(chatId)
+    return !!s && !['done', 'error', 'aborted'].includes(s.status)
+  }
+  if (!report.interrupted.some((t) => liveId(t.chatId))) return report
+  const interrupted = report.interrupted.filter((t) => !liveId(t.chatId))
+  const checks = report.checks.flatMap((c) => {
+    if (c.id !== 'turns') return [c]
+    if (!interrupted.length) return []
+    return [
+      {
+        ...c,
+        message: `${interrupted.length} interrupted repl${interrupted.length === 1 ? 'y is' : 'ies are'} waiting in chat to resume or discard.`,
+      },
+    ]
+  })
+  return { ...report, interrupted, checks }
+}
 
 function json(obj: unknown, status = 200): Response {
   return new Response(JSON.stringify(obj), {
@@ -39,7 +62,7 @@ export async function GET(): Promise<Response> {
         orphans: [],
       })
     }
-    return json(await checkVaultHealth(svc))
+    return json(withoutLiveJournals(await checkVaultHealth(svc)))
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500)
   }
@@ -90,7 +113,7 @@ export async function POST(req: Request): Promise<Response> {
       default:
         return json({ error: `Unknown action: ${action || '(none)'}` }, 400)
     }
-    return json(await checkVaultHealth(svc))
+    return json(withoutLiveJournals(await checkVaultHealth(svc)))
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500)
   }

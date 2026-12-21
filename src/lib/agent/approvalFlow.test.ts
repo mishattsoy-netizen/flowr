@@ -4,6 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { createChatHandler } from './chatRoute'
 import { createApprovalHandler } from './approvalRoute'
+import { createStopHandler } from './chatReliabilityRoutes'
 import { ApprovalBridge } from './approvalBridge'
 import type { ModelClient, ModelRequest, ModelToolCall } from './models/types'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
@@ -57,7 +58,7 @@ async function runTurn(opts: {
   decision?: 'allow_once' | 'allow_always' | 'deny'
   command: string
   description?: string
-  abortOnRequest?: boolean
+  stopOnRequest?: boolean
 }): Promise<{ frames: Array<Record<string, unknown>>; bridge: ApprovalBridge }> {
   const bridge = new ApprovalBridge()
   const description = opts.description ?? 'Runs a test command for the approval flow.'
@@ -103,9 +104,19 @@ async function runTurn(opts: {
       const frame = JSON.parse(data) as Record<string, unknown>
       if (frame.type === 'approval_request' && !answered) {
         answered = true
-        if (opts.abortOnRequest) {
-          ctrl.abort()
-          await reader.cancel().catch(() => {})
+        if (opts.stopOnRequest) {
+          // Explicit Stop aborts the turn and denies its pending approval (page disconnect alone
+          // now keeps the turn alive so the UI can re-attach).
+          const latest = await repo.listChats()
+          const chatId = latest[latest.length - 1]?.id
+          const stop = createStopHandler({ bridge })
+          await stop(
+            new Request('http://localhost/api/ai/chat/stop', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ chatId }),
+            }),
+          )
         } else {
           const r = await approve(
             new Request('http://localhost/api/ai/chat/approval', {
@@ -162,9 +173,11 @@ describe('run_command approval bridge (chat route + approval route)', () => {
     expect(JSON.parse(log.trim().split('\n')[0])).toMatchObject({ decision: 'denied' })
   }, 20_000)
 
-  it('abort while waiting resolves the pending approval as deny and clears it', async () => {
-    const { bridge } = await runTurn({ body: {}, command: node("process.stdout.write('never')"), abortOnRequest: true })
+  it('Stop while waiting resolves the pending approval as deny and clears it', async () => {
+    const { bridge, frames } = await runTurn({ body: {}, command: node("process.stdout.write('never')"), stopOnRequest: true })
     expect(bridge.pendingCount()).toBe(0)
+    expect(frames.find((f) => f.type === 'approval_resolved')).toMatchObject({ decision: 'deny' })
+    expect(frames.find((f) => f.type === 'done')).toMatchObject({ aborted: true })
     const log = await fs.readFile(path.join(vaultDir, '.flowr', 'logs', 'shell.log'), 'utf8').catch(() => '')
     if (log.trim()) expect(log).toMatch(/denied/)
   }, 20_000)

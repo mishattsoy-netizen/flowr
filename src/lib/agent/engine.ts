@@ -9,6 +9,8 @@
 export interface AgentHistoryItem {
   role: 'user' | 'assistant'
   content: string
+  /** Rehydrated multimodal parts for earlier user turns (images/videos/PDFs). */
+  attachments?: import('./models/types').ModelAttachment[]
 }
 
 export interface AgentTurn {

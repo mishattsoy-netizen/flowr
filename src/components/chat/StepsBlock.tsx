@@ -246,7 +246,7 @@ export function StatusLine({
   }, [progress, current, pct, startedAt, statusStartedAt])
 
   return (
-    <span className="inline-flex max-w-full min-w-0 flex-col gap-1">
+    <span className="inline-flex max-w-full min-w-0 flex-col gap-1 text-left">
       <span className="flex min-w-0 max-w-full items-start gap-1.5">
         <span className="relative flex min-w-0 max-w-full items-center overflow-hidden align-middle">
           <span
@@ -680,7 +680,7 @@ export function StepsBlock({
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="flex min-h-8 w-fit max-w-full items-start gap-1.5 py-0.5 text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex min-h-8 w-fit max-w-full items-start gap-1.5 py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
           <StatusLine

@@ -143,8 +143,14 @@ function webToolsConfig(vaultDir: string, cfg: FlowrConfig) {
   }
 }
 
-function toAgentHistory(history: ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
-  return history.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
+function toAgentHistory(history: ChatMessage[]): import('./engine').AgentHistoryItem[] {
+  // Preserve rehydrated multimodal parts on history messages — stripping them here made the model
+  // blind to earlier images/PDFs and pushed it to search the vault instead.
+  return history.map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: m.content,
+    ...(m.attachments?.length ? { attachments: m.attachments } : {}),
+  }))
 }
 
 function titleFromPrompt(prompt: string): string {
@@ -522,7 +528,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 },
               ]
             }
-            if (mode === 'normal' && attachmentText) turnPrompt = `${prompt}\n\n${attachmentText}`
+            if (mode === 'normal' && attachments.length) {
+              const note =
+                '[The attached files are already included with this message. Use them directly — do not call vault search/list/read tools to find or verify them.]'
+              turnPrompt = `${prompt}${attachmentText ? `\n\n${attachmentText}` : ''}\n\n${note}`
+            }
           }
 
           // Attachment memory: rehydrate historical files and retry attachments for the effective model.
@@ -536,6 +546,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               attachmentParts.push(...retryInput.parts)
               if (retryInput.blocks.length) {
                 turnPrompt = `${turnPrompt}\n\n${retryInput.blocks.join('\n\n').slice(0, 40_000)}`
+              }
+              if (retryInput.parts.length || retryInput.blocks.length) {
+                turnPrompt = `${turnPrompt}\n\n[The attached files are already included with this message. Use them directly — do not call vault search/list/read tools to find or verify them.]`
               }
             }
           }
@@ -739,15 +752,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           pollStop = stopPoll
           send({ contextWindow })
           send({ type: 'session', turnId, chatId: session?.chatId ?? null })
-          // Stop/quit aborts this turn via the session controller; client disconnect aborts req.signal.
+          // Only an explicit Stop (session controller) / shutdown aborts the turn. A page refresh
+          // closes the HTTP stream but the turn keeps running on the server so the renderer can
+          // re-attach with GET /api/ai/chat/active and show live status instead of a ghost busy state.
           const combined = new AbortController()
-          const onReqAbort = () => combined.abort()
           const onSessionAbort = () => combined.abort()
-          req.signal.addEventListener('abort', onReqAbort, { once: true })
           if (session) session.abortController.signal.addEventListener('abort', onSessionAbort, { once: true })
-          if (req.signal.aborted || session?.abortController.signal.aborted) combined.abort()
+          if (session?.abortController.signal.aborted) combined.abort()
           abortCleanup = () => {
-            req.signal.removeEventListener('abort', onReqAbort)
             session?.abortController.signal.removeEventListener('abort', onSessionAbort)
           }
           const signal = combined.signal
@@ -1105,13 +1117,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         }
       },
       cancel() {
-        approvalBridge.denyAll(turnApprovalIds)
-        turnApprovalIds.clear()
-        activeSession?.abortController.abort()
-        if (activeSession) {
-          approvalBridge.denyAll(activeSession.approvalIds)
-          activeSession.approvalIds.clear()
-        }
+        // Client connection closed (refresh / tab closed): let the turn finish in the background.
+        // Explicit Stop uses POST /api/ai/chat/stop.
       },
     })
     return new Response(stream, { status: 200, headers: SSE_HEADERS })

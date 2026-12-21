@@ -220,6 +220,32 @@ describe('run_command tool', () => {
     expect(res.error).toMatch(/no approval channel/i)
   })
 
+  it('blocks creating unsupported interactive *.page.html files', async () => {
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    const res = JSON.parse(
+      await run(tool, { command: "python -c \"open('notes/dune-dashboard.page.html','w').write('x')\"" }, { vaultDir }),
+    )
+    expect(res.blocked).toBe(true)
+    expect(res.error).toMatch(/interactive pages/i)
+    await expect(fs.access(path.join(vaultDir, 'notes', 'dune-dashboard.page.html'))).rejects.toThrow()
+  })
+
+  it('runs multi-line commands on Windows without silently exiting 0 (python -c scripts)', async () => {
+    if (process.platform !== 'win32') return
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    const command = `python -c "
+with open('multi-line-ok.txt', 'w', encoding='utf-8') as f:
+    f.write('created')
+print('MULTILINE-OK')
+"`
+    const res = JSON.parse(await run(tool, { command }, { vaultDir }))
+    expect(res.exit_code).toBe(0)
+    expect(res.stdout).toContain('MULTILINE-OK')
+    expect(await fs.readFile(path.join(vaultDir, 'multi-line-ok.txt'), 'utf8')).toBe('created')
+  }, 20_000)
+
   it('writes JSON-line audit entries to .flowr/logs/shell.log', async () => {
     const repo = makeRepo({ shell: { mode: 'auto' } })
     const tool = createRunCommandTool({ repo })
