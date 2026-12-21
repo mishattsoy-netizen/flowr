@@ -23,6 +23,39 @@ function isWordChar(ch: string | undefined): boolean {
   return !!ch && /[A-Za-z0-9]/.test(ch)
 }
 
+/**
+ * A half-streamed markdown link/pill (e.g. `[Water the plants](flowr:task/Water the plants` or
+ * `[news](https://example.com/a`) otherwise flashes raw brackets and the full URL/path until the
+ * closing `)` arrives. Optimistically close the target, or show just the label while it is still
+ * being typed. Complete links (ending with `)`) are left untouched.
+ */
+function closeTrailingLinks(text: string): string {
+  const trailingMatch = /\s*$/.exec(text)
+  const trailing = trailingMatch ? trailingMatch[0] : ''
+  const body = trailing ? text.slice(0, text.length - trailing.length) : text
+  if (!body) return text
+  const openIdx = body.lastIndexOf('[')
+  if (openIdx < 0) return text
+  const before = body.slice(0, openIdx)
+  // Don't touch brackets inside an open inline code span.
+  if (((before.match(/`/g) || []).length % 2) === 1) return text
+  const closeLabel = body.indexOf('](', openIdx)
+  if (closeLabel >= 0) {
+    const label = body.slice(openIdx + 1, closeLabel)
+    const target = body.slice(closeLabel + 2)
+    if (label && !label.includes('\n') && !label.includes(']') && !target.includes(')') && !target.includes('\n')) {
+      if (target.length === 0) return before + label + trailing
+      return `${body})${trailing}`
+    }
+    return text
+  }
+  const rest = body.slice(openIdx + 1)
+  if (!rest.includes(']') && !rest.includes('\n') && (openIdx === 0 || /[\s(]/.test(body[openIdx - 1]))) {
+    return before + rest + trailing
+  }
+  return text
+}
+
 /** Optimistically close inline markdown delimiters in one non-fenced chunk. */
 function closeInline(text: string): string {
   if (!text) return text
@@ -100,12 +133,13 @@ function closeInline(text: string): string {
     i += matched.marker.length
   }
 
-  if (stack.length === 0) return out
+  const outWithLinks = closeTrailingLinks(out)
+  if (stack.length === 0) return outWithLinks
 
   // Closing delimiters can't be preceded by whitespace in Markdown; move trailing spaces after them.
-  const trailingMatch = /\s*$/.exec(out)
+  const trailingMatch = /\s*$/.exec(outWithLinks)
   const trailing = trailingMatch ? trailingMatch[0] : ''
-  let body = trailing ? out.slice(0, out.length - trailing.length) : out
+  const linkBody = trailing ? outWithLinks.slice(0, outWithLinks.length - trailing.length) : outWithLinks
 
   const removals: Array<{ start: number; end: number }> = []
   let closers = ''
@@ -130,6 +164,7 @@ function closeInline(text: string): string {
 
   // Remove bare opening markers that have no content yet (from the end so earlier offsets stay valid).
   removals.sort((a, b) => b.start - a.start)
+  let body = linkBody
   for (const r of removals) {
     body = body.slice(0, r.start) + body.slice(r.end)
   }

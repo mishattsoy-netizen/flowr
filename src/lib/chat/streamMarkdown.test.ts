@@ -50,5 +50,35 @@ describe('prepareStreamingMarkdown', () => {
   it('does not format markers inside inline code or escaped markers', () => {
     expect(prepareStreamingMarkdown('`a ** b')).toBe('`a ** b`')
     expect(prepareStreamingMarkdown('\\*\\*not bold')).toBe('\\*\\*not bold')
+    expect(prepareStreamingMarkdown('Run `[label](https://example.com')).toBe('Run `[label](https://example.com`')
+  })
+
+  it('auto-closes a streaming URL link so the label renders instead of the raw URL', () => {
+    expect(prepareStreamingMarkdown('Read [Example](https://example.com/a')).toBe('Read [Example](https://example.com/a)')
+    expect(prepareStreamingMarkdown('Read [Example](https://example.com/a\nnext')).toBe(
+      'Read [Example](https://example.com/a\nnext',
+    )
+    expect(prepareStreamingMarkdown('Read [Example](https://example.com/a)')).toBe(
+      'Read [Example](https://example.com/a)',
+    )
+    expect(prepareStreamingMarkdown('- [label](')).toBe('- label')
+    expect(prepareStreamingMarkdown('See [Example](https://')).toBe('See [Example](https://)')
+  })
+
+  it('auto-closes a streaming vault ref pill, including targets with spaces', () => {
+    expect(prepareStreamingMarkdown('- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill')).toBe(
+      '- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill)',
+    )
+    expect(prepareStreamingMarkdown('- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill\n')).toBe(
+      '- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill)\n',
+    )
+    expect(prepareStreamingMarkdown('- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill)')).toBe(
+      '- [Water the plants on the windowsill](flowr:task/Water the plants on the windowsill)',
+    )
+  })
+
+  it('hides a link label while its brackets are still streaming', () => {
+    expect(prepareStreamingMarkdown('Done — created task:\n- [Water the plants')).toBe('Done — created task:\n- Water the plants')
+    expect(prepareStreamingMarkdown('Done — created task:\n- [')).toBe('Done — created task:\n- ')
   })
 })
