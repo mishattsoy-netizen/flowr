@@ -183,7 +183,7 @@ export function HealthStrip() {
     <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
       <div
         className={cn(
-          'flex w-full gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] py-1.5 pl-[11px] pr-1.5 text-[12.5px] leading-snug',
+          'flex w-full gap-3 rounded-[12px] bg-[var(--surface-card)] py-[7px] pl-3 pr-[7px] text-[12.5px] leading-snug shadow-[inset_0_0_0_1px_var(--bone-10)]',
           multiLine ? 'items-start' : 'items-center',
         )}
         role="status"
