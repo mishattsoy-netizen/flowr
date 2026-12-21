@@ -58,11 +58,11 @@ export function DeleteConfirmModal() {
 
   const description = isMulti
     ? modal.isChat
-      ? `${modal.entityIds!.length} chats and all their messages will be removed from your vault. This can't be undone.`
-      : `${modal.entityIds!.length} items and everything inside them will be removed from your vault. This can't be undone.`
+      ? `${modal.entityIds!.length} chats and all their messages move to your computer’s Recycle Bin / Trash, where you can restore them.`
+      : `${modal.entityIds!.length} items and everything inside them move to your computer’s Recycle Bin / Trash, where you can restore them.`
     : chat
-      ? "This chat and all its messages will be removed from your vault. This can't be undone."
-      : `${whatFor(entity?.type)} will be removed from your vault. This can't be undone.`;
+      ? "This chat and all its messages move to your computer’s Recycle Bin / Trash, where you can restore them."
+      : `${whatFor(entity?.type)} moves to your computer’s Recycle Bin / Trash, where you can restore it.`;
 
   return (
     <Popup

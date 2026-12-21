@@ -8,6 +8,7 @@ import { memoryClient } from '@/data/memoryClient'
 import { hydrateFromVault } from '@/data/vaultSync'
 import { useChatStore } from '@/data/chatStore'
 import { formatCountdown } from '@/lib/chat/toolCards'
+import { isAlreadyGoneDeleteError } from '@/lib/chat/deleteErrors'
 import type { TaskStatus } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { useCardTimeout } from './useCardTimeout'
@@ -62,9 +63,11 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'cancelled' | 'expired'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [removed, setRemoved] = useState(0)
+  const [removedKeys, setRemovedKeys] = useState<Set<string>>(() => new Set())
   const expiredRef = useRef(false)
 
-  const chosen = items.filter((i) => selected.has(keyOf(i)))
+  const visibleItems = items.filter((i) => !removedKeys.has(keyOf(i)))
+  const chosen = visibleItems.filter((i) => selected.has(keyOf(i)))
 
   const expire = () => {
     if (state !== 'idle' || expiredRef.current) return
@@ -93,6 +96,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
     setError(null)
     try {
       const failures: string[] = []
+      const goneNow: string[] = []
       for (const it of chosen) {
         try {
           if (it.kind === 'memory') {
@@ -103,9 +107,22 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
           else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
           else if (it.kind === 'chat') await vaultClient.deleteChat(it.id)
           else await vaultClient.deleteEntity(it.path || it.id)
+          goneNow.push(keyOf(it))
         } catch (err) {
+          if (isAlreadyGoneDeleteError(err)) {
+            goneNow.push(keyOf(it))
+            continue
+          }
           failures.push(`${it.title}: ${err instanceof Error ? err.message : String(err)}`)
         }
+      }
+      if (goneNow.length) {
+        setRemovedKeys((prev) => new Set([...prev, ...goneNow]))
+        setSelected((prev) => {
+          const next = new Set(prev)
+          for (const k of goneNow) next.delete(k)
+          return next
+        })
       }
       await hydrateFromVault().catch(() => {})
       if (failures.length) {
@@ -113,7 +130,8 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
         setState('idle')
         return
       }
-      setRemoved(chosen.length)
+      const removedCount = goneNow.length || chosen.length
+      setRemoved(removedCount)
       setState('done')
       await useChatStore.getState().recordToolCard({
         id: cardId,
@@ -150,11 +168,11 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
     <div className="w-full max-w-[460px] rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-4">
       <div className="text-[15px] font-medium text-[var(--bone-100)]">Select items to delete</div>
       <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-60)]">
-        Choose what to remove from the vault. This can’t be undone.
+        Choose what to remove from the vault. Deleted items go to your computer’s Recycle Bin / Trash and can be restored from there.
       </p>
 
       <div className="mt-3 flex flex-col gap-1">
-        {items.map((it) => {
+        {visibleItems.map((it) => {
           const k = keyOf(it)
           const on = selected.has(k)
           return (

@@ -4,8 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo';
 import type { VaultService } from '@/lib/vault/service';
-import { appendTurnEvent } from '@/lib/agent/turnJournal';
-import { getTurnSessionRegistry } from '@/lib/agent/sessions';
+import { appendTurnEvent, discardTurnJournal } from '@/lib/agent/turnJournal';
 import { checkVaultHealth } from './health';
 
 describe('health interrupted turns', () => {
@@ -32,23 +31,17 @@ describe('health interrupted turns', () => {
     await fs.rm(vaultDir, { recursive: true, force: true });
   });
 
-  it('reports a dirty journal after a stop/crash, but not while its turn is still running', async () => {
+  it('reports every dirty journal as an interrupted turn', async () => {
     const chatId = 'k_health_turns';
     appendTurnEvent(vaultDir, chatId, { type: 'start', at: 1, turnId: 't1', prompt: 'old task', mode: 'normal' });
     appendTurnEvent(vaultDir, chatId, { type: 'text', at: 2, delta: 'partial' });
-    const reg = getTurnSessionRegistry();
-    const session = reg.register({ chatId, turnId: 't1', kind: 'cloud' });
-    try {
-      let report = await checkVaultHealth(service, { probeProvider: false, readEnv: () => ({}) });
-      expect(report.interrupted).toEqual([]);
-      expect(report.checks.some((c) => c.id === 'turns')).toBe(false);
+    const report = await checkVaultHealth(service, { probeProvider: false, readEnv: () => ({}) });
+    expect(report.interrupted.map((t) => t.chatId)).toEqual([chatId]);
+    expect(report.checks.find((c) => c.id === 'turns')?.message).toContain('1 interrupted reply');
 
-      reg.remove(session);
-      report = await checkVaultHealth(service, { probeProvider: false, readEnv: () => ({}) });
-      expect(report.interrupted.map((t) => t.chatId)).toEqual([chatId]);
-      expect(report.checks.find((c) => c.id === 'turns')?.message).toContain('1 interrupted reply');
-    } finally {
-      reg.remove(session);
-    }
+    discardTurnJournal(vaultDir, chatId);
+    const after = await checkVaultHealth(service, { probeProvider: false, readEnv: () => ({}) });
+    expect(after.interrupted).toEqual([]);
+    expect(after.checks.some((c) => c.id === 'turns')).toBe(false);
   });
 });

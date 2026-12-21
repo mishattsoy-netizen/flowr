@@ -617,6 +617,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         recovery: rec,
         messages: [...st.messages, recoveredToUi(rec)],
       }))
+      notifyHealthRefresh()
     } catch {
       /* recovery is best-effort; the chat still loads from disk */
     }
@@ -1349,6 +1350,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           else syncActiveStreaming()
         }
         if (get().mode !== 'temp') await get().loadConversations()
+        // A finished/stopped/errored turn may have removed its journal — re-check interrupted notices.
+        notifyHealthRefresh()
       }
     },
 

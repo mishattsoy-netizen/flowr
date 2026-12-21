@@ -88,7 +88,7 @@ export function ChatHistoryPanel() {
           <div className="fixed inset-0 z-[200] flex items-center justify-center bg-overlay" onClick={() => setConfirmDeleteId(null)}>
             <div className="bg-panel border border-border/50 rounded-[1.25rem] p-5 w-[360px]" onClick={e => e.stopPropagation()}>
               <h2 className="text-lg font-semibold text-foreground mb-3">Delete conversation?</h2>
-              <p className="text-sm text-muted-foreground mb-6">This will permanently delete this conversation and all its messages. This cannot be undone.</p>
+              <p className="text-sm text-muted-foreground mb-6">This conversation and all its messages move to your computer’s Recycle Bin / Trash. You can restore them from there.</p>
               <div className="flex items-center justify-end gap-3">
                 <button onClick={() => setConfirmDeleteId(null)} className="btn-cancel h-8 rounded-[8px] px-4 text-[13px]">Cancel</button>
                 <button onClick={handleDeleteConfirm} className="btn-danger px-4 py-2 text-sm rounded-[8px] font-medium transition-colors">Delete</button>

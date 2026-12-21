@@ -853,7 +853,7 @@ export function MemoryPage() {
           tone="danger"
           icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
           title={`Delete “${deleteTarget.title}”?`}
-          description="This memory will be removed from your vault. This can't be undone."
+          description="This memory moves to your computer’s Recycle Bin / Trash. You can restore it from there."
           onClose={() => (deleting ? undefined : setDeleteTarget(null))}
           width={440}
           actions={

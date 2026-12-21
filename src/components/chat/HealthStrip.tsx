@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, X } from 'lucide-react'
 import type { HealthCheck, HealthFix, HealthReport } from '@/lib/health'
 import { useStore } from '@/data/store'
@@ -66,26 +66,61 @@ export function HealthStrip() {
     useStore.getState().setActiveEntityId('chat')
   }
 
-  const issues = useMemo(() => (report?.checks ?? []).filter((c) => c.status !== 'ok'), [report])
+  // A journal exists for the whole duration of a live reply. Ignore interrupted warnings for chats
+  // this renderer is actively streaming / waiting on approval (their live session dot already shows);
+  // any other dirty journal (e.g. after a reload with a stale server session) still counts.
+  const sessions = useChatStore((s) => s.sessions)
+  const liveChatIds = useMemo(
+    () =>
+      new Set(
+        Object.values(sessions)
+          .filter((s) => s.chatId && (s.isStreaming || s.waitingApproval))
+          .map((s) => s.chatId as string),
+      ),
+    [sessions],
+  )
+  const interrupted = useMemo(
+    () => (report?.interrupted ?? []).filter((t) => !liveChatIds.has(t.chatId)),
+    [report, liveChatIds],
+  )
+
+  const issues = useMemo(() => {
+    const raw = (report?.checks ?? []).filter((c) => c.status !== 'ok')
+    const out: HealthCheck[] = []
+    for (const c of raw) {
+      if (c.id === 'turns') {
+        if (!interrupted.length) continue
+        out.push({
+          ...c,
+          message: `${interrupted.length} interrupted repl${interrupted.length === 1 ? 'y is' : 'ies are'} waiting in chat to resume or discard.`,
+        })
+      } else {
+        out.push(c)
+      }
+    }
+    return out
+  }, [report, interrupted])
   const signature = useMemo(
     () =>
       issues
         .map((c) =>
           c.id === 'turns'
-            ? `${c.id}:${c.status}:${(report?.interrupted ?? []).map((t) => `${t.chatId}:${t.turnId}`).join(',')}`
+            ? `${c.id}:${c.status}:${interrupted.map((t) => `${t.chatId}:${t.turnId}`).join(',')}`
             : `${c.id}:${c.status}`,
         )
         .join('|'),
-    [issues, report],
+    [issues, interrupted],
   )
   const contentRef = useRef<HTMLDivElement>(null)
   const [multiLine, setMultiLine] = useState(false)
 
-  const hidden = !report || !issues.length || (dismissedSig && dismissedSig === signature)
+  const hasInterrupted = interrupted.length > 0
+  // Interrupted replies are actionable and stay visible until resolved — don't let an old dismissal hide them.
+  const hidden = !report || !issues.length || (!hasInterrupted && !!dismissedSig && dismissedSig === signature)
 
   // A one-line warning centers icon, message and controls; a wrapped/two-line warning anchors the
   // icon to the first row and keeps the close button in the top-right corner.
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (hidden) return
     const el = contentRef.current
     if (!el) return
@@ -163,10 +198,10 @@ export function HealthStrip() {
           {issues.map((c) => (
             <span key={c.id} className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="pt-px text-[var(--bone-70)]">{c.message}</span>
-              {c.id === 'turns' && report?.interrupted?.length ? (
+              {c.id === 'turns' && interrupted.length ? (
                 <button
                   type="button"
-                  onClick={() => openInterruptedChat(report.interrupted[0].chatId)}
+                  onClick={() => openInterruptedChat(interrupted[0].chatId)}
                   className="flex h-6 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
                 >
                   Open interrupted chat
@@ -195,15 +230,17 @@ export function HealthStrip() {
             </span>
           ))}
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss health warnings"
-          title="Dismiss until the problem changes"
-          onClick={dismiss}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-        >
-          <X className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
+        {!hasInterrupted ? (
+          <button
+            type="button"
+            aria-label="Dismiss health warnings"
+            title="Dismiss until the problem changes"
+            onClick={dismiss}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+        ) : null}
       </div>
     </div>
   )

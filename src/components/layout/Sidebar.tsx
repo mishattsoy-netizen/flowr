@@ -1438,7 +1438,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       tone="danger"
                       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
                       title={`Delete "${chatConversations.find(c => c.id === chatConfirmDeleteId)?.title || 'Chat'}"?`}
-                      description="This chat and all its messages will be removed from your vault. This can't be undone."
+                      description="This chat and all its messages move to your computer’s Recycle Bin / Trash. You can restore them from there."
                       onClose={() => setChatConfirmDeleteId(null)}
                       width={440}
                       actions={
@@ -1575,12 +1575,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                             }
                                             const dot = sess.error
                                               ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
-                                              : interrupted
-                                                ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
-                                                : sess.waitingApproval
-                                                  ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
-                                                  : sess.isStreaming
-                                                    ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+                                              : sess.waitingApproval
+                                                ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
+                                                : sess.isStreaming
+                                                  ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+                                                  : interrupted
+                                                    ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
                                                     : needsInput
                                                       ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
                                                       : sess.unread
