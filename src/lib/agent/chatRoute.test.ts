@@ -225,6 +225,30 @@ Second answer.`
 
 // ── POST /api/ai/chat ───────────────────────────────────────────────────────
 
+describe('per-chat model selection', () => {
+  it('uses the request body provider/model over the vault default and saves it on the chat', async () => {
+    let seen: { provider: string; model: string } | null = null
+    const model = scriptedModel([{ text: 'OK' }]).client
+    const { chat } = handlers(model, {}, {
+      createModel: ((cfg: { provider: string; model: string }) => {
+        seen = { provider: cfg.provider, model: cfg.model }
+        return model
+      }) as unknown as ChatRouteDeps['createModel'],
+    })
+    const res = await chat(postJson('http://x/api/ai/chat', {
+      prompt: 'hello',
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+    }))
+    const sse = await readSse(res)
+    expect(seen).toEqual({ provider: 'gemini', model: 'gemini-3.5-flash-lite' })
+    const done = sse.frames.find((f) => f.type === 'done')
+    expect(done?.type).toBe('done')
+    const chats = await repo.listChats()
+    expect(chats[0]).toMatchObject({ model_provider: 'gemini', model_id: 'gemini-3.5-flash-lite' })
+  })
+})
+
 describe('chat route — plain answers and transcripts', () => {
   it('cloud providers get a plain Thinking… status instead of the local progress bar', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })

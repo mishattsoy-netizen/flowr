@@ -27,7 +27,8 @@ describe('transcript attachments', () => {
     const turns = parseChatTurns(body);
     expect(turns[0].content).toBe('');
     const hist = buildChatHistoryFromTurns(turns);
-    expect(hist[0].content).toContain('[Attached files in this turn: notes.txt');
+    // Attachment metadata is preserved on history messages; the server rehydrates real contents.
+    expect(hist[0].historyAttachments?.[0]?.name).toBe('notes.txt');
     expect(hist[0].content).not.toContain('extracted text body');
   });
 });

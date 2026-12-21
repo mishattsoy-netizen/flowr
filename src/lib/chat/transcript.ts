@@ -191,10 +191,10 @@ export function buildChatHistoryFromTurns(
   const cleanSummary = summary?.trim()
   const covers = cleanSummary ? Math.max(0, Math.min(turns.length, Math.trunc(summaryCovers ?? 0))) : 0
   const tail = turns.slice(covers).map((t) => {
-    const files = t.role === 'user' && t.meta?.attachments?.length
-      ? `\n\n[Attached files in this turn: ${t.meta.attachments.map((a) => a.name).join(', ')} — contents were extracted in the original turn and are not re-sent here.]`
-      : ''
-    return { role: t.role, content: `${t.content}${files}` } as ChatMessage
+    const msg = { role: t.role, content: t.content } as ChatMessage
+    // Preserve attachment metadata so the server can rehydrate real files/text on later turns.
+    if (t.role === 'user' && t.meta?.attachments?.length) msg.historyAttachments = t.meta.attachments
+    return msg
   })
   const lim = Math.max(0, Math.trunc(limit))
   const kept = lim > 0 && tail.length > lim ? tail.slice(tail.length - lim) : tail

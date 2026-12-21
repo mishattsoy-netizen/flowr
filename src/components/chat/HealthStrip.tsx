@@ -70,15 +70,18 @@ export function HealthStrip() {
   // this renderer is actively streaming / waiting on approval (their live session dot already shows);
   // any other dirty journal (e.g. after a reload with a stale server session) still counts.
   const sessions = useChatStore((s) => s.sessions)
-  const liveChatIds = useMemo(
-    () =>
-      new Set(
-        Object.values(sessions)
-          .filter((s) => s.chatId && (s.isStreaming || s.waitingApproval))
-          .map((s) => s.chatId as string),
-      ),
-    [sessions],
-  )
+  const activeChatId = useChatStore((s) => s.activeChatId)
+  const rootStreaming = useChatStore((s) => s.isStreaming)
+  const liveChatIds = useMemo(() => {
+    const ids = new Set(
+      Object.values(sessions)
+        .filter((s) => s.chatId && (s.isStreaming || s.waitingApproval || s.stopping))
+        .map((s) => s.chatId as string),
+    )
+    // The active streaming chat is live even if its session key hasn't been promoted yet.
+    if (rootStreaming && activeChatId) ids.add(activeChatId)
+    return ids
+  }, [sessions, activeChatId, rootStreaming])
   const interrupted = useMemo(
     () => (report?.interrupted ?? []).filter((t) => !liveChatIds.has(t.chatId)),
     [report, liveChatIds],

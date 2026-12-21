@@ -32,6 +32,8 @@ export function chatsOps(ctx: RepoContext) {
       id: str(data.id) ?? `chat:${pathRel}`,
       title: str(data.title) ?? relBasename(pathRel).replace(/\.md$/, ''),
       model: str(data.model),
+      ...(str(data.model_provider) ? { model_provider: str(data.model_provider) } : {}),
+      ...(str(data.model_id) ? { model_id: str(data.model_id) } : {}),
       created: str(data.created) ?? '',
       updated: str(data.updated) ?? '',
       workspace: str(data.workspace),
@@ -89,11 +91,20 @@ export function chatsOps(ctx: RepoContext) {
     }
   }
 
-  async function createChat(input: { title?: string; model?: string; workspace?: string } = {}): Promise<ChatEntity> {
+  async function createChat(input: { title?: string; model?: string; provider?: string; modelId?: string; workspace?: string } = {}): Promise<ChatEntity> {
     const title = input.title?.trim() || 'New chat';
     const now = nowIso();
     const rel = await uniqueChatPath(title, now.slice(0, 10));
-    const fm: Loose = { id: newId('k'), title, ...(input.model ? { model: input.model } : {}), ...(input.workspace ? { workspace: input.workspace } : {}), created: now, updated: now };
+    const fm: Loose = {
+      id: newId('k'),
+      title,
+      ...(input.model ? { model: input.model } : {}),
+      ...(input.provider ? { model_provider: input.provider } : {}),
+      ...(input.modelId ? { model_id: input.modelId } : {}),
+      ...(input.workspace ? { workspace: input.workspace } : {}),
+      created: now,
+      updated: now,
+    };
     const raw = serializeMd(fm, '');
     await ctx.writer.write(rel, raw);
     indexChat(ctx, rel, raw);
@@ -196,6 +207,29 @@ export function chatsOps(ctx: RepoContext) {
     return toSummary(next, path, nextBody);
   }
 
+  /** Persist the provider/model used by this chat so reopening it restores the right model. */
+  async function setChatModel(chatId: string, input: { provider: string; model: string; label: string }): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const cur = data as Loose;
+    if (cur.model === input.label && cur.model_provider === input.provider && cur.model_id === input.model) {
+      return toSummary(cur, path, body);
+    }
+    const next = {
+      ...cur,
+      model: input.label,
+      model_provider: input.provider,
+      model_id: input.model,
+      updated: nowIso(),
+    };
+    const content = serializeMd(next, body);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, body);
+  }
+
   /** Star / unstar a chat (frontmatter `favorite: true|false`). */
   async function setChatFavorite(chatId: string, favorite: boolean): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
@@ -240,7 +274,7 @@ export function chatsOps(ctx: RepoContext) {
     await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
   }
 
-  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatFavorite, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, renameChat, deleteChat };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

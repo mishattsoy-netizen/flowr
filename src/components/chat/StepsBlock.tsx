@@ -78,6 +78,8 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
 
 /** Minimum time a narration stays readable in the status row before another status replaces it. */
 export const NARRATION_HOLD_MS = 1000
+/** Minimum time any status/narration label stays readable before another replaces it. */
+export const STATUS_HOLD_MS = 850
 
 interface StatusView {
   text: string
@@ -86,9 +88,9 @@ interface StatusView {
 }
 
 /**
- * Keeps narration readable in the status row: streaming deltas update immediately, but a
- * completed narration stays for at least `holdMs` before a fast tool status / next narration
- * replaces it (cloud models otherwise flash each narration for a few frames).
+ * Keeps the live status row readable. Streaming narration deltas update immediately, but
+ * completed narrations and fast tool/status label changes stay for at least `holdMs` before
+ * being replaced (cloud/local models otherwise flash statuses faster than they can be read).
  */
 function useStatusView({
   label,
@@ -103,99 +105,65 @@ function useStatusView({
   narrationLive?: boolean
   holdMs: number
 }): StatusView {
-  const [view, setView] = useState<StatusView>({ text: label, isNarration: false, key: null })
+  const targetOf = (l: { label: string; narration?: string | null; narrationKey?: number | null }): StatusView => {
+    const n = l.narration?.trim() ? l.narration : null
+    return n ? { text: n, isNarration: true, key: l.narrationKey ?? null } : { text: l.label, isNarration: false, key: null }
+  }
+  const [view, setView] = useState<StatusView>(() => targetOf({ label, narration, narrationKey }))
   const shownRef = useRef<(StatusView & { since: number }) | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pendingRef = useRef<StatusView | null>(null)
   const latestRef = useRef({ label, narration, narrationKey, narrationLive })
   latestRef.current = { label, narration, narrationKey, narrationLive }
 
   useEffect(() => {
     const now = Date.now()
-    const n = narration?.trim() ? narration : null
-    const nKey = n ? (narrationKey ?? null) : null
+    const target = targetOf({ label, narration, narrationKey })
     const cur = shownRef.current
-
-    const show = (next: StatusView) => {
-      const same = cur && cur.text === next.text && cur.isNarration === next.isNarration && cur.key === next.key
-      if (same) return
-      const sameNarration = !!cur && cur.isNarration && next.isNarration && cur.key === next.key
-      shownRef.current = { ...next, since: sameNarration ? cur.since : Date.now() }
-      setView(next)
+    if (cur && cur.text === target.text && cur.isNarration === target.isNarration && cur.key === target.key) {
+      // Back to the currently shown state — drop any queued replacement.
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      return
     }
     const clearTimer = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null
       }
-      pendingRef.current = null
     }
-    const queue = (next: StatusView, wait: number) => {
-      pendingRef.current = next
-      if (timerRef.current) return
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null
-        const p = pendingRef.current
-        pendingRef.current = null
-        if (!p) return
-        const l = latestRef.current
-        const ln = l.narration?.trim() ? l.narration : null
-        let target = p
-        if (ln) {
-          const lk = l.narrationKey ?? null
-          const c = shownRef.current
-          // The hold expired while a newer narration was queued — show the newest narration text.
-          if (p.isNarration || (c?.isNarration && c.key === lk)) target = { text: ln, isNarration: true, key: lk }
-        } else if (!p.isNarration) {
-          target = { text: l.label, isNarration: false, key: null }
-        }
-        shownRef.current = { ...target, since: Date.now() }
-        setView(target)
-      }, Math.max(0, wait))
+    const apply = (next: StatusView, preserveSince = false) => {
+      const sameNarration = preserveSince && cur?.isNarration && next.isNarration && cur.key === next.key
+      shownRef.current = { ...next, since: sameNarration && cur ? cur.since : Date.now() }
+      setView(next)
     }
-
-    if (!n) {
-      const statusView: StatusView = { text: label, isNarration: false, key: null }
-      if (cur?.isNarration) {
-        const rem = holdMs - (now - cur.since)
-        if (rem > 0) {
-          queue(statusView, rem)
-          return
-        }
-      }
+    // Live narration deltas update immediately (streaming text grows smoothly).
+    const liveDelta =
+      target.isNarration && narrationLive === true && cur?.isNarration === true && cur.key === target.key
+    if (liveDelta) {
       clearTimer()
-      show(statusView)
+      apply(target, true)
       return
     }
-
-    const nView: StatusView = { text: n, isNarration: true, key: nKey }
-    if (cur?.isNarration && cur.key === nKey) {
-      if (narrationLive) {
-        clearTimer()
-        show(nView)
-        return
+    // While the previous text has not been readable long enough, queue the next change.
+    const elapsed = cur ? now - cur.since : Number.POSITIVE_INFINITY
+    if (cur && elapsed < holdMs) {
+      if (!timerRef.current) {
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null
+          const l = latestRef.current
+          const next = targetOf(l)
+          const shown = shownRef.current
+          if (shown && shown.text === next.text && shown.isNarration === next.isNarration && shown.key === next.key) return
+          shownRef.current = { ...next, since: Date.now() }
+          setView(next)
+        }, Math.max(0, holdMs - elapsed))
       }
-      const rem = holdMs - (now - cur.since)
-      if (rem > 0) {
-        const statusView: StatusView = { text: label, isNarration: false, key: null }
-        if (!timerRef.current) queue(statusView, rem)
-        else if (pendingRef.current && !pendingRef.current.isNarration) pendingRef.current = statusView
-        show(nView)
-        return
-      }
-      clearTimer()
-      show({ text: label, isNarration: false, key: null })
-      return
-    }
-
-    const rem = cur?.isNarration ? holdMs - (now - cur.since) : 0
-    if (rem > 0) {
-      if (!timerRef.current) queue(nView, rem)
-      else pendingRef.current = nView
       return
     }
     clearTimer()
-    show(nView)
+    apply(target)
   }, [label, narration, narrationKey, narrationLive, holdMs])
 
   useEffect(() => () => {
@@ -203,6 +171,21 @@ function useStatusView({
   }, [])
 
   return view
+}
+
+function progressFill(
+  progress: boolean | undefined,
+  pct: number | null | undefined,
+  current: string,
+  startedAt?: number,
+  statusStartedAt?: number,
+): number {
+  if (!progress) return 0
+  if (typeof pct === 'number') return Math.max(0, Math.min(100, pct))
+  const start = statusStartedAt ?? startedAt ?? Date.now()
+  const expected = current.startsWith('Loading') ? 20_000 : current.startsWith('Processing') ? 35_000 : 12_000
+  const t = Math.max(0, Date.now() - start)
+  return Math.min(94, Math.max(0, 94 * (1 - Math.exp((-1.7 * t) / expected))))
 }
 
 /**
@@ -220,7 +203,7 @@ export function StatusLine({
   narration,
   narrationKey,
   narrationLive,
-  holdMs = NARRATION_HOLD_MS,
+  holdMs = STATUS_HOLD_MS,
 }: {
   label: string
   progress?: boolean
@@ -238,7 +221,13 @@ export function StatusLine({
   const view = useStatusView({ label, narration, narrationKey, narrationLive, holdMs })
   const current = view.text
   const isNarration = view.isNarration
-  const [fill, setFill] = useState(0)
+  // Resuming a live turn (re-entering the chat) must not restart the fill or slide animation.
+  const [fill, setFill] = useState(() => progressFill(progress, pct, current, startedAt, statusStartedAt))
+  const [entered, setEntered] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setEntered(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
 
   // Determinate-looking blue fill for blocking statuses (0 → ~94%, no number shown).
   useEffect(() => {
@@ -250,12 +239,7 @@ export function StatusLine({
       setFill(Math.max(0, Math.min(100, pct)))
       return
     }
-    const start = statusStartedAt ?? startedAt ?? Date.now()
-    const expected = current.startsWith('Loading') ? 20_000 : current.startsWith('Processing') ? 35_000 : 12_000
-    const tick = () => {
-      const t = Math.max(0, Date.now() - start)
-      setFill(Math.min(94, Math.max(0, 94 * (1 - Math.exp((-1.7 * t) / expected)))))
-    }
+    const tick = () => setFill(progressFill(true, null, current, startedAt, statusStartedAt))
     tick()
     const timer = setInterval(tick, 200)
     return () => clearInterval(timer)
@@ -267,7 +251,7 @@ export function StatusLine({
         <span className="relative flex min-w-0 max-w-full items-center overflow-hidden align-middle">
           <span
             key={isNarration ? `n-${view.key ?? 'x'}` : current}
-            className="status-enter inline-flex min-w-0 max-w-full"
+            className={cn('inline-flex min-w-0 max-w-full', entered && 'status-enter')}
           >
             <StatusText
               label={current}

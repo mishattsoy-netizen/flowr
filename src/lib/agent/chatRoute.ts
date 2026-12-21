@@ -221,6 +221,55 @@ export async function summariseTurns(model: ModelClient, input: SummariseInput):
   return { summary, covered: covered.length, tokensBefore, tokensAfter }
 }
 
+async function attachmentInputFromMetas(
+  vaultDir: string,
+  metas: import('@/lib/attachments/types').AttachmentMeta[],
+  caps: import('@/lib/attachments/types').ModelCapabilities,
+): Promise<{ parts: import('./models/types').ModelAttachment[]; blocks: string[] }> {
+  const parts: import('./models/types').ModelAttachment[] = []
+  const blocks: string[] = []
+  for (const att of metas) {
+    try {
+      if (att.kind === 'image' && caps.vision) {
+        const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+        parts.push({ kind: 'image', mime: att.mime, data: bytes, name: att.name })
+      } else if (att.kind === 'video' && caps.video) {
+        const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+        parts.push({ kind: 'video', mime: att.mime, data: bytes, name: att.name })
+      } else if (att.kind === 'pdf' && caps.pdf) {
+        const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+        parts.push({ kind: 'pdf', mime: att.mime || 'application/pdf', data: bytes, name: att.name })
+      } else if (att.kind === 'text' || att.kind === 'pdf') {
+        const text = await readAttachmentText(vaultDir, att)
+        if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
+      } else if (att.kind === 'image') {
+        blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.]`)
+      } else {
+        blocks.push(`[Previously attached file: ${att.name} — ${att.notice || att.error || 'contents not available to this model'}]`)
+      }
+    } catch {
+      blocks.push(`[Previously attached file: ${att.name} — the file could not be read from the vault.]`)
+    }
+  }
+  return { parts, blocks }
+}
+
+/** Re-attach earlier turns' files so the model can still see/recall them (attachment memory). */
+async function hydrateHistoryAttachments(
+  history: ChatMessage[],
+  vaultDir: string,
+  caps: import('@/lib/attachments/types').ModelCapabilities,
+): Promise<void> {
+  for (const msg of history) {
+    const metas = msg.historyAttachments
+    if (!metas?.length) continue
+    delete msg.historyAttachments
+    const { parts, blocks } = await attachmentInputFromMetas(vaultDir, metas, caps)
+    if (parts.length) msg.attachments = [...(msg.attachments ?? []), ...parts]
+    if (blocks.length) msg.content = [msg.content, ...blocks].filter(Boolean).join('\n\n')
+  }
+}
+
 // ── POST /api/ai/chat ───────────────────────────────────────────────────────
 
 export function createChatHandler(deps: ChatRouteDeps = {}) {
@@ -312,7 +361,23 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return fail(classifyAgentError({ message: 'No vault is open — open a vault first.' }))
           }
           const { repo, vaultDir } = vault
-          const cfg = await repo.getConfig()
+          let cfg = await repo.getConfig()
+          // Per-chat model selection travels in the request body so one chat can use Gemini while
+          // another uses a local model; only fall back to the vault default when absent.
+          const reqProvider = typeof body.provider === 'string' && ['openrouter', 'gemini', 'ollama', 'lmstudio'].includes(body.provider)
+            ? (body.provider as typeof cfg.model.provider)
+            : null
+          const reqModel = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : null
+          if (reqProvider || reqModel) {
+            cfg = {
+              ...cfg,
+              model: {
+                ...cfg.model,
+                ...(reqProvider ? { provider: reqProvider } : {}),
+                ...(reqModel ? { model: reqModel } : {}),
+              },
+            }
+          }
           const env = readEnv(vaultDir)
           errorProvider = cfg.model.provider
           errorModel = cfg.model.model
@@ -330,6 +395,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let attachments: AttachmentMeta[] = []
           const attachmentParts: import('./models/types').ModelAttachment[] = []
           let attachmentText = ''
+          let retryAttachments: import('@/lib/attachments/types').AttachmentMeta[] = []
           let capabilities: import('@/lib/attachments/types').ModelCapabilities | null = null
           try {
             attachments = await resolveAttachmentsForSend(vaultDir, body.attachments, { temp: isTemp })
@@ -410,6 +476,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             let lastUser = -1
             for (let i = turns.length - 1; i >= 0; i--) if (turns[i].role === 'user') { lastUser = i; break }
             if (lastUser < 0) return fail(classifyAgentError({ message: 'Nothing to retry — this chat has no user message.' }))
+            retryAttachments = turns[lastUser].meta?.attachments ?? []
             turnPrompt = turns[lastUser].content || prompt
             memoryPrompt = turnPrompt
             const prior = turns.slice(0, lastUser)
@@ -458,12 +525,47 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (mode === 'normal' && attachmentText) turnPrompt = `${prompt}\n\n${attachmentText}`
           }
 
+          // Attachment memory: rehydrate historical files and retry attachments for the effective model.
+          const hasHistoryAttachments = history.some((m) => !!m.historyAttachments?.length)
+          if (hasHistoryAttachments || (mode === 'retry' && retryAttachments.length)) {
+            const getCapsForHistory = deps.getCapabilities ?? getModelCapabilities
+            capabilities = capabilities ?? (await getCapsForHistory(cfg.model.provider, cfg.model.model, cfg))
+            if (hasHistoryAttachments && capabilities) await hydrateHistoryAttachments(history, vaultDir, capabilities)
+            if (mode === 'retry' && retryAttachments.length && capabilities) {
+              const retryInput = await attachmentInputFromMetas(vaultDir, retryAttachments, capabilities)
+              attachmentParts.push(...retryInput.parts)
+              if (retryInput.blocks.length) {
+                turnPrompt = `${turnPrompt}\n\n${retryInput.blocks.join('\n\n').slice(0, 40_000)}`
+              }
+            }
+          }
+
           let chatId: string | null = chat?.id ?? null
           let chatPath: string | null = chat?.path ?? null
           if (!isTemp && !chat) {
-            chat = await repo.createChat({ title: titleFromPrompt(prompt), model: model.label })
+            chat = await repo.createChat({
+              title: titleFromPrompt(prompt),
+              model: model.label,
+              provider: cfg.model.provider,
+              modelId: cfg.model.model,
+            })
             chatId = chat.id
             chatPath = chat.path
+          } else if (!isTemp && chat && typeof repo.setChatModel === 'function') {
+            // Keep the chat's own model in sync with the model that actually answered this turn.
+            if (chat.model !== model.label || chat.model_provider !== cfg.model.provider || chat.model_id !== cfg.model.model) {
+              try {
+                const updated = await repo.setChatModel(chat.id, {
+                  provider: cfg.model.provider,
+                  model: cfg.model.model,
+                  label: model.label,
+                })
+                chat = updated
+                chatPath = updated.path
+              } catch {
+                /* metadata sync is best-effort; the turn still uses the requested model */
+              }
+            }
           }
           const localProvider = cfg.model.provider === 'ollama' || cfg.model.provider === 'lmstudio'
           const kind: TurnKind = localProvider ? 'local' : 'cloud'

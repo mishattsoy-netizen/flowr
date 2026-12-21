@@ -78,34 +78,30 @@ function AttachmentKindIcon({ kind, className }: { kind: AttachmentMeta['kind'];
 }
 
 function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: AttachmentMeta) => void }) {
-  if (att.kind === 'image' && !att.error) {
-    return (
-      <button
-        type="button"
-        onClick={() => onOpen(att)}
-        title={att.name}
-        className="overflow-hidden rounded-[12px] bg-[var(--bone-6)] transition-colors hover:bg-[var(--hover-bg)]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={attachmentUrl(att)} alt={att.name} className="max-h-[220px] max-w-[320px] object-cover" />
-      </button>
-    )
-  }
+  const meta = att.error || att.notice || [
+    att.kind === 'image' ? 'Image' : att.kind.toUpperCase(),
+    att.pages ? `${att.pages} pages` : null,
+    formatBytes(att.size),
+    att.chars ? `${formatCharCount(att.chars)} chars` : null,
+  ].filter(Boolean).join(' · ')
   return (
     <button
       type="button"
       onClick={() => onOpen(att)}
-      title={att.name}
-      className="flex max-w-[260px] items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]"
+      title={`${att.name} — click to open`}
+      className="flex h-11 w-[232px] max-w-full shrink-0 items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover-bg)]"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
-        <AttachmentKindIcon kind={att.kind} />
-      </span>
+      {att.kind === 'image' && !att.error ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={attachmentUrl(att)} alt="" className="h-8 w-8 shrink-0 rounded-[6px] object-cover" />
+      ) : (
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] text-[var(--bone-60)]">
+          <AttachmentKindIcon kind={att.kind} />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
-        <span className="block text-[11px] text-[var(--bone-50)]">
-          {att.error || att.notice || `${att.kind.toUpperCase()} · ${formatBytes(att.size)}${att.chars ? ` · ${formatCharCount(att.chars)} chars` : ''}`}
-        </span>
+        <span className="block truncate text-[11px] text-[var(--bone-50)]">{meta}</span>
       </span>
     </button>
   )
@@ -194,7 +190,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
               {textLoading ? (
                 <p className="text-[12.5px] text-[var(--bone-60)]">Loading extracted text…</p>
               ) : shownText ? (
-                <pre className="max-h-[62vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 font-sans text-[13px] leading-relaxed text-[var(--bone-80)]">{shownText}</pre>
+                <pre className={cn("max-h-[62vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 text-[12.5px] leading-[1.6] text-[var(--bone-80)]", att.kind === 'text' ? 'font-mono' : 'font-sans')}>{shownText}</pre>
               ) : !att.notice && !att.error ? (
                 <p className="text-[var(--bone-60)]">No preview available. Use “Open original” to view this file.</p>
               ) : null}
@@ -436,7 +432,7 @@ const MessageRow = memo(function MessageRow({
     return (
       <div className="group flex flex-col items-end gap-1.5">
         {m.attachments?.length ? (
-          <div className="flex max-w-[82%] flex-wrap justify-end gap-1.5">
+          <div className="flex max-w-[82%] flex-wrap items-start justify-end gap-1.5">
             {m.attachments.map((att) => (
               <UserAttachment key={`${att.id}-${att.name}`} att={att} onOpen={onPreviewAttachment} />
             ))}

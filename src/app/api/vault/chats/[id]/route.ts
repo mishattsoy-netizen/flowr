@@ -35,13 +35,28 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
   if (!svc) return noVault();
   const { id } = await ctx.params;
   try {
-    const body = await readJson<{ title?: string; favorite?: boolean }>(req);
+    const body = await readJson<{ title?: string; favorite?: boolean; model?: { provider?: string; model?: string; label?: string } }>(req);
     const hasFavorite = body.favorite !== undefined;
     const hasTitle = typeof body.title === 'string' && body.title.trim().length > 0;
-    if (!hasFavorite && !hasTitle) return fail(400, 'title or favorite is required');
+    const hasModel = body.model !== undefined;
+    if (!hasFavorite && !hasTitle && !hasModel) return fail(400, 'title, favorite or model is required');
     if (hasFavorite && typeof body.favorite !== 'boolean') return fail(400, 'favorite must be a boolean');
+    if (hasModel) {
+      const m = body.model;
+      if (!m || typeof m.provider !== 'string' || typeof m.model !== 'string' || !m.provider.trim() || !m.model.trim()) {
+        return fail(400, 'model.provider and model.model are required');
+      }
+    }
     let chat = hasTitle ? await svc.repo.renameChat(id, body.title!.trim()) : await svc.repo.getChat(id);
     if (!chat) return fail(404, `chat not found: ${id}`);
+    if (hasModel) {
+      const m = body.model!;
+      chat = await svc.repo.setChatModel(id, {
+        provider: m.provider!.trim(),
+        model: m.model!.trim(),
+        label: typeof m.label === 'string' && m.label.trim() ? m.label.trim() : `${m.provider} · ${m.model}`,
+      });
+    }
     if (hasFavorite) chat = await svc.repo.setChatFavorite(id, body.favorite as boolean);
     return ok(chat);
   } catch (err) {

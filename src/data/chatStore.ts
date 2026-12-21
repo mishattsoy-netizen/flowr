@@ -245,6 +245,13 @@ export interface ChatSessionState {
   waitingApproval: boolean
   unread: boolean
   error: AgentErrorInfo | null
+  /** True between optimistic Stop and the server finishing journal cleanup (hides interrupted notices). */
+  stopping?: boolean
+  /** Model that actually owns this session (per-chat selection). */
+  modelSelection?: ModelSelection | null
+  /** Context window reported for this session's model. */
+  contextWindow?: number | null
+  lastUsage?: { promptTokens: number; completionTokens: number } | null
   updatedAt: number
 }
 
@@ -429,6 +436,26 @@ export function modelLabelFor(model: { provider: string; model: string }): strin
   if (!model.model?.trim()) return 'No model selected'
   const p = PROVIDER_LABELS[model.provider] ?? model.provider
   return `${p} · ${model.model.trim()}`
+}
+
+/** Reconstruct a chat's own model selection from frontmatter (new fields, then legacy label). */
+export function modelSelectionFromChat(chat: {
+  model?: string | null
+  model_provider?: string | null
+  model_id?: string | null
+}): ModelSelection | null {
+  const provider = typeof chat.model_provider === 'string' && chat.model_provider.trim() ? chat.model_provider.trim() : null
+  const model = typeof chat.model_id === 'string' && chat.model_id.trim() ? chat.model_id.trim() : null
+  if (provider && model) return { provider, model, effort: null, thinking: null }
+  const label = typeof chat.model === 'string' ? chat.model.trim() : ''
+  if (!label) return null
+  const sep = label.indexOf(' · ')
+  if (sep < 0) return null
+  const prefix = label.slice(0, sep).trim().toLowerCase()
+  const modelId = label.slice(sep + 3).trim()
+  const match = Object.entries(PROVIDER_LABELS).find(([, name]) => name.toLowerCase() === prefix)
+  if (!match || !modelId) return null
+  return { provider: match[0], model: modelId, effort: null, thinking: null }
 }
 
 const TOOL_LINE_RE = /^(\S+)\s+(.*?)\s+→\s+(ok|error)$/
@@ -807,6 +834,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         // Once opened, the active state owns the messages; drop the background copy so it can't go stale.
         const restored = liveSess.isStreaming || liveSess.isCompressing ? liveBuf : settleOrphanStreaming(liveBuf)
         backgroundMessages.delete(id)
+        const conv = st.conversations.find((c) => c.id === id)
+        const liveSel = liveSess.modelSelection ?? (conv ? modelSelectionFromChat(conv) : null) ?? st.modelSelection
         set({
           mode: 'chat',
           activeChatId: id,
@@ -814,7 +843,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
           isStreaming: liveSess.isStreaming,
           notice: null,
           deletedChat: null,
-          lastUsage: null,
+          modelSelection: liveSel,
+          modelLabel: liveSel ? modelLabelFor(liveSel) : conv?.model ?? st.modelLabel,
+          lastUsage: liveSess.lastUsage ?? null,
+          contextWindow: liveSess.contextWindow ?? null,
           tempSummary: null,
           recovery: null,
           sessions,
@@ -841,9 +873,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const chat = await vaultClient.getChat(id)
         if (get().activeChatId !== id) return
         const meter = offlineMeterFromChat(chat)
+        const chatSel = modelSelectionFromChat(chat)
         set({
           messages: messagesFromChat(chat),
-          modelLabel: chat.model ?? get().modelLabel,
+          ...(chatSel ? { modelSelection: chatSel, modelLabel: modelLabelFor(chatSel) } : { modelLabel: chat.model ?? get().modelLabel }),
           lastUsage: meter.lastUsage,
           contextWindow: meter.contextWindow,
         })
@@ -943,6 +976,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         waitingApproval: false,
         unread: false,
         error: null,
+        stopping: false,
+        modelSelection: s.modelSelection,
       })
       set({
         messages: hideUser ? [...prev, assistant] : [...prev, userMsg, assistant],
@@ -967,6 +1002,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           signal: ctrl.signal,
           body: JSON.stringify({
             prompt: promptForModel,
+            ...(s.modelSelection?.provider ? { provider: s.modelSelection.provider } : {}),
+            ...(s.modelSelection?.model ? { model: s.modelSelection.model } : {}),
             ...(mode !== 'normal' ? { mode } : {}),
             ...(opts?.partialText ? { partialText: opts.partialText } : {}),
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
@@ -986,8 +1023,6 @@ export const useChatStore = create<ChatState>()((set, get) => {
           })
           throw new Error(nonOkInfo.message)
         }
-        // The server discards the old turn journal as soon as a new turn starts.
-        notifyHealthRefresh()
         await pumpSse(res, (frame) => {
           if (typeof frame.error === 'string') {
             streamErrored = true
@@ -1054,10 +1089,15 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 void get().loadConversations()
               }
             }
+            // Now that this renderer knows the live chat id, a health refresh can't flash the
+            // current turn's journal as an "interrupted reply".
+            notifyHealthRefresh()
             return
           }
           if (typeof frame.contextWindow === 'number' && frame.contextWindow > 0) {
-            if (sessionKey === chatSessionKey(get())) set({ contextWindow: Math.round(frame.contextWindow) })
+            const cw = Math.round(frame.contextWindow)
+            updateSession(sessionKey, { contextWindow: cw })
+            if (sessionKey === chatSessionKey(get())) set({ contextWindow: cw })
           }
           if (typeof frame.status === 'string') {
             if (!statusLocked) {
@@ -1217,6 +1257,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 completionTokens: Number(frame.completionTokens) || 0,
               }
               patchA((m) => ({ ...m, tokens: usage }))
+              updateSession(sessionKey, { lastUsage: usage })
               if (sessionKey === chatSessionKey(get())) set({ lastUsage: usage })
               break
             }
@@ -1373,25 +1414,32 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const ctrl = sessionControllers.get(key)
       const turnId = sessionTurnIds.get(key)
       const chatId = st.mode === 'chat' ? st.activeChatId : null
-      if (chatId || turnId) {
-        void fetch('/api/ai/chat/stop', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          keepalive: true,
-          body: JSON.stringify({ ...(chatId ? { chatId } : {}), ...(turnId ? { turnId } : {}) }),
-        }).catch(() => {})
-      }
-      ctrl?.abort()
       const now = Date.now()
       const patchStopped = (arr: UiMessage[]) => arr.map((m) => stoppedMessagePatch(m, now))
+      // Mark the session as stopping BEFORE aborting so health checks keep ignoring its journal
+      // while the server aborts, saves the stopped turn and discards the journal (no false
+      // "interrupted reply" notice after a normal Stop).
+      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true })
       set((s) => ({
         isStreaming: false,
         messages: patchStopped(s.messages),
       }))
-      // Keep a stashed background snapshot for the same chat in sync too (prevents an old
-      // streaming/Processing animation from coming back when the chat is reopened).
       if (backgroundMessages.has(key)) backgroundMessages.set(key, patchStopped(backgroundMessages.get(key)!))
-      updateSession(key, { isStreaming: false, status: null, waitingApproval: false })
+      const stopReq =
+        chatId || turnId
+          ? fetch('/api/ai/chat/stop', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              keepalive: true,
+              body: JSON.stringify({ ...(chatId ? { chatId } : {}), ...(turnId ? { turnId } : {}) }),
+            }).catch(() => null)
+          : Promise.resolve(null)
+      ctrl?.abort()
+      void Promise.race([stopReq, new Promise((r) => setTimeout(r, 2600))]).then(() => {
+        updateSession(key, { stopping: false })
+        notifyHealthRefresh()
+        setTimeout(() => notifyHealthRefresh(), 350)
+      })
     },
 
     continueReply: async () => {
@@ -1652,23 +1700,26 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     setModelSelection: async (patch) => {
-      const cur: ModelSelection = get().modelSelection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
+      const st = get()
+      const cur: ModelSelection = st.modelSelection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
       const next: ModelSelection = { ...cur, ...patch }
-      set({
-        modelSelection: next,
-        modelLabel: modelLabelFor({ provider: next.provider as never, model: next.model }),
-      })
-      try {
-        await localClient.patchConfig({
-          model: {
-            provider: next.provider as never,
-            model: next.model,
-            ...(next.effort ? { effort: next.effort } : {}),
-            ...(typeof next.thinking === 'boolean' ? { thinking: next.thinking } : {}),
-          } as never,
-        })
-      } catch {
-        /* optimistic: keep the choice in memory even if the save failed */
+      const label = modelLabelFor({ provider: next.provider, model: next.model })
+      set({ modelSelection: next, modelLabel: label })
+      const key = chatSessionKey(st)
+      updateSession(key, { modelSelection: next })
+      if (st.mode === 'chat' && st.activeChatId) {
+        // Per-chat model: save it on this chat only; other chats keep their own model.
+        const chatId = st.activeChatId
+        set((s) => ({
+          conversations: s.conversations.map((c) =>
+            c.id === chatId ? { ...c, model: label, model_provider: next.provider, model_id: next.model } : c,
+          ),
+        }))
+        try {
+          await vaultClient.setChatModel(chatId, { provider: next.provider, model: next.model, label })
+        } catch {
+          /* optimistic: the next turn body still sends this model and the server re-syncs the chat */
+        }
       }
     },
 

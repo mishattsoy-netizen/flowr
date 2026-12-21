@@ -1,6 +1,6 @@
 import { getApprovalBridge, type ApprovalBridge } from './approvalBridge'
 import { getTurnSessionRegistry, type TurnSessionRegistry } from './sessions'
-import { discardTurnJournal, listRecoveredTurns, recoverTurnJournal } from './turnJournal'
+import { discardTurnJournal, listRecoveredTurns, recoverTurnJournal, turnJournalExists } from './turnJournal'
 import { parseChatTurns } from '@/lib/chat/transcript'
 import { getVault as getVaultService, type VaultService } from '@/lib/vault/service'
 
@@ -22,6 +22,7 @@ async function readJson(req: Request): Promise<Record<string, unknown> | null> {
 export interface StopRouteDeps {
   sessions?: TurnSessionRegistry
   bridge?: ApprovalBridge
+  getVault?: () => Promise<VaultService | null>
 }
 
 /** POST /api/ai/chat/stop — { chatId?, turnId? } aborts exactly that turn and denies its approvals. */
@@ -39,6 +40,22 @@ export function createStopHandler(deps: StopRouteDeps = {}) {
       const bridge = deps.bridge ?? getApprovalBridge()
       bridge.denyAll(session.approvalIds)
       session.approvalIds.clear()
+    }
+    // Wait briefly for the aborted turn to persist its stopped message and discard its journal.
+    // The client uses this response as the cue to re-check interrupted notices, so returning
+    // before cleanup would flash a false "interrupted reply" warning after a normal Stop.
+    if (session.chatId) {
+      try {
+        const vault = await (deps.getVault ?? getVaultService)()
+        if (vault) {
+          const deadline = Date.now() + 2200
+          while (turnJournalExists(vault.vaultDir, session.chatId) && Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 40))
+          }
+        }
+      } catch {
+        /* cleanup wait is best-effort */
+      }
     }
     return json({ ok: true, stopped: true, chatId: session.chatId, turnId: session.turnId })
   }

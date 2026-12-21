@@ -52,6 +52,10 @@ export interface ChatSummary {
   title: string;
   path: string;
   model?: string;
+  /** Provider id used by this chat's last turn (e.g. gemini, lmstudio). */
+  model_provider?: string;
+  /** Model id used by this chat's last turn. */
+  model_id?: string;
   created: string;
   updated: string;
   workspace?: string;

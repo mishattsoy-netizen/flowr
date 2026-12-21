@@ -1,4 +1,5 @@
 import type { ToolSchema } from '../engine'
+import type { AttachmentMeta } from '@/lib/attachments/types'
 
 /** Multimodal attachment passed to a model adapter (bytes stay in memory for this turn only). */
 export interface ModelAttachment {
@@ -12,8 +13,10 @@ export interface ModelAttachment {
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
   content: string
-  /** Image/video parts on a user message (current turn). Never persisted in transcripts. */
+  /** Image/video/PDF parts on a user message (current turn or rehydrated history). Never persisted in transcripts. */
   attachments?: ModelAttachment[]
+  /** History-only attachment metadata from the transcript; hydrated into parts/text before the model call. */
+  historyAttachments?: AttachmentMeta[]
   tool_calls?: Array<{
     id: string
     type: 'function'

@@ -150,13 +150,15 @@ export const vaultClient = {
   // brain / memory nodes
   removeBrainNode: (id: string) =>
     api<{ ok: true }>('/api/vault/brain', json('POST', { action: 'remove_node', node_id: id })),
-  createChat: (input: { title?: string; model?: string; workspace?: string } = {}) =>
+  createChat: (input: { title?: string; model?: string; provider?: string; modelId?: string; workspace?: string } = {}) =>
     api<ChatEntity>('/api/vault/chats', json('POST', input)),
   getChat: (id: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`),
   appendTurn: (id: string, turn: { role: 'user' | 'assistant'; content: string; toolLog?: string }) =>
     api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('POST', turn)),
   renameChat: (id: string, title: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { title })),
   setChatFavorite: (id: string, favorite: boolean) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { favorite })),
+  setChatModel: (id: string, model: { provider: string; model: string; label: string }) =>
+    api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { model })),
   deleteChat: (id: string) => api<{ ok: true }>(`/api/vault/chats/${enc(id)}`, { method: 'DELETE' }),
 
   // maintenance
