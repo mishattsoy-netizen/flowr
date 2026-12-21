@@ -67,6 +67,16 @@ function toolStatusCore(name: string, args?: unknown): string {
       const u = str(a.url)
       return u ? `Reading ${urlHost(u)}` : 'Reading a page'
     }
+    case 'list_chats':
+      return 'Listing past chats'
+    case 'search_chats': {
+      const q = clip(str(a.query), 40)
+      return q ? `Searching past chats for “${q}”` : 'Searching past chats'
+    }
+    case 'read_chat': {
+      const p = str(a.path) || str(a.id)
+      return p ? `Reading chat ${fileName(p)}` : 'Reading a past chat'
+    }
     case 'list_content':
       return 'Listing the vault'
     case 'search_content': {
@@ -129,6 +139,12 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Searched the web'
     case 'web_extract':
       return 'Read a page'
+    case 'list_chats':
+      return 'Listed past chats'
+    case 'search_chats':
+      return 'Searched past chats'
+    case 'read_chat':
+      return 'Read a past chat'
     case 'list_content':
       return 'Listed the vault'
     case 'request_capability':
@@ -178,7 +194,10 @@ export function toolArgHint(name: string, args?: unknown): string {
   switch (name) {
     case 'web_search':
     case 'search_content':
+    case 'search_chats':
       return clip(str(a.query), 52)
+    case 'read_chat':
+      return clip(str(a.path) || str(a.id), 52)
     case 'web_extract':
       return urlLabel(str(a.url))
     case 'read_content':
@@ -268,13 +287,14 @@ export function parseShellResult(detail: string | null | undefined): ShellResult
 }
 
 /** Tool kinds drive the step icon. */
-export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'other'
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'chat' | 'other'
 export function toolKind(name: string): ToolKind {
   if (name.startsWith('delete')) return 'delete'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'
   if (name.includes('task')) return 'task'
   if (name.includes('content')) return 'note'
+  if (name.includes('chat')) return 'chat'
   if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command')) return 'command'
   return 'other'
 }
@@ -349,6 +369,44 @@ export interface WebResultItem {
   snippet?: string
 }
 
+export interface WebProviderInfo {
+  /** Raw provider id from the tool detail, e.g. "tavily", "ddgs", "jina-reader". */
+  raw: string
+  /** Human label for the step pill: provider name, or "Free" for free backends. */
+  label: string
+}
+
+/** Turn a raw web tool provider id into the label shown in the step pill. */
+export function webProviderLabel(raw: string): string {
+  const id = raw.trim().toLowerCase()
+  if (!id) return ''
+  if (id === 'ddgs' || id === 'duckduckgo' || id === 'free' || id === 'local' || id === 'jina-reader' || id === 'jina') {
+    return 'Free'
+  }
+  const named: Record<string, string> = {
+    tavily: 'Tavily',
+    brave: 'Brave',
+    exa: 'Exa',
+    firecrawl: 'Firecrawl',
+    searxng: 'SearXNG',
+  }
+  return named[id] ?? (id.charAt(0).toUpperCase() + id.slice(1))
+}
+
+/**
+ * Extract the provider from web_search / web_extract result text.
+ * Search details carry `— provider: tavily` or `(provider: ddgs).`; extract details
+ * carry `Provider: jina-reader` (possibly once per URL block — the first wins).
+ */
+export function parseWebProvider(text: string): WebProviderInfo | null {
+  if (!text) return null
+  const m = /\bprovider:\s*([a-z0-9_-]+)/i.exec(text)
+  if (!m) return null
+  const raw = m[1].toLowerCase()
+  const label = webProviderLabel(raw)
+  return label ? { raw, label } : null
+}
+
 /**
  * Parse the text `web_search` returns:
  *   1. Title
@@ -393,7 +451,7 @@ export function parseSearchResults(text: string): WebResultItem[] {
 
 // ── Vault references (pills) ────────────────────────────────────────────────
 
-export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin'
+export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat'
 
 export interface VaultRef {
   kind: VaultRefKind
@@ -408,6 +466,7 @@ function refKind(k: string): VaultRefKind | null {
   if (n === 'note' || n === 'canvas' || n === 'folder' || n === 'workspace' || n === 'skill' || n === 'plugin') return n
   if (n === 'brain' || n === 'memory') return 'brain'
   if (n === 'task') return 'task'
+  if (n === 'chat' || n === 'conversation') return 'chat'
   return null
 }
 
@@ -465,6 +524,20 @@ export function parseNoteResult(text: string): VaultRef | null {
   const m = /(?:Created|Updated) note "([^"]+)"(?: at (\S+)\.)?/.exec(text)
   if (!m) return null
   return { kind: 'note', title: m[1], ...(m[2] ? { path: m[2] } : {}) }
+}
+
+/** Parse every read_chat header (`Chat "Title" (chats/x.md) — …`) → chat pills (batch reads). */
+export function parseChatResults(text: string): VaultRef[] {
+  const out: VaultRef[] = []
+  const re = /^Chat "([^"]+)" \((\S+)\)/gm
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) out.push({ kind: 'chat', title: m[1], path: m[2] })
+  return out
+}
+
+/** Parse a read_chat result header: `Chat "Title" (chats/x.md) — …` → chat pill. */
+export function parseChatResult(text: string): VaultRef | null {
+  return parseChatResults(text)[0] ?? null
 }
 
 /** Word count for the live "N words" counter next to the status. */

@@ -8,6 +8,7 @@ import {
   Globe,
   Lightbulb,
   ListTodo,
+  MessageSquare,
   Terminal,
   Trash2,
   Wrench,
@@ -16,8 +17,10 @@ import {
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
 import {
+  parseChatResults,
   parseNoteResult,
   parseSearchResults,
+  parseWebProvider,
   parseVaultRefs,
   showsRawData,
   parseShellResult,
@@ -37,6 +40,7 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
   brain: Brain,
   command: Terminal,
   delete: Trash2,
+  chat: MessageSquare,
   other: Wrench,
 }
 
@@ -223,22 +227,33 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
   const text = tool.detail ?? tool.summary ?? ''
 
   const results = tool.name === 'web_search' && tool.detail ? parseSearchResults(tool.detail) : []
+  const webProvider = !running && (tool.name === 'web_search' || tool.name === 'web_extract') ? parseWebProvider(text) : null
   const pills = !running ? taskPillsFor(tool.name, tool.args, text) : []
   const singleTask = (tool.name === 'create_task' || tool.name === 'update_task' || tool.name === 'update_tasks') && pills.length === 1
   const taskList = tool.name === 'list_tasks' || tool.name === 'update_tasks'
   const multiTaskPills = taskList && pills.length > 1
   const noteRef = !running && (tool.name === 'create_content' || tool.name === 'update_content') ? parseNoteResult(text) : null
+  const chatRefs = !running && tool.name === 'read_chat' ? parseChatResults(text) : []
+  const chatRef = chatRefs[0] ?? null
   const hintShownByPill =
     singleTask || (pills.length > 0 && (taskList || tool.name === 'create_task' || tool.name === 'update_task'))
   const showHint =
     !!hint &&
     !hintShownByPill &&
+    !(chatRef && hint.toLowerCase() === chatRef.title.toLowerCase()) &&
     !(noteRef && (tool.name === 'create_content' || hint.toLowerCase() === noteRef.title.toLowerCase()))
   const isDeleteTool = tool.name === 'delete_vault_items' || tool.name === 'delete_confirmed' || tool.name === 'delete_completed'
   const deleteItems: DeleteItem[] = isDeleteTool ? parseDeleteConfirmation(text) : []
   const isDelete = tool.name === 'delete_vault_items'
   const vaultRefs =
-    !running && (tool.name === 'list_content' || tool.name === 'search_content') && tool.detail ? parseVaultRefs(tool.detail) : []
+    !running &&
+    (tool.name === 'list_content' ||
+      tool.name === 'search_content' ||
+      tool.name === 'list_chats' ||
+      tool.name === 'search_chats') &&
+    tool.detail
+      ? parseVaultRefs(tool.detail)
+      : []
   const shell = !running && tool.name === 'run_command' ? parseShellResult(text) : null
 
   const showGenericText =
@@ -250,7 +265,8 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
     !isDelete &&
     deleteItems.length === 0 &&
     !singleTask &&
-    !noteRef
+    !noteRef &&
+    !chatRef
 
   return (
     <div className={cn(!first && 'border-t border-[var(--bone-6)]')}>
@@ -279,9 +295,25 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
         ) : (
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={cn('text-[14px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
+            {webProvider ? (
+              <span
+                className="inline-flex h-[21px] shrink-0 items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-70)]"
+                title={`Web provider: ${webProvider.label}`}
+              >
+                {webProvider.label}
+              </span>
+            ) : null}
             {showHint ? <span className="text-[14px] text-[var(--bone-60)]">{hint}</span> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
+            {chatRef
+              ? chatRefs.slice(0, 5).map((r, i) => (
+                  <VaultRefPill key={`${r.path}-${i}`} kind="chat" title={r.title} path={r.path} />
+                ))
+              : null}
+            {chatRefs.length > 5 ? (
+              <span className="text-[13px] text-[var(--bone-35)]">+{chatRefs.length - 5}</span>
+            ) : null}
             <Arrow open={open} />
           </span>
         )}
@@ -481,7 +513,7 @@ export function StepsBlock({
         <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]">
           {reasoning ? <ReasoningStep text={reasoning} first /> : null}
           {tools.map((t, i) => (
-            <ToolStep key={t.id} tool={t} first={!reasoning && i === 0} />
+            <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
           ))}
         </div>
       </Collapse>

@@ -4,6 +4,8 @@ import {
   parseNoteResult,
   parseSearchResults,
   parseVaultRefs,
+  parseWebProvider,
+  webProviderLabel,
   taskPillsFor,
   showsRawData,
   toolArgHint,
@@ -63,6 +65,22 @@ describe('toolLabels', () => {
     expect(res[1]).toEqual({ title: 'Second result', url: 'https://other.org/page' })
     expect(res[2]).toEqual({ title: 'Inline style', url: 'https://inline.net/x' })
     expect(parseSearchResults('No results')).toEqual([])
+  })
+
+  it('parses the web provider from search and extract details', () => {
+    expect(parseWebProvider('Search results for "news" — provider: tavily\n\n1. A\n   https://a.test')).toEqual({
+      raw: 'tavily',
+      label: 'Tavily',
+    })
+    expect(parseWebProvider('No results for "zzz" (provider: ddgs).')?.label).toBe('Free')
+    expect(parseWebProvider('Search results — provider: searxng, cached')?.label).toBe('SearXNG')
+    expect(parseWebProvider('Title: A\nURL: https://a.test\nProvider: jina-reader\n\nBody')?.label).toBe('Free')
+    expect(parseWebProvider('Title: A\nURL: https://a.test\nProvider: local\n\nBody')?.label).toBe('Free')
+    expect(parseWebProvider('Title: A\nProvider: firecrawl\n\nBody')?.label).toBe('Firecrawl')
+    expect(parseWebProvider('just a snippet with no provider')).toBeNull()
+    expect(webProviderLabel('brave')).toBe('Brave')
+    expect(webProviderLabel('exa')).toBe('Exa')
+    expect(webProviderLabel('custom-search')).toBe('Custom-search')
   })
 
   it('taskPillsFor covers create, update and list', () => {
