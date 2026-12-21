@@ -136,7 +136,7 @@ export function brainOps(ctx: RepoContext) {
     const path = await findNodePath(id);
     if (!path) throw new Error(`brain node not found: ${id}`);
     const folder = relDirname(path);
-    await ctx.writer.remove(path);
+    await ctx.writer.trash(path);
     ctx.index.removeDoc(id);
 
     // drop links that pointed at the removed node

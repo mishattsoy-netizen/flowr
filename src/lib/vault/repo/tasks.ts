@@ -105,7 +105,7 @@ export function tasksOps(ctx: RepoContext) {
   async function deleteTask(id: string): Promise<void> {
     const path = await findTaskPath(id);
     if (!path) throw new Error(`task not found: ${id}`);
-    await ctx.writer.remove(path);
+    await ctx.writer.trash(path);
     ctx.index.removeDoc(id);
   }
 

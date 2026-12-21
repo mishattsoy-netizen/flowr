@@ -198,7 +198,7 @@ export function chatsOps(ctx: RepoContext) {
   async function deleteChat(chatId: string): Promise<void> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
-    await ctx.writer.remove(path);
+    await ctx.writer.trash(path);
     ctx.index.removeDoc(chatId);
   }
 

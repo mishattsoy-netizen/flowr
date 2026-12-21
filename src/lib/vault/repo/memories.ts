@@ -267,7 +267,7 @@ export function memoriesOps(ctx: RepoContext) {
   async function deleteMemory(id: string): Promise<void> {
     const cur = await getMemory(id);
     if (!cur) throw new Error(`memory not found: ${id}`);
-    await ctx.writer.remove(cur.path);
+    await ctx.writer.trash(cur.path);
   }
 
   return {

@@ -204,6 +204,68 @@ function writeDesktopConfig(patch) {
   return next;
 }
 
+// ── OS Trash requests from the forked Next server ───────────────────────────
+// The server cannot call Electron's shell directly; it asks over Node IPC and we validate that
+// the target is a normal user-content path inside the currently open vault before trashing it.
+const TRASHABLE_TOP_LEVEL = new Set([
+  'notes',
+  'tasks',
+  'chats',
+  'brain',
+  'memories',
+  'assets',
+  'skills',
+  'plugins',
+  'flowr.yaml',
+]);
+
+function resolveVaultTrashTarget(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath) throw new Error('missing path');
+  const desktopConfig = readDesktopConfig();
+  const rootRaw = desktopConfig.vaultPath || process.env.FLOWR_VAULT;
+  if (typeof rootRaw !== 'string' || !rootRaw.trim()) throw new Error('no active vault');
+  const root = path.resolve(rootRaw);
+  const abs = path.resolve(targetPath);
+  if (abs === root || !abs.startsWith(root + path.sep)) {
+    throw new Error('refusing to trash a path outside the vault');
+  }
+  const rel = path.relative(root, abs).split(path.sep).join('/');
+  const segments = rel.split('/');
+  if (!TRASHABLE_TOP_LEVEL.has(segments[0]) || segments.some((s) => !s || s.startsWith('.'))) {
+    throw new Error(`refusing to trash protected vault path: ${rel}`);
+  }
+  return abs;
+}
+
+async function handleVaultTrashMessage(child, msg) {
+  if (!msg || msg.type !== 'flowr:trash') return;
+  const id = msg.id;
+  const reply = (payload) => {
+    try {
+      if (child && child.connected) child.send({ type: 'flowr:trash-result', id, ...payload });
+    } catch (err) {
+      debugLog('[trash] reply failed: ' + (err && err.message ? err.message : String(err)));
+    }
+  };
+  try {
+    const target = resolveVaultTrashTarget(msg.path);
+    let exists = true;
+    try {
+      await fsp.lstat(target);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') exists = false;
+      else throw err;
+    }
+    if (exists) await shell.trashItem(target);
+    debugLog('[trash] moved to OS bin: ' + target);
+    reply({ ok: true });
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    debugLog('[trash] failed: ' + message);
+    reply({ ok: false, error: message });
+  }
+}
+
 async function startNextServer(port) {
   const isPackaged = app.isPackaged;
   const appPath = app.getAppPath();
@@ -242,6 +304,9 @@ async function startNextServer(port) {
         ...(desktopConfig.vaultPath ? { FLOWR_VAULT: desktopConfig.vaultPath } : {}),
       },
       stdio: 'pipe'
+    });
+    nextServer.on('message', (msg) => {
+      void handleVaultTrashMessage(nextServer, msg);
     });
 
     nextServer.stdout.on('data', (data) => {

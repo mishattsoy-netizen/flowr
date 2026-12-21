@@ -4,6 +4,7 @@ import { NoteFrontmatter, newId } from '../schemas';
 import { parseCanvas, serializeCanvas, type CanvasFile } from '../canvasFormat';
 import { blocksToMarkdown, markdownToBlocks } from '../noteFormat';
 import { docFromFile } from '../index';
+import { trashVaultPath } from '../trash';
 import { absPath, fileExists, normalizeParent, nowIso, readText, relBasename, relDirname, uniquePath, type RepoContext } from './util';
 import type { CanvasEntity, CreateNoteInput, NoteEntity, TreeEntry, UpdateNotePatch } from './types';
 
@@ -168,7 +169,7 @@ export function notesOps(ctx: RepoContext) {
   async function deleteEntity(idOrPath: string): Promise<void> {
     const doc = await findDoc(ctx, idOrPath, ['note', 'canvas']);
     if (doc) {
-      await ctx.writer.remove(doc.path);
+      await ctx.writer.trash(doc.path);
       ctx.index.removeDoc(idOrPath);
       return;
     }
@@ -177,7 +178,7 @@ export function notesOps(ctx: RepoContext) {
       for (const d of ctx.index.listDocs()) {
         if (d.path === folder || d.path.startsWith(`${folder}/`)) ctx.index.removeDoc(d.id);
       }
-      await fs.rm(absPath(ctx, folder), { recursive: true, force: true });
+      await trashVaultPath(ctx.vaultDir, folder);
       return;
     }
     throw new Error(`entity not found: ${idOrPath}`);

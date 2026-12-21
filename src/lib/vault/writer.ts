@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { backupFile } from '@/lib/vault/backups';
+import { trashVaultPath } from '@/lib/vault/trash';
 
 /**
  * The one write path into the vault.
@@ -14,7 +15,10 @@ import { backupFile } from '@/lib/vault/backups';
 
 export interface VaultWriter {
   write(relPath: string, content: string): Promise<void>;
+  /** Permanent removal, used only for rename/move cleanup (the content lives at the new path). */
   remove(relPath: string): Promise<void>;
+  /** User-visible deletion: move the vault file/folder to the OS Trash / Recycle Bin. */
+  trash(relPath: string): Promise<void>;
   flush(): Promise<void>;
   wasWrittenByApp(relPath: string, withinMs?: number): boolean;
   close(): Promise<void>;
@@ -25,6 +29,7 @@ interface PathState {
   abs: string;
   content: string | null;
   remove: boolean;
+  trash: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   running: boolean;
   waiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
@@ -53,7 +58,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
   function stateFor(rel: string, abs: string): PathState {
     let st = states.get(rel);
     if (!st) {
-      st = { rel, abs, content: null, remove: false, timer: null, running: false, waiters: [] };
+      st = { rel, abs, content: null, remove: false, trash: false, timer: null, running: false, waiters: [] };
       states.set(rel, st);
     }
     return st;
@@ -117,12 +122,14 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
       clearTimeout(st.timer);
       st.timer = null;
     }
-    if (st.content === null && !st.remove) return Promise.resolve();
+    if (st.content === null && !st.remove && !st.trash) return Promise.resolve();
 
     const content = st.content;
     const remove = st.remove;
+    const trash = st.trash;
     st.content = null;
     st.remove = false;
+    st.trash = false;
     const waiters = st.waiters;
     st.waiters = [];
     st.running = true;
@@ -143,6 +150,10 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
           });
           // remember the removal too, so the watcher ignores our own unlink echo
           writeTimes.set(st.rel, Date.now());
+        } else if (trash) {
+          await backupFile(root, st.rel, 'deleted').catch(() => null);
+          await trashVaultPath(root, st.abs);
+          writeTimes.set(st.rel, Date.now());
         }
         for (const w of waiters) w.resolve();
       } catch (err) {
@@ -151,7 +162,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
         st.running = false;
         inflight.delete(st);
         // new work arrived while this write was in flight
-        if (st.content !== null || st.remove) schedule(st);
+        if (st.content !== null || st.remove || st.trash) schedule(st);
       }
     })();
 
@@ -159,7 +170,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
     return run;
   }
 
-  function enqueue(relPath: string, content: string | null, remove: boolean): Promise<void> {
+  function enqueue(relPath: string, content: string | null, remove: boolean, trash = false): Promise<void> {
     if (closed) return Promise.reject(new Error('vault writer: closed'));
     let resolved: { rel: string; abs: string };
     try {
@@ -171,6 +182,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
     const st = stateFor(rel, abs);
     st.content = content;
     st.remove = remove;
+    st.trash = trash;
     const promise = new Promise<void>((resolve, reject) => {
       st.waiters.push({ resolve, reject });
     });
@@ -180,7 +192,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
 
   async function flush(): Promise<void> {
     for (;;) {
-      const pending = [...states.values()].filter((s) => s.content !== null || s.remove);
+      const pending = [...states.values()].filter((s) => s.content !== null || s.remove || s.trash);
       for (const st of pending) void processPath(st);
       const running = [...inflight.values()];
       if (!pending.length && !running.length) return;
@@ -192,6 +204,7 @@ export function createVaultWriter(vaultDir: string, opts: { debounceMs?: number 
   return {
     write: (relPath, content) => enqueue(relPath, content, false),
     remove: (relPath) => enqueue(relPath, null, true),
+    trash: (relPath) => enqueue(relPath, null, false, true),
     flush,
     wasWrittenByApp(relPath, withinMs = 2000) {
       let rel: string;
