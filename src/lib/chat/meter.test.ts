@@ -36,7 +36,7 @@ describe('meterTone', () => {
   it('maps tones to the documented colours', () => {
     expect(toneColor('ok')).toBe('var(--bone-50)')
     expect(toneColor('warn')).toBe('#D9A441')
-    expect(toneColor('danger')).toBe('#913021')
+    expect(toneColor('danger')).toBe('#B13523')
   })
 })
 

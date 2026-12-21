@@ -331,7 +331,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           className={cn(
             "mt-3 text-[12.5px] leading-relaxed",
             folderProblem
-              ? "text-[#913021]"
+              ? "text-[#B13523]"
               : folderState === "existing-vault"
                 ? "text-[var(--bone-90)]"
                 : "text-[var(--bone-60)]",
@@ -340,7 +340,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           {folderHint}
         </p>
         {error ? (
-          <p role="alert" className="mt-3 text-[13px] leading-snug text-[#913021]">
+          <p role="alert" className="mt-3 text-[13px] leading-snug text-[#B13523]">
             {error}
           </p>
         ) : null}
@@ -479,7 +479,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           </div>
 
           {error ? (
-            <p role="alert" className="text-[13px] leading-snug text-[#913021]">
+            <p role="alert" className="text-[13px] leading-snug text-[#B13523]">
               {error}
             </p>
           ) : null}
@@ -509,7 +509,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
       }
     >
       {error ? (
-        <p role="alert" className="text-[13px] leading-snug text-[#913021]">
+        <p role="alert" className="text-[13px] leading-snug text-[#B13523]">
           {error}
         </p>
       ) : null}

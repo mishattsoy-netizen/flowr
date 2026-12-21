@@ -2,8 +2,8 @@
 export const TONES = {
   blue: '#2A78D6',
   amber: '#D9A441',
-  red: '#913021',
-  redDeep: '#5A2821',
+  red: '#B13523',
+  redDeep: '#5E261B',
   green: '#22C55E',
   purple: '#8B5CF6',
   cyan: '#06B6D4',
