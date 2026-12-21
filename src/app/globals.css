@@ -2258,72 +2258,60 @@ a:focus:not(:focus-visible),
 
 /* =======================================================================
    DANGER SYSTEM — 2026-12-21
-   Every danger/delete control (and every red action button) is a solid red
-   3D button with a stroke and shadow, white text/icon. Values follow the
-   user's reference: idle #5A2821 with 70% white text, hover #913021 with 100%.
+   Every danger/delete control (and every red action button) uses the exact
+   same 3D effect as the blue action buttons (.btn-pop shadow, no border):
+     idle  #5A2821 + 70% white text
+     hover #913021 + 100% white text
    ======================================================================= */
 :root {
   --danger-btn-idle: #5A2821;
   --danger-btn-hover: #913021;
-  --danger-btn-border-idle: #7D3A2E;
-  --danger-btn-border-hover: #B35440;
   --danger-btn-text-idle: rgba(255, 255, 255, 0.70);
   --danger-btn-text-hover: #ffffff;
-  --danger-btn-shadow-idle:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
-    0 2px 0 rgba(0, 0, 0, 0.32),
-    0 4px 10px rgba(0, 0, 0, 0.26);
-  --danger-btn-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 2px 0 rgba(0, 0, 0, 0.34),
-    0 5px 12px rgba(0, 0, 0, 0.30);
+  --danger-btn-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.26),
+    0 2px 5px -1px rgba(0, 0, 0, 0.14);
 }
 .btn-danger, .btn-delete-solid {
   background-color: var(--danger-btn-idle);
   color: var(--danger-btn-text-idle);
-  border: 1px solid var(--danger-btn-border-idle);
+  border: 0;
   font-weight: var(--weight-medium);
-  box-shadow: var(--danger-btn-shadow-idle);
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  box-shadow: var(--danger-btn-shadow);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 .btn-danger:hover, .btn-delete-solid:hover {
   background-color: var(--danger-btn-hover);
   color: var(--danger-btn-text-hover);
-  border-color: var(--danger-btn-border-hover);
-  box-shadow: var(--danger-btn-shadow-hover);
 }
 .btn-danger svg, .btn-delete-solid svg { color: currentColor; }
 
 .danger-soft, .delete-hover {
   color: var(--danger-btn-text-idle);
   background-color: var(--danger-btn-idle);
-  border: 1px solid var(--danger-btn-border-idle);
+  border: 0;
   font-weight: var(--weight-medium);
-  box-shadow: var(--danger-btn-shadow-idle);
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  box-shadow: var(--danger-btn-shadow);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 .danger-soft:hover, .delete-hover:hover {
   color: var(--danger-btn-text-hover);
   background-color: var(--danger-btn-hover);
-  border-color: var(--danger-btn-border-hover);
-  box-shadow: var(--danger-btn-shadow-hover);
 }
 .danger-soft svg, .delete-hover svg { color: inherit; }
 
 .flowr-menu-item-danger, .popup-item-danger {
   color: var(--danger-btn-text-idle);
   background-color: var(--danger-btn-idle);
-  border: 1px solid var(--danger-btn-border-idle);
+  border: 0;
   font-weight: var(--weight-medium);
-  box-shadow: var(--danger-btn-shadow-idle);
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  box-shadow: var(--danger-btn-shadow);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 .flowr-menu-item-danger svg, .popup-item-danger svg { color: inherit; opacity: 1; }
 .flowr-menu-item-danger:hover, .popup-item-danger:hover {
   color: var(--danger-btn-text-hover);
   background-color: var(--danger-btn-hover);
-  border-color: var(--danger-btn-border-hover);
-  box-shadow: var(--danger-btn-shadow-hover);
 }

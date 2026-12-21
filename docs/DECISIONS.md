@@ -133,3 +133,7 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 ## 2026-12-21 — 3D stroke+shadow red danger buttons (reference values)
 - User supplied exact reference: hover `#913021` with 100% white text, idle `#5A2821` with 70% white text, with a 3D effect (stroke + shadow) on every red danger button.
 - Final `DANGER SYSTEM — 2026-12-21` block in `globals.css`: `--danger-btn-idle: #5A2821`, `--danger-btn-hover: #913021`, borders `#7D3A2E` → `#B35440`, idle text `rgba(255,255,255,.70)` → white; every danger class (`.btn-danger`, `.btn-delete-solid`, `.flowr-menu-item-danger`, `.popup-item-danger`, `.danger-soft`, `.delete-hover`) gets `border: 1px solid` + layered 3D shadow (inner top highlight, inner bottom shade, hard bottom edge, soft drop shadow), stronger on hover. Whole-button opacity is gone — idle dimness comes from the darker fill + 70% text as in the reference.
+
+
+## 2026-12-21 — Red danger buttons use the exact blue `.btn-pop` effect
+- Replaced the heavier custom border/shadow with the exact blue action-button effect: no border, `box-shadow` identical to `.btn-pop` (`inset 0 1px 0 rgba(255,255,255,.15), inset 0 -1px 0 rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.26), 0 2px 5px -1px rgba(0,0,0,.14)`), same for idle and hover, on every danger class. Reference colours/text unchanged: idle `#5A2821` at 70% white, hover `#913021` at 100% white. Verified computed shadow is string-identical to the blue "New page" button.
