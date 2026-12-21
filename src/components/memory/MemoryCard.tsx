@@ -65,13 +65,13 @@ export function MemoryCard({
   const badges = (
     <>
       {highPriority && (
-        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 text-[11.5px] font-normal leading-none text-red-400">
+        <span className="inline-flex h-[21px] items-center pt-[1px] gap-1 rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 text-[11.5px] font-normal leading-none text-red-400">
           <Flag className="h-3 w-3" strokeWidth={2} />
           High priority
         </span>
       )}
       {memory.pinned && (
-        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+        <span className="inline-flex h-[21px] items-center pt-[1px] gap-1 rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
           <Bookmark className="h-3 w-3" strokeWidth={2} />
           Always included
         </span>
@@ -79,7 +79,7 @@ export function MemoryCard({
       {expiry && (
         <span
           className={cn(
-            'inline-flex h-[21px] items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
+            'inline-flex h-[21px] items-center pt-[1px] gap-1 rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
             expiry.ended ? 'bg-[var(--bone-6)] text-[var(--bone-60)]' : 'bg-[var(--tone-amber-soft)] text-[#D9A441]',
           )}
         >
@@ -88,7 +88,7 @@ export function MemoryCard({
         </span>
       )}
       {archived && (
-        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+        <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
           Archived
         </span>
       )}

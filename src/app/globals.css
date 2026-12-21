@@ -630,12 +630,12 @@ html[data-interface-size="big"] {
   }
 }
 
-/* Cancel button style shared by popups and in-chat confirmation cards (same look as Memory → Edit suggestion Cancel). */
+/* Cancel button style shared by popups and in-chat confirmation cards (flat, no stroke). */
 @utility btn-cancel {
-  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap border border-[var(--bone-15)] bg-[var(--bone-5)] font-medium leading-none text-[var(--bone-100)] transition-[background-color,border-color,color,filter,box-shadow,opacity] duration-150 ease-out;
+  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-[var(--bone-5)] font-medium leading-none text-[var(--bone-100)] transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out;
 
   &:hover {
-    @apply border-[var(--bone-30)] bg-[var(--bone-10)];
+    @apply bg-[var(--bone-10)];
   }
 
   &:focus-visible {
@@ -646,6 +646,27 @@ html[data-interface-size="big"] {
   &:disabled {
     @apply pointer-events-none opacity-50;
   }
+}
+
+/* Shared compact inline chip system: Questions answered / Deleted N items / Stopped by you. */
+@utility chip-compact {
+  @apply inline-flex max-w-full items-center gap-2 rounded-[12px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1 pl-1 text-left;
+}
+
+@utility chip-compact-interactive {
+  transition: background-color 150ms ease-out;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--bone-10) 45%, transparent);
+  }
+}
+
+@utility chip-compact-icon {
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)];
+}
+
+@utility chip-compact-label {
+  @apply text-[12.5px] font-medium leading-none text-[var(--bone-60)];
 }
 
 @utility widget-shadow {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ListChecks, Trash2 } from 'lucide-react'
+import { ChevronRight, ListChecks, Trash2 } from 'lucide-react'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import { cn } from '@/lib/utils'
 
@@ -36,13 +36,13 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
 
   const header = (
     <>
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+      <span className="chip-compact-icon">
         <Icon className="h-3.5 w-3.5" strokeWidth={2} />
       </span>
-      <span className="text-[12.5px] font-medium leading-none text-[var(--bone-60)]">{label}</span>
+      <span className="chip-compact-label">{label}</span>
       {hasDetails ? (
-        <ChevronDown
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-180')}
+        <ChevronRight
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-90')}
           strokeWidth={2}
         />
       ) : null}
@@ -56,12 +56,12 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex max-w-full items-center gap-2 rounded-[12px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-[var(--hover-bg)]"
+          className="chip-compact chip-compact-interactive pr-2.5"
         >
           {header}
         </button>
       ) : (
-        <div className="inline-flex max-w-full items-center gap-2 rounded-[12px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1 pl-1 pr-2.5">
+        <div className="chip-compact pr-2.5">
           {header}
         </div>
       )}
@@ -74,12 +74,11 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
             <div className="flex flex-col gap-2.5">
               {answers.map((a, i) => (
                 <div key={i} className="flex flex-col gap-0.5">
-                  <div className="text-[12px] leading-snug text-[var(--bone-45)]">
-                    <span className="mr-1 tabular-nums text-[var(--bone-35)]">{i + 1}.</span>
-                    {a.question}
+                  <div className="text-[13px] font-medium leading-snug text-[var(--bone-60)]">
+                    {i + 1}. {a.question}
                   </div>
-                  <div className="flex items-start gap-1.5 text-[13px] font-medium leading-relaxed text-[var(--bone-90)]">
-                    <span className="mt-[1px] shrink-0 text-[var(--bone-45)]">•</span>
+                  <div className="flex items-start gap-1.5 text-[13px] font-medium leading-relaxed text-[var(--bone-100)]">
+                    <span className="mt-[1px] shrink-0">-</span>
                     <span className="min-w-0 whitespace-pre-wrap break-words">{a.answer.trim() || 'Skipped'}</span>
                   </div>
                 </div>
@@ -92,7 +91,7 @@ export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
                 <div key={`${it.kind}-${it.title}-${i}`} className="flex min-w-0 items-baseline gap-2">
                   <span className="text-[13px] leading-snug text-[var(--bone-90)]">{it.title}</span>
                   {it.path ? (
-                    <span className="min-w-0 truncate font-mono text-[11.5px] text-[var(--bone-40)]">{it.path}</span>
+                    <span className="min-w-0 truncate font-mono text-[11.5px] text-[var(--bone-60)]">{it.path}</span>
                   ) : null}
                 </div>
               ))}

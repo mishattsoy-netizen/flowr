@@ -159,13 +159,13 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
           <p className="mt-3 text-[14px] font-medium leading-snug text-[var(--bone-100)]">
             {q.question}
             {q.optional ? (
-              <span className="ml-2 rounded-[5px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-normal text-[var(--bone-45)]">
+              <span className="ml-2 rounded-[5px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-normal text-[var(--bone-60)]">
                 Optional
               </span>
             ) : null}
           </p>
           {q.type === 'multi' ? (
-            <p className="mt-1 text-[11.5px] leading-snug text-[var(--bone-40)]">Select all that apply</p>
+            <p className="mt-1 text-[11.5px] leading-snug text-[var(--bone-60)]">Select all that apply</p>
           ) : null}
 
           {q.type === 'text' ? (
@@ -194,9 +194,6 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                       on && 'bg-[var(--bone-10)]',
                     )}
                   >
-                    <span className="mt-[2px] w-4 shrink-0 text-right text-[12px] tabular-nums leading-[16px] text-[var(--bone-35)]">
-                      {optIndex + 1}.
-                    </span>
                     <span
                       className={cn(
                         'mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center border transition-colors',
@@ -216,10 +213,11 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={cn('block text-[13.5px] leading-snug', on ? 'text-[var(--bone-100)]' : 'text-[var(--bone-90)]')}>
+                        <span className="mr-1 tabular-nums">{optIndex + 1}.</span>
                         {opt.label}
                       </span>
                       {opt.description ? (
-                        <span className="mt-0.5 block text-[12px] leading-snug text-[var(--bone-55)]">{opt.description}</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-[var(--bone-60)]">{opt.description}</span>
                       ) : null}
                     </span>
                   </button>
@@ -236,9 +234,6 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                   st.other && 'bg-[var(--bone-10)]',
                 )}
               >
-                <span className="w-4 shrink-0 text-right text-[12px] tabular-nums leading-[16px] text-[var(--bone-35)]">
-                  {q.options.length + 1}.
-                </span>
                 <span
                   className={cn(
                     'flex h-4 w-4 shrink-0 items-center justify-center border transition-colors',
@@ -252,7 +247,10 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
                     q.type === 'single' ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : <Check className="h-3 w-3" strokeWidth={2.8} />
                   ) : null}
                 </span>
-                <span className="text-[13.5px] leading-snug text-[var(--bone-90)]">Other…</span>
+                <span className="text-[13.5px] leading-snug text-[var(--bone-90)]">
+                  <span className="mr-1 tabular-nums">{q.options.length + 1}.</span>
+                  Other…
+                </span>
               </button>
               {st.other ? (
                 <input
@@ -277,11 +275,11 @@ export function QuestionnaireCard({ payload, timeoutMin }: { payload: Questionna
               <div key={qq.id} className="rounded-[8px] bg-[var(--bone-3)] p-1">
                 <div className="flex items-start gap-2 rounded-[6px] px-2 py-1.5">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12px] leading-snug text-[var(--bone-50)]">{qq.question}</div>
+                    <div className="text-[12px] leading-snug text-[var(--bone-60)]">{qq.question}</div>
                     <div
                       className={cn(
                         'mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed',
-                        a ? 'text-[var(--bone-90)]' : 'italic text-[var(--bone-40)]',
+                        a ? 'text-[var(--bone-90)]' : 'italic text-[var(--bone-60)]',
                       )}
                     >
                       {a || 'Skipped'}

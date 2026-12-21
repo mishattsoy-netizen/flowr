@@ -2,6 +2,7 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
+import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
 const useAuth = () => ({ user: null as any, tier: 'max' as any });
 const SignOutDialog = (_props: any) => null;
@@ -377,6 +378,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const clearTrackerFilterTags = useStore(state => state.clearTrackerFilterTags);
   const clearTrackerFilterEntityIds = useStore(state => state.clearTrackerFilterEntityIds);
   const activeEntityId = useStore(state => state.activeEntityId);
+  const pendingMemoryCount = usePendingMemoryCount();
   const favoriteIds = useStore(state => state.favoriteIds);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);
   const openModal = useStore(state => state.openModal);
@@ -1385,7 +1387,16 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       )}
                     >
                       <LibraryBig strokeWidth={2} className="w-[18px] h-[18px]" />
-                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Memory</span>
+                      <span className="ml-[7px] flex flex-1 items-center gap-[6px] text-left text-[15px] tracking-wide">
+                        {pendingMemoryCount > 0 ? (
+                          <span
+                            aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
+                            title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
+                            className="h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                          />
+                        ) : null}
+                        Memory
+                      </span>
                     </button>
                         </>
                       );

@@ -5,7 +5,7 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
-  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   Eraser,
@@ -162,7 +162,7 @@ function SummaryChip({ summary, compression }: { summary: UiSummary; compression
         className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:text-[var(--bone-100)]"
       >
         {open ? 'Hide summary' : 'Show summary'}
-        <ChevronDown className={cn('h-3 w-3 transition-transform duration-200', open && 'rotate-180')} strokeWidth={2} />
+        <ChevronRight className={cn('h-3 w-3 transition-transform duration-200', open && 'rotate-90')} strokeWidth={2} />
       </button>
       {open ? (
         <div className="mt-2 rounded-[8px] bg-[var(--surface-nested)] px-3.5 py-[11px]">
@@ -348,7 +348,7 @@ const MessageRow = memo(function MessageRow({
         <DeleteConfirmCard payload={pendingDelete} timeoutMin={settings.toolCardTimeoutMin} />
       ) : null}
       {m.streaming && m.narration ? (
-        <p className="max-w-full whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-50)]">
+        <p className="max-w-full whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[var(--bone-60)]">
           {m.narration}
         </p>
       ) : null}
@@ -378,16 +378,14 @@ const MessageRow = memo(function MessageRow({
       {m.stopped && !m.recovered && !m.streaming ? (
         <div
           className={cn(
-            'inline-flex w-fit items-center gap-2 rounded-[12px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1 pl-1',
+            'chip-compact w-fit',
             isLast ? 'pr-1' : 'pr-2.5',
           )}
         >
-          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-[var(--bone-60)]">
-            <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
-              <Square className="h-3 w-3" strokeWidth={2.2} fill="currentColor" />
-            </span>
-            Stopped by you
+          <span className="chip-compact-icon">
+            <Square className="h-3 w-3" strokeWidth={2.2} fill="currentColor" />
           </span>
+          <span className="chip-compact-label">Stopped by you</span>
           {isLast ? (
             <button
               type="button"
@@ -495,6 +493,7 @@ export default function ChatPage() {
     try {
       const list = await memoryClient.list()
       setPendingMine(list.pending.filter((p) => p.chat_id === chatId))
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'))
     } catch {
       /* pending chip is best-effort */
     }

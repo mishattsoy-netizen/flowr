@@ -102,7 +102,7 @@ function PendingCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-[21px] items-center rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
+              'inline-flex h-[21px] items-center pt-[1px] rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
               proposal.op === 'create'
                 ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]'
                 : proposal.op === 'forget' || proposal.op === 'archive'
@@ -112,11 +112,11 @@ function PendingCard({
           >
             {OP_LABELS[proposal.op]}
           </span>
-          <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+          <span className="inline-flex h-[21px] items-center pt-[1px] gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: groupColor(proposal.group, groups) }} />
             {proposal.group}
           </span>
-          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+          <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
             {proposal.chat_id ? 'From chat' : 'Ask Flowr'}
           </span>
         </div>
@@ -538,12 +538,12 @@ export function MemoryPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <h2 className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Memory budget</h2>
-                      <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-70)]">
+                      <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-70)]">
                         {budgetPresetLabel}
                         {status.settings.budget_preset !== 'custom' ? ` · ${formatMemoryTokens(status.settings.total_tokens)}` : ''}
                       </span>
                       {budget.clamped && (
-                        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-amber-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
+                        <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--tone-amber-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
                           Clamped on this model
                         </span>
                       )}
@@ -615,7 +615,7 @@ export function MemoryPage() {
                     <div className="grid gap-3 md:grid-cols-2">
                       <article className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+                          <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
                             About you
                           </span>
                           <button
@@ -632,7 +632,7 @@ export function MemoryPage() {
                       </article>
                       <article className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+                          <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
                             Custom instructions
                           </span>
                           <button

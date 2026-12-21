@@ -60,7 +60,7 @@ export function MemoryProposalChip({
             type="button"
             onClick={openMemory}
             aria-label="Open Memory"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
           >
             <LibraryBig className="h-4 w-4" strokeWidth={2} />
           </button>
@@ -77,25 +77,27 @@ export function MemoryProposalChip({
                 {p.op === 'create' ? p.title : `${p.op === 'forget' ? 'Forget' : p.op === 'archive' ? 'Archive' : p.op === 'merge' ? 'Merge' : 'Update'}: ${p.title}`}
               </span>
             </Tooltip>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void discard(p.id)}
-              aria-label={`Discard ${p.title}`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void approve(p.id)}
-              aria-label={`Approve ${p.title}`}
-              className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
-            >
-              {busy === p.id ? <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} /> : <Check className="h-3 w-3" strokeWidth={2} />}
-              Approve
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void discard(p.id)}
+                aria-label={`Discard ${p.title}`}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void approve(p.id)}
+                aria-label={`Approve ${p.title}`}
+                className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
+              >
+                {busy === p.id ? <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} /> : <Check className="h-3 w-3" strokeWidth={2} />}
+                Approve
+              </button>
+            </div>
           </div>
         ))}
       </div>
