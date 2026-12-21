@@ -55,6 +55,55 @@ export function geminiThinkingConfig(
   return null
 }
 
+const GEMINI_SCHEMA_KEYS = new Set([
+  'type', 'format', 'title', 'description', 'nullable', 'enum',
+  'items', 'properties', 'required', 'minItems', 'maxItems', 'minLength', 'maxLength',
+  'minimum', 'maximum', 'pattern', 'propertyOrdering', 'default',
+])
+
+/**
+ * Gemini function declarations take an OpenAPI-subset Schema (protobuf), not
+ * full JSON Schema: `type` must be one string (not `['string','null']`),
+ * `nullable` replaces null unions, `enum` must not contain null, and unknown
+ * keywords (additionalProperties, $schema, examples…) are rejected with HTTP 400.
+ */
+export function toGeminiSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(toGeminiSchema)
+  if (!node || typeof node !== 'object') return node
+  const src = node as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  let type = src.type
+  let nullable = src.nullable === true
+  if (Array.isArray(type)) {
+    const names = type.filter((t): t is string => typeof t === 'string')
+    if (names.includes('null')) nullable = true
+    type = names.find((t) => t !== 'null') ?? 'string'
+  }
+  if (typeof type === 'string') out.type = type
+  for (const [k, v] of Object.entries(src)) {
+    if (k === 'type' || k === 'nullable' || k === 'properties' || k === 'items' || k === 'enum' || k === 'required') continue
+    if (!GEMINI_SCHEMA_KEYS.has(k)) continue
+    out[k] = v
+  }
+  if (Array.isArray(src.enum)) {
+    if (src.enum.includes(null)) nullable = true
+    const vals = src.enum.filter((v) => v !== null)
+    if (vals.length) out.enum = vals
+  }
+  if (nullable) out.nullable = true
+  if (src.properties && typeof src.properties === 'object' && !Array.isArray(src.properties)) {
+    const props: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(src.properties as Record<string, unknown>)) props[k] = toGeminiSchema(v)
+    out.properties = props
+  }
+  if (src.items !== undefined) out.items = toGeminiSchema(src.items)
+  if (Array.isArray(src.required)) {
+    const req = src.required.filter((r): r is string => typeof r === 'string')
+    if (req.length) out.required = req
+  }
+  return out
+}
+
 interface GeminiChunk {
   candidates?: Array<{
     content?: { role?: string; parts?: GeminiPart[] }
@@ -159,7 +208,7 @@ export function gemini(opts: GeminiOptions): ModelClient {
             functionDeclarations: req.tools.map((t) => ({
               name: t.name,
               description: t.description,
-              parameters: t.parameters,
+              parameters: toGeminiSchema(t.parameters),
             })),
           },
         ]

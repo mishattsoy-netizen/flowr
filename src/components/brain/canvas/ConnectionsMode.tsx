@@ -61,7 +61,7 @@ function PairNodeRow({
       <div
         aria-hidden
         className={cn(
-          "absolute top-0 bottom-0 right-0 w-14 flex items-center justify-end pr-3 bg-[#E5484D]",
+          "absolute top-0 bottom-0 right-0 w-14 flex items-center justify-end pr-3 bg-[#913021]",
           "opacity-0 peer-hover/zone:opacity-100 transition-opacity duration-100"
         )}
       >
@@ -371,7 +371,7 @@ export function ConnectionsMode({
                   <div
                     aria-hidden
                     className={cn(
-                      "absolute top-0 bottom-0 right-0 w-14 flex items-center justify-end pr-3 bg-[#E5484D]",
+                      "absolute top-0 bottom-0 right-0 w-14 flex items-center justify-end pr-3 bg-[#913021]",
                       "opacity-0 peer-hover/zone:opacity-100 transition-opacity duration-100"
                     )}
                   >

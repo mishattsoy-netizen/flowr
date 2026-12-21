@@ -60,3 +60,62 @@ export async function probeLocalProvider(
     return { url, reachable: false };
   }
 }
+
+// ── Cloud providers (OpenRouter, Gemini) ─────────────────────────────────────
+
+export type CloudProviderId = 'openrouter' | 'gemini';
+
+const CLOUD_MODELS_TTL_MS = 10 * 60_000;
+const CLOUD_MODELS_TIMEOUT_MS = 5000;
+const cloudModelsCache = new Map<string, { at: number; models: string[] }>();
+
+/**
+ * Available models for a cloud provider that has an API key configured.
+ * Gemini: GET /v1beta/models (only models that support generateContent → no
+ * embeddings/TTS). OpenRouter: GET /v1/models (public list). Cached for 10 min;
+ * on failure the stale list (or []) is returned so settings still loads.
+ */
+export async function listCloudModels(
+  provider: CloudProviderId,
+  apiKey: string,
+  timeoutMs = CLOUD_MODELS_TIMEOUT_MS,
+): Promise<string[]> {
+  const key = apiKey.trim();
+  if (!key) return [];
+  // Cache key uses only a short suffix so the raw key is never held in the map key.
+  const cacheKey = `${provider}:${key.slice(-6)}`;
+  const hit = cloudModelsCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < CLOUD_MODELS_TTL_MS) return hit.models;
+  try {
+    let models: string[] = [];
+    if (provider === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1000`;
+      const json = (await fetchJson(url, timeoutMs)) as {
+        models?: Array<{ name?: unknown; supportedGenerationMethods?: unknown }>;
+      };
+      models = (json.models ?? [])
+        .filter(
+          (m) =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            (m.supportedGenerationMethods as unknown[]).includes('generateContent'),
+        )
+        .map((m) => (typeof m.name === 'string' ? m.name.replace(/^models\//, '') : ''))
+        .filter((n) => n.length > 0)
+        // Chat only: drop image / audio / TTS / embedding / computer-use variants.
+        .filter((n) => !/(^|[-.])(tts|image|imagen|audio|embedding|computer-use)([-.]|$)/i.test(n))
+        .sort((a, b) => a.localeCompare(b));
+    } else {
+      const json = (await fetchJson('https://openrouter.ai/api/v1/models', timeoutMs)) as {
+        data?: Array<{ id?: unknown }>;
+      };
+      models = (json.data ?? [])
+        .map((m) => (typeof m.id === 'string' ? m.id : ''))
+        .filter((n) => n.length > 0)
+        .sort((a, b) => a.localeCompare(b));
+    }
+    cloudModelsCache.set(cacheKey, { at: Date.now(), models });
+    return models;
+  } catch {
+    return hit?.models ?? [];
+  }
+}

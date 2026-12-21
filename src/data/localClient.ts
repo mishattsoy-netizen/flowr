@@ -59,6 +59,8 @@ export interface LocalConfigState {
     }
   };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
+  /** Model ids for cloud providers whose key is configured. */
+  cloud?: { openrouter?: string[]; gemini?: string[] };
   keys: KeysState;
 }
 

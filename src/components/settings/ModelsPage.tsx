@@ -59,7 +59,15 @@ function availableModels(cfg: LocalConfigState): ModelOption[] {
   for (const id of ["openrouter", "gemini"] as const) {
     const keyName = CLOUD_KEY[id];
     const configured = keyName ? cfg.keys[keyName]?.configured : false;
-    if (configured && cfg.model.provider === id && cfg.model.model) {
+    if (!configured) continue;
+    for (const m of cfg.cloud?.[id] ?? []) {
+      const key = `${id}:${m}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, provider: id, model: m, label: m, providerLabel: PROVIDER_LABELS[id] });
+    }
+    // Keep the current default selectable even when the provider list is empty or stale.
+    if (cfg.model.provider === id && cfg.model.model) {
       const key = `${id}:${cfg.model.model}`;
       if (!seen.has(key)) {
         seen.add(key);
@@ -236,7 +244,7 @@ export function ModelsPage() {
   if (loadError && !cfg) {
     return (
       <div className="space-y-3">
-        <p className="text-[14px] text-[#E5484D]">{loadError}</p>
+        <p className="text-[14px] text-[#913021]">{loadError}</p>
         <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
       </div>
     );
@@ -515,7 +523,7 @@ export function ModelsPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#E5484D]">
+        <p role="alert" className="text-[13px] text-[#913021]">
           {error}
         </p>
       ) : null}

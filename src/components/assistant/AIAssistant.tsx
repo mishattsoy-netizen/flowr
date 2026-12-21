@@ -789,7 +789,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                 <h1 className="text-[26px] font-medium tracking-tight text-foreground leading-none" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.01em' }}>
                   Chat
                 </h1>
-                <div className={cn("w-1 h-1 rounded-full mt-2", isMounted ? "bg-[#22C55E]" : "bg-[#E5484D]")} />
+                <div className={cn("w-1 h-1 rounded-full mt-2", isMounted ? "bg-[#22C55E]" : "bg-[#913021]")} />
               </div>
             </div>
 
@@ -1555,7 +1555,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                   <Tooltip content="Stop generation">
                     <button
                       onClick={stopAIGeneration}
-                      className="w-7 h-7 shrink-0 flex items-center justify-center rounded-[8px] bg-[var(--tone-red-soft)] text-red-500 hover:bg-[var(--tone-red-strong)]  active:scale-90"
+                      className="danger-soft w-7 h-7 shrink-0 flex items-center justify-center rounded-[8px] active:scale-90"
                     >
                       <Square strokeWidth={2} className="w-2.5 h-2.5 fill-current" />
                     </button>

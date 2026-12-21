@@ -43,6 +43,8 @@ export interface PopupProps {
   description?: React.ReactNode;
   /** small element on the right side of the header row (e.g. step dots) */
   headerRight?: React.ReactNode;
+  /** danger icon badge uses the same 3D red effect as danger buttons */
+  iconTone?: "default" | "danger";
   children?: React.ReactNode;
   /** action buttons; typically two <PopupButton>s that split the row evenly */
   actions?: React.ReactNode;
@@ -60,6 +62,7 @@ export function Popup({
   title,
   description,
   headerRight,
+  iconTone = "default",
   children,
   actions,
   onClose,
@@ -100,7 +103,12 @@ export function Popup({
         >
           <div className="flex items-center gap-4">
             {icon ? (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)] [&_svg]:h-5 [&_svg]:w-5">
+              <div className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-full [&_svg]:h-5 [&_svg]:w-5",
+                iconTone === "danger"
+                  ? "danger-3d"
+                  : "border border-[var(--bone-15)] bg-[var(--bone-3)] text-[var(--bone-100)]",
+              )}>
                 {icon}
               </div>
             ) : null}

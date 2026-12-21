@@ -332,7 +332,7 @@ export function BrainLeftPanel({
       else low++;
     }
     return [
-      { label: 'High', count: high, pct: Math.round((high / total) * 100), dot: '#E5484D', bar: 'bg-[#E5484D]' },
+      { label: 'High', count: high, pct: Math.round((high / total) * 100), dot: '#913021', bar: 'bg-[#913021]' },
       { label: 'Medium', count: medium, pct: Math.round((medium / total) * 100), dot: '#D9A441', bar: 'bg-[#D9A441]' },
       { label: 'Low', count: low, pct: Math.round((low / total) * 100), dot: '#2A78D6', bar: 'bg-[var(--brand-blue)]' },
     ];

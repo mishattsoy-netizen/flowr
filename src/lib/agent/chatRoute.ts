@@ -106,7 +106,12 @@ function modelConfigFrom(cfg: FlowrConfig): ModelClientConfig {
 function webToolsConfig(vaultDir: string, cfg: FlowrConfig) {
   return {
     vaultDir,
-    searchBackend: cfg.web.search_backend ?? cfg.web.backend,
+    // `backend: ddgs` is only the schema default / free fallback — when a keyed
+    // provider (Tavily, Brave, Exa…) has a key it should be tried first. Only an
+    // explicit `search_backend` forces a specific provider.
+    searchBackend:
+      cfg.web.search_backend ??
+      (cfg.web.backend && !['ddgs', 'duckduckgo'].includes(cfg.web.backend.trim().toLowerCase()) ? cfg.web.backend : undefined),
     extractBackend: cfg.web.extract_backend,
     charLimit: cfg.web.extract_char_limit,
     cacheEnabled: cfg.web.cache_enabled,

@@ -200,7 +200,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
           {loadError && (
-            <div className="px-3 py-2 rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] text-red-400 text-[13px]">
+            <div className="px-3 py-2 rounded-[10px] danger-3d rounded-[10px] px-3 py-2 text-[13px]">
               Failed to load your brain: {loadError}
             </div>
           )}

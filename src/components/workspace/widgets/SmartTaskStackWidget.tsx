@@ -417,7 +417,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                     {t.priority && (
                       <span className={cn(
                         "inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium capitalize shrink-0",
-                        t.priority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                        t.priority === 'high' ? "danger-3d" :
                           t.priority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                             "bg-[var(--tone-blue-soft)] text-blue-400"
                       )}>

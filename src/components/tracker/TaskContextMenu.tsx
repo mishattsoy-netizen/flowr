@@ -312,7 +312,7 @@ export function TaskContextMenu({
           {commonPriority && (
             <span className={cn(
               "text-[10px] px-1.5 py-0.5 rounded-[4px] capitalize font-medium shrink-0 -mr-1.5",
-              commonPriority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+              commonPriority === 'high' ? "danger-3d" :
               commonPriority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
               "bg-[var(--tone-blue-soft)] text-blue-400"
             )}>
@@ -334,7 +334,7 @@ export function TaskContextMenu({
                   className={cn(
                     "flowr-menu-item",
                     commonPriority === p
-                      ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                      ? p === 'high' ? "danger-3d" :
                         p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                           "bg-[var(--tone-blue-soft)] text-blue-400"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -400,7 +400,7 @@ export function TaskContextMenu({
                         ? c.id === 'todo' ? "bg-[var(--tone-blue-soft)] text-blue-400" :
                           c.id === 'inProgress' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                           c.id === 'today' ? "bg-[var(--tone-purple-soft)] text-violet-400" :
-                          "bg-[var(--tone-red-soft)] text-red-400"
+                          "danger-3d"
                         : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                     )}
                     onClick={() => actSub(() => onMoveToColumn(targetIds, c.id))}

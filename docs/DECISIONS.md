@@ -137,3 +137,9 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 
 ## 2026-12-21 — Red danger buttons use the exact blue `.btn-pop` effect
 - Replaced the heavier custom border/shadow with the exact blue action-button effect: no border, `box-shadow` identical to `.btn-pop` (`inset 0 1px 0 rgba(255,255,255,.15), inset 0 -1px 0 rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.26), 0 2px 5px -1px rgba(0,0,0,.14)`), same for idle and hover, on every danger class. Reference colours/text unchanged: idle `#5A2821` at 70% white, hover `#913021` at 100% white. Verified computed shadow is string-identical to the blue "New page" button.
+
+
+## 2026-12-21 — One red everywhere + 3D danger effect on priority pills/badges
+- Global red semantic moved to the danger-button family: `TONES.red = #913021`, `toned.redDeep = #5A2821`; Tailwind red/rose overrides, `--tone-red`, `--color-danger`, hardcoded `#E5484D` values, chat meter danger color and canvas red swatch now use `#913021`. Button idle stays `#5A2821`; hover `#913021`. So all red accents share one hue family.
+- Added shared `.danger-3d` (idle `#5A2821` + 70% white + same `.btn-pop` shadow; hover `#913021` + white) and applied it to red priority pills (High/Overdue across task card/inspector/menu/memory/brain), red warning/error boxes (ChatPage, MemoryPage, BrainPanel, legacy ChatMessage), red badges (MemoryCard, SystemPage, TaskInspector overdue) and the Popup danger icon badge (`Popup` `iconTone="danger"` on delete/confirm/erase/warning popups). The popup bin icon is now a dark-red 3D circle with white 70% glyph matching the idle Delete button.
+- Tests updated: `palette.test` expects red `#913021`/redDeep `#5A2821`; `meter.test` expects toneColor danger `#913021`.

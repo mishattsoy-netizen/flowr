@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { gemini } from './gemini'
+import { gemini, toGeminiSchema } from './gemini'
 import { ModelError } from './types'
 import { jsonResponse, lastRequestBody, lastRequestHeaders, sse, stubFetch, streamResponse } from './testHelpers'
 
@@ -166,5 +166,36 @@ describe('gemini client — errors', () => {
       .catch((e: unknown) => e)) as ModelError
     expect(err.retryable).toBe(true)
     expect(err.message).toContain('Cannot reach gemini')
+  })
+})
+
+describe('toGeminiSchema (function declarations)', () => {
+  it('converts nullable union types to single type + nullable and strips null from enums', () => {
+    const out = toGeminiSchema({
+      type: 'object',
+      required: ['due'],
+      properties: {
+        due: { type: ['string', 'null'], description: 'Due date or null.' },
+        priority: { type: ['string', 'null'], enum: ['low', 'high', null] },
+        tags: { type: 'array', items: { anyOf: [{ type: 'string' }] } },
+      },
+    }) as Record<string, any>
+    expect(out.type).toBe('object');
+    expect(out.properties.due).toEqual({ type: 'string', nullable: true, description: 'Due date or null.' });
+    expect(out.properties.priority).toEqual({ type: 'string', nullable: true, enum: ['low', 'high'] });
+    // unknown keywords (anyOf here) are dropped instead of being sent to Gemini
+    expect(out.properties.tags.items).toEqual({});
+  })
+
+  it('drops keywords Gemini rejects (additionalProperties) and keeps supported ones', () => {
+    const out = toGeminiSchema({
+      type: 'object',
+      additionalProperties: false,
+      properties: { path: { type: 'string', description: 'p' } },
+      required: ['path'],
+    }) as Record<string, any>
+    expect(out.additionalProperties).toBeUndefined();
+    expect(out.required).toEqual(['path']);
+    expect(out.properties.path).toEqual({ type: 'string', description: 'p' });
   })
 })

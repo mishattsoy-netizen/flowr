@@ -158,7 +158,7 @@ export function PersonalizationPage() {
         />
         <div className="min-h-[22px] px-4 pb-3 text-right text-[11.5px] font-normal text-[var(--bone-35)]">
           {error ? (
-            <span className="text-[#E5484D]">{error}</span>
+            <span className="text-[#913021]">{error}</span>
           ) : savedAt ? (
             "Saved to flowr.yaml"
           ) : loaded ? (

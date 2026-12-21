@@ -425,7 +425,7 @@ export function MemoryDialog({
                 className="w-full resize-none overflow-hidden border-none bg-transparent p-0 text-[13.5px] leading-[1.6] text-[var(--bone-70)] outline-none placeholder:text-[var(--bone-30)]"
               />
             </div>
-            {over && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E5484D]">Too long — {tokens - perMemoryLimit} tokens over the limit.</div>}
+            {over && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#913021]">Too long — {tokens - perMemoryLimit} tokens over the limit.</div>}
           </div>
 
           <div className="mx-4 h-px bg-[var(--bone-10)]" />
@@ -678,11 +678,11 @@ export function MemoryDialog({
                 </Tooltip>
               </div>
               {requestNotice && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[var(--bone-60)]">{requestNotice}</div>}
-              {requestError && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E5484D]">{requestError}</div>}
+              {requestError && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#913021]">{requestError}</div>}
             </div>
           )}
 
-          {error && <div className="px-5 pb-1.5 text-[12.5px] leading-relaxed text-[#E5484D]">{error}</div>}
+          {error && <div className="px-5 pb-1.5 text-[12.5px] leading-relaxed text-[#913021]">{error}</div>}
 
           {/* Footer actions */}
           <div className="flex items-center gap-2 px-4 pb-3 pt-1">

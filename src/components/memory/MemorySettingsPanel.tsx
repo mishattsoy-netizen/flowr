@@ -437,7 +437,7 @@ export function MemorySettingsPanel({
         </div>
       </section>
 
-      {error && <div className="px-1 text-[12px] leading-relaxed text-[#E5484D]">{error}</div>}
+      {error && <div className="px-1 text-[12px] leading-relaxed text-[#913021]">{error}</div>}
     </Popup>
   );
 }

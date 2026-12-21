@@ -26,7 +26,8 @@ export function DeleteSpaceConfirmModal() {
 
   return (
     <Popup
-      icon={<Trash2 className="text-[#E5484D]" strokeWidth={1.75} />}
+      icon={<Trash2 className="text-[#913021]" strokeWidth={1.75} />}
+      iconTone="danger"
       title={`Delete vault "${vault.name}"?`}
       description="This removes the vault and everything inside it — workspaces, groups, notes, canvases and chats. This can't be undone."
       onClose={closeModal}

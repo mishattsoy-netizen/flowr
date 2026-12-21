@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeDdgHref, parseDdgHtml, parseDdgLiteHtml, webSearch } from './search'
+import { buildSearchChain, decodeDdgHref, parseDdgHtml, parseDdgLiteHtml, webSearch } from './search'
 import { WebToolError, type WebSearchResult } from './types'
 import { DDG_HTML, DDG_LITE_HTML, EMPTY_HTML, htmlResponse, jsonResponse, makeFetch } from './fixtures'
 
@@ -189,5 +189,21 @@ describe('webSearch — provider chain', () => {
     expect(res.provider).toBe('ddgs')
     expect(res.results).toHaveLength(2)
     expect(new WebToolError('x').code).toBe('fetch_failed')
+  })
+})
+
+describe('buildSearchChain ordering', () => {
+  const ctx = () => ({ fetchImpl: makeFetch(() => htmlResponse(DDG_HTML)).fetchImpl, timeoutMs: 50, retryDelayMs: 1 })
+
+  it('puts a configured keyed provider (tavily) first and ddgs last when no preference is given', () => {
+    const chain = buildSearchChain({ env: { TAVILY_API_KEY: 'k' }, ctx: ctx() })
+    expect(chain[0].name).toBe('tavily')
+    expect(chain[chain.length - 1].name).toBe('ddgs')
+  })
+
+  it('still honours an explicit ddgs preference', () => {
+    const chain = buildSearchChain({ preferred: 'ddgs', env: { TAVILY_API_KEY: 'k' }, ctx: ctx() })
+    expect(chain[0].name).toBe('ddgs')
+    expect(chain[1].name).toBe('tavily')
   })
 })
