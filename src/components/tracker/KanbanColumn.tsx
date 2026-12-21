@@ -16,7 +16,7 @@ const DOT_CLASSES: Record<string, string> = {
   todo: 'bg-blue-500',
   inProgress: 'bg-amber-500',
   today: 'bg-violet-500',
-  overdue: 'bg-red-500',
+  overdue: 'bg-[#E5484D]',
   completed: 'bg-emerald-500'
 };
 

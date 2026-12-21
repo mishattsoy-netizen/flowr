@@ -25,7 +25,7 @@ const MOVE_TARGETS: { id: string; label: string; dot: string; text: string; hove
   { id: 'todo', label: 'To Do', dot: 'bg-blue-500', text: 'text-blue-400/70', hover: 'hover:!bg-[var(--tone-blue-soft)] hover:!text-blue-400' },
   { id: 'inProgress', label: 'In progress', dot: 'bg-amber-500', text: 'text-amber-400/70', hover: 'hover:!bg-[var(--tone-amber-soft)] hover:!text-amber-400' },
   { id: 'today', label: 'Today', dot: 'bg-violet-500', text: 'text-violet-400/70', hover: 'hover:!bg-[var(--tone-purple-soft)] hover:!text-violet-400' },
-  { id: 'overdue', label: 'Overdue', dot: 'bg-red-500', text: 'text-red-400/70', hover: 'hover:!bg-[var(--tone-red-soft)] hover:!text-red-400' },
+  { id: 'overdue', label: 'Overdue', dot: 'bg-[#E5484D]', text: 'text-red-400/70', hover: 'hover:!bg-[var(--tone-red-soft)] hover:!text-red-400' },
 ];
 
 const COLORS = [...TAG_SWATCHES];
@@ -342,7 +342,7 @@ export function TaskContextMenu({
                 >
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full shrink-0",
-                    p === 'high' ? "bg-red-400" :
+                    p === 'high' ? "bg-[#E5484D]" :
                     p === 'medium' ? "bg-amber-400" :
                     "bg-blue-400"
                   )} />

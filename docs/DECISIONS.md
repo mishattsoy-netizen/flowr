@@ -143,3 +143,7 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 - Global red semantic moved to the danger-button family: `TONES.red = #913021`, `toned.redDeep = #5A2821`; Tailwind red/rose overrides, `--tone-red`, `--color-danger`, hardcoded `#E5484D` values, chat meter danger color and canvas red swatch now use `#913021`. Button idle stays `#5A2821`; hover `#913021`. So all red accents share one hue family.
 - Added shared `.danger-3d` (idle `#5A2821` + 70% white + same `.btn-pop` shadow; hover `#913021` + white) and applied it to red priority pills (High/Overdue across task card/inspector/menu/memory/brain), red warning/error boxes (ChatPage, MemoryPage, BrainPanel, legacy ChatMessage), red badges (MemoryCard, SystemPage, TaskInspector overdue) and the Popup danger icon badge (`Popup` `iconTone="danger"` on delete/confirm/erase/warning popups). The popup bin icon is now a dark-red 3D circle with white 70% glyph matching the idle Delete button.
 - Tests updated: `palette.test` expects red `#913021`/redDeep `#5A2821`; `meter.test` expects toneColor danger `#913021`.
+
+
+## 2026-12-21 — Brighter red for red status/priority dots
+- Added `TONES.redBright = #E5484D` for small red dots so they pop on dark surfaces while text/buttons keep the `#913021` / `#5A2821` danger family. Updated Overdue column dot (`KanbanColumn`), overdue status dots (`TaskInspectorPanel`), overdue/High dots in TaskContextMenu, SmartTaskStack overdue dot, memory High dot, and DetailsMode High dot to `#E5484D`. Verified live Overdue dot computed `rgb(229,72,77)`.

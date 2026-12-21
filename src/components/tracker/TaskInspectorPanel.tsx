@@ -645,7 +645,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                       displayStatus === 'done' ? "bg-emerald-500" :
                       displayStatus === 'in-progress' ? "bg-amber-500" :
                       displayStatus === 'today' ? "bg-violet-500" :
-                      displayStatus === 'overdue' ? "bg-red-500" : "bg-blue-500"
+                      displayStatus === 'overdue' ? "bg-[#E5484D]" : "bg-blue-500"
                     )} />
                     <span>
                       {displayStatus === 'done' ? 'Done' :
@@ -662,7 +662,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', activeClass: 'bg-[var(--tone-blue-soft)] text-blue-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
                   { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', activeClass: 'bg-[var(--tone-amber-soft)] text-amber-400', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
                   { id: 'today' as const, label: 'Today', color: 'bg-violet-500', activeClass: 'bg-[var(--tone-purple-soft)] text-violet-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(todayStr); } },
-                  { id: 'overdue' as const, label: 'Overdue', color: 'bg-red-500', activeClass: 'danger-3d', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
+                  { id: 'overdue' as const, label: 'Overdue', color: 'bg-[#E5484D]', activeClass: 'danger-3d', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
                   { id: 'done' as const, label: 'Done', color: 'bg-emerald-500', activeClass: 'bg-[var(--tone-green-soft)] text-emerald-400', onClick: () => { setCompleted(true); } },
                 ].map(opt => {
                   const isActive = (opt.id === 'done' && displayStatus === 'done') || (opt.id !== 'done' && displayStatus === opt.id);

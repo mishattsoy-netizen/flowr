@@ -490,7 +490,7 @@ export function DetailsMode({
                 >
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full shrink-0",
-                    opt.p === 1 ? "bg-red-400" :
+                    opt.p === 1 ? "bg-[#E5484D]" :
                     opt.p === 2 ? "bg-amber-400" :
                     "bg-blue-400"
                   )} />
