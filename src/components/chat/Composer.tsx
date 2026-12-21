@@ -90,7 +90,15 @@ function modelOptions(cfg: LocalConfigState | null): Array<{ key: string; provid
   for (const id of ['openrouter', 'gemini'] as const) {
     const keyName = id === 'openrouter' ? 'OPENROUTER_API_KEY' : 'GEMINI_API_KEY'
     const configured = cfg.keys[keyName]?.configured
-    if (configured && cfg.model.provider === id && cfg.model.model) {
+    if (!configured) continue
+    for (const m of cfg.cloud?.[id] ?? []) {
+      const key = `${id}:${m}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ key, provider: id, model: m })
+    }
+    // Keep the current default selectable even when the provider list is empty or stale.
+    if (cfg.model.provider === id && cfg.model.model) {
       const key = `${id}:${cfg.model.model}`
       if (!seen.has(key)) {
         seen.add(key)
@@ -551,9 +559,9 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="flex h-8 items-center gap-2 rounded-[12px] bg-[var(--tone-red-soft)] px-2.5 text-[13px] font-medium text-[#E5484D]"
+              className="btn-danger flex h-8 items-center gap-2 rounded-[12px] px-2.5 text-[13px] font-medium"
             >
-              <span className="inline-block h-2 w-2 rounded-full bg-[#E5484D]" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
+              <span className="inline-block h-2 w-2 rounded-full bg-white" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
               Stop
             </button>
           ) : isStreaming ? (
@@ -561,7 +569,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop generating"
               onClick={onStop}
-              className="flex h-9 w-9 items-center justify-center btn-pop rounded-[12px] bg-[#E5484D] text-white transition-opacity hover:opacity-90"
+              className="btn-danger flex h-9 w-9 items-center justify-center rounded-[12px]"
             >
               <Square className="h-3 w-3 fill-current" strokeWidth={0} />
             </button>

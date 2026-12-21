@@ -2257,14 +2257,20 @@ a:focus:not(:focus-visible),
 
 
 /* =======================================================================
-   DANGER SYSTEM — EXPERIMENT 2026-12-21
-   Every danger/delete control is now a solid bright-red button with white
-   text/icon, matching the blue action buttons. Revert this block to restore
-   the soft red-fill / red-text danger styles.
+   DANGER SYSTEM — 2026-12-21
+   Every danger/delete control (and every red action button) is a solid red
+   button with white text/icon, matching the blue action buttons.
+   Idle: darker red + dimmed opacity. Hover: slightly lighter red + full opacity.
+   Revert this block to restore the earlier soft danger styles.
    ======================================================================= */
+:root {
+  --danger-btn-idle: #C93A3F;
+  --danger-btn-hover: #DC4449;
+}
 .btn-danger, .btn-delete-solid {
-  background-color: var(--tone-red);
+  background-color: var(--danger-btn-idle);
   color: #ffffff;
+  opacity: 0.84;
   font-weight: var(--weight-medium);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.15),
@@ -2274,31 +2280,36 @@ a:focus:not(:focus-visible),
   transition: background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
 .btn-danger:hover, .btn-delete-solid:hover {
-  background-color: var(--tone-red-hover);
+  background-color: var(--danger-btn-hover);
   color: #ffffff;
+  opacity: 1;
 }
 .btn-danger svg, .btn-delete-solid svg { color: currentColor; }
 
 .danger-soft, .delete-hover {
   color: #ffffff;
-  background-color: var(--tone-red);
+  background-color: var(--danger-btn-idle);
+  opacity: 0.84;
   font-weight: var(--weight-medium);
+  transition: background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
 .danger-soft:hover, .delete-hover:hover {
   color: #ffffff;
-  background-color: var(--tone-red-hover);
+  background-color: var(--danger-btn-hover);
+  opacity: 1;
 }
 .danger-soft svg, .delete-hover svg { color: inherit; }
 
 .flowr-menu-item-danger, .popup-item-danger {
   color: #ffffff;
-  background-color: var(--tone-red);
+  background-color: var(--danger-btn-idle);
+  opacity: 0.84;
   font-weight: var(--weight-medium);
-  opacity: 1;
+  transition: background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
 .flowr-menu-item-danger svg, .popup-item-danger svg { color: inherit; opacity: 1; }
 .flowr-menu-item-danger:hover, .popup-item-danger:hover {
   color: #ffffff;
-  background-color: var(--tone-red-hover);
+  background-color: var(--danger-btn-hover);
   opacity: 1;
 }
