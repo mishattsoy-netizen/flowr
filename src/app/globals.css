@@ -2254,3 +2254,51 @@ a:focus:not(:focus-visible),
   background-color: var(--tone-red-strong);
 }
 .danger-soft svg, .delete-hover svg { color: inherit; }
+
+
+/* =======================================================================
+   DANGER SYSTEM — EXPERIMENT 2026-12-21
+   Every danger/delete control is now a solid bright-red button with white
+   text/icon, matching the blue action buttons. Revert this block to restore
+   the soft red-fill / red-text danger styles.
+   ======================================================================= */
+.btn-danger, .btn-delete-solid {
+  background-color: var(--tone-red);
+  color: #ffffff;
+  font-weight: var(--weight-medium);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.26),
+    0 2px 5px -1px rgba(0, 0, 0, 0.14);
+  transition: background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+.btn-danger:hover, .btn-delete-solid:hover {
+  background-color: var(--tone-red-hover);
+  color: #ffffff;
+}
+.btn-danger svg, .btn-delete-solid svg { color: currentColor; }
+
+.danger-soft, .delete-hover {
+  color: #ffffff;
+  background-color: var(--tone-red);
+  font-weight: var(--weight-medium);
+}
+.danger-soft:hover, .delete-hover:hover {
+  color: #ffffff;
+  background-color: var(--tone-red-hover);
+}
+.danger-soft svg, .delete-hover svg { color: inherit; }
+
+.flowr-menu-item-danger, .popup-item-danger {
+  color: #ffffff;
+  background-color: var(--tone-red);
+  font-weight: var(--weight-medium);
+  opacity: 1;
+}
+.flowr-menu-item-danger svg, .popup-item-danger svg { color: inherit; opacity: 1; }
+.flowr-menu-item-danger:hover, .popup-item-danger:hover {
+  color: #ffffff;
+  background-color: var(--tone-red-hover);
+  opacity: 1;
+}
