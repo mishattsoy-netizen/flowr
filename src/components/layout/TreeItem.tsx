@@ -1061,7 +1061,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
           data-selected={isActive || undefined}
           className={cn(
-            "sidebar-item-row group relative flex w-full select-none items-center h-8 px-3 rounded-[7px]",
+            "sidebar-item-row group relative flex w-full select-none items-center h-8 pl-3 pr-[3px] rounded-[7px]",
             "border border-transparent",
             effectiveMultiSelected
               ? isDraggingLocal

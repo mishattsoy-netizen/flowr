@@ -355,13 +355,13 @@ const MessageRow = memo(function MessageRow({
       {m.stopped && !m.recovered && !m.streaming ? (
         <div
           className={cn(
-            'inline-flex w-fit items-center gap-2 rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1',
-            isLast ? 'pl-2 pr-1' : 'pl-1 pr-2.5',
+            'inline-flex w-fit items-center gap-2 rounded-[12px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1 pl-1',
+            isLast ? 'pr-1' : 'pr-2.5',
           )}
         >
           <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-[var(--bone-60)]">
-            <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
-              <Square className="h-2.5 w-2.5" strokeWidth={2.2} fill="currentColor" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+              <Square className="h-3 w-3" strokeWidth={2.2} fill="currentColor" />
             </span>
             Stopped by you
           </span>

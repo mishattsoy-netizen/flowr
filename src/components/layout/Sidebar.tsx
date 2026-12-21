@@ -1484,7 +1484,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                     <div
                                       key={conv.id}
                                       className={cn(
-                                        "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[4px] h-8 border border-transparent",
+                                        "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[7px] pl-[10px] pr-[3px] h-8 border border-transparent",
                                         isSelected
                                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                                           : (activeEntityId === 'chat' && activeChatId === conv.id && !isTempChat && !pendingNewChat)
