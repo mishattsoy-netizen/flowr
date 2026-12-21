@@ -66,6 +66,8 @@ export interface UiMessage {
   reasoning?: string
   /** When the assistant turn started (ms epoch) and how long it took. */
   startedAt?: number
+  /** When the current status label began (ms epoch) — keeps the progress fill across remounts/chat switches. */
+  statusStartedAt?: number
   durationMs?: number
   /** True while the current status is a blocking wait (e.g. "Loading local model"). */
   statusProgress?: boolean
@@ -719,6 +721,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         ...(reply ? { quote: { author: reply.author, text: reply.text } } : {}),
       }
       const aId = nextId('a')
+      const startedAt = opts?.startedAt ?? Date.now()
       const assistant: UiMessage = {
         id: aId,
         role: 'assistant',
@@ -727,7 +730,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         streaming: true,
         status: opts?.initialStatus ?? 'thinking',
         statusProgress: !!opts?.initialStatus,
-        startedAt: opts?.startedAt ?? Date.now(),
+        startedAt,
+        statusStartedAt: startedAt,
       }
       const turnId = makeTurnId()
       const ctrl = new AbortController()
@@ -809,7 +813,45 @@ export const useChatStore = create<ChatState>()((set, get) => {
           if (frame.type === 'session') {
             const cid = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
             if (typeof frame.turnId === 'string' && frame.turnId) sessionTurnIds.set(sessionKey, frame.turnId)
-            if (cid) updateSession(sessionKey, { chatId: cid })
+            if (cid && s.mode !== 'temp') {
+              updateSession(sessionKey, { chatId: cid })
+              if (sessionKey !== cid) {
+                // The server created/saved the chat on its first message — promote the client session key
+                // immediately (not only on `done`) so leaving/returning keeps the live stream, status and sidebar row.
+                const oldKey = sessionKey
+                const now = get()
+                const activeKeyNow = chatSessionKey(now)
+                const isBackground = backgroundMessages.has(oldKey) || activeKeyNow !== oldKey
+                const newSessions = { ...now.sessions }
+                const oldS = newSessions[oldKey]
+                delete newSessions[oldKey]
+                if (oldS) newSessions[cid] = { ...oldS, key: cid, chatId: cid, mode: 'chat' }
+                const existingCtrl = sessionControllers.get(oldKey)
+                if (existingCtrl) {
+                  sessionControllers.delete(oldKey)
+                  sessionControllers.set(cid, existingCtrl)
+                }
+                const existingTurn = sessionTurnIds.get(oldKey)
+                if (existingTurn) {
+                  sessionTurnIds.delete(oldKey)
+                  sessionTurnIds.set(cid, existingTurn)
+                }
+                if (isBackground) {
+                  const buf = backgroundMessages.get(oldKey)
+                  if (buf) {
+                    backgroundMessages.delete(oldKey)
+                    backgroundMessages.set(cid, buf)
+                  }
+                  sessionKey = cid
+                  set({ sessions: newSessions })
+                } else {
+                  backgroundMessages.delete(oldKey)
+                  sessionKey = cid
+                  set({ sessions: newSessions, activeChatId: cid, mode: 'chat' })
+                }
+                void get().loadConversations()
+              }
+            }
             return
           }
           if (typeof frame.contextWindow === 'number' && frame.contextWindow > 0) {
@@ -822,6 +864,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 status: frame.status as string,
                 statusProgress: frame.progress === true,
                 progressPct: null,
+                statusStartedAt:
+                  frame.status !== m.status
+                    ? m.status === 'thinking' && m.startedAt
+                      ? m.startedAt
+                      : Date.now()
+                    : (m.statusStartedAt ?? m.startedAt ?? Date.now()),
               }))
               updateSession(sessionKey, { status: frame.status as string })
             }
@@ -948,6 +996,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 if (oldKey !== chatId) {
                   const now = get()
                   const activeKeyNow = chatSessionKey(now)
+                  const isBackground = backgroundMessages.has(oldKey) || activeKeyNow !== oldKey
                   const newSessions = { ...now.sessions }
                   const oldS = newSessions[oldKey]
                   delete newSessions[oldKey]
@@ -962,7 +1011,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     sessionTurnIds.delete(oldKey)
                     sessionTurnIds.set(chatId, existingTurn)
                   }
-                  if (activeKeyNow === oldKey) {
+                  if (!isBackground) {
                     backgroundMessages.delete(oldKey)
                     sessionKey = chatId
                     set({ sessions: newSessions, activeChatId: chatId, mode: 'chat' })
@@ -1044,17 +1093,22 @@ export const useChatStore = create<ChatState>()((set, get) => {
           updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false, error: info })
         }
       } finally {
-        if (sessionControllers.get(sessionKey) === ctrl) sessionControllers.delete(sessionKey)
-        sessionTurnIds.delete(sessionKey)
-        const activeKeyNow = chatSessionKey(get())
-        updateSession(sessionKey, {
-          isStreaming: false,
-          status: null,
-          waitingApproval: false,
-          ...(activeKeyNow !== sessionKey ? { unread: true } : {}),
-        })
-        if (activeKeyNow === sessionKey) set({ isStreaming: false })
-        else syncActiveStreaming()
+        // A stopped turn may already have been replaced by the next turn on the same chat —
+        // only the owner of the current controller/turn id may clear its session state.
+        const ownsController = sessionControllers.get(sessionKey) === ctrl
+        if (ownsController) {
+          sessionControllers.delete(sessionKey)
+          sessionTurnIds.delete(sessionKey)
+          const activeKeyNow = chatSessionKey(get())
+          updateSession(sessionKey, {
+            isStreaming: false,
+            status: null,
+            waitingApproval: false,
+            ...(activeKeyNow !== sessionKey ? { unread: true } : {}),
+          })
+          if (activeKeyNow === sessionKey) set({ isStreaming: false })
+          else syncActiveStreaming()
+        }
         if (get().mode !== 'temp') await get().loadConversations()
       }
     },
@@ -1075,7 +1129,20 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
       ctrl?.abort()
       set((s) => ({
-        messages: s.messages.map((m) => (m.streaming ? { ...m, stopped: true } : m)),
+        isStreaming: false,
+        messages: s.messages.map((m) =>
+          m.streaming
+            ? {
+                ...m,
+                streaming: false,
+                stopped: true,
+                status: null,
+                statusProgress: false,
+                progressPct: null,
+                durationMs: m.startedAt ? Date.now() - m.startedAt : m.durationMs,
+              }
+            : m,
+        ),
       }))
       updateSession(key, { isStreaming: false, status: null, waitingApproval: false })
     },

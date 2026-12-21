@@ -38,11 +38,11 @@ export function RecoveryCard({ turn }: { turn: RecoveredTurn }) {
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">This reply was interrupted</p>
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--bone-70)]">
-            Flowr stopped before the answer finished. What was already done is kept below.
+            Flowr stopped before the answer finished. What was already done is kept above.
           </p>
           <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">
             {partial ? 'Partial text was saved.' : 'No text was written yet.'}
-            {toolCount > 0 ? ` ${toolCount} completed/started step${toolCount === 1 ? '' : 's'} saved.` : ''} Side effects already done are not replayed.
+            {toolCount > 0 ? ` ${toolCount} completed or started step${toolCount === 1 ? '' : 's'} saved.` : ''} Side effects already done are not replayed.
           </p>
         </div>
       </div>

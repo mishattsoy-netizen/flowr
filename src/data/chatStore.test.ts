@@ -163,6 +163,23 @@ describe('chat store helpers', () => {
     expect(messagesFromTranscript({ body, summary: null, summary_covers: 2 })).toHaveLength(6)
   })
 
+  it('messagesFromTranscript restores the stopped marker so it stays after reload and later messages', () => {
+    const body = [
+      '## User',
+      '',
+      'hey',
+      '',
+      '## Flowr',
+      '',
+      'Partial answer **wor',
+      '',
+      '<!-- turn: {"stopped":true} -->',
+    ].join('\n')
+    const msgs = messagesFromTranscript({ body })
+    expect(msgs).toHaveLength(2)
+    expect(msgs[1]).toMatchObject({ role: 'assistant', content: 'Partial answer **wor', stopped: true })
+  })
+
   it('estimateHistoryTokens grows with content, tools and summaries', () => {
     const m = (text: string): UiMessage => ({ id: text, role: 'user', content: text, tools: [] })
     expect(estimateHistoryTokens([m('abcd')])).toBe(1)
@@ -708,5 +725,116 @@ describe('reliability: error cards, continue/retry, recovery and background sess
     expect(st.mode).toBe('chat')
     expect(st.activeChatId).toBe('k_bg')
     expect(st.messages.some((m) => m.content === 'A1A2')).toBe(true)
+  })
+
+  it('first message in a new chat promotes to its saved id immediately and keeps loading progress across chat switches', async () => {
+    let ctl: ReadableStreamDefaultController<Uint8Array> | null = null
+    const enc = new TextEncoder()
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            ctl = controller
+            controller.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'session', chatId: 'k_first', turnId: 't1' })}\n\n`))
+            controller.enqueue(enc.encode(`data: ${JSON.stringify({ status: 'Loading local model…', progress: true })}\n\n`))
+          },
+        })
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      }
+      if (c.url === '/api/vault/chats') {
+        return json({ chats: [summary('k_first', '2026-12-21T12:00:00.000Z', { title: 'hey' })] })
+      }
+      return json({}, 500)
+    })
+    const p = useChatStore.getState().send('hey')
+    await new Promise((r) => setTimeout(r, 20))
+    let st = useChatStore.getState()
+    expect(st.mode).toBe('chat')
+    expect(st.activeChatId).toBe('k_first')
+    expect(st.sessions.k_first).toMatchObject({ isStreaming: true, status: 'Loading local model…', chatId: 'k_first' })
+    expect(st.sessions.new).toBeUndefined()
+    expect(calls.some((c) => c.url === '/api/vault/chats')).toBe(true)
+    const before = lastAssistant()
+    expect(before.status).toBe('Loading local model…')
+    expect(before.statusStartedAt).toBe(before.startedAt)
+
+    // Leave the loading chat and come back: the live session + timestamps must be restored, not reset.
+    useChatStore.getState().newChat()
+    st = useChatStore.getState()
+    expect(st.mode).toBe('new')
+    expect(st.isStreaming).toBe(false)
+    expect(st.sessions.k_first?.isStreaming).toBe(true)
+    await useChatStore.getState().openChat('k_first')
+    st = useChatStore.getState()
+    expect(st.mode).toBe('chat')
+    expect(st.activeChatId).toBe('k_first')
+    expect(st.isStreaming).toBe(true)
+    const after = lastAssistant()
+    expect(after.status).toBe('Loading local model…')
+    expect(after.startedAt).toBe(before.startedAt)
+    expect(after.statusStartedAt).toBe(before.statusStartedAt)
+
+    ctl!.enqueue(enc.encode(`data: ${JSON.stringify({ status: 'Loading local model…', progress: true })}\n\n`))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(lastAssistant().statusStartedAt).toBe(before.statusStartedAt)
+    ctl!.enqueue(enc.encode(`data: ${JSON.stringify({ content: 'Hi **the' })}\n\n`))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(lastAssistant().content).toBe('Hi **the')
+    ctl!.enqueue(
+      enc.encode(`data: ${JSON.stringify({ type: 'done', final: 'Hi **there**', model: 'fake', chatId: 'k_first', toolResults: [], steps: 1 })}\n\n`),
+    )
+    ctl!.enqueue(enc.encode('data: [DONE]\n\n'))
+    ctl!.close()
+    await p
+    st = useChatStore.getState()
+    expect(st.isStreaming).toBe(false)
+    expect(st.sessions.k_first).toMatchObject({ isStreaming: false })
+  })
+
+  it('leaving a brand-new chat before the session frame arrives keeps the old stream in the background and does not hijack the new chat', async () => {
+    let ctl: ReadableStreamDefaultController<Uint8Array> | null = null
+    const enc = new TextEncoder()
+    mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            ctl = controller
+          },
+        })
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [summary('k_late', '2026-12-21T12:00:00.000Z', { title: 'first' })] })
+      return json({}, 500)
+    })
+    const p = useChatStore.getState().send('first')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(useChatStore.getState().sessions.new?.isStreaming).toBe(true)
+    // Click New Chat before the server's session frame has arrived.
+    useChatStore.getState().newChat()
+    let st = useChatStore.getState()
+    expect(st.mode).toBe('new')
+    expect(st.messages).toEqual([])
+    ctl!.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'session', chatId: 'k_late', turnId: 't9' })}\n\n`))
+    ctl!.enqueue(enc.encode(`data: ${JSON.stringify({ content: 'Late answer' })}\n\n`))
+    await new Promise((r) => setTimeout(r, 20))
+    st = useChatStore.getState()
+    // Still on the fresh empty chat; the old stream was moved to its saved chat id, not taken over.
+    expect(st.mode).toBe('new')
+    expect(st.activeChatId).toBeNull()
+    expect(st.messages).toEqual([])
+    expect(st.sessions.new).toBeUndefined()
+    expect(st.sessions.k_late).toMatchObject({ isStreaming: true, chatId: 'k_late' })
+    ctl!.enqueue(
+      enc.encode(`data: ${JSON.stringify({ type: 'done', final: 'Late answer', model: 'fake', chatId: 'k_late', toolResults: [], steps: 1 })}\n\n`),
+    )
+    ctl!.enqueue(enc.encode('data: [DONE]\n\n'))
+    ctl!.close()
+    await p
+    st = useChatStore.getState()
+    expect(st.sessions.k_late).toMatchObject({ isStreaming: false, unread: true })
+    await useChatStore.getState().openChat('k_late')
+    st = useChatStore.getState()
+    expect(st.activeChatId).toBe('k_late')
+    expect(st.messages.some((m) => m.content === 'Late answer')).toBe(true)
   })
 })

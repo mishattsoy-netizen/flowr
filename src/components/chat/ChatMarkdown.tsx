@@ -7,8 +7,9 @@ import { AtSign, Check, Copy, ExternalLink, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
+import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 
-const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin']
+const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
 
 function safeDecode(s: string): string {
   try {
@@ -29,7 +30,7 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
     const kindRaw = (slash >= 0 ? rest.slice(0, slash) : rest).toLowerCase()
     target = safeDecode(slash >= 0 ? rest.slice(slash + 1) : '')
     kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : 'note'
-  } else if (/^(notes|canvases|brain|tasks)\//.test(href)) {
+  } else if (/^(notes|canvases|brain|tasks|chats)\//.test(href)) {
     // relative vault path written by the model, e.g. notes/random-note.md
     const decoded = safeDecode(href.replace(/^\/+/, ''))
     kind = decoded.startsWith('canvases/')
@@ -38,7 +39,9 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
         ? 'brain'
         : decoded.startsWith('tasks/')
           ? 'task'
-          : 'note'
+          : decoded.startsWith('chats/')
+            ? 'chat'
+            : 'note'
     target = decoded
   } else {
     return null
@@ -50,7 +53,7 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
         ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
         : ''
   const fallback = target.split('/').filter(Boolean).pop() ?? target
-  const GENERIC = new Set(['task', 'note', 'canvas', 'folder', 'memory', 'brain', 'file', 'link', 'page'])
+  const GENERIC = new Set(['task', 'note', 'canvas', 'folder', 'memory', 'brain', 'file', 'link', 'page', 'chat'])
   const childTrim = childText.trim()
   const title = (childTrim && !GENERIC.has(childTrim.toLowerCase()) ? childTrim : fallback.replace(/\.(md|excalidraw)$/, '')) || childTrim
   const path = kind === 'task' ? undefined : target || undefined
@@ -61,7 +64,7 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
 /** Spaces break markdown link destinations — wrap flowr/vault links containing spaces in <...>. */
 export function normalizeRefLinks(text: string): string {
   return text.replace(
-    /\[([^\]\n]+)\]\(((?:flowr:|notes\/|canvases\/|brain\/|tasks\/)[^)\n]*)\)/g,
+    /\[([^\]\n]+)\]\(((?:flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/)[^)\n]*)\)/g,
     (m, label: string, target: string) => (target.includes(' ') ? `[${label}](<${target}>)` : m),
   )
 }
@@ -174,7 +177,8 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
   )
 }
 
-export function ChatMarkdown({ text, className }: { text: string; className?: string }) {
+export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
+  const source = streaming ? prepareStreamingMarkdown(text) : text
   return (
     <div className={cn('text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
       <ReactMarkdown
@@ -220,7 +224,7 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
           td: ({ children }) => <td className="border-b border-[var(--bone-6)] px-2 py-1.5 align-top">{children}</td>,
         }}
       >
-        {normalizeRefLinks(text)}
+        {normalizeRefLinks(source)}
       </ReactMarkdown>
     </div>
   )

@@ -16,6 +16,7 @@ import {
   MessageCircleDashed,
   Minimize2,
   PenLine,
+  Play,
   Reply,
   Square,
   ThumbsDown,
@@ -313,6 +314,7 @@ const MessageRow = memo(function MessageRow({
           progress={!!m.statusProgress}
           progressPct={m.progressPct ?? null}
           startedAt={m.startedAt}
+          statusStartedAt={m.statusStartedAt}
           durationMs={m.durationMs}
         />
       ) : null}
@@ -324,6 +326,7 @@ const MessageRow = memo(function MessageRow({
             progress={!!m.statusProgress}
             pct={m.progressPct ?? null}
             startedAt={m.startedAt}
+            statusStartedAt={m.statusStartedAt}
           />
         </div>
       ) : null}
@@ -347,21 +350,31 @@ const MessageRow = memo(function MessageRow({
           ))}
         </div>
       ) : null}
-      {m.content ? <ChatMarkdown text={m.content} /> : null}
+      {m.content ? <ChatMarkdown text={m.content} streaming={!!m.streaming || !!m.stopped} /> : null}
       {m.recovered ? <RecoveryCard turn={m.recovered} /> : null}
-      {m.stopped && !m.recovered && !m.streaming && isLast ? (
-        <div className="flex flex-wrap items-center gap-2 text-[12.5px] leading-none text-[var(--bone-60)]">
-          <span className="inline-flex items-center gap-1.5">
-            <Square className="h-3 w-3" strokeWidth={2} />
+      {m.stopped && !m.recovered && !m.streaming ? (
+        <div
+          className={cn(
+            'inline-flex w-fit items-center gap-2 rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] py-1',
+            isLast ? 'pl-2.5 pr-1' : 'px-2.5',
+          )}
+        >
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-[var(--bone-60)]">
+            <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+              <Square className="h-2.5 w-2.5" strokeWidth={2.2} fill="currentColor" />
+            </span>
             Stopped by you
           </span>
-          <button
-            type="button"
-            onClick={() => void useChatStore.getState().continueReply()}
-            className="flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
-          >
-            Continue
-          </button>
+          {isLast ? (
+            <button
+              type="button"
+              onClick={() => void useChatStore.getState().continueReply()}
+              className="flex h-7 items-center justify-center gap-1 rounded-[8px] bg-[var(--bone-10)] px-2.5 text-[12px] font-medium leading-none text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
+            >
+              <Play className="h-3 w-3" strokeWidth={2} fill="currentColor" />
+              Continue
+            </button>
+          ) : null}
         </div>
       ) : null}
       {m.errorInfo ? (

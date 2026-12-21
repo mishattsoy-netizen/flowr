@@ -80,11 +80,14 @@ export function StatusLine({
   label,
   progress,
   startedAt,
+  statusStartedAt,
   pct,
 }: {
   label: string
   progress?: boolean
   startedAt?: number
+  /** When the current status label began (ms epoch) — keeps the fill across chat switches/remounts. */
+  statusStartedAt?: number
   /** Real progress 0..100 when the provider reports it (otherwise an estimate fills the bar). */
   pct?: number | null
 }) {
@@ -105,16 +108,16 @@ export function StatusLine({
       setFill(Math.max(0, Math.min(100, pct)))
       return
     }
-    const start = Date.now()
+    const start = statusStartedAt ?? startedAt ?? Date.now()
     const expected = current.startsWith('Loading') ? 20_000 : current.startsWith('Processing') ? 35_000 : 12_000
     const tick = () => {
-      const t = Date.now() - start
+      const t = Math.max(0, Date.now() - start)
       setFill(Math.min(94, Math.max(0, 94 * (1 - Math.exp((-1.7 * t) / expected)))))
     }
     tick()
     const timer = setInterval(tick, 200)
     return () => clearInterval(timer)
-  }, [progress, current, pct])
+  }, [progress, current, pct, startedAt, statusStartedAt])
 
   return (
     <span className="inline-flex max-w-full min-w-0 flex-col gap-1">
@@ -457,6 +460,8 @@ interface StepsBlockProps {
   progressPct?: number | null
   /** Epoch ms when the reply started (drives the live elapsed timer). */
   startedAt?: number
+  /** Epoch ms when the current status label began (keeps progress fill stable across remounts). */
+  statusStartedAt?: number
   /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
   durationMs?: number
 }
@@ -473,6 +478,7 @@ export function StepsBlock({
   progress,
   progressPct,
   startedAt,
+  statusStartedAt,
   durationMs,
 }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
@@ -502,6 +508,7 @@ export function StepsBlock({
             progress={progress && !runningTool}
             pct={progress && !runningTool ? (progressPct ?? null) : null}
             startedAt={startedAt}
+            statusStartedAt={statusStartedAt}
           />
         ) : (
           <span>{settledLabel}</span>
