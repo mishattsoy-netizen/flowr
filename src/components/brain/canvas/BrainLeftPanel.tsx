@@ -79,11 +79,11 @@ const CALENDAR_WEEKS = 26;
 
 /** Top-5 bar colors — solid fills, no gradients (Figma). */
 const TOP5_BAR_COLORS = [
-  '#E8A23A', // orange
+  '#D9A441', // orange
   '#2A78D6', // brand blue
-  '#4ECB8D', // mint
-  '#A78BFA', // purple
-  '#F0A0C0', // pink
+  '#22C55E', // green
+  '#8B5CF6', // purple
+  '#EC4899', // pink
 ] as const;
 
 // NOTE: --bone-8 does not exist in globals.css (the scale skips it), and an
@@ -332,8 +332,8 @@ export function BrainLeftPanel({
       else low++;
     }
     return [
-      { label: 'High', count: high, pct: Math.round((high / total) * 100), dot: '#F07178', bar: 'bg-[#F07178]' },
-      { label: 'Medium', count: medium, pct: Math.round((medium / total) * 100), dot: '#E8A23A', bar: 'bg-[#E8A23A]' },
+      { label: 'High', count: high, pct: Math.round((high / total) * 100), dot: '#E5484D', bar: 'bg-[#E5484D]' },
+      { label: 'Medium', count: medium, pct: Math.round((medium / total) * 100), dot: '#D9A441', bar: 'bg-[#D9A441]' },
       { label: 'Low', count: low, pct: Math.round((low / total) * 100), dot: '#2A78D6', bar: 'bg-[var(--brand-blue)]' },
     ];
   }, [nodes]);

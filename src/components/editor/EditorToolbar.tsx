@@ -477,7 +477,7 @@ export function EditorToolbar({
               </button>
               <button
                 onClick={removeLink}
-                className="p-1.5 rounded-[var(--radius-small)] text-[#E0796F] delete-hover"
+                className="p-1.5 rounded-[var(--radius-small)] text-[#E5484D] delete-hover"
               >
                 <Trash strokeWidth={2} className="w-3.5 h-3.5" />
               </button>

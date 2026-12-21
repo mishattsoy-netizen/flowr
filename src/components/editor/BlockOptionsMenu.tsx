@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { TAG_SWATCHES } from '@/lib/palette';
 import {
   ArrowRightFromLine, Paintbrush, Pin, Copy, FolderInput, Trash2,
   Type, Heading1, Heading2, FileText, Code,
@@ -166,7 +167,7 @@ export function BlockOptionsMenu({
 
   const btnCls = "popup-item";
   const dangerBtnCls = "popup-item-danger";
-  const COLORS = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4'];
+  const COLORS = [...TAG_SWATCHES];
 
   /* ── Render → Main menu & Color sub-menu ─────────────────────────── */
   if (subMenu === null || subMenu === 'color') {
@@ -403,4 +404,3 @@ export function BlockOptionsMenu({
   }
   return null;
 }
-

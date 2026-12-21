@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { TONES } from '@/lib/palette';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { isTaskOverdue } from '@/lib/task-overdue';
@@ -12,11 +13,11 @@ import { getTaskImplicitPosition } from '@/components/tracker/dragLogic';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 const ALL_TABS = [
-  { id: 'todo', label: 'To do', icon: Calendar, color: 'text-blue-400', dotColor: '#3B82F6' },
-  { id: 'inProgress', label: 'In progress', icon: Play, color: 'text-amber-400', dotColor: '#F59E0B' },
-  { id: 'today', label: 'Today', icon: Clock, color: 'text-accent', dotColor: '#8B5CF6' },
-  { id: 'overdue', label: 'Overdue', icon: AlertCircle, color: 'text-red-400', dotColor: '#EF4444' },
-  { id: 'completed', label: 'Done', icon: CheckCircle2, color: 'text-emerald-400', dotColor: '#10B981' },
+  { id: 'todo', label: 'To do', icon: Calendar, color: 'text-blue-400', dotColor: TONES.blue },
+  { id: 'inProgress', label: 'In progress', icon: Play, color: 'text-amber-400', dotColor: TONES.amber },
+  { id: 'today', label: 'Today', icon: Clock, color: 'text-violet-400', dotColor: TONES.purple },
+  { id: 'overdue', label: 'Overdue', icon: AlertCircle, color: 'text-red-400', dotColor: TONES.red },
+  { id: 'completed', label: 'Done', icon: CheckCircle2, color: 'text-emerald-400', dotColor: TONES.green },
 ] as const;
 
 type TabId = typeof ALL_TABS[number]['id'];

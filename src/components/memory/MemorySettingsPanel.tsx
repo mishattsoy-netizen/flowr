@@ -19,20 +19,21 @@ import {
 import type { MemorySettingsState } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import { groupColor } from './memoryUi';
+import { TONES } from '@/lib/palette';
 
 const SAVING_MODES: Array<{ value: MemorySettingsState['saving']; label: string; text: string; color: string }> = [
-  { value: 'off', label: 'Off', color: '#94A3B8', text: 'Flowr never saves memories on its own. You can still add and edit them by hand.' },
-  { value: 'low', label: 'Low', color: '#60A5FA', text: 'Only when you clearly tell Flowr to remember something — precise, rare, high confidence.' },
-  { value: 'default', label: 'Default', color: '#4ADE80', text: 'Useful facts and preferences, reviewed every few turns. Skips small talk and pure task requests.' },
-  { value: 'often', label: 'Often', color: '#FBBF24', text: 'After almost every turn where there is something to learn — builds the profile fastest.' },
+  { value: 'off', label: 'Off', color: TONES.gray, text: 'Flowr never saves memories on its own. You can still add and edit them by hand.' },
+  { value: 'low', label: 'Low', color: '#2A78D6', text: 'Only when you clearly tell Flowr to remember something — precise, rare, high confidence.' },
+  { value: 'default', label: 'Default', color: '#22C55E', text: 'Useful facts and preferences, reviewed every few turns. Skips small talk and pure task requests.' },
+  { value: 'often', label: 'Often', color: '#D9A441', text: 'After almost every turn where there is something to learn — builds the profile fastest.' },
 ];
 
 const BUDGET_COLORS: Record<MemoryBudgetPreset, string> = {
-  low: '#60A5FA',
-  default: '#4ADE80',
-  high: '#FBBF24',
-  ultra: '#C084FC',
-  custom: '#94A3B8',
+  low: TONES.blue,
+  default: TONES.green,
+  high: TONES.amber,
+  ultra: TONES.purple,
+  custom: TONES.gray,
 };
 
 const inputCls =
@@ -436,7 +437,7 @@ export function MemorySettingsPanel({
         </div>
       </section>
 
-      {error && <div className="px-1 text-[12px] leading-relaxed text-[#E0796F]">{error}</div>}
+      {error && <div className="px-1 text-[12px] leading-relaxed text-[#E5484D]">{error}</div>}
     </Popup>
   );
 }

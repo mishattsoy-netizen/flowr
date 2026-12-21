@@ -92,7 +92,7 @@ function SelectedNodeCard({
         className={cn(
           "absolute top-0 bottom-0 right-0 w-14 flex items-center justify-end pr-3.5",
           "opacity-0 peer-hover/zone:opacity-100 transition-opacity duration-100",
-          isLinked ? "bg-[#E85A5A]" : "bg-[var(--brand-blue)]"
+          isLinked ? "bg-[#E5484D]" : "bg-[var(--brand-blue)]"
         )}
       >
         {isLinked

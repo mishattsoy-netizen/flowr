@@ -331,7 +331,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           className={cn(
             "mt-3 text-[12.5px] leading-relaxed",
             folderProblem
-              ? "text-[#e0796f]"
+              ? "text-[#E5484D]"
               : folderState === "existing-vault"
                 ? "text-[var(--bone-90)]"
                 : "text-[var(--bone-60)]",
@@ -340,7 +340,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           {folderHint}
         </p>
         {error ? (
-          <p role="alert" className="mt-3 text-[13px] leading-snug text-[#e0796f]">
+          <p role="alert" className="mt-3 text-[13px] leading-snug text-[#E5484D]">
             {error}
           </p>
         ) : null}
@@ -399,7 +399,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
                           <span
                             className={cn(
                               "h-2 w-2 shrink-0 rounded-full",
-                              probe.reachable ? "bg-[#53a86d]" : "bg-[var(--bone-30)]",
+                              probe.reachable ? "bg-[#22C55E]" : "bg-[var(--bone-30)]",
                             )}
                           />
                           <span className="text-[14.5px] font-medium text-[var(--bone-100)]">{server.label}</span>
@@ -479,7 +479,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
           </div>
 
           {error ? (
-            <p role="alert" className="text-[13px] leading-snug text-[#e0796f]">
+            <p role="alert" className="text-[13px] leading-snug text-[#E5484D]">
               {error}
             </p>
           ) : null}
@@ -509,7 +509,7 @@ export function FirstRunWizard({ onReady }: { onReady: () => Promise<void> | voi
       }
     >
       {error ? (
-        <p role="alert" className="text-[13px] leading-snug text-[#e0796f]">
+        <p role="alert" className="text-[13px] leading-snug text-[#E5484D]">
           {error}
         </p>
       ) : null}

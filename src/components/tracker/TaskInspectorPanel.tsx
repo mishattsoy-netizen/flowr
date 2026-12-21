@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { NotionDateTimePicker } from '@/components/ui/notion-datetime-picker';
 import { isTaskOverdue } from '@/lib/task-overdue';
 import { getEntityIcon } from '@/data/icons';
+import { TAG_SWATCHES } from '@/lib/palette';
 import {
   Popover,
   PopoverContent,
@@ -40,9 +41,7 @@ const formatLocalDate = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-const COLORS = [
-  '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4',
-];
+const COLORS = [...TAG_SWATCHES];
 
 function SubtaskTextEditor({ sub, onEdit }: { sub: { id: string; text: string; completed: boolean }; onEdit: (id: string, text: string) => void }) {
   const [editing, setEditing] = useState(false);

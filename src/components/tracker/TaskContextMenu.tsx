@@ -10,6 +10,7 @@ import {
   Flag, Calendar as CalendarIcon, Tag as TagIcon, Folder, Loader, CircleDashed
 } from 'lucide-react';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
+import { TAG_SWATCHES } from '@/lib/palette';
 import { Toggle } from '@/components/ui/Toggle';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { getEntityIcon } from '@/data/icons';
@@ -27,9 +28,7 @@ const MOVE_TARGETS: { id: string; label: string; dot: string; text: string; hove
   { id: 'overdue', label: 'Overdue', dot: 'bg-red-500', text: 'text-red-400/70', hover: 'hover:bg-red-500/15 hover:text-red-400' },
 ];
 
-const COLORS = [
-  '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4',
-];
+const COLORS = [...TAG_SWATCHES];
 
 export function TaskContextMenu({
   onMoveToColumn,

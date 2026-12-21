@@ -71,9 +71,9 @@ function Dot({ tone }: { tone: "gray" | "amber" | "green" | "red" | "pulse" }) {
       className={cn(
         "h-2 w-2 shrink-0 rounded-full",
         tone === "gray" && "bg-[var(--bone-30)]",
-        tone === "amber" && "bg-[#d39440]",
-        tone === "green" && "bg-[#53a86d]",
-        tone === "red" && "bg-[#c2493f]",
+        tone === "amber" && "bg-[#D9A441]",
+        tone === "green" && "bg-[#22C55E]",
+        tone === "red" && "bg-[#E5484D]",
         tone === "pulse" && "animate-pulse bg-[var(--bone-60)]",
       )}
     />
@@ -306,7 +306,7 @@ export function ProvidersPage() {
   if (loadError && !cfg) {
     return (
       <div className="space-y-3">
-        <p className="text-[14px] text-[#e0796f]">{loadError}</p>
+        <p className="text-[14px] text-[#E5484D]">{loadError}</p>
         <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
       </div>
     );
@@ -322,7 +322,7 @@ export function ProvidersPage() {
     if (!test || test.status === "idle") return null;
     if (test.status === "testing") return <span className="text-[var(--bone-60)]">Testing…</span>;
     return (
-      <span className={test.status === "ok" ? "text-[#7fbf92]" : "text-[#e0796f]"}>
+      <span className={test.status === "ok" ? "text-[#22C55E]" : "text-[#E5484D]"}>
         {test.detail ?? (test.status === "ok" ? "Works" : "Failed")}
       </span>
     );
@@ -505,7 +505,7 @@ export function ProvidersPage() {
                         </div>
                       </div>
                       {configured && !isEditing ? (
-                        <span className="flex items-center gap-1 text-[12px] text-[#7fbf92]">
+                        <span className="flex items-center gap-1 text-[12px] text-[#22C55E]">
                           <Check className="h-3.5 w-3.5" strokeWidth={2} />
                           Connected
                         </span>
@@ -564,9 +564,9 @@ export function ProvidersPage() {
                         {test && test.status !== "idle" ? (
                           <p className="mb-0.5 mt-1.5 px-2 text-[12px]">
                             {test.status === "ok" ? (
-                              <span className="text-[#7fbf92]">{test.detail ?? "Works"}</span>
+                              <span className="text-[#22C55E]">{test.detail ?? "Works"}</span>
                             ) : test.status === "fail" ? (
-                              <span className="text-[#e0796f]">{test.detail ?? "Failed"}</span>
+                              <span className="text-[#E5484D]">{test.detail ?? "Failed"}</span>
                             ) : (
                               <span className="text-[var(--bone-60)]">Checking…</span>
                             )}
@@ -583,7 +583,7 @@ export function ProvidersPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#e0796f]">
+        <p role="alert" className="text-[13px] text-[#E5484D]">
           {error}
         </p>
       ) : null}

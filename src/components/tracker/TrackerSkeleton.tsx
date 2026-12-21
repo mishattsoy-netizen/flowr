@@ -1,10 +1,11 @@
 import { Skeleton } from '@/components/ui/Skeleton';
+import { TONES } from '@/lib/palette';
 
 const COLUMNS = [
-  { id: 'todo', title: 'To do', color: '#3B82F6' },
-  { id: 'inProgress', title: 'In progress', color: '#F59E0B' },
-  { id: 'today', title: 'Today', color: '#8B5CF6' },
-  { id: 'completed', title: 'Completed', color: '#10B981' }
+  { id: 'todo', title: 'To do', color: TONES.blue },
+  { id: 'inProgress', title: 'In progress', color: TONES.amber },
+  { id: 'today', title: 'Today', color: TONES.purple },
+  { id: 'completed', title: 'Completed', color: TONES.green }
 ];
 
 export function TrackerSkeleton() {

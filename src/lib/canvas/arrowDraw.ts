@@ -8,7 +8,7 @@ import { DEFAULT_STROKE_WIDTH } from './strokePresets';
  * built straight from it would be invisible. Shared by the in-progress preview and the
  * committed block so the arrow doesn't change colour the moment the stroke finishes.
  */
-export const DEFAULT_ARROW_STROKE = '#F28911';
+export const DEFAULT_ARROW_STROKE = '#D9A441';
 
 export function resolveArrowStroke(activeStyle: Pick<CanvasStyleExt, 'stroke'>): string {
   const s = activeStyle.stroke;

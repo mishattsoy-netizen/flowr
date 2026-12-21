@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -76,7 +76,7 @@ export function SettingsSection({
           <div
             className={cn(
               "text-[15px] font-semibold leading-snug tracking-[-0.005em]",
-              tone === "danger" ? "text-[#d07a70]" : "text-[var(--bone-90)]",
+              tone === "danger" ? "text-[#E5484D]" : "text-[var(--bone-90)]",
             )}
           >
             {label}
@@ -88,7 +88,7 @@ export function SettingsSection({
       <div
         className={cn(
           "overflow-hidden rounded-[16px] border bg-[var(--bone-2)]",
-          tone === "danger" ? "border-[color-mix(in_srgb,#c2493f_35%,transparent)]" : "border-[var(--bone-10)]",
+          tone === "danger" ? "border-[color-mix(in_srgb,#E5484D_35%,transparent)]" : "border-[var(--bone-10)]",
         )}
       >
         <div>{children}</div>
@@ -491,9 +491,9 @@ export function Select({
         )}
       >
         <span className="min-w-0 flex-1 truncate">{selected?.label ?? "Choose…"}</span>
-        <ChevronDown
+        <ChevronRight
           aria-hidden="true"
-          className={cn("h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-150", open && "rotate-180")}
+          className={cn("h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-150", open && "rotate-90")}
           strokeWidth={2}
         />
       </button>
@@ -616,7 +616,7 @@ export function RowMenu({
                     }}
                     className={cn(
                       "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
-                      it.danger ? "text-[#e0796f] hover:bg-[var(--hover-bg)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
+                      it.danger ? "text-[#E5484D] hover:bg-[var(--hover-bg)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
                     )}
                   >
                     {it.label}

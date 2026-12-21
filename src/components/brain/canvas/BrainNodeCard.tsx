@@ -246,7 +246,7 @@ export function BrainNodeCard({
               {isMemory ? (
                 // Memory notes aren't filed anywhere — the Memory pill IS the
                 // identity line, replacing the type/workspace label entirely.
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold uppercase tracking-wide bg-[#A78BFA]/15 text-[#C4B5FD]">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold uppercase tracking-wide bg-[#8B5CF6]/15 text-[#8B5CF6]">
                   <BrainIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
                   <span className="relative top-px">Memory</span>
                 </span>

@@ -789,7 +789,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                 <h1 className="text-[26px] font-medium tracking-tight text-foreground leading-none" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.01em' }}>
                   Chat
                 </h1>
-                <div className={cn("w-1 h-1 rounded-full mt-2", isMounted ? "bg-[#22C55E]" : "bg-[#EF4444]")} />
+                <div className={cn("w-1 h-1 rounded-full mt-2", isMounted ? "bg-[#22C55E]" : "bg-[#E5484D]")} />
               </div>
             </div>
 

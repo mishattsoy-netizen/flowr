@@ -2,6 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
+import { TONES } from '@/lib/palette';
 
 export interface BudgetSegment {
   key: string;
@@ -11,15 +12,15 @@ export interface BudgetSegment {
 }
 
 export const BUDGET_COLORS = {
-  system: '#6E8BF6',
-  vaultGuide: '#9B8AFB',
-  instructions: '#5AA9E6',
-  skills: '#D9A441',
-  memories: '#2F80ED',
-  memoryCore: '#2F80ED',
-  memoryRetrieved: '#39B8A0',
-  history: '#4CB782',
-  dynamic: '#87909E',
+  system: TONES.blue,
+  vaultGuide: TONES.purple,
+  instructions: TONES.cyan,
+  skills: TONES.amber,
+  memories: TONES.pink,
+  memoryCore: TONES.blue,
+  memoryRetrieved: TONES.green,
+  history: TONES.green,
+  dynamic: TONES.gray,
   free: 'var(--bone-6)',
 } as const;
 

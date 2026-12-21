@@ -112,7 +112,7 @@ export function SummaryPreviewModal() {
             </button>
             <button
               onClick={handleCopy}
-              className="px-4 py-2 text-xs font-semibold rounded-full bg-accent text-[var(--on-accent)] flex items-center gap-2 hover:bg-accent/95 shadow-lg active:scale-95 transition-all"
+              className="px-4 py-2 text-xs font-semibold rounded-full bg-[var(--brand-blue)] text-white flex items-center gap-2 hover:brightness-110 shadow-lg active:scale-95 transition-all"
             >
               {copied ? (
                 <>

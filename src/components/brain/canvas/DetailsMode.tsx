@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { TAG_SWATCHES as PALETTE_SWATCHES } from '@/lib/palette';
 import {
   Brain,
   Calendar,
@@ -60,7 +61,7 @@ export interface DetailsModeProps {
 }
 
 // Same palette as TaskInspectorPanel / TaskContextMenu COLORS.
-const TAG_SWATCHES = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4'];
+const TAG_SWATCHES = [...PALETTE_SWATCHES];
 
 function priorityMeta(p: number): { label: string; className: string } {
   if (p <= 1) return { label: 'High', className: 'bg-red-500/15 text-red-400' };
@@ -512,12 +513,12 @@ export function DetailsMode({
                   className={cn(
                     "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-[11px] font-medium border-none outline-none cursor-pointer",
                     display.brainOnly
-                      ? "bg-[#A78BFA]/15 text-[#C4B5FD]"
+                      ? "bg-[#8B5CF6]/15 text-[#8B5CF6]"
                       : "bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-100)]"
                   )}
                 >
                   {display.brainOnly ? (
-                    <Brain className="w-3 h-3 text-[#C4B5FD] shrink-0" strokeWidth={2} />
+                    <Brain className="w-3 h-3 text-[#8B5CF6] shrink-0" strokeWidth={2} />
                   ) : (
                     <FileText className="w-3 h-3 opacity-70 shrink-0" strokeWidth={2} />
                   )}
@@ -548,11 +549,11 @@ export function DetailsMode({
                   className={cn(
                     "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none",
                     display.brainOnly
-                      ? "bg-[#A78BFA]/20 text-[#C4B5FD]"
+                      ? "bg-[#8B5CF6]/20 text-[#8B5CF6]"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                   )}
                 >
-                  <Brain className="w-3.5 h-3.5 shrink-0 text-[#C4B5FD]" strokeWidth={2} />
+                  <Brain className="w-3.5 h-3.5 shrink-0 text-[#8B5CF6]" strokeWidth={2} />
                   <span>Memory</span>
                 </button>
               </PopoverContent>

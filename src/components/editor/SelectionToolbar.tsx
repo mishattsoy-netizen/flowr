@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Bold, Italic, Underline, Strikethrough, Highlighter, Link, Check, Trash, X, Palette, CircleDashed } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TAG_SWATCHES } from '@/lib/palette';
 import { Tooltip } from '../layout/Tooltip';
 import { useTooltipSuppression } from '../layout/TooltipOverlayContext';
 import { Portal } from '../layout/Portal';
@@ -16,9 +17,7 @@ const HIGHLIGHT_COLORS = [
   { name: 'orange', class: 'highlight-orange', color: 'rgba(249, 115, 22, 0.5)' },
 ];
 
-const COLORS = [
-  '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4',
-];
+const COLORS = [...TAG_SWATCHES];
 
 
 export function SelectionToolbar({
@@ -431,7 +430,7 @@ export function SelectionToolbar({
                 <button onClick={applyLink} className="w-6 h-6 flex items-center justify-center rounded hover:bg-[var(--bone-5)] text-green-500 hover:text-green-400 cursor-pointer">
                   <Check strokeWidth={2.5} className="w-3 h-3" />
                 </button>
-                <button onClick={removeLink} className="w-6 h-6 flex items-center justify-center rounded text-[#E0796F] delete-hover cursor-pointer">
+                <button onClick={removeLink} className="w-6 h-6 flex items-center justify-center rounded text-[#E5484D] delete-hover cursor-pointer">
                   <X strokeWidth={2.5} className="w-3 h-3" />
                 </button>
               </div>

@@ -8,7 +8,7 @@ import {
   Bookmark,
   Calendar as CalendarIcon,
   Check,
-  ChevronDown,
+  ChevronRight,
   Flag,
   Folder,
   Globe,
@@ -65,7 +65,7 @@ export interface MemoryDialogProps {
   onClose: () => void;
 }
 
-const TILE = 'flex min-h-[80px] flex-col gap-2 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-3';
+const TILE = 'flex flex-col gap-1.5 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-2.5';
 const TILE_LABEL = 'inline-flex w-fit max-w-full items-center gap-2 text-[12px] leading-none text-[var(--bone-60)]';
 const TILE_ICON = 'flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--bone-100)] opacity-35';
 const PILL_FILL =
@@ -155,12 +155,14 @@ function ParamTile({
   label,
   hint,
   className,
+  inline = false,
   children,
 }: {
   icon: ReactNode;
   label: string;
   hint?: string;
   className?: string;
+  inline?: boolean;
   children: ReactNode;
 }) {
   const labelNode = (
@@ -170,7 +172,14 @@ function ParamTile({
     </span>
   );
   return (
-    <div className={cn(TILE, className)}>
+    <div
+      className={cn(
+        inline
+          ? 'flex min-h-[44px] items-center justify-between gap-2 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-2'
+          : TILE,
+        className,
+      )}
+    >
       <div className={TILE_LABEL}>
         <span className={TILE_ICON}>{icon}</span>
         {hint ? (
@@ -181,7 +190,7 @@ function ParamTile({
           labelNode
         )}
       </div>
-      <div className="flex flex-1 items-center">{children}</div>
+      <div className={cn(inline ? 'flex shrink-0 items-center' : 'flex flex-1 items-center')}>{children}</div>
     </div>
   );
 }
@@ -242,7 +251,7 @@ export function MemoryDialog({
     const el = bodyRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const next = Math.min(260, Math.max(96, el.scrollHeight));
+    const next = Math.min(260, Math.max(84, el.scrollHeight));
     el.style.height = `${next}px`;
     el.style.overflowY = el.scrollHeight > 260 ? 'auto' : 'hidden';
   }, [body]);
@@ -339,17 +348,17 @@ export function MemoryDialog({
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[400] flex items-center justify-center p-5">
+      <div className="fixed inset-0 z-[400] flex items-center justify-center p-3">
         <div className="absolute inset-0 bg-black/55" onClick={onClose} />
         <div
           role="dialog"
           aria-modal="true"
           aria-label={memory ? 'Edit memory' : 'New memory'}
-          className="flowr-popup-card relative flex max-h-[min(780px,calc(100vh-32px))] w-full max-w-[500px] flex-col overflow-y-auto rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+          className="flowr-popup-card relative flex max-h-[min(860px,calc(100vh-24px))] w-full max-w-[500px] flex-col overflow-y-auto rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Usage bar + chrome */}
-          <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
+          <div className="flex items-center gap-2.5 px-4 pb-2.5 pt-3">
             <Tooltip content={`${tokens} of ${perMemoryLimit} tokens`}>
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span className={cn('shrink-0 text-[11px] font-semibold tabular-nums', over ? 'text-red-400' : 'text-[var(--bone-70)]')}>
@@ -385,8 +394,8 @@ export function MemoryDialog({
           </div>
 
           {/* Title + memory text — boxed sections */}
-          <div className="px-4 pb-3">
-            <div className="rounded-[12px] bg-[var(--bone-6)] px-3.5 py-2.5 transition-colors focus-within:bg-[var(--bone-10)]">
+          <div className="px-4 pb-2.5">
+            <div className="rounded-[12px] bg-[var(--bone-6)] px-3.5 py-2 transition-colors focus-within:bg-[var(--bone-10)]">
               <input
                 autoFocus={isNew}
                 value={title}
@@ -394,10 +403,10 @@ export function MemoryDialog({
                 maxLength={120}
                 aria-label="Memory title"
                 placeholder="Memory title"
-                className="w-full border-none bg-transparent p-0 font-display text-[24px] leading-[1.25] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]"
+                className="w-full border-none bg-transparent p-0 text-[22px] font-medium leading-[1.3] tracking-[-0.01em] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]"
               />
             </div>
-            <div className="mt-2.5 rounded-[12px] bg-[var(--bone-6)] px-3.5 py-3 transition-colors focus-within:bg-[var(--bone-10)]">
+            <div className="mt-2 rounded-[12px] bg-[var(--bone-6)] px-3.5 py-2.5 transition-colors focus-within:bg-[var(--bone-10)]">
               <textarea
                 ref={(el) => {
                   bodyRef.current = el;
@@ -408,22 +417,22 @@ export function MemoryDialog({
                   el.style.overflowY = el.scrollHeight > 260 ? 'auto' : 'hidden';
                 }}
                 rows={3}
-                style={{ minHeight: 96 }}
+                style={{ minHeight: 84 }}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 aria-label="Memory content"
                 placeholder="What should Flowr remember?"
-                className="w-full resize-none overflow-hidden border-none bg-transparent p-0 text-[13.5px] leading-[1.6] text-[var(--bone-80)] outline-none placeholder:text-[var(--bone-30)]"
+                className="w-full resize-none overflow-hidden border-none bg-transparent p-0 text-[13.5px] leading-[1.6] text-[var(--bone-70)] outline-none placeholder:text-[var(--bone-30)]"
               />
             </div>
-            {over && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E0796F]">Too long — {tokens - perMemoryLimit} tokens over the limit.</div>}
+            {over && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E5484D]">Too long — {tokens - perMemoryLimit} tokens over the limit.</div>}
           </div>
 
           <div className="mx-4 h-px bg-[var(--bone-10)]" />
 
           {/* Parameter tiles */}
-          <div className="px-4 pb-3 pt-3">
-            <div className="grid grid-cols-2 gap-2.5">
+          <div className="px-4 pb-2.5 pt-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <ParamTile icon={<Flag className="h-3.5 w-3.5" strokeWidth={2} />} label="Importance">
                 <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
                   <PopoverTrigger asChild>
@@ -432,7 +441,7 @@ export function MemoryDialog({
                         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', prio.dotClass)} />
                         <span className="truncate">{prio.label}</span>
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', priorityOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className={MENU} align="start" sideOffset={4}>
@@ -467,7 +476,7 @@ export function MemoryDialog({
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: groupTone }} />
                         <span className="truncate">{group}</span>
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', groupOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className={MENU} align="start" sideOffset={4}>
@@ -494,56 +503,20 @@ export function MemoryDialog({
                 </Popover>
               </ParamTile>
 
-              <ParamTile
-                icon={<Bookmark className="h-3.5 w-3.5" strokeWidth={2} />}
-                label="Always include"
-                hint="Goes into every conversation"
-              >
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={pinned}
-                  aria-label="Always include"
-                  onClick={() => setPinned((v) => !v)}
-                  className="flex w-full items-center justify-between gap-2"
-                >
-                  <span className="text-[12.5px] font-medium text-[var(--bone-80)]">{pinned ? 'On' : 'Off'}</span>
-                  <Switch checked={pinned} />
-                </button>
-              </ParamTile>
-
-              <ParamTile
-                icon={<CalendarIcon className="h-3.5 w-3.5" strokeWidth={2} />}
-                label="Temporary"
-                hint="Only for a trip, event or short period"
-              >
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={temporary}
-                  aria-label="Temporary memory"
-                  onClick={() => setTemporary((v) => !v)}
-                  className="flex w-full items-center justify-between gap-2"
-                >
-                  <span className="text-[12.5px] font-medium text-[var(--bone-80)]">{temporary ? 'On' : 'Off'}</span>
-                  <Switch checked={temporary} />
-                </button>
-              </ParamTile>
-
               <ParamTile icon={<Tag className="h-3.5 w-3.5" strokeWidth={2} />} label="Tags">
                 <Popover open={tagsOpen} onOpenChange={setTagsOpen}>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
                       className={cn(PILL_FILL, !tagList.length && 'bg-[var(--bone-10)] text-[var(--bone-60)] hover:text-[var(--bone-100)]')}
-                      style={tagList.length ? tint('#14B8A6') : undefined}
+                      style={tagList.length ? tint('#06B6D4') : undefined}
                     >
                       <span className="truncate">
                         {tagList.length
                           ? `${shownTags}${tagList.length > 3 ? ` +${tagList.length - 3}` : ''}`
                           : 'None'}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', tagsOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="popup-glass-small !w-[240px] !p-2 !rounded-[12px] z-[460]" align="start" sideOffset={4}>
@@ -567,7 +540,7 @@ export function MemoryDialog({
                       <span className="truncate">
                         {scopeType === 'global' ? 'Everywhere' : scopeType === 'workspace' ? 'One workspace' : 'One folder'}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-45" strokeWidth={2} />
+                      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', scopeOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className={MENU} align="start" sideOffset={4}>
@@ -611,25 +584,61 @@ export function MemoryDialog({
                   />
                 </ParamTile>
               )}
+
+              <ParamTile
+                icon={<Bookmark className="h-3.5 w-3.5" strokeWidth={2} />}
+                label="Always include"
+                hint="Goes into every conversation"
+                inline
+              >
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pinned}
+                  aria-label="Always include"
+                  onClick={() => setPinned((v) => !v)}
+                  className="flex items-center"
+                >
+                  <Switch checked={pinned} />
+                </button>
+              </ParamTile>
+
+              <ParamTile
+                icon={<CalendarIcon className="h-3.5 w-3.5" strokeWidth={2} />}
+                label="Temporary"
+                hint="Only for a trip, event or short period"
+                inline
+              >
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={temporary}
+                  aria-label="Temporary memory"
+                  onClick={() => setTemporary((v) => !v)}
+                  className="flex items-center"
+                >
+                  <Switch checked={temporary} />
+                </button>
+              </ParamTile>
             </div>
 
             {temporary && (
-              <div className="mt-2.5 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-3">
+              <div className="mt-2 rounded-[12px] bg-[var(--bone-5)] px-3.5 py-2.5">
                 <div className={TILE_LABEL}>
                   <span className={TILE_ICON}>
                     <CalendarIcon className="h-3.5 w-3.5" strokeWidth={2} />
                   </span>
                   <span>Temporary dates</span>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <div>
-                    <div className="mb-1.5 flex items-center gap-1 text-[11px] leading-none text-[var(--bone-45)]">
+                    <div className="mb-1 flex items-center gap-1 text-[11px] leading-none text-[var(--bone-45)]">
                       Starts <span className="text-[var(--bone-30)]">optional</span>
                     </div>
                     <DateField value={startDate} onChange={setStartDate} placeholder="Add start date" ariaLabel="Starts" align="start" />
                   </div>
                   <div>
-                    <div className="mb-1.5 text-[11px] leading-none text-[var(--bone-45)]">Ends on</div>
+                    <div className="mb-1 text-[11px] leading-none text-[var(--bone-45)]">Ends on</div>
                     <DateField value={endDate} onChange={setEndDate} placeholder="Choose end date" ariaLabel="Ends on" align="end" />
                   </div>
                 </div>
@@ -639,8 +648,8 @@ export function MemoryDialog({
 
           {/* Ask Flowr to change this specific memory */}
           {memory && onAskChange && (
-            <div className="px-4 pb-2.5">
-              <div className="flex items-center gap-2.5 rounded-[12px] bg-[var(--bone-6)] p-1.5 pl-3">
+            <div className="px-4 pb-2">
+              <div className="flex items-center gap-2.5 rounded-[12px] bg-[var(--bone-6)] p-1 pl-3">
                 <AIAvatar className="h-5 w-5 shrink-0" />
                 <input
                   aria-label="Ask Flowr to change this memory"
@@ -654,7 +663,7 @@ export function MemoryDialog({
                   }}
                   disabled={asking}
                   placeholder="Ask Flowr to change this memory…"
-                  className="min-w-0 flex-1 bg-transparent py-1.5 text-[13px] font-normal text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)] disabled:opacity-60"
+                  className="min-w-0 flex-1 bg-transparent py-1 text-[13px] font-normal text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)] disabled:opacity-60"
                 />
                 <Tooltip content="Send request">
                   <button
@@ -669,14 +678,14 @@ export function MemoryDialog({
                 </Tooltip>
               </div>
               {requestNotice && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[var(--bone-60)]">{requestNotice}</div>}
-              {requestError && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E0796F]">{requestError}</div>}
+              {requestError && <div className="mt-1.5 px-1 text-[12px] leading-[1.45] text-[#E5484D]">{requestError}</div>}
             </div>
           )}
 
-          {error && <div className="px-5 pb-1.5 text-[12.5px] leading-relaxed text-[#E0796F]">{error}</div>}
+          {error && <div className="px-5 pb-1.5 text-[12.5px] leading-relaxed text-[#E5484D]">{error}</div>}
 
           {/* Footer actions */}
-          <div className="flex items-center gap-2 px-4 pb-4 pt-1">
+          <div className="flex items-center gap-2 px-4 pb-3 pt-1">
             {memory && (
               <>
                 {onArchive && (

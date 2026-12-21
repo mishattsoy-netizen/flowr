@@ -1,28 +1,18 @@
 import type { MemoryFrontmatter } from '@/lib/vault/schemas';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import type { MemoryRecord } from '@/lib/memory/types';
+import { TONES, MEMORY_GROUP_SWATCHES } from '@/lib/palette';
 
-export const GROUP_PALETTE = [
-  '#8B5CF6',
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#EC4899',
-  '#06B6D4',
-  '#EF4444',
-  '#6366F1',
-  '#14B8A6',
-  '#D97706',
-];
+export const GROUP_PALETTE = [...MEMORY_GROUP_SWATCHES];
 
 const DEFAULT_GROUP_COLORS: Record<string, string> = {
-  personal: '#EC4899',
-  preferences: '#3B82F6',
-  work: '#F59E0B',
-  design: '#8B5CF6',
-  health: '#10B981',
-  development: '#06B6D4',
-  other: '#7C8597',
+  personal: TONES.pink,
+  preferences: TONES.blue,
+  work: TONES.amber,
+  design: TONES.purple,
+  health: TONES.green,
+  development: TONES.cyan,
+  other: TONES.gray,
 };
 
 /** Stable colour for a group: defaults first, then custom order / palette fallback. */

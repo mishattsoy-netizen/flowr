@@ -236,7 +236,7 @@ export function ModelsPage() {
   if (loadError && !cfg) {
     return (
       <div className="space-y-3">
-        <p className="text-[14px] text-[#e0796f]">{loadError}</p>
+        <p className="text-[14px] text-[#E5484D]">{loadError}</p>
         <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
       </div>
     );
@@ -495,7 +495,7 @@ export function ModelsPage() {
                     onClick={() => toggleSet(setFavourites, o.key)}
                     className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
                   >
-                    <Star className={cn("h-4 w-4", fav ? "fill-[#d39440] text-[#d39440]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
+                    <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
                   </button>
                   <button
                     type="button"
@@ -515,7 +515,7 @@ export function ModelsPage() {
       </SettingsSection>
 
       {error ? (
-        <p role="alert" className="text-[13px] text-[#e0796f]">
+        <p role="alert" className="text-[13px] text-[#E5484D]">
           {error}
         </p>
       ) : null}

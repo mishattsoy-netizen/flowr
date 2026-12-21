@@ -4,9 +4,10 @@ import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useStore } from "@/data/store";
 import { Tooltip } from "@/components/layout/Tooltip";
+import { TAG_SWATCHES } from "@/lib/palette";
 
 interface ColorPickerPopoverProps {
-  color: string; // e.g. '#ffffff' or 'transparent' or '#d38f36' or 'default'
+  color: string; // e.g. '#ffffff' or 'transparent' or '#D9A441' or 'default'
   opacity?: number; // 0 to 1
   onChange: (color: string, opacity: number) => void;
   onClose: () => void;
@@ -14,9 +15,7 @@ interface ColorPickerPopoverProps {
   style?: React.CSSProperties;
 }
 
-const DEFAULT_PRESET_COLORS = [
-  "#FFFFFF", "#000000", "#3B82F6", "#EF4444", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899"
-];
+const DEFAULT_PRESET_COLORS = ["#FFFFFF", "#000000", ...TAG_SWATCHES];
 
 // Simple color helper math
 function rgbToHsv(r: number, g: number, b: number) {

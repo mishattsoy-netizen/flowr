@@ -1,6 +1,48 @@
 @import url('https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@400;700&family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&display=swap');
 @import "tailwindcss";
 
+/* Unified semantic tone palette — overrides Tailwind's default colour families so
+   every pill, dot, warning and danger control across the app resolves to one hue. */
+@theme {
+  --color-blue-400: #2A78D6;
+  --color-blue-500: #2A78D6;
+  --color-blue-600: #2A78D6;
+  --color-amber-300: #D9A441;
+  --color-amber-400: #D9A441;
+  --color-amber-500: #D9A441;
+  --color-amber-600: #D9A441;
+  --color-yellow-400: #D9A441;
+  --color-yellow-500: #D9A441;
+  --color-red-300: #E5484D;
+  --color-red-400: #E5484D;
+  --color-red-500: #E5484D;
+  --color-red-600: #CC3A40;
+  --color-rose-400: #E5484D;
+  --color-rose-500: #E5484D;
+  --color-emerald-300: #22C55E;
+  --color-emerald-400: #22C55E;
+  --color-emerald-500: #22C55E;
+  --color-green-400: #22C55E;
+  --color-green-500: #22C55E;
+  --color-violet-400: #8B5CF6;
+  --color-violet-500: #8B5CF6;
+  --color-purple-400: #8B5CF6;
+  --color-purple-500: #8B5CF6;
+}
+
+:root {
+  --tone-blue: #2A78D6;
+  --tone-amber: #D9A441;
+  --tone-red: #E5484D;
+  --tone-red-hover: #CC3A40;
+  --tone-green: #22C55E;
+  --tone-purple: #8B5CF6;
+  --tone-cyan: #06B6D4;
+  --tone-pink: #EC4899;
+  --tone-orange: #F97316;
+  --tone-gray: #7C8597;
+}
+
 /* Unified letter-spacing: dark mode 0.03em, light mode -0.01em (DM Sans only, mono excluded) */
 .dark body,
 .dark body *:not(code):not(pre):not(kbd):not(samp):not(.font-mono) {
@@ -83,7 +125,7 @@
 
   --accent: #FA6A2B;
   --on-accent: #FFFFFF;
-  --color-danger: #b8433c;
+  --color-danger: #E5484D;
 
   --radius-big: 24px;
   --radius-regular: 12px;
@@ -158,7 +200,7 @@
   --foreground: var(--bone-100);
   --accent: #e48921;
   --on-accent: #242423;
-  --color-danger: #b8433c;
+  --color-danger: #E5484D;
   --radius-big: 24px;
   --radius-regular: 12px;
   --radius-medium: 8px;
@@ -560,12 +602,12 @@ html[data-interface-size="big"] {
 
 @utility popup-item-danger {
   @apply popup-item;
-  color: #E0796F;
+  color: #E5484D;
   opacity: 1;
 
   &:hover {
-    color: #E0796F;
-    background-color: rgba(229, 72, 77, 0.10);
+    color: #E5484D;
+    background-color: rgba(229, 72, 77, 0.15);
     opacity: 1;
   }
 }
@@ -573,8 +615,8 @@ html[data-interface-size="big"] {
 /* One delete language everywhere: red icon/text + soft red wash on hover. */
 @utility delete-hover {
   &:hover {
-    color: #E0796F;
-    background-color: rgba(229, 72, 77, 0.10);
+    color: #E5484D;
+    background-color: rgba(229, 72, 77, 0.15);
   }
 }
 

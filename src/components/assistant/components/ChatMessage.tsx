@@ -643,10 +643,10 @@ const ApplyCanvasCard = ({ content }: { content: string }) => {
                 height: typeof item.height === 'number' ? item.height : (item.type === 'connection' ? 0 : 60),
                 canvasId: targetCanvasId || undefined,
                 canvasStyleExt: item.canvasStyleExt || {
-                  stroke: '#F28911',
+                  stroke: '#D9A441',
                   strokeWidth: 1.5,
                   strokeStyle: 'solid',
-                  fill: '#F28911',
+                  fill: '#D9A441',
                   fillOpacity: 0.1,
                 },
                 ...item

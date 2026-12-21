@@ -114,12 +114,12 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
                 <span>{label}</span>
                 <span className={cn(
                   "px-1.5 py-0.5 text-[10px] rounded-full font-bold transition-all duration-200 ease-in-out",
-                  isActive ? "bg-[var(--accent)] text-white" : "bg-[var(--bone-6)] text-[var(--bone-40)]"
+                  isActive ? "bg-[var(--brand-blue)] text-white" : "bg-[var(--bone-6)] text-[var(--bone-40)]"
                 )}>
                   {count}
                 </span>
                 {isActive && (
-                  <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--accent)] rounded-t-[1px]" />
+                  <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--brand-blue)] rounded-t-[1px]" />
                 )}
               </button>
             );

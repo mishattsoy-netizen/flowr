@@ -1140,7 +1140,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   useEffect(() => {
     if (!cloudSyncEnabled || !supabase) return;
 
-    const COLORS = ['#5b9cf6', '#a78bfa', '#4ade80', '#f87171', '#f59e0b', '#ec4899'];
+    const COLORS = ['#2A78D6', '#8B5CF6', '#22C55E', '#E5484D', '#D9A441', '#ec4899'];
     const colorMap = new Map<string, string>();
 
     const channel = supabase.channel(`cursors:${entity.id}`, {
@@ -1953,11 +1953,11 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <div className="flex items-center gap-1 pr-1.5 border-r border-border/30">
                         {[
                           { label: 'None', value: 'transparent', opacity: 0 },
-                          { label: 'Accent', value: '#F28911', opacity: 0.15 },
-                          { label: 'Blue', value: '#5b9cf6', opacity: 0.15 },
-                          { label: 'Purple', value: '#a78bfa', opacity: 0.15 },
-                          { label: 'Green', value: '#4ade80', opacity: 0.15 },
-                          { label: 'Red', value: '#f87171', opacity: 0.15 },
+                          { label: 'Accent', value: '#D9A441', opacity: 0.15 },
+                          { label: 'Blue', value: '#2A78D6', opacity: 0.15 },
+                          { label: 'Purple', value: '#8B5CF6', opacity: 0.15 },
+                          { label: 'Green', value: '#22C55E', opacity: 0.15 },
+                          { label: 'Red', value: '#E5484D', opacity: 0.15 },
                         ].map(col => (
                           <button
                             key={col.value}
@@ -2008,7 +2008,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                       <Tooltip content="Delete (Delete/Backspace)" position="top" delay={300}>
                         <button
                           onClick={handleDeleteSelection}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[#E0796F] opacity-70 hover:opacity-100 delete-hover transition-none"
+                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[#E5484D] opacity-70 hover:opacity-100 delete-hover transition-none"
                         >
                           <span className="opacity-70 group-hover:opacity-100"><Trash2 className="w-3.5 h-3.5 text-[var(--color-danger)]" /></span>
                         </button>

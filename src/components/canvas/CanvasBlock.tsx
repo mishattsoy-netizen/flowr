@@ -992,7 +992,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
         <div className="absolute top-0 right-full mr-2 z-[4000] bg-[var(--color-panel)] border border-[var(--bone-12)] rounded-[var(--radius-regular)] shadow-[0_4px_12px_rgba(0,0,0,0.3)] p-1.5 flex flex-col gap-[3px] w-48">
           <button
             onClick={() => deleteCanvasBlock(block.id)}
-            className="flex items-center gap-3 w-full px-3 py-1.5 text-[13.5px] cursor-pointer whitespace-nowrap text-[#E0796F] delete-hover rounded-[var(--radius-medium)] transition-none text-left"
+            className="flex items-center gap-3 w-full px-3 py-1.5 text-[13.5px] cursor-pointer whitespace-nowrap text-[#E5484D] delete-hover rounded-[var(--radius-medium)] transition-none text-left"
           >
             Delete Layer
           </button>
