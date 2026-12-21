@@ -31,8 +31,8 @@ export function DeleteAllDataModal() {
     <Popup
       tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
-      title="Erase all data in this vault?"
-      description="Every task, note, canvas, group, chat and shortcut in the selected vault will be permanently deleted, along with the vault itself. This can't be undone."
+      title="Clear local workspace cache?"
+      description="Clears Flowr’s local workspace cache and saved shortcuts for the selected workspace, then reloads the app. Files in your vault folder (notes, chats, tasks, memories) are kept on disk."
       onClose={closeModal}
       width={460}
       actions={
@@ -41,20 +41,20 @@ export function DeleteAllDataModal() {
             Cancel
           </PopupButton>
           <PopupButton variant="danger" onClick={() => void handleDelete()} disabled={!isMatch || isDeleting}>
-            {isDeleting ? 'Deleting…' : 'Delete everything'}
+            {isDeleting ? 'Clearing…' : 'Clear cache'}
           </PopupButton>
         </>
       }
     >
       <div className="space-y-4">
         <div className="relative">
-          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Vault to wipe</span>
+          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Workspace to clear</span>
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="flex h-11 w-full items-center justify-between rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors hover:border-[var(--bone-30)]"
           >
-            <span>{selectedSpace?.name || 'Select a vault'}</span>
+            <span>{selectedSpace?.name || 'Select a workspace'}</span>
             <ChevronRight strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-90')} />
           </button>
           {isOpen && (

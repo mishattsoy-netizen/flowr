@@ -580,13 +580,13 @@ export function SystemPage() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection label="Danger zone" tone="danger">
+      <SettingsSection label="Maintenance" tone="danger">
         <SettingsRow
-          title={<span className="text-[#CC3925]">Erase all data</span>}
-          description="Delete every note, canvas, task, chat, memory and saved key in this vault. This cannot be undone."
+          title="Clear local workspace cache"
+          description="Remove Flowr’s local app cache and shortcuts in this window, then reload. Files in your vault folder are not deleted."
           control={
-            <SettingsButton variant="danger" onClick={() => openModal({ kind: "deleteAllDataConfirm" })}>
-              Erase all data…
+            <SettingsButton variant="secondary" onClick={() => openModal({ kind: "deleteAllDataConfirm" })}>
+              Clear cache…
             </SettingsButton>
           }
         />

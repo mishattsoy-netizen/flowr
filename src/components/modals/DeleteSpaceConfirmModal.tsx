@@ -28,8 +28,8 @@ export function DeleteSpaceConfirmModal() {
     <Popup
       tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
-      title={`Delete vault "${vault.name}"?`}
-      description="This removes the vault and everything inside it — workspaces, groups, notes, canvases and chats. This can't be undone."
+      title={`Remove workspace "${vault.name}" from Flowr?`}
+      description="This removes the workspace from Flowr’s list only. Files in its vault folder (notes, chats, tasks, memories) are not deleted."
       onClose={closeModal}
       width={460}
       actions={
@@ -38,7 +38,7 @@ export function DeleteSpaceConfirmModal() {
             Cancel
           </PopupButton>
           <PopupButton variant="danger" onClick={handleDelete} disabled={!isMatch}>
-            Delete vault
+            Remove workspace
           </PopupButton>
         </>
       }
