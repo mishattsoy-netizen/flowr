@@ -818,10 +818,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const streamStartedAt = Date.now()
           // A model hop that calls tools writes live narration; it must never pile into the final answer.
           // Flush the current draft as narration when the hop ends (first tool call or a new hop's text).
+          // Text streams into the answer bubble immediately. If that hop turns out to call a tool,
+          // its draft is retracted from the bubble and replayed as narration (status/log only).
           const flushNarration = () => {
             if (!text) return
             const piece = text
             text = ''
+            send({ type: 'text_reset' })
             send({ type: 'narration', text: piece, ...(currentHop !== null ? { hop: currentHop } : {}) })
             writeJournal({ type: 'narration', text: piece })
           }
@@ -895,9 +898,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 if (hopId !== null && currentHop !== null && hopId !== currentHop) flushNarration()
                 if (hopId !== null) currentHop = hopId
                 text += ev.delta
-                // Hop text is an activity draft until the hop proves to be the final answer:
-                // it lives in the status/narration row, never in the answer bubble mid-stream.
-                send({ type: 'narration', delta: ev.delta, ...(hopId !== null ? { hop: hopId } : {}) })
+                // Stream into the answer bubble live. If a tool call follows in this hop,
+                // flushNarration() retracts it (text_reset) and sends it as narration instead.
+                send({ content: ev.delta })
                 writeJournal({ type: 'text', delta: ev.delta })
                 break
               }

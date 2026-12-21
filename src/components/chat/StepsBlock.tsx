@@ -70,7 +70,7 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   if (!startedAt) return null
   const s = seconds
   return (
-    <span className="shrink-0 whitespace-nowrap text-[13px] tabular-nums text-[var(--bone-35)]">
+    <span className="inline-flex min-w-[26px] shrink-0 items-center justify-end whitespace-nowrap text-[13px] leading-none tabular-nums text-[var(--bone-35)]">
       {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
     </span>
   )
@@ -83,88 +83,52 @@ export const STATUS_HOLD_MS = 850
 
 interface StatusView {
   text: string
-  isNarration: boolean
-  key: number | null
 }
 
 /**
- * Keeps the live status row readable. Streaming narration deltas update immediately, but
- * completed narrations and fast tool/status label changes stay for at least `holdMs` before
- * being replaced (cloud/local models otherwise flash statuses faster than they can be read).
+ * Keeps a status label readable: fast tool/status changes are held for at least `holdMs` so they
+ * don't flicker past, and only the latest queued label is shown when the hold expires.
  */
-function useStatusView({
-  label,
-  narration,
-  narrationKey,
-  narrationLive,
-  holdMs,
-}: {
-  label: string
-  narration?: string | null
-  narrationKey?: number | null
-  narrationLive?: boolean
-  holdMs: number
-}): StatusView {
-  const targetOf = (l: { label: string; narration?: string | null; narrationKey?: number | null }): StatusView => {
-    const n = l.narration?.trim() ? l.narration : null
-    return n ? { text: n, isNarration: true, key: l.narrationKey ?? null } : { text: l.label, isNarration: false, key: null }
-  }
-  const [view, setView] = useState<StatusView>(() => targetOf({ label, narration, narrationKey }))
-  const shownRef = useRef<(StatusView & { since: number }) | null>(null)
+function useStatusView(label: string, holdMs: number): string {
+  const [view, setView] = useState(label)
+  const shownRef = useRef<{ text: string; since: number } | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latestRef = useRef({ label, narration, narrationKey, narrationLive })
-  latestRef.current = { label, narration, narrationKey, narrationLive }
+  const latestRef = useRef(label)
+  latestRef.current = label
 
   useEffect(() => {
     const now = Date.now()
-    const target = targetOf({ label, narration, narrationKey })
     const cur = shownRef.current
-    if (cur && cur.text === target.text && cur.isNarration === target.isNarration && cur.key === target.key) {
-      // Back to the currently shown state — drop any queued replacement.
+    if (cur && cur.text === label) {
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null
       }
       return
     }
-    const clearTimer = () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-    }
-    const apply = (next: StatusView, preserveSince = false) => {
-      const sameNarration = preserveSince && cur?.isNarration && next.isNarration && cur.key === next.key
-      shownRef.current = { ...next, since: sameNarration && cur ? cur.since : Date.now() }
+    const apply = (next: string) => {
+      shownRef.current = { text: next, since: Date.now() }
       setView(next)
     }
-    // Live narration deltas update immediately (streaming text grows smoothly).
-    const liveDelta =
-      target.isNarration && narrationLive === true && cur?.isNarration === true && cur.key === target.key
-    if (liveDelta) {
-      clearTimer()
-      apply(target, true)
-      return
-    }
-    // While the previous text has not been readable long enough, queue the next change.
     const elapsed = cur ? now - cur.since : Number.POSITIVE_INFINITY
     if (cur && elapsed < holdMs) {
       if (!timerRef.current) {
         timerRef.current = setTimeout(() => {
           timerRef.current = null
-          const l = latestRef.current
-          const next = targetOf(l)
-          const shown = shownRef.current
-          if (shown && shown.text === next.text && shown.isNarration === next.isNarration && shown.key === next.key) return
-          shownRef.current = { ...next, since: Date.now() }
+          const next = latestRef.current
+          if (shownRef.current?.text === next) return
+          shownRef.current = { text: next, since: Date.now() }
           setView(next)
         }, Math.max(0, holdMs - elapsed))
       }
       return
     }
-    clearTimer()
-    apply(target)
-  }, [label, narration, narrationKey, narrationLive, holdMs])
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    apply(label)
+  }, [label, holdMs])
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -189,10 +153,8 @@ function progressFill(
 }
 
 /**
- * Live status line: shimmering label that slides the old status up and out
- * while the new one slides in from below, followed by the elapsed timer.
- * When a narration/activity draft exists it takes over the label (multiline) and is held
- * briefly so fast models' narration stays readable.
+ * One-line live status: label + elapsed timer + optional trailing control (arrow) all on the same
+ * row, vertically centered, with fixed 8px gaps. Blocking waits add a thin progress bar underneath.
  */
 export function StatusLine({
   label,
@@ -200,27 +162,21 @@ export function StatusLine({
   startedAt,
   statusStartedAt,
   pct,
-  narration,
-  narrationKey,
-  narrationLive,
+  trailing,
   holdMs = STATUS_HOLD_MS,
 }: {
   label: string
   progress?: boolean
   startedAt?: number
-  /** When the current status label began (ms epoch) — keeps the fill across chat switches/remounts. */
+  /** When the current status label began (ms epoch) — keeps the fill across remounts. */
   statusStartedAt?: number
-  /** Real progress 0..100 when the provider reports it (otherwise an estimate fills the bar). */
+  /** Real progress 0..100 when the provider reports it (otherwise the bar estimates). */
   pct?: number | null
-  /** Live activity draft / narration shown in place of the status label. */
-  narration?: string | null
-  narrationKey?: number | null
-  narrationLive?: boolean
+  /** Control rendered after the timer (e.g. the expand arrow), centered on the same row. */
+  trailing?: ReactNode
   holdMs?: number
 }) {
-  const view = useStatusView({ label, narration, narrationKey, narrationLive, holdMs })
-  const current = view.text
-  const isNarration = view.isNarration
+  const current = useStatusView(label, holdMs)
   // Resuming a live turn (re-entering the chat) must not restart the fill or slide animation.
   const [fill, setFill] = useState(() => progressFill(progress, pct, current, startedAt, statusStartedAt))
   const [entered, setEntered] = useState(false)
@@ -229,7 +185,6 @@ export function StatusLine({
     return () => cancelAnimationFrame(id)
   }, [])
 
-  // Determinate-looking blue fill for blocking statuses (0 → ~94%, no number shown).
   useEffect(() => {
     if (!progress) {
       setFill(0)
@@ -246,23 +201,18 @@ export function StatusLine({
   }, [progress, current, pct, startedAt, statusStartedAt])
 
   return (
-    <span className="inline-flex max-w-full min-w-0 flex-col gap-1 text-left">
-      <span className="flex min-w-0 max-w-full items-start gap-1.5">
-        <span className="relative flex min-w-0 max-w-full items-center overflow-hidden align-middle">
+    <span className="inline-flex min-w-0 max-w-full flex-col gap-1 text-left">
+      <span className="flex min-w-0 max-w-full items-center gap-2">
+        <span className="relative flex min-w-0 items-center overflow-hidden">
           <span
-            key={isNarration ? `n-${view.key ?? 'x'}` : current}
+            key={current}
             className={cn('inline-flex min-w-0 max-w-full', entered && 'status-enter')}
           >
-            <StatusText
-              label={current}
-              className={cn(
-                'block',
-                isNarration ? 'shimmer-multiline whitespace-pre-wrap break-words' : 'truncate',
-              )}
-            />
+            <StatusText label={current} className="block truncate whitespace-nowrap" />
           </span>
         </span>
         <ElapsedTimer startedAt={startedAt} />
+        {trailing}
       </span>
       {progress ? (
         <span className="block h-[2px] w-full min-w-[240px] overflow-hidden rounded-full bg-[var(--bone-10)]">
@@ -637,10 +587,6 @@ interface StepsBlockProps {
   statusStartedAt?: number
   /** Total time the reply took (ms) — shown as "Worked for 12s" when done. */
   durationMs?: number
-  /** Live activity draft / narration shown inside the status row. */
-  narration?: string | null
-  narrationKey?: number | null
-  narrationLive?: boolean
 }
 
 /**
@@ -657,9 +603,6 @@ export function StepsBlock({
   startedAt,
   statusStartedAt,
   durationMs,
-  narration,
-  narrationKey,
-  narrationLive,
 }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
   const runningTool = tools.find((t) => t.state === 'running')
@@ -680,7 +623,7 @@ export function StepsBlock({
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        className="flex min-h-8 w-fit max-w-full items-start gap-1.5 py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        className="flex min-h-8 w-fit max-w-full items-center gap-2 py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
       >
         {streaming ? (
           <StatusLine
@@ -689,14 +632,14 @@ export function StepsBlock({
             pct={progress && !runningTool ? (progressPct ?? null) : null}
             startedAt={startedAt}
             statusStartedAt={statusStartedAt}
-            narration={narration}
-            narrationKey={narrationKey}
-            narrationLive={narrationLive}
+            trailing={<Arrow open={openAll} />}
           />
         ) : (
-          <span>{settledLabel}</span>
+          <>
+            <span>{settledLabel}</span>
+            <Arrow open={openAll} />
+          </>
         )}
-        <Arrow open={openAll} />
       </button>
 
       <Collapse open={openAll}>

@@ -1323,13 +1323,15 @@ export const useChatStore = create<ChatState>()((set, get) => {
               ...m,
               content: m.content + delta,
               narration: undefined,
-            narrationLive: false,
+              narrationLive: false,
               narrationKey: null,
-              status: null,
+              // Keep a short host-generated label while the answer streams (shown only when steps exist).
+              status: 'Answering…',
               statusProgress: false,
               progressPct: null,
+              statusStartedAt: m.content ? (m.statusStartedAt ?? m.startedAt ?? Date.now()) : Date.now(),
             }))
-            updateSession(sessionKey, { status: null })
+            updateSession(sessionKey, { status: 'Answering…' })
             return
           }
           switch (frame.type) {
