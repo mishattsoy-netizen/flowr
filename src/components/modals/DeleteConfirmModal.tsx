@@ -67,7 +67,6 @@ export function DeleteConfirmModal() {
   return (
     <Popup
       icon={<Trash2 className="text-[#913021]" strokeWidth={1.75} />}
-      iconTone="danger"
       title={title}
       description={description}
       onClose={closeModal}

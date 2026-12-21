@@ -281,7 +281,7 @@ export function SystemPage() {
                       </span>
                     ) : null}
                     {!v.valid ? (
-                      <span className="danger-3d rounded-[6px] px-1.5 py-[1px] text-[11px] leading-none">
+                      <span className="rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#913021]">
                         {v.exists ? "Not readable" : "Folder missing"}
                       </span>
                     ) : null}

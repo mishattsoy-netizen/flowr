@@ -1792,10 +1792,10 @@ export const ChatMessage = memo(({
             </div>
           )}
           <div
-            className="danger-3d max-w-[90%] px-5 py-3 text-[13.5px] leading-[133%] rounded-2xl tracking-[0] break-words"
+            className="max-w-[90%] px-5 py-3 text-[13.5px] leading-[133%] rounded-2xl bg-[var(--tone-red-soft)] tracking-[0] break-words"
             style={{ background: 'color-mix(in srgb, var(--color-background) 92%, rgb(239 68 68) 8%)' }}
           >
-            <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-white/60 mb-2">System Alert</p>
+            <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-red-400/60 mb-2">System Alert</p>
             <p className="text-foreground/90 font-medium tracking-[0]">{errorText}</p>
           </div>
         </div>

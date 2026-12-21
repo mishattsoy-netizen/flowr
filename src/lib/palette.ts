@@ -4,7 +4,6 @@ export const TONES = {
   amber: '#D9A441',
   red: '#913021',
   redDeep: '#5A2821',
-  redBright: '#E5484D',
   green: '#22C55E',
   purple: '#8B5CF6',
   cyan: '#06B6D4',

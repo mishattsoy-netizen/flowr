@@ -65,7 +65,7 @@ export function MemoryCard({
   const badges = (
     <>
       {highPriority && (
-        <span className="danger-3d inline-flex h-[21px] items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] leading-none">
+        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 text-[11.5px] font-normal leading-none text-red-400">
           <Flag className="h-3 w-3" strokeWidth={2} />
           High priority
         </span>

@@ -102,7 +102,6 @@ export function VaultDialog() {
     return (
       <Popup
         icon={<AlertTriangle className="text-[#913021]" strokeWidth={1.75} />}
-      iconTone="danger"
         title={mode === "add" ? "Can’t add this folder" : "Can’t create a vault here"}
         description={rejection}
         onClose={close}

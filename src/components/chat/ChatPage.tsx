@@ -343,7 +343,7 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {m.content ? <ChatMarkdown text={m.content} /> : null}
       {m.error ? (
-        <div className="danger-3d rounded-[10px] px-3.5 py-2.5 text-[14px] leading-relaxed">
+        <div className="rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[14px] leading-relaxed text-danger">
           {m.error}
         </div>
       ) : null}

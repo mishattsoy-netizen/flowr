@@ -106,7 +106,7 @@ function PendingCard({
               proposal.op === 'create'
                 ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]'
                 : proposal.op === 'forget' || proposal.op === 'archive'
-                  ? 'danger-3d'
+                  ? 'bg-[var(--tone-red-soft)] text-[#913021]'
                   : 'bg-[var(--tone-amber-soft)] text-[#D9A441]',
             )}
           >
@@ -478,7 +478,7 @@ export function MemoryPage() {
           {toolbar}
 
           {error && (
-            <div className="danger-3d mt-5 flex items-start justify-between gap-3 rounded-[12px] px-3.5 py-2.5 text-[12.5px] leading-relaxed">
+            <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#913021]">
               <span className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                 {error}
@@ -814,7 +814,6 @@ export function MemoryPage() {
       {deleteTarget && (
         <Popup
           icon={<Trash2 className="text-[#913021]" strokeWidth={1.75} />}
-      iconTone="danger"
           title={`Delete “${deleteTarget.title}”?`}
           description="This memory will be removed from your vault. This can't be undone."
           onClose={() => (deleting ? undefined : setDeleteTarget(null))}

@@ -301,7 +301,7 @@ export function BrainNodeCard({
         <div className="flex flex-wrap items-center gap-1.5 w-full">
           <span className={cn(
             "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium capitalize shrink-0",
-            priorityLabel === 'high' ? "danger-3d" :
+            priorityLabel === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
               priorityLabel === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                 "bg-[var(--tone-blue-soft)] text-blue-400"
           )}>

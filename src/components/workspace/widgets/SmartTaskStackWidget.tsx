@@ -16,7 +16,7 @@ const ALL_TABS = [
   { id: 'todo', label: 'To do', icon: Calendar, color: 'text-blue-400', dotColor: TONES.blue },
   { id: 'inProgress', label: 'In progress', icon: Play, color: 'text-amber-400', dotColor: TONES.amber },
   { id: 'today', label: 'Today', icon: Clock, color: 'text-violet-400', dotColor: TONES.purple },
-  { id: 'overdue', label: 'Overdue', icon: AlertCircle, color: 'text-red-400', dotColor: TONES.redBright },
+  { id: 'overdue', label: 'Overdue', icon: AlertCircle, color: 'text-red-400', dotColor: TONES.red },
   { id: 'completed', label: 'Done', icon: CheckCircle2, color: 'text-emerald-400', dotColor: TONES.green },
 ] as const;
 
@@ -417,7 +417,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                     {t.priority && (
                       <span className={cn(
                         "inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium capitalize shrink-0",
-                        t.priority === 'high' ? "danger-3d" :
+                        t.priority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
                           t.priority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                             "bg-[var(--tone-blue-soft)] text-blue-400"
                       )}>

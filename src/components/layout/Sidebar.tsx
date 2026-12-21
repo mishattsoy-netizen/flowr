@@ -1395,7 +1395,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   {chatConfirmDeleteId && (
                     <Popup
                       icon={<Trash2 className="text-[#913021]" strokeWidth={1.75} />}
-      iconTone="danger"
                       title={`Delete "${chatConversations.find(c => c.id === chatConfirmDeleteId)?.title || 'Chat'}"?`}
                       description="This chat and all its messages will be removed from your vault. This can't be undone."
                       onClose={() => setChatConfirmDeleteId(null)}

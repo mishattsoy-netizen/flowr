@@ -198,7 +198,7 @@ export function TaskCardUI({
             {task.priority && (
               <span className={cn(
                 "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-normal capitalize shrink-0",
-                task.priority === 'high' ? "danger-3d" :
+                task.priority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
                   task.priority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                     "bg-[var(--tone-blue-soft)] text-blue-400"
               )}>

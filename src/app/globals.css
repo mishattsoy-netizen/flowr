@@ -2316,17 +2316,3 @@ a:focus:not(:focus-visible),
   background-color: var(--danger-btn-hover);
 }
 
-/* Shared 3D danger surface for red pills, badges and icon badges — same effect as danger buttons. */
-.danger-3d {
-  background-color: var(--danger-btn-idle);
-  color: var(--danger-btn-text-idle);
-  border: 0;
-  font-weight: var(--weight-medium);
-  box-shadow: var(--danger-btn-shadow);
-  transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-.danger-3d:hover {
-  background-color: var(--danger-btn-hover);
-  color: var(--danger-btn-text-hover);
-}
-.danger-3d svg { color: inherit; }

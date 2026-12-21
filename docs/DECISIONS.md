@@ -147,3 +147,9 @@ Memory store + brain migration, cache-first prompt (stable prefix, date + memori
 
 ## 2026-12-21 — Brighter red for red status/priority dots
 - Added `TONES.redBright = #E5484D` for small red dots so they pop on dark surfaces while text/buttons keep the `#913021` / `#5A2821` danger family. Updated Overdue column dot (`KanbanColumn`), overdue status dots (`TaskInspectorPanel`), overdue/High dots in TaskContextMenu, SmartTaskStack overdue dot, memory High dot, and DetailsMode High dot to `#E5484D`. Verified live Overdue dot computed `rgb(229,72,77)`.
+
+
+## 2026-12-21 — Correction: main red #913021 everywhere; #5A2821 only on delete button idle
+- User correction: main red is `#913021`. Use it for red dots, priority-pill text, and as the basis of priority-pill backgrounds (`--tone-red-soft` is mixed from `#913021`); error boxes/badges return to soft red tint + `#913021` text. Removed `.danger-3d` from pills/badges and removed the `#E5484D` bright dot exception (`TONES.redBright` removed; `Popup` `iconTone` removed; popup bin icon is again the neutral badge with a `#913021` glyph).
+- Only delete/danger buttons stay dimmed: idle `#5A2821` (70% white) → hover `#913021` (100% white) with the `.btn-pop` shadow.
+- Verified live: Overdue column dot `bg-red-500` resolves `rgb(145,48,33)`; popup bin icon glyph `rgb(145,48,33)`; Delete button idle `rgb(90,40,33)` with dim text and `.btn-pop` shadow.

@@ -46,7 +46,7 @@ export function priorityMeta(p: MemoryRecord['priority']): {
   dotClass: string;
 } {
   const value = priorityUi(p);
-  if (value === 'high') return { value, label: 'High', className: 'danger-3d', dotClass: 'bg-[#E5484D]' };
+  if (value === 'high') return { value, label: 'High', className: 'bg-[var(--tone-red-soft)] text-red-400', dotClass: 'bg-red-400' };
   if (value === 'low') return { value, label: 'Low', className: 'bg-[var(--tone-blue-soft)] text-blue-400', dotClass: 'bg-blue-400' };
   return { value, label: 'Medium', className: 'bg-[var(--tone-amber-soft)] text-amber-400', dotClass: 'bg-amber-400' };
 }

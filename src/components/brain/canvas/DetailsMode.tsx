@@ -64,7 +64,7 @@ export interface DetailsModeProps {
 const TAG_SWATCHES = [...PALETTE_SWATCHES];
 
 function priorityMeta(p: number): { label: string; className: string } {
-  if (p <= 1) return { label: 'High', className: 'danger-3d' };
+  if (p <= 1) return { label: 'High', className: 'bg-[var(--tone-red-soft)] text-red-400' };
   if (p <= 2) return { label: 'Medium', className: 'bg-[var(--tone-amber-soft)] text-amber-400' };
   return { label: 'Low', className: 'bg-[var(--tone-blue-soft)] text-blue-400' };
 }
@@ -482,7 +482,7 @@ export function DetailsMode({
                   className={cn(
                     "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none",
                     display.priority === opt.p
-                      ? opt.p === 1 ? "danger-3d" :
+                      ? opt.p === 1 ? "bg-[var(--tone-red-soft)] text-red-400" :
                         opt.p === 2 ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                           "bg-[var(--tone-blue-soft)] text-blue-400"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -490,7 +490,7 @@ export function DetailsMode({
                 >
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full shrink-0",
-                    opt.p === 1 ? "bg-[#E5484D]" :
+                    opt.p === 1 ? "bg-red-400" :
                     opt.p === 2 ? "bg-amber-400" :
                     "bg-blue-400"
                   )} />
