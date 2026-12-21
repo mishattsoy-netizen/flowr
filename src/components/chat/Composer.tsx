@@ -33,13 +33,8 @@ import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
 
-const PANEL =
-  'absolute z-50 rounded-[var(--radius-regular)] border border-[var(--bone-12)] bg-[var(--color-panel)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl'
-const ROW_PLAIN =
-  'flex w-full items-center gap-2.5 rounded-[var(--radius-medium)] px-2.5 py-[4px] text-left text-[14px] font-medium tracking-wide transition-colors'
-/** Menu/popup row hover: a translucent highlight so it reads as a highlight over the glass panel, not a solid slab. */
-const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--bone-100)_9%,transparent)]'
-const ROW = `${ROW_PLAIN} text-[var(--bone-70)] ${ROW_HOVER} hover:text-[var(--bone-100)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`
+const PANEL = 'flowr-menu absolute z-50'
+const ROW = 'flowr-menu-item disabled:cursor-default'
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
 export interface ComposerAttachment {
@@ -223,7 +218,7 @@ function ContextRing({
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2 p-1')}>
+        <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2')}>
           <div className="flex items-center justify-between gap-2 px-2.5 pb-3 pt-2">
             <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
             <span className="flex items-center gap-1.5">
@@ -505,7 +500,7 @@ export function Composer(props: ComposerProps) {
               <Plus className={cn('h-4 w-4 transition-transform', openMenu === 'plus' && 'rotate-45')} strokeWidth={2} />
             </button>
             {openMenu === 'plus' ? (
-              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px] p-1')}>
+              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px]')}>
                 <button
                   type="button"
                   className={ROW}
@@ -556,7 +551,7 @@ export function Composer(props: ComposerProps) {
               type="button"
               aria-label="Stop recording"
               onClick={onMicrophone}
-              className="flex h-8 items-center gap-2 rounded-[12px] bg-[#E5484D]/15 px-2.5 text-[13px] font-medium text-[#E5484D]"
+              className="flex h-8 items-center gap-2 rounded-[12px] bg-[var(--tone-red-soft)] px-2.5 text-[13px] font-medium text-[#E5484D]"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-[#E5484D]" style={{ opacity: 0.4 + Math.min(0.6, volume) }} />
               Stop
@@ -639,7 +634,7 @@ export function Composer(props: ComposerProps) {
           </button>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[264px] p-1')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[264px]')}>
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => { setModelView('models'); setQuery('') }}>
@@ -693,7 +688,7 @@ export function Composer(props: ComposerProps) {
                             <ChevronRight className={ICON} strokeWidth={2} />
                           </button>
                           {effortOpen && thinkingOn ? (
-                            <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[172px] p-1')}>
+                            <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[172px]')}>
                               {cap.levels.map((lvl) => {
                                 const active = lvl === effort
                                 return (
@@ -736,7 +731,7 @@ export function Composer(props: ComposerProps) {
                       <ChevronRight className={ICON} strokeWidth={2} />
                     </button>
                     {agentOpen ? (
-                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[148px] p-1')}>
+                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[148px]')}>
                         {PRESET_IDS.map((id) => {
                           const active = id === effectivePreset
                           return (

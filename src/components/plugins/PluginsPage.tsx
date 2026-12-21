@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FileText, Globe, Link2, Plug, Plus, Sun, Upload } from "lucide-react";
+import { ChevronRight, FileText, Globe, Link2, Plug, Plus, Sun, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
@@ -83,12 +83,12 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         className="inline-flex h-8 items-center justify-center gap-0.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
-        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-180")} strokeWidth={2} />
+        <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-90")} strokeWidth={2} />
       </button>
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+6px)] z-30 w-[210px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+          className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]"
         >
           {ADD_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id] ?? Plus;
@@ -101,7 +101,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
                   setOpen(false);
                   onAction({ title: a.title, description: a.description });
                 }}
-                className="flex h-8 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-[var(--bone-90)] transition-colors duration-75 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                className="flowr-menu-item"
               >
                 <Icon className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
                 {a.label}

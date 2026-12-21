@@ -321,7 +321,7 @@ const MediaCell = React.memo(function MediaCell({
                   onUpdate(blockId, { mediaItems: next });
                 }
               }}
-              className="absolute top-2 right-2 px-1.5 py-1 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all opacity-0 group-hover/cell:opacity-100 select-none cursor-pointer z-20"
+              className="danger-soft absolute top-2 right-2 px-1.5 py-1 rounded-md transition-all opacity-0 group-hover/cell:opacity-100 select-none cursor-pointer z-20"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -334,7 +334,7 @@ const MediaCell = React.memo(function MediaCell({
               <button
                 contentEditable={false}
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleDesc('cell-' + idx); }}
-                className="px-1.5 py-1 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all cursor-pointer"
+                className="danger-soft px-1.5 py-1 rounded-md transition-all cursor-pointer"
               >
                 <FileText className="w-3 h-3" />
               </button>
@@ -358,7 +358,7 @@ const MediaCell = React.memo(function MediaCell({
                     onUpdate(blockId, { mediaItems: next });
                   }
                 }}
-                className="px-1.5 py-1 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all cursor-pointer"
+                className="danger-soft px-1.5 py-1 rounded-md transition-all cursor-pointer"
               >
                 <Trash2 className="w-3 h-3" />
               </button>
@@ -1457,7 +1457,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setInlineLabelInput(activeInlineBtn.label);
                           setIsEditingInlineLabel(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded text-[#E5484D] delete-hover cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded danger-soft cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1540,7 +1540,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                         setInlineUrlInput(activeInlineBtn.url);
                         setIsEditingInlineUrl(false);
                       }}
-                      className="w-5 h-5 flex items-center justify-center rounded text-[#E5484D] delete-hover cursor-pointer"
+                      className="w-5 h-5 flex items-center justify-center rounded danger-soft cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1618,7 +1618,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                     e.stopPropagation();
                     deleteInlineButton();
                   }}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-[#E5484D] delete-hover opacity-60 hover:opacity-100 transition-colors cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md danger-soft transition-colors cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                   <span className="text-[10px] font-bold uppercase tracking-wider">Delete</span>
@@ -2093,7 +2093,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
               <button
                 contentEditable={false}
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); onDelete(block.id); }}
-                className="absolute top-2.5 right-3 px-2 py-1.5 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all opacity-0 group-hover:opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5"
+                className="danger-soft absolute top-2.5 right-3 px-2 py-1.5 rounded-md transition-all opacity-0 group-hover:opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -2264,7 +2264,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                 <button
                   contentEditable={false}
                   onClick={(e) => { e.stopPropagation(); e.preventDefault(); onDelete(block.id); }}
-                  className="px-2 py-1.5 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all cursor-pointer flex items-center gap-1.5"
+                  className="danger-soft px-2 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -2447,7 +2447,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setLabelInput(block.content || '');
                           setIsEditingLabel(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded text-[#E5484D] delete-hover cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded danger-soft cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2522,7 +2522,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                           setUrlInput(block.linkUrl || '');
                           setIsEditingUrl(false);
                         }}
-                        className="w-5 h-5 flex items-center justify-center rounded text-[#E5484D] delete-hover cursor-pointer"
+                        className="w-5 h-5 flex items-center justify-center rounded danger-soft cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2766,7 +2766,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
                 const text = contentRef.current?.textContent || '';
                 navigator.clipboard.writeText(text);
               }}
-              className="absolute top-2.5 right-3 px-2 py-1.5 rounded-md bg-[var(--bone-5)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] border border-[var(--bone-6)] transition-all opacity-0 group-hover:opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5"
+              className="danger-soft absolute top-2.5 right-3 px-2 py-1.5 rounded-md transition-all opacity-0 group-hover:opacity-100 select-none cursor-pointer z-20 flex items-center gap-1.5"
 
             >
               <Copy className="w-3.5 h-3.5" />
@@ -2841,10 +2841,10 @@ function getBlockColorStyle(block: EditorBlock): React.CSSProperties {
   }
   if (block.bgColor) {
     style.backgroundColor = block.bgColor.startsWith('var(')
-      ? 'color-mix(in srgb, var(--accent) 15%, transparent)'
+      ? 'color-mix(in srgb, var(--accent) 15%, var(--tone-base))'
       : hexToRgba(block.bgColor, 0.15);
     style.borderColor = block.bgColor.startsWith('var(')
-      ? 'color-mix(in srgb, var(--accent) 15%, transparent)'
+      ? 'color-mix(in srgb, var(--accent) 15%, var(--tone-base))'
       : hexToRgba(block.bgColor, 0.15);
   }
   return style;

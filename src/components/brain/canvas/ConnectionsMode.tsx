@@ -236,7 +236,7 @@ export function ConnectionsMode({
                     <button
                       type="button"
                       onClick={() => onBreakEdge(pairEdge.id)}
-                      className="absolute right-1 top-1 w-7 h-7 flex items-center justify-center rounded-[8px] bg-transparent hover:bg-[#E5484D] text-[var(--bone-60)] hover:text-white opacity-30 hover:opacity-100 transition-all border-none outline-none cursor-pointer group/btn"
+                      className="absolute right-1 top-1 w-7 h-7 flex items-center justify-center rounded-[8px] danger-soft opacity-30 hover:opacity-100 transition-all border-none outline-none cursor-pointer group/btn"
                     >
                       <Link2 className="w-3.5 h-3.5 block group-hover/btn:hidden" strokeWidth={2} />
                       <Unlink className="w-3.5 h-3.5 hidden group-hover/btn:block" strokeWidth={2} />
@@ -346,7 +346,7 @@ export function ConnectionsMode({
                         <button
                           type="button"
                           onClick={() => onBreakEdge(row.edge.id)}
-                          className="absolute right-1 top-1 w-7 h-7 flex items-center justify-center rounded-[8px] bg-transparent hover:bg-[#E5484D] text-[var(--bone-60)] hover:text-white opacity-30 hover:opacity-100 transition-all border-none outline-none cursor-pointer group/btn"
+                          className="absolute right-1 top-1 w-7 h-7 flex items-center justify-center rounded-[8px] danger-soft opacity-30 hover:opacity-100 transition-all border-none outline-none cursor-pointer group/btn"
                         >
                           <Link2 className="w-3.5 h-3.5 block group-hover/btn:hidden" strokeWidth={2} />
                           <Unlink className="w-3.5 h-3.5 hidden group-hover/btn:block" strokeWidth={2} />

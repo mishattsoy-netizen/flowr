@@ -74,7 +74,7 @@ export const ChatAudioPlayer = memo(({ url, name, isPending = false, onRemove }:
       {isPending && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(); }}
-          className="w-7 h-7 rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all ml-1"
+          className="danger-soft w-7 h-7 rounded-full flex items-center justify-center ml-1"
         >
           <Trash2 strokeWidth={2} className="w-3.5 h-3.5" />
         </button>

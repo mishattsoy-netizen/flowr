@@ -91,9 +91,9 @@ const TOP5_BAR_COLORS = [
 // left only the active cells floating. Use real tokens only.
 const LEVEL_CLASS: Record<number, string> = {
   0: 'bg-[var(--bone-6)]',
-  1: 'bg-emerald-900/55',
-  2: 'bg-emerald-700/70',
-  3: 'bg-emerald-500/80',
+  1: 'bg-[var(--tone-green-soft)]',
+  2: 'bg-[var(--tone-green-soft)]',
+  3: 'bg-[var(--tone-green-soft)]',
   4: 'bg-emerald-400',
 };
 

@@ -246,7 +246,7 @@ export function BrainNodeCard({
               {isMemory ? (
                 // Memory notes aren't filed anywhere — the Memory pill IS the
                 // identity line, replacing the type/workspace label entirely.
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold uppercase tracking-wide bg-[#8B5CF6]/15 text-[#8B5CF6]">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold uppercase tracking-wide bg-[var(--tone-purple-soft)] text-[#8B5CF6]">
                   <BrainIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
                   <span className="relative top-px">Memory</span>
                 </span>
@@ -301,9 +301,9 @@ export function BrainNodeCard({
         <div className="flex flex-wrap items-center gap-1.5 w-full">
           <span className={cn(
             "inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium capitalize shrink-0",
-            priorityLabel === 'high' ? "bg-red-500/15 text-red-400" :
-              priorityLabel === 'medium' ? "bg-amber-500/15 text-amber-400" :
-                "bg-blue-500/15 text-blue-400"
+            priorityLabel === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+              priorityLabel === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                "bg-[var(--tone-blue-soft)] text-blue-400"
           )}>
             {priorityLabel}
           </span>
@@ -335,7 +335,7 @@ export function BrainNodeCard({
           {display.activeUntil && (
             <span className={cn(
               "inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-medium shrink-0",
-              isDead ? "bg-[var(--bone-10)] text-[var(--bone-35)]" : "bg-amber-400/15 text-amber-300"
+              isDead ? "bg-[var(--bone-10)] text-[var(--bone-35)]" : "bg-[var(--tone-amber-soft)] text-amber-300"
             )}>
               <CalendarClock className="w-2.5 h-2.5" strokeWidth={2.5} />
               {new Date(display.activeUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}

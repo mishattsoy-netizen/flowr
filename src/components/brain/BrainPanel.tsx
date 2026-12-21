@@ -117,7 +117,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
         </button>
         <button disabled={busy} title="Remove"
           onClick={() => mutate({ action: 'remove_node', node_id: n.id })}
-          className="p-1 rounded hover:bg-[var(--bone-10)] text-red-400 opacity-70 hover:opacity-100">
+          className="danger-soft p-1 rounded-lg">
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -174,7 +174,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
                   });
                   if (res.ok) { setSelectedBrainId(null); await load(); }
                 }}
-                className="text-[11px] px-2.5 py-1 rounded-full border border-[var(--bone-10)] text-red-400/70 hover:text-red-400"
+                className="danger-soft text-[11px] px-2.5 py-1 rounded-full"
               >
                 Delete Brain
               </button>
@@ -200,7 +200,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
           {loadError && (
-            <div className="px-3 py-2 rounded-[10px] border border-red-500/30 bg-red-500/10 text-red-400 text-[13px]">
+            <div className="px-3 py-2 rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] text-red-400 text-[13px]">
               Failed to load your brain: {loadError}
             </div>
           )}

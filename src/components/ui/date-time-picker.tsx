@@ -120,7 +120,7 @@ export function DatePickerTime({
                       className={cn(
                         "w-full px-2 py-1.5 text-sm rounded-md text-left transition-colors",
                         time?.startsWith(h.toString().padStart(2, '0')) 
-                          ? "bg-blue-500/15 border border-blue-500/30 text-blue-400 font-semibold" 
+                          ? "bg-[var(--tone-blue-soft)] border border-[var(--tone-blue-border)] text-blue-400 font-semibold" 
                           : "text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                       )}
                     >
@@ -139,7 +139,7 @@ export function DatePickerTime({
                       className={cn(
                         "w-full px-2 py-1.5 text-sm rounded-md text-left transition-colors",
                         time?.includes(`:${m}`) 
-                          ? "bg-blue-500/15 border border-blue-500/30 text-blue-400 font-semibold" 
+                          ? "bg-[var(--tone-blue-soft)] border border-[var(--tone-blue-border)] text-blue-400 font-semibold" 
                           : "text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                       )}
                     >
@@ -158,7 +158,7 @@ export function DatePickerTime({
                       className={cn(
                         "w-full px-2 py-1.5 text-sm rounded-md text-left transition-colors",
                         time?.endsWith(p) 
-                          ? "bg-blue-500/15 border border-blue-500/30 text-blue-400 font-semibold" 
+                          ? "bg-[var(--tone-blue-soft)] border border-[var(--tone-blue-border)] text-blue-400 font-semibold" 
                           : "text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                       )}
                     >

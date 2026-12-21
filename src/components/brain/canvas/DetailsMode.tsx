@@ -64,9 +64,9 @@ export interface DetailsModeProps {
 const TAG_SWATCHES = [...PALETTE_SWATCHES];
 
 function priorityMeta(p: number): { label: string; className: string } {
-  if (p <= 1) return { label: 'High', className: 'bg-red-500/15 text-red-400' };
-  if (p <= 2) return { label: 'Medium', className: 'bg-amber-500/15 text-amber-400' };
-  return { label: 'Low', className: 'bg-blue-500/15 text-blue-400' };
+  if (p <= 1) return { label: 'High', className: 'bg-[var(--tone-red-soft)] text-red-400' };
+  if (p <= 2) return { label: 'Medium', className: 'bg-[var(--tone-amber-soft)] text-amber-400' };
+  return { label: 'Low', className: 'bg-[var(--tone-blue-soft)] text-blue-400' };
 }
 
 /**
@@ -482,9 +482,9 @@ export function DetailsMode({
                   className={cn(
                     "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none",
                     display.priority === opt.p
-                      ? opt.p === 1 ? "bg-red-500/15 text-red-400" :
-                        opt.p === 2 ? "bg-amber-500/15 text-amber-400" :
-                          "bg-blue-500/15 text-blue-400"
+                      ? opt.p === 1 ? "bg-[var(--tone-red-soft)] text-red-400" :
+                        opt.p === 2 ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                          "bg-[var(--tone-blue-soft)] text-blue-400"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                   )}
                 >
@@ -513,7 +513,7 @@ export function DetailsMode({
                   className={cn(
                     "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-[11px] font-medium border-none outline-none cursor-pointer",
                     display.brainOnly
-                      ? "bg-[#8B5CF6]/15 text-[#8B5CF6]"
+                      ? "bg-[var(--tone-purple-soft)] text-[#8B5CF6]"
                       : "bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-100)]"
                   )}
                 >
@@ -549,7 +549,7 @@ export function DetailsMode({
                   className={cn(
                     "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none",
                     display.brainOnly
-                      ? "bg-[#8B5CF6]/20 text-[#8B5CF6]"
+                      ? "bg-[var(--tone-purple-soft)] text-[#8B5CF6]"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                   )}
                 >

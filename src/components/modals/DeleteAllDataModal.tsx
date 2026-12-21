@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2, ChevronDown } from 'lucide-react';
+import { Trash2, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '@/data/store';
 import { cn } from '@/lib/utils';
@@ -54,21 +54,16 @@ export function DeleteAllDataModal() {
             className="flex h-11 w-full items-center justify-between rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors hover:border-[var(--bone-30)]"
           >
             <span>{selectedSpace?.name || 'Select a vault'}</span>
-            <ChevronDown strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-180')} />
+            <ChevronRight strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-90')} />
           </button>
           {isOpen && (
-            <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-15)] bg-[var(--app-panel)] py-1 shadow-lg">
+            <div className="flowr-menu absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden">
               {spaces.map(s => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => { setSelectedSpaceId(s.id); setIsOpen(false); setInputValue(''); }}
-                  className={cn(
-                    'w-full px-3.5 py-2 text-left text-[14px] transition-colors',
-                    s.id === selectedSpaceId
-                      ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
-                      : 'text-[var(--bone-60)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]',
-                  )}
+                  className={cn('flowr-menu-item', s.id === selectedSpaceId && 'bg-[var(--hover-bg)]')}
                 >
                   {s.name}
                 </button>

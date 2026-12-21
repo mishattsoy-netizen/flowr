@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { localClient } from "@/data/localClient";
 import { useChatStore } from "@/data/chatStore";
+import { TONES } from "@/lib/palette";
 import { AlignJustify, Check, Circle, Feather, Minus, Monitor, Moon, Percent, Rows3, Sun, Type } from "lucide-react";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { cn } from "@/lib/utils";
@@ -21,12 +22,12 @@ import {
 /** Settings → Appearance: theme, accent, scale, text size, density. */
 
 const ACCENTS: Array<{ id: string; label: string; swatch: string }> = [
-  { id: "blue", label: "Flowr blue", swatch: "#2A78D6" },
-  { id: "violet", label: "Violet", swatch: "#7C5CD6" },
-  { id: "teal", label: "Teal", swatch: "#2F9E8F" },
-  { id: "amber", label: "Amber", swatch: "#D08A2E" },
-  { id: "rose", label: "Rose", swatch: "#C75B7A" },
-  { id: "graphite", label: "Graphite", swatch: "#8A8A85" },
+  { id: "blue", label: "Flowr blue", swatch: TONES.blue },
+  { id: "violet", label: "Violet", swatch: TONES.purple },
+  { id: "cyan", label: "Cyan", swatch: TONES.cyan },
+  { id: "amber", label: "Amber", swatch: TONES.amber },
+  { id: "red", label: "Red", swatch: TONES.red },
+  { id: "graphite", label: "Graphite", swatch: TONES.gray },
 ];
 
 export function AppearancePage() {
@@ -98,7 +99,7 @@ export function AppearancePage() {
                         TRANSITION,
                         FOCUS_RING,
                         active
-                          ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--sys-color)]"
+                          ? "ring-2 ring-[var(--bone-100)] ring-offset-2 ring-offset-[var(--sys-color)]"
                           : "opacity-75 hover:opacity-100",
                       )}
                       style={{ backgroundColor: a.swatch }}

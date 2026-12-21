@@ -383,7 +383,7 @@ export function MemorySettingsPanel({
                       type="button"
                       disabled={groupBusy}
                       onClick={() => void removeGroup(g)}
-                      className="btn-pop btn-delete-solid inline-flex h-7 shrink-0 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium disabled:opacity-40"
+                      className="btn-danger inline-flex h-7 shrink-0 items-center justify-center rounded-[8px] px-2.5 text-[12px] font-medium transition-colors disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -403,7 +403,7 @@ export function MemorySettingsPanel({
                         aria-label={`Remove group ${g.name}`}
                         disabled={groupBusy}
                         onClick={() => setConfirmRemove(g)}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors delete-hover disabled:opacity-35"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] transition-colors danger-soft disabled:opacity-35"
                       >
                         <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                       </button>

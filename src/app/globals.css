@@ -2079,3 +2079,178 @@ a:focus:not(:focus-visible),
     0 1px 2px rgba(0, 0, 0, 0.26),
     0 2px 5px -1px rgba(0, 0, 0, 0.14);
 }
+
+
+/* =======================================================================
+   FIXED TONE SURFACES — opaque fills that never depend on the parent surface
+   ======================================================================= */
+:root {
+  --tone-base: #ECEBE9;
+  --tone-blue-soft: color-mix(in srgb, var(--tone-blue) 14%, #ECEBE9);
+  --tone-blue-strong: color-mix(in srgb, var(--tone-blue) 24%, #ECEBE9);
+  --tone-blue-border: color-mix(in srgb, var(--tone-blue) 38%, #ECEBE9);
+  --tone-amber-soft: color-mix(in srgb, var(--tone-amber) 14%, #ECEBE9);
+  --tone-amber-strong: color-mix(in srgb, var(--tone-amber) 24%, #ECEBE9);
+  --tone-amber-border: color-mix(in srgb, var(--tone-amber) 38%, #ECEBE9);
+  --tone-red-soft: color-mix(in srgb, var(--tone-red) 14%, #ECEBE9);
+  --tone-red-strong: color-mix(in srgb, var(--tone-red) 24%, #ECEBE9);
+  --tone-red-border: color-mix(in srgb, var(--tone-red) 38%, #ECEBE9);
+  --tone-green-soft: color-mix(in srgb, var(--tone-green) 14%, #ECEBE9);
+  --tone-green-strong: color-mix(in srgb, var(--tone-green) 24%, #ECEBE9);
+  --tone-green-border: color-mix(in srgb, var(--tone-green) 38%, #ECEBE9);
+  --tone-purple-soft: color-mix(in srgb, var(--tone-purple) 14%, #ECEBE9);
+  --tone-purple-strong: color-mix(in srgb, var(--tone-purple) 24%, #ECEBE9);
+  --tone-purple-border: color-mix(in srgb, var(--tone-purple) 38%, #ECEBE9);
+  --tone-cyan-soft: color-mix(in srgb, var(--tone-cyan) 14%, #ECEBE9);
+  --tone-cyan-strong: color-mix(in srgb, var(--tone-cyan) 24%, #ECEBE9);
+  --tone-cyan-border: color-mix(in srgb, var(--tone-cyan) 38%, #ECEBE9);
+  --tone-pink-soft: color-mix(in srgb, var(--tone-pink) 14%, #ECEBE9);
+  --tone-pink-strong: color-mix(in srgb, var(--tone-pink) 24%, #ECEBE9);
+  --tone-pink-border: color-mix(in srgb, var(--tone-pink) 38%, #ECEBE9);
+  --tone-orange-soft: color-mix(in srgb, var(--tone-orange) 14%, #ECEBE9);
+  --tone-orange-strong: color-mix(in srgb, var(--tone-orange) 24%, #ECEBE9);
+  --tone-orange-border: color-mix(in srgb, var(--tone-orange) 38%, #ECEBE9);
+  --tone-gray-soft: color-mix(in srgb, var(--tone-gray) 14%, #ECEBE9);
+  --tone-gray-strong: color-mix(in srgb, var(--tone-gray) 24%, #ECEBE9);
+  --tone-gray-border: color-mix(in srgb, var(--tone-gray) 38%, #ECEBE9);
+  --tone-red-fill: color-mix(in srgb, var(--tone-red) 18%, var(--tone-base));
+  --tone-red-fill-hover: color-mix(in srgb, var(--tone-red) 32%, var(--tone-base));
+}
+.dark {
+  --tone-base: #2A2A28;
+  --tone-blue-soft: color-mix(in srgb, var(--tone-blue) 15%, #2A2A28);
+  --tone-blue-strong: color-mix(in srgb, var(--tone-blue) 24%, #2A2A28);
+  --tone-blue-border: color-mix(in srgb, var(--tone-blue) 34%, #2A2A28);
+  --tone-amber-soft: color-mix(in srgb, var(--tone-amber) 15%, #2A2A28);
+  --tone-amber-strong: color-mix(in srgb, var(--tone-amber) 24%, #2A2A28);
+  --tone-amber-border: color-mix(in srgb, var(--tone-amber) 34%, #2A2A28);
+  --tone-red-soft: color-mix(in srgb, var(--tone-red) 15%, #2A2A28);
+  --tone-red-strong: color-mix(in srgb, var(--tone-red) 24%, #2A2A28);
+  --tone-red-border: color-mix(in srgb, var(--tone-red) 34%, #2A2A28);
+  --tone-green-soft: color-mix(in srgb, var(--tone-green) 15%, #2A2A28);
+  --tone-green-strong: color-mix(in srgb, var(--tone-green) 24%, #2A2A28);
+  --tone-green-border: color-mix(in srgb, var(--tone-green) 34%, #2A2A28);
+  --tone-purple-soft: color-mix(in srgb, var(--tone-purple) 15%, #2A2A28);
+  --tone-purple-strong: color-mix(in srgb, var(--tone-purple) 24%, #2A2A28);
+  --tone-purple-border: color-mix(in srgb, var(--tone-purple) 34%, #2A2A28);
+  --tone-cyan-soft: color-mix(in srgb, var(--tone-cyan) 15%, #2A2A28);
+  --tone-cyan-strong: color-mix(in srgb, var(--tone-cyan) 24%, #2A2A28);
+  --tone-cyan-border: color-mix(in srgb, var(--tone-cyan) 34%, #2A2A28);
+  --tone-pink-soft: color-mix(in srgb, var(--tone-pink) 15%, #2A2A28);
+  --tone-pink-strong: color-mix(in srgb, var(--tone-pink) 24%, #2A2A28);
+  --tone-pink-border: color-mix(in srgb, var(--tone-pink) 34%, #2A2A28);
+  --tone-orange-soft: color-mix(in srgb, var(--tone-orange) 15%, #2A2A28);
+  --tone-orange-strong: color-mix(in srgb, var(--tone-orange) 24%, #2A2A28);
+  --tone-orange-border: color-mix(in srgb, var(--tone-orange) 34%, #2A2A28);
+  --tone-gray-soft: color-mix(in srgb, var(--tone-gray) 15%, #2A2A28);
+  --tone-gray-strong: color-mix(in srgb, var(--tone-gray) 24%, #2A2A28);
+  --tone-gray-border: color-mix(in srgb, var(--tone-gray) 34%, #2A2A28);
+  --tone-red-fill: color-mix(in srgb, var(--tone-red) 19%, var(--tone-base));
+  --tone-red-fill-hover: color-mix(in srgb, var(--tone-red) 32%, var(--tone-base));
+}
+
+/* =======================================================================
+   MENU SYSTEM — every options popup shares these tokens and classes.
+   Change a value here and all menus update together.
+   ======================================================================= */
+:root {
+  --menu-gap: 2px;
+  --menu-pad: 4px;
+  --menu-radius: 12px;
+  --menu-item-height: 30px;
+  --menu-item-pad-y: 5px;
+  --menu-item-pad-x: 10px;
+  --menu-item-gap: 10px;
+  --menu-item-radius: 8px;
+  --menu-item-font-size: 13px;
+  --menu-item-font-weight: 400;
+  --menu-item-icon-size: 15px;
+  --menu-divider-margin: 2px 6px;
+}
+
+.flowr-menu, .popup-glass-small {
+  display: flex;
+  flex-direction: column;
+  gap: var(--menu-gap);
+  padding: var(--menu-pad);
+  background-color: var(--app-panel);
+  border: 1px solid var(--bone-12);
+  border-radius: var(--menu-radius);
+  box-shadow: 0 4px 12px var(--popup-shadow-color);
+  color: var(--bone-90);
+}
+
+.flowr-menu-item, .flowr-menu-item-danger, .popup-item, .popup-item-danger {
+  display: flex;
+  align-items: center;
+  gap: var(--menu-item-gap);
+  width: 100%;
+  min-height: var(--menu-item-height);
+  padding: var(--menu-item-pad-y) var(--menu-item-pad-x);
+  border-radius: var(--menu-item-radius);
+  font-size: var(--menu-item-font-size);
+  line-height: 1.25;
+  font-weight: var(--menu-item-font-weight);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+.popup-item { color: inherit; opacity: 1; }
+.flowr-menu-item:hover, .popup-item:hover { background-color: var(--hover-bg); }
+.flowr-menu-item:disabled, .popup-item:disabled, .flowr-menu-item-danger:disabled { opacity: .4; cursor: default; background-color: transparent; }
+.flowr-menu-item.cursor-default:hover, .popup-item.cursor-default:hover { background-color: transparent; }
+.flowr-menu-item[aria-selected="true"] { color: var(--bone-100); font-weight: var(--weight-medium); }
+.flowr-menu-item svg, .flowr-menu-item-danger svg, .popup-item svg, .popup-item-danger svg {
+  width: var(--menu-item-icon-size);
+  height: var(--menu-item-icon-size);
+  flex-shrink: 0;
+  color: inherit;
+  opacity: .65;
+}
+.flowr-menu-item:hover svg, .popup-item:hover svg { opacity: .85; }
+
+.flowr-menu-item-danger, .popup-item-danger {
+  color: var(--tone-red);
+  font-weight: var(--weight-medium);
+  opacity: 1;
+}
+.flowr-menu-item-danger svg, .popup-item-danger svg { color: inherit; opacity: 1; }
+.flowr-menu-item-danger:hover, .popup-item-danger:hover {
+  color: var(--tone-red);
+  background-color: var(--tone-red-soft);
+  opacity: 1;
+}
+.flowr-menu-divider, .popup-divider {
+  height: 1px;
+  margin: var(--menu-divider-margin);
+  background-color: var(--bone-6);
+}
+
+/* =======================================================================
+   DANGER SYSTEM
+   - soft-danger rows/icons: red text/icon always, red fill on hover
+   - main danger buttons: filled red tint, NO white text; red text/icon
+   ======================================================================= */
+.btn-danger, .btn-delete-solid {
+  background-color: var(--tone-red-fill);
+  color: var(--tone-red);
+  font-weight: var(--weight-medium);
+  transition: background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+.btn-danger:hover, .btn-delete-solid:hover {
+  background-color: var(--tone-red-fill-hover);
+  color: var(--tone-red);
+}
+.btn-danger svg, .btn-delete-solid svg { color: currentColor; }
+
+.danger-soft, .delete-hover {
+  color: var(--tone-red);
+  background-color: var(--tone-red-soft);
+  font-weight: var(--weight-medium);
+}
+.danger-soft:hover, .delete-hover:hover {
+  color: var(--tone-red);
+  background-color: var(--tone-red-strong);
+}
+.danger-soft svg, .delete-hover svg { color: inherit; }

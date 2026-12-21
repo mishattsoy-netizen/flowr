@@ -131,7 +131,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                     useStore.getState().clearCompletedTasks();
                   }
                 }}
-                className="p-1 rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] hover:text-red-400 transition-none cursor-pointer"
+                className="danger-soft p-1 rounded-[6px] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={2.5} />
               </button>

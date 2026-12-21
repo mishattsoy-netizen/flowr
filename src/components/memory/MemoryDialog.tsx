@@ -77,7 +77,7 @@ const DATE_BTN =
   'inline-flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium transition-colors outline-none hover:brightness-110';
 
 function tint(color: string): { backgroundColor: string; color: string } {
-  return { backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`, color };
+  return { backgroundColor: `color-mix(in srgb, ${color} 16%, var(--tone-base))`, color };
 }
 
 /** Flowr's custom calendar popover used for temporary memory dates. */
@@ -711,7 +711,7 @@ export function MemoryDialog({
                         onDelete(memory);
                         onClose();
                       }}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors delete-hover disabled:opacity-40"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] transition-colors danger-soft disabled:opacity-40"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={2} />
                     </button>

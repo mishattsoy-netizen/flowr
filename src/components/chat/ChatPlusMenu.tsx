@@ -28,7 +28,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
   const menu = (
     <div
       ref={ref}
-      className="min-w-[180px] bg-[var(--color-panel)] border border-[var(--bone-12)] rounded-[var(--radius-regular)] overflow-hidden backdrop-blur-3xl shadow-2xl p-1 flex flex-col gap-[2px]"
+      className="flowr-menu min-w-[180px] overflow-hidden"
       style={position
         ? { position: 'fixed', bottom: position.bottom, left: position.left, zIndex: 150 }
         : { position: 'absolute', bottom: '100%', left: 0, marginBottom: '8px', zIndex: 50 }}
@@ -36,7 +36,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
       {/* Media upload */}
       <button
         onClick={() => { onMediaClick(); onClose(); }}
-        className="w-full flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] transition-none text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-bone-100"
+        className="flowr-menu-item"
       >
         <ImageIcon className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
         <span className="tracking-wide">Upload Media</span>
@@ -44,7 +44,7 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
 
       {/* Extensions — stubs */}
       <div className="flex flex-col gap-[2px]">
-        <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-35)] cursor-not-allowed opacity-50">
+        <div className="flowr-menu-item cursor-not-allowed opacity-50">
           <Plug className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
           <div className="flex flex-col">
             <p className="tracking-wide text-[var(--bone-70)]">Extensions</p>
@@ -53,10 +53,10 @@ export function ChatPlusMenu({ onClose, onMediaClick, position }: ChatPlusMenuPr
         </div>
       </div>
 
-      <div className="popup-divider" />
+      <div className="flowr-menu-divider" />
 
       {/* Design Mode — stub */}
-      <div className="flex items-center gap-3 px-3 py-[4px] rounded-[var(--radius-medium)] text-[13.5px] text-[var(--bone-35)] cursor-not-allowed opacity-50">
+      <div className="flowr-menu-item cursor-not-allowed opacity-50">
         <Wand2 className="w-4 h-4 shrink-0 opacity-60" strokeWidth={2} />
         <div className="flex flex-col">
           <p className="tracking-wide text-[var(--bone-70)]">Design Mode</p>

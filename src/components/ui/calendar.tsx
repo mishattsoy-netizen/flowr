@@ -170,9 +170,9 @@ export function Calendar({
                 key={day.toString()} 
                 className={cn(
                   "h-7 flex items-center justify-center relative",
-                  inRange && "bg-[var(--brand-blue)]/10 text-[var(--brand-blue)]",
-                  isStart && selectedEndDate && "bg-gradient-to-r from-transparent to-[var(--brand-blue)]/10 rounded-l-[6px]",
-                  isEnd && selected && "bg-gradient-to-l from-transparent to-[var(--brand-blue)]/10 rounded-r-[6px]"
+                  inRange && "bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]",
+                  isStart && selectedEndDate && "bg-[var(--tone-blue-soft)] rounded-l-[6px]",
+                  isEnd && selected && "bg-[var(--tone-blue-soft)] rounded-r-[6px]"
                 )}
               >
                 <button
@@ -224,7 +224,7 @@ export function Calendar({
                     "h-7 w-7 flex items-center justify-center text-[12px] font-ui rounded-[6px] cursor-pointer z-10",
                     !isCurrentMonth && !isSelected && "text-[var(--bone-12)] hover:bg-[var(--bone-5)]",
                     isCurrentMonth && !isSelected && !inRange && "text-[var(--bone-100)] hover:bg-[var(--bone-10)]",
-                    inRange && !isSelected && "hover:bg-[var(--brand-blue)]/20 font-medium",
+                    inRange && !isSelected && "hover:bg-[var(--tone-blue-strong)] font-medium",
                     isDayToday && !isSelected && "bg-[var(--bone-10)] text-[var(--bone-100)] font-bold",
                     isSelected && "bg-[var(--brand-blue)] text-white font-bold"
                   )}

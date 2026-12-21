@@ -127,7 +127,7 @@ export function LayersPanel({ canvasId, selectedBlockId, onSelect }: LayersPanel
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
           <button
             onClick={() => deleteBlock(block.id)}
-            className="p-1 text-[var(--bone-60)] delete-hover rounded"
+            className="p-1 danger-soft rounded"
           >
             <Trash2 strokeWidth={2} size={12} />
           </button>

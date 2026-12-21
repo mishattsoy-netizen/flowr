@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
 import { hydrateFromVault } from '@/data/vaultSync'
@@ -160,12 +160,11 @@ export function DeleteConfirmCard({ items, startedAt }: { items: DeleteItem[]; s
             onClick={() => void confirm()}
             disabled={!chosen.length || state === 'working'}
             className={cn(
-              'btn-pop h-8 rounded-[8px] px-[15px] text-[14px] font-medium text-white transition-opacity',
-              chosen.length && state !== 'working'
-                ? 'btn-delete-solid'
-                : 'cursor-default bg-[#E5484D]/40',
+              'btn-danger flex h-8 items-center gap-1.5 rounded-[8px] px-[15px] text-[14px] font-medium',
+              (!chosen.length || state === 'working') && 'cursor-default opacity-40',
             )}
           >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             {state === 'working' ? 'Deleting…' : chosen.length > 1 ? `Delete ${chosen.length}` : 'Delete'}
           </button>
         </div>

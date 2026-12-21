@@ -883,8 +883,8 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                     className="absolute pointer-events-none rounded-full left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[300px] opacity-100 blur-[100px]"
                     style={{
                       backgroundColor: isTempChat
-                        ? 'color-mix(in srgb, var(--bone-100) 15%, transparent)'
-                        : 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                        ? 'color-mix(in srgb, var(--bone-100) 15%, var(--tone-base))'
+                        : 'color-mix(in srgb, var(--accent) 15%, var(--tone-base))',
                       zIndex: -1,
                     }}
                   />
@@ -1090,7 +1090,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                     {att.type !== 'audio' && !att.uploading && (
                       <button
                         onClick={() => setAttachments(p => p.filter((_, idx) => idx !== i))}
-                        className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 z-10  hover:scale-110"
+                        className="danger-soft absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 z-10 hover:scale-110"
                       >
                         <X strokeWidth={2} className="w-2.5 h-2.5" />
                       </button>
@@ -1555,7 +1555,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
                   <Tooltip content="Stop generation">
                     <button
                       onClick={stopAIGeneration}
-                      className="w-7 h-7 shrink-0 flex items-center justify-center rounded-[8px] bg-red-400/10 text-red-500 hover:bg-red-400/20  active:scale-90"
+                      className="w-7 h-7 shrink-0 flex items-center justify-center rounded-[8px] bg-[var(--tone-red-soft)] text-red-500 hover:bg-[var(--tone-red-strong)]  active:scale-90"
                     >
                       <Square strokeWidth={2} className="w-2.5 h-2.5 fill-current" />
                     </button>

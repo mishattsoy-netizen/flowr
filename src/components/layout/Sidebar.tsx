@@ -2264,7 +2264,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 clearSelectedSidebarIds();
                 setProfilePopupPos(null);
               }}
-              className="popup-item !py-1 group w-full flex items-center gap-2 px-3 text-sm transition-none"
+              className="popup-item group"
             >
               <Settings strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
               <span className="flex-1 text-left tracking-wide">Settings</span>
@@ -2275,7 +2275,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 e.stopPropagation();
                 toggleTheme();
               }}
-              className="popup-item !py-1 group w-full flex items-center gap-2 px-3 text-sm transition-none"
+              className="popup-item group"
             >
               {theme === 'dark' ? (
                 <>
@@ -2299,7 +2299,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                     setProfilePopupPos(null);
                     window.dispatchEvent(new CustomEvent('flowr:check-updates'));
                   }}
-                  className="popup-item !py-1 group w-full flex items-center gap-2 px-3 text-sm transition-none"
+                  className="popup-item group"
                 >
                   <RefreshCw strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
                   <span className="flex-1 text-left tracking-wide">Check for Updates</span>
@@ -2313,9 +2313,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 setSignOutOpen(true);
                 setProfilePopupPos(null);
               }}
-              className="popup-item !text-danger hover:!bg-danger/10 !py-1 group w-full flex items-center gap-2 px-3 text-sm transition-none"
+              className="flowr-menu-item-danger"
             >
-              <LogOut strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-red-400 group-hover:text-red-300" />
+              <LogOut strokeWidth={2} className="shrink-0" />
               <span className="flex-1 text-left tracking-wide">Log out</span>
             </button>
           </div>

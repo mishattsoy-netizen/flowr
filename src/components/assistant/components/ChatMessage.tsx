@@ -558,8 +558,8 @@ const ApplyNoteCard = ({ content }: { content: string }) => {
   };
 
   return (
-    <div className="mt-4 mb-6 w-full p-4 rounded-[17px] bg-emerald-500/5 border border-emerald-500/20 relative overflow-hidden backdrop-blur-xl group">
-      <div className="absolute top-0 right-0 w-[150px] h-[150px] bg-emerald-500/10 rounded-full blur-[60px] pointer-events-none transition-opacity group-hover:opacity-100" />
+    <div className="mt-4 mb-6 w-full p-4 rounded-[17px] bg-[var(--tone-green-soft)] border border-[var(--tone-green-border)] relative overflow-hidden backdrop-blur-xl group">
+      <div className="absolute top-0 right-0 w-[150px] h-[150px] bg-[var(--tone-green-soft)] rounded-full blur-[60px] pointer-events-none transition-opacity group-hover:opacity-100" />
       <div className="flex flex-col gap-3 relative z-10 w-full">
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
@@ -575,7 +575,7 @@ const ApplyNoteCard = ({ content }: { content: string }) => {
               "flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-bold uppercase transition-all duration-300",
               applied
                 ? "bg-emerald-500 text-white scale-[1.02]"
-                : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white active:scale-[0.98]"
+                : "bg-[var(--tone-green-soft)] text-emerald-400 border border-[var(--tone-green-border)] hover:bg-emerald-500 hover:text-white active:scale-[0.98]"
             )}
           >
             {applied ? (
@@ -1022,7 +1022,7 @@ const AdvisorCard = ({ content, state, compact = false }: { content: string; sta
   return (
     <div className="w-full">
       <div className="flex items-center gap-1.5 mb-2 select-none">
-        <div className="w-4 h-4 rounded-full bg-[var(--brand-blue)]/20 flex items-center justify-center">
+        <div className="w-4 h-4 rounded-full bg-[var(--tone-blue-soft)] flex items-center justify-center">
           <AIAvatar className="h-2.5 w-2.5" />
         </div>
         <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--bone-40)]">
@@ -1032,7 +1032,7 @@ const AdvisorCard = ({ content, state, compact = false }: { content: string; sta
           <span className="text-[10px] font-medium text-amber-400/70 ml-auto">Needs your input</span>
         )}
       </div>
-      <div className="prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-[var(--bone-5)] prose-pre:border prose-pre:border-[var(--bone-10)] prose-pre:rounded-[14px] prose-headings:font-bold prose-headings:text-bone-100 prose-p:text-bone-80 prose-strong:text-bone-100 prose-code:text-emerald-300 prose-code:bg-emerald-500/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:before:content-none prose-code:after:content-none prose-blockquote:border-l-emerald-500/50 prose-blockquote:bg-emerald-500/5 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg w-full overflow-hidden [&_p]:my-0 break-words" style={{ fontFamily: 'var(--font-display)', fontSize: compact ? '13.5px' : '17px', fontWeight: 400, letterSpacing: '-0.01em', color: 'var(--bone-100)' }}>
+      <div className="prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-[var(--bone-5)] prose-pre:border prose-pre:border-[var(--bone-10)] prose-pre:rounded-[14px] prose-headings:font-bold prose-headings:text-bone-100 prose-p:text-bone-80 prose-strong:text-bone-100 prose-code:text-emerald-300 prose-code:bg-[var(--tone-green-soft)] prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:before:content-none prose-code:after:content-none prose-blockquote:border-l-emerald-500/50 prose-blockquote:bg-[var(--tone-green-soft)] prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg w-full overflow-hidden [&_p]:my-0 break-words" style={{ fontFamily: 'var(--font-display)', fontSize: compact ? '13.5px' : '17px', fontWeight: 400, letterSpacing: '-0.01em', color: 'var(--bone-100)' }}>
         <ReactMarkdown remarkPlugins={[remarkGfm]}>
           {content}
         </ReactMarkdown>
@@ -1792,7 +1792,7 @@ export const ChatMessage = memo(({
             </div>
           )}
           <div
-            className="max-w-[90%] px-5 py-3 text-[13.5px] leading-[133%] rounded-2xl bg-red-500/5 tracking-[0] break-words"
+            className="max-w-[90%] px-5 py-3 text-[13.5px] leading-[133%] rounded-2xl bg-[var(--tone-red-soft)] tracking-[0] break-words"
             style={{ background: 'color-mix(in srgb, var(--color-background) 92%, rgb(239 68 68) 8%)' }}
           >
             <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-red-400/60 mb-2">System Alert</p>
@@ -1972,8 +1972,8 @@ export const ChatMessage = memo(({
                           "prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-black/30 prose-pre:border prose-pre:border-white/10 prose-pre:rounded-[14px]",
                           "prose-headings:font-bold prose-headings:text-bone-100 prose-p:text-bone-80 prose-strong:text-bone-100",
                           "prose-a:text-[var(--bone-100)] prose-a:underline prose-a:decoration-[var(--bone-30)] prose-a:underline-offset-[3px] hover:prose-a:decoration-[var(--bone-100)] transition-colors",
-                          "prose-code:text-emerald-300 prose-code:bg-emerald-500/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:before:content-none prose-code:after:content-none",
-                          "prose-blockquote:border-l-emerald-500/50 prose-blockquote:bg-emerald-500/5 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg",
+                          "prose-code:text-emerald-300 prose-code:bg-[var(--tone-green-soft)] prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:before:content-none prose-code:after:content-none",
+                          "prose-blockquote:border-l-emerald-500/50 prose-blockquote:bg-[var(--tone-green-soft)] prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg",
                           "w-full overflow-hidden relative [&_p]:my-0 break-words",
                           isAILoading && msg.role === 'assistant' && "prose-streaming"
                         )} style={{ fontFamily: 'var(--font-display)', fontSize: compact ? '15.5px' : '18px', fontWeight: 400, letterSpacing: '-0.01em', color: 'var(--bone-100)' }}>

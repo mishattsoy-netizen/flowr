@@ -134,7 +134,7 @@ export function UsagePage() {
               Tokens in
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[3px] bg-[color-mix(in_srgb,var(--brand-blue)_42%,transparent)]" />
+              <span className="h-2 w-2 rounded-[3px] bg-[var(--tone-blue-strong)]" />
               Tokens out
             </span>
             <span className="ml-auto tabular-nums text-[var(--bone-35)]">Peak {compact(maxDay)} tokens</span>
@@ -145,7 +145,7 @@ export function UsagePage() {
               const outH = (d.outTok / maxDay) * 100;
               return (
                 <div key={`${d.label}-${i}`} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.label} · in ${compact(d.inTok)} · out ${compact(d.outTok)}`}>
-                  <div className="w-full rounded-t-[3px] bg-[color-mix(in_srgb,var(--brand-blue)_42%,transparent)]" style={{ height: `${outH}%` }} />
+                  <div className="w-full rounded-t-[3px] bg-[var(--tone-blue-strong)]" style={{ height: `${outH}%` }} />
                   <div className={cn("w-full bg-[var(--brand-blue)]", inH > 0 && outH === 0 && "rounded-t-[3px]")} style={{ height: `${inH}%` }} />
                 </div>
               );

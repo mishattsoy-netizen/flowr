@@ -276,12 +276,12 @@ export function SystemPage() {
                       </span>
                     ) : null}
                     {v.active ? (
-                      <span className="rounded-[6px] bg-[color-mix(in_srgb,var(--brand-blue)_18%,transparent)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-90)]">
+                      <span className="rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-90)]">
                         Open now
                       </span>
                     ) : null}
                     {!v.valid ? (
-                      <span className="rounded-[6px] bg-[#E5484D]/15 px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#E5484D]">
+                      <span className="rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[#E5484D]">
                         {v.exists ? "Not readable" : "Folder missing"}
                       </span>
                     ) : null}

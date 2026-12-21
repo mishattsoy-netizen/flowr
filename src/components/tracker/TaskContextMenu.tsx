@@ -22,10 +22,10 @@ import { format } from 'date-fns';
 // modal: a coloured dot, coloured text, and a coloured fill on hover. Full class
 // strings (not interpolated) so Tailwind doesn't purge them.
 const MOVE_TARGETS: { id: string; label: string; dot: string; text: string; hover: string }[] = [
-  { id: 'todo', label: 'To Do', dot: 'bg-blue-500', text: 'text-blue-400/70', hover: 'hover:bg-blue-500/15 hover:text-blue-400' },
-  { id: 'inProgress', label: 'In progress', dot: 'bg-amber-500', text: 'text-amber-400/70', hover: 'hover:bg-amber-500/15 hover:text-amber-400' },
-  { id: 'today', label: 'Today', dot: 'bg-violet-500', text: 'text-violet-400/70', hover: 'hover:bg-violet-500/15 hover:text-violet-400' },
-  { id: 'overdue', label: 'Overdue', dot: 'bg-red-500', text: 'text-red-400/70', hover: 'hover:bg-red-500/15 hover:text-red-400' },
+  { id: 'todo', label: 'To Do', dot: 'bg-blue-500', text: 'text-blue-400/70', hover: 'hover:!bg-[var(--tone-blue-soft)] hover:!text-blue-400' },
+  { id: 'inProgress', label: 'In progress', dot: 'bg-amber-500', text: 'text-amber-400/70', hover: 'hover:!bg-[var(--tone-amber-soft)] hover:!text-amber-400' },
+  { id: 'today', label: 'Today', dot: 'bg-violet-500', text: 'text-violet-400/70', hover: 'hover:!bg-[var(--tone-purple-soft)] hover:!text-violet-400' },
+  { id: 'overdue', label: 'Overdue', dot: 'bg-red-500', text: 'text-red-400/70', hover: 'hover:!bg-[var(--tone-red-soft)] hover:!text-red-400' },
 ];
 
 const COLORS = [...TAG_SWATCHES];
@@ -284,7 +284,7 @@ export function TaskContextMenu({
       {/* 1. Mark as done — green status-style (matches the modal). Hidden if already completed. */}
       {!allCompleted && (
         <button
-          className="w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer transition-none bg-emerald-500/8 text-emerald-400/80 hover:bg-emerald-500/15 hover:text-emerald-400"
+          className="flowr-menu-item bg-[var(--tone-green-soft)] text-emerald-400 hover:!bg-[var(--tone-green-strong)]"
           onClick={() => act(() => { targetIds.forEach(id => toggleTask(id)); })}
         >
           <Check className="w-3.5 h-3.5 shrink-0" />
@@ -312,9 +312,9 @@ export function TaskContextMenu({
           {commonPriority && (
             <span className={cn(
               "text-[10px] px-1.5 py-0.5 rounded-[4px] capitalize font-medium shrink-0 -mr-1.5",
-              commonPriority === 'high' ? "bg-red-500/15 text-red-400" :
-              commonPriority === 'medium' ? "bg-amber-500/15 text-amber-400" :
-              "bg-blue-500/15 text-blue-400"
+              commonPriority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+              commonPriority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+              "bg-[var(--tone-blue-soft)] text-blue-400"
             )}>
               {commonPriority}
             </span>
@@ -332,11 +332,11 @@ export function TaskContextMenu({
                     }));
                   })}
                   className={cn(
-                    "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer transition-none",
+                    "flowr-menu-item",
                     commonPriority === p
-                      ? p === 'high' ? "bg-red-500/15 text-red-400" :
-                        p === 'medium' ? "bg-amber-500/15 text-amber-400" :
-                          "bg-blue-500/15 text-blue-400"
+                      ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                        p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                          "bg-[var(--tone-blue-soft)] text-blue-400"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                   )}
                 >
@@ -395,12 +395,12 @@ export function TaskContextMenu({
                   <button
                     key={c.id}
                     className={cn(
-                      "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer transition-none",
+                      "flowr-menu-item",
                       isCurrent
-                        ? c.id === 'todo' ? "bg-blue-500/15 text-blue-400" :
-                          c.id === 'inProgress' ? "bg-amber-500/15 text-amber-400" :
-                          c.id === 'today' ? "bg-violet-500/15 text-violet-400" :
-                          "bg-red-500/15 text-red-400"
+                        ? c.id === 'todo' ? "bg-[var(--tone-blue-soft)] text-blue-400" :
+                          c.id === 'inProgress' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                          c.id === 'today' ? "bg-[var(--tone-purple-soft)] text-violet-400" :
+                          "bg-[var(--tone-red-soft)] text-red-400"
                         : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                     )}
                     onClick={() => actSub(() => onMoveToColumn(targetIds, c.id))}
@@ -452,7 +452,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'dueDate' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] shadow-2xl">
-            <div className="w-[240px] bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] text-sm overflow-hidden">
+            <div className="flowr-menu w-[240px] overflow-hidden">
               {/* Date text inputs */}
               <div className="p-3 pb-1 flex flex-col gap-2">
                 {/* Start date input */}
@@ -655,7 +655,7 @@ export function TaskContextMenu({
                         <ChevronDown className="w-3.5 h-3.5 opacity-60 text-[var(--bone-90)]" strokeWidth={2.5} />
                       </button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[140px] p-1 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-[12px] z-[9999] overflow-hidden" align="end" alignOffset={-8} sideOffset={6}>
+                    <PopoverContent className="flowr-menu w-[140px] z-[9999] overflow-hidden" align="end" alignOffset={-8} sideOffset={6}>
                       <div className="flex flex-col gap-0.5">
                         {[
                           { val: "none", label: "None" },
@@ -676,10 +676,8 @@ export function TaskContextMenu({
                                 targetIds.forEach(id => updateTask(id, { reminder: v }));
                               }}
                               className={cn(
-                                "w-full flex items-center justify-between px-2 py-1.5 text-xs rounded-[8px] cursor-pointer transition-colors border-none bg-transparent outline-none",
-                                isSelected
-                                  ? "bg-[var(--bone-15)] text-[var(--bone-100)] font-medium"
-                                  : "text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
+                                "flowr-menu-item justify-between",
+                                isSelected && "bg-[var(--hover-bg)]"
                               )}
                             >
                               <span>{opt.label}</span>
@@ -697,7 +695,7 @@ export function TaskContextMenu({
               <div className="p-1.5">
                 <button
                   onClick={handleDueDateClear}
-                  className="w-full text-left px-2 py-1 text-xs font-medium text-[var(--bone-90)] hover:bg-[var(--bone-5)] rounded-[6px] transition-colors"
+                  className="flowr-menu-item"
                 >
                   Clear
                 </button>
@@ -742,7 +740,7 @@ export function TaskContextMenu({
                   targetIds.forEach(id => updateTask(id, { entityId: null }));
                 })}
                 className={cn(
-                  "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
+                  "flowr-menu-item justify-between",
                   !commonEntityId
                     ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
                     : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -760,7 +758,7 @@ export function TaskContextMenu({
                       targetIds.forEach(id => updateTask(id, { entityId: w.id }));
                     })}
                     className={cn(
-                      "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
+                      "flowr-menu-item justify-between",
                       commonEntityId === w.id
                         ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
                         : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -833,7 +831,7 @@ export function TaskContextMenu({
                       setTagInput('');
                     }}
                     className={cn(
-                      "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
+                      "flowr-menu-item justify-between",
                       "bg-[var(--bone-6)] text-[var(--bone-100)]"
                     )}
                   >
@@ -846,7 +844,7 @@ export function TaskContextMenu({
                     targetIds.forEach(id => updateTask(id, { tag: undefined }));
                   })}
                   className={cn(
-                    "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
+                    "flowr-menu-item justify-between",
                     !commonTag
                       ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
                       : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -862,7 +860,7 @@ export function TaskContextMenu({
                       targetIds.forEach(id => updateTask(id, { tag: commonTag === t ? undefined : t }));
                     })}
                     className={cn(
-                      "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
+                      "flowr-menu-item justify-between",
                       commonTag === t
                         ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
                         : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -910,7 +908,7 @@ export function TaskContextMenu({
                   targetIds.forEach(id => updateTask(id, { color: '' }));
                 })}
                 className={cn(
-                  "w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium cursor-pointer transition-none",
+                  "flowr-menu-item",
                   !commonColor
                     ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
                     : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"

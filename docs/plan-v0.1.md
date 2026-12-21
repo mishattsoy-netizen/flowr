@@ -936,3 +936,7 @@ Memory popup parameter tiles with tooltip hints; unified delete hover/solid colo
 
 ### UI polish 4 — one palette + memory popup fit ✅ done (2026-12-21)
 Unified semantic colour palette across pills/dots/priority/kanban/settings/buttons/delete; memory popup arrows (right → down), one-line switch tiles below Tags/Applies, no-scroll temporary dates, sans title, dimmer memory text.
+
+
+### UI polish 5 — danger rules, synced menus, opaque tone fills, accent palette ✅ done (2026-12-21)
+Locked accent swatches to the semantic palette; replaced all translucent colored button/pill/tab fills with opaque tone tokens; unified soft vs main danger controls (always-red medium text/icon, red fill on hover); centralized every options popup on one menu token/CSS system.

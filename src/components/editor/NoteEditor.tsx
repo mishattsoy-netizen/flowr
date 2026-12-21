@@ -320,7 +320,7 @@ function TagItem({
           <button
             onClick={handleDelete}
             aria-label={`Delete tag ${tag}`}
-            className="text-[var(--bone-60)] delete-hover rounded-full p-0.5 transition-all opacity-60 hover:opacity-100"
+            className="danger-soft rounded-full p-0.5 transition-all"
           >
             <X strokeWidth={2} className="w-3 h-3" />
           </button>
@@ -333,7 +333,7 @@ function TagItem({
             role="listbox"
             aria-label="Tag suggestions"
             style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width }}
-            className="fixed z-[600] flex flex-col gap-[1px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+            className="flowr-menu fixed z-[600]"
           >
             {suggestions.map((s, idx) => (
               <button
@@ -346,10 +346,7 @@ function TagItem({
                   onUpdate(tag, s);
                   onEdit(-1);
                 }}
-                className={cn(
-                  "w-full rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] transition-colors duration-75",
-                  selectedIndex === idx ? "bg-[var(--hover-bg)] text-[var(--bone-100)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)]",
-                )}
+                className={cn("flowr-menu-item", selectedIndex === idx && "bg-[var(--hover-bg)]")}
               >
                 {s}
               </button>
@@ -2801,7 +2798,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
             onClick={() => setOptionsMenuPos(null)}
           />
           <div
-            className="fixed z-[9999] popup-glass-small backdrop-blur-xl min-w-[180px] flex flex-col gap-[2px]"
+            className="fixed z-[9999] popup-glass-small min-w-[180px] flex flex-col gap-[2px]"
             style={{
               top: optionsMenuPos.y,
               left: optionsMenuPos.x
@@ -2889,7 +2886,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-[calc(100%+4px)] top-0 z-[10000] popup-glass-small backdrop-blur-xl min-w-[140px] flex flex-col gap-[2px]">
+                <div className="absolute right-[calc(100%+4px)] top-0 z-[10000] popup-glass-small min-w-[140px] flex flex-col gap-[2px]">
                   <button
                     onClick={() => {
                       openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks });

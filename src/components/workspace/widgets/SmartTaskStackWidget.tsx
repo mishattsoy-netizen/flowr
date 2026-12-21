@@ -310,7 +310,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); hideTab(tab.id); }}
-                    className="absolute -top-0.5 -right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-background border border-border text-[var(--bone-60)] delete-hover opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
+                    className="absolute -top-0.5 -right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-background border border-border danger-soft opacity-0 group-hover/tab:opacity-100 transition-opacity duration-200 ease-in-out z-20"
                   >
                     <X strokeWidth={2} className="w-2 h-2" />
                   </button>
@@ -417,9 +417,9 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                     {t.priority && (
                       <span className={cn(
                         "inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium capitalize shrink-0",
-                        t.priority === 'high' ? "bg-red-500/15 text-red-400" :
-                          t.priority === 'medium' ? "bg-amber-500/15 text-amber-400" :
-                            "bg-blue-500/15 text-blue-400"
+                        t.priority === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                          t.priority === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                            "bg-[var(--tone-blue-soft)] text-blue-400"
                       )}>
                         {t.priority}
                       </span>

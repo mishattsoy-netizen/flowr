@@ -295,10 +295,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
   };
 
   const rowCls = (active: boolean) =>
-    cn(
-      "flex h-7 w-full items-center gap-2 rounded-[8px] px-2 text-left text-[12.5px] text-[var(--bone-90)] transition-colors duration-75",
-      active ? "bg-[var(--hover-bg)] text-[var(--bone-100)]" : "hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
-    );
+    cn("flowr-menu-item", active && "bg-[var(--hover-bg)]");
   const sectionLabel = (text: string) => (
     <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-45)]">{text}</div>
   );
@@ -319,7 +316,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
     <Portal>
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        className="fixed z-[9999] w-[248px] rounded-[12px] border border-[var(--bone-12)] bg-[#242423] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.32)] [-webkit-app-region:no-drag]"
+        className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
         style={{ left: anchor.x, top: anchor.y }}
         onClick={e => e.stopPropagation()}
       >

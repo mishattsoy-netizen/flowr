@@ -105,7 +105,7 @@ export default function UpdateBanner() {
     return (
       <div className="mx-[10px] mb-3 select-none flex items-center justify-between rounded-[10px] bg-[var(--bone-10)] p-[4px] pr-2 border border-[var(--bone-3)] text-left shrink-0 animate-fade-in">
         <div className="flex items-center text-left flex-1 min-w-0 gap-2.5 pl-2 pr-1.5 py-1">
-          <div className="!w-7 !h-7 rounded-[7px] bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="!w-7 !h-7 rounded-[7px] bg-[var(--tone-green-soft)] border border-[var(--tone-green-border)] flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2.5} />
           </div>
           <div className="flex flex-col min-w-0 flex-1">

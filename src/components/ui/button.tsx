@@ -13,7 +13,7 @@ const buttonVariants = cva(
         default:
           "bg-[var(--brand-blue)] text-white shadow hover:brightness-110",
         destructive:
-          "bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500/20",
+          "danger-soft",
         outline:
           "border border-[var(--bone-15)] bg-transparent text-[var(--bone-70)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]",
         secondary:

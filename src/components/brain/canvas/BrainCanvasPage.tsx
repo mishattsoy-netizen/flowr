@@ -1530,7 +1530,7 @@ export function BrainCanvasPage() {
                   <button
                     type="button"
                     onClick={() => handleDeleteNode(nodeContextMenu.nodeId)}
-                    className="popup-item w-full flex items-center gap-2 px-3 py-[4px] text-sm !text-danger hover:!bg-danger/10"
+                    className="flowr-menu-item-danger"
                   >
                     <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
                     <span className="flex-1 text-left font-medium tracking-wide">Delete</span>

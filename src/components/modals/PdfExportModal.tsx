@@ -753,7 +753,7 @@ export function PdfExportModal() {
 
             {paginationError && (
               <div className="fixed inset-0 flex items-center justify-center z-[205] p-8">
-                <div className="max-w-md px-4 py-3 rounded-[10px] bg-panel border border-red-500/30 text-[12px] text-red-500 shadow-lg">
+                <div className="max-w-md px-4 py-3 rounded-[10px] bg-panel border border-[var(--tone-red-border)] text-[12px] text-red-500 shadow-lg">
                   <p className="font-semibold mb-1">Couldn't lay out the preview</p>
                   <p className="text-muted-foreground break-words">{paginationError}</p>
                 </div>

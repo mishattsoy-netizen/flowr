@@ -29,7 +29,7 @@ export function PopupButton({ variant = "secondary", className, type = "button",
         variant === "primary" &&
           "btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "danger" &&
-          "btn-pop btn-delete-solid",
+          "btn-danger",
         className,
       )}
       {...props}

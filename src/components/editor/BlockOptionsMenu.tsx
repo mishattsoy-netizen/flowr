@@ -165,8 +165,8 @@ export function BlockOptionsMenu({
 
   if (!block) return null;
 
-  const btnCls = "popup-item";
-  const dangerBtnCls = "popup-item-danger";
+  const btnCls = "flowr-menu-item";
+  const dangerBtnCls = "flowr-menu-item-danger";
   const COLORS = [...TAG_SWATCHES];
 
   /* ── Render → Main menu & Color sub-menu ─────────────────────────── */
@@ -208,7 +208,7 @@ export function BlockOptionsMenu({
                   className="pointer-events-none"
                 />
               </button>
-              <div className="h-px bg-border/50 my-1 mx-2" />
+              <div className="flowr-menu-divider" />
             </>
           )}
           <button className={btnCls} onClick={() => { onMoveToTop(block.id); onClose(); }}>
@@ -230,7 +230,7 @@ export function BlockOptionsMenu({
               <FolderInput strokeWidth={2} className="w-4 h-4" /> Move to
             </button>
           )}
-          <div className="h-px bg-border/50 my-1 mx-2" />
+          <div className="flowr-menu-divider" />
           <button className={dangerBtnCls} onClick={() => { onDelete(block.id); onClose(); }}>
             <Trash2 strokeWidth={2} className="w-4 h-4" /> Delete
           </button>
@@ -251,7 +251,7 @@ export function BlockOptionsMenu({
                   onUpdate(block.id, { bgColor: undefined });
                   onClose();
                 }}
-                className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium cursor-pointer transition-none text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
+                className="flowr-menu-item"
               >
                 <CircleDashed className="w-3.5 h-3.5 shrink-0 text-[var(--bone-40)]" />
                 <span>None</span>
@@ -374,8 +374,8 @@ export function BlockOptionsMenu({
                       key={item.id}
                       type="button"
                       className={cn(
-                        "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--hover-bg)] text-left transition-colors cursor-pointer",
-                        isCurrentType && "bg-[var(--bone-6)]"
+                        "flowr-menu-item",
+                        isCurrentType && "bg-[var(--hover-bg)]"
                       )}
                       onClick={() => {
                         onTurnInto(block.id, item.type, { ...item.extra, content: block.content });

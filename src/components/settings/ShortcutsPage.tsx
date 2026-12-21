@@ -81,7 +81,7 @@ export function ShortcutsPage() {
                     type="button"
                     aria-label={`Change shortcut for ${def.label}`}
                     onClick={() => setEditing(active ? null : def.id)}
-                    className={cn(KEYCAP_BUTTON, TRANSITION, FOCUS_RING, active && "bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)]")}
+                    className={cn(KEYCAP_BUTTON, TRANSITION, FOCUS_RING, active && "bg-[var(--tone-blue-soft)]")}
                   >
                     {active ? (
                       <span className="px-1 text-[12px] font-medium leading-none text-[var(--brand-blue)] animate-pulse">Press keys…</span>

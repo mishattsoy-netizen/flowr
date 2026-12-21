@@ -104,10 +104,10 @@ function PendingCard({
             className={cn(
               'inline-flex h-[21px] items-center rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
               proposal.op === 'create'
-                ? 'bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)] text-[var(--brand-blue)]'
+                ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]'
                 : proposal.op === 'forget' || proposal.op === 'archive'
-                  ? 'bg-[#E5484D]/15 text-[#E5484D]'
-                  : 'bg-[#D9A441]/15 text-[#D9A441]',
+                  ? 'bg-[var(--tone-red-soft)] text-[#E5484D]'
+                  : 'bg-[var(--tone-amber-soft)] text-[#D9A441]',
             )}
           >
             {OP_LABELS[proposal.op]}
@@ -478,7 +478,7 @@ export function MemoryPage() {
           {toolbar}
 
           {error && (
-            <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[#E5484D]/25 bg-[#E5484D]/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#E5484D]">
+            <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#E5484D]">
               <span className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                 {error}
@@ -543,7 +543,7 @@ export function MemoryPage() {
                         {status.settings.budget_preset !== 'custom' ? ` · ${formatMemoryTokens(status.settings.total_tokens)}` : ''}
                       </span>
                       {budget.clamped && (
-                        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[#D9A441]/15 px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
+                        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-amber-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[#D9A441]">
                           Clamped on this model
                         </span>
                       )}
@@ -615,7 +615,7 @@ export function MemoryPage() {
                     <div className="grid gap-3 md:grid-cols-2">
                       <article className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[color-mix(in_srgb,var(--brand-blue)_14%,transparent)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
                             About you
                           </span>
                           <button
@@ -632,7 +632,7 @@ export function MemoryPage() {
                       </article>
                       <article className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[color-mix(in_srgb,var(--brand-blue)_14%,transparent)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+                          <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
                             Custom instructions
                           </span>
                           <button

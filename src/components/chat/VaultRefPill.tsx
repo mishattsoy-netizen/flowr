@@ -20,9 +20,9 @@ import { useStore } from '@/data/store'
 
 /** Task pills: soft status background + full-strength status text and status icon. */
 const STATUS_STYLE: Record<TaskStatus, { cls: string; Icon: LucideIcon }> = {
-  todo: { cls: 'bg-blue-500/15 text-blue-400', Icon: Circle },
-  'in-progress': { cls: 'bg-amber-500/15 text-amber-400', Icon: CircleDashed },
-  done: { cls: 'bg-emerald-500/15 text-emerald-400', Icon: CircleCheck },
+  todo: { cls: 'bg-[var(--tone-blue-soft)] text-blue-400', Icon: Circle },
+  'in-progress': { cls: 'bg-[var(--tone-amber-soft)] text-amber-400', Icon: CircleDashed },
+  done: { cls: 'bg-[var(--tone-green-soft)] text-emerald-400', Icon: CircleCheck },
 }
 
 const KIND_ICON: Record<VaultRefKind, LucideIcon> = {

@@ -10,7 +10,7 @@ import { expiryLabel, formatMemoryDate, memoryPercent } from './memoryUi';
 const ICON_BTN =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 const DELETE_BTN =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors delete-hover';
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] transition-colors danger-soft';
 
 export function MemoryCard({
   memory,
@@ -65,13 +65,13 @@ export function MemoryCard({
   const badges = (
     <>
       {highPriority && (
-        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-red-500/15 px-1.5 text-[11.5px] font-normal leading-none text-red-400">
+        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-red-soft)] px-1.5 text-[11.5px] font-normal leading-none text-red-400">
           <Flag className="h-3 w-3" strokeWidth={2} />
           High priority
         </span>
       )}
       {memory.pinned && (
-        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[color-mix(in_srgb,var(--brand-blue)_14%,transparent)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
           <Bookmark className="h-3 w-3" strokeWidth={2} />
           Always included
         </span>
@@ -80,7 +80,7 @@ export function MemoryCard({
         <span
           className={cn(
             'inline-flex h-[21px] items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] font-normal leading-none',
-            expiry.ended ? 'bg-[var(--bone-6)] text-[var(--bone-60)]' : 'bg-[#D9A441]/15 text-[#D9A441]',
+            expiry.ended ? 'bg-[var(--bone-6)] text-[var(--bone-60)]' : 'bg-[var(--tone-amber-soft)] text-[#D9A441]',
           )}
         >
           <Calendar className="h-3 w-3" strokeWidth={2} />

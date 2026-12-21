@@ -91,7 +91,7 @@ export function ChatHistoryPanel() {
               <p className="text-sm text-muted-foreground mb-6">This will permanently delete this conversation and all its messages. This cannot be undone.</p>
               <div className="flex items-center justify-end gap-3">
                 <button onClick={() => setConfirmDeleteId(null)} className="px-4 py-2 border border-border/50 text-sm rounded-full text-muted-foreground hover:text-foreground hover:bg-hover">Cancel</button>
-                <button onClick={handleDeleteConfirm} className="px-4 py-2 text-sm rounded-full btn-pop btn-delete-solid font-medium">Delete</button>
+                <button onClick={handleDeleteConfirm} className="btn-danger px-4 py-2 text-sm rounded-[8px] font-medium transition-colors">Delete</button>
               </div>
             </div>
           </div>

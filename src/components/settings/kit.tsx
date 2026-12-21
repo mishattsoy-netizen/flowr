@@ -88,7 +88,7 @@ export function SettingsSection({
       <div
         className={cn(
           "overflow-hidden rounded-[16px] border bg-[var(--bone-2)]",
-          tone === "danger" ? "border-[color-mix(in_srgb,#E5484D_35%,transparent)]" : "border-[var(--bone-10)]",
+          tone === "danger" ? "border-[var(--tone-red-border)]" : "border-[var(--bone-10)]",
         )}
       >
         <div>{children}</div>
@@ -231,7 +231,7 @@ export function Segmented<T extends string>({
           width: `calc((100% - 4px) / ${count})`,
           left: `calc(2px + ${index} * (100% - 4px) / ${count})`,
           ...(activeOption?.color
-            ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--slider-pill))` }
+            ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--tone-base))` }
             : {}),
         }}
       />
@@ -501,10 +501,10 @@ export function Select({
         ? createPortal(
             <div
               ref={menuRef}
-              className="fixed z-[520] overflow-hidden rounded-[12px] border border-[var(--bone-12)] bg-[#242423] shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+              className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto p-1">
+              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {options.map((o, i) => {
                   const isSel = o.value === value;
                   return (
@@ -520,9 +520,8 @@ export function Select({
                         close();
                       }}
                       className={cn(
-                        "flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75 disabled:pointer-events-none disabled:opacity-40",
-                        i === active ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
-                        isSel ? "font-medium text-[var(--bone-100)]" : "font-normal",
+                        "flowr-menu-item justify-between disabled:pointer-events-none",
+                        i === active && "bg-[var(--hover-bg)]",
                       )}
                     >
                       <span className="truncate">{o.label}</span>
@@ -601,10 +600,10 @@ export function RowMenu({
         ? createPortal(
             <div
               ref={menuRef}
-              className="fixed z-[520] overflow-hidden rounded-[12px] border border-[var(--bone-12)] bg-[#242423] shadow-[0_4px_12px_rgba(0,0,0,0.32)]"
+              className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto p-1">
+              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {items.map((it) => (
                   <button
                     key={it.label}
@@ -615,8 +614,7 @@ export function RowMenu({
                       it.onSelect();
                     }}
                     className={cn(
-                      "flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[13px] transition-colors duration-75",
-                      it.danger ? "text-[#E5484D] hover:bg-[var(--hover-bg)]" : "text-[var(--bone-90)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
+                      it.danger ? "flowr-menu-item-danger" : "flowr-menu-item",
                     )}
                   >
                     {it.label}
@@ -684,7 +682,7 @@ export function SettingsButton({
         variant === "primary" &&
           "btn-pop bg-[var(--brand-blue)] text-white hover:brightness-110",
         variant === "ghost" && "text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
-        variant === "danger" && "btn-pop btn-delete-solid",
+        variant === "danger" && "btn-danger",
         className,
       )}
       {...props}

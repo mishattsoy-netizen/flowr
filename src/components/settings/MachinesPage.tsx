@@ -38,7 +38,7 @@ export function MachinesPage() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-[14px] leading-snug text-[var(--bone-100)]">This computer</span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,#22C55E_35%,transparent)] px-2 py-[2px] text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#22C55E]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tone-green-border)] px-2 py-[2px] text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#22C55E]">
                 <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                 Active
               </span>

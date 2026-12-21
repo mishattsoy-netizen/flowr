@@ -536,7 +536,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
     >
       {isDragActive && (
         <div className="absolute inset-0 bg-[var(--app-background)]/80 backdrop-blur-[8px] border-2 border-dashed border-[var(--accent)] rounded-[12px] m-2 z-[999] flex flex-col items-center justify-center gap-3 pointer-events-none animate-in fade-in zoom-in duration-200">
-          <div className="w-16 h-16 rounded-full bg-[var(--accent)]/10 border border-[var(--accent)]/30 flex items-center justify-center shadow-xl shadow-[var(--accent)]/15">
+          <div className="w-16 h-16 rounded-full bg-[var(--tone-orange-soft)] border border-[var(--tone-orange-border)] flex items-center justify-center shadow-xl shadow-[var(--accent)]/15">
             <Paperclip className="w-8 h-8 text-[var(--accent)] animate-bounce" />
           </div>
           <div className="text-sm font-semibold text-[var(--bone-100)]">Drop to attach files</div>
@@ -634,11 +634,11 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               <PopoverTrigger asChild>
                 <button className={cn(
                   "w-full flex items-center justify-between border-none rounded-[6px] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-none",
-                  displayStatus === 'done' ? "bg-emerald-500/15 text-emerald-400" :
-                  displayStatus === 'in-progress' ? "bg-amber-500/15 text-amber-400" :
-                  displayStatus === 'today' ? "bg-violet-500/15 text-violet-400" :
-                  displayStatus === 'overdue' ? "bg-red-500/15 text-red-400" :
-                  "bg-blue-500/15 text-blue-400"
+                  displayStatus === 'done' ? "bg-[var(--tone-green-soft)] text-emerald-400" :
+                  displayStatus === 'in-progress' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
+                  displayStatus === 'today' ? "bg-[var(--tone-purple-soft)] text-violet-400" :
+                  displayStatus === 'overdue' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                  "bg-[var(--tone-blue-soft)] text-blue-400"
                 )}>
                   <div className="flex items-center gap-2">
                     <span className={cn("w-2 h-2 rounded-full shrink-0",
@@ -659,11 +659,11 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </PopoverTrigger>
               <PopoverContent className="w-[150px] p-1.5 flex flex-col gap-[2px] bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] z-[202]" align="start">
                 {[
-                  { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', activeClass: 'bg-blue-500/15 text-blue-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
-                  { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', activeClass: 'bg-amber-500/15 text-amber-400', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
-                  { id: 'today' as const, label: 'Today', color: 'bg-violet-500', activeClass: 'bg-violet-500/15 text-violet-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(todayStr); } },
-                  { id: 'overdue' as const, label: 'Overdue', color: 'bg-red-500', activeClass: 'bg-red-500/15 text-red-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
-                  { id: 'done' as const, label: 'Done', color: 'bg-emerald-500', activeClass: 'bg-emerald-500/15 text-emerald-400', onClick: () => { setCompleted(true); } },
+                  { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', activeClass: 'bg-[var(--tone-blue-soft)] text-blue-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
+                  { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', activeClass: 'bg-[var(--tone-amber-soft)] text-amber-400', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
+                  { id: 'today' as const, label: 'Today', color: 'bg-violet-500', activeClass: 'bg-[var(--tone-purple-soft)] text-violet-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(todayStr); } },
+                  { id: 'overdue' as const, label: 'Overdue', color: 'bg-red-500', activeClass: 'bg-[var(--tone-red-soft)] text-red-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
+                  { id: 'done' as const, label: 'Done', color: 'bg-emerald-500', activeClass: 'bg-[var(--tone-green-soft)] text-emerald-400', onClick: () => { setCompleted(true); } },
                 ].map(opt => {
                   const isActive = (opt.id === 'done' && displayStatus === 'done') || (opt.id !== 'done' && displayStatus === opt.id);
                   return (
@@ -696,8 +696,8 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               <button key={p} onClick={() => togglePriority(p)}
                 className={cn("flex-auto px-1 py-1.5 rounded-[6px] text-[11px] font-medium transition-all cursor-pointer capitalize border-none focus:outline-none text-center",
                   priority === p
-                    ? p === 'high' ? "bg-red-500/15 text-red-400" :
-                      p === 'medium' ? "bg-amber-500/15 text-amber-400" : "bg-blue-500/15 text-blue-400"
+                    ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                      p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" : "bg-[var(--tone-blue-soft)] text-blue-400"
                     : "bg-[var(--bone-6)] text-[var(--bone-40)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)]"
                 )}>{p}</button>
             ))}
@@ -871,7 +871,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     onEdit={(id, newText) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text: newText } : s))}
                   />
                   <button onClick={() => removeSubtask(sub.id)}
-                    className="mt-[3px] flex h-5 w-5 items-center justify-center rounded text-[var(--bone-30)] delete-hover transition-colors opacity-0 group-hover:opacity-100 cursor-pointer shrink-0">
+                    className="mt-[3px] flex h-5 w-5 items-center justify-center rounded danger-soft transition-colors opacity-0 group-hover:opacity-100 cursor-pointer shrink-0">
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
@@ -944,7 +944,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                         e.stopPropagation();
                         handleRemoveAttachment(att.url);
                       }}
-                      className="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-100)] delete-hover transition-all opacity-0 group-hover:opacity-30 hover:opacity-100 cursor-pointer"
+                      className="danger-soft absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 flex items-center justify-center rounded-[6px] transition-all opacity-0 group-hover:opacity-30 hover:opacity-100 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
                     </button>
@@ -988,7 +988,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       <div className="shrink-0 px-5 py-3 border-t border-[var(--bone-6)] flex items-center justify-between bg-sidebar">
         {isEditing ? (
           <button onClick={handleDelete}
-            className="btn-pop btn-delete-solid px-4 py-2 rounded-[8px] flex items-center gap-1.5 text-sm font-semibold cursor-pointer">
+            className="btn-danger px-4 py-2 rounded-[8px] flex items-center gap-1.5 text-sm font-medium cursor-pointer transition-colors">
             <Trash2 strokeWidth={2.5} className="w-4 h-4 shrink-0" />
             <span>Delete</span>
           </button>
@@ -996,7 +996,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
         <div className="flex items-center gap-2">
           {!completed && (
             <button onClick={() => { setCompleted(true); setStatus('done'); }}
-              className="px-4 py-2 rounded-[8px] bg-emerald-500/8 text-emerald-400/80 hover:bg-emerald-500/15 hover:text-emerald-400 flex items-center gap-1.5 text-sm font-semibold transition-all cursor-pointer">
+              className="px-4 py-2 rounded-[8px] bg-[var(--tone-green-soft)] text-emerald-400/80 hover:bg-[var(--tone-green-strong)] hover:text-emerald-400 flex items-center gap-1.5 text-sm font-semibold transition-all cursor-pointer">
               <Check strokeWidth={2.5} className="w-4 h-4 shrink-0" />
               <span>Complete</span>
             </button>
@@ -1105,7 +1105,7 @@ export function TaskInspectorPanel() {
             </div>
           )}
           {syncState === 'error' && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/8 text-red-400 text-[10px] font-semibold">
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--tone-red-soft)] text-red-400 text-[10px] font-semibold">
               <X className="w-2.5 h-2.5 shrink-0" />
               <span>Error</span>
             </div>

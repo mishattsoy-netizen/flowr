@@ -296,7 +296,7 @@ export function ModelsPage() {
                 className={cn(
                   "flex flex-col items-start gap-1.5 rounded-[12px] border p-3 text-left transition-colors disabled:pointer-events-none disabled:opacity-60",
                   active
-                    ? "border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)]"
+                    ? "border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]"
                     : "border-transparent bg-[var(--bone-6)] hover:bg-[var(--bone-10)]",
                 )}
               >

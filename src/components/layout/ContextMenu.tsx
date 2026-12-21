@@ -107,8 +107,8 @@ function MenuItemComponent({
         className={cn(
           "popup-item group w-full flex items-center gap-2 px-3 py-[4px] text-sm",
           item.danger && "popup-item-danger",
-          isOpen && "bg-[var(--app-dark)] text-[var(--bone-100)]",
-          item.selected && "bg-[var(--app-dark)] text-[var(--bone-100)]"
+          isOpen && "bg-[var(--hover-bg)] text-[var(--bone-100)]",
+          item.selected && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
         )}
       >
         {item.icon && <div className="w-4 h-4 shrink-0">{item.icon}</div>}
