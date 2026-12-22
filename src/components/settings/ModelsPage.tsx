@@ -541,6 +541,9 @@ export function ModelsPage() {
     "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-40",
   );
 
+  const sharedToolsReady =
+    !!mediaStatus && mediaStatus.tools.ytDlp.available && mediaStatus.tools.ffmpeg.available && mediaStatus.tools.whisper.available;
+
   return (
     <SettingsPage
       title="Models"
@@ -909,8 +912,8 @@ export function ModelsPage() {
               : "Checking installed tools…"
           }
           control={
-            <SettingsButton disabled={mediaBusy} onClick={() => void prepareMediaTools()}>
-              {mediaBusy ? "Installing…" : "Install shared tools"}
+            <SettingsButton disabled={mediaBusy || sharedToolsReady} onClick={() => void prepareMediaTools()}>
+              {sharedToolsReady ? "Installed" : mediaBusy ? "Installing…" : "Install shared tools"}
             </SettingsButton>
           }
         />
