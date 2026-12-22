@@ -1292,4 +1292,23 @@ describe('active turn recovery endpoint', () => {
     const off = await active(new Request(`http://localhost/api/ai/chat/active?chatId=${chat.id}`))
     expect(((await off.json()) as Record<string, unknown>).active).toBe(false)
   })
+
+  it('keeps the last status label while a command approval is pending', async () => {
+    const sessions = new TurnSessionRegistry()
+    const chat = await repo.createChat({ title: 'Approval status' })
+    const session = sessions.register({ chatId: chat.id, turnId: 't-approval', kind: 'cloud' })
+    session.status = 'waiting_approval'
+    const at = Date.now()
+    appendTurnEvent(vaultDir, chat.id, { type: 'start', at, turnId: 't-approval', prompt: 'run it', model: 'fake · test' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'status', at: at + 1, label: 'Running the Hermes command' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'tool_call', at: at + 2, id: 'c1', name: 'run_command', args: { command: 'hermes --help' } })
+    appendTurnEvent(vaultDir, chat.id, { type: 'thinking', at: at + 3, delta: 'hmm' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'approval_request', at: at + 4, id: 'ap1', command: 'hermes --help', prefix: 'hermes' })
+    const active = createActiveTurnHandler({ sessions, getVault: async () => service })
+    const res = await active(new Request(`http://localhost/api/ai/chat/active?chatId=${chat.id}`))
+    const data = (await res.json()) as { live: { status: string | null; statusAt: number | null } }
+    expect(data.live.status).toBe('Running the Hermes command')
+    expect(typeof data.live.statusAt).toBe('number')
+    sessions.remove(session)
+  })
 })

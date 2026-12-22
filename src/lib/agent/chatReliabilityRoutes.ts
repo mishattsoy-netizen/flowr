@@ -84,6 +84,8 @@ export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
     const turn = reconstructTurn(chatId, events)
     let liveStatus: string | null = null
     let statusAt: number | null = null
+    let lastStatusLabel: string | null = null
+    let lastStatusAt: number | null = null
     let narration = ''
     const pending = new Map<
       string,
@@ -93,6 +95,8 @@ export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
       if (ev.type === 'status') {
         liveStatus = ev.label
         statusAt = ev.at
+        lastStatusLabel = ev.label
+        lastStatusAt = ev.at
       } else if (ev.type === 'narration') {
         narration = ev.text
         liveStatus = null
@@ -114,6 +118,13 @@ export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
       } else if (ev.type === 'approval_resolved') {
         pending.delete(ev.id)
       }
+    }
+    // While a command approval is pending, the tool_call / thinking events around it clear
+    // liveStatus — restore the last label so a refreshed chat still shows its status line
+    // (and the steps disclosure) above the approval card.
+    if (session.status === 'waiting_approval' && !liveStatus && lastStatusLabel) {
+      liveStatus = lastStatusLabel
+      statusAt = lastStatusAt
     }
     return json({
       ok: true,

@@ -386,17 +386,23 @@ function remoteTurnMessage(chatId: string, data: ActiveTurnPayload): UiMessage {
   const liveStatus = data.live?.status?.trim() || null
   const narration = data.live?.narration?.trim() || undefined
   const hasText = !!t?.text?.trim()
-  const tools: UiToolCall[] = (t?.tools ?? []).map((tool, i) => ({
-    id: tool.id || `remote-tool-${i}`,
-    name: tool.name,
-    args: tool.args,
-    state: tool.summary === undefined && !tool.ok ? 'running' : tool.ok ? 'ok' : 'error',
-    ...(tool.summary ? { summary: tool.summary } : {}),
-    ...(tool.detail ? { detail: tool.detail } : {}),
-  }))
+  const tools: UiToolCall[] = (t?.tools ?? []).map((tool, i) => {
+    // The journal fills every tool without a result with "Interrupted before finishing." — correct for
+    // crash recovery, but on a LIVE turn that tool is still running / waiting for approval.
+    const inFlight = tool.summary === 'Interrupted before finishing.'
+    return {
+      id: tool.id || `remote-tool-${i}`,
+      name: tool.name,
+      args: tool.args,
+      state: (inFlight || (tool.summary === undefined && !tool.ok) ? 'running' : tool.ok ? 'ok' : 'error') as UiToolCall['state'],
+      ...(!inFlight && tool.summary ? { summary: tool.summary } : {}),
+      ...(tool.detail ? { detail: tool.detail } : {}),
+    }
+  })
+  const pendingApproval = (data.approvals?.length ?? 0) > 0
   const status = queued
     ? 'Waiting for the active reply to finish…'
-    : liveStatus || (t?.status ?? null) || (narration || hasText || tools.length || t?.reasoning ? null : 'Working…')
+    : liveStatus || (t?.status ?? null) || (pendingApproval ? 'Waiting for your approval…' : (narration || hasText || tools.length || t?.reasoning ? null : 'Working…'))
   const startedAt = t?.startedAt || data.session?.startedAt || Date.now()
   return {
     id: `remote-${chatId}`,
@@ -405,7 +411,7 @@ function remoteTurnMessage(chatId: string, data: ActiveTurnPayload): UiMessage {
     tools,
     streaming: true,
     ...(status ? { status } : {}),
-    statusProgress: queued || (!!status && !liveStatus && !narration && !hasText && !tools.length && !t?.reasoning),
+    statusProgress: queued || (!!status && !liveStatus && !pendingApproval && !narration && !hasText && !tools.length && !t?.reasoning),
     ...(data.live?.statusAt ? { statusStartedAt: data.live.statusAt } : {}),
     startedAt,
     ...(t?.reasoning ? { reasoning: t.reasoning } : {}),
