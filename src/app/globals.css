@@ -2756,24 +2756,27 @@ a:focus:not(:focus-visible),
 
 /* KaTeX math in chat markdown: inherit text color, generous display spacing, scroll if wide. */
 .flowr-md .katex {
-  font-size: 1.08em;
+  font-size: 1.12em;
   line-height: 1.2;
   color: inherit;
-}
-.flowr-md .katex * {
-  line-height: 1.2;
+  padding: 0 1px;
 }
 .flowr-md .katex-display {
-  margin: 1.5em 0;
-  padding: 10px 2px;
+  margin: 1.85em 0;
+  padding: 16px 6px;
   overflow-x: auto;
   overflow-y: hidden;
   font-size: 1em;
-  line-height: 1.2;
+  line-height: normal;
 }
 .flowr-md .katex-display > .katex {
-  font-size: 1.12em;
+  font-size: 1.16em;
+  line-height: 1.2;
   white-space: nowrap;
+  padding: 0 2px;
+}
+.flowr-md .katex-display .katex .mfrac {
+  margin: 0 1.5px;
 }
 
 /* Shiki code highlighting inside our own code container (transparent background, app mono font). */

@@ -317,6 +317,26 @@ export function stripStreamingIncomplete(text: string): string {
   return out
 }
 
+/** Models often put a formula alone on a line with single `$...$`; render it as display math. */
+function promoteStandaloneMath(text: string): string {
+  if (!text.includes('$')) return text
+  const lines = text.split('\n')
+  const out: string[] = []
+  for (const line of lines) {
+    const m = /^([ \t]*)\$(?!\$)([^\n$]+?)\$(?!\$)[ \t]*$/.exec(line)
+    if (m && /[\\^_=]/.test(m[2])) {
+      if (out.length && out[out.length - 1].trim() !== '') out.push('')
+      out.push(`${m[1]}$$`)
+      out.push(`${m[1]}${m[2]}`)
+      out.push(`${m[1]}$$`)
+      out.push('')
+    } else {
+      out.push(line)
+    }
+  }
+  return out.join('\n')
+}
+
 const SOURCE_PREFIX = 'flowr-source:'
 const stripSrc = (url: string) => (url.startsWith(SOURCE_PREFIX) ? url.slice(SOURCE_PREFIX.length) : url)
 const isExternal = (url: string) => /^https?:\/\//i.test(stripSrc(url))
@@ -653,13 +673,12 @@ const MarkdownBlock = memo(function MarkdownBlock({ block }: { block: string }) 
 })
 
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
-  const source = useMemo(
-    () =>
-      streaming
-        ? prepareStreamingMarkdown(hideIncompleteLinks(stripStreamingIncomplete(hideIncompleteLinks(text)))).replace(/\*{4,}/g, '')
-        : text,
-    [text, streaming],
-  )
+  const source = useMemo(() => {
+    const base = promoteStandaloneMath(text)
+    return streaming
+      ? prepareStreamingMarkdown(hideIncompleteLinks(stripStreamingIncomplete(hideIncompleteLinks(base)))).replace(/\*{4,}/g, '')
+      : base
+  }, [text, streaming])
   const cleaned = useMemo(() => cleanCitationLinks(normalizeRefLinks(source)), [source])
   const blocks = useMemo(() => splitMarkdownBlocks(cleaned), [cleaned])
   const rootRef = useRef<HTMLDivElement>(null)

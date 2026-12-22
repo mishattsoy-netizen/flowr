@@ -657,6 +657,7 @@ export default function ChatPage() {
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
+  const anchorExpectedRef = useRef(0)
   const userScrollingRef = useRef(false)
   const scrollTrimTimerRef = useRef<number | null>(null)
   const spacerHRef = useRef(100)
@@ -685,7 +686,7 @@ export default function ChatPage() {
       anchorAnimRef.current = null
     }
   }
-  const scheduleFreeTrim = (delay = 170) => {
+  const scheduleFreeTrim = (delay = 380) => {
     userScrollingRef.current = true
     if (scrollTrimTimerRef.current !== null) window.clearTimeout(scrollTrimTimerRef.current)
     scrollTrimTimerRef.current = window.setTimeout(() => {
@@ -754,8 +755,10 @@ export default function ChatPage() {
         if (!cur || scrollModeRef.current !== 'anchor') return
         const start = cur.scrollTop
         const delta = target - start
+        anchorExpectedRef.current = start
         if (reduce || Math.abs(delta) < 2) {
           cur.scrollTop = target
+          anchorExpectedRef.current = target
           return
         }
         // Own rAF animation: user wheel/touch can cancel it at the exact current pixel with no
@@ -769,7 +772,9 @@ export default function ChatPage() {
           }
           const p = Math.min(1, (now - t0) / duration)
           const eased = 1 - Math.pow(1 - p, 3)
-          cur.scrollTop = start + delta * eased
+          const value = start + delta * eased
+          anchorExpectedRef.current = value
+          cur.scrollTop = value
           if (p < 1) anchorAnimRef.current = requestAnimationFrame(step)
           else anchorAnimRef.current = null
         }
@@ -1239,6 +1244,12 @@ export default function ChatPage() {
         onTouchMove={(e) => {
           const el = e.currentTarget
           takeOverScroll(el)
+        }}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) takeOverScroll(e.currentTarget)
+        }}
+        onKeyDown={(e) => {
+          if (/^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) takeOverScroll(e.currentTarget)
         }}
         onMouseUp={handleSelection}
         onScroll={(e) => {

@@ -183,6 +183,18 @@ Quick check: $$10\,000 \cdot 1.1^2 = 12\,100`, { streaming: true })
     expect(widths.reduce((a, b) => a + b, 0)).toBeGreaterThan(99)
   })
 
+  it('promotes standalone single-dollar formulas to display math (breathing room)', () => {
+    const html = render(String.raw`Step 1: formula below
+$v_e = \sqrt{\frac{2GM}{R}}$
+
+After.`)
+    expect(html).toContain('katex-display')
+    expect(html).not.toContain('katex-error')
+    expect(html).not.toContain('$v_e')
+    expect(html).toContain('Step')
+    expect(html).toContain('After.')
+  })
+
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
     expect(html).toContain('<hr class="mb-8 mt-6 border-[var(--bone-10)]"')
