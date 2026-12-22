@@ -952,7 +952,7 @@ export function Composer(props: ComposerProps) {
                     }}
                   >
                     <Settings2 className={ICON} strokeWidth={2} />
-                    <span className="flex-1 font-medium text-[var(--bone-60)]">Model settings</span>
+                    <span className="flex-1 font-normal text-[var(--bone-60)]">Model settings</span>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
                 </>
