@@ -1155,7 +1155,12 @@ export default function ChatPage() {
         ) : (
           <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4 pt-2">
             {messages.map((m, i) => (
-              <div key={m.id} data-msg-id={m.id} data-msg-role={m.role}>
+              <div
+                key={m.id}
+                data-msg-id={m.id}
+                data-msg-role={m.role}
+                className={m.role === 'assistant' && i === messages.length - 1 ? 'pb-[100px]' : undefined}
+              >
                 <MessageRow
                   m={m}
                   settings={chatSettings}
