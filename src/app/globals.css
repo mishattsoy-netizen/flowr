@@ -2298,7 +2298,7 @@ a:focus:not(:focus-visible),
   gap: var(--menu-item-gap);
   width: 100%;
   min-height: var(--menu-item-height);
-  padding: var(--menu-item-pad-y) var(--menu-item-pad-x);
+  padding: calc(var(--menu-item-pad-y) + 1px) var(--menu-item-pad-x) var(--menu-item-pad-y);
   border-radius: var(--menu-item-radius);
   font-size: var(--menu-item-font-size);
   line-height: 1.25;
@@ -2309,7 +2309,7 @@ a:focus:not(:focus-visible),
   transition: none;
 }
 .popup-item { color: inherit; opacity: 1; }
-.flowr-menu-item:hover, .popup-item:hover { background-color: var(--hover-bg); }
+.flowr-menu-item:hover, .popup-item:hover { background-color: var(--hover-bg); color: var(--bone-100); }
 .flowr-menu-item:disabled, .popup-item:disabled, .flowr-menu-item-danger:disabled { opacity: .4; cursor: default; background-color: transparent; }
 .flowr-menu-item.cursor-default:hover, .popup-item.cursor-default:hover { background-color: transparent; }
 .flowr-menu-item[aria-selected="true"] { color: var(--bone-100); font-weight: var(--weight-medium); }
