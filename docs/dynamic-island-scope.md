@@ -1,7 +1,7 @@
 # Activity island (sidebar dynamic island) — scope
 
-> Status: **in progress — 5i.1–5i.5 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open), inline command approvals, Settings toggle. Next: 5i.7 worker rows (when delegation ships), 5i.8 live verification. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
-> Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats, subagents, anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
+> Status: **in progress — 5i.1–5i.5 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open), inline command approvals, Settings toggle. 5i.7 (worker rows) dropped — subagents show as their parent chat's row. Left: 5i.8 live verification in Electron. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
+> Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats (subagents appear as their parent chat's row), anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
 
 ## Decisions locked (2026-12-22)
 
@@ -10,7 +10,7 @@
 3. **Idle = tiny dim capsule**, always there, no motion. It expands only when something needs the user, or on hover/click.
 4. **Questions and delete confirmations are NOT answered from the island** (decided 2026-12-22, supersedes the earlier 5i.6 plan): they stay **"Needs your answer"** rows — the island flags them, and clicking the row opens that chat at the card so you answer in context. Only command approvals (single-button decisions) are resolved inline.
 5. **Several chats:** expanded shows up to 3 rows + a "+N more" button that reveals the rest; compact shows the top item + a count. Several approvals in the **same** chat render as stacked blocks inside that chat's single approval row, and `chatStore` keeps the session in `waitingApproval` until the last pending approval is resolved.
-6. **Subagents:** rows designed now against the existing `WorkerState` model and `TeamPanel`; real rows appear when delegation ships.
+6. **Subagents are NOT separate rows** (decided 2026-12-22, supersedes 5i.7): delegation work belongs to its parent chat — the island shows only the parent chat's row (running / approval / ready), and subagent detail stays inside the chat's own team panel. No worker rows, no worker counts in the island.
 
 ## Today (what exists to build on)
 
@@ -44,7 +44,7 @@ The island shows the highest-priority item that exists; every lower item collaps
 | 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Amber dot + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
 | 3 | `delete` | A delete-confirmation card is unresolved | Amber dot + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
 | 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** (chevron-down) |
-| 5 | `running` / `queued` | Live turn session on any chat | Blue pulsing dot + chat title + live status word + elapsed timer | Status line + **Stop**; worker rows indented under the parent (name · current step · steps) when `workers` is non-empty |
+| 5 | `running` / `queued` | Live turn session on any chat (a parent chat with subagents is one row — no worker rows) | Blue pulsing dot + chat title + live status word + elapsed timer | Status line + **Stop** |
 | 6 | `ready` | Finished reply the user hasn't seen (`unread`, or finished while another page was open) | White dot + "Reply ready" | Click or the chevron-down button opens the chat and clears the row |
 | 7 | idle | Nothing above | Dim capsule with the Flowr activity glyph; no text | Quiet line "Nothing running" + link to the chat list |
 
@@ -77,7 +77,7 @@ Rules:
 
 ## Non-goals for v1
 
-OS notifications / toasts / sound; an island outside the sidebar (topbar, floating over the main area); user-configurable widgets or third-party plugins in the island; delegating subagents (display only once they exist); a dedicated inbox page; mobile/keyboard-only navigation beyond Escape to collapse.
+OS notifications / toasts / sound; an island outside the sidebar (topbar, floating over the main area); user-configurable widgets or third-party plugins in the island; per-subagent rows (a delegated run shows as its parent chat's row); a dedicated inbox page; mobile/keyboard-only navigation beyond Escape to collapse.
 
 ## Safety and constraints
 
@@ -106,5 +106,5 @@ OS notifications / toasts / sound; an island outside the sidebar (topbar, floati
 - **5i.4 Attention rows A** ✅: pending `run_command` approvals render inline (amber dot, chat title, mono command box, **Deny** · **Always allow `<prefix>`** · **Run once** → `resolveApproval` by id, works for background chats; row disappears when the server resolves it and the chat keeps running). Question / delete cards (`input` rows) open the chat at the card via the row or the chevron (inline answering is 5i.6). Pin button in the header shares the 28px row-action slot (solid `bone-10` hover fill) so it lines up with the row chevrons/stop buttons.
 - **5i.5 Server inbox** ✅: `GET /api/ai/chat/inbox` (`buildInbox(registry, bridge)` → live sessions + pending approvals mapped to their chatId); the island polls every 2.5 s through `chatStore.syncServerInbox()`, merges detached turns into `sessions` as `remote` rows (so the sidebar chat-list dots and the island both light up after a refresh without opening the chat), stores server-known approvals in a module map merged by `pendingApprovalsFor`, and marks a detached turn that finished while away as unread. The island also calls `loadConversations()` on mount (the chat list was otherwise only loaded by the Chat view). Row order is sticky (`orderRef`): on-screen rows keep their positions, new rows slot in by priority — two equal-priority approvals no longer swap places on each poll. Refreshed pending-approval chats keep their header: the active-turn endpoint keeps the last status label while the session is live (`waiting_approval` or running — `tool_call`/`thinking`/`text` events no longer clear it, matching the live SSE stream), so the status line + timer + steps disclosure stay above the approval card and through the continuation after approving; the in-flight tool in reconstructed steps is shown as running instead of the journal's crash-recovery "Interrupted before finishing." error. Known gap: the status text of a detached remote turn is generic ("Working…") until that chat is opened.
 - **5i.6 Answer-for-chat** ⏸ dropped (2026-12-22): questions and deletes stay open-at-card; no `/api/ai/chat/answer`, no detached follow-up turn from the island.
-- **5i.7 Worker rows**: render `WorkerState` rows under their parent session (design now, real data with delegation).
+- **5i.7 Worker rows** ⏸ dropped (2026-12-22): subagents are represented by their parent chat's single row; the chat's own team panel keeps the per-worker detail.
 - **5i.8 Live verification** in Electron (real background turn, real approval/question/delete from the island, reload, collapsed sidebar).
