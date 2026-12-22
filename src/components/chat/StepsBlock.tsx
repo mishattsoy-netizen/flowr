@@ -667,6 +667,7 @@ export function StepsBlock({
   const [openAll, setOpenAll] = useState(false)
   const total = tools.length + (reasoning ? 1 : 0)
   const hasDetails = total > 0
+  const canOpen = hasDetails || !streaming
   // Live rows appear even without tools/reasoning (waiting loader → status → frozen final summary).
   if (!streaming && !hasDetails && !finalStatus) return null
 
@@ -679,11 +680,12 @@ export function StepsBlock({
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        disabled={!hasDetails}
+        disabled={!canOpen}
+        aria-expanded={canOpen ? openAll : undefined}
         className={cn(
           'flex min-h-8 w-fit max-w-full items-center py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors',
-          hasDetails && 'hover:text-[var(--bone-100)]',
-          !hasDetails && 'cursor-default pointer-events-none',
+          canOpen && 'hover:text-[var(--bone-100)]',
+          !canOpen && 'cursor-default pointer-events-none',
         )}
       >
         <StatusLine
@@ -695,17 +697,23 @@ export function StepsBlock({
           statusStartedAt={statusStartedAt}
           frozenMs={!streaming && finalStatus && hasDuration ? durationMs : undefined}
           showTimer={!!streaming || (!!finalStatus && hasDuration)}
-          trailing={hasDetails ? <Arrow open={openAll} /> : undefined}
+          trailing={canOpen ? <Arrow open={openAll} /> : undefined}
         />
       </button>
 
-      {hasDetails ? (
+      {canOpen ? (
         <Collapse open={openAll}>
           <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]">
-            {reasoning ? <ReasoningStep text={reasoning} first /> : null}
-            {tools.map((t, i) => (
-              <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
-            ))}
+            {hasDetails ? (
+              <>
+                {reasoning ? <ReasoningStep text={reasoning} first /> : null}
+                {tools.map((t, i) => (
+                  <ToolStep key={`${t.id}-${i}`} tool={t} first={!reasoning && i === 0} />
+                ))}
+              </>
+            ) : (
+              <div className="px-3 py-2 text-[13px] text-[var(--bone-60)]">Answered directly — no tool calls or thinking steps.</div>
+            )}
           </div>
         </Collapse>
       ) : null}

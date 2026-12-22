@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { createContext, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -493,8 +493,73 @@ const markdownComponents: Components = {
   ),
 }
 
+/** Split markdown into top-level blocks (blank-line separated, fence/math aware) so completed
+ *  blocks can be memoized and only the growing block re-renders during reveal. */
+function splitMarkdownBlocks(src: string): string[] {
+  const lines = src.split('\n')
+  const blocks: string[] = []
+  let cur: string[] = []
+  let inFence = false
+  let inMath = false
+  const flush = () => {
+    if (!cur.length) return
+    const t = cur.join('\n').trim()
+    if (t) blocks.push(t)
+    cur = []
+  }
+  for (const line of lines) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence
+      cur.push(line)
+      continue
+    }
+    if (!inFence) {
+      const dd = (line.match(/(^|[^\\])\$\$/g) || []).length
+      if (inMath) {
+        if (dd % 2 === 1) inMath = false
+      } else if (dd % 2 === 1) {
+        inMath = true
+      }
+      if (line.trim() === '' && !inMath) {
+        flush()
+        continue
+      }
+    }
+    cur.push(line)
+  }
+  flush()
+  return blocks.length ? blocks : [src]
+}
+
+/** One memoized markdown block; earlier blocks don't re-parse while the last one streams in. */
+const MarkdownBlock = memo(function MarkdownBlock({ block }: { block: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
+      rehypePlugins={[
+        rehypeRaw,
+        [rehypeSanitize, sanitizeSchema],
+        [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
+        rehypeFade,
+      ]}
+      urlTransform={(url) => safeUrl(url)}
+      components={markdownComponents}
+    >
+      {block}
+    </ReactMarkdown>
+  )
+})
+
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
-  const source = streaming ? prepareStreamingMarkdown(hideIncompleteLinks(stripStreamingIncomplete(hideIncompleteLinks(text)))) : text
+  const source = useMemo(
+    () =>
+      streaming
+        ? prepareStreamingMarkdown(hideIncompleteLinks(stripStreamingIncomplete(hideIncompleteLinks(text)))).replace(/\*{4,}/g, '')
+        : text,
+    [text, streaming],
+  )
+  const cleaned = useMemo(() => cleanCitationLinks(normalizeRefLinks(source)), [source])
+  const blocks = useMemo(() => splitMarkdownBlocks(cleaned), [cleaned])
   const rootRef = useRef<HTMLDivElement>(null)
   const seenWords = useRef<Set<string>>(new Set())
   const prevHead = useRef('')
@@ -524,26 +589,16 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       if (seenWords.current.has(id)) continue
       seenWords.current.add(id)
       el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 470)
+      window.setTimeout(() => el.classList.remove('word-in'), 640)
     }
   }, [source, streaming])
 
   return (
     <div ref={rootRef} className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', streaming && 'is-streaming', className)}>
       <StreamingContext.Provider value={!!streaming}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
-        rehypePlugins={[
-          rehypeRaw,
-          [rehypeSanitize, sanitizeSchema],
-          [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
-          rehypeFade,
-        ]}
-        urlTransform={(url) => safeUrl(url)}
-        components={markdownComponents}
-      >
-        {cleanCitationLinks(normalizeRefLinks(source))}
-      </ReactMarkdown>
+        {blocks.map((block, i) => (
+          <MarkdownBlock key={i} block={block} />
+        ))}
       </StreamingContext.Provider>
     </div>
   )

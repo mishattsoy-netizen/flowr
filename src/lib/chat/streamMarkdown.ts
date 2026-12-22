@@ -89,6 +89,15 @@ function closeInline(text: string): string {
   let i = 0
 
   while (i < text.length) {
+    // A line of 3+ asterisks/underscores is a thematic break, never emphasis (prevents `*** ` → `*****`).
+    if (i === 0 || text[i - 1] === '\n') {
+      const hr = /^[ \t]*(?:(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})(?=\n|$)/.exec(text.slice(i))
+      if (hr) {
+        out += hr[0]
+        i += hr[0].length
+        continue
+      }
+    }
     const ch = text[i]
     if (ch === '\\' && i + 1 < text.length) {
       out += ch + text[i + 1]

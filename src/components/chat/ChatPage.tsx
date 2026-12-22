@@ -411,7 +411,10 @@ function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: str
 
 function AssistantMarkdown({ id, text, live, streaming }: { id: string; text: string; live: boolean; streaming: boolean }) {
   const shown = useSmoothText(id, text, live)
-  return <ChatMarkdown text={shown} streaming={streaming} />
+  // Keep streaming treatment (partial-markdown handling + new-word fade) active while the
+  // local reveal is still catching up, even after the server has finished the answer.
+  const revealing = shown.length < text.length
+  return <ChatMarkdown text={shown} streaming={streaming || revealing} />
 }
 
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
