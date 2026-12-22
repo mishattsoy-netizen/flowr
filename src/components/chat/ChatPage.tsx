@@ -42,6 +42,8 @@ import {
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { PromptRail } from './PromptRail'
+import { matchesShortcut } from '@/lib/shortcuts'
 import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
 import { useNowMinute } from './useNowMinute'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
@@ -723,6 +725,8 @@ export default function ChatPage() {
   const openScrollPendingRef = useRef<string | null>(null)
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
+  /** Active prompt index reported by the prompt rail (for Alt+↑/↓ jump keys). */
+  const activePromptIdxRef = useRef(0)
   const anchorAnimRef = useRef<number | null>(null)
   const anchorPad0Ref = useRef(0)
   const anchorContent0Ref = useRef(0)
@@ -759,6 +763,46 @@ export default function ChatPage() {
     // stops at "my message at top" and never enters the blank gap.
     cancelAnchorAnim()
   }
+  // Prompt rail + jump keys: scroll to a user prompt and pause the send-anchor so the jump sticks.
+  const promptList = useMemo(
+    () => messages.filter((m) => m.role === 'user' && m.content.trim()).map((m) => ({ id: m.id, text: m.content })),
+    [messages],
+  )
+  const jumpToPrompt = useCallback((id: string) => {
+    const el = scrollRef.current
+    if (!el) return
+    const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
+    if (!node) return
+    cancelAnchorAnim()
+    scrollModeRef.current = null
+    anchoredUserIdRef.current = null
+    const elRect = el.getBoundingClientRect()
+    const nodeRect = node.getBoundingClientRect()
+    const target = Math.max(0, el.scrollTop + (nodeRect.top - elRect.top) - 78)
+    el.scrollTo({ top: target, behavior: 'smooth' })
+  }, [])
+  const handleActivePrompt = useCallback((index: number) => {
+    activePromptIdxRef.current = index
+  }, [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return
+      const t = e.target as HTMLElement | null
+      const tag = t?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return
+      if (promptList.length < 2) return
+      let dir: 1 | -1 | 0 = 0
+      if (matchesShortcut(e, 'chatPrevPrompt')) dir = -1
+      else if (matchesShortcut(e, 'chatNextPrompt')) dir = 1
+      if (!dir) return
+      e.preventDefault()
+      const cur = Math.max(0, Math.min(promptList.length - 1, activePromptIdxRef.current))
+      const next = Math.max(0, Math.min(promptList.length - 1, cur + dir))
+      jumpToPrompt(promptList[next].id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [promptList, jumpToPrompt])
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
     if (Math.abs(next - spacerHRef.current) < 1) return
@@ -1309,8 +1353,9 @@ export default function ChatPage() {
       ) : null}
 
       {/* Thread */}
-      <div
-        ref={scrollRef}
+      <div className="relative flex min-h-0 flex-1">
+        <div
+          ref={scrollRef}
         onWheel={(e) => {
           const el = e.currentTarget
           takeOverScroll(el)
@@ -1391,6 +1436,15 @@ export default function ChatPage() {
             <div ref={spacerRef} aria-hidden="true" className="shrink-0" style={{ height: 'var(--chat-spacer, 100px)' }} />
           </div>
         )}
+        </div>
+        {!empty ? (
+          <PromptRail
+            scrollerRef={scrollRef}
+            prompts={promptList}
+            onJump={jumpToPrompt}
+            onActiveChange={handleActivePrompt}
+          />
+        ) : null}
       </div>
 
       {/* Composer — on the empty landing it sits inside the centered hero above */}

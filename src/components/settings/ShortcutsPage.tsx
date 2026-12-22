@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { currentPlatform, shortcutDisplayTokens, shortcutFromEvent, type Platform } from "@/lib/platform";
 import { SHORTCUT_GROUPS } from "./catalog";
+import { loadShortcutOverrides, saveShortcutOverrides } from "@/lib/shortcuts";
 import { FOCUS_RING, Kbd, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, TRANSITION } from "./kit";
 
 /**
@@ -35,6 +36,11 @@ export function ShortcutsPage() {
   const [overrides, setOverrides] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState<string | null>(null);
 
+  // Overrides live in localStorage (per device) and are shared with the real key handlers.
+  useEffect(() => {
+    setOverrides(loadShortcutOverrides());
+  }, []);
+
   useEffect(() => {
     if (!editing) return;
     const onKey = (e: KeyboardEvent) => {
@@ -47,7 +53,9 @@ export function ShortcutsPage() {
       }
       const tokens = shortcutFromEvent(e, platform);
       if (!tokens) return;
-      setOverrides((prev) => ({ ...prev, [editing]: tokens }));
+      const next = { ...loadShortcutOverrides(), [editing]: tokens };
+      saveShortcutOverrides(next);
+      setOverrides(next);
       setEditing(null);
     };
     window.addEventListener("keydown", onKey, true);
@@ -61,7 +69,7 @@ export function ShortcutsPage() {
       title="Shortcuts"
       lead={`Keyboard shortcuts on ${platform === "mac" ? "macOS" : platform === "windows" ? "Windows" : "Linux"}. Click a shortcut and press a new key combination to change it.`}
       actions={
-        <SettingsButton variant="ghost" disabled={!hasOverrides} onClick={() => { setOverrides({}); setEditing(null); }}>
+        <SettingsButton variant="ghost" disabled={!hasOverrides} onClick={() => { saveShortcutOverrides({}); setOverrides({}); setEditing(null); }}>
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
           Reset to defaults
         </SettingsButton>
@@ -98,7 +106,7 @@ export function ShortcutsPage() {
       <SettingsNote>
         {editing
           ? "Press the new combination, or Escape to cancel."
-          : "Shortcuts are a preview — new bindings are remembered only while this page is open."}
+          : "Bindings are saved on this device. Chat navigation (previous/next prompt, find in chat) is active now; the other actions are shown for reference."}
       </SettingsNote>
     </SettingsPage>
   );

@@ -1,6 +1,6 @@
 # Chat polish scope (v0.1)
 
-> Status: **in progress — 5k.1 built** (2026-12-23). Slice 5k.
+> Status: **in progress — 5k.1–5k.2 built** (2026-12-23). Slice 5k.
 > Goal: make long chats navigable and let you act on messages without leaving the keyboard: prompt rail, jump keys, search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
 
 ## Decisions (locked with the user)
@@ -27,7 +27,7 @@ Old chats have no `at` → time-ago is simply not shown (no invented times).
 
 `src/components/chat/PromptRail.tsx` + pure helper `src/lib/chat/promptMarks.ts` (layout + truncation, unit-tested).
 
-- One line per **user** message. Vertical position = proportional to the message's offset in the scroll content, with a minimum gap (6 px) so lines never overlap; long chats compress rather than overlap.
+- One line per **user** message. Vertical position = proportional to the message's offset in the scroll content, with a minimum gap (10 px — also the hit-target height) so lines never overlap; long chats compress rather than overlap.
 - Line length encodes prompt length, clamped 8–20 px; rest state: dim (~0.55 opacity), 24 px hover zone on the right edge of the thread wrapper; only the strip takes pointer events.
 - Hover strip → lines grow to 16 px wide, opacity 1, zone 28 px, 150 ms ease; hover out reverses.
 - Active prompt (top-most prompt above the viewport centre, or nearest) is brighter + longer.

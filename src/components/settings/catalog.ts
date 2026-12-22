@@ -33,6 +33,14 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    label: "Chat",
+    items: [
+      { id: "chatPrevPrompt", label: "Previous prompt", tokens: ["Alt", "↑"] },
+      { id: "chatNextPrompt", label: "Next prompt", tokens: ["Alt", "↓"] },
+      { id: "chatFind", label: "Find in chat", tokens: ["Mod", "F"] },
+    ],
+  },
+  {
     label: "Workspace",
     items: [
       { id: "splitView", label: "Toggle split view", tokens: ["Mod", "E"] },
