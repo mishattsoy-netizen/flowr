@@ -19,6 +19,7 @@ import { TurnSessionRegistry } from './sessions'
 import { createActiveTurnHandler, createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
 import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJournal'
 import { loadAttachmentMeta, storeAttachment } from '@/lib/vault/attachments'
+import { buildTinyPdf } from '@/lib/attachments/pdfFixture'
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -1176,6 +1177,26 @@ describe('Slice 5e — attachments in chat', () => {
     expect(turns[0].content).toBe('summarize')
     expect(turns[0].meta?.attachments?.[0]).toMatchObject({ id: att.id, name: 'notes.txt', kind: 'text', chars: full.length })
     expect(saved!.body).not.toContain(full.trim())
+  })
+
+
+  it('renders PDF pages to images for vision models without native PDF input', async () => {
+    const pdf = await storeAttachment(vaultDir, { name: 'report.pdf', bytes: buildTinyPdf(2) })
+    const visionNoPdf = { provider: 'lmstudio', model: 'qwen-vl', vision: true, video: false, pdf: false, maxImageCount: 3, maxImageBytes: 2 * 1024 * 1024 }
+    const m = scriptedModel([{ text: 'read it' }])
+    const { chat } = handlers(m.client, {}, { getCapabilities: async () => visionNoPdf })
+    const res = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'read this pdf', attachments: [{ id: pdf.id }] })))
+    expect(res.done).toBe(true)
+    expect(res.frames.some((f) => typeof f.error === 'string')).toBe(false)
+    const sent = m.calls[0].messages[m.calls[0].messages.length - 1]
+    expect(sent.attachments).toHaveLength(2)
+    expect(sent.attachments?.[0]).toMatchObject({ kind: 'image', mime: 'image/jpeg' })
+    expect(sent.attachments?.[0].name).toContain('page 1')
+    expect(sent.attachments?.[1].name).toContain('page 2')
+    expect(sent.attachments?.[0].data[0]).toBe(0xff)
+    expect(sent.attachments?.[0].data[1]).toBe(0xd8)
+    expect(sent.content).toContain('text extracted; 2 page images attached')
+    expect(sent.content).toContain('Page 1')
   })
 
   it('sends image bytes only to vision models and blocks text-only models before the model call', async () => {

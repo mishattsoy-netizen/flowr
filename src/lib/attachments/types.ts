@@ -71,7 +71,7 @@ export interface ModelCapabilities {
 export interface AttachmentState {
   status: 'ready' | 'unsupported' | 'error';
   label: string;
-  mode?: 'image' | 'video' | 'pdf' | 'text' | 'reference';
+  mode?: 'image' | 'video' | 'pdf' | 'pdf-pages' | 'text' | 'reference';
 }
 
 // Limits aligned with Hermes desktop/gateway attachments:

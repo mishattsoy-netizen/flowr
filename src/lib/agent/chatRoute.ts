@@ -49,6 +49,7 @@ import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
 import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } from '@/lib/vault/attachments';
 import { attachmentManifestBlock, attachmentTwinBlock } from '@/lib/attachments/manifest';
+import { renderPdfPageImages } from '@/lib/attachments/pdfPages';
 import { ensureImageTwins } from './imageTwin';
 
 /**
@@ -232,6 +233,46 @@ export async function summariseTurns(model: ModelClient, input: SummariseInput):
   return { summary, covered: covered.length, tokensBefore, tokensAfter }
 }
 
+/**
+ * PDF pages for vision models without native PDF input: render pages to JPEG and include extracted
+ * text when available. Returns a text block for the manifest/context (or '' when nothing worked).
+ */
+async function pdfVisionInput(
+  vaultDir: string,
+  att: import('@/lib/attachments/types').AttachmentMeta,
+  maxPages: number,
+): Promise<{ parts: import('./models/types').ModelAttachment[]; block: string }> {
+  const parts: import('./models/types').ModelAttachment[] = []
+  try {
+    const { bytes } = await readAttachmentBytes(vaultDir, att.path)
+    const rendered = await renderPdfPageImages(bytes, { maxPages })
+    for (const img of rendered.images) {
+      parts.push({ kind: 'image', mime: img.mime, data: img.data, name: `${att.name} — page ${img.page}` })
+    }
+    if (parts.length) {
+      const text = att.chars ? await readAttachmentText(vaultDir, att) : ''
+      const notes = [rendered.notice, att.notice && !text ? att.notice : null].filter(Boolean).join(' ')
+      const suffix = notes ? `; ${notes}` : ''
+      const block = text.trim()
+        ? `[Attached PDF: ${att.name} — text extracted; ${parts.length} page image${parts.length === 1 ? '' : 's'} attached${suffix}]\n${text}`
+        : `[Attached PDF: ${att.name} — ${parts.length} page image${parts.length === 1 ? '' : 's'} attached${suffix}]`
+      return { parts, block }
+    }
+    const fallbackNote = rendered.notice || 'page rendering unavailable'
+    if (att.chars) {
+      const text = await readAttachmentText(vaultDir, att)
+      return { parts: [], block: `[Attached file: ${att.name}]\n${text}` }
+    }
+    return { parts: [], block: `[Attached PDF: ${att.name} — could not render page images (${fallbackNote}).]` }
+  } catch (err) {
+    if (att.chars) {
+      const text = await readAttachmentText(vaultDir, att)
+      return { parts: [], block: `[Attached file: ${att.name}]\n${text}` }
+    }
+    return { parts: [], block: `[Attached PDF: ${att.name} — could not be read (${err instanceof Error ? err.message : String(err)}).]` }
+  }
+}
+
 async function attachmentInputFromMetas(
   vaultDir: string,
   metas: import('@/lib/attachments/types').AttachmentMeta[],
@@ -239,17 +280,24 @@ async function attachmentInputFromMetas(
 ): Promise<{ parts: import('./models/types').ModelAttachment[]; blocks: string[] }> {
   const parts: import('./models/types').ModelAttachment[] = []
   const blocks: string[] = []
+  let imageBudget = caps.vision ? Math.max(0, caps.maxImageCount) : 0
   for (const att of metas) {
     try {
       if (att.kind === 'image' && caps.vision) {
         const { bytes } = await readAttachmentBytes(vaultDir, att.path)
         parts.push({ kind: 'image', mime: att.mime, data: bytes, name: att.name })
+        imageBudget = Math.max(0, imageBudget - 1)
       } else if (att.kind === 'video' && caps.video) {
         const { bytes } = await readAttachmentBytes(vaultDir, att.path)
         parts.push({ kind: 'video', mime: att.mime, data: bytes, name: att.name })
       } else if (att.kind === 'pdf' && caps.pdf) {
         const { bytes } = await readAttachmentBytes(vaultDir, att.path)
         parts.push({ kind: 'pdf', mime: att.mime || 'application/pdf', data: bytes, name: att.name })
+      } else if (att.kind === 'pdf' && caps.vision && att.path && imageBudget > 0) {
+        const res = await pdfVisionInput(vaultDir, att, Math.min(5, imageBudget))
+        parts.push(...res.parts)
+        imageBudget = Math.max(0, imageBudget - res.parts.length)
+        if (res.block) blocks.push(res.block)
       } else if (att.kind === 'text' || att.kind === 'pdf') {
         const text = await readAttachmentText(vaultDir, att)
         if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
@@ -485,6 +533,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               )
             }
             const blocks: string[] = []
+            let imageBudget = capabilities?.vision ? Math.max(0, capabilities.maxImageCount) : 0
             for (const att of attachments) {
               if (att.kind === 'pdf' && capabilities?.pdf) {
                 // Native file/PDF input: send the PDF itself instead of extracted text.
@@ -494,10 +543,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 } catch (e) {
                   return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))
                 }
+              } else if (att.kind === 'pdf' && capabilities?.vision && att.path && imageBudget > 0) {
+                // Vision model without native PDF input: attach rendered page images (+ extracted text when present).
+                const res = await pdfVisionInput(vaultDir, att, Math.min(5, imageBudget))
+                attachmentParts.push(...res.parts)
+                imageBudget = Math.max(0, imageBudget - res.parts.length)
+                if (res.block) blocks.push(res.block)
               } else if ((att.kind === 'image' && capabilities?.vision) || (att.kind === 'video' && capabilities?.video)) {
                 try {
                   const { bytes } = await readAttachmentBytes(vaultDir, att.path)
                   attachmentParts.push({ kind: att.kind, mime: att.mime, data: bytes, name: att.name })
+                  if (att.kind === 'image') imageBudget = Math.max(0, imageBudget - 1)
                   if (att.kind === 'image' && !att.twin) imageTwinTargets.push(att)
                 } catch (e) {
                   return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))

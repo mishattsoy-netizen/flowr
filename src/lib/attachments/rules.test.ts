@@ -39,15 +39,21 @@ describe('attachment capability rules', () => {
     expect(attachmentState(v, noVideo)).toMatchObject({ status: 'ready', mode: 'reference', label: 'Video · transcribe with media_transcribe' });
   });
 
-  it('sends PDFs as files when the model accepts PDF/file input, otherwise extracted text', () => {
+  it('sends PDFs as files natively, page images for vision models, or extracted text for text-only models', () => {
     const pdf = att({ kind: 'pdf', mime: 'application/pdf', chars: 1200 });
     expect(attachmentState(pdf, cap({ pdf: true }))).toMatchObject({ status: 'ready', mode: 'pdf' });
     expect(attachmentState(pdf, cap({ pdf: true })).label).toContain('sent as file');
-    expect(attachmentState(pdf, cap({ pdf: false })).label).toContain('text extracted');
-    // scanned PDF works natively when the model takes files
+    // vision without native PDF: text + rendered page images
+    expect(attachmentState(pdf, cap({ pdf: false, vision: true }))).toMatchObject({ status: 'ready', mode: 'pdf-pages' });
+    expect(attachmentState(pdf, cap({ pdf: false, vision: true })).label).toBe('PDF · text + page images');
+    // text-only model: extracted text
+    expect(attachmentState(pdf, cap({ pdf: false, vision: false })).label).toContain('text extracted');
+    // scanned PDF works natively when the model takes files, and as page images with vision
     const scanned = att({ kind: 'pdf', mime: 'application/pdf', chars: 0, notice: 'scanned' });
     expect(attachmentState(scanned, cap({ pdf: true })).status).toBe('ready');
-    expect(attachmentState(scanned, cap({ pdf: false })).status).toBe('unsupported');
+    expect(attachmentState(scanned, cap({ pdf: false, vision: true }))).toMatchObject({ status: 'ready', mode: 'pdf-pages' });
+    expect(attachmentState(scanned, cap({ pdf: false, vision: true })).label).toBe('PDF · page images (no selectable text)');
+    expect(attachmentState(scanned, cap({ pdf: false, vision: false })).status).toBe('unsupported');
   });
 
   it('allows audio for transcription and rejects other binaries clearly', () => {

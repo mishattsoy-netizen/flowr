@@ -30,9 +30,20 @@ export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | nu
       if (!cap.video) return { status: 'ready', label: 'Video · transcribe with media_transcribe', mode: 'reference' };
       return { status: 'ready', label: 'Video · sent as video', mode: 'video' };
     case 'pdf':
-      // Like Hermes: model accepts file/PDF input → send the PDF as a file; otherwise extracted text.
-      if (cap.pdf && att.path) return { status: 'ready', label: 'PDF · sent as file', mode: 'pdf' };
+      // Native PDF input → send the file; vision models without native PDF → rendered page images (+ text);
+      // text-only models → extracted text; no text and no vision → explicit scanned-PDF notice.
       if (att.error) return { status: 'error', label: att.error };
+      if (cap.pdf && att.path) return { status: 'ready', label: 'PDF · sent as file', mode: 'pdf' };
+      if (cap.vision && att.path) {
+        if (att.chars) {
+          return { status: 'ready', label: 'PDF · text + page images', mode: 'pdf-pages' };
+        }
+        return {
+          status: 'ready',
+          label: att.notice ? 'PDF · page images (no selectable text)' : 'PDF · page images',
+          mode: 'pdf-pages',
+        };
+      }
       if (!att.chars) {
         return { status: 'unsupported', label: att.notice || 'PDF — no readable text (scanned PDF?)' };
       }

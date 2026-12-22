@@ -982,12 +982,12 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [x] Re-attach raw image pixels only for the last 1–2 turns when the model has vision (or on explicit request); older turns rely on the caption + manifest.
   - [x] For large text/PDF keep extracted text in history when it fits; otherwise keep a summary + id and let the agent fetch it via assets tool (`read_attachment` / `view_attachment`).
   - [x] Expose `read_attachment(id)` / `view_attachment(id)` for on-demand access.
-- [ ] **5f.3 Capability overrides & fallbacks** — partial: manual per-model capability overrides (vision/PDF/video/audio/tools/context window) + Settings UI + API/config persistence done; image OCR/vision fallback description, PDF page images, audio transcription remain.
+- [x] **5f.3 Capability overrides & fallbacks** ✅ done: manual per-model capability overrides + fallbacks, attachment fallback paths and accurate per-chip labels. Scanned-PDF OCR stays deferred separately (5f.5); vision models now receive rendered PDF page images instead of OCR.
   - [x] Settings → Models manual capability override for local models (vision, PDF/file, audio, tools, context window) — `model_capabilities` map in flowr.yaml, validated PUT/GET `/api/local/config`, applied immediately in capabilities lookup without waiting for TTL, context-window override consumed by chatRoute; ModelsPage section with local model picker, toggles, context window input and Use detected reset.
-  - [ ] Image on a non-vision model: optional OCR/vision-fallback description instead of only blocking, with an explicit "sent as description/OCR" notice.
-  - [ ] PDF on a non-vision model: text extraction (done) plus optional page images when the model has vision.
-  - [ ] Audio transcription support/notice (currently explicitly unsupported).
-  - [ ] Keep per-attachment labels accurate: sent as image / sent as file / extracted text / description / unsupported.
+  - [x] Image on a non-vision model: previously viewed images use their saved digital twin description (5f.2) with the explicit "Image · sent as saved description" chip; a fresh image without a twin still shows the clear unsupported notice (optional OCR engine not added).
+  - [x] PDF page images: native-PDF models get the file; vision models without native PDF input get up to 5 rendered JPEG page images (bounded by `maxImageCount`, 1600px edge, 8 MB/page) plus extracted text when present; scanned PDFs become viewable page images on vision models; text-only models get extracted text / scanned-PDF notice. Applies to new uploads and recent-history reattachment.
+  - [x] Audio transcription support/notice: audio & video chips route to `media_transcribe` (5j) with the "transcribe with media_transcribe" hint.
+  - [x] Per-attachment labels accurate: `PDF · sent as file` / `PDF · text + page images` / `PDF · page images` / `PDF · page images (no selectable text)` / `PDF · text extracted` / `Image · sent as saved description` / `Image · sent as image` / audio+video transcribe labels.
 - [ ] **5f.4 Status polish v2**:
   - [ ] Delay the first live label ~300ms so very fast replies don't flash.
   - [ ] Aggregate repeated tool labels (e.g. "Reading notes (5)") instead of repeating identical statuses.
@@ -995,7 +995,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [ ] Review tool label length so statuses stay one line without mid-sentence cutoffs.
 - [ ] **5f.5 Attachment gaps / housekeeping** — partial: Office/archive extraction added; scanned PDF OCR and optional library view remain.
   - [x] Office docs/archives support: Node-native extraction for DOCX (mammoth → HTML → Turndown markdown, tables), XLSX (custom JSZip/XML parser with shared strings, sheet names, inline strings, numbers; caps 10 sheets/60 rows/20 cols), PPTX (JSZip + `<a:t>` slide text, 80 slides), EPUB (container/OPF spine order, XHTML→markdown, 50 chapters), ZIP (cap 400 entries / 8MB per entry / 60MB total, text/HTML entries, nested Office docs depth 1, binary summary); legacy `.xls`/`.doc`/`.ppt`/`.odt` show clear notices; store timeout/output cap 200k chars, text cache head/tail still 15k; MIME sniffing by extension for OOXML/EPUB/ZIP; `documentKindLabel` labels in chips/rules (`Word document · extracted` etc); live QA uploaded a real DOCX and Gemini answered from extracted text. Tests 1245.
-  - [ ] Scanned PDF OCR path (when no native PDF model).
+  - [ ] Scanned PDF OCR path (when no vision model either) — deferred; vision models cover scanned PDFs via 5f.3 page images.
   - [ ] Clean up orphan `.flowr/cache/attachments/meta` and `text` entries together with orphan assets.
   - [ ] Optional Attachment library view/browser for `assets/chat` (user-facing, not just agent tool).
   - [x] Multi-file mixed-attachment regression live QA: one saved chat with md + image (twin) + DOCX + PDF → Gemini answered all four correctly; follow-up with no attachments (same chatId) recalled Lighthouse budget + exact markdown sentence from rebuilt history; QA chat/assets cleaned up afterward. Non-vision twin fallback remains unit-tested (`Image · sent as saved description`).
