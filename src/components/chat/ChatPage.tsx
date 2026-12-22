@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -40,6 +40,7 @@ import { Tooltip } from '@/components/layout/Tooltip'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
   useChatStore,
+  chatSessionKey,
   estimateHistoryTokens,
   type ChatDisplaySettings,
   type UiMessage,
@@ -52,6 +53,7 @@ import { PromptRail } from './PromptRail'
 import { matchesShortcut } from '@/lib/shortcuts'
 import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
 import { isLongChat } from '@/lib/chat/search'
+import { findNewSinceIndex, readChatSeen, writeChatSeen } from '@/lib/chat/seen'
 import { useChatSearch } from './useChatSearch'
 import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
 import { useNowMinute } from './useNowMinute'
@@ -752,6 +754,15 @@ export default function ChatPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const stickyPromptTextRef = useRef<HTMLSpanElement>(null)
+  /** "New since you left" divider (5k.5): index of the first message newer than the last visit. */
+  const [newSinceIndex, setNewSinceIndex] = useState(-1)
+  /** Chat id whose divider was already computed (once per open). */
+  const dividerForChatRef = useRef<string | null>(null)
+  const activeChatIdRef = useRef<string | null>(null)
+  activeChatIdRef.current = mode === 'chat' ? activeChatId : null
+  /** Last time the bottom of a chat was watched: `{ id, at }` — flushed to storage on leave. */
+  const lastWatchRef = useRef<{ id: string | null; at: number }>({ id: null, at: 0 })
+  const lastSeenWriteRef = useRef(0)
   /** True when the viewport sits >240px into the history above the end of the chat content. */
   const [scrolledUp, setScrolledUp] = useState(false)
   /** Assistant messages that arrived while scrolled up and haven't been seen yet. */
@@ -896,11 +907,25 @@ export default function ChatPage() {
   }, [promptList, jumpToPrompt, openSearch])
   // New-message notice: remember what was on screen while watching the bottom; anything that
   // arrives after the user scrolled into history counts as unread until the bottom is reached.
+  /** Remember that the bottom of the current chat is being watched (for the next visit's divider). */
+  const recordWatching = useCallback(() => {
+    const id = activeChatIdRef.current
+    if (!id) return
+    const now = Date.now()
+    lastWatchRef.current = { id, at: now }
+    // Never write before this open's divider has read the previous value.
+    if (dividerForChatRef.current !== id) return
+    if (now - lastSeenWriteRef.current > 10_000) {
+      writeChatSeen(id, now)
+      lastSeenWriteRef.current = now
+    }
+  }, [])
   const markSeen = useCallback(() => {
     seenRef.current = seenSnapshot(messagesRef.current)
     setNewBelowCount(0)
     setNewReplyStreaming(false)
-  }, [])
+    recordWatching()
+  }, [recordWatching])
   const scrollToLatest = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
@@ -912,12 +937,13 @@ export default function ChatPage() {
   useEffect(() => {
     if (stickRef.current) {
       seenRef.current = seenSnapshot(messages)
+      recordWatching()
       return
     }
     const { count, streaming } = computeUnread(messages, seenRef.current)
     setNewBelowCount((c) => (c === count ? c : count))
     setNewReplyStreaming((s) => (s === streaming ? s : streaming))
-  }, [messages])
+  }, [messages, recordWatching])
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
     if (Math.abs(next - spacerHRef.current) < 1) return
@@ -1081,6 +1107,31 @@ export default function ChatPage() {
     absorbAnchorRunway()
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
+  // Flush the last-seen time of the chat being left (also on unmount).
+  useEffect(() => {
+    const id = mode === 'chat' ? activeChatId : null
+    return () => {
+      const w = lastWatchRef.current
+      if (id && w.id === id && w.at > 0) writeChatSeen(id, w.at)
+    }
+  }, [activeChatId, mode])
+
+  // "New since you left": computed once per open, above the first message newer than last visit.
+  useEffect(() => {
+    if (mode !== 'chat' || !activeChatId) {
+      dividerForChatRef.current = null
+      setNewSinceIndex(-1)
+      return
+    }
+    if (messages.length === 0) return
+    if (dividerForChatRef.current === activeChatId) return
+    dividerForChatRef.current = activeChatId
+    const lastSeen = readChatSeen(activeChatId)
+    const key = chatSessionKey(useChatStore.getState())
+    const unread = key === activeChatId ? !!useChatStore.getState().sessions[key]?.unread : false
+    setNewSinceIndex(findNewSinceIndex(messages, lastSeen, unread))
+  }, [activeChatId, mode, messages])
+
   // Reset the scroll stickiness per chat.
   useEffect(() => {
     stickRef.current = true
@@ -1093,12 +1144,20 @@ export default function ChatPage() {
     setSearchOpen(false)
     setSearchQuery('')
     seenRef.current = null
+    lastSeenWriteRef.current = 0
     setEditingTitle(false)
     setAttachments([])
     setAttachmentNote(null)
     setPreviewAttachment(null)
     setInput('')
-  }, [activeChatId, mode])
+    // Short chats may never fire a scroll event: seed "watching at the bottom" after the
+    // divider has read the previous value.
+    const seedId = mode === 'chat' ? activeChatId : null
+    const seed = window.setTimeout(() => {
+      if (seedId && stickRef.current && activeChatIdRef.current === seedId) recordWatching()
+    }, 1200)
+    return () => window.clearTimeout(seed)
+  }, [activeChatId, mode, recordWatching])
 
   const loadPendingMine = useCallback(async () => {
     if (mode === 'temp') {
@@ -1674,8 +1733,15 @@ export default function ChatPage() {
           <div className={cn('mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4', floatingHeader ? 'pt-[80px]' : 'pt-2')}>
             <div ref={contentRef} className="flex flex-col gap-6">
               {messages.map((m, i) => (
+                <Fragment key={m.id}>
+                {i === newSinceIndex ? (
+                  <div className="flex items-center gap-3" aria-label="New since you left">
+                    <span className="h-px flex-1 bg-[var(--bone-10)]" aria-hidden="true" />
+                    <span className="shrink-0 text-[12px] leading-none text-[var(--bone-45)]">New since you left</span>
+                    <span className="h-px flex-1 bg-[var(--bone-10)]" aria-hidden="true" />
+                  </div>
+                ) : null}
                 <div
-                  key={m.id}
                   data-msg-id={m.id}
                   data-msg-role={m.role}
                 >
@@ -1688,6 +1754,7 @@ export default function ChatPage() {
                     onPreviewAttachment={openAttachmentPreview}
                   />
                 </div>
+                </Fragment>
               ))}
               {!isStreaming && pendingMine.length > 0 ? (
                 <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
