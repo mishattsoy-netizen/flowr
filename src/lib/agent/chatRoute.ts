@@ -1177,7 +1177,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
 
           finishHopParser()
           phase = 'done'
-          const final = text.length ? text : doneText
+          const cleanDone = doneText.replace(STATUS_LINE_RE, '').trim()
+          const final = text.length ? text : (customStatuses.length > 0 && /^\s*(?:\*\*|__)?\s*status/i.test(doneText) ? cleanDone : doneText)
           const stopped = aborted === true
           const durationMs = Date.now() - turnStartedAt
           const finalStatus = finalStatusFor(intentNarration, toolNames, stopped, {

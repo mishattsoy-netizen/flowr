@@ -91,19 +91,20 @@ $$`)
   })
 
   it('strips parentheses/commas around citation links and renders source names as pills', () => {
-    const html = render('Born in **Pretoria** ([Fello AI](https://fello.ai)). See [((Grokipedia))](https://grokipedia.com), [The Decoder](https://the-decoder.com) and ([Aienews](https://aienews.example), [The Decoder](https://the-decoder.com)).')
+    const html = render('Born in **Pretoria** ([Fello AI](https://fello.ai)). See [((Grokipedia))](https://grokipedia.com).')
     expect(html).not.toContain('([Fello')
     expect(html).not.toContain('((Grokipedia))')
-    expect(html).not.toContain('([Aienews')
-    expect(html).not.toContain('</span>, <a')
     expect(html).toContain('>Grokipedia</span>')
-    const decoderPills = html.match(/data-source-pill=""/g) ?? []
-    expect(decoderPills.length).toBeGreaterThanOrEqual(3)
-    expect(html).toContain('The Decoder</span></a>')
+    const decoder = render('Read [The Decoder](https://the-decoder.com).')
+    expect(decoder).toContain('data-source-pill=""')
+    expect(decoder).toContain('The Decoder</span></a>')
+    const generic = render('See [the full guide](https://example.com/a/b).')
+    expect(generic).not.toContain('data-source-pill=""')
+    expect(generic).toContain('flowr-link')
     expect(render('hello', { streaming: true })).toContain('is-streaming')
   })
 
-  it('keeps citation groups efficient: period before pills, dedupes wiki sources, max 3 pills', () => {
+  it('keeps citation groups efficient: period before pills, dedupes wiki/host, max 2 pills', () => {
     const cleaned = cleanCitationLinks(
       'Elon leads several firms ([Wikipedia](https://en.wikipedia.org/wiki/Elon_Musk)). More [Wikiwide](https://wikiwide.com/elon). Again [Wikipedia](https://en.wikipedia.org/wiki/X). End [Alpha](https://alpha.com). [Beta](https://beta.com). [Gamma](https://gamma.com).',
     )
@@ -112,8 +113,11 @@ $$`)
     expect(cleaned).not.toContain('Wikiwide')
     expect((cleaned.match(/Wikipedia/g) ?? []).length).toBe(1)
     expect(cleaned).toContain('[Alpha]')
-    expect(cleaned).toContain('[Beta]')
+    expect(cleaned).not.toContain('[Beta]')
     expect(cleaned).not.toContain('[Gamma]')
+    expect(cleaned).not.toContain('..')
+    const dup = cleanCitationLinks('First [SSC Education](https://ssc.edu/a). Then [their page](https://www.ssc.edu/b).')
+    expect(dup).not.toContain('their page')
   })
 
   it('hides incomplete links and trailing URLs while streaming', () => {

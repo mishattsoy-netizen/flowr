@@ -2798,3 +2798,7 @@ a:focus:not(:focus-visible),
 .flowr-link:hover {
   text-decoration-color: var(--brand-blue) !important;
 }
+
+
+/* Reserve the scrollbar gutter so the chat column never shifts when the scrollbar appears. */
+.chat-thread-scroll { scrollbar-gutter: stable both-edges; }

@@ -50,9 +50,10 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
 
 /** Shimmer status text — a highlight sweeps across the text (mask overlay, never a box). */
 export function StatusText({ label, className, settled }: { label: string; className?: string; settled?: boolean }) {
+  const shown = label.replace(/(?:…|\.{3})/g, '').replace(/\s{2,}/g, ' ').trim()
   return (
     <span
-      data-text={label}
+      data-text={shown}
       className={cn(
         settled
           ? 'status-final-text inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)] transition-colors duration-300'
@@ -60,7 +61,7 @@ export function StatusText({ label, className, settled }: { label: string; class
         className,
       )}
     >
-      {label}
+      {shown}
     </span>
   )
 }

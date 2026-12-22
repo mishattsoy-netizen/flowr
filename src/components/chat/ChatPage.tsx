@@ -1103,7 +1103,7 @@ export default function ChatPage() {
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           if (selPopup) setSelPopup(null)
         }}
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
       >
         {empty ? (
           <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">

@@ -301,7 +301,12 @@ export function gemini(opts: GeminiOptions): ModelClient {
           sawChunk = true
           if (chunk.error) {
             const status = typeof chunk.error.code === 'number' ? chunk.error.code : undefined
-            throw new ModelError(provider, `Gemini error: ${String(chunk.error.message ?? 'unknown').slice(0, 300)}`, { status })
+            // 5xx / 429 / unknown stream errors are transient server problems — always retry them.
+            const retryable = status === undefined ? true : !(status >= 400 && status < 500 && status !== 429)
+            throw new ModelError(provider, `Gemini error: ${String(chunk.error.message ?? 'unknown').slice(0, 300)}`, {
+              ...(status !== undefined ? { status } : {}),
+              retryable,
+            })
           }
           if (chunk.modelVersion && !reportedModel) reportedModel = chunk.modelVersion
           if (chunk.usageMetadata) {

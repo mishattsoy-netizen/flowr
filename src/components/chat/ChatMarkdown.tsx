@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -284,22 +284,36 @@ export function cleanCitationLinks(text: string): string {
   // Keep only a few unique, important source pills: no repeats (Wikipedia & Wikiwide count as one wiki),
   // max 3 pills per answer; flowr/vault links and ordinary prose links are untouched.
   const seen = new Set<string>()
+  const seenHosts = new Set<string>()
   let kept = 0
   out = out.replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g, (m, label: string, url: string) => {
     const pill = sourcePillFor(url, label)
-    if (!pill) return m
+    let hostKey = ''
+    try {
+      const u = new URL(url)
+      if (u.protocol === 'http:' || u.protocol === 'https:') hostKey = u.hostname.replace(/^www\./, '').toLowerCase()
+    } catch {
+      /* relative/vault link */
+    }
+    if (!pill) {
+      // Same site already used as a pill must not appear again as a link.
+      if (hostKey && seenHosts.has(hostKey)) return ''
+      return m
+    }
     const key = /wiki/i.test(pill.siteName) ? 'wiki' : pill.siteName.toLowerCase()
-    if (seen.has(key) || kept >= 3) return ''
+    if (seen.has(key) || (hostKey && seenHosts.has(hostKey)) || kept >= 2) return ''
     seen.add(key)
+    if (hostKey) seenHosts.add(hostKey)
     kept += 1
     return m
   })
-  out = out.replace(/[ \t]+([.!?])/g, '$1').replace(/[ \t]{2,}/g, ' ')
+  out = out.replace(/[ \t]+([.!?])/g, '$1').replace(/([.!?])[ \t]*\1+/g, '$1').replace(/\.{2,}/g, '.').replace(/[ \t]{2,}/g, ' ')
   return out
 }
 
 /** Rich markdown rendering for chat answers: GFM, safe underline, KaTeX math, code copy, tables, source pills. */
 const StreamingContext = createContext(false)
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 function MarkdownPre({ children }: { children?: React.ReactNode }) {
   const streaming = useContext(StreamingContext)
@@ -419,7 +433,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
 
   // Fade only newly revealed words (invisible → solid in ~340ms). Old words keep no animation class,
   // so React reconciliation can never make existing text transparent or re-fade it.
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
     const words = root.querySelectorAll<HTMLElement>('[data-word]')
