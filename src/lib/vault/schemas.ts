@@ -155,8 +155,10 @@ export const FlowrConfig = z
         /** Settings → Models picker prefs: keys (`provider:model`) starred / hidden in the chat picker. */
         favourite_models: z.array(z.string()).default([]),
         hidden_models: z.array(z.string()).default([]),
+        /** Show capability icons on model rows in the chat picker (wider picker when on). */
+        picker_icons: z.boolean().default(true),
       })
-      .default({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] }),
+      .default({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [], picker_icons: true }),
     /** Manual per-model capability overrides keyed by `provider:model` (5f.3). */
     model_capabilities: z
       .record(

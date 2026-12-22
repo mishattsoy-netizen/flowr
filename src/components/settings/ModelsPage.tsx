@@ -21,6 +21,7 @@ import {
 } from "./kit";
 import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
 import { Tooltip } from "@/components/layout/Tooltip";
+import { ModelCapabilityIcons } from "@/components/models/ModelCapabilityIcons";
 import type { ModelCapabilities } from "@/lib/attachments/types";
 import { MEDIA_TOOL_DOWNLOAD_MB, WHISPER_MODEL_BYTES, WHISPER_MODEL_LABELS } from "@/lib/media/modelSizes";
 
@@ -1146,6 +1147,24 @@ export function ModelsPage() {
       </SettingsSection>
 
       <SettingsSection label="Model picker in chats">
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">Show capability icons in the chat picker</div>
+            <div className="mt-0.5 text-[11.5px] leading-snug text-[var(--bone-60)]">
+              Shows input → output, tools and reasoning icons on each row. The chat picker is wider while shown and narrower when hidden.
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={cfg.model.picker_icons !== false}
+            aria-label="Show capability icons in the chat picker"
+            onClick={() => void saveModelPrefs({ picker_icons: cfg.model.picker_icons === false })}
+            className={cn("shrink-0 rounded-full", FOCUS_RING)}
+          >
+            <Switch checked={cfg.model.picker_icons !== false} />
+          </button>
+        </div>
         {chatOptions.length === 0 ? (
           <div className="px-4 py-4 text-[12.5px] text-[var(--bone-60)]">No text chat models yet — connect a provider first.</div>
         ) : (
@@ -1159,34 +1178,13 @@ export function ModelsPage() {
                   const fav = favourites.has(o.key);
                   const shown = !hidden.has(o.key);
                   const meta = cfg.modelMeta?.[o.key];
-                  const modalityLabel: Record<string, string> = {
-                    text: "Text",
-                    image: "Image",
-                    audio: "Audio",
-                    video: "Video",
-                    pdf: "PDF",
-                    file: "File",
-                    embedding: "Embedding",
-                  };
-                  const pills: string[] = [];
-                  for (const m of meta?.input ?? []) pills.push(`${modalityLabel[m] ?? m} in`);
-                  for (const m of meta?.output ?? []) pills.push(`${modalityLabel[m] ?? m} out`);
-                  if (meta?.tools) pills.push("Tools");
-                  if (meta?.reasoning) pills.push("Reasoning");
                   return (
                     <div key={o.key} className="flex items-start justify-between gap-4 px-4 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-mono text-[13px] font-medium leading-snug text-[var(--bone-100)]">{o.label}</div>
-                        {pills.length ? (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {[...new Set(pills)].map((pill) => (
-                              <span
-                                key={pill}
-                                className="inline-flex h-[20px] items-center rounded-full bg-[var(--bone-6)] px-2 text-[11px] font-medium leading-none text-[var(--bone-70)]"
-                              >
-                                {pill}
-                              </span>
-                            ))}
+                        {meta ? (
+                          <div className="mt-1.5">
+                            <ModelCapabilityIcons meta={meta} size="md" />
                           </div>
                         ) : null}
                       </div>

@@ -39,6 +39,7 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
+import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 import {
   PASTE_TEXT_CHARS,
   PASTE_TEXT_LINES,
@@ -490,6 +491,7 @@ export function Composer(props: ComposerProps) {
   const cap = useMemo(() => reasoningCapability({ provider: sel.provider, model: sel.model }), [sel.provider, sel.model])
   const thinkingOn = sel.thinking === null ? cap.defaultEnabled : sel.thinking
   const effort = sel.effort ?? cap.recommendedLevel
+  const showPickerIcons = cfg?.model.picker_icons !== false
   const sections = useMemo(() => modelSections(cfg), [cfg])
   const filteredSections = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -816,7 +818,7 @@ export function Composer(props: ComposerProps) {
           </button>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[324px]')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[384px]' : 'w-[288px]')}>
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
@@ -995,9 +997,23 @@ export function Composer(props: ComposerProps) {
                                 {sec.favourite ? (
                                   <Star className="h-3.5 w-3.5 shrink-0 fill-current text-[var(--bone-60)]" strokeWidth={1.5} />
                                 ) : null}
-                                <span className="flex-1 truncate" title={o.model}>
+                                <span
+                                  className="min-w-0 flex-1 truncate"
+                                  title={o.model}
+                                  style={
+                                    showPickerIcons
+                                      ? {
+                                          maskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
+                                          WebkitMaskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
+                                        }
+                                      : undefined
+                                  }
+                                >
                                   {o.model}
                                 </span>
+                                {showPickerIcons ? (
+                                  <ModelCapabilityIcons meta={cfg?.modelMeta?.[o.key]} size="sm" className="ml-1" />
+                                ) : null}
                                 {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
                               </button>
                             )

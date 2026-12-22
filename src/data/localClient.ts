@@ -58,6 +58,7 @@ export interface LocalConfigState {
     switch_on_fail?: boolean
     favourite_models: string[]
     hidden_models: string[]
+    picker_icons?: boolean
   };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };

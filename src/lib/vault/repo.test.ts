@@ -282,10 +282,10 @@ describe('chats', () => {
 describe('config and env', () => {
   it('getConfig/updateConfig deep-merge and persist across instances', async () => {
     const defaults = await repo.getConfig();
-    expect(defaults.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] });
+    expect(defaults.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [], picker_icons: true });
 
     const upd = await repo.updateConfig({ model: { provider: 'openrouter', model: 'deepseek/x' }, ui: { chat: { show_thinking: false } } });
-    expect(upd.model).toEqual({ provider: 'openrouter', model: 'deepseek/x', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] });
+    expect(upd.model).toEqual({ provider: 'openrouter', model: 'deepseek/x', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [], picker_icons: true });
     expect(upd.web.backend).toBe('ddgs');
 
     const raw = await read('flowr.yaml');

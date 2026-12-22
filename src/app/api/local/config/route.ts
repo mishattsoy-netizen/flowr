@@ -145,6 +145,10 @@ export async function PUT(req: Request): Promise<Response> {
         if (!list) return fail(400, 'model.hidden_models must be an array of provider:model keys.');
         next.hidden_models = list;
       }
+      if (bm.picker_icons !== undefined) {
+        if (typeof bm.picker_icons !== 'boolean') return fail(400, 'model.picker_icons must be a boolean.');
+        next.picker_icons = bm.picker_icons;
+      }
       if (bm.retries !== undefined) {
         if (typeof bm.retries !== 'number' || !Number.isInteger(bm.retries) || bm.retries < 1 || bm.retries > 5) {
           return fail(400, 'model.retries must be an integer from 1 to 5.');
