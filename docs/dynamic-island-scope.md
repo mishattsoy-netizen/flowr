@@ -1,6 +1,6 @@
 # Activity island (sidebar dynamic island) — scope
 
-> Status: **backlog / scope** (2026-12-22). Planned as **Slice 5i** in `docs/plan-v0.1.md`; starts after 5d live reruns, alongside 5f.
+> Status: **in progress — 5i.1–5i.3 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open) with the Settings toggle. Next: 5i.4 attention rows, 5i.5 server inbox, 5i.6 answer-for-chat. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
 > Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats, subagents, anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
 
 ## Decisions locked (2026-12-22)
@@ -26,7 +26,7 @@
 - Sits in the left sidebar, floating **above** the Search · Plugins · vault block. It is absolutely positioned against the bottom of the tree area (8px inset, bottom edge ~8px above the utility divider) so it overlays the list instead of pushing rows up — no layout jump when it grows or shrinks.
 - Surface: `--surface-nested` over the sidebar, `rounded-[16px]`, one `border-[var(--bone-10)]`, soft shadow `0 8px 24px rgba(0,0,0,0.35)`. Same quiet card palette as the rest of the app; no new surface tokens.
 - Compact: one line, height 36px, radius 12px. Expanded: up to 280px wide (sidebar width − 16px), grows to content, max-height with the list scrolling internally.
-- Collapsed sidebar: a 36px rounded badge with a status dot + count; opening it shows the same card as a popover to the right of the sidebar, clamped to the viewport.
+- Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge. (A badge + popover was built first and removed: that state is unreachable in the current shell.)
 - Motion: expand/collapse 200ms ease-out on opacity + translateY(4px) (no height animation, no shimmer, no looping pulse on static dots). The status dot is static, coloured by the existing dot palette.
 
 ### 2. States, in priority order
@@ -98,13 +98,13 @@ OS notifications / toasts / sound; an island outside the sidebar (topbar, floati
 5. Quit mid-turn on chat A, break a provider on chat B: on reopen the island shows Interrupted (Continue) and Error (Retry) rows.
 6. Refresh while a turn is running: the live row comes back from the inbox without opening the chat.
 7. Idle: capsule only, nothing animates; toggle off in Settings removes the island with no leftover overlay.
-8. Collapsed sidebar: badge with count, popover opens to the right and stays inside the viewport.
+8. Sidebar collapsed (hover-peek): the island hides with the sidebar and comes back on hover — nothing floats over the main area.
 
 ## Plan tasks (Slice 5i in `docs/plan-v0.1.md`)
 
-- **5i.1 Island shell**: placement + compact/expanded/collapsed-sidebar states, tokens, motion, Settings toggle + `ui.activity_island` config wiring.
-- **5i.2 Item model**: pure `buildIslandItems(...)` (priority order, dedupe per chat, top-N + "N more") with unit tests on synthetic session/conversation/journal inputs.
-- **5i.3 Live rows**: running / queued / ready / unread with Stop and Open, reading `chatStore.sessions` + background messages.
+- **5i.1 Island shell** ✅: floating pill above the Search/Plugins/vault block (auto-expands on new needs-you items, 4s fold-back when empty), hover/click card, Settings → Notifications toggle + `ui.activity_island` config key.
+- **5i.2 Item model** ✅: pure `buildIslandItems(...)` + `topIslandItems` / `islandSummary` / `attentionKey` in `src/lib/island/items.ts`, 13 unit tests.
+- **5i.3 Live rows** ✅: running / queued / ready rows with Stop (`chatStore.stopChat`) and Open; "Reply ready" also covers a turn that finishes while the user is on another page (unread only flips on a chat switch), cleared when that chat is opened.
 - **5i.4 Attention rows A**: approvals inline (existing `resolveApproval`), questions and delete cards with Open-at-card for foreground resolution.
 - **5i.5 Server inbox**: `GET /api/ai/chat/inbox`, polling/merge with client state, reload recovery.
 - **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` (card persist + detached follow-up turn + server-side delete), `chatStore.answerCard`, shared follow-up prompt builder.

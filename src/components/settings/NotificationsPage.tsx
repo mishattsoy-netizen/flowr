@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 import { SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select } from "./kit";
+import { useIslandEnabled, setIslandEnabled } from "@/data/islandSettings";
 
 /** Settings → Notifications: desktop alerts and task reminders. */
 
 export function NotificationsPage() {
+  const islandEnabled = useIslandEnabled();
   const [desktop, setDesktop] = useState(true);
   const [reminders, setReminders] = useState(true);
   const [lead, setLead] = useState("15");
@@ -36,6 +38,15 @@ export function NotificationsPage() {
               Send test
             </SettingsButton>
           }
+        />
+      </SettingsSection>
+
+      <SettingsSection label="In the app">
+        <SettingsToggleRow
+          title="Activity island"
+          description="Floating bar above Search and Plugins that shows running chats, approvals, questions and errors."
+          checked={islandEnabled}
+          onChange={(next) => void setIslandEnabled(next)}
         />
       </SettingsSection>
 
@@ -73,7 +84,7 @@ export function NotificationsPage() {
         />
       </SettingsSection>
 
-      <SettingsNote>These options are a preview — notifications are not wired yet.</SettingsNote>
+      <SettingsNote>Desktop alerts and reminders are a preview — not wired yet. The activity island toggle works today.</SettingsNote>
     </SettingsPage>
   );
 }

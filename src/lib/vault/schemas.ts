@@ -188,9 +188,12 @@ export const FlowrConfig = z
             tool_card_timeout_min: z.number().min(0).max(120).default(3),
           })
           .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 }),
+        /** Sidebar activity island (live runs, approvals, questions, errors). */
+        activity_island: z.boolean().default(true),
       })
       .default({
         chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 },
+        activity_island: true,
       }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })

@@ -316,6 +316,8 @@ export interface ChatState {
   openChat: (id: string) => Promise<void>
   send: (prompt: string, opts?: SendOptions) => Promise<void>
   stop: () => void
+  /** Stop a specific chat's turn even when it is not the open one (sidebar activity island). */
+  stopChat: (chatId: string) => void
   /** Continue the last stopped/interrupted reply without creating a duplicate user message. */
   continueReply: () => Promise<void>
   /** Retry the last failed/interrupted user message (reuses it; no duplicate). */
@@ -1666,6 +1668,40 @@ export const useChatStore = create<ChatState>()((set, get) => {
           setTimeout(() => notifyHealthRefresh(), 350)
         }
       })
+    },
+
+    stopChat: (chatId) => {
+      const st = get()
+      if (st.mode === 'chat' && st.activeChatId === chatId) {
+        get().stop()
+        return
+      }
+      const key = chatId
+      const ctrl = sessionControllers.get(key)
+      const turnId = sessionTurnIds.get(key)
+      const now = Date.now()
+      const patchStopped = (arr: UiMessage[]) => arr.map((m) => stoppedMessagePatch(m, now))
+      updateSession(key, { isStreaming: false, status: null, waitingApproval: false, stopping: true })
+      if (backgroundMessages.has(key)) backgroundMessages.set(key, patchStopped(backgroundMessages.get(key)!))
+      const remoteSession = !!st.sessions[key]?.remote
+      if (remoteSession) stopActivePoll(key)
+      if (ctrl) {
+        sessionControllers.delete(key)
+        ctrl.abort()
+      }
+      void fetch('/api/ai/chat/stop', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ ...(chatId ? { chatId } : {}), ...(turnId ? { turnId } : {}) }),
+      })
+        .catch(() => null)
+        .then(() => {
+          if (remoteSession && chatId) void reloadAfterRemoteTurn(chatId)
+          updateSession(key, { stopping: false })
+          notifyHealthRefresh()
+          setTimeout(() => notifyHealthRefresh(), 350)
+        })
     },
 
     continueReply: async () => {

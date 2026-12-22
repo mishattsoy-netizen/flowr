@@ -202,7 +202,10 @@ export async function PUT(req: Request): Promise<Response> {
         }
         next.tool_card_timeout_min = clampInt(chat.tool_card_timeout_min, 0, 120);
       }
-      if (Object.keys(next).length > 0) patch.ui = { chat: next };
+      if (Object.keys(next).length > 0) patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), chat: next };
+    }
+    if (isObject(body.ui) && typeof body.ui.activity_island === 'boolean') {
+      patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), activity_island: body.ui.activity_island };
     }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
     const config = await svc.repo.updateConfig(patch);
