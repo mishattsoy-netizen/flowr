@@ -279,7 +279,7 @@ export async function storeAttachment(
   }
 
   const meta: AttachmentMeta = {
-    id, kind, name, mime, size: bytes.length, path: rel,
+    id, kind, name, mime, size: bytes.length, path: rel, createdAt: Date.now(),
   };
   try {
     if (kind === 'text') {
@@ -362,6 +362,200 @@ export async function readAttachmentText(vaultDir: string, meta: Pick<Attachment
   }
 }
 
+const ASSET_FILE_RE = /^[a-f0-9]{16}\.[a-z0-9]{1,8}$/
+
+export interface AssetListOptions {
+  query?: string
+  kind?: AttachmentKind
+  limit?: number
+  since?: number
+  maxBytes?: number
+}
+
+/** Compact public shape of an attachment before it is persisted into a tool result. */
+export function slimAssetMeta(meta: AttachmentMeta): AttachmentMeta {
+  return {
+    id: meta.id,
+    kind: meta.kind,
+    name: meta.name,
+    mime: meta.mime,
+    size: meta.size,
+    path: meta.path,
+    ...(meta.width ? { width: meta.width } : {}),
+    ...(meta.height ? { height: meta.height } : {}),
+    ...(meta.pages ? { pages: meta.pages } : {}),
+    ...(meta.chars !== undefined ? { chars: meta.chars } : {}),
+    ...(meta.truncated ? { truncated: true } : {}),
+    ...(meta.textPath ? { textPath: meta.textPath } : {}),
+    ...(meta.preview ? { preview: meta.preview } : {}),
+    ...(meta.error ? { error: meta.error } : {}),
+    ...(meta.notice ? { notice: meta.notice } : {}),
+    ...(meta.createdAt ? { createdAt: meta.createdAt } : {}),
+    ...(meta.caption ? { caption: meta.caption } : {}),
+  }
+}
+
+async function metaForAssetFile(vaultDir: string, entry: string): Promise<AttachmentMeta | null> {
+  if (!ASSET_FILE_RE.test(entry)) return null
+  const rel = `${CHAT_ASSETS_REL}/${entry}`
+  const abs = path.join(vaultDir, rel)
+  let st
+  try {
+    st = await fs.stat(abs)
+  } catch {
+    return null
+  }
+  if (!st.isFile()) return null
+  const id = entry.split('.')[0]
+  const cached = await loadAttachmentMeta(vaultDir, id)
+  if (cached && cached.path === rel) return { ...cached, createdAt: cached.createdAt ?? st.mtimeMs }
+  // Asset file manually placed in assets/chat without metadata: synthesize from a head sample.
+  let head = Buffer.alloc(0)
+  try {
+    const fh = await fs.open(abs, 'r')
+    try {
+      const buf = Buffer.alloc(Math.min(4096, st.size))
+      const { bytesRead } = await fh.read(buf, 0, buf.length, 0)
+      head = buf.subarray(0, bytesRead)
+    } finally {
+      await fh.close()
+    }
+  } catch {
+    /* sniff falls back to extension */
+  }
+  const name = cached?.name || entry
+  const mime = cached?.mime || sniffMime(head, name)
+  return {
+    id,
+    kind: cached?.kind || classifyKind(mime),
+    name,
+    mime,
+    size: st.size,
+    path: rel,
+    createdAt: st.mtimeMs,
+    ...(cached?.textPath ? { textPath: cached.textPath } : {}),
+    ...(cached?.preview ? { preview: cached.preview } : {}),
+    ...(cached?.notice ? { notice: cached.notice } : {}),
+    ...(cached?.caption ? { caption: cached.caption } : {}),
+  }
+}
+
+export async function listChatAssets(vaultDir: string, opts: AssetListOptions = {}): Promise<AttachmentMeta[]> {
+  let entries: string[] = []
+  try {
+    entries = await fs.readdir(path.join(vaultDir, CHAT_ASSETS_REL))
+  } catch {
+    return []
+  }
+  const out: AttachmentMeta[] = []
+  for (const entry of entries) {
+    if (!ASSET_FILE_RE.test(entry)) continue
+    const meta = await metaForAssetFile(vaultDir, entry)
+    if (!meta) continue
+    if (opts.kind && meta.kind !== opts.kind) continue
+    if (opts.since && (meta.createdAt ?? 0) < opts.since) continue
+    if (opts.maxBytes && meta.size > opts.maxBytes) continue
+    if (opts.query) {
+      const q = opts.query.toLowerCase()
+      const hay = [meta.id, meta.name, meta.kind, meta.mime, meta.caption ?? '', meta.preview ?? ''].join(' ').toLowerCase()
+      if (!hay.includes(q)) continue
+    }
+    out.push(meta)
+  }
+  out.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.id.localeCompare(a.id))
+  return out.slice(0, Math.min(50, Math.max(1, opts.limit ?? 20)))
+}
+
+export async function findChatAsset(
+  vaultDir: string,
+  input: { id?: string; path?: string },
+): Promise<AttachmentMeta | null> {
+  if (input.path) {
+    const rel = input.path.replace(/\\/g, '/').replace(/^\.?\//, '')
+    if (!SAFE_ASSET_RE.test(rel)) return null
+    return metaForAssetFile(vaultDir, path.basename(rel))
+  }
+  if (input.id) {
+    if (!SAFE_ID_RE.test(input.id)) return null
+    let entries: string[] = []
+    try {
+      entries = await fs.readdir(path.join(vaultDir, CHAT_ASSETS_REL))
+    } catch {
+      return null
+    }
+    const match = entries.find((e) => e.startsWith(`${input.id}.`) && ASSET_FILE_RE.test(e))
+    return match ? metaForAssetFile(vaultDir, match) : null
+  }
+  return null
+}
+
+export async function assetChatReferences(vaultDir: string, relPath: string): Promise<Array<{ path: string; title: string }>> {
+  const out: Array<{ path: string; title: string }> = []
+  const chatsDir = path.join(vaultDir, 'chats')
+  let entries: string[] = []
+  try {
+    entries = await fs.readdir(chatsDir)
+  } catch {
+    return out
+  }
+  for (const entry of entries) {
+    if (!entry.endsWith('.md')) continue
+    try {
+      const abs = path.join(chatsDir, entry)
+      const st = await fs.stat(abs)
+      if (st.size > 2 * 1024 * 1024) continue
+      const body = await fs.readFile(abs, 'utf8')
+      if (!body.includes(relPath)) continue
+      const title = /^title:\s*(.+)$/m.exec(body)?.[1]?.trim() || entry.replace(/\.md$/, '')
+      out.push({ path: `chats/${entry}`, title })
+      if (out.length >= 5) break
+    } catch {
+      /* skip unreadable chat */
+    }
+  }
+  return out
+}
+
+export async function searchChatAssets(
+  vaultDir: string,
+  query: string,
+  opts: { kind?: AttachmentKind; limit?: number } = {},
+): Promise<Array<{ asset: AttachmentMeta; chats: Array<{ path: string; title: string }> }>> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const limit = Math.min(50, Math.max(1, opts.limit ?? 20))
+  const assets = await listChatAssets(vaultDir, { kind: opts.kind, limit: 50 })
+  const matched: Array<{ asset: AttachmentMeta; chats: Array<{ path: string; title: string }> }> = []
+  for (const asset of assets) {
+    const chats = await assetChatReferences(vaultDir, asset.path)
+    const date = new Date(asset.createdAt ?? 0).toISOString().slice(0, 10)
+    const size = `${asset.size} bytes ${(asset.size / 1024).toFixed(1)} KB ${(asset.size / (1024 * 1024)).toFixed(1)} MB`
+    const hay = [asset.id, asset.name, asset.kind, asset.mime, asset.caption ?? '', asset.preview ?? '', date, size, ...chats.map((c) => c.title)]
+      .join(' ')
+      .toLowerCase()
+    if (hay.includes(q)) matched.push({ asset, chats })
+    if (matched.length >= limit) break
+  }
+  return matched
+}
+
+export async function readChatAssetText(vaultDir: string, meta: AttachmentMeta): Promise<string> {
+  if (meta.textPath) {
+    const text = await readAttachmentText(vaultDir, meta)
+    if (text.trim()) return text
+  }
+  if (meta.kind === 'text') {
+    try {
+      const abs = resolveVaultRel(vaultDir, meta.path)
+      const raw = await fs.readFile(abs, 'utf8')
+      return headTailCap(raw.replace(/\u0000/g, ''), ATTACHMENT_TEXT_CAP).text
+    } catch {
+      return ''
+    }
+  }
+  return ''
+}
+
 export async function readAttachmentBytes(vaultDir: string, relPath: string): Promise<{ bytes: Buffer; mime: string }> {
   const abs = resolveVaultRel(vaultDir, relPath);
   const bytes = await fs.readFile(abs);
@@ -411,6 +605,34 @@ export async function cleanupOrphanAttachments(vaultDir: string): Promise<string
     }
   } catch {
     /* no assets dir */
+  }
+  // Remove metadata / extracted-text cache entries whose asset file no longer exists (temp uploads
+  // keep their cached metadata/text until temp cleanup).
+  const keepIds = new Set<string>();
+  try {
+    for (const entry of await fs.readdir(assetsDir)) {
+      if (SAFE_ASSET_RE.test(`${CHAT_ASSETS_REL}/${entry}`)) keepIds.add(entry.split('.')[0]);
+    }
+  } catch {
+    /* none */
+  }
+  try {
+    const tmpDir = path.join(vaultDir, TEMP_DIR_REL);
+    for (const entry of await fs.readdir(tmpDir)) keepIds.add(entry.split('.')[0]);
+  } catch {
+    /* none */
+  }
+  for (const [relDir, suffix] of [[META_DIR_REL, '.json'], [TEXT_DIR_REL, '.txt']] as const) {
+    try {
+      const dir = path.join(vaultDir, relDir);
+      for (const entry of await fs.readdir(dir)) {
+        const id = entry.endsWith(suffix) ? entry.slice(0, -suffix.length) : '';
+        if (!SAFE_ID_RE.test(id) || keepIds.has(id)) continue;
+        await fs.rm(path.join(dir, entry), { force: true });
+      }
+    } catch {
+      /* no cache dir */
+    }
   }
   return removed;
 }

@@ -2,6 +2,7 @@ import type { ChatMessage } from '@/lib/agent/models/types'
 import type { AgentErrorInfo } from '@/lib/agent/errors'
 import { parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
 import type { AttachmentMeta } from '@/lib/attachments/types'
+import { attachmentManifestBlock } from '@/lib/attachments/manifest'
 
 /**
  * Markdown chat transcripts (docs/agent-loop.md §7 / §7b).
@@ -201,9 +202,21 @@ export function buildChatHistoryFromTurns(
     return msg
   })
   const lim = Math.max(0, Math.trunc(limit))
-  const kept = lim > 0 && tail.length > lim ? tail.slice(tail.length - lim) : tail
+  const trimmed = lim > 0 && tail.length > lim
+  const kept = trimmed ? tail.slice(tail.length - lim) : tail
   const out: ChatMessage[] = []
-  if (cleanSummary) out.push({ role: 'user', content: `[Summary of the earlier conversation]\n\n${cleanSummary}` })
+  // Keep attachment manifests when history is compacted or trimmed: summarised turns keep their
+  // manifest in the summary message; limit-dropped turns prepend theirs to the first kept message.
+  const coveredMetas = turns.slice(0, covers).flatMap((t) => (t.role === 'user' ? t.meta?.attachments ?? [] : []))
+  const droppedMetas = trimmed ? tail.slice(0, tail.length - lim).flatMap((m) => m.historyAttachments ?? []) : []
+  if (cleanSummary) {
+    const block = coveredMetas.length ? `\n\n${attachmentManifestBlock(coveredMetas)}` : ''
+    out.push({ role: 'user', content: `[Summary of the earlier conversation]\n\n${cleanSummary}${block}` })
+  }
+  if (droppedMetas.length && kept.length) {
+    const block = attachmentManifestBlock(droppedMetas)
+    kept[0] = { ...kept[0], content: `${block}\n\n${kept[0].content}` }
+  }
   return [...out, ...kept]
 }
 

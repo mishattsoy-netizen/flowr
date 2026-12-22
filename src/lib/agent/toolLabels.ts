@@ -122,6 +122,20 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'delete_confirmed':
     case 'delete_completed':
       return 'Deleting files'
+    case 'list_assets':
+      return 'Looking through chat assets'
+    case 'search_assets': {
+      const q = clip(str(a.query), 40)
+      return q ? `Searching chat assets for “${q}”` : 'Searching chat assets'
+    }
+    case 'attach_asset': {
+      const p = str(a.path) || str(a.id)
+      return p ? `Attaching ${p.includes('/') ? fileName(p) : 'a saved file'}` : 'Attaching a saved file'
+    }
+    case 'read_attachment':
+      return 'Reading an attachment'
+    case 'view_attachment':
+      return 'Inspecting an attachment'
     case 'request_capability':
       return 'Checking agent capabilities'
     case 'ask_user':
@@ -190,6 +204,16 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Confirmed deletion'
     case 'delete_completed':
       return 'Deleted files'
+    case 'list_assets':
+      return 'Listed chat assets'
+    case 'search_assets':
+      return 'Searched chat assets'
+    case 'attach_asset':
+      return 'Attached a saved file'
+    case 'read_attachment':
+      return 'Read an attachment'
+    case 'view_attachment':
+      return 'Inspected an attachment'
     default:
       return name.replace(/_/g, ' ')
   }
@@ -315,6 +339,7 @@ export function toolKind(name: string): ToolKind {
   if (name.includes('task')) return 'task'
   if (name.includes('content')) return 'note'
   if (name.includes('chat')) return 'chat'
+  if (name.includes('asset') || name.includes('attachment')) return 'note'
   if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command')) return 'command'
   return 'other'
 }

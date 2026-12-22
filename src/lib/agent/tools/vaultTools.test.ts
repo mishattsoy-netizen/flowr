@@ -46,6 +46,7 @@ describe('registerBuiltinTools', () => {
     expect(reg.names().sort()).toEqual(
       [
         'ask_user',
+        'attach_asset',
         'brain_add_node',
         'brain_context',
         'brain_link',
@@ -54,20 +55,24 @@ describe('registerBuiltinTools', () => {
         'create_content',
         'create_task',
         'delete_vault_items',
+        'list_assets',
         'list_chats',
         'list_content',
         'list_tasks',
+        'read_attachment',
         'read_chat',
         'read_content',
         'request_capability',
         'run_command',
+        'search_assets',
         'search_chats',
         'search_content',
         'update_content',
         'update_tasks',
+        'view_attachment',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(20)
+    expect(builtinTools({ repo })).toHaveLength(25)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -83,14 +88,18 @@ describe('registerBuiltinTools', () => {
       .sort()
     expect(safe).toEqual([
       'brain_context',
+      'list_assets',
       'list_chats',
       'list_content',
       'list_tasks',
+      'read_attachment',
       'read_chat',
       'read_content',
       'request_capability',
+      'search_assets',
       'search_chats',
       'search_content',
+      'view_attachment',
     ])
   })
 })

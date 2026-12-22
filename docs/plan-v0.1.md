@@ -975,13 +975,13 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 - [x] Revision 2: model-written `Status:` lines (live labels + frozen final, stripped from answer), concise tool-action fallbacks, loader stays with status until finish, Shiki syntax highlighting, compact border-only tables with bold header, centered ordered-list counters with bright markers + nested styles, wider heading spacing/no outer margins, 650px column, stronger math display styling and model prompt contract (`<reply_contract>` + FORMAT_RULES).
 
 ### Slice 5f — Attachments v2 (next agent/UI slice)
-- [ ] **5f.1 Vault assets tool**: one read-only-by-scope tool with actions `list_assets`, `search_assets` (name/kind/date/size/message), and `attach_asset` to send an existing `assets/chat/*` file back into the current/next reply as a real attachment card. Restrict paths to the vault's `assets/chat`, reuse attachment metadata/store, no arbitrary FS access, require explicit user request to reuse/send, cap results, no shell access to `assets`. UI renders assistant-sent attachments with the same compact chips/viewer. Tests: path traversal, missing asset, duplicate attach, metadata lookup, chat round-trip.
-- [ ] **5f.2 Attachment recall v2** (Claude suggestions):
-  - [ ] Save an image caption/OCR summary on first vision use; include it in rebuilt history so non-vision models and compacted chats can recall images.
-  - [ ] Add attachment manifest lines to context (`[a1: screenshot.png, image, "…"]`) and keep them when history is trimmed/compressed.
-  - [ ] Re-attach raw image pixels only for the last 1–2 turns when the model has vision (or on explicit request); older turns rely on the caption + manifest.
-  - [ ] For large text/PDF keep extracted text in history when it fits; otherwise keep a summary + id and let the agent fetch it via assets tool (`read_attachment` / `view_attachment`).
-  - [ ] Expose `read_attachment(id)` / `view_attachment(id)` (or actions on the 5f.1 assets tool) for on-demand access.
+- [x] **5f.1 Vault assets tool** ✅ done: `list_assets`, `search_assets`, `attach_asset`, `read_attachment`, `view_attachment` in `tools/assets.ts` (assets/chat scope, traversal-safe, per-turn dedupe, name/kind/date/size/chat-title search); assistant `attach_asset` results render as attachment chips and survive reload via tool detail. one read-only-by-scope tool with actions `list_assets`, `search_assets` (name/kind/date/size/message), and `attach_asset` to send an existing `assets/chat/*` file back into the current/next reply as a real attachment card. Restrict paths to the vault's `assets/chat`, reuse attachment metadata/store, no arbitrary FS access, require explicit user request to reuse/send, cap results, no shell access to `assets`. UI renders assistant-sent attachments with the same compact chips/viewer. Tests: path traversal, missing asset, duplicate attach, metadata lookup, chat round-trip.
+- [ ] **5f.2 Attachment recall v2** (Claude suggestions) — partial: manifest lines (`lib/attachments/manifest.ts`), recent-2-turn raw reattachment, 4k-char old-text fit, on-demand read/view done; image caption/OCR saving still pending.
+  - [ ] Save an image caption/OCR summary on first vision use; include it in rebuilt history so non-vision models and compacted chats can recall images. (`caption` field + non-vision block plumbing ready; caption capture still pending.)
+  - [x] Add attachment manifest lines to context (`[a1: screenshot.png, image, "…"]`) and keep them when history is trimmed/compressed.
+  - [x] Re-attach raw image pixels only for the last 1–2 turns when the model has vision (or on explicit request); older turns rely on the caption + manifest.
+  - [x] For large text/PDF keep extracted text in history when it fits; otherwise keep a summary + id and let the agent fetch it via assets tool (`read_attachment` / `view_attachment`).
+  - [x] Expose `read_attachment(id)` / `view_attachment(id)` for on-demand access.
 - [ ] **5f.3 Capability overrides & fallbacks**:
   - [ ] Settings → Models manual capability override for local models (vision, PDF/file, audio, tools, context window).
   - [ ] Image on a non-vision model: optional OCR/vision-fallback description instead of only blocking, with an explicit "sent as description/OCR" notice.
@@ -993,7 +993,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [ ] Aggregate repeated tool labels (e.g. "Reading notes (5)") instead of repeating identical statuses.
   - [ ] Optional fixed-height/crossfade container for status label swaps; keep label + timer + arrow single-line and centered.
   - [ ] Review tool label length so statuses stay one line without mid-sentence cutoffs.
-- [ ] **5f.5 Attachment gaps / housekeeping**:
+- [ ] **5f.5 Attachment gaps / housekeeping** — partial: orphan meta/text cache cleanup added; Office/archives, OCR, library view remain.
   - [ ] Office docs/archives support or clearer unsupported notice.
   - [ ] Scanned PDF OCR path (when no native PDF model).
   - [ ] Clean up orphan `.flowr/cache/attachments/meta` and `text` entries together with orphan assets.

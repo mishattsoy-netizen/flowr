@@ -48,6 +48,7 @@ import { getModelCapabilities } from './modelCapabilities';
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
 import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } from '@/lib/vault/attachments';
+import { attachmentManifestBlock } from '@/lib/attachments/manifest';
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -250,7 +251,8 @@ async function attachmentInputFromMetas(
         const text = await readAttachmentText(vaultDir, att)
         if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
       } else if (att.kind === 'image') {
-        blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.]`)
+        const cap = att.caption ? ` Caption: "${att.caption}"` : ''
+        blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.${cap}]`)
       } else {
         blocks.push(`[Previously attached file: ${att.name} — ${att.notice || att.error || 'contents not available to this model'}]`)
       }
@@ -267,13 +269,34 @@ async function hydrateHistoryAttachments(
   vaultDir: string,
   caps: import('@/lib/attachments/types').ModelCapabilities,
 ): Promise<void> {
-  for (const msg of history) {
+  const OLD_TEXT_FIT_CHARS = 4_000
+  // Raw pixels/video/PDF parts are re-attached only for the most recent 1–2 user turns with files;
+  // older turns keep a manifest line (+ caption/short text) so context does not balloon.
+  const attachIdx = history.map((m, i) => (m.historyAttachments?.length ? i : -1)).filter((i) => i >= 0)
+  const recent = new Set(attachIdx.slice(-2))
+  for (let i = 0; i < history.length; i++) {
+    const msg = history[i]
     const metas = msg.historyAttachments
     if (!metas?.length) continue
     delete msg.historyAttachments
-    const { parts, blocks } = await attachmentInputFromMetas(vaultDir, metas, caps)
-    if (parts.length) msg.attachments = [...(msg.attachments ?? []), ...parts]
-    if (blocks.length) msg.content = [msg.content, ...blocks].filter(Boolean).join('\n\n')
+    const blocks: string[] = [attachmentManifestBlock(metas)]
+    if (recent.has(i)) {
+      const { parts, blocks: inputBlocks } = await attachmentInputFromMetas(vaultDir, metas, caps)
+      if (parts.length) msg.attachments = [...(msg.attachments ?? []), ...parts]
+      // Keep full extracted text for recent text/PDF when the model cannot take the raw file.
+      for (const b of inputBlocks) {
+        if (b.startsWith('[Attached file:') || parts.length === 0) blocks.push(b)
+      }
+    } else {
+      // Older turns: only short extracted text fits; large files stay fetchable via read_attachment.
+      for (const att of metas) {
+        if (att.kind !== 'text' && att.kind !== 'pdf') continue
+        if (!att.chars || att.chars > OLD_TEXT_FIT_CHARS) continue
+        const text = await readAttachmentText(vaultDir, att)
+        if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
+      }
+    }
+    msg.content = [msg.content, ...blocks].filter(Boolean).join('\n\n')
   }
 }
 
@@ -538,7 +561,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (mode === 'normal' && attachments.length) {
               const note =
                 '[The attached files are already included with this message. Use them directly — do not call vault search/list/read tools to find or verify them.]'
-              turnPrompt = `${prompt}${attachmentText ? `\n\n${attachmentText}` : ''}\n\n${note}`
+              const manifest = attachmentManifestBlock(attachments)
+              turnPrompt = `${prompt}${manifest ? `\n\n${manifest}` : ''}${attachmentText ? `\n\n${attachmentText}` : ''}\n\n${note}`
             }
           }
 

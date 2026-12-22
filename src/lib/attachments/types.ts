@@ -24,6 +24,10 @@ export interface AttachmentMeta {
   error?: string;
   /** Non-blocking notice (e.g. scanned PDF without text). */
   notice?: string;
+  /** First-seen epoch ms for assets (used by list/search). */
+  createdAt?: number;
+  /** Saved caption/OCR summary for images so non-vision or compacted turns can recall them. */
+  caption?: string;
 }
 
 export interface ModelCapabilities {

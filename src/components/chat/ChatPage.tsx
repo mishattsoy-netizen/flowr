@@ -108,6 +108,39 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
   )
 }
 
+function parseAttachedAssets(m: UiMessage): AttachmentMeta[] {
+  const out: AttachmentMeta[] = []
+  const seen = new Set<string>()
+  for (const t of m.tools) {
+    if (t.name !== 'attach_asset' || t.state === 'error' || !t.detail) continue
+    try {
+      const j = JSON.parse(t.detail) as { attachments?: unknown }
+      if (!Array.isArray(j.attachments)) continue
+      for (const raw of j.attachments) {
+        if (!raw || typeof raw !== 'object') continue
+        const a = raw as Partial<AttachmentMeta>
+        if (
+          typeof a.id !== 'string' ||
+          typeof a.name !== 'string' ||
+          typeof a.path !== 'string' ||
+          !a.path.startsWith('assets/chat/') ||
+          typeof a.kind !== 'string' ||
+          typeof a.mime !== 'string' ||
+          typeof a.size !== 'number' ||
+          seen.has(a.id)
+        ) {
+          continue
+        }
+        seen.add(a.id)
+        out.push(a as AttachmentMeta)
+      }
+    } catch {
+      /* ignore malformed tool detail */
+    }
+  }
+  return out
+}
+
 function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -541,6 +574,17 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {m.content ? <AssistantMarkdown id={m.id} text={m.content} live={!!m.streaming} streaming={!!m.streaming || !!m.stopped} /> : null}
+      {(() => {
+        const attached = parseAttachedAssets(m)
+        if (!attached.length) return null
+        return (
+          <div className="flex flex-wrap items-start gap-1.5">
+            {attached.map((att) => (
+              <UserAttachment key={`att-${att.id}`} att={att} onOpen={onPreviewAttachment} />
+            ))}
+          </div>
+        )
+      })()}
       {m.recovered ? (
         isLast && !m.streaming ? (
           <RecoveryCard turn={m.recovered} />
