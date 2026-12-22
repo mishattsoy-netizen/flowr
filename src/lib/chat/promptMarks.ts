@@ -16,7 +16,7 @@ export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTI
 }
 
 /** Chat column narrower than this (split view) switches the rail to the dot strip. */
-export const PROMPT_RAIL_BARS_MIN_WIDTH = 640
+export const PROMPT_RAIL_BARS_MIN_WIDTH = 800
 /** Chat column narrower than this hides the rail entirely. */
 export const PROMPT_RAIL_HIDE_BELOW_WIDTH = 380
 /** Dot strip metrics (narrow/split mode): 3px dots with a 4px gap, 8px from the window edge. */
