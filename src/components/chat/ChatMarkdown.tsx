@@ -240,6 +240,14 @@ function extractFence(children: React.ReactNode): { code: string; language?: str
   return { code: textOf(children) }
 }
 
+/** Hide incomplete markdown links / bare URLs at the streaming tail so raw URLs never flash. */
+function hideIncompleteLinks(text: string): string {
+  return text
+    .replace(/!?\[[^\]\n]*\]\([^\n)]*$/, '')
+    .replace(/!?\[[^\]\n]*$/, '')
+    .replace(/<?https?:\/\/[^\s>)]*$/i, '')
+}
+
 /** Strip parentheses/brackets and comma separators that models wrap around citation links. */
 export function cleanCitationLinks(text: string): string {
   let out = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
@@ -251,7 +259,6 @@ export function cleanCitationLinks(text: string): string {
     return `[${clean || label}](${url})`
   })
   const link = '\\[[^\\]\\n]+\\]\\([^)\\n]+\\)'
-  const linkRe = /\[[^\]\n]+\]\([^)\n]+\)/g
   // Parenthesised citation groups: ([A](u1), [B](u2)) → [A](u1) [B](u2)
   for (let i = 0; i < 4; i++) {
     const next = out.replace(
@@ -263,14 +270,31 @@ export function cleanCitationLinks(text: string): string {
   }
   // Adjacent citations separated only by a comma/semicolon: drop the separator.
   for (let i = 0; i < 4; i++) {
-    const next = out.replace(
-      new RegExp(`(${link})\\s*[,;]\\s*(?=${link})`, 'g'),
-      '$1 ',
-    )
+    const next = out.replace(new RegExp(`(${link})\\s*[,;]\\s*(?=${link})`, 'g'), '$1 ')
     if (next === out) break
     out = next
   }
-  void linkRe
+  // Citation pills that sit before the sentence punctuation move BEHIND it: "... [Wiki](u)." → "... . [Wiki](u)"
+  out = out.replace(/((?:\[[^\]\n]+\]\([^)\n]+\)\s*)+)([.!?])/g, (m, group: string, punct: string) => {
+    const links = [...group.matchAll(/\[([^\]\n]+)\]\(([^)\n]+)\)/g)]
+    if (!links.length) return m
+    const allPills = links.every((lm) => sourcePillFor(lm[2], lm[1]) !== null)
+    return allPills ? `${punct} ${group.trim()}` : m
+  })
+  // Keep only a few unique, important source pills: no repeats (Wikipedia & Wikiwide count as one wiki),
+  // max 3 pills per answer; flowr/vault links and ordinary prose links are untouched.
+  const seen = new Set<string>()
+  let kept = 0
+  out = out.replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g, (m, label: string, url: string) => {
+    const pill = sourcePillFor(url, label)
+    if (!pill) return m
+    const key = /wiki/i.test(pill.siteName) ? 'wiki' : pill.siteName.toLowerCase()
+    if (seen.has(key) || kept >= 3) return ''
+    seen.add(key)
+    kept += 1
+    return m
+  })
+  out = out.replace(/[ \t]+([.!?])/g, '$1').replace(/[ \t]{2,}/g, ' ')
   return out
 }
 
@@ -388,7 +412,7 @@ const markdownComponents: Components = {
 }
 
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
-  const source = streaming ? prepareStreamingMarkdown(text) : text
+  const source = streaming ? prepareStreamingMarkdown(hideIncompleteLinks(text)) : text
   const rootRef = useRef<HTMLDivElement>(null)
   const seenWords = useRef(0)
   const prevLen = useRef(0)
@@ -404,13 +428,11 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       prevLen.current = source.length
       return
     }
-    if (source.length < prevLen.current) seenWords.current = 0
-    prevLen.current = source.length
-    if (seenWords.current > words.length) seenWords.current = 0
+    if (words.length === 0 || seenWords.current > words.length) seenWords.current = 0
     for (let i = seenWords.current; i < words.length; i++) {
       const el = words[i]
       el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 420)
+      window.setTimeout(() => el.classList.remove('word-in'), 460)
     }
     seenWords.current = words.length
   }, [source, streaming])

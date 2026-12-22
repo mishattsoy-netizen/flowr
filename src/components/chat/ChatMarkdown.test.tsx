@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ChatMarkdown } from './ChatMarkdown'
+import { ChatMarkdown, cleanCitationLinks } from './ChatMarkdown'
 
 function render(text: string, opts?: { streaming?: boolean }) {
   return renderToStaticMarkup(<ChatMarkdown text={text} streaming={opts?.streaming} />)
@@ -101,6 +101,26 @@ $$`)
     expect(decoderPills.length).toBeGreaterThanOrEqual(3)
     expect(html).toContain('The Decoder</span></a>')
     expect(render('hello', { streaming: true })).toContain('is-streaming')
+  })
+
+  it('keeps citation groups efficient: period before pills, dedupes wiki sources, max 3 pills', () => {
+    const cleaned = cleanCitationLinks(
+      'Elon leads several firms ([Wikipedia](https://en.wikipedia.org/wiki/Elon_Musk)). More [Wikiwide](https://wikiwide.com/elon). Again [Wikipedia](https://en.wikipedia.org/wiki/X). End [Alpha](https://alpha.com). [Beta](https://beta.com). [Gamma](https://gamma.com).',
+    )
+    expect(cleaned).toContain('firms. [Wikipedia]')
+    expect(cleaned.indexOf('firms.')).toBeLessThan(cleaned.indexOf('[Wikipedia]'))
+    expect(cleaned).not.toContain('Wikiwide')
+    expect((cleaned.match(/Wikipedia/g) ?? []).length).toBe(1)
+    expect(cleaned).toContain('[Alpha]')
+    expect(cleaned).toContain('[Beta]')
+    expect(cleaned).not.toContain('[Gamma]')
+  })
+
+  it('hides incomplete links and trailing URLs while streaming', () => {
+    const partial = render('Read [The Decoder](https://the-decoder.com/art', { streaming: true })
+    expect(partial).not.toContain('the-decoder.com')
+    const bare = render('Check https://example.com/some/path', { streaming: true })
+    expect(bare).not.toContain('example.com/some/path')
   })
 
   it('renders dividers and blockquotes', () => {

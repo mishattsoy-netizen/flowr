@@ -14,12 +14,13 @@ type Entry = {
 const entries = new Map<string, Entry>()
 let ticker: ReturnType<typeof setInterval> | null = null
 
-function speedFor(backlog: number, targetLen: number, streaming: boolean): number {
-  // Adaptive: longer replies get a higher baseline and larger backlogs speed up more, while a
-  // trailing stream still flows at a calm reader pace.
-  const base = Math.max(52, Math.min(340, 42 + backlog * 1.55 + Math.min(60, targetLen * 0.035)))
+function speedFor(backlog: number, targetLen: number, pos: number, streaming: boolean): number {
+  void targetLen
+  const ramp = Math.min(1, pos / 450) // 0 → 1 over the first ~450 revealed chars
+  const cap = 46 + ramp * 330
+  const base = Math.max(28, Math.min(cap, 28 + ramp * 46 + backlog * (0.28 + ramp * 1.35)))
   // Once the model is done, catch up faster so nobody waits on animation.
-  return streaming ? base : Math.min(540, Math.max(base * 1.6, backlog / 1.7))
+  return streaming ? base : Math.min(620, Math.max(base * 1.7, backlog / 1.5))
 }
 
 /** Reveal on a whole-word boundary so newly appearing words can fade in without re-fading old text. */
@@ -47,7 +48,7 @@ function tickAll() {
     if (e.pos > e.target.length) e.pos = e.target.length
     const backlog = e.target.length - e.pos
     if (backlog > 0) {
-      e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.target.length, e.streaming) * dt)
+      e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.target.length, e.pos, e.streaming) * dt)
     }
     const nextCut = cutFor(e.target, e.pos)
     if (nextCut !== e.cut) {
