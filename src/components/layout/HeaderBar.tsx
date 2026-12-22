@@ -489,7 +489,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
     const container = tabsRef.current;
     if (!container) return;
-    const order = useStore.getState().openTabIds;
+    const order = useStore.getState().openTabIds.filter(id => !isMainPageTab(id));
     const origIndex = order.indexOf(tabId);
     if (origIndex === -1) return;
 
@@ -588,9 +588,15 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       // commit the reorder exactly once, on release
       if (targetIndex !== origIndex) {
         const cur = useStore.getState().openTabIds;
+        // Reorder only the visible tabs; hidden main-page ids keep their slots in the array.
+        const visible = cur.filter(id => !isMainPageTab(id));
+        visible.splice(origIndex, 1);
+        visible.splice(targetIndex, 0, tabId);
         const next = [...cur];
-        next.splice(origIndex, 1);
-        next.splice(targetIndex, 0, tabId);
+        let k = 0;
+        for (let i = 0; i < next.length; i++) {
+          if (!isMainPageTab(next[i])) next[i] = visible[k++];
+        }
         setOpenTabs(next); // openTabIds change triggers the release-FLIP layout effect
       } else {
         setReleaseTick(x => x + 1); // no reorder â€” just settle the dragged tab back
@@ -673,6 +679,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     }
     return parts;
   };
+
+  /** Main pages live in the sidebar nav — they never appear as tabs in the strip. */
+  const isMainPageTab = (id: string) => id === 'dashboard' || id === 'chat' || id === 'tracker' || id === 'plugins';
+  const visibleTabIds = openTabIds.filter(id => !isMainPageTab(id));
 
   const getTabMeta = (tabId: string) => {
     const entity = entities.find(e => e.id === tabId);
@@ -774,16 +784,16 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           </div>
         )}
 
-        {hasHydrated && !splitViewActive && openTabIds.map((tabId, idx) => {
+        {hasHydrated && !splitViewActive && visibleTabIds.map((tabId, idx) => {
           const isActive = activeTabId === tabId;
-          const activeIdx = openTabIds.indexOf(activeTabId || '');
+          const activeIdx = visibleTabIds.indexOf(activeTabId || '');
           const isLeftAdjacent = idx === activeIdx - 1;
           const isRightAdjacent = idx === activeIdx + 1;
           const isDragged = drag?.id === tabId;
           const isReleased = release?.id === tabId;
           const { title, Icon } = getTabMeta(tabId);
           const path = getPath(tabId);
-          if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker') return null;
+          if (!title) return null;
 
           // Per-tab motion — all transform-based (no flex reflow during drag), so all of it
           // can be transitioned. Static tabs slide aside via pushShift; the dragged tab
@@ -866,7 +876,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   className="relative z-10 w-full h-full flex items-center gap-[5px]"
                   style={{
                     paddingLeft: 12,
-                    paddingRight: openTabIds.length > 1 ? 32 : 14
+                    paddingRight: visibleTabIds.length > 1 ? 32 : 14
                   }}
                 >
                   {Icon && (
@@ -897,7 +907,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     {stripHtml(title || '')}
                   </span>
 
-                  {openTabIds.length > 1 && (
+                  {visibleTabIds.length > 1 && (
                     <button
                       data-close="true"
                       onMouseDown={e => e.stopPropagation()}
