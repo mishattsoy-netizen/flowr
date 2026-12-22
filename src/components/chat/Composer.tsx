@@ -818,7 +818,7 @@ export function Composer(props: ComposerProps) {
           </button>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[384px]' : 'w-[288px]')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}>
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
@@ -890,7 +890,7 @@ export function Composer(props: ComposerProps) {
                                     {lvl === cap.recommendedLevel ? (
                                       <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
                                     ) : null}
-                                    {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
+                                    {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
                                   </button>
                                 )
                               })}
@@ -1014,7 +1014,7 @@ export function Composer(props: ComposerProps) {
                                 {showPickerIcons ? (
                                   <ModelCapabilityIcons meta={cfg?.modelMeta?.[o.key]} size="sm" className="ml-1" />
                                 ) : null}
-                                {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
+                                {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
                               </button>
                             )
                           })}
