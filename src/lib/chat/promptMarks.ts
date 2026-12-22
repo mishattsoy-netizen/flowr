@@ -15,6 +15,28 @@ export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTI
   return flat.slice(0, maxChars).trimEnd() + '…'
 }
 
+/** Chat column narrower than this (split view) switches the rail to the dot strip. */
+export const PROMPT_RAIL_BARS_MIN_WIDTH = 640
+/** Chat column narrower than this hides the rail entirely. */
+export const PROMPT_RAIL_HIDE_BELOW_WIDTH = 380
+/** Dot strip metrics (narrow/split mode): 3px dots with a 4px gap, 8px from the window edge. */
+export const PROMPT_RAIL_DOT = 3
+export const PROMPT_RAIL_DOT_GAP = 4
+export const PROMPT_RAIL_DOT_PAD = 3
+export const PROMPT_RAIL_DOTS_RIGHT_OFFSET = 8
+
+/** Width of a dot in the compact strip (uniform 3px; active +2; hovered +2, neighbour +1; cap 6). */
+export function railDotSize(index: number, activeIndex: number, hoverIndex: number | null): number {
+  let s = PROMPT_RAIL_DOT
+  if (index === activeIndex) s += 2
+  if (hoverIndex !== null) {
+    const d = Math.abs(index - hoverIndex)
+    if (d === 0) s += 2
+    else if (d === 1) s += 1
+  }
+  return Math.min(6, s)
+}
+
 /** Uniform line width for every unfocused, unhovered mark. */
 export const PROMPT_RAIL_BASE = 8
 /** Extra width for the active (focused) prompt. */

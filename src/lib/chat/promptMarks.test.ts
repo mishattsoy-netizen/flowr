@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { promptAtScroll, promptTooltipText, railMarkWidth, stackMarks } from './promptMarks'
+import { promptAtScroll, promptTooltipText, railDotSize, railMarkWidth, stackMarks } from './promptMarks'
 
 describe('promptTooltipText', () => {
   it('collapses whitespace and keeps short text', () => {
@@ -75,5 +75,16 @@ describe('promptAtScroll', () => {
     expect(promptAtScroll([100, 500, 900], 899)).toBe(1)
     expect(promptAtScroll([100, 500, 900], 2000)).toBe(2)
     expect(promptAtScroll([], 10)).toBe(-1)
+  })
+})
+
+describe('railDotSize', () => {
+  it('keeps dots uniform, bigger for active and hovered', () => {
+    expect(railDotSize(0, 9, null)).toBe(3)
+    expect(railDotSize(4, 4, null)).toBe(5)
+    expect(railDotSize(2, 9, 2)).toBe(5)
+    expect(railDotSize(1, 9, 2)).toBe(4)
+    expect(railDotSize(0, 9, 2)).toBe(3)
+    expect(railDotSize(2, 2, 2)).toBe(6)
   })
 })

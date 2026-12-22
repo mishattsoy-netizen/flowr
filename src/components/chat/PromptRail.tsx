@@ -5,8 +5,15 @@ import { cn } from '@/lib/utils'
 import {
   promptAtScroll,
   promptTooltipText,
+  railDotSize,
   railMarkWidth,
   stackMarks,
+  PROMPT_RAIL_BARS_MIN_WIDTH,
+  PROMPT_RAIL_DOT,
+  PROMPT_RAIL_DOT_GAP,
+  PROMPT_RAIL_DOT_PAD,
+  PROMPT_RAIL_DOTS_RIGHT_OFFSET,
+  PROMPT_RAIL_HIDE_BELOW_WIDTH,
   PROMPT_TOOLTIP_MAX_CHARS,
 } from '@/lib/chat/promptMarks'
 
@@ -39,6 +46,8 @@ const ABOVE_MARGIN = 8
 export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: PromptRailProps) {
   const [railH, setRailH] = useState(0)
   const [ys, setYs] = useState<number[]>([])
+  /** Wide chat column → bar strip; narrow (split view) → dot strip near the edge; too tight → hidden. */
+  const [mode, setMode] = useState<'bars' | 'dots' | 'hidden'>('bars')
   const [active, setActive] = useState(0)
   const [hot, setHot] = useState(false)
   /** Line under the pointer (cards effect: grows immediately) … */
@@ -113,10 +122,20 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
       tops.push(top)
       bottoms.push(top + r.height)
     }
-    const stack = stackMarks(list.length, Math.max(48, Math.round(el.clientHeight * 0.72)))
+    const maxH = Math.max(48, Math.round(el.clientHeight * 0.72))
+    const width = el.clientWidth
+    let nextMode: 'bars' | 'dots' | 'hidden' =
+      width >= PROMPT_RAIL_BARS_MIN_WIDTH ? 'bars' : width >= PROMPT_RAIL_HIDE_BELOW_WIDTH ? 'dots' : 'hidden'
+    const stack =
+      nextMode === 'dots'
+        ? stackMarks(list.length, maxH, PROMPT_RAIL_DOT_GAP, PROMPT_RAIL_DOT_PAD, PROMPT_RAIL_DOT)
+        : stackMarks(list.length, maxH)
+    // Even at a 1px gap the marks don't fit the column height → hide the rail.
+    if (stack.gap <= 1 && stack.height > maxH) nextMode = 'hidden'
     topsRef.current = tops
     bottomsRef.current = bottoms
     const nextYs = stack.ys
+    setMode((prev) => (prev === nextMode ? prev : nextMode))
     setRailH(stack.height)
     setYs((prev) => (prev.length === nextYs.length && prev.every((v, i) => Math.abs(v - nextYs[i]) < 0.5) ? prev : nextYs))
     syncActive(el)
@@ -229,16 +248,27 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
     setTipIndex(null)
   }
 
-  if (prompts.length <= 1 || railH === 0) return null
+  if (prompts.length <= 1 || railH === 0 || mode === 'hidden') return null
+
+  const dots = mode === 'dots'
+  const barThickness = dots ? PROMPT_RAIL_DOT : 2
 
   return (
-    <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center" style={{ marginRight: RAIL_RIGHT_OFFSET }}>
+    <div
+      className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center"
+      style={{ marginRight: dots ? PROMPT_RAIL_DOTS_RIGHT_OFFSET : RAIL_RIGHT_OFFSET }}
+    >
       <div
         ref={railRef}
         role="navigation"
         aria-label="Jump to prompt"
         className="pointer-events-auto relative select-none"
-        style={{ height: railH, width: hot || dragging ? 22 : 18, transition: 'width 150ms ease', touchAction: 'none' }}
+        style={{
+          height: railH,
+          width: dots ? (hot || dragging ? 14 : 12) : hot || dragging ? 22 : 18,
+          transition: 'width 150ms ease',
+          touchAction: 'none',
+        }}
         onMouseEnter={() => setHot(true)}
         onMouseLeave={() => {
           if (!dragging) leaveRail()
@@ -266,7 +296,7 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
       >
         {prompts.map((p, i) => {
           const isActive = i === active
-          const w = railMarkWidth(i, active, hoverIdx)
+          const w = dots ? railDotSize(i, active, hoverIdx) : railMarkWidth(i, active, hoverIdx)
           const dist = hoverIdx === null ? 99 : Math.abs(i - hoverIdx)
           const opacity = isActive || dist === 0 ? 1 : dist === 1 ? 0.8 : dist === 2 ? 0.68 : hot ? 0.62 : 0.55
           return (
@@ -287,8 +317,8 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
             >
               <span
                 aria-hidden="true"
-                className={cn('block h-[2px] rounded-full', isActive ? 'bg-[var(--bone-100)]' : 'bg-[var(--bone-60)]')}
-                style={{ width: w, opacity, transition: 'width 140ms ease, opacity 140ms ease' }}
+                className={cn('block rounded-full', isActive ? 'bg-[var(--bone-100)]' : 'bg-[var(--bone-60)]')}
+                style={{ width: w, height: barThickness, opacity, transition: 'width 140ms ease, opacity 140ms ease' }}
               />
             </button>
           )
