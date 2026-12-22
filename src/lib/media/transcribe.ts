@@ -3,10 +3,12 @@ import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { AttachmentMeta } from '@/lib/attachments/types'
+import { readEnv } from '@/lib/vault/env'
 import {
   MediaError,
   type MediaToolInfo,
   type RunResult,
+  WHISPER_MODELS,
   type WhisperModelName,
   detectMediaTools,
   ensureFfmpeg,
@@ -21,7 +23,7 @@ import {
 export type MediaProvider = 'youtube' | 'x' | 'instagram' | 'tiktok' | 'direct' | 'web'
 
 export interface MediaConfig {
-  whisper_model: WhisperModelName
+  whisper_model: string
   language?: string
   max_duration_min?: number
   cookies_file?: string
@@ -47,8 +49,8 @@ export interface TranscriptSource {
 export interface TranscriptResult {
   version: 1
   source: TranscriptSource
-  method: 'captions' | 'whisper'
-  engine: 'youtube-captions' | 'whisper.cpp'
+  method: 'captions' | 'whisper' | 'cloud'
+  engine: 'youtube-captions' | 'whisper.cpp' | 'gemini'
   model?: string
   language?: string
   text: string
@@ -285,7 +287,7 @@ async function readCached(cachePath: string, model: string): Promise<TranscriptR
     const raw = await fs.readFile(cachePath, 'utf8')
     const j = JSON.parse(raw) as TranscriptResult
     if (!j || j.version !== 1 || !j.segments) return null
-    if (j.method === 'whisper' && j.model && j.model !== model) return null
+    if ((j.method === 'whisper' || j.method === 'cloud') && j.model && j.model !== model) return null
     return { ...j, cachedAt: j.cachedAt ?? Date.now() }
   } catch {
     return null
@@ -371,6 +373,123 @@ async function ffmpegToWav(ffmpeg: string, input: string, wav: string, run: NonN
   }
 }
 
+export type TranscriptionModelSpec =
+  | { kind: 'local'; model: WhisperModelName }
+  | { kind: 'cloud'; provider: 'gemini'; model: string }
+
+/** Parse `media.whisper_model` into a local Whisper model or a cloud transcription model. */
+export function parseTranscriptionModel(raw: unknown): TranscriptionModelSpec {
+  const name = typeof raw === 'string' ? raw.trim() : ''
+  if ((WHISPER_MODELS as readonly string[]).includes(name)) return { kind: 'local', model: name as WhisperModelName }
+  if (/^gemini:/i.test(name)) {
+    const model = name.slice(name.indexOf(':') + 1).trim()
+    if (model) return { kind: 'cloud', provider: 'gemini', model }
+  }
+  return { kind: 'local', model: 'base' }
+}
+
+function parseGeminiTranscript(raw: string): TranscriptSegment[] {
+  const text = raw.replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/i, '').trim()
+  if (!text) return []
+  const segs: TranscriptSegment[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\[?((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{3})?)\]?\s*[-–—:]?\s+(.*)$/.exec(line.trim())
+    if (m && m[2].trim()) {
+      const start = parseTimestamp(m[1])
+      const prev = segs[segs.length - 1]
+      if (prev) prev.endSec = Math.max(prev.endSec, start)
+      segs.push({ startSec: start, endSec: start, text: cleanCaptionText(m[2]) })
+    } else if (line.trim()) {
+      const clean = cleanCaptionText(line)
+      if (!clean) continue
+      const prev = segs[segs.length - 1]
+      if (prev && !/^\[?\d/.test(line.trim())) prev.text = `${prev.text} ${clean}`.trim()
+      else segs.push({ startSec: 0, endSec: 0, text: clean })
+    }
+  }
+  if (!segs.length) segs.push({ startSec: 0, endSec: 0, text: cleanCaptionText(text) })
+  return segs
+}
+
+/** Cloud transcription through a Gemini voice/transcribe model (generateContent + inline audio). */
+async function transcribeWithGemini(opts: {
+  vaultDir: string
+  wav: string
+  model: string
+  language?: string
+  signal?: AbortSignal
+  onStatus?: TranscribeDeps['onStatus']
+}): Promise<{ segments: TranscriptSegment[]; text: string; language?: string }> {
+  const env = readEnv(opts.vaultDir)
+  const key = env.GEMINI_API_KEY?.trim()
+  if (!key) {
+    throw new MediaError('GEMINI_API_KEY is not set — add it in Settings → Providers or pick an installed local Whisper model.', 'missing_api_key')
+  }
+  opts.onStatus?.(`Transcribing with ${opts.model} (Gemini API)…`, true)
+  const bytes = await fs.readFile(opts.wav)
+  const prompt =
+    'Transcribe the speech in this audio verbatim. Output only the transcript, preserving paragraphs. ' +
+    'Prefix each paragraph with [MM:SS] timestamps when possible. Do not summarize or translate.' +
+    (opts.language && opts.language !== 'auto' ? ` Spoken language: ${opts.language}.` : '')
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: 'audio/wav', data: bytes.toString('base64') } },
+        ],
+      },
+    ],
+  }
+  const ctrl = new AbortController()
+  const onAbort = () => ctrl.abort()
+  if (opts.signal) {
+    if (opts.signal.aborted) throw new MediaError('Cancelled.', 'cancelled')
+    opts.signal.addEventListener('abort', onAbort, { once: true })
+  }
+  const timer = setTimeout(() => ctrl.abort(), 300_000)
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(opts.model)}:generateContent?key=${encodeURIComponent(key)}`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    })
+    const raw = await res.text()
+    let j: Record<string, unknown> = {}
+    try {
+      j = JSON.parse(raw) as Record<string, unknown>
+    } catch {
+      j = {}
+    }
+    if (!res.ok) {
+      const msg = (j.error as { message?: string } | undefined)?.message || `HTTP ${res.status}`
+      if (res.status === 401 || res.status === 403) throw new MediaError('Gemini rejected the API key — check it in Settings → Providers.', 'auth_error')
+      if (res.status === 429) throw new MediaError('Gemini is rate-limiting transcription right now. Wait a bit or use a local Whisper model.', 'rate_limit')
+      throw new MediaError(`Gemini transcription failed: ${String(msg).slice(0, 220)}`, 'cloud_transcribe_failed')
+    }
+    const cands = (j.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined) ?? []
+    const text = cands
+      .flatMap((c) => c.content?.parts ?? [])
+      .map((p) => (typeof p.text === 'string' ? p.text : ''))
+      .join('\n')
+      .trim()
+    const segments = parseGeminiTranscript(text)
+    if (!segments.length) throw new MediaError('Gemini returned no transcription text.', 'empty_transcript')
+    return { segments, text: segments.map((s) => s.text).join(' ').replace(/\s+/g, ' ').trim() }
+  } catch (err) {
+    if (err instanceof MediaError) throw err
+    if (opts.signal?.aborted) throw new MediaError('Cancelled.', 'cancelled')
+    if (ctrl.signal.aborted) throw new MediaError('Cloud transcription timed out.', 'timeout')
+    throw new MediaError(`Cloud transcription failed: ${err instanceof Error ? err.message : String(err)}`, 'cloud_transcribe_failed')
+  } finally {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onAbort)
+  }
+}
+
 async function transcribeWithWhisper(opts: {
   vaultDir: string
   wav: string
@@ -383,7 +502,8 @@ async function transcribeWithWhisper(opts: {
   ensureWhisper: () => Promise<string>
   ensureModel: (model: WhisperModelName) => Promise<string>
 }): Promise<{ segments: TranscriptSegment[]; language?: string; model: WhisperModelName; text: string }> {
-  const model = opts.config.whisper_model || 'base'
+  const spec = parseTranscriptionModel(opts.config.whisper_model)
+  const model: WhisperModelName = spec.kind === 'local' ? spec.model : 'base'
   opts.onStatus?.(`Preparing local transcription (whisper.cpp ${model})…`, false)
   const [bin, modelPath] = await Promise.all([opts.ensureWhisper(), opts.ensureModel(model)])
   const outDir = path.join(mediaCacheDir(opts.vaultDir), 'tmp')
@@ -573,31 +693,57 @@ export async function transcribeUrl(opts: TranscribeUrlOptions): Promise<Transcr
     await ffmpegToWav(ffmpeg, audioFile, wav, run, signal)
     const actualDuration = durationSec ?? (await probeDuration(ffprobe, audioFile, run, signal))
     applyDurationGuard(actualDuration, config)
-    const model = config.whisper_model || 'base'
-    const ensureWhisper = deps.ensureWhisper ?? (() => ensureWhisperBinary(vaultDir, signal))
-    const ensureModel = deps.ensureModel ?? ((m) => ensureWhisperModel(vaultDir, m, { signal }))
-    const out = await transcribeWithWhisper({
-      vaultDir,
-      wav,
-      config,
-      language,
-      durationSec: actualDuration,
-      signal,
-      onStatus,
-      run,
-      ensureWhisper,
-      ensureModel,
-    })
-    const result: TranscriptResult = {
-      version: 1,
-      source: { ...source, ...(actualDuration ? { durationSec: actualDuration } : {}) },
-      method: 'whisper',
-      engine: 'whisper.cpp',
-      model,
-      language: out.language || (language && language !== 'auto' ? language : undefined),
-      text: out.text,
-      segments: out.segments,
-      notice: captionFailure ? `${captionFailure} Transcribed locally with whisper.cpp.` : 'Transcribed locally (whisper.cpp).',
+    const spec = parseTranscriptionModel(config.whisper_model)
+    let result: TranscriptResult
+    if (spec.kind === 'cloud') {
+      const out = await transcribeWithGemini({
+        vaultDir,
+        wav,
+        model: spec.model,
+        language: language && language !== 'auto' ? language : undefined,
+        signal,
+        onStatus,
+      })
+      result = {
+        version: 1,
+        source: { ...source, ...(actualDuration ? { durationSec: actualDuration } : {}) },
+        method: 'cloud',
+        engine: 'gemini',
+        model: config.whisper_model || `gemini:${spec.model}`,
+        language: out.language || (language && language !== 'auto' ? language : undefined),
+        text: out.text,
+        segments: out.segments,
+        notice: captionFailure
+          ? `${captionFailure} Transcribed via Gemini API (${spec.model}).`
+          : `Transcribed via Gemini API (${spec.model}).`,
+      }
+    } else {
+      const model = spec.model
+      const ensureWhisper = deps.ensureWhisper ?? (() => ensureWhisperBinary(vaultDir, signal))
+      const ensureModel = deps.ensureModel ?? ((m) => ensureWhisperModel(vaultDir, m, { signal }))
+      const out = await transcribeWithWhisper({
+        vaultDir,
+        wav,
+        config,
+        language,
+        durationSec: actualDuration,
+        signal,
+        onStatus,
+        run,
+        ensureWhisper,
+        ensureModel,
+      })
+      result = {
+        version: 1,
+        source: { ...source, ...(actualDuration ? { durationSec: actualDuration } : {}) },
+        method: 'whisper',
+        engine: 'whisper.cpp',
+        model,
+        language: out.language || (language && language !== 'auto' ? language : undefined),
+        text: out.text,
+        segments: out.segments,
+        notice: captionFailure ? `${captionFailure} Transcribed locally with whisper.cpp.` : 'Transcribed locally (whisper.cpp).',
+      }
     }
     await writeCached(cachePath, result)
     return result
@@ -645,37 +791,67 @@ export async function transcribeAttachment(opts: TranscribeAttachmentOptions): P
   const wav = path.join(tmpDir, 'audio16k.wav')
   try {
     await ffmpegToWav(ffmpeg, inputPath, wav, run, signal)
-    const model = config.whisper_model || 'base'
-    const ensureWhisper = deps.ensureWhisper ?? (() => ensureWhisperBinary(vaultDir, signal))
-    const ensureModel = deps.ensureModel ?? ((m) => ensureWhisperModel(vaultDir, m, { signal }))
-    const out = await transcribeWithWhisper({
-      vaultDir,
-      wav,
-      config,
-      language,
-      durationSec,
-      signal,
-      onStatus: deps.onStatus,
-      run,
-      ensureWhisper,
-      ensureModel,
-    })
-    const result: TranscriptResult = {
-      version: 1,
-      source: {
-        provider: 'direct',
-        title: asset.name,
-        ...(durationSec ? { durationSec } : {}),
-        attachmentId: asset.id,
-        attachmentName: asset.name,
-      },
-      method: 'whisper',
-      engine: 'whisper.cpp',
-      model,
-      language: out.language || (language && language !== 'auto' ? language : undefined),
-      text: out.text,
-      segments: out.segments,
-      notice: 'Transcribed locally (whisper.cpp).',
+    const spec = parseTranscriptionModel(config.whisper_model)
+    let result: TranscriptResult
+    if (spec.kind === 'cloud') {
+      const out = await transcribeWithGemini({
+        vaultDir,
+        wav,
+        model: spec.model,
+        language: language && language !== 'auto' ? language : undefined,
+        signal,
+        onStatus: deps.onStatus,
+      })
+      result = {
+        version: 1,
+        source: {
+          provider: 'direct',
+          title: asset.name,
+          ...(durationSec ? { durationSec } : {}),
+          attachmentId: asset.id,
+          attachmentName: asset.name,
+        },
+        method: 'cloud',
+        engine: 'gemini',
+        model: config.whisper_model || `gemini:${spec.model}`,
+        language: out.language || (language && language !== 'auto' ? language : undefined),
+        text: out.text,
+        segments: out.segments,
+        notice: `Transcribed via Gemini API (${spec.model}).`,
+      }
+    } else {
+      const model = spec.model
+      const ensureWhisper = deps.ensureWhisper ?? (() => ensureWhisperBinary(vaultDir, signal))
+      const ensureModel = deps.ensureModel ?? ((m) => ensureWhisperModel(vaultDir, m, { signal }))
+      const out = await transcribeWithWhisper({
+        vaultDir,
+        wav,
+        config,
+        language,
+        durationSec,
+        signal,
+        onStatus: deps.onStatus,
+        run,
+        ensureWhisper,
+        ensureModel,
+      })
+      result = {
+        version: 1,
+        source: {
+          provider: 'direct',
+          title: asset.name,
+          ...(durationSec ? { durationSec } : {}),
+          attachmentId: asset.id,
+          attachmentName: asset.name,
+        },
+        method: 'whisper',
+        engine: 'whisper.cpp',
+        model,
+        language: out.language || (language && language !== 'auto' ? language : undefined),
+        text: out.text,
+        segments: out.segments,
+        notice: 'Transcribed locally (whisper.cpp).',
+      }
     }
     await writeCached(cachePath, result)
     return result
@@ -691,7 +867,15 @@ export function formatTranscriptForTool(result: TranscriptResult, maxChars = 15_
   if (s.url) lines.push(`URL: ${s.url}`)
   if (s.uploader) lines.push(`Channel: ${s.uploader}`)
   if (s.durationSec) lines.push(`Duration: ${formatTimestamp(s.durationSec)}`)
-  lines.push(`Method: ${result.method === 'captions' ? 'captions' : `local Whisper (whisper.cpp, model ${result.model || 'base'})`}`)
+  lines.push(
+    `Method: ${
+      result.method === 'captions'
+        ? 'captions'
+        : result.method === 'cloud'
+          ? `cloud transcription (${result.engine}${result.model ? `, model ${result.model}` : ''})`
+          : `local Whisper (whisper.cpp, model ${result.model || 'base'})`
+    }`,
+  )
   if (result.language) lines.push(`Language: ${result.language}`)
   if (result.notice) lines.push(`Note: ${result.notice}`)
   if (result.cachedAt) lines.push('Cached: yes (reused)')
@@ -708,13 +892,16 @@ export function formatTranscriptForTool(result: TranscriptResult, maxChars = 15_
 
 export async function mediaStatus(vaultDir: string, config: MediaConfig) {
   const report = await detectMediaTools(vaultDir)
-  const modelPath = mediaModelPath(vaultDir, config.whisper_model || 'base')
-  let modelReady = false
-  try {
-    await fs.stat(modelPath)
-    modelReady = true
-  } catch {
-    /* missing */
+  const spec = parseTranscriptionModel(config.whisper_model)
+  const modelPath = spec.kind === 'local' ? mediaModelPath(vaultDir, spec.model) : ''
+  let modelReady = spec.kind === 'cloud'
+  if (spec.kind === 'local') {
+    try {
+      await fs.stat(modelPath)
+      modelReady = true
+    } catch {
+      /* missing */
+    }
   }
   return { tools: report, model: { name: config.whisper_model || 'base', path: modelPath, ready: modelReady } }
 }

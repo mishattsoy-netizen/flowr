@@ -36,6 +36,14 @@ export interface CapabilityOverrideState {
   context_window?: number
 }
 
+export interface ModelMetaState {
+  input: string[]
+  output: string[]
+  tools: boolean
+  reasoning: boolean
+  chat: boolean
+}
+
 export interface LocalConfigState {
   vaultPath: string;
   model: {
@@ -81,6 +89,7 @@ export interface LocalConfigState {
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   /** Model ids for cloud providers whose key is configured. */
   cloud?: { openrouter?: string[]; gemini?: string[] };
+  modelMeta?: Record<string, ModelMetaState>;
   keys: KeysState;
 }
 

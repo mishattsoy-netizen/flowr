@@ -244,7 +244,8 @@ export const FlowrConfig = z
     media: z
       .object({
         /** Local Whisper model downloaded on demand into .flowr/cache/media/models. */
-        whisper_model: z.enum(['tiny', 'base', 'small', 'medium', 'large-v3-turbo']).default('base'),
+        /** Local Whisper model name or a cloud voice model key like `gemini:gemini-3.5-transcribe`. */
+        whisper_model: z.string().max(160).default('base'),
         /** Empty = auto-detect; otherwise an ISO language code (en, cs, …). */
         language: z.string().max(12).default(''),
         max_duration_min: z.number().int().min(1).max(360).default(120),

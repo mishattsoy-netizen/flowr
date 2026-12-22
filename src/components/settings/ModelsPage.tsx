@@ -94,7 +94,7 @@ function temperatureWord(t: number): string {
 
 type MediaToolsStatus = {
   tools: Record<'ytDlp' | 'ffmpeg' | 'ffprobe' | 'whisper', { available: boolean; source: string; version?: string; sizeBytes?: number }>
-  whisperModel: { name: string; ready: boolean; bytes: number }
+  whisperModel: { name: string; ready: boolean; bytes: number; cloud?: boolean }
   whisperModels?: Array<{ name: string; bytes: number; downloaded: boolean; downloadedBytes: number }>
   storage?: { toolsBytes: number; modelsBytes: number; totalBytes: number }
   recommendation?: { model: string; memoryGB: number; cores: number; reason: string }
@@ -180,6 +180,22 @@ export function ModelsPage() {
   }, []);
 
   const options = useMemo(() => (cfg ? availableModels(cfg) : []), [cfg]);
+  const chatOptions = useMemo(() => {
+    if (!cfg) return [];
+    return options.filter((o) => {
+      const meta = cfg.modelMeta?.[o.key];
+      if (meta) return meta.chat && meta.input.includes("text") && meta.output.includes("text");
+      const id = o.model.toLowerCase();
+      if (o.provider === "gemini" && /transcribe|lyria|banana|embedding|robots|robotics|computer-use|deep-research/.test(id)) return false;
+      if (/embedding|nomic-embed/.test(id)) return false;
+      return true;
+    });
+  }, [cfg, options]);
+  const cloudVoiceModels = useMemo(() => {
+    if (!cfg) return [] as string[];
+    const list = [...(cfg.cloud?.gemini ?? [])];
+    return [...new Set(list.filter((m) => /transcribe|whisper|voice|speech|tts|audio/i.test(m)))].sort((a, b) => a.localeCompare(b));
+  }, [cfg]);
   const defaultKey = cfg?.model.model ? `${cfg.model.provider}:${cfg.model.model}` : "";
   const fallbacks = cfg?.model.fallbacks ?? [];
   const retries = cfg ? (cfg.model.retries ?? PRESETS[cfg.agent.preset]?.retries ?? 2) : 2;
@@ -362,7 +378,7 @@ export function ModelsPage() {
 
   const addFallback = () => {
     const used = new Set([defaultKey, ...fallbacks]);
-    const next = options.find((o) => !used.has(o.key));
+    const next = chatOptions.find((o) => !used.has(o.key));
     if (next && fallbacks.length < 3) void saveModelPrefs({ fallbacks: [...fallbacks, next.key] });
   };
 
@@ -428,6 +444,7 @@ export function ModelsPage() {
         const caps = await getModelCapabilitiesClient(capModel.slice(0, idx), capModel.slice(idx + 1));
         setDetectedCaps(caps);
       }
+      void load();
     } catch (err) {
       setCfg((p) => (p ? { ...p, modelCapabilities: prev } : p));
       setError(err instanceof Error ? err.message : String(err));
@@ -559,13 +576,13 @@ export function ModelsPage() {
   };
   const fallbackSelectOptions = (slotIndex: number) =>
     groupModelOptions(
-      options
+      chatOptions
         .filter((o) => o.key !== defaultKey && !fallbacks.some((f, i) => i !== slotIndex && f === o.key))
         .map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
       [{ value: "", label: "Choose a model…" }],
     );
   const canAddFallback =
-    fallbacks.length < 3 && options.some((o) => o.key !== defaultKey && !fallbacks.includes(o.key));
+    fallbacks.length < 3 && chatOptions.some((o) => o.key !== defaultKey && !fallbacks.includes(o.key));
 
   const ICON_BTN = cn(
     "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)]",
@@ -647,7 +664,7 @@ export function ModelsPage() {
                 onChange={(v) => void saveDefault(v)}
                 disabled={busy !== null}
                 options={groupModelOptions(
-                  options.map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
+                  chatOptions.map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
                   [{ value: "", label: "No default model" }],
                 )}
                 className="w-[300px]"
@@ -809,29 +826,55 @@ export function ModelsPage() {
           title="Whisper model"
           description={
             (() => {
-              const sel = (cfg.media?.whisper_model ?? "base") as keyof typeof WHISPER_MODEL_BYTES
-              const installedList = (mediaStatus?.whisperModels ?? []).filter((m) => m.downloaded)
+              const current = cfg.media?.whisper_model ?? "base"
+              const localInstalled = (mediaStatus?.whisperModels ?? []).filter((m) => m.downloaded)
+              const cloudAvailable = cloudVoiceModels.map((m) => `gemini:${m}`)
               if (!mediaStatus) return "Checking installed models…"
-              if (installedList.length === 0) return "No Whisper models installed yet — install one below to use local transcription. The picker only lists installed models."
-              if (!installedList.some((m) => m.name === sel)) {
-                return `Current choice “${sel}” (${friendlyMB(WHISPER_MODEL_BYTES[sel])}) isn’t installed. Install it below or pick an installed model from this list.`
+              if (current.startsWith("gemini:")) {
+                if (cloudAvailable.includes(current)) {
+                  return `Cloud transcription via ${current.slice(7)} (Gemini API). Captions are still tried first for links; uploaded audio is sent to Gemini for transcription using your connected key.`
+                }
+                return `Current choice “${current}” isn’t available — reconnect Gemini in Providers or pick another model.`
               }
-              return `Local transcriptions use the selected installed model (${friendlyMB(WHISPER_MODEL_BYTES[sel])}). The picker lists only installed models.`
+              const sel = current as keyof typeof WHISPER_MODEL_BYTES
+              if (!localInstalled.some((m) => m.name === sel)) {
+                return `Current choice “${current}” (${friendlyMB(WHISPER_MODEL_BYTES[sel] ?? 0)}) isn’t installed. Install it below or pick an available voice model.`
+              }
+              const cloudNote = cloudAvailable.length ? " Cloud voice models from connected providers are listed too." : ""
+              return `Local transcriptions use the selected installed model (${friendlyMB(WHISPER_MODEL_BYTES[sel])}).${cloudNote}`
             })()
           }
           control={
             <Select
               ariaLabel="Whisper model"
-              value={(mediaStatus?.whisperModels ?? []).some((m) => m.downloaded && m.name === (cfg.media?.whisper_model ?? "base")) ? (cfg.media?.whisper_model ?? "base") : ""}
+              value={(() => {
+                const current = cfg.media?.whisper_model ?? "base"
+                const localOk = (mediaStatus?.whisperModels ?? []).some((m) => m.downloaded && m.name === current)
+                const cloudOk = current.startsWith("gemini:") && cloudVoiceModels.includes(current.slice(7))
+                return localOk || cloudOk ? current : ""
+              })()}
               onChange={(v) => void saveMedia({ whisper_model: v })}
-              options={(mediaStatus?.whisperModels ?? [])
-                .filter((m) => m.downloaded)
-                .map((m) => ({
-                  value: m.name,
-                  label: `${WHISPER_MODEL_LABELS[m.name as keyof typeof WHISPER_MODEL_LABELS]} · ${friendlyMB(m.downloadedBytes || m.bytes)}`,
-                }))}
-              placeholder={!mediaStatus ? "Checking…" : (mediaStatus.whisperModels ?? []).some((m) => m.downloaded) ? "Pick an installed model" : "No models installed"}
-              disabled={!mediaStatus || !(mediaStatus.whisperModels ?? []).some((m) => m.downloaded)}
+              options={[
+                ...((mediaStatus?.whisperModels ?? []).some((m) => m.downloaded)
+                  ? [
+                      { value: "__h_local_whisper", label: "Local Whisper", header: true },
+                      ...(mediaStatus?.whisperModels ?? [])
+                        .filter((m) => m.downloaded)
+                        .map((m) => ({
+                          value: m.name,
+                          label: `${WHISPER_MODEL_LABELS[m.name as keyof typeof WHISPER_MODEL_LABELS]} · ${friendlyMB(m.downloadedBytes || m.bytes)}`,
+                        })),
+                    ]
+                  : []),
+                ...(cloudVoiceModels.length
+                  ? [
+                      { value: "__h_gemini_voice", label: "Gemini API", header: true },
+                      ...cloudVoiceModels.map((m) => ({ value: `gemini:${m}`, label: m })),
+                    ]
+                  : []),
+              ]}
+              placeholder={!mediaStatus ? "Checking…" : "Pick a voice model"}
+              disabled={!mediaStatus || ((mediaStatus.whisperModels ?? []).every((m) => !m.downloaded) && cloudVoiceModels.length === 0)}
               className="w-[330px]"
             />
           }
@@ -982,7 +1025,9 @@ export function ModelsPage() {
                   `yt-dlp ${mediaStatus.tools.ytDlp.available ? (mediaStatus.tools.ytDlp.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.ytDlp.sizeBytes)})` : "ready (system install)") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.ytDlp} MB)`}`,
                   `ffmpeg ${mediaStatus.tools.ffmpeg.available ? (mediaStatus.tools.ffmpeg.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.ffmpeg.sizeBytes)})` : "ready (system install)") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.ffmpegWin} MB on Windows)`}`,
                   `whisper.cpp ${mediaStatus.tools.whisper.available ? (mediaStatus.tools.whisper.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.whisper.sizeBytes)} exe + DLLs)` : "ready") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.whisper} MB archive)`}`,
-                  `${mediaStatus.whisperModel.name} model ${mediaStatus.whisperModel.ready ? `ready (${friendlyMB(mediaStatus.whisperModel.bytes)})` : `downloads on demand (${friendlyMB(WHISPER_MODEL_BYTES[(mediaStatus.whisperModel.name as keyof typeof WHISPER_MODEL_BYTES) ?? "base"])})`}`,
+                  mediaStatus.whisperModel.cloud
+                    ? `transcription model ${mediaStatus.whisperModel.name} (cloud, provider key)`
+                    : `${mediaStatus.whisperModel.name} model ${mediaStatus.whisperModel.ready ? `ready (${friendlyMB(mediaStatus.whisperModel.bytes)})` : `downloads on demand (${friendlyMB(WHISPER_MODEL_BYTES[(mediaStatus.whisperModel.name as keyof typeof WHISPER_MODEL_BYTES) ?? "base"])})`}`,
                 ].join(" · ")
               : "Checking installed tools…"
           }
@@ -1101,41 +1146,76 @@ export function ModelsPage() {
       </SettingsSection>
 
       <SettingsSection label="Model picker in chats">
-        {options.length === 0 ? (
-          <div className="px-4 py-4 text-[12.5px] text-[var(--bone-60)]">No models yet — connect a provider first.</div>
+        {chatOptions.length === 0 ? (
+          <div className="px-4 py-4 text-[12.5px] text-[var(--bone-60)]">No text chat models yet — connect a provider first.</div>
         ) : (
-          options.map((o) => {
-            const fav = favourites.has(o.key);
-            const shown = !hidden.has(o.key);
+          MODEL_PROVIDER_ORDER.map((provider) => {
+            const items = chatOptions.filter((o) => o.provider === provider);
+            if (!items.length) return null;
             return (
-              <div key={o.key} className="flex items-center justify-between gap-4 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[13px] font-medium leading-snug text-[var(--bone-100)]">{o.label}</div>
-                  <div className="mt-0.5 text-[12px] leading-none text-[var(--bone-60)]">{o.providerLabel}</div>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <Tooltip content={fav ? "Favourite" : "Add to favourites"} delay={200} ignoreSuppression>
-                    <button
-                      type="button"
-                      aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
-                      aria-pressed={fav}
-                      onClick={() => togglePickerPref("favourite_models", o.key)}
-                      className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
-                    >
-                      <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
-                    </button>
-                  </Tooltip>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={shown}
-                    aria-label={`Show ${o.label} in the chat picker`}
-                    onClick={() => togglePickerPref("hidden_models", o.key)}
-                    className={cn("rounded-full", FOCUS_RING)}
-                  >
-                    <Switch checked={shown} />
-                  </button>
-                </div>
+              <div key={provider}>
+                <div className="px-4 pb-1 pt-3 text-[11px] font-medium leading-none text-[var(--bone-60)]">{PROVIDER_LABELS[provider]}</div>
+                {items.map((o) => {
+                  const fav = favourites.has(o.key);
+                  const shown = !hidden.has(o.key);
+                  const meta = cfg.modelMeta?.[o.key];
+                  const modalityLabel: Record<string, string> = {
+                    text: "Text",
+                    image: "Image",
+                    audio: "Audio",
+                    video: "Video",
+                    pdf: "PDF",
+                    file: "File",
+                    embedding: "Embedding",
+                  };
+                  const pills: string[] = [];
+                  for (const m of meta?.input ?? []) pills.push(`${modalityLabel[m] ?? m} in`);
+                  for (const m of meta?.output ?? []) pills.push(`${modalityLabel[m] ?? m} out`);
+                  if (meta?.tools) pills.push("Tools");
+                  if (meta?.reasoning) pills.push("Reasoning");
+                  return (
+                    <div key={o.key} className="flex items-start justify-between gap-4 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-mono text-[13px] font-medium leading-snug text-[var(--bone-100)]">{o.label}</div>
+                        {pills.length ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {[...new Set(pills)].map((pill) => (
+                              <span
+                                key={pill}
+                                className="inline-flex h-[20px] items-center rounded-full bg-[var(--bone-6)] px-2 text-[11px] font-medium leading-none text-[var(--bone-70)]"
+                              >
+                                {pill}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3 pt-0.5">
+                        <Tooltip content={fav ? "Favourite" : "Add to favourites"} delay={200} ignoreSuppression>
+                          <button
+                            type="button"
+                            aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
+                            aria-pressed={fav}
+                            onClick={() => togglePickerPref("favourite_models", o.key)}
+                            className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
+                          >
+                            <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
+                          </button>
+                        </Tooltip>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={shown}
+                          aria-label={`Show ${o.label} in the chat picker`}
+                          onClick={() => togglePickerPref("hidden_models", o.key)}
+                          className={cn("rounded-full", FOCUS_RING)}
+                        >
+                          <Switch checked={shown} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             );
           })

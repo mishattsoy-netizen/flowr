@@ -24,6 +24,7 @@ import {
   Search,
   Settings2,
   Square,
+  Star,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -102,6 +103,8 @@ interface ModelSection {
   key: string
   label: string
   options: ModelOption[]
+  /** Favourite block: provider headers repeat above starred models. */
+  favourite?: boolean
 }
 
 const PROVIDER_ORDER: AIProviderId[] = ['ollama', 'lmstudio', 'openrouter', 'gemini']
@@ -140,17 +143,33 @@ function baseModelOptions(cfg: LocalConfigState | null): ModelOption[] {
   return out
 }
 
-/** Chat picker sections: Favourites first, then providers (hidden models removed; no duplicates). */
+function chatCapable(cfg: LocalConfigState, o: ModelOption): boolean {
+  const meta = cfg.modelMeta?.[o.key]
+  if (meta) return meta.chat && meta.input.includes('text') && meta.output.includes('text')
+  // Offline fallback when metadata hasn't loaded: drop obvious non-chat models.
+  const id = o.model.toLowerCase()
+  if (o.provider === 'gemini' && /transcribe|lyria|banana|embedding|imagen|robotics|computer-use|deep-research/.test(id)) return false
+  if (/embedding|nomic-embed/.test(id)) return false
+  return true
+}
+
+/**
+ * Chat picker sections: favourite models first (grouped under provider headers), then the remaining
+ * models by provider. Provider headers repeat for favourites; hidden/non-chat models are removed.
+ */
 function modelSections(cfg: LocalConfigState | null): ModelSection[] {
   if (!cfg) return []
   const hidden = new Set(cfg.model.hidden_models ?? [])
-  const visible = baseModelOptions(cfg).filter((o) => !hidden.has(o.key))
+  const visible = baseModelOptions(cfg).filter((o) => !hidden.has(o.key) && chatCapable(cfg, o))
   const byKey = new Map(visible.map((o) => [o.key, o]))
   const favKeys = cfg.model.favourite_models ?? []
   const favSet = new Set(favKeys)
   const favs = favKeys.map((k) => byKey.get(k)).filter((o): o is ModelOption => !!o)
   const sections: ModelSection[] = []
-  if (favs.length) sections.push({ key: '__favourites__', label: 'Favourites', options: favs })
+  for (const id of PROVIDER_ORDER) {
+    const opts = favs.filter((o) => o.provider === id)
+    if (opts.length) sections.push({ key: `fav-${id}`, label: PROVIDER_LABEL[id] ?? id, options: opts, favourite: true })
+  }
   for (const id of PROVIDER_ORDER) {
     const opts = visible.filter((o) => o.provider === id && !favSet.has(o.key))
     if (opts.length) sections.push({ key: id, label: PROVIDER_LABEL[id] ?? id, options: opts })
@@ -958,7 +977,7 @@ export function Composer(props: ComposerProps) {
                       className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
-                  <div className="max-h-[360px] overflow-y-auto">
+                  <div className="max-h-[300px] overflow-y-auto">
                     {filteredSections.length === 0 ? (
                       <p className="px-2.5 py-2.5 text-[13px] leading-relaxed text-[var(--bone-60)]">
                         No models found. Check your providers in Settings → Providers.
@@ -973,6 +992,9 @@ export function Composer(props: ComposerProps) {
                             const active = o.provider === sel.provider && o.model === sel.model
                             return (
                               <button key={o.key} type="button" className={ROW} onClick={() => pickModel(o.provider, o.model)}>
+                                {sec.favourite ? (
+                                  <Star className="h-3.5 w-3.5 shrink-0 fill-current text-[var(--bone-60)]" strokeWidth={1.5} />
+                                ) : null}
                                 <span className="flex-1 truncate" title={o.model}>
                                   {o.model}
                                 </span>

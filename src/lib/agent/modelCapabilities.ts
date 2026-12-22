@@ -150,6 +150,7 @@ async function lookupOllama(model: string, baseUrl: string): Promise<ModelCapabi
     vision,
     video: false,
     pdf: false,
+    ...(caps ? { tools: caps.includes('tools') } : {}),
     maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
     maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
     ...(caps ? {} : { unknown: true }),
@@ -181,12 +182,16 @@ async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapab
     const type = typeof hit.type === 'string' ? hit.type.toLowerCase() : '';
     vision = hit.vision === true || type === 'vlm' || caps.includes('vision') || caps.includes('image') || mods.includes('image');
   }
+  const rawCaps = hit && Array.isArray((hit as Record<string, unknown>).capabilities)
+    ? ((hit as Record<string, unknown>).capabilities as unknown[]).filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
+    : []
   return {
     provider: 'lmstudio',
     model,
     vision,
     video: false,
     pdf: false,
+    ...(rawCaps.length ? { tools: rawCaps.includes('tool_use') || rawCaps.includes('tools') } : {}),
     maxImageCount: vision ? DEFAULT_MAX_IMAGES : 0,
     maxImageBytes: vision ? DEFAULT_MAX_IMAGE_BYTES : 0,
     ...(hit ? {} : { unknown: true }),

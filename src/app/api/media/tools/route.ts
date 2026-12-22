@@ -44,13 +44,17 @@ function machineRecommendation() {
 
 async function buildStatus(vaultDir: string, cfg: Pick<FlowrConfig, 'media'>) {
   const report = await detectMediaTools(vaultDir)
-  const model = (cfg.media?.whisper_model ?? 'base') as WhisperModelName
+  const selectedModel = cfg.media?.whisper_model ?? 'base'
+  const isLocalSelected = (WHISPER_MODELS as readonly string[]).includes(selectedModel)
+  const model = (isLocalSelected ? selectedModel : 'base') as WhisperModelName
   const modelPath = mediaModelPath(vaultDir, model)
   let modelBytes = 0
-  try {
-    modelBytes = (await fs.stat(modelPath)).size
-  } catch {
-    /* missing */
+  if (isLocalSelected) {
+    try {
+      modelBytes = (await fs.stat(modelPath)).size
+    } catch {
+      /* missing */
+    }
   }
   const modelDir = path.join(vaultDir, '.flowr', 'cache', 'media', 'models')
   const downloaded: Record<string, number> = {}
@@ -64,7 +68,7 @@ async function buildStatus(vaultDir: string, cfg: Pick<FlowrConfig, 'media'>) {
   const storage = await mediaStorageUsage(vaultDir)
   return {
     tools: report,
-    whisperModel: { name: model, ready: modelBytes > 0, bytes: modelBytes },
+    whisperModel: { name: selectedModel, ready: isLocalSelected ? modelBytes > 0 : true, bytes: modelBytes, cloud: !isLocalSelected },
     whisperModels: WHISPER_MODELS.map((name) => ({
       name,
       bytes: WHISPER_MODEL_BYTES[name],
@@ -124,7 +128,7 @@ export async function POST(req: Request): Promise<Response> {
       await ensureWhisperBinary(vaultDir)
       done.push('whisper.cpp')
     }
-    if (kind === 'model') {
+    if (kind === 'model' && isWhisperModelName(modelName)) {
       await ensureWhisperModel(vaultDir, modelName)
       done.push(`model ${modelName}`)
     }

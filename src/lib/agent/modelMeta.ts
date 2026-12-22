@@ -1,0 +1,193 @@
+import type { FlowrConfig } from '@/lib/vault/schemas'
+import { reasoningCapability } from './capabilities'
+import { capabilityOverrideFor, getModelCapabilities, type CapabilityOverride } from './modelCapabilities'
+
+export interface ModelMeta {
+  /** Input modalities (text, image, audio, video, pdf, file). */
+  input: string[]
+  /** Output modalities (text, image, audio, embedding). */
+  output: string[]
+  tools: boolean
+  reasoning: boolean
+  /** True only when the model accepts text input and returns text output and is a chat model. */
+  chat: boolean
+}
+
+const DEFAULT_GEMINI_IMAGE = /^gemini-(1\.5|2|3|4|pro|flash|ultra|helium|carbon|argon|neon|hydrogen|omni)/i
+
+function applyOverride(meta: ModelMeta, override: CapabilityOverride | undefined): ModelMeta {
+  if (!override) return meta
+  const next: ModelMeta = { ...meta, input: [...meta.input], output: [...meta.output] }
+  const add = (m: string) => {
+    if (!next.input.includes(m)) next.input.push(m)
+  }
+  const remove = (m: string) => {
+    next.input = next.input.filter((x) => x !== m)
+  }
+  for (const [flag, mod] of [
+    ['vision', 'image'],
+    ['pdf', 'pdf'],
+    ['video', 'video'],
+    ['audio', 'audio'],
+  ] as const) {
+    const v = override[flag]
+    if (v === true) add(mod)
+    else if (v === false) remove(mod)
+  }
+  if (typeof override.tools === 'boolean') next.tools = override.tools
+  next.chat = isChatMeta(next)
+  return next
+}
+
+function isChatMeta(m: ModelMeta): boolean {
+  return m.chat && m.input.includes('text') && m.output.includes('text')
+}
+
+/** Heuristic metadata for Google Gemini models (the provider does not expose modalities per model). */
+export function geminiModelMeta(model: string, override?: CapabilityOverride): ModelMeta {
+  const id = model.toLowerCase().replace(/^models\//, '')
+  const transcribe = /transcribe|speech-to-text|stt/.test(id)
+  const audioOut = /^lyria|tts|audio-preview/.test(id)
+  const imageOut = /imagen|image|banana/.test(id)
+  const embedding = /embedding|embed/.test(id)
+  const nonChat = transcribe || audioOut || imageOut || embedding || /robotics|computer-use|deep-research/.test(id)
+  const input = ['text']
+  const output = ['text']
+  if (transcribe) input.push('audio')
+  if (embedding) output.splice(0, output.length, 'embedding')
+  else if (audioOut) output.splice(0, output.length, 'audio')
+  else if (imageOut) output.splice(0, output.length, 'image')
+  if (!nonChat && (DEFAULT_GEMINI_IMAGE.test(id) || /^gemma-/.test(id))) {
+    if (DEFAULT_GEMINI_IMAGE.test(id)) input.push('image', 'audio', 'video', 'pdf')
+  }
+  const meta: ModelMeta = {
+    input: [...new Set(input)],
+    output,
+    tools: !nonChat && /^(gemini|gemma)/.test(id) && !/^gemma-/.test(id),
+    reasoning: reasoningCapability({ provider: 'gemini', model: id }).supported,
+    chat: !nonChat && input.includes('text') && output.includes('text'),
+  }
+  return applyOverride(meta, override)
+}
+
+function openRouterMetaFromRow(row: Record<string, unknown>): ModelMeta {
+  const arch = (row.architecture ?? {}) as Record<string, unknown>
+  const input = Array.isArray(arch.input_modalities)
+    ? (arch.input_modalities as unknown[]).filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase())
+    : typeof arch.modality === 'string'
+      ? arch.modality.split('->')[0].split('+').map((s) => s.trim().toLowerCase()).filter(Boolean)
+      : ['text']
+  const output = Array.isArray(arch.output_modalities)
+    ? (arch.output_modalities as unknown[]).filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase())
+    : typeof arch.modality === 'string'
+      ? arch.modality.split('->')[1]?.split('+').map((s) => s.trim().toLowerCase()).filter(Boolean) ?? ['text']
+      : ['text']
+  const params = Array.isArray(row.supported_parameters)
+    ? (row.supported_parameters as unknown[]).filter((x): x is string => typeof x === 'string')
+    : []
+  const tools = params.includes('tools') || params.includes('tool_choice')
+  const reasoning = params.includes('reasoning') || params.includes('include_reasoning') || !!row.reasoning
+  const inputClean = [...new Set(input.map((m) => (m === 'file' ? 'pdf' : m)))]
+  const outputClean = [...new Set(output)]
+  return {
+    input: inputClean.length ? inputClean : ['text'],
+    output: outputClean.length ? outputClean : ['text'],
+    tools,
+    reasoning,
+    chat: inputClean.includes('text') && outputClean.includes('text'),
+  }
+}
+
+/** Pure fallback when OpenRouter metadata isn't available (offline / request failed). */
+export function fallbackModelMeta(provider: string, model: string, override?: CapabilityOverride): ModelMeta {
+  const id = model.toLowerCase()
+  if (provider === 'gemini') return geminiModelMeta(model, override)
+  const embedding = /embed|embedding/.test(id)
+  const audioOut = /(^|[-_/])(tts|speech|audio-preview)/.test(id)
+  const imageOut = /dall-e|image|flux|stable-diffusion/.test(id) && !/vision/.test(id)
+  const output = embedding ? ['embedding'] : audioOut ? ['audio'] : imageOut ? ['image'] : ['text']
+  const meta: ModelMeta = {
+    input: ['text'],
+    output,
+    tools: !embedding && !audioOut && !imageOut,
+    reasoning: /deepseek-r1|qwq|thinking|reasoner|o1|o3|r1/.test(id),
+    chat: !embedding && !audioOut && !imageOut,
+  }
+  return applyOverride(meta, override)
+}
+
+async function fetchOpenRouterRows(): Promise<Record<string, unknown>[]> {
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(5000) })
+    if (!res.ok) return []
+    const j = (await res.json()) as { data?: unknown }
+    return Array.isArray(j.data) ? (j.data as Record<string, unknown>[]) : []
+  } catch {
+    return []
+  }
+}
+
+export interface ModelMetaInputs {
+  local: {
+    ollama: { models?: string[] }
+    lmstudio: { models?: string[] }
+  }
+  cloud: { openrouter?: string[]; gemini?: string[] }
+}
+
+/** Build a `provider:model` → ModelMeta map for every listed model (used by settings pills + chat picker). */
+export async function buildModelMeta(cfg: Pick<FlowrConfig, 'local' | 'model_capabilities'>, inputs: ModelMetaInputs): Promise<Record<string, ModelMeta>> {
+  const out: Record<string, ModelMeta> = {}
+  const override = (provider: string, model: string) => capabilityOverrideFor(cfg, provider, model)
+
+  for (const model of inputs.cloud.gemini ?? []) {
+    out[`gemini:${model}`] = geminiModelMeta(model, override('gemini', model))
+  }
+
+  const orModels = inputs.cloud.openrouter ?? []
+  if (orModels.length) {
+    const rows = await fetchOpenRouterRows()
+    const byId = new Map<string, Record<string, unknown>>()
+    for (const r of rows) if (typeof r.id === 'string') byId.set(r.id, r)
+    for (const model of orModels) {
+      const row = byId.get(model)
+      const base = row ? openRouterMetaFromRow(row) : fallbackModelMeta('openrouter', model)
+      out[`openrouter:${model}`] = applyOverride(base, override('openrouter', model))
+    }
+  }
+
+  const locals: Array<['ollama' | 'lmstudio', string[]]> = [
+    ['ollama', inputs.local.ollama.models ?? []],
+    ['lmstudio', inputs.local.lmstudio.models ?? []],
+  ]
+  for (const [provider, models] of locals) {
+    for (const model of models) {
+      const ov = override(provider, model)
+      let caps
+      try {
+        caps = await getModelCapabilities(provider, model, cfg)
+      } catch {
+        caps = null
+      }
+      const id = model.toLowerCase()
+      const embedding = /embed|embedding/.test(id) || /nomic-embed|text-embedding/.test(id)
+      const input = ['text']
+      if (caps?.vision || ov?.vision) input.push('image')
+      if (caps?.pdf || ov?.pdf) input.push('pdf')
+      if (caps?.video || ov?.video) input.push('video')
+      if (caps?.audio || ov?.audio) input.push('audio')
+      const output = embedding ? ['embedding'] : ['text']
+      const tools = typeof caps?.tools === 'boolean' ? caps.tools : /tool/i.test(id)
+      const reasoning = reasoningCapability({ provider, model }).supported
+      const base: ModelMeta = {
+        input: [...new Set(input)],
+        output,
+        tools,
+        reasoning,
+        chat: !embedding && input.includes('text') && output.includes('text'),
+      }
+      out[`${provider}:${model}`] = applyOverride(base, ov)
+    }
+  }
+  return out
+}

@@ -82,7 +82,7 @@ export function mediaTools(repo: VaultRepo): ToolDef[] {
               const meta: string[] = []
               if (result.source.url) meta.push(`Source: ${result.source.url}`)
               if (result.source.uploader) meta.push(`Channel: ${result.source.uploader}`)
-              meta.push(`Method: ${result.method === 'captions' ? 'captions' : `local whisper.cpp (${result.model || 'base'})`}`)
+              meta.push(`Method: ${result.method === 'captions' ? 'captions' : result.method === 'cloud' ? `cloud transcription (${result.engine}${result.model ? `, ${result.model}` : ''})` : `local whisper.cpp (${result.model || 'base'})`}`)
               if (result.language) meta.push(`Language: ${result.language}`)
               const body = `${meta.join('\n')}\n\n${transcriptText(result.segments, { timestamps: true })}`
               const entity = await repo.createNote({

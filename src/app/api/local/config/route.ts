@@ -6,6 +6,7 @@ import { PROVIDER_KEY_SET, readKeyStates, type KeyState, type ProviderKeyName } 
 import type { FlowrConfig } from '@/lib/vault/schemas';
 import { MEMORY_BUDGET_PRESETS, clampInt, MEMORY_TOKEN_RANGE, MEMORY_PER_MEMORY_RANGE } from '@/lib/memory/budget';
 import { clearModelCapabilityCache } from '@/lib/agent/modelCapabilities';
+import { buildModelMeta, type ModelMeta } from '@/lib/agent/modelMeta';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,8 @@ interface LocalState {
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   /** Model ids for cloud providers whose key is configured (empty when no key). */
   cloud: { openrouter: string[]; gemini: string[] };
+  /** Per-model modalities / tools / reasoning metadata keyed by provider:model. */
+  modelMeta: Record<string, ModelMeta>;
   keys: Record<ProviderKeyName, KeyState>;
 }
 
@@ -36,6 +39,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     env.OPENROUTER_API_KEY ? listCloudModels('openrouter', env.OPENROUTER_API_KEY) : Promise.resolve([]),
     env.GEMINI_API_KEY ? listCloudModels('gemini', env.GEMINI_API_KEY) : Promise.resolve([]),
   ]);
+  const modelMeta = await buildModelMeta(config, { local: { ollama, lmstudio }, cloud: { openrouter: openrouterModels, gemini: geminiModels } })
   return {
     vaultPath: svc.vaultDir,
     model: config.model,
@@ -50,6 +54,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     ui: config.ui,
     local: { ollama, lmstudio },
     cloud: { openrouter: openrouterModels, gemini: geminiModels },
+    modelMeta,
     keys: readKeyStates(svc.vaultDir),
   };
 }
@@ -299,10 +304,13 @@ export async function PUT(req: Request): Promise<Response> {
       const cur = (patch.media as Record<string, unknown> | undefined) ?? {};
       const next: Record<string, unknown> = { ...cur };
       if (body.media.whisper_model !== undefined) {
-        if (!['tiny', 'base', 'small', 'medium', 'large-v3-turbo'].includes(String(body.media.whisper_model))) {
-          return fail(400, 'media.whisper_model must be tiny, base, small, medium or large-v3-turbo.');
+        const wm = typeof body.media.whisper_model === 'string' ? body.media.whisper_model.trim() : '';
+        const local = ['tiny', 'base', 'small', 'medium', 'large-v3-turbo'].includes(wm);
+        const cloud = /^gemini:[a-z0-9._/-]+$/i.test(wm) && wm.length <= 160;
+        if (!local && !cloud) {
+          return fail(400, 'media.whisper_model must be a local Whisper model or a gemini:<voice-model> key.');
         }
-        next.whisper_model = body.media.whisper_model;
+        next.whisper_model = wm;
       }
       if (body.media.language !== undefined) {
         if (typeof body.media.language !== 'string') return fail(400, 'media.language must be a string.');
