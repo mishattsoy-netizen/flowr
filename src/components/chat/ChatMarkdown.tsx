@@ -13,6 +13,7 @@ import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 import { CodeBlock } from './markdown/CodeBlock'
+import { rehypeFade } from './markdown/rehypeFade'
 import { SourcePill, sourcePillFor } from './markdown/SourcePill'
 
 const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
@@ -248,12 +249,12 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       return <span>{children}</span>
     },
     ul: ({ children }) => (
-      <ul className="mb-3.5 list-disc space-y-[8px] pl-[1.25rem] marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.25rem]">
+      <ul className="mb-3.5 list-disc space-y-[8px] pl-[1.65rem] marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.55rem]">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol className="mb-3.5 list-decimal space-y-[8px] pl-[1.6rem] marker:font-medium marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.25rem]">
+      <ol className="mb-3.5 list-decimal space-y-[8px] pl-[1.6rem] marker:font-medium marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.55rem]">
         {children}
       </ol>
     ),
@@ -280,7 +281,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
         {children}
       </blockquote>
     ),
-    hr: () => <hr className="my-6 border-[var(--bone-10)]" />,
+    hr: () => <hr className="mb-8 mt-6 border-[var(--bone-10)]" />,
     pre: ({ children }) => {
       const child = Array.isArray(children) ? children[0] : children
       const cls =
@@ -326,13 +327,15 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       </td>
     ),
     input: ({ checked }: { checked?: boolean }) => (
-      <input
-        type="checkbox"
-        checked={!!checked}
-        readOnly
-        disabled
-        className="mr-1.5 translate-y-[1px] accent-[var(--brand-blue)]"
-      />
+      <span
+        role="checkbox"
+        aria-checked={!!checked}
+        aria-disabled="true"
+        data-task-checkbox=""
+        className="mr-2.5 inline-flex h-4 w-4 translate-y-[2px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--bone-30)] bg-[var(--app-dark)] align-middle"
+      >
+        {checked ? <Check className="h-[10px] w-[10px] text-[var(--bone-100)]" strokeWidth={3} /> : null}
+      </span>
     ),
     img: ({ src, alt }: { src?: string | Blob; alt?: string }) => (
       // eslint-disable-next-line @next/next/no-img-element
@@ -348,6 +351,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
           rehypeRaw,
           [rehypeSanitize, sanitizeSchema],
           [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
+          rehypeFade,
         ]}
         urlTransform={(url) => safeUrl(url)}
         components={components}

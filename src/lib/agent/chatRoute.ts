@@ -331,6 +331,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         const finish = () => {
           if (!open) return
           open = false
+          clearThinkingTimer()
           try {
             controller.enqueue(encoder.encode('data: [DONE]\n\n'))
             controller.close()
@@ -347,6 +348,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         let slot: AcquiredSlot | null = null
         let abortCleanup: (() => void) | null = null
         let pollStop: (() => void) | null = null
+        let thinkingTimer: ReturnType<typeof setTimeout> | null = null
+        const clearThinkingTimer = () => {
+          if (thinkingTimer) clearTimeout(thinkingTimer)
+          thinkingTimer = null
+        }
         const writeJournal = (ev: JournalEventInput) => {
           if (journalVaultDir && journalChatId) {
             appendTurnEvent(journalVaultDir, journalChatId, { ...ev, at: Date.now() } as Parameters<typeof appendTurnEvent>[2])
@@ -810,6 +816,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return decision
           }
           const sendStatus = (label: string, progress = false) => {
+            clearThinkingTimer()
             if (lastStatus === label) return
             lastStatus = label
             send({ status: label, ...(progress ? { progress: true } : {}) })
@@ -998,8 +1005,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 })()
               }, 400)
             }
-            // Cloud providers: wait silently with only the animated loader until the first status
-            // (first tool action or first answer token) — never flash a default "Thinking…" label.
+            // Cloud providers: wait with the animated loader; if no status arrives within 2s,
+            // show "Thinking…" until the first real stage/answer label replaces it.
+            if (!aborted && !quietTurn) {
+              clearThinkingTimer()
+              thinkingTimer = setTimeout(() => {
+                if (!aborted && !lastStatus) sendStatus('Thinking…')
+              }, 2000)
+              if (typeof (thinkingTimer as { unref?: () => void }).unref === 'function') {
+                ;(thinkingTimer as { unref: () => void }).unref()
+              }
+            }
           }
 
           if (!aborted) for await (const ev of engine.stream({
@@ -1266,6 +1282,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (session) sessions.finish(session, 'error')
           finish()
         } finally {
+          clearThinkingTimer()
           // Any approval still pending when the turn ends (abort, error, disconnect) resolves as deny.
           approvalBridge.denyAll(turnApprovalIds)
           turnApprovalIds.clear()

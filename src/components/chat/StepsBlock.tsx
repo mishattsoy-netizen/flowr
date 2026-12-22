@@ -266,7 +266,7 @@ export function StatusLine({
             ) : null}
           </span>
         ) : null}
-        {hasLabel && trailing ? (
+        {trailing ? (
           <span className={cn('ml-2 flex shrink-0 items-center', settled && 'status-arrow-settle')}>{trailing}</span>
         ) : null}
       </span>
@@ -287,7 +287,7 @@ function Arrow({ open, className }: { open: boolean; className?: string }) {
   return (
     <ChevronRight
       className={cn(
-        'h-4 w-4 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out',
+        'h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-200 ease-out',
         open && 'rotate-90',
         className,
       )}

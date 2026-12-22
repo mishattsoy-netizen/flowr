@@ -82,9 +82,18 @@ $$`)
     expect(block).toContain('katex-display')
   })
 
+  it('renders task list checkboxes in the notes-editor style and hides bullets', () => {
+    const html = render('- [ ] Todo item\n- [x] Done item')
+    expect(html).toContain('role="checkbox"')
+    expect(html).toContain('rounded-[4px] border border-[var(--bone-30)] bg-[var(--app-dark)]')
+    expect(html).toContain('aria-checked="true"')
+    expect(html).toContain('data-task-checkbox')
+    expect(html).toContain('fade')
+  })
+
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
-    expect(html).toContain('<hr class="my-6 border-[var(--bone-10)]"')
+    expect(html).toContain('<hr class="mb-8 mt-6 border-[var(--bone-10)]"')
     expect(html).toContain('border-l-2 border-[var(--bone-12)] pl-4')
   })
 })

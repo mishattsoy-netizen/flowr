@@ -197,7 +197,7 @@ export function formatNow(d: Date): string {
 
 /** Dynamic tail placed immediately before the current user message (never cached prefix). */
 const REPLY_CONTRACT = `<reply_contract>
-When this reply does real work (tool calls, multi-part answer, showcase, comparison, or calculation), begin your message with one line "Status: <2-7 word present-tense phrase>" before any other text or tool call; the last Status line freezes as the final summary. Use a Markdown table for comparisons of 3+ items, and put formulas/fractions in $$...$$ display math with brief steps before the final calculated number.
+When this reply does real work (tool calls, multi-part answer, showcase, comparison, or calculation), begin your message with one line "Status: <2-7 word present-tense phrase>" before any other text or tool call; the last Status line freezes as the final summary. Use a Markdown table for comparisons of 3+ items, put formulas/fractions in $$...$$ display math with brief steps before the final calculated number, split different themes into short sections with 2–4 short bullets each, and link handles/emails/sources instead of wrapping them in inline code.
 </reply_contract>`;
 
 export function buildDynamicTail(parts: { now?: Date; memoryText?: string }): string {

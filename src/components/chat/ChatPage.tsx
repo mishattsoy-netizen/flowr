@@ -56,6 +56,7 @@ import { TeamPanel } from './TeamPanel'
 import { PRESETS, parseCapabilityRequest, type AgentPresetId } from '@/lib/agent/presets'
 import { Composer } from './Composer'
 import { ChatMarkdown } from './ChatMarkdown'
+import { useSmoothText } from './useSmoothText'
 import { MemoryProposalChip } from './MemoryProposalChip'
 import { memoryClient } from '@/data/memoryClient'
 import type { MemoryProposal } from '@/lib/memory/types'
@@ -408,6 +409,11 @@ function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: str
   )
 }
 
+function AssistantMarkdown({ text, live, streaming }: { text: string; live: boolean; streaming: boolean }) {
+  const shown = useSmoothText(text, live)
+  return <ChatMarkdown text={shown} streaming={streaming} />
+}
+
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
 // collapse the browser selection before the user can click Reply.
 const MessageRow = memo(function MessageRow({
@@ -439,7 +445,7 @@ const MessageRow = memo(function MessageRow({
           </div>
         ) : null}
         {m.content || m.quote ? (
-          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
+          <div className="user-msg-enter max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
             {m.quote ? (
               <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[13px] leading-snug text-[var(--bone-60)]">
                 <span className="shrink-0 font-medium">{m.quote.author === 'you' ? 'You' : 'Flowr'}:</span>
@@ -531,7 +537,7 @@ const MessageRow = memo(function MessageRow({
           ))}
         </div>
       ) : null}
-      {m.content ? <ChatMarkdown text={m.content} streaming={!!m.streaming || !!m.stopped} /> : null}
+      {m.content ? <AssistantMarkdown text={m.content} live={!!m.streaming} streaming={!!m.streaming || !!m.stopped} /> : null}
       {m.recovered ? (
         isLast && !m.streaming ? (
           <RecoveryCard turn={m.recovered} />
@@ -642,6 +648,7 @@ export default function ChatPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
+  const lastUserIdRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
@@ -658,11 +665,31 @@ export default function ChatPage() {
     }
   }, [editingTitle])
 
-  // Auto-scroll while streaming unless the user scrolled away from the bottom.
+  // Sending a message: anchor it near the top with generous bottom runway so the growing reply
+  // never drags the viewport down chunk by chunk (Claude-style). Otherwise stick to bottom only
+  // when new non-streaming content arrives while already near the bottom.
   useEffect(() => {
     const el = scrollRef.current
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight
-  }, [messages, isCompressing])
+    if (!el) return
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    if (lastUser && lastUser.id !== lastUserIdRef.current) {
+      const hadPrev = lastUserIdRef.current !== null
+      lastUserIdRef.current = lastUser.id
+      if (isStreaming || hadPrev) {
+        if (isStreaming) {
+          requestAnimationFrame(() => {
+            const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
+            if (node) {
+              const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+              el.scrollTop = Math.max(0, top)
+            }
+          })
+        }
+        return
+      }
+    }
+    if (!isStreaming && stickRef.current) el.scrollTop = el.scrollHeight
+  }, [messages, isStreaming, isCompressing])
 
   // Reset the scroll stickiness per chat.
   useEffect(() => {
@@ -1110,7 +1137,7 @@ export default function ChatPage() {
               <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
             ) : null}
             {isCompressing ? <CompressionPendingCard /> : null}
-            <div className="h-1" />
+            <div aria-hidden="true" className={isStreaming ? 'h-[65vh] shrink-0' : 'h-1 shrink-0'} />
           </div>
         )}
       </div>
