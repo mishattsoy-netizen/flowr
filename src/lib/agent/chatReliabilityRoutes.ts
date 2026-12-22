@@ -101,12 +101,12 @@ export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
         narration = ev.text
         liveStatus = null
         statusAt = null
-      } else if (ev.type === 'text' || ev.type === 'tool_call' || ev.type === 'done' || ev.type === 'error') {
+      } else if (ev.type === 'done' || ev.type === 'error') {
         liveStatus = null
-        if (ev.type === 'text' || ev.type === 'done' || ev.type === 'error') statusAt = null
-      } else if (ev.type === 'thinking') {
-        if (!narration) liveStatus = null
+        statusAt = null
       } else if (ev.type === 'approval_request') {
+        // tool_call / thinking / text keep the last status label, like the live stream does
+        // (progress steps and the answer stream under the same header until the next status).
         pending.set(ev.id, {
           id: ev.id,
           command: ev.command,

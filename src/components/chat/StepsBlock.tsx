@@ -212,6 +212,9 @@ export function StatusLine({
   const hasLabel = current.trim().length > 0
   const timerVisible = showTimer ?? !!startedAt
   const [entered, setEntered] = useState(false)
+  // The label that came with the mount is static (no entrance slide when a chat is opened or
+  // switched to); only later label changes during the same turn animate in.
+  const firstLabelRef = useRef(current)
   useEffect(() => {
     const id = requestAnimationFrame(() => setEntered(true))
     return () => cancelAnimationFrame(id)
@@ -252,7 +255,13 @@ export function StatusLine({
         {hasLabel ? (
           <span className="flex min-w-0 items-center">
             <span className="relative flex min-w-0 items-center overflow-hidden">
-              <span key={current} className={cn('inline-flex min-w-0 max-w-full', !settled && entered && 'status-enter')}>
+              <span
+                key={current}
+                className={cn(
+                  'inline-flex min-w-0 max-w-full',
+                  !settled && entered && current !== firstLabelRef.current && 'status-enter',
+                )}
+              >
                 <StatusText label={current} className="block truncate whitespace-nowrap" settled={settled} />
               </span>
             </span>

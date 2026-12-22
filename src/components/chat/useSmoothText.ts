@@ -108,13 +108,15 @@ function syncEntry(id: string, target: string, streaming: boolean): Entry | null
     if (adopted) {
       e = adopted
     } else if (streaming) {
+      // No entry yet for a streaming message: whatever text is already there shows immediately
+      // (switching chats or re-attaching must not replay the reveal); only new text is revealed.
       e = {
-        pos: 0,
-        cut: 0,
+        pos: target.length,
+        cut: target.length,
         target,
         streaming: true,
         lastAt: performance.now(),
-        started: false,
+        started: true,
         firstTargetAt: target.length > 0 ? performance.now() : 0,
         listeners: new Set(),
       }

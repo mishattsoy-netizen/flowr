@@ -1309,6 +1309,16 @@ describe('active turn recovery endpoint', () => {
     const data = (await res.json()) as { live: { status: string | null; statusAt: number | null } }
     expect(data.live.status).toBe('Running the Hermes command')
     expect(typeof data.live.statusAt).toBe('number')
+    // After the approval resolves the turn runs again: the header keeps its label through
+    // tool_result / thinking / answer text, like the live stream (no dots-only gap).
+    session.status = 'running'
+    appendTurnEvent(vaultDir, chat.id, { type: 'approval_resolved', at: at + 5, id: 'ap1', decision: 'allow_once' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'tool_result', at: at + 6, id: 'c1', name: 'run_command', ok: true, summary: 'ok', detail: 'ok' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'thinking', at: at + 7, delta: 'next' })
+    appendTurnEvent(vaultDir, chat.id, { type: 'text', at: at + 8, delta: 'Done.' })
+    const res2 = await active(new Request(`http://localhost/api/ai/chat/active?chatId=${chat.id}`))
+    const data2 = (await res2.json()) as { live: { status: string | null } }
+    expect(data2.live.status).toBe('Running the Hermes command')
     sessions.remove(session)
   })
 })

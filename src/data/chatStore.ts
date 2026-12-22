@@ -352,6 +352,8 @@ const sessionTurnIds = new Map<string, string>()
 const backgroundMessages = new Map<string, UiMessage[]>()
 /** Approvals known only to the server (after a refresh) — merged into pendingApprovalsFor. */
 const serverApprovals = new Map<string, UiApproval[]>()
+/** Monotonic token for openChat so a slow load can't override a newer navigation. */
+let openChatSeq = 0
 const activePolls = new Map<string, ReturnType<typeof setTimeout>>()
 
 interface ActiveTurnPayload {
@@ -979,6 +981,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     newChat: () => {
+      openChatSeq += 1
       const st = get()
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
@@ -999,6 +1002,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     startTempChat: () => {
+      openChatSeq += 1
       const st = get()
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
@@ -1065,31 +1069,34 @@ export const useChatStore = create<ChatState>()((set, get) => {
         })
         return
       }
-      // No live buffer: disk is the source of truth; clear any stray background snapshot for this chat.
+      // No live buffer: disk is the source of truth. Fetch first so the previous chat stays on screen
+      // (clearing messages first flashed the empty landing screen), then swap the whole state at once.
       backgroundMessages.delete(id)
-      set({
-        mode: 'chat',
-        activeChatId: id,
-        messages: [],
-        isStreaming: false,
-        notice: null,
-        deletedChat: null,
-        lastUsage: null,
-        tempSummary: null,
-        recovery: null,
-        sessions,
-        agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
-      })
+      const seq = ++openChatSeq
       try {
         const chat = await vaultClient.getChat(id)
-        if (get().activeChatId !== id) return
+        if (seq !== openChatSeq) return
+        const cur = get()
+        // Pick up anything the previous chat's live stream wrote while this one was loading.
+        if (oldKey !== id && backgroundMessages.has(oldKey)) backgroundMessages.set(oldKey, cur.messages)
         const meter = offlineMeterFromChat(chat)
         const chatSel = modelSelectionFromChat(chat)
+        const nextSessions = { ...cur.sessions }
+        if (nextSessions[id]) nextSessions[id] = { ...nextSessions[id], unread: false }
         set({
+          mode: 'chat',
+          activeChatId: id,
           messages: messagesFromChat(chat),
-          ...(chatSel ? { modelSelection: chatSel, modelLabel: modelLabelFor(chatSel) } : { modelLabel: chat.model ?? get().modelLabel }),
+          isStreaming: false,
+          notice: null,
+          deletedChat: null,
+          ...(chatSel ? { modelSelection: chatSel, modelLabel: modelLabelFor(chatSel) } : { modelLabel: chat.model ?? cur.modelLabel }),
           lastUsage: meter.lastUsage,
           contextWindow: meter.contextWindow,
+          tempSummary: null,
+          recovery: null,
+          sessions: nextSessions,
+          agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
         })
         const attached = await attachActiveTurn(id)
         if (!attached && get().activeChatId === id) await loadRecoveryFor(id)
