@@ -1466,7 +1466,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 ...m,
                 approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, decision: choice, sending: false } : a)),
               }))
-              updateSession(sessionKey, { waitingApproval: false })
+              updateSession(sessionKey, { waitingApproval: countPendingApprovals(sessionKey) > 0 })
               break
             }
             case 'usage': {
@@ -2053,4 +2053,20 @@ export function pendingApprovalsFor(chatId: string | null): UiApproval[] {
     }
   }
   return out
+}
+
+/** Undecided approvals still waiting in a session (active or background) — deduped by id. */
+function countPendingApprovals(sessionKey: string): number {
+  const st = useChatStore.getState()
+  const lists: UiMessage[][] = []
+  if (chatSessionKey(st) === sessionKey) lists.push(st.messages)
+  const bg = backgroundMessages.get(sessionKey)
+  if (bg) lists.push(bg)
+  const seen = new Set<string>()
+  for (const list of lists) {
+    for (const m of list) {
+      for (const a of m.approvals ?? []) if (a.decision == null) seen.add(a.id)
+    }
+  }
+  return seen.size
 }

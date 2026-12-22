@@ -230,6 +230,11 @@ async function writeMeta(vaultDir: string, meta: AttachmentMeta): Promise<void> 
   await fs.writeFile(path.join(dir, `${meta.id}.json`), JSON.stringify(meta), 'utf8');
 }
 
+/** Persist updated metadata for an existing asset (e.g. a newly generated image twin). */
+export async function saveAttachmentMeta(vaultDir: string, meta: AttachmentMeta): Promise<void> {
+  await writeMeta(vaultDir, meta);
+}
+
 export async function loadAttachmentMeta(vaultDir: string, id: string): Promise<AttachmentMeta | null> {
   if (!SAFE_ID_RE.test(id)) return null;
   try {
@@ -392,6 +397,7 @@ export function slimAssetMeta(meta: AttachmentMeta): AttachmentMeta {
     ...(meta.notice ? { notice: meta.notice } : {}),
     ...(meta.createdAt ? { createdAt: meta.createdAt } : {}),
     ...(meta.caption ? { caption: meta.caption } : {}),
+    ...(meta.twin ? { twin: meta.twin } : {}),
   }
 }
 
@@ -437,6 +443,7 @@ async function metaForAssetFile(vaultDir: string, entry: string): Promise<Attach
     ...(cached?.preview ? { preview: cached.preview } : {}),
     ...(cached?.notice ? { notice: cached.notice } : {}),
     ...(cached?.caption ? { caption: cached.caption } : {}),
+    ...(cached?.twin ? { twin: cached.twin } : {}),
   }
 }
 

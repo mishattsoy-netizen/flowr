@@ -48,7 +48,8 @@ import { capabilityOverrideFor, getModelCapabilities } from './modelCapabilities
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
 import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } from '@/lib/vault/attachments';
-import { attachmentManifestBlock } from '@/lib/attachments/manifest';
+import { attachmentManifestBlock, attachmentTwinBlock } from '@/lib/attachments/manifest';
+import { ensureImageTwins } from './imageTwin';
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -85,6 +86,8 @@ export interface ChatRouteDeps {
   memoryReview?: typeof scheduleMemoryReview | null;
   /** Model capability lookup (tests inject deterministic caps). */
   getCapabilities?: typeof getModelCapabilities
+  /** Background image-twin generation after vision turns (tests default false to avoid extra model calls). */
+  imageTwin?: boolean
   /** Per-chat turn session registry (tests inject their own; production shares one on globalThis). */
   sessions?: TurnSessionRegistry
   /** Engine knobs (tests / future presets). */
@@ -251,8 +254,11 @@ async function attachmentInputFromMetas(
         const text = await readAttachmentText(vaultDir, att)
         if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
       } else if (att.kind === 'image') {
-        const cap = att.caption ? ` Caption: "${att.caption}"` : ''
-        blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.${cap}]`)
+        if (att.twin) blocks.push(attachmentTwinBlock(att))
+        else {
+          const cap = att.caption ? ` Caption: "${att.caption}"` : ''
+          blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.${cap}]`)
+        }
       } else {
         blocks.push(`[Previously attached file: ${att.name} — ${att.notice || att.error || 'contents not available to this model'}]`)
       }
@@ -290,6 +296,10 @@ async function hydrateHistoryAttachments(
     } else {
       // Older turns: only short extracted text fits; large files stay fetchable via read_attachment.
       for (const att of metas) {
+        if (att.kind === 'image' && att.twin) {
+          blocks.push(attachmentTwinBlock(att))
+          continue
+        }
         if (att.kind !== 'text' && att.kind !== 'pdf') continue
         if (!att.chars || att.chars > OLD_TEXT_FIT_CHARS) continue
         const text = await readAttachmentText(vaultDir, att)
@@ -433,6 +443,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let attachmentText = ''
           let retryAttachments: import('@/lib/attachments/types').AttachmentMeta[] = []
           let capabilities: import('@/lib/attachments/types').ModelCapabilities | null = null
+          let imageTwinTargets: import('@/lib/attachments/types').AttachmentMeta[] = []
           try {
             attachments = await resolveAttachmentsForSend(vaultDir, body.attachments, { temp: isTemp })
           } catch (e) {
@@ -462,13 +473,17 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 } catch (e) {
                   return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))
                 }
-              } else if (att.kind === 'image' || att.kind === 'video') {
+              } else if ((att.kind === 'image' && capabilities?.vision) || (att.kind === 'video' && capabilities?.video)) {
                 try {
                   const { bytes } = await readAttachmentBytes(vaultDir, att.path)
                   attachmentParts.push({ kind: att.kind, mime: att.mime, data: bytes, name: att.name })
+                  if (att.kind === 'image' && !att.twin) imageTwinTargets.push(att)
                 } catch (e) {
                   return fail(classifyAgentError({ message: `Couldn’t read ${att.name}: ${errorMessage(e)}`, provider: cfg.model.provider, model: cfg.model.model }))
                 }
+              } else if (att.kind === 'image') {
+                if (att.twin) blocks.push(attachmentTwinBlock(att))
+                else blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.]`)
               } else if (att.kind === 'text' || att.kind === 'pdf') {
                 const text = await readAttachmentText(vaultDir, att)
                 if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
@@ -1316,6 +1331,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           })
           if (session) sessions.finish(session, finalSessionStatus)
           finish()
+          if (deps.imageTwin !== false && imageTwinTargets.length > 0) {
+            // Build/save structured image twins after the answer is delivered (first vision use); the
+            // next turns/history can recall description + OCR text without resending pixels.
+            void ensureImageTwins(vaultDir, imageTwinTargets, model).catch(() => {})
+          }
         } catch (e) {
           pollStop?.()
           const info = classifyAgentError({ message: errorMessage(e), provider: errorProvider, model: errorModel })

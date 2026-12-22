@@ -18,7 +18,7 @@ import type { VaultService } from '@/lib/vault/service'
 import { TurnSessionRegistry } from './sessions'
 import { createActiveTurnHandler, createJournalDiscardHandler, createJournalGetHandler, createStopHandler } from './chatReliabilityRoutes'
 import { appendTurnEvent, listDirtyJournals, recoverTurnJournal } from './turnJournal'
-import { storeAttachment } from '@/lib/vault/attachments'
+import { loadAttachmentMeta, storeAttachment } from '@/lib/vault/attachments'
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -89,6 +89,7 @@ function handlers(model: ModelClient, engineOptions: ChatRouteDeps['engineOption
     createModel: () => model,
     readEnv: () => ({}),
     engineOptions: { retryDelaysMs: [1, 1], ...engineOptions },
+    imageTwin: false,
     ...extra,
   }
   return {
@@ -1224,6 +1225,46 @@ describe('attachment memory across turns (mixed text + image)', () => {
     expect(firstUser?.content).toContain('important details')
     expect(firstUser?.attachments?.[0]).toMatchObject({ kind: 'image', mime: 'image/png' })
     expect(firstUser?.attachments?.[0].data.equals(png)).toBe(true)
+  })
+})
+
+
+describe('image twin generation on first vision use', () => {
+  const vision = { provider: 'gemini', model: 'gemini-2.5-flash', vision: true, video: false, pdf: true, maxImageCount: 10, maxImageBytes: 1024 * 1024 }
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  const twin = JSON.stringify({
+    summary: 'Whiteboard with a three-step launch plan.',
+    description: 'A photo of a whiteboard with three numbered columns and sticky notes.',
+    ocrText: '1. Research\\n2. Build\\n3. Launch',
+    visualData: 'Three columns with sticky notes and arrows.',
+    notes: '',
+  })
+  it('saves a structured twin in the background after the image is sent to a vision model', async () => {
+    const img = await storeAttachment(vaultDir, { name: 'board.png', bytes: png })
+    const engine = scriptedModel([{ text: 'I see a launch plan.' }])
+    const twinCalls: string[] = []
+    const client: ModelClient = {
+      label: engine.client.label,
+      async chat(req) {
+        if ((req.messages[0]?.content ?? '').includes('text twin')) {
+          twinCalls.push('twin')
+          return { text: twin, toolCalls: [] }
+        }
+        return engine.client.chat(req)
+      },
+    }
+    const { chat } = handlers(client, {}, { getCapabilities: async () => vision, imageTwin: true })
+    const res = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'what is this?', attachments: [{ id: img.id }] })))
+    expect(res.done).toBe(true)
+    let saved = await loadAttachmentMeta(vaultDir, img.id)
+    for (let i = 0; i < 20 && !saved?.twin; i++) {
+      await new Promise((r) => setTimeout(r, 25))
+      saved = await loadAttachmentMeta(vaultDir, img.id)
+    }
+    expect(twinCalls).toHaveLength(1)
+    expect(saved?.twin?.summary).toContain('Whiteboard')
+    expect(saved?.twin?.ocrText).toContain('2. Build')
+    expect(saved?.caption).toContain('Whiteboard')
   })
 })
 

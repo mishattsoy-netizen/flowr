@@ -1,5 +1,20 @@
 export type AttachmentKind = 'image' | 'pdf' | 'text' | 'video' | 'audio' | 'other';
 
+export interface ImageTwin {
+  /** One-line gist for compact manifest lines. */
+  summary: string
+  /** Detailed visual description (subjects, action, setting, layout, colors, style). */
+  description: string
+  /** All legible text transcribed exactly. */
+  ocrText?: string
+  /** Chart/diagram/UI-specific data: axes, values, labels, panels, controls. */
+  visualData?: string
+  /** Uncertain/unreadable caveats. */
+  notes?: string
+  generatedAt?: number
+  model?: string
+}
+
 export interface AttachmentMeta {
   /** Content-addressed sha256 prefix (16 hex chars). */
   id: string;
@@ -28,6 +43,8 @@ export interface AttachmentMeta {
   createdAt?: number;
   /** Saved caption/OCR summary for images so non-vision or compacted turns can recall them. */
   caption?: string;
+  /** Structured digital twin of an image (summary + detailed description + OCR + visual data). */
+  twin?: ImageTwin;
 }
 
 export interface ModelCapabilities {

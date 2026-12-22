@@ -15,7 +15,12 @@ export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | nu
   switch (att.kind) {
     case 'image':
       if (att.error) return { status: 'error', label: att.error };
-      if (!cap.vision) return { status: 'unsupported', label: `Image — ${name} can’t view images` };
+      if (!cap.vision) {
+        if (att.twin?.description || att.twin?.summary) {
+          return { status: 'ready', label: 'Image · sent as saved description', mode: 'text' };
+        }
+        return { status: 'unsupported', label: `Image — ${name} can’t view images` };
+      }
       if (att.size > cap.maxImageBytes) {
         return { status: 'error', label: `Image is too large for ${name} (max ${Math.round(cap.maxImageBytes / (1024 * 1024))} MB)` };
       }

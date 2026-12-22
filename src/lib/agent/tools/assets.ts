@@ -10,6 +10,7 @@ import {
 } from '@/lib/vault/attachments'
 import { formatBytes, type AttachmentKind } from '@/lib/attachments/types'
 import { errorResult, num, str } from './util'
+import { formatImageTwinForTool } from '../imageTwin'
 
 const ASSET_KINDS: AttachmentKind[] = ['image', 'pdf', 'text', 'video', 'audio', 'other']
 const MAX_RESULTS = 50
@@ -141,6 +142,8 @@ export function assetTools(repo: VaultRepo): ToolDef[] {
         if (!asset) return errorResult('Asset not found in assets/chat (or path is outside the chat assets folder).')
         const text = await readChatAssetText(vaultDir(), asset)
         if (text.trim()) return `[${asset.name}]\n${text}`
+        const twinText = formatImageTwinForTool(asset)
+        if (twinText) return twinText
         if (asset.caption) return `[${asset.name}] caption: ${asset.caption}`
         if (asset.kind === 'image') {
           return `[${asset.name}] is an image (${asset.width && asset.height ? `${asset.width}×${asset.height}` : 'dimensions unknown'}); no saved caption/OCR text is available.`
@@ -169,6 +172,7 @@ export function assetTools(repo: VaultRepo): ToolDef[] {
         const chats = await assetChatReferences(vaultDir(), asset.path)
         return JSON.stringify({
           asset: slimAssetMeta(asset),
+          ...(asset.twin ? { twin: asset.twin } : {}),
           createdAt: asset.createdAt ? new Date(asset.createdAt).toISOString() : null,
           usedIn: chats,
         })
