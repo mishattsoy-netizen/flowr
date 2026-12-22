@@ -90,12 +90,16 @@ $$`)
     expect(html).toContain('data-task-checkbox')
   })
 
-  it('strips parentheses/brackets around citation links and link labels, and marks streaming root', () => {
-    const html = render('Born in **Pretoria** ([Fello AI](https://fello.ai)). See [((Grokipedia))](https://grokipedia.com) and (([SSC Education](https://ssc.edu)).')
+  it('strips parentheses/commas around citation links and renders source names as pills', () => {
+    const html = render('Born in **Pretoria** ([Fello AI](https://fello.ai)). See [((Grokipedia))](https://grokipedia.com), [The Decoder](https://the-decoder.com) and ([Aienews](https://aienews.example), [The Decoder](https://the-decoder.com)).')
     expect(html).not.toContain('([Fello')
     expect(html).not.toContain('((Grokipedia))')
-    expect(html).not.toContain('([SSC')
+    expect(html).not.toContain('([Aienews')
+    expect(html).not.toContain('</span>, <a')
     expect(html).toContain('>Grokipedia</span>')
+    const decoderPills = html.match(/data-source-pill=""/g) ?? []
+    expect(decoderPills.length).toBeGreaterThanOrEqual(3)
+    expect(html).toContain('The Decoder</span></a>')
     expect(render('hello', { streaming: true })).toContain('is-streaming')
   })
 

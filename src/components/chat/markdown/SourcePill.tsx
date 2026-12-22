@@ -58,8 +58,8 @@ export function sourcePillFor(
   const hostMatch = norm(base).length >= 3 && (norm(text).includes(norm(base)) || norm(base).includes(norm(text)))
   const domainLike = text.includes('.') || norm(text) === norm(host)
   const proper = words.every((w) => /^[A-Z0-9]/.test(w)) || text === text.toUpperCase()
-  const hasGeneric = words.some((w) => GENERIC_LINK_WORDS.has(w.toLowerCase()))
-  const citationLike = hostMatch || domainLike || (proper && !hasGeneric)
+  const allGeneric = words.every((w) => GENERIC_LINK_WORDS.has(w.toLowerCase()))
+  const citationLike = hostMatch || domainLike || (proper && !allGeneric)
   if (!citationLike) return null
   return { href, label: text, siteName: siteNameFor(host, text), host }
 }

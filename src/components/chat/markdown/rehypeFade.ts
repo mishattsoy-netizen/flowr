@@ -31,7 +31,7 @@ export function rehypeFade() {
           }
           for (const word of value.split(/(\s+)/).filter(Boolean)) {
             if (/^\s+$/.test(word)) next.push({ type: 'text', value: word })
-            else next.push({ type: 'element', tagName: 'span', properties: { className: ['fade'] }, children: [{ type: 'text', value: word }] })
+            else next.push({ type: 'element', tagName: 'span', properties: { 'data-word': '' }, children: [{ type: 'text', value: word }] })
           }
         } else if (child.type === 'element') {
           walk(child)

@@ -14,11 +14,12 @@ type Entry = {
 const entries = new Map<string, Entry>()
 let ticker: ReturnType<typeof setInterval> | null = null
 
-function speedFor(backlog: number, streaming: boolean): number {
-  // Adaptive: calm baseline; grows gently with backlog so long answers speed up, short ones don't drag.
-  const base = Math.max(28, Math.min(190, 26 + backlog * 0.9))
-  // Once the model is done, catch up a little faster so nobody waits on animation.
-  return streaming ? base : Math.min(380, Math.max(base * 1.4, backlog / 2.5))
+function speedFor(backlog: number, targetLen: number, streaming: boolean): number {
+  // Adaptive: longer replies get a higher baseline and larger backlogs speed up more, while a
+  // trailing stream still flows at a calm reader pace.
+  const base = Math.max(52, Math.min(340, 42 + backlog * 1.55 + Math.min(60, targetLen * 0.035)))
+  // Once the model is done, catch up faster so nobody waits on animation.
+  return streaming ? base : Math.min(540, Math.max(base * 1.6, backlog / 1.7))
 }
 
 /** Reveal on a whole-word boundary so newly appearing words can fade in without re-fading old text. */
@@ -46,7 +47,7 @@ function tickAll() {
     if (e.pos > e.target.length) e.pos = e.target.length
     const backlog = e.target.length - e.pos
     if (backlog > 0) {
-      e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.streaming) * dt)
+      e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.target.length, e.streaming) * dt)
     }
     const nextCut = cutFor(e.target, e.pos)
     if (nextCut !== e.cut) {
@@ -62,7 +63,7 @@ function tickAll() {
 }
 
 function ensureTicker() {
-  if (!ticker) ticker = setInterval(tickAll, 45)
+  if (!ticker) ticker = setInterval(tickAll, 36)
 }
 
 function adoptEntry(id: string, target: string): Entry | null {

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, isValidElement, useContext, useState } from 'react'
+import React, { createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -13,6 +13,7 @@ import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 import { CodeBlock } from './markdown/CodeBlock'
+import { rehypeFade } from './markdown/rehypeFade'
 import { sourcePillFor } from './markdown/SourcePill'
 
 const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
@@ -239,7 +240,7 @@ function extractFence(children: React.ReactNode): { code: string; language?: str
   return { code: textOf(children) }
 }
 
-/** Strip parentheses/brackets that models wrap around citation links or put inside their labels. */
+/** Strip parentheses/brackets and comma separators that models wrap around citation links. */
 export function cleanCitationLinks(text: string): string {
   let out = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
     const clean = label
@@ -249,11 +250,27 @@ export function cleanCitationLinks(text: string): string {
       .trim()
     return `[${clean || label}](${url})`
   })
+  const link = '\\[[^\\]\\n]+\\]\\([^)\\n]+\\)'
+  const linkRe = /\[[^\]\n]+\]\([^)\n]+\)/g
+  // Parenthesised citation groups: ([A](u1), [B](u2)) → [A](u1) [B](u2)
   for (let i = 0; i < 4; i++) {
-    const next = out.replace(/\(\s*(\[[^\]\n]+\]\([^)\n]+\))\s*\)/g, '$1')
+    const next = out.replace(
+      new RegExp(`\\(\\s*((?:${link})(?:\\s*(?:[,;·•/]|and|&)\\s*(?:${link}))*)\\s*\\)`, 'g'),
+      (_m, group: string) => group.replace(/\s*(?:[,;·•/]|and|&)\s*(?=\[)/g, ' ').trim(),
+    )
     if (next === out) break
     out = next
   }
+  // Adjacent citations separated only by a comma/semicolon: drop the separator.
+  for (let i = 0; i < 4; i++) {
+    const next = out.replace(
+      new RegExp(`(${link})\\s*[,;]\\s*(?=${link})`, 'g'),
+      '$1 ',
+    )
+    if (next === out) break
+    out = next
+  }
+  void linkRe
   return out
 }
 
@@ -372,9 +389,34 @@ const markdownComponents: Components = {
 
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
   const source = streaming ? prepareStreamingMarkdown(text) : text
+  const rootRef = useRef<HTMLDivElement>(null)
+  const seenWords = useRef(0)
+  const prevLen = useRef(0)
+
+  // Fade only newly revealed words (invisible → solid in ~340ms). Old words keep no animation class,
+  // so React reconciliation can never make existing text transparent or re-fade it.
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const words = root.querySelectorAll<HTMLElement>('[data-word]')
+    if (!streaming) {
+      seenWords.current = words.length
+      prevLen.current = source.length
+      return
+    }
+    if (source.length < prevLen.current) seenWords.current = 0
+    prevLen.current = source.length
+    if (seenWords.current > words.length) seenWords.current = 0
+    for (let i = seenWords.current; i < words.length; i++) {
+      const el = words[i]
+      el.classList.add('word-in')
+      window.setTimeout(() => el.classList.remove('word-in'), 420)
+    }
+    seenWords.current = words.length
+  }, [source, streaming])
 
   return (
-    <div className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', streaming && 'is-streaming', className)}>
+    <div ref={rootRef} className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', streaming && 'is-streaming', className)}>
       <StreamingContext.Provider value={!!streaming}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
@@ -382,6 +424,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
           rehypeRaw,
           [rehypeSanitize, sanitizeSchema],
           [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
+          rehypeFade,
         ]}
         urlTransform={(url) => safeUrl(url)}
         components={markdownComponents}
