@@ -657,8 +657,10 @@ export default function ChatPage() {
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
-  const anchorExpectedRef = useRef(0)
-  const freezeHeightRef = useRef<number | null>(null)
+  const anchorPad0Ref = useRef(0)
+  const anchorContent0Ref = useRef(0)
+  const freezePad0Ref = useRef(0)
+  const freezeContent0Ref = useRef(0)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -694,7 +696,10 @@ export default function ChatPage() {
     scrollModeRef.current = 'free'
     anchoredUserIdRef.current = null
     cancelAnchorAnim()
-    freezeHeightRef.current = el.scrollHeight
+    // Remember the starting pad/content so runway can be absorbed slightly slower than new answer
+    // content grows: the screen gains scroll range while the gap shrinks toward 100px.
+    freezePad0Ref.current = spacerHRef.current
+    freezeContent0Ref.current = el.scrollHeight - spacerHRef.current
   }
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
@@ -729,9 +734,10 @@ export default function ChatPage() {
       const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
       scrollModeRef.current = 'anchor'
       anchoredUserIdRef.current = id
-      freezeHeightRef.current = null
       cancelAnchorAnim()
       applySpacer(needed)
+      anchorPad0Ref.current = spacerHRef.current
+      anchorContent0Ref.current = withoutPad
       void el.scrollHeight
       const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const target = Math.max(0, nodeTopContent - 12)
@@ -740,10 +746,8 @@ export default function ChatPage() {
         if (!cur || scrollModeRef.current !== 'anchor') return
         const start = cur.scrollTop
         const delta = target - start
-        anchorExpectedRef.current = start
         if (reduce || Math.abs(delta) < 2) {
           cur.scrollTop = target
-          anchorExpectedRef.current = target
           return
         }
         // Own rAF animation: user wheel/touch can cancel it at the exact current pixel with no
@@ -758,7 +762,6 @@ export default function ChatPage() {
           const p = Math.min(1, (now - t0) / duration)
           const eased = 1 - Math.pow(1 - p, 3)
           const value = start + delta * eased
-          anchorExpectedRef.current = value
           cur.scrollTop = value
           if (p < 1) anchorAnimRef.current = requestAnimationFrame(step)
           else anchorAnimRef.current = null
@@ -781,7 +784,6 @@ export default function ChatPage() {
       loadedChatRef.current = null
       anchoredUserIdRef.current = null
       scrollModeRef.current = null
-      freezeHeightRef.current = null
       cancelAnchorAnim()
       applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
@@ -813,20 +815,16 @@ export default function ChatPage() {
       }
     }
     if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
-      // Keep the anchored bubble fixed at the top while the answer grows: pad shrinks by exactly
-      // the content growth, so total scroll height stays constant (no scroll jumps).
-      const node = el.querySelector(`[data-msg-id="${CSS.escape(anchoredUserIdRef.current)}"]`) as HTMLElement | null
-      if (node) {
-        const nodeTopContent =
-          el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top
-        const withoutPad = el.scrollHeight - spacerHRef.current
-        applySpacer(nodeTopContent - 12 + el.clientHeight - withoutPad + 6)
-      }
-    } else if (scrollModeRef.current === 'free' && freezeHeightRef.current !== null) {
-      // Reclaim runway only as new content grows, keeping total scroll height frozen (max scroll and
-      // the user's scrollTop never change). After the pad reaches 100px, normal growth resumes.
+      // Absorb the runway as the answer grows: 92% of new content height removes pad, 8% extends
+      // the scrollable range (so you can scroll further down while the gap shrinks toward 100px).
       const withoutPad = el.scrollHeight - spacerHRef.current
-      const desired = freezeHeightRef.current - withoutPad
+      const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
+      const desired = anchorPad0Ref.current - growth * 0.92
+      if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
+    } else if (scrollModeRef.current === 'free') {
+      const withoutPad = el.scrollHeight - spacerHRef.current
+      const growth = Math.max(0, withoutPad - freezeContent0Ref.current)
+      const desired = freezePad0Ref.current - growth * 0.92
       if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
