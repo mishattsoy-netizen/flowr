@@ -30,7 +30,7 @@ Old chats have no `at` → time-ago is simply not shown (no invented times).
 - One line per **user** message. Vertical position = proportional to the message's offset in the scroll content, with a minimum gap (10 px — also the hit-target height) so lines never overlap; long chats compress rather than overlap.
 - Line length encodes prompt length, clamped 8–20 px; rest state: dim (~0.55 opacity), 24 px hover zone on the right edge of the thread wrapper; only the strip takes pointer events.
 - Hover strip → lines grow to 16 px wide, opacity 1, zone 28 px, 150 ms ease; hover out reverses.
-- Active prompt (top-most prompt above the viewport centre, or nearest) is brighter + longer.
+- Active prompt = the last prompt whose **top edge** crossed the viewport top (scrollTop + 16 px); near the end of the conversation (within 80 px of the content end excluding the anchor runway) it is simply the latest prompt. The active line is brighter + longer.
 - Click → smooth-scroll so the prompt sits ~80 px from the top; **auto-follow is paused** (`scrollMode` "reading history") until the user scrolls back into the bottom zone or sends a message.
 - Hover a line and rest ~350 ms → tooltip to the left, right-aligned, dark surface, radius 10, max-width 260 px, 13 px text, `line-clamp-3`, text capped at 140 chars + `…`. Hides on mouse-leave / click.
 - Hidden when there are ≤ 1 user messages or the chat is empty. No entrance animation.
@@ -41,7 +41,7 @@ Old chats have no `at` → time-ago is simply not shown (no invented times).
 One floating control at the bottom-centre of the thread, above the composer (`src/components/chat/ScrollToBottom.tsx`, state in `ChatPage`):
 
 - Visible whenever the thread is scrolled more than one viewport (or ~300 px) from the bottom and the user is not following.
-- No unread content: round button, `ArrowDown` 16 px, 36 px circle.
+- No unread content: round button, `ArrowDown` 16 px, 36 px circle. Flat solid surface (`--surface-nested` + 1 px border), no blur/shadow glass.
 - Unread content below (`!stickRef && newBelow`): pill `New reply ↓` while streaming, `N new messages ↓` for N completed assistant messages arrived while scrolled up.
 - Click → `jumpToLatest()`, re-enable follow, clear unread counter.
 - Unread clears itself in the scroll handler when the bottom zone is reached (80 px threshold), so "read" = bottom seen. Reset on chat switch.
@@ -49,7 +49,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 
 ## 3. Sticky current prompt strip
 
-- While scrolled up, a slim dim bar pinned at the top of the thread viewport: `You asked · <first 100 chars…> · jump ↑` (click scrolls to that prompt). Uses the same active-prompt index as the rail. Hidden at bottom / empty chat.
+- While the active prompt's bubble is scrolled **out of view above** the viewport, a slim flat bar is pinned at the top of the thread: `You asked · <first 100 chars…> · ↑` (click scrolls to that prompt). It hides as soon as the bubble itself is back on screen, so it never duplicates a visible prompt. Same active index as the rail; hidden on empty chats / ≤ 1 prompt.
 
 ## 4. Prompt jump keys + shortcut settings
 

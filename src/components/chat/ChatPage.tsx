@@ -732,6 +732,8 @@ export default function ChatPage() {
   /** Active prompt index reported by the prompt rail (for Alt+↑/↓ jump keys). */
   const activePromptIdxRef = useRef(0)
   const [activePromptIdx, setActivePromptIdx] = useState(0)
+  /** True when the active prompt's bubble is scrolled out of view above the thread. */
+  const [promptAboveViewport, setPromptAboveViewport] = useState(false)
   /** True when the viewport sits >240px into the history above the end of the chat content. */
   const [scrolledUp, setScrolledUp] = useState(false)
   /** Assistant messages that arrived while scrolled up and haven't been seen yet. */
@@ -794,9 +796,10 @@ export default function ChatPage() {
     const target = Math.max(0, el.scrollTop + (nodeRect.top - elRect.top) - 78)
     el.scrollTo({ top: target, behavior: 'smooth' })
   }, [])
-  const handleActivePrompt = useCallback((index: number) => {
+  const handleActivePrompt = useCallback((index: number, above: boolean) => {
     activePromptIdxRef.current = index
     setActivePromptIdx((prev) => (prev === index ? prev : index))
+    setPromptAboveViewport((prev) => (prev === above ? prev : above))
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1010,6 +1013,9 @@ export default function ChatPage() {
     setScrolledUp(false)
     setNewBelowCount(0)
     setNewReplyStreaming(false)
+    setPromptAboveViewport(false)
+    activePromptIdxRef.current = 0
+    setActivePromptIdx(0)
     seenRef.current = null
     setEditingTitle(false)
     setAttachments([])
@@ -1498,13 +1504,13 @@ export default function ChatPage() {
             onActiveChange={handleActivePrompt}
           />
         ) : null}
-        {!empty && scrolledUp && activePrompt ? (
+        {!empty && promptAboveViewport && activePrompt ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
             <button
               type="button"
               onClick={() => jumpToPrompt(activePrompt.id)}
               title="Jump to this prompt"
-              className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--color-panel)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-colors hover:text-[var(--bone-90)]"
+              className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
             >
               <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
               <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
@@ -1519,7 +1525,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label={unreadLabel}
                 onClick={scrollToLatest}
-                className="pointer-events-auto flex h-9 items-center gap-2 rounded-full border border-[var(--bone-12)] bg-[var(--color-panel)] pl-3.5 pr-3 text-[13px] font-medium text-[var(--bone-90)] shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--hover-bg)]"
+                className="pointer-events-auto flex h-9 items-center gap-2 rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] pl-3.5 pr-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--surface-nested-hover)]"
               >
                 {unreadLabel}
                 <ArrowDown className="h-4 w-4" strokeWidth={2} />
@@ -1530,7 +1536,7 @@ export default function ChatPage() {
                 aria-label="Scroll to bottom"
                 title="Scroll to bottom"
                 onClick={scrollToLatest}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--color-panel)] text-[var(--bone-80)] shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] text-[var(--bone-80)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
               >
                 <ArrowDown className="h-4 w-4" strokeWidth={2} />
               </button>

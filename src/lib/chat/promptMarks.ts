@@ -2,9 +2,9 @@
 
 export const PROMPT_TOOLTIP_MAX_CHARS = 140
 /** Top/bottom inset of marks inside the rail. */
-export const PROMPT_RAIL_PAD = 6
+export const PROMPT_RAIL_PAD = 4
 /** Minimum vertical distance between two mark centres (also the hit-target height). */
-export const PROMPT_RAIL_MIN_GAP = 10
+export const PROMPT_RAIL_MIN_GAP = 8
 
 /** Flat one-line tooltip text, capped at `maxChars` with an ellipsis. */
 export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTIP_MAX_CHARS): string {
@@ -16,8 +16,8 @@ export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTI
 /** Bar width in px for a prompt of `textLength` characters (longer prompt = longer line). */
 export function markWidth(textLength: number, maxLength: number, hovered: boolean, active: boolean): number {
   const ratio = maxLength > 0 ? Math.max(0, Math.min(1, textLength / maxLength)) : 0
-  const base = 8 + 8 * ratio
-  return Math.round(Math.min(22, base + (hovered ? 4 : 0) + (active ? 4 : 0)))
+  const base = 6 + 8 * ratio
+  return Math.round(Math.min(17, base + (hovered ? 2 : 0) + (active ? 3 : 0)))
 }
 
 /**
@@ -50,12 +50,16 @@ export function layoutMarks(
   return out
 }
 
-/** Index of the last prompt centre at/above `focus` (in content px); 0 when all are below, -1 when empty. */
-export function activeMarkIndex(centers: number[], focus: number): number {
-  if (centers.length === 0) return -1
+/**
+ * The prompt currently being read: the last prompt whose TOP edge is at/above the focus line (in
+ * content px). Switching happens exactly when the next prompt bubble crosses the top of the
+ * viewport; before the first prompt reaches the line the first prompt is active. -1 when empty.
+ */
+export function promptAtScroll(tops: number[], focus: number): number {
+  if (tops.length === 0) return -1
   let idx = 0
-  for (let i = 0; i < centers.length; i++) {
-    if (centers[i] <= focus) idx = i
+  for (let i = 0; i < tops.length; i++) {
+    if (tops[i] <= focus) idx = i
     else break
   }
   return idx
