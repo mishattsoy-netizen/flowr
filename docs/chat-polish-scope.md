@@ -5,7 +5,7 @@
 
 ## Decisions (locked with the user)
 
-- Prompt rail is a **proportional mini-map** (line position = message position in the thread), not an evenly spaced list.
+- Prompt rail lines are **evenly stacked with a fixed 5 px gap** (revised 2026-12-23; originally planned as a proportional mini-map).
 - Tooltip text cap: **140 characters / max 3 lines**.
 - Retry on the **last** assistant message creates a **variant** in place (switch with `‹ ›`); retry on an **older** assistant message creates a **branch** (original untouched).
 - Edit on a user message **always creates a branch** (new chat with history up to that message and the edited prompt, auto-sent).
@@ -27,9 +27,9 @@ Old chats have no `at` → time-ago is simply not shown (no invented times).
 
 `src/components/chat/PromptRail.tsx` + pure helper `src/lib/chat/promptMarks.ts` (layout + truncation, unit-tested).
 
-- One line per **user** message. Vertical position = proportional to the message's offset in the scroll content, with a minimum gap (10 px — also the hit-target height) so lines never overlap; long chats compress rather than overlap.
-- Line length encodes prompt length, clamped 8–20 px; rest state: dim (~0.55 opacity), 24 px hover zone on the right edge of the thread wrapper; only the strip takes pointer events.
-- Hover strip → lines grow to 16 px wide, opacity 1, zone 28 px, 150 ms ease; hover out reverses.
+- One line per **user** message, stacked **evenly**: 2 px line, **5 px gap** (7 px pitch), 4 px inset — `stackMarks(count, maxHeight)` shrinks the gap evenly (never below 1 px) only when the stack would exceed 72 % of the viewport height.
+- Compact strip: width 18 px rest / 22 px hover, 25 px in from the thread's right edge; line length encodes prompt length, clamped 6–14 px (+2 hover, +3 active, max 17 px); rest dim (~0.55 opacity), hover 0.9 / active 1; only the strip takes pointer events.
+- Hover strip → strip widens 18 → 22 px and lines grow (+2 px), 150 ms ease; hover out reverses.
 - Active prompt = the last prompt whose **top edge** crossed the viewport top (scrollTop + 16 px); near the end of the conversation (within 80 px of the content end excluding the anchor runway) it is simply the latest prompt. The active line is brighter + longer.
 - Click → smooth-scroll so the prompt sits ~80 px from the top; **auto-follow is paused** (`scrollMode` "reading history") until the user scrolls back into the bottom zone or sends a message.
 - Hover a line and rest ~350 ms → tooltip to the left, right-aligned, dark surface, radius 10, max-width 260 px, 13 px text, `line-clamp-3`, text capped at 140 chars + `…`. Hides on mouse-leave / click.
@@ -116,7 +116,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 
 ## Verification
 
-- Unit (vitest): `promptMarks` (proportional positions, min gap, 140-char truncation), shortcuts binding/match, variant meta round-trip, branch file build, long-chat threshold, time-ago formatting.
+- Unit (vitest): `promptMarks` (even 5 px stack, shrink-to-fit, top-edge active prompt, 140-char truncation), `unreadBelow` (8 cases), shortcuts binding/match, variant meta round-trip, branch file build, long-chat threshold, time-ago formatting.
 - Live (browser on 127.0.0.1:3200): rail hover-grow + tooltip 3 lines, click lands prompt ~80 px from top with follow paused until bottom; notice appears on new reply while scrolled up and disappears at bottom; search count/next/prev/blue highlights; divider after background finish; retry last → variant arrows switch; edit → branch opens and streams; no entrance animations anywhere; chat switch still seamless and lands at bottom.
 
 ## Risks / notes
