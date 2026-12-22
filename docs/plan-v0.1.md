@@ -993,12 +993,12 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [ ] Aggregate repeated tool labels (e.g. "Reading notes (5)") instead of repeating identical statuses.
   - [ ] Optional fixed-height/crossfade container for status label swaps; keep label + timer + arrow single-line and centered.
   - [ ] Review tool label length so statuses stay one line without mid-sentence cutoffs.
-- [ ] **5f.5 Attachment gaps / housekeeping** — partial: orphan meta/text cache cleanup added; Office/archives, OCR, library view remain.
-  - [ ] Office docs/archives support or clearer unsupported notice.
+- [ ] **5f.5 Attachment gaps / housekeeping** — partial: Office/archive extraction added; scanned PDF OCR and optional library view remain.
+  - [x] Office docs/archives support: Node-native extraction for DOCX (mammoth → HTML → Turndown markdown, tables), XLSX (custom JSZip/XML parser with shared strings, sheet names, inline strings, numbers; caps 10 sheets/60 rows/20 cols), PPTX (JSZip + `<a:t>` slide text, 80 slides), EPUB (container/OPF spine order, XHTML→markdown, 50 chapters), ZIP (cap 400 entries / 8MB per entry / 60MB total, text/HTML entries, nested Office docs depth 1, binary summary); legacy `.xls`/`.doc`/`.ppt`/`.odt` show clear notices; store timeout/output cap 200k chars, text cache head/tail still 15k; MIME sniffing by extension for OOXML/EPUB/ZIP; `documentKindLabel` labels in chips/rules (`Word document · extracted` etc); live QA uploaded a real DOCX and Gemini answered from extracted text. Tests 1245.
   - [ ] Scanned PDF OCR path (when no native PDF model).
   - [ ] Clean up orphan `.flowr/cache/attachments/meta` and `text` entries together with orphan assets.
   - [ ] Optional Attachment library view/browser for `assets/chat` (user-facing, not just agent tool).
-  - [ ] Multi-file mixed-attachment regression live tests (md + image + PDF current turn and follow-up) kept in CI/QA notes.
+  - [ ] Multi-file mixed-attachment regression live tests (md + image + PDF + Office current turn and follow-up) — unit paths covered; live mixed note kept for QA.
 
 ### Slice 5g — Interactive pages & inline chat widgets (spec captured)
 - Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet).

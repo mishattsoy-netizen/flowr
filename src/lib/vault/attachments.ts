@@ -7,6 +7,8 @@ import {
   MAX_MEDIA_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
   maxAttachmentBytes,
+  documentKindLabel,
+  isOfficeArchiveMime,
   type AttachmentKind,
   type AttachmentMeta,
 } from '@/lib/attachments/types';
@@ -35,7 +37,10 @@ const MIME_BY_EXT: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/markdown', '.csv': 'text/csv', '.json': 'application/json',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
-  '.m4a': 'audio/mp4',
+  '.m4a': 'audio/mp4', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xls': 'application/vnd.ms-excel',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', '.epub': 'application/epub+zip',
+  '.zip': 'application/zip', '.doc': 'application/msword', '.ppt': 'application/vnd.ms-powerpoint',
 };
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -43,6 +48,10 @@ const EXT_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf', 'text/plain': 'txt', 'text/markdown': 'md', 'text/csv': 'csv', 'application/json': 'json',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3', 'audio/wav': 'wav',
   'audio/ogg': 'ogg', 'audio/mp4': 'm4a',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx', 'application/epub+zip': 'epub',
+  'application/zip': 'zip',
 };
 
 export class AttachmentError extends Error {
@@ -101,7 +110,16 @@ export function sniffMime(buf: Buffer, filename: string): string {
   }
   if (buf.subarray(0, 3).toString('ascii') === 'ID3' || startsWithBytes(buf, [0xff, 0xfb])) return 'audio/mpeg';
   if (buf.subarray(0, 4).toString('ascii') === 'OggS') return 'audio/ogg';
-  if (startsWithBytes(buf, [0x50, 0x4b, 0x03, 0x04])) return 'application/zip';
+  if (startsWithBytes(buf, [0x50, 0x4b, 0x03, 0x04])) {
+    const ext0 = path.extname(filename).toLowerCase();
+    if (ext0 === '.docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (ext0 === '.xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (ext0 === '.pptx') return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    if (ext0 === '.epub') return 'application/epub+zip';
+    if (ext0 === '.odt') return 'application/vnd.oasis.opendocument.text';
+    return 'application/zip';
+  }
+  if (startsWithBytes(buf, [0xd0, 0xcf, 0x11, 0xe0]) && path.extname(filename).toLowerCase() === '.xls') return 'application/vnd.ms-excel';
   // Text / code / SVG (no NUL bytes in the head).
   const head = buf.subarray(0, Math.min(buf.length, 4096));
   if (!head.includes(0)) {
@@ -127,7 +145,7 @@ export function classifyKind(mime: string): AttachmentKind {
   if (mime === 'application/pdf') return 'pdf';
   if (mime.startsWith('video/')) return 'video';
   if (mime.startsWith('audio/')) return 'audio';
-  if (mime.startsWith('text/') || mime === 'application/json') return 'text';
+  if (mime.startsWith('text/') || mime === 'application/json' || isOfficeArchiveMime(mime)) return 'text';
   return 'other';
 }
 
@@ -288,9 +306,22 @@ export async function storeAttachment(
   };
   try {
     if (kind === 'text') {
-      const rawText = bytes.toString('utf8').replace(/\u0000/g, '');
-      const cached = await writeTextCache(vaultDir, id, rawText);
-      Object.assign(meta, cached);
+      if (isOfficeArchiveMime(mime)) {
+        const { extractDocumentText } = await import('./documentExtract');
+        const extracted = await extractDocumentText(bytes, name, mime);
+        if (extracted.text.trim()) {
+          const cached = await writeTextCache(vaultDir, id, extracted.text);
+          Object.assign(meta, cached);
+          if (extracted.notice) meta.notice = extracted.notice;
+        } else {
+          meta.chars = 0;
+          meta.notice = extracted.notice || 'No readable text found in this document.';
+        }
+      } else {
+        const rawText = bytes.toString('utf8').replace(/\u0000/g, '');
+        const cached = await writeTextCache(vaultDir, id, rawText);
+        Object.assign(meta, cached);
+      }
     } else if (kind === 'pdf') {
       const pdf = await extractPdfText(bytes);
       meta.pages = pdf.pages;
@@ -308,9 +339,13 @@ export async function storeAttachment(
     } else if (kind === 'audio') {
       meta.notice = 'Audio transcription isn’t available yet.';
     } else {
-      meta.notice = mime === 'application/zip'
-        ? 'Archive and Office files aren’t supported yet — export as PDF or text.'
-        : 'This file type isn’t supported yet.';
+      if (mime === 'application/msword' || mime === 'application/vnd.ms-powerpoint') {
+        meta.notice = 'Legacy .doc/.ppt files aren’t supported — save as .docx/.pptx or PDF.';
+      } else if (/\.odt$/i.test(name)) {
+        meta.notice = 'ODT files aren’t supported — save as .docx or PDF.';
+      } else {
+        meta.notice = 'This file type isn’t supported yet.';
+      }
     }
   } catch (err) {
     meta.error = `Couldn’t read this file: ${err instanceof Error ? err.message : String(err)}`;

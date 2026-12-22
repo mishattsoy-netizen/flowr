@@ -64,6 +64,7 @@ import { uploadAttachment, useModelCapability } from '@/data/attachmentsClient'
 import {
   MAX_ATTACHMENTS,
   IMAGE_TOKEN_ESTIMATE,
+  attachmentTypeLabel,
   attachmentUrl,
   formatBytes,
   formatCharCount,
@@ -80,7 +81,7 @@ function AttachmentKindIcon({ kind, className }: { kind: AttachmentMeta['kind'];
 
 function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: AttachmentMeta) => void }) {
   const meta = att.error || att.notice || [
-    att.kind === 'image' ? 'Image' : att.kind.toUpperCase(),
+    attachmentTypeLabel(att),
     att.pages ? `${att.pages} pages` : null,
     formatBytes(att.size),
     att.chars ? `${formatCharCount(att.chars)} chars` : null,

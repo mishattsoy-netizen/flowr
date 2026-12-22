@@ -1,5 +1,5 @@
 import { MAX_TOTAL_ATTACHMENT_BYTES } from './types';
-import type { AttachmentMeta, AttachmentState, ModelCapabilities } from './types';
+import { documentKindLabel, type AttachmentMeta, type AttachmentState, type ModelCapabilities } from './types';
 
 function modelLabel(cap: ModelCapabilities): string {
   return cap.model || cap.provider || 'this model';
@@ -37,13 +37,16 @@ export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | nu
         return { status: 'unsupported', label: att.notice || 'PDF — no readable text (scanned PDF?)' };
       }
       return { status: 'ready', label: att.truncated ? 'PDF · text extracted (truncated)' : 'PDF · text extracted', mode: 'text' };
-    case 'text':
+    case 'text': {
       if (att.error) return { status: 'error', label: att.error };
+      if (!att.chars) return { status: 'unsupported', label: att.notice || 'No readable text in this file' };
+      const base = documentKindLabel(att.name, att.mime) ?? 'Text';
       return {
         status: 'ready',
-        label: att.truncated ? 'Text · extracted (truncated)' : 'Text · extracted',
+        label: att.truncated ? `${base} · extracted (truncated)` : `${base} · extracted`,
         mode: 'text',
       };
+    }
     case 'audio':
       if (att.error) return { status: 'error', label: att.error };
       return { status: 'unsupported', label: 'Audio — transcription not supported yet' };

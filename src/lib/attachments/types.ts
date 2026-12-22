@@ -100,6 +100,8 @@ export function guessAttachmentKind(name: string, mime?: string): AttachmentKind
   if (m === 'application/pdf' || ext === 'pdf') return 'pdf';
   if (m.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)) return 'video';
   if (m.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return 'audio';
+  if (isOfficeArchiveMime(m)) return 'text';
+  if (['docx', 'xlsx', 'xls', 'pptx', 'epub', 'zip'].includes(ext)) return 'text';
   if (m.startsWith('text/') || m === 'application/json' || ['txt', 'md', 'markdown', 'csv', 'json', 'yaml', 'yml', 'log'].includes(ext)) return 'text';
   return 'other';
 }
@@ -126,4 +128,42 @@ export function isImageAttachment(att: Pick<AttachmentMeta, 'kind' | 'mime'>): b
 
 export function attachmentFileName(att: Pick<AttachmentMeta, 'name'>): string {
   return att.name.replace(/[\\/:*?"<>|]+/g, '_') || 'attachment';
+}
+
+export const OFFICE_MIMES = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/epub+zip',
+  'application/zip',
+]);
+
+/** Human label for extractable Office/archive documents; null for ordinary text/images/etc. */
+export function isOfficeArchiveMime(mime: string): boolean {
+  return OFFICE_MIMES.has((mime || '').toLowerCase())
+}
+
+export function documentKindLabel(name: string, mime: string): string | null {
+  const m = (mime || '').toLowerCase()
+  if (m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'Word document'
+  if (m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || m === 'application/vnd.ms-excel') return 'Spreadsheet'
+  if (m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') return 'Presentation'
+  if (m === 'application/epub+zip') return 'EPUB'
+  if (m === 'application/zip') return 'Archive'
+  if (/\.docx$/i.test(name)) return 'Word document'
+  if (/\.(xlsx|xls)$/i.test(name)) return 'Spreadsheet'
+  if (/\.pptx$/i.test(name)) return 'Presentation'
+  if (/\.epub$/i.test(name)) return 'EPUB'
+  if (/\.zip$/i.test(name)) return 'Archive'
+  return null
+}
+
+export function attachmentTypeLabel(att: { name: string; kind: string; mime: string }): string {
+  const doc = documentKindLabel(att.name, att.mime)
+  if (doc) return doc
+  if (att.kind === 'image') return 'Image'
+  if (att.kind === 'text') return 'Text'
+  if (att.kind === 'pdf') return 'PDF'
+  return att.kind.toUpperCase()
 }
