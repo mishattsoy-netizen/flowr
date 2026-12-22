@@ -13,7 +13,6 @@ import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 import { CodeBlock } from './markdown/CodeBlock'
-import { rehypeFade } from './markdown/rehypeFade'
 import { SourcePill, sourcePillFor } from './markdown/SourcePill'
 
 const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
@@ -231,6 +230,24 @@ function extractFence(children: React.ReactNode): { code: string; language?: str
   return { code: textOf(children) }
 }
 
+/** Strip parentheses/brackets that models wrap around citation links or put inside their labels. */
+export function cleanCitationLinks(text: string): string {
+  let out = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
+    const clean = label
+      .trim()
+      .replace(/^[\(\[\s]+/g, '')
+      .replace(/[\)\]\s]+$/g, '')
+      .trim()
+    return `[${clean || label}](${url})`
+  })
+  for (let i = 0; i < 4; i++) {
+    const next = out.replace(/\(\s*(\[[^\]\n]+\]\([^)\n]+\))\s*\)/g, '$1')
+    if (next === out) break
+    out = next
+  }
+  return out
+}
+
 /** Rich markdown rendering for chat answers: GFM, safe underline, KaTeX math, code copy, tables, source pills. */
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
   const source = streaming ? prepareStreamingMarkdown(text) : text
@@ -344,19 +361,18 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
   }
 
   return (
-    <div className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
+    <div className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', streaming && 'is-streaming', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, sanitizeSchema],
           [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
-          rehypeFade,
         ]}
         urlTransform={(url) => safeUrl(url)}
         components={components}
       >
-        {normalizeRefLinks(source)}
+        {cleanCitationLinks(normalizeRefLinks(source))}
       </ReactMarkdown>
     </div>
   )

@@ -88,7 +88,15 @@ $$`)
     expect(html).toContain('rounded-[4px] border border-[var(--bone-30)] bg-[var(--app-dark)]')
     expect(html).toContain('aria-checked="true"')
     expect(html).toContain('data-task-checkbox')
-    expect(html).toContain('fade')
+  })
+
+  it('strips parentheses/brackets around citation links and link labels, and marks streaming root', () => {
+    const html = render('Born in **Pretoria** ([Fello AI](https://fello.ai)). See [((Grokipedia))](https://grokipedia.com) and (([SSC Education](https://ssc.edu)).')
+    expect(html).not.toContain('([Fello')
+    expect(html).not.toContain('((Grokipedia))')
+    expect(html).not.toContain('([SSC')
+    expect(html).toContain('>Grokipedia</span>')
+    expect(render('hello', { streaming: true })).toContain('is-streaming')
   })
 
   it('renders dividers and blockquotes', () => {

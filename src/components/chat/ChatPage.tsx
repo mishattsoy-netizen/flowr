@@ -678,11 +678,13 @@ export default function ChatPage() {
       if (isStreaming || hadPrev) {
         if (isStreaming) {
           requestAnimationFrame(() => {
-            const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
-            if (node) {
+            requestAnimationFrame(() => {
+              const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
+              if (!node) return
               const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
-              el.scrollTop = Math.max(0, top)
-            }
+              const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+            })
           })
         }
         return
