@@ -28,8 +28,8 @@ Old chats have no `at` → time-ago is simply not shown (no invented times).
 `src/components/chat/PromptRail.tsx` + pure helper `src/lib/chat/promptMarks.ts` (layout + truncation, unit-tested).
 
 - One line per **user** message, stacked **evenly**: 2 px line, **5 px gap** (7 px pitch), 4 px inset — `stackMarks(count, maxHeight)` shrinks the gap evenly (never below 1 px) only when the stack would exceed 72 % of the viewport height.
-- Compact strip: width 18 px rest / 22 px hover, 25 px in from the thread's right edge; line length encodes prompt length, clamped 6–14 px (+2 hover, +3 active, max 17 px); rest dim (~0.55 opacity), hover 0.9 / active 1; only the strip takes pointer events.
-- Hover strip → strip widens 18 → 22 px and lines grow (+2 px), 150 ms ease; hover out reverses.
+- Compact strip: width 18 px rest / 22 px hover, 25 px in from the thread's right edge. Every line is the **same 8 px**; the active prompt is wider (+4 = 12 px); hovering a line grows it the most (+6, with active → 18 px cap) and its neighbours a little less (distance 1 → +3, distance 2 → +1) with a 140 ms width transition — a cards/cover-flow effect while moving up and down the strip; opacity: active & hovered 1, neighbours 0.8 / 0.68, rest 0.55; only the strip takes pointer events.
+- Hover strip → strip widens 18 → 22 px; hover out reverses.
 - Active prompt = the last prompt whose **top edge** crossed the viewport top (scrollTop + 16 px); near the end of the conversation (within 80 px of the content end excluding the anchor runway) it is simply the latest prompt. The active line is brighter + longer.
 - Click → smooth-scroll so the prompt sits ~80 px from the top; **auto-follow is paused** (`scrollMode` "reading history") until the user scrolls back into the bottom zone or sends a message.
 - Hover a line and rest ~350 ms → tooltip to the left, right-aligned, dark surface, radius 10, max-width 260 px, 13 px text, `line-clamp-3`, text capped at 140 chars + `…`. Hides on mouse-leave / click.

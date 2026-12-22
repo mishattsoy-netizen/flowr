@@ -15,11 +15,29 @@ export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTI
   return flat.slice(0, maxChars).trimEnd() + '…'
 }
 
-/** Bar width in px for a prompt of `textLength` characters (longer prompt = longer line). */
-export function markWidth(textLength: number, maxLength: number, hovered: boolean, active: boolean): number {
-  const ratio = maxLength > 0 ? Math.max(0, Math.min(1, textLength / maxLength)) : 0
-  const base = 6 + 8 * ratio
-  return Math.round(Math.min(17, base + (hovered ? 2 : 0) + (active ? 3 : 0)))
+/** Uniform line width for every unfocused, unhovered mark. */
+export const PROMPT_RAIL_BASE = 8
+/** Extra width for the active (focused) prompt. */
+export const PROMPT_RAIL_ACTIVE_BONUS = 4
+/** Extra width for the line under the pointer; neighbours grow by less (cards effect). */
+export const PROMPT_RAIL_HOVER_BONUS = 6
+export const PROMPT_RAIL_NEIGHBOR_BONUS = [3, 1] as const
+export const PROMPT_RAIL_MAX_WIDTH = 18
+
+/**
+ * Width of one rail line. Every line is the same base width; the active prompt is wider; the
+ * hovered line grows the most and its neighbours grow a little less (distance 1 → +3, 2 → +1)
+ * so moving up and down the strip feels like a cover-flow of cards.
+ */
+export function railMarkWidth(index: number, activeIndex: number, hoverIndex: number | null): number {
+  let w = PROMPT_RAIL_BASE
+  if (index === activeIndex) w += PROMPT_RAIL_ACTIVE_BONUS
+  if (hoverIndex !== null) {
+    const d = Math.abs(index - hoverIndex)
+    if (d === 0) w += PROMPT_RAIL_HOVER_BONUS
+    else if (d <= PROMPT_RAIL_NEIGHBOR_BONUS.length) w += PROMPT_RAIL_NEIGHBOR_BONUS[d - 1]
+  }
+  return Math.min(PROMPT_RAIL_MAX_WIDTH, Math.round(w))
 }
 
 export interface RailStack {

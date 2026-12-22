@@ -1,11 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import {
-  markWidth,
   promptAtScroll,
   promptTooltipText,
+  railMarkWidth,
   stackMarks,
   PROMPT_TOOLTIP_MAX_CHARS,
 } from '@/lib/chat/promptMarks'
@@ -40,6 +40,9 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
   const [ys, setYs] = useState<number[]>([])
   const [active, setActive] = useState(0)
   const [hot, setHot] = useState(false)
+  /** Line under the pointer (cards effect: grows immediately) … */
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  /** … and its tooltip opens after a short rest. */
   const [tipIndex, setTipIndex] = useState<number | null>(null)
   const tipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const topsRef = useRef<number[]>([])
@@ -167,18 +170,18 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
 
   const hoverLine = (i: number) => {
     clearTipTimer()
+    setHoverIdx(i)
     tipTimerRef.current = setTimeout(() => setTipIndex(i), TOOLTIP_DELAY_MS)
   }
   const leaveLine = () => {
     clearTipTimer()
+    setHoverIdx(null)
     setTipIndex(null)
   }
   const leaveRail = () => {
     leaveLine()
     setHot(false)
   }
-
-  const maxLen = useMemo(() => Math.max(1, ...prompts.map((p) => p.text.length)), [prompts])
 
   if (prompts.length <= 1 || railH === 0) return null
 
@@ -194,7 +197,9 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
       >
         {prompts.map((p, i) => {
           const isActive = i === active
-          const w = markWidth(p.text.length, maxLen, hot, isActive)
+          const w = railMarkWidth(i, active, hoverIdx)
+          const dist = hoverIdx === null ? 99 : Math.abs(i - hoverIdx)
+          const opacity = isActive || dist === 0 ? 1 : dist === 1 ? 0.8 : dist === 2 ? 0.68 : hot ? 0.62 : 0.55
           return (
             <button
               key={p.id}
@@ -213,7 +218,7 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
               <span
                 aria-hidden="true"
                 className={cn('block h-[2px] rounded-full', isActive ? 'bg-[var(--bone-100)]' : 'bg-[var(--bone-60)]')}
-                style={{ width: w, opacity: isActive ? 1 : hot ? 0.9 : 0.55, transition: 'width 150ms ease' }}
+                style={{ width: w, opacity, transition: 'width 140ms ease, opacity 140ms ease' }}
               />
             </button>
           )

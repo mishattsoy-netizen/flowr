@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markWidth, promptAtScroll, promptTooltipText, stackMarks } from './promptMarks'
+import { promptAtScroll, promptTooltipText, railMarkWidth, stackMarks } from './promptMarks'
 
 describe('promptTooltipText', () => {
   it('collapses whitespace and keeps short text', () => {
@@ -14,12 +14,30 @@ describe('promptTooltipText', () => {
   })
 })
 
-describe('markWidth', () => {
-  it('grows with text length, hover and active state within compact bounds', () => {
-    expect(markWidth(0, 100, false, false)).toBe(6)
-    expect(markWidth(100, 100, false, false)).toBe(14)
-    expect(markWidth(100, 100, true, true)).toBe(17)
-    expect(markWidth(1000, 100, true, true)).toBeLessThanOrEqual(17)
+describe('railMarkWidth', () => {
+  it('keeps every unfocused, unhovered line the same width', () => {
+    for (const active of [0, 4, 9]) {
+      for (let i = 0; i < 10; i++) {
+        if (i === active) continue
+        expect(railMarkWidth(i, active, null)).toBe(8)
+      }
+    }
+  })
+
+  it('makes the active line wider than the rest', () => {
+    expect(railMarkWidth(3, 3, null)).toBe(12)
+    expect(railMarkWidth(2, 3, null)).toBe(8)
+  })
+
+  it('grows the hovered line the most and its neighbours a little less', () => {
+    expect(railMarkWidth(5, 0, 5)).toBe(14) // hovered, not active
+    expect(railMarkWidth(4, 0, 5)).toBe(11) // neighbour
+    expect(railMarkWidth(6, 0, 5)).toBe(11)
+    expect(railMarkWidth(3, 0, 5)).toBe(9) // distance 2
+    expect(railMarkWidth(7, 0, 5)).toBe(9)
+    expect(railMarkWidth(8, 0, 5)).toBe(8) // far away stays uniform
+    // hovering the active line: active bonus + hover bonus, capped
+    expect(railMarkWidth(5, 5, 5)).toBe(18)
   })
 })
 
