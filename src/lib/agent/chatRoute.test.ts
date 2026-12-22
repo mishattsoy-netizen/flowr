@@ -250,18 +250,30 @@ describe('per-chat model selection', () => {
 })
 
 describe('chat route — plain answers and transcripts', () => {
-  it('cloud providers show no default Thinking… while waiting; first label is the narrated stage', async () => {
+  it('cloud small talk stays quiet: no loader/status/timer, no finalStatus', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
     const m = scriptedModel([{ deltas: ['Hi'] }])
     const { chat } = handlers(m.client)
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
     const { frames } = await readSse(res)
-    const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => f.status)
-    expect(statuses[0]).toBe('Writing the answer')
-    expect(statuses).not.toContain('Thinking…')
+    const doneFrame = frames.find((f) => f.type === 'done')
+    expect(frames.some((f) => f.type === 'quiet')).toBe(true)
+    expect(frames.filter((f) => typeof f.status === 'string')).toHaveLength(0)
+    expect(doneFrame?.finalStatus).toBeUndefined()
     // no simulated/fake progress bar for cloud models — progress frames are local-only
     expect(frames.some((f) => f.progress === true)).toBe(false)
     expect(frames.some((f) => f.type === 'progress')).toBe(false)
+  })
+
+  it('quick no-tool, no-thinking replies skip the settled final status', async () => {
+    await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
+    const m = scriptedModel([{ deltas: ['Four.'] }])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'what is two plus two' }))
+    const { frames } = await readSse(res)
+    const doneFrame = frames.find((f) => f.type === 'done')
+    expect(doneFrame?.final).toBe('Four.')
+    expect(doneFrame?.finalStatus).toBeUndefined()
   })
 
   it('records per-turn token usage in the durable usage ledger', async () => {

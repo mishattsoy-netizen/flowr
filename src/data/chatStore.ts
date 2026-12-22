@@ -101,6 +101,8 @@ export interface UiMessage {
   commentary?: string
   /** Persisted final process summary, e.g. "Answered who Elon Musk is". */
   finalStatus?: string | null
+  /** Live-only: trivial quick turn — hide the status row (no loader/status/timer). */
+  quiet?: boolean
   /** Recovered interrupted turn shown as a synthetic message before its journal is resumed/discarded. */
   recovered?: RecoveredTurn | null
   /** run_command approval requests raised by this reply (5b.3). */
@@ -1304,6 +1306,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               patchA((m) => ({
                 ...m,
                 status: frame.status as string,
+                quiet: false,
                 statusProgress: frame.progress === true,
                 progressPct: null,
                 statusStartedAt:
@@ -1339,6 +1342,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
             return
           }
           switch (frame.type) {
+            case 'quiet':
+              patchA((m) => ({ ...m, quiet: true, status: null, statusProgress: false, progressPct: null }))
+              updateSession(sessionKey, { status: null })
+              break
             case 'narration': {
               const hop = typeof frame.hop === 'number' ? frame.hop : null
               if (typeof frame.delta === 'string' && frame.delta.length > 0) {

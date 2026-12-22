@@ -15,6 +15,8 @@ export interface PromptNarration {
   genericFinal: boolean
   /** Info-seeking tasks prefer the action summary (e.g. "Searched the web") over a past-tense echo. */
   preferToolFinal: boolean
+  /** Trivial small talk (greetings/acks) — hide the live status row and the settled summary for quick replies. */
+  smalltalk?: boolean
 }
 
 export const FINALIZING_STATUS = 'Writing the answer'
@@ -83,8 +85,8 @@ export function narratePrompt(prompt: string, hasAttachments = false): PromptNar
       : { working: 'Working on your request', final: 'Helped with your request', genericFinal: true, preferToolFinal: true }
   if (!p) return generic()
 
-  if (/^(hi|hello|hey|yo|sup|thanks|thank you|good (morning|afternoon|evening)|how are you)\b[!.?\s]*$/i.test(p)) {
-    return { working: 'Replying', final: 'Replied', genericFinal: false, preferToolFinal: false }
+  if (/^(hi|hello|hey|yo|sup|thanks|thank you|thx|good\s+(morning|afternoon|evening|night)|how are you(?: doing)?|how's it going|how is it going|what's up|whats up|ok|okay|cool|nice|great|got it|sure|bye|see you)\b[!.?\s]*$/i.test(p)) {
+    return { working: 'Replying', final: 'Replied', genericFinal: false, preferToolFinal: false, smalltalk: true }
   }
 
   // "Summarize X and create a note" → keep both actions in the final summary.
@@ -239,13 +241,22 @@ export function toolNarration(toolNames: string[]): string | null {
 }
 
 /** Final frozen status phrase: action summary for info-seeking tasks, custom summary for longer tasks. */
-export function finalStatusFor(narration: PromptNarration, toolNames: string[], stopped = false): string | null {
+export function finalStatusFor(
+  narration: PromptNarration,
+  toolNames: string[],
+  stopped = false,
+  opts: { hasThinking?: boolean; durationMs?: number } = {},
+): string | null {
   if (stopped) return null
   const set = new Set(toolNames)
   // A questionnaire ends the turn waiting for the user — don't claim the task was completed.
   if (set.has('ask_user')) return 'Asked you a few questions'
   const actions = toolNarration(toolNames)
-  if (narration.preferToolFinal && actions) return actions
-  if (narration.genericFinal) return actions || narration.final
+  // Quick no-tool, no-thinking replies don't need a process row at all ("Replied 5s" is noise).
+  const quickQuiet = toolNames.length === 0 && !opts.hasThinking && (opts.durationMs ?? 0) <= 10_000
+  if (narration.smalltalk) return actions || (quickQuiet ? null : narration.final)
+  if (narration.preferToolFinal) return actions || (quickQuiet ? null : narration.final)
+  if (narration.genericFinal) return actions || (quickQuiet ? null : narration.final)
+  if (quickQuiet) return null
   return narration.final
 }

@@ -454,7 +454,7 @@ const MessageRow = memo(function MessageRow({
   }
   const hasSteps = !!m.reasoning || m.tools.length > 0
   const hideProcess = !m.streaming && settings.processAfter === 'hide'
-  const showProcess = !hideProcess && (!!m.streaming || hasSteps || !!m.finalStatus)
+  const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
   for (let i = m.tools.length - 1; i >= 0; i--) {

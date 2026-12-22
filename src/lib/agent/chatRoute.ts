@@ -707,6 +707,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolLines: string[] = []
           let text = ''
           const intentNarration = narratePrompt(typedPrompt || prompt, attachments.length > 0)
+          const quietTurn = !!intentNarration.smalltalk && !localProvider
+          if (quietTurn) send({ type: 'quiet' })
           const commentaryParts: string[] = []
           const toolNames: string[] = []
           let usedTools = false
@@ -904,7 +906,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 if (hopId !== null) currentHop = hopId
                 if (phase !== 'final') {
                   phase = 'final'
-                  sendStatus(FINALIZING_STATUS)
+                  if (!quietTurn || usedTools) sendStatus(FINALIZING_STATUS)
                 }
                 text += ev.delta
                 send({ content: ev.delta })
@@ -1026,12 +1028,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           phase = 'done'
           const final = text.length ? text : doneText
           const stopped = aborted === true
-          const finalStatus = finalStatusFor(intentNarration, toolNames, stopped)
+          const durationMs = Date.now() - turnStartedAt
+          const finalStatus = finalStatusFor(intentNarration, toolNames, stopped, {
+            hasThinking: !!reasoningFull && reasoningFull.trim().length > 0,
+            durationMs,
+          })
           recordUsage(final, true)
           if (chatId && !isTemp) {
             if (final.trim() || stopped) {
               const turnMeta = formatTurnMeta({
-                durationMs: Date.now() - turnStartedAt,
+                durationMs,
                 ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                 ...(usage ? { tokens: usage } : {}),
                 contextWindow,

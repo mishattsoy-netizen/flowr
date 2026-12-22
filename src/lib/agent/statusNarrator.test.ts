@@ -52,6 +52,17 @@ describe('hierarchical status narration', () => {
     expect(finalStatusFor(narratePrompt('build a study plan'), ['ask_user'])).toBe('Asked you a few questions')
   })
 
+  it('hides status for quick no-tool, no-thinking replies', () => {
+    const hi = narratePrompt('how are you?')
+    expect(hi.smalltalk).toBe(true)
+    expect(finalStatusFor(hi, [], false, { hasThinking: false, durationMs: 3000 })).toBeNull()
+    expect(finalStatusFor(hi, [], false, { hasThinking: false, durationMs: 12000 })).toBe('Replied')
+    expect(finalStatusFor(hi, [], false, { hasThinking: true, durationMs: 3000 })).toBe('Replied')
+    expect(finalStatusFor(hi, ['web_search'], false, { durationMs: 3000 })).toBe('Searched the web')
+    expect(finalStatusFor(narratePrompt('what is two plus two'), [], false, { durationMs: 2000 })).toBeNull()
+    expect(finalStatusFor(narratePrompt('write a long essay about Rome'), [], false, { durationMs: 20000 })).toBe('Wrote a long essay about Rome')
+  })
+
   it('uses action summaries instead of echoing info-seeking requests, and counts vault actions', () => {
     const lookup = narratePrompt('find out who is b4ne.vfx and write report in chat')
     expect(lookup).toMatchObject({ working: 'Finding out who b4ne.vfx is', final: 'Answered who b4ne.vfx is', preferToolFinal: true })
