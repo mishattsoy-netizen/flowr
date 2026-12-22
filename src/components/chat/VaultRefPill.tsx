@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import {
   Brain,
   Circle,
@@ -106,22 +107,26 @@ export function VaultRefPill({ kind, title, path, status, className, interactive
   )
   if (!interactive) {
     return (
-      <span title={path || title} className={cls}>
-        {inner}
-      </span>
+      <Tooltip content={path || title} delay={400}>
+        <span aria-label={path || title} className={cls}>
+          {inner}
+        </span>
+      </Tooltip>
     )
   }
   return (
-    <button
-      type="button"
-      title={path || title}
-      onClick={(e) => {
-        e.stopPropagation()
-        openVaultRef(kind, path, title)
-      }}
-      className={cls}
-    >
-      {inner}
-    </button>
+    <Tooltip content={path || title} delay={400}>
+      <button
+        type="button"
+        aria-label={path || title}
+        onClick={(e) => {
+          e.stopPropagation()
+          openVaultRef(kind, path, title)
+        }}
+        className={cls}
+      >
+        {inner}
+      </button>
+    </Tooltip>
   )
 }

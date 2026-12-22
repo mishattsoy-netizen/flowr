@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -126,16 +127,16 @@ export function CodeBlock({
             {lang}
           </span>
           {!streaming ? (
-            <button
-              type="button"
-              onClick={() => void copy()}
-              aria-label={copied ? 'Copied' : 'Copy code'}
-              title={copied ? 'Copied' : 'Copy code'}
-              className={cn(
-                'btn-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors',
-                'hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
-              )}
-            >
+            <Tooltip content={copied ? 'Copied' : 'Copy code'} delay={300}>
+              <button
+                type="button"
+                onClick={() => void copy()}
+                aria-label={copied ? 'Copied' : 'Copy code'}
+                className={cn(
+                  'btn-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors',
+                  'hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                )}
+              >
               <span className="relative flex h-[13px] w-[13px] items-center justify-center">
                 <Copy
                   className={cn(
@@ -153,6 +154,7 @@ export function CodeBlock({
                 />
               </span>
             </button>
+            </Tooltip>
           ) : null}
         </div>
       ) : null}

@@ -172,9 +172,11 @@ export function MediaViewerModal() {
       {/* Top Left Branding */}
       <div className="absolute top-6 left-6 flex items-center gap-3 z-[1010]">
         <div className="flex flex-col">
-            <h2 className="text-white text-[13px] font-bold tracking-tight truncate max-w-xs sm:max-w-md" title={modalData?.title || 'Attachment Preview'}>
-              {modalData?.title || "Attachment Preview"}
-            </h2>
+            <Tooltip content={modalData?.title || "Attachment Preview"} delay={400} ignoreSuppression>
+              <h2 className="text-white text-[13px] font-bold tracking-tight truncate max-w-xs sm:max-w-md">
+                {modalData?.title || "Attachment Preview"}
+              </h2>
+            </Tooltip>
             <p className="text-white/40 text-[10px] font-medium uppercase tracking-widest">{mediaType}</p>
         </div>
       </div>

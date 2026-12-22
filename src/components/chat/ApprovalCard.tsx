@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import { useState, useRef } from 'react'
 import { Check, Terminal, X } from 'lucide-react'
 import type { ApprovalChoice, UiApproval } from '@/data/chatStore'
@@ -85,18 +86,19 @@ export function ApprovalCard({
             >
               Deny
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => decide('allow_always')}
-              title={'Always allow commands starting with: ' + approval.prefix}
-              className={cn(
-                'flex h-8 max-w-[260px] items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50',
-              )}
-            >
-              <span className="shrink-0 whitespace-nowrap">Always allow</span>
-              <span className="truncate font-mono text-[12px] text-[var(--bone-70)]">{approval.prefix}</span>
-            </button>
+            <Tooltip content={'Always allow commands starting with: ' + approval.prefix} delay={400} ignoreSuppression>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => decide('allow_always')}
+                className={cn(
+                  'flex h-8 max-w-[260px] items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3 text-[13px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50',
+                )}
+              >
+                <span className="shrink-0 whitespace-nowrap">Always allow</span>
+                <span className="truncate font-mono text-[12px] text-[var(--bone-70)]">{approval.prefix}</span>
+              </button>
+            </Tooltip>
             <button
               type="button"
               disabled={busy}

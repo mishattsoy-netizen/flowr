@@ -312,11 +312,12 @@ function ContextRing({
               className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out"
               style={{ width: `${Math.min(100, Math.max(2, info.pct))}%`, background: fillColor }}
             />
-            <span
-              className="absolute -top-[2px] h-[8px] w-[1.5px] rounded-full bg-[var(--bone-70)]"
-              style={{ left: `calc(${Math.min(100, threshold)}% - 0.75px)` }}
-              title={`Auto-compress at ${threshold}%`}
-            />
+            <Tooltip content={`Auto-compress at ${threshold}%`} delay={350} ignoreSuppression>
+              <span
+                className="absolute -top-[2px] h-[8px] w-[1.5px] rounded-full bg-[var(--bone-70)]"
+                style={{ left: `calc(${Math.min(100, threshold)}% - 0.75px)` }}
+              />
+            </Tooltip>
           </div>
           <button
             type="button"
@@ -581,36 +582,39 @@ export function Composer(props: ComposerProps) {
                     <Icon className="h-4 w-4" strokeWidth={1.9} />
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => props.onPreviewAttachment(a)}
-                  className="min-w-0 flex-1 text-left"
-                  title={a.name}
-                >
-                  <span className="block truncate text-[12.5px] font-medium leading-tight text-[var(--bone-90)]">{a.name}</span>
-                  <span
-                    className={cn(
-                      'mt-0.5 block truncate text-[11px] leading-tight',
-                      st?.status === 'error'
-                        ? 'text-danger'
-                        : st?.status === 'unsupported'
-                          ? 'text-amber-500'
-                          : 'text-[var(--bone-50)]',
-                    )}
-                    title={st?.label || formatBytes(a.size)}
+                <Tooltip content={a.name} delay={400} ignoreSuppression>
+                  <button
+                    type="button"
+                    onClick={() => props.onPreviewAttachment(a)}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    {st?.label || `${formatBytes(a.size)} · reading…`}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => props.onRemoveAttachment(a.id)}
-                  aria-label={`Remove ${a.name}`}
-                  title="Remove attachment"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                >
-                  <X className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
+                    <span className="block truncate text-[12.5px] font-medium leading-tight text-[var(--bone-90)]">{a.name}</span>
+                    <Tooltip content={st?.label || formatBytes(a.size)} delay={400} ignoreSuppression>
+                      <span
+                        className={cn(
+                          'mt-0.5 block truncate text-[11px] leading-tight',
+                          st?.status === 'error'
+                            ? 'text-danger'
+                            : st?.status === 'unsupported'
+                              ? 'text-amber-500'
+                              : 'text-[var(--bone-50)]',
+                        )}
+                      >
+                        {st?.label || `${formatBytes(a.size)} · reading…`}
+                      </span>
+                    </Tooltip>
+                  </button>
+                </Tooltip>
+                <Tooltip content="Remove attachment" delay={400} ignoreSuppression>
+                  <button
+                    type="button"
+                    onClick={() => props.onRemoveAttachment(a.id)}
+                    aria-label={`Remove ${a.name}`}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </Tooltip>
               </div>
             )
           })}
@@ -794,45 +798,45 @@ export function Composer(props: ComposerProps) {
           visible={hasMessages}
         />
         {effectivePreset === 'light' ? (
-          <span
-            className="mr-1 inline-flex h-8 items-center rounded-[7px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-normal text-[var(--bone-60)]"
-            title="This chat runs the Light agent — no shell, plugins or MCP."
-          >
-            Light agent
-          </span>
+          <Tooltip content="This chat runs the Light agent — no shell, plugins or MCP." delay={400}>
+            <span className="mr-1 inline-flex h-8 items-center rounded-[7px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-normal text-[var(--bone-60)]">
+              Light agent
+            </span>
+          </Tooltip>
         ) : null}
         <div className="relative">
-          <button
-            type="button"
-            onClick={() => toggleMenu('model')}
-            title={sel.model || 'No model selected'}
-            className={cn(
-              'flex h-8 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
-              openMenu === 'model' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
-            )}
-          >
-            <span className="truncate">{modelName}</span>
-            {cap.supported && effort && thinkingOn ? (
-              <span className="shrink-0 font-normal text-[var(--bone-60)]">{effortLabel(effort)}</span>
-            ) : null}
-          </button>
+          <Tooltip content={sel.model || 'No model selected'} delay={400} ignoreSuppression>
+            <button
+              type="button"
+              onClick={() => toggleMenu('model')}
+              className={cn(
+                'flex h-8 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
+                openMenu === 'model' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
+              )}
+            >
+              <span className="truncate">{modelName}</span>
+              {cap.supported && effort && thinkingOn ? (
+                <span className="shrink-0 font-normal text-[var(--bone-60)]">{effortLabel(effort)}</span>
+              ) : null}
+            </button>
+          </Tooltip>
 
           {openMenu === 'model' ? (
             <div className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}>
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
-                    <span className="flex-1 font-semibold">Model</span>
-                    <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
-                      {modelName}
-                    </span>
+                    <span className="flex-1 font-medium">Model</span>
+                    <Tooltip content={sel.model} delay={400} ignoreSuppression>
+                      <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]">{modelName}</span>
+                    </Tooltip>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
 
                   {cap.supported ? (
                     <>
                       <div className={cn(ROW, 'cursor-default hover:bg-transparent hover:text-[var(--bone-70)]')}>
-                        <span className="flex-1 font-semibold">Thinking</span>
+                        <span className="flex-1 font-medium">Thinking</span>
                         <button
                           type="button"
                           role="switch"
@@ -867,7 +871,7 @@ export function Composer(props: ComposerProps) {
                             disabled={!thinkingOn}
                             onClick={() => setEffortOpen((v) => !v)}
                           >
-                            <span className="flex-1 font-semibold">Effort</span>
+                            <span className="flex-1 font-medium">Effort</span>
                             <span className="text-[12.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
                             <ChevronRight className={ICON} strokeWidth={2} />
                           </button>
@@ -908,7 +912,7 @@ export function Composer(props: ComposerProps) {
                       className={cn(ROW, agentOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
                       onClick={() => setAgentOpen((v) => !v)}
                     >
-                      <span className="flex-1 font-semibold">Agent</span>
+                      <span className="flex-1 font-medium">Agent</span>
                       <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
                         {PRESET_META[effectivePreset].label}
                       </span>
@@ -919,20 +923,20 @@ export function Composer(props: ComposerProps) {
                         {PRESET_IDS.map((id) => {
                           const active = id === effectivePreset
                           return (
-                            <button
-                              key={id}
-                              type="button"
-                              className={ROW}
-                              title={PRESET_META[id].description}
-                              onClick={() => {
-                                setAgentPreset(id)
-                                setAgentOpen(false)
-                                setOpenMenu(null)
-                              }}
-                            >
-                              <span className="flex-1">{PRESET_META[id].label}</span>
-                              {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
-                            </button>
+                            <Tooltip key={id} content={PRESET_META[id].description} delay={400} ignoreSuppression>
+                              <button
+                                type="button"
+                                className={ROW}
+                                onClick={() => {
+                                  setAgentPreset(id)
+                                  setAgentOpen(false)
+                                  setOpenMenu(null)
+                                }}
+                              >
+                                <span className="flex-1">{PRESET_META[id].label}</span>
+                                {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
+                              </button>
+                            </Tooltip>
                           )
                         })}
                       </div>
@@ -948,7 +952,7 @@ export function Composer(props: ComposerProps) {
                     }}
                   >
                     <Settings2 className={ICON} strokeWidth={2} />
-                    <span className="flex-1 font-semibold">Model settings</span>
+                    <span className="flex-1 font-medium text-[var(--bone-60)]">Model settings</span>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
                 </>
@@ -997,20 +1001,21 @@ export function Composer(props: ComposerProps) {
                                 {sec.favourite ? (
                                   <Star className="h-3.5 w-3.5 shrink-0 fill-current text-[var(--bone-60)]" strokeWidth={1.5} />
                                 ) : null}
-                                <span
-                                  className="min-w-0 flex-1 truncate"
-                                  title={o.model}
-                                  style={
-                                    showPickerIcons
-                                      ? {
-                                          maskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
-                                          WebkitMaskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  {o.model}
-                                </span>
+                                <Tooltip content={o.model} delay={500} ignoreSuppression>
+                                  <span
+                                    className="min-w-0 flex-1 truncate"
+                                    style={
+                                      showPickerIcons
+                                        ? {
+                                            maskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
+                                            WebkitMaskImage: 'linear-gradient(to right, black 76%, transparent 100%)',
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {o.model}
+                                  </span>
+                                </Tooltip>
                                 {showPickerIcons ? (
                                   <ModelCapabilityIcons meta={cfg?.modelMeta?.[o.key]} size="sm" className="ml-1" />
                                 ) : null}

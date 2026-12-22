@@ -1518,6 +1518,7 @@ export default function ChatPage() {
             prompts={promptList}
             onJump={jumpToPrompt}
             onActiveChange={handleActivePrompt}
+            splitView={splitViewActive}
           />
         ) : null}
         {!empty && promptAboveViewport && activePrompt ? (

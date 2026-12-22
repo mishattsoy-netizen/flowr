@@ -1421,11 +1421,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       <span className="ml-[7px] flex flex-1 items-center justify-between gap-[6px] text-left text-[15px] tracking-wide">
                         Memory
                         {pendingMemoryCount > 0 ? (
-                          <span
-                            aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            title={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
-                            className="relative -top-[0.25px] mr-[8px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
-                          />
+                          <Tooltip
+                            content={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
+                            delay={400}
+                          >
+                            <span
+                              aria-label={`${pendingMemoryCount} pending ${pendingMemoryCount === 1 ? 'memory needs' : 'memories need'} review`}
+                              className="relative -top-[0.25px] mr-[8px] h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--brand-blue)]"
+                            />
+                          </Tooltip>
                         ) : null}
                       </span>
                     </button>
@@ -1570,13 +1574,25 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                             const errorLabel = 'Error — open chat to retry or dismiss';
                                             if (!sess) {
                                               if (errorPending) {
-                                                return <span aria-label={errorLabel} title={errorLabel} className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />;
+                                                return (
+                                                  <Tooltip content={errorLabel} delay={400}>
+                                                    <span aria-label={errorLabel} className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />
+                                                  </Tooltip>
+                                                );
                                               }
                                               if (interrupted) {
-                                                return <span aria-label="Interrupted reply — open chat to resume or discard" title="Interrupted reply — open chat to resume or discard" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                                return (
+                                                  <Tooltip content="Interrupted reply — open chat to resume or discard" delay={400}>
+                                                    <span aria-label="Interrupted reply — open chat to resume or discard" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
+                                                  </Tooltip>
+                                                );
                                               }
                                               if (needsInput) {
-                                                return <span aria-label="Needs your input — open chat to respond" title="Needs your input — open chat to respond" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />;
+                                                return (
+                                                  <Tooltip content="Needs your input — open chat to respond" delay={400}>
+                                                    <span aria-label="Needs your input — open chat to respond" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
+                                                  </Tooltip>
+                                                );
                                               }
                                               return null;
                                             }
@@ -1596,7 +1612,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                                           ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
                                                           : null;
                                             if (!dot) return null;
-                                            return <span aria-label={dot.label} title={dot.label} className={cn('relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />;
+                                            return (
+                                              <Tooltip content={dot.label} delay={400}>
+                                                <span aria-label={dot.label} className={cn('relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />
+                                              </Tooltip>
+                                            );
                                           })()}
                                           {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
                                           <span className="truncate">{stripHtml(conv.title)}</span>
@@ -2177,10 +2197,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           </div>
         ) : (
           <>
+            <Tooltip content="Change vault icon" delay={400}>
             <button
               type="button"
               aria-label="Change vault icon"
-              title="Change vault icon"
               onClick={(e) => {
                 e.stopPropagation();
                 if (!activeWorkspace?.id) return;
@@ -2194,6 +2214,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 return <VaultIcon strokeWidth={2} className="w-[18px] h-[18px] translate-y-[0.7px]" />;
               })()}
             </button>
+            </Tooltip>
             <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-70)]">
               {activeWorkspace?.name || 'Vault'}
             </span>

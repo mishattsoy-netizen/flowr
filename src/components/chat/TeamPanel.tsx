@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import { useEffect, useState } from 'react'
 import { ChevronRight, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -63,9 +64,9 @@ export function TeamPanel({
             <div key={w.id} className="rounded-[10px] border border-[var(--bone-6)] bg-[var(--bone-3)] px-2.5 py-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[12.5px] font-medium text-[var(--bone-90)]">{w.name}</span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-60)]" title={w.task}>
-                  {w.task}
-                </span>
+                <Tooltip content={w.task} delay={400}>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-60)]">{w.task}</span>
+                </Tooltip>
                 <span className={cn('inline-flex h-[20px] items-center rounded-[6px] px-1.5 text-[11px] font-medium leading-none', STATUS_STYLE[w.status])}>
                   {STATUS_LABEL[w.status]}
                 </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip } from "@/components/layout/Tooltip"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -272,22 +273,27 @@ export function ActivityIsland() {
     >
       <div className="flex items-center justify-between pl-2 pr-2 pb-0.5">
         <span className="text-[11.5px] font-medium text-[var(--bone-60)]">Activity</span>
-        <button
-          type="button"
-          aria-label={pinned ? "Unpin activity island" : "Pin activity island"}
-          aria-pressed={pinned}
-          title={pinned ? "Unpin — closes when the pointer leaves" : "Pin open until empty"}
-          onClick={(e) => {
-            e.stopPropagation();
-            togglePin();
-          }}
-          className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:text-[var(--bone-100)]",
-            pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
-          )}
+        <Tooltip
+          content={pinned ? "Unpin — closes when the pointer leaves" : "Pin open until empty"}
+          delay={400}
+          ignoreSuppression
         >
-          <Pin strokeWidth={2} className={cn("h-3.5 w-3.5", pinned && "fill-current")} />
-        </button>
+          <button
+            type="button"
+            aria-label={pinned ? "Unpin activity island" : "Pin activity island"}
+            aria-pressed={pinned}
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePin();
+            }}
+            className={cn(
+              "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:text-[var(--bone-100)]",
+              pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
+            )}
+          >
+            <Pin strokeWidth={2} className={cn("h-3.5 w-3.5", pinned && "fill-current")} />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="flex flex-col gap-[2px]">
@@ -296,19 +302,20 @@ export function ActivityIsland() {
           const canOpen = !!item.chatId;
           const canStop = item.kind === "running" && (!!item.chatId || !!item.sessionKey);
           const openButton = canOpen ? (
-            <button
-              type="button"
-              aria-label={`Open ${item.title}`}
-              title="Open chat"
-              onClick={(e) => {
-                e.stopPropagation();
-                openItem(item);
-                if (!pinned) setExpanded(false);
-              }}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-            >
-              <ArrowRight strokeWidth={2} className="h-4 w-4" />
-            </button>
+            <Tooltip content="Open chat" delay={400} ignoreSuppression>
+              <button
+                type="button"
+                aria-label={`Open ${item.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openItem(item);
+                  if (!pinned) setExpanded(false);
+                }}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+              >
+                <ArrowRight strokeWidth={2} className="h-4 w-4" />
+              </button>
+            </Tooltip>
           ) : null;
 
           if (item.kind === "approval") {
@@ -348,12 +355,11 @@ export function ActivityIsland() {
                   const busy = approvalBusy === approval.id;
                   return (
                     <div key={approval.id} className={idx > 0 ? "mt-1.5" : undefined}>
-                      <div
-                        title={approval.description || approval.command}
-                        className="ml-[22px] mt-1 line-clamp-2 break-all rounded-[8px] bg-[var(--bone-6)] px-2 py-1.5 font-mono text-[11.5px] leading-[16px] text-[var(--bone-90)]"
-                      >
-                        {approval.command}
-                      </div>
+                      <Tooltip content={approval.description || approval.command} delay={400} ignoreSuppression>
+                        <div className="ml-[22px] mt-1 line-clamp-2 break-all rounded-[8px] bg-[var(--bone-6)] px-2 py-1.5 font-mono text-[11.5px] leading-[16px] text-[var(--bone-90)]">
+                          {approval.command}
+                        </div>
+                      </Tooltip>
                       <div className="ml-[22px] mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -366,18 +372,19 @@ export function ActivityIsland() {
                         >
                           Deny
                         </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          title={`Always allow commands starting with: ${approval.prefix}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            decideApproval(approval.id, "allow_always");
-                          }}
-                          className="h-7 rounded-[8px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-                        >
-                          Always allow
-                        </button>
+                        <Tooltip content={`Always allow commands starting with: ${approval.prefix}`} delay={400} ignoreSuppression>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              decideApproval(approval.id, "allow_always");
+                            }}
+                            className="h-7 rounded-[8px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+                          >
+                            Always allow
+                          </button>
+                        </Tooltip>
                         <button
                           type="button"
                           disabled={busy}
@@ -431,18 +438,19 @@ export function ActivityIsland() {
                 </div>
               </div>
               {canStop ? (
-                <button
-                  type="button"
-                  aria-label={`Stop ${item.title}`}
-                  title="Stop"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    stopItem(item);
-                  }}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-                >
-                  <Square strokeWidth={2} className="h-3 w-3 fill-current" />
-                </button>
+                <Tooltip content="Stop" delay={400} ignoreSuppression>
+                  <button
+                    type="button"
+                    aria-label={`Stop ${item.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stopItem(item);
+                    }}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                  >
+                    <Square strokeWidth={2} className="h-3 w-3 fill-current" />
+                  </button>
+                </Tooltip>
               ) : (
                 openButton
               )}
@@ -475,13 +483,13 @@ export function ActivityIsland() {
   const readyTop = top?.kind === "ready";
   const pillSummary = top ? islandSummary(orderedItems) : "";
   const pill = (
-    <button
-      type="button"
-      onClick={() => setExpanded(true)}
-      aria-label="Activity island"
-      title={pillSummary}
-      className="flex h-9 w-full items-center gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-3 text-left transition-colors hover:border-[var(--bone-15)]"
-    >
+    <Tooltip content={pillSummary} delay={400} disabled={!pillSummary} ignoreSuppression>
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        aria-label="Activity island"
+        className="flex h-9 w-full items-center gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-3 text-left transition-colors hover:border-[var(--bone-15)]"
+      >
       {top && (
         <span
           aria-hidden
@@ -522,6 +530,7 @@ export function ActivityIsland() {
       )}
       <ArrowRight strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
     </button>
+    </Tooltip>
   );
 
   return (

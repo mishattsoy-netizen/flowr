@@ -54,7 +54,7 @@ describe('ChatMarkdown rich formatting', () => {
     expect(normal).not.toContain('data-source-pill=""')
     expect(normal).toContain('underline-offset-[3px]')
     const vault = render('Open [my note](flowr:note/notes/my-note.md).')
-    expect(vault).toContain('title="notes/my-note.md"')
+    expect(vault).toContain('aria-label="notes/my-note.md"')
     expect(vault).toContain('<button type="button"')
   })
 

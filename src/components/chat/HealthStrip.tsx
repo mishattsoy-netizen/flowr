@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, X } from 'lucide-react'
 import type { HealthCheck, HealthFix, HealthReport } from '@/lib/health'
@@ -254,15 +255,16 @@ export function HealthStrip() {
             )
           })}
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss health warnings"
-          title="Dismiss until the problem changes"
-          onClick={dismiss}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-        >
-          <X className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
+        <Tooltip content="Dismiss until the problem changes" delay={400}>
+          <button
+            type="button"
+            aria-label="Dismiss health warnings"
+            onClick={dismiss}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+        </Tooltip>
       </div>
     </div>
   )

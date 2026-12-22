@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/layout/Tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Brain,
@@ -448,12 +449,11 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={cn('text-[14px] font-medium', failed ? 'text-danger' : 'text-[var(--bone-90)]')}>{title}</span>
             {webProvider ? (
-              <span
-                className="inline-flex h-[21px] shrink-0 items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-70)]"
-                title={`Web provider: ${webProvider.label}`}
-              >
-                {webProvider.label}
-              </span>
+              <Tooltip content={`Web provider: ${webProvider.label}`} delay={400}>
+                <span className="inline-flex h-[21px] shrink-0 items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-70)]">
+                  {webProvider.label}
+                </span>
+              </Tooltip>
             ) : null}
             {showHint ? <span className="text-[14px] text-[var(--bone-60)]">{hint}</span> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
@@ -539,20 +539,21 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               <div className="flex flex-col gap-1.5">
                 {results.slice(0, 10).map((r, i) => (
                   <div key={i} className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 shrink truncate text-[13.5px] text-[var(--bone-90)]" title={r.title}>
-                      {r.title}
-                    </span>
+                    <Tooltip content={r.title} delay={400}>
+                      <span className="min-w-0 shrink truncate text-[13.5px] text-[var(--bone-90)]">{r.title}</span>
+                    </Tooltip>
                     {r.url ? (
-                      <a
-                        href={r.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={r.url}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                      >
-                        <span className="truncate">{r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
-                      </a>
+                      <Tooltip content={r.url} delay={400}>
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                        >
+                          <span className="truncate">{r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
+                        </a>
+                      </Tooltip>
                     ) : null}
                   </div>
                 ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tooltip } from "@/components/layout/Tooltip"
 import { useEffect, useState } from "react";
 import { Plug, Search } from "lucide-react";
 import { useStore } from "@/data/store";
@@ -31,18 +32,19 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
     return (
       <div className="mt-auto flex w-full flex-col items-center gap-[2px] border-t border-[var(--bone-6)] px-[10px] pb-1 pt-2">
+        <Tooltip content={`Search (${searchHint})`} delay={400}>
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={() => toggleCommandPalette()}
+            className="sidebar-item-row flex h-11 w-11 items-center justify-center rounded-[var(--radius-8)] border border-transparent text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          >
+            <Search strokeWidth={2} className="w-[18px] h-[18px]" />
+          </button>
+        </Tooltip>
+        <Tooltip content="Plugins" delay={400}>
         <button
           type="button"
-          title={`Search (${searchHint})`}
-          aria-label="Search"
-          onClick={() => toggleCommandPalette()}
-          className="sidebar-item-row flex h-11 w-11 items-center justify-center rounded-[var(--radius-8)] border border-transparent text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-        >
-          <Search strokeWidth={2} className="w-[18px] h-[18px]" />
-        </button>
-        <button
-          type="button"
-          title="Plugins"
           aria-label="Plugins"
           onClick={() => setActiveEntityId("plugins")}
           className={cn(
@@ -52,6 +54,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
         >
           <Plug strokeWidth={2} className="w-[18px] h-[18px]" />
         </button>
+        </Tooltip>
       </div>
     );
   }
