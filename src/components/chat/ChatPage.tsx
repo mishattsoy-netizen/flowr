@@ -657,6 +657,8 @@ export default function ChatPage() {
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
+  const userScrollingRef = useRef(false)
+  const scrollTrimTimerRef = useRef<number | null>(null)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -683,18 +685,30 @@ export default function ChatPage() {
       anchorAnimRef.current = null
     }
   }
+  const scheduleFreeTrim = (delay = 170) => {
+    userScrollingRef.current = true
+    if (scrollTrimTimerRef.current !== null) window.clearTimeout(scrollTrimTimerRef.current)
+    scrollTrimTimerRef.current = window.setTimeout(() => {
+      scrollTrimTimerRef.current = null
+      userScrollingRef.current = false
+      const cur = scrollRef.current
+      if (!cur || scrollModeRef.current !== 'free') return
+      const withoutPad = cur.scrollHeight - spacerHRef.current
+      const free = cur.scrollTop + cur.clientHeight - withoutPad + 1
+      // Only shrink, never grow (otherwise scrolling down would extend the runway forever).
+      if (free < spacerHRef.current) applySpacer(free)
+    }, delay)
+  }
   const takeOverScroll = (el: HTMLDivElement) => {
     // User started scrolling after a lower-third message was anchored: switch from "pinned at top"
-    // to free scroll. Cancelling our own rAF scroll leaves the exact current position untouched.
-    if (scrollModeRef.current !== 'anchor') return
-    scrollModeRef.current = 'free'
-    anchoredUserIdRef.current = null
-    cancelAnchorAnim()
-    const withoutPad = el.scrollHeight - spacerHRef.current
-    const free = el.scrollTop + el.clientHeight - withoutPad + 6
-    // Free mode only ever SHRINKS the runway (never grows it), otherwise scrolling down would keep
-    // extending the pad forever (infinite scroll).
-    if (free < spacerHRef.current) applySpacer(free)
+    // to free scroll. Cancel our rAF anchor at the exact current pixel and defer any layout change
+    // until the scroll settles — resizing the spacer mid-scroll caused the teleport/jump.
+    if (scrollModeRef.current === 'anchor') {
+      scrollModeRef.current = 'free'
+      anchoredUserIdRef.current = null
+      cancelAnchorAnim()
+    }
+    if (scrollModeRef.current === 'free') scheduleFreeTrim()
   }
 
   const applySpacer = (height: number) => {
@@ -715,7 +729,7 @@ export default function ChatPage() {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
     const freePad = (scroller: HTMLDivElement) => {
       const withoutPad = scroller.scrollHeight - spacerHRef.current
-      return scroller.scrollTop + scroller.clientHeight - withoutPad + 6
+      return scroller.scrollTop + scroller.clientHeight - withoutPad + 1
     }
     const anchorUser = (id: string): boolean => {
       const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
@@ -777,6 +791,11 @@ export default function ChatPage() {
       loadedChatRef.current = null
       anchoredUserIdRef.current = null
       scrollModeRef.current = null
+      userScrollingRef.current = false
+      if (scrollTrimTimerRef.current !== null) {
+        window.clearTimeout(scrollTrimTimerRef.current)
+        scrollTrimTimerRef.current = null
+      }
       cancelAnchorAnim()
       applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
@@ -817,8 +836,8 @@ export default function ChatPage() {
         const withoutPad = el.scrollHeight - spacerHRef.current
         applySpacer(nodeTopContent - 12 + el.clientHeight - withoutPad + 6)
       }
-    } else if (scrollModeRef.current === 'free') {
-      // User took over scrolling: only shrink the runway as content grows; never grow it on scroll.
+    } else if (scrollModeRef.current === 'free' && !userScrollingRef.current) {
+      // User took over scrolling: only shrink the runway as content grows; never touch it mid-scroll.
       const free = freePad(el)
       if (free < spacerHRef.current) applySpacer(free)
     }
@@ -1226,11 +1245,7 @@ export default function ChatPage() {
           const el = e.currentTarget
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           if (selPopup) setSelPopup(null)
-          if (scrollModeRef.current === 'free') {
-            const withoutPad = el.scrollHeight - spacerHRef.current
-            const free = el.scrollTop + el.clientHeight - withoutPad + 6
-            if (free < spacerHRef.current) applySpacer(free)
-          }
+          if (scrollModeRef.current === 'free') scheduleFreeTrim()
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
       >

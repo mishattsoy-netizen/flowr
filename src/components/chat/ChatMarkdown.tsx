@@ -721,9 +721,9 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     // rows are never touched again.
     if (rows.length < lastRowCount.current) lastRowCount.current = rows.length
     for (let i = lastRowCount.current; i < rows.length; i++) {
-      const row = rows[i]
-      row.classList.add('row-in')
-      window.setTimeout(() => row.classList.remove('row-in'), 560)
+      // Keep row-in: animation fill holds opacity 1 / translateY(0), and leaving the class on the
+      // row avoids a compositing-layer teardown (which caused a tiny text shift when it settled).
+      rows[i].classList.add('row-in')
     }
     lastRowCount.current = rows.length
   }, [source, streaming])
