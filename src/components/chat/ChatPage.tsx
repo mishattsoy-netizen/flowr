@@ -656,7 +656,7 @@ export default function ChatPage() {
   const activeChatKeyRef = useRef<string | null>(null)
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
-  const anchorScrollingRef = useRef(false)
+  const anchorAnimRef = useRef<number | null>(null)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -677,19 +677,24 @@ export default function ChatPage() {
 
   // Bottom runway is owned by a CSS variable so it can be resized synchronously from scroll /
   // anchor handlers without React re-rendering or resetting it to a stale value.
+  const cancelAnchorAnim = () => {
+    if (anchorAnimRef.current !== null) {
+      cancelAnimationFrame(anchorAnimRef.current)
+      anchorAnimRef.current = null
+    }
+  }
   const takeOverScroll = (el: HTMLDivElement) => {
     // User started scrolling after a lower-third message was anchored: switch from "pinned at top"
-    // to free scroll. Cancel any in-flight smooth anchor at its current position, then shrink the
-    // runway to only what keeps the current viewport valid (no teleport, no big blank scroll area).
+    // to free scroll. Cancelling our own rAF scroll leaves the exact current position untouched.
     if (scrollModeRef.current !== 'anchor') return
     scrollModeRef.current = 'free'
     anchoredUserIdRef.current = null
-    if (anchorScrollingRef.current) {
-      anchorScrollingRef.current = false
-      el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
-    }
+    cancelAnchorAnim()
     const withoutPad = el.scrollHeight - spacerHRef.current
-    applySpacer(el.scrollTop + el.clientHeight - withoutPad + 6)
+    const free = el.scrollTop + el.clientHeight - withoutPad + 6
+    // Free mode only ever SHRINKS the runway (never grows it), otherwise scrolling down would keep
+    // extending the pad forever (infinite scroll).
+    if (free < spacerHRef.current) applySpacer(free)
   }
 
   const applySpacer = (height: number) => {
@@ -725,28 +730,54 @@ export default function ChatPage() {
       const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
       scrollModeRef.current = 'anchor'
       anchoredUserIdRef.current = id
+      cancelAnchorAnim()
       applySpacer(needed)
       void el.scrollHeight
       const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const target = Math.max(0, nodeTopContent - 12)
-      requestAnimationFrame(() => {
+      const run = () => {
         const cur = scrollRef.current
         if (!cur || scrollModeRef.current !== 'anchor') return
-        anchorScrollingRef.current = true
-        cur.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
-        window.setTimeout(() => {
-          anchorScrollingRef.current = false
-        }, 900)
-      })
+        const start = cur.scrollTop
+        const delta = target - start
+        if (reduce || Math.abs(delta) < 2) {
+          cur.scrollTop = target
+          return
+        }
+        // Own rAF animation: user wheel/touch can cancel it at the exact current pixel with no
+        // browser-smooth-scroll target snap/teleport.
+        const duration = Math.min(520, Math.max(240, Math.abs(delta) * 0.5))
+        const t0 = performance.now()
+        const step = (now: number) => {
+          if (scrollModeRef.current !== 'anchor') {
+            anchorAnimRef.current = null
+            return
+          }
+          const p = Math.min(1, (now - t0) / duration)
+          const eased = 1 - Math.pow(1 - p, 3)
+          cur.scrollTop = start + delta * eased
+          if (p < 1) anchorAnimRef.current = requestAnimationFrame(step)
+          else anchorAnimRef.current = null
+        }
+        anchorAnimRef.current = requestAnimationFrame(step)
+      }
+      requestAnimationFrame(run)
       return true
     }
     const chatChanged = activeChatKeyRef.current !== chatKey
     if (chatChanged) {
       activeChatKeyRef.current = chatKey
+      // New-chat promotion ('new' → real chat id) happens right after send while the same turn is
+      // already anchored. Treat it as the same chat: do not reset the runway or re-anchor (that
+      // would jump the scroll back if the user already started scrolling).
+      if (isStreaming && lastUser && lastUser.id === lastUserIdRef.current) {
+        loadedChatRef.current = chatKey
+        return
+      }
       loadedChatRef.current = null
       anchoredUserIdRef.current = null
       scrollModeRef.current = null
-      anchorScrollingRef.current = false
+      cancelAnchorAnim()
       applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
       if (messages.length > 0) {
@@ -787,8 +818,9 @@ export default function ChatPage() {
         applySpacer(nodeTopContent - 12 + el.clientHeight - withoutPad + 6)
       }
     } else if (scrollModeRef.current === 'free') {
-      // User took over scrolling: keep just the current viewport filled and no deep extra runways.
-      applySpacer(freePad(el))
+      // User took over scrolling: only shrink the runway as content grows; never grow it on scroll.
+      const free = freePad(el)
+      if (free < spacerHRef.current) applySpacer(free)
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
@@ -1196,7 +1228,8 @@ export default function ChatPage() {
           if (selPopup) setSelPopup(null)
           if (scrollModeRef.current === 'free') {
             const withoutPad = el.scrollHeight - spacerHRef.current
-            applySpacer(el.scrollTop + el.clientHeight - withoutPad + 6)
+            const free = el.scrollTop + el.clientHeight - withoutPad + 6
+            if (free < spacerHRef.current) applySpacer(free)
           }
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
