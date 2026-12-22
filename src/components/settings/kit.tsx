@@ -60,6 +60,9 @@ export function SettingsSection({
   description,
   tone = "default",
   action,
+  collapsible = false,
+  defaultOpen = true,
+  summary,
   children,
 }: {
   label?: string;
@@ -67,32 +70,82 @@ export function SettingsSection({
   description?: React.ReactNode;
   tone?: "default" | "danger";
   action?: React.ReactNode;
+  /** Render the header as a disclosure; the card body collapses (grid-rows, never height). */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  /** Short status shown on the right of the header while collapsed (e.g. "2 overrides"). */
+  summary?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const [open, setOpen] = React.useState(collapsible ? defaultOpen : true);
+  const expanded = !collapsible || open;
+  const card = (
+    <div
+      className={cn(
+        "overflow-hidden rounded-[16px] border bg-[var(--bone-2)]",
+        tone === "danger" ? "border-[var(--tone-red-border)]" : "border-[var(--bone-10)]",
+      )}
+    >
+      <div>{children}</div>
+    </div>
+  );
   return (
     <section>
       {label ? (
-        <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
-          <div
-            className={cn(
-              "text-[15px] font-semibold leading-snug tracking-[-0.005em]",
-              tone === "danger" ? "text-[#CC3925]" : "text-[var(--bone-90)]",
-            )}
-          >
-            {label}
+        collapsible ? (
+          <div className="mb-2 flex items-center justify-between gap-3 px-4">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setOpen((v) => !v)}
+              className="inline-flex min-w-0 items-center gap-1.5 rounded-[6px] text-left text-[15px] font-semibold leading-snug tracking-[-0.005em] text-[var(--bone-90)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+            >
+              <span className="truncate">{label}</span>
+              <ChevronRight
+                className={cn(
+                  "h-4 w-4 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out",
+                  expanded && "rotate-90",
+                )}
+              />
+            </button>
+            {(summary || action) && !expanded ? (
+              <div className="shrink-0 text-[12.5px] text-[var(--bone-35)]">{summary ?? action}</div>
+            ) : action ? (
+              <div className="shrink-0 text-[12.5px] text-[var(--bone-35)]">{action}</div>
+            ) : null}
           </div>
-          {action ? <div className="shrink-0 text-[12.5px] text-[var(--bone-35)]">{action}</div> : null}
-        </div>
+        ) : (
+          <div className="mb-2 flex items-baseline justify-between gap-3 px-4">
+            <div
+              className={cn(
+                "text-[15px] font-semibold leading-snug tracking-[-0.005em]",
+                tone === "danger" ? "text-[#CC3925]" : "text-[var(--bone-90)]",
+              )}
+            >
+              {label}
+            </div>
+            {action ? <div className="shrink-0 text-[12.5px] text-[var(--bone-35)]">{action}</div> : null}
+          </div>
+        )
       ) : null}
-      {description ? <div className="mb-2.5 px-4 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
-      <div
-        className={cn(
-          "overflow-hidden rounded-[16px] border bg-[var(--bone-2)]",
-          tone === "danger" ? "border-[var(--tone-red-border)]" : "border-[var(--bone-10)]",
-        )}
-      >
-        <div>{children}</div>
-      </div>
+      {collapsible ? (
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+            expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="overflow-hidden">
+            {description ? <div className="mb-2.5 px-4 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
+            {card}
+          </div>
+        </div>
+      ) : (
+        <>
+          {description ? <div className="mb-2.5 px-4 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">{description}</div> : null}
+          {card}
+        </>
+      )}
     </section>
   );
 }

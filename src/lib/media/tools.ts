@@ -13,6 +13,8 @@ export interface MediaToolInfo {
   path: string | null
   source: MediaToolSource
   version?: string
+  /** On-disk bytes when the binary lives in the vault or an env override; system PATH tools have no size here. */
+  sizeBytes?: number
 }
 
 export interface MediaToolsReport {
@@ -194,11 +196,13 @@ async function locate(
   const envKey = kind === 'yt-dlp' ? 'FLOWR_YTDLP_PATH' : kind === 'ffmpeg' ? 'FLOWR_FFMPEG_PATH' : kind === 'ffprobe' ? 'FLOWR_FFPROBE_PATH' : 'FLOWR_WHISPER_PATH'
   const envPath = process.env[envKey]
   if (envPath && (await fileExists(envPath))) {
-    return { name: kind, available: true, path: envPath, source: 'env', version: await probeVersion(envPath, kind) }
+    const st = await fs.stat(envPath).catch(() => null)
+    return { name: kind, available: true, path: envPath, source: 'env', version: await probeVersion(envPath, kind), ...(st ? { sizeBytes: st.size } : {}) }
   }
   for (const p of managedCandidates) {
     if (await fileExists(p)) {
-      return { name: kind, available: true, path: p, source: 'managed', version: await probeVersion(p, kind) }
+      const st = await fs.stat(p).catch(() => null)
+      return { name: kind, available: true, path: p, source: 'managed', version: await probeVersion(p, kind), ...(st ? { sizeBytes: st.size } : {}) }
     }
   }
   for (const name of pathCandidates) {
@@ -231,6 +235,10 @@ export async function detectMediaTools(vaultDir: string): Promise<MediaToolsRepo
       ['whisper-cli', 'whisper-cpp', 'main'],
     ),
   ])
+  if (whisper.available && whisper.source === 'managed' && whisper.path) {
+    // GUI row shows the full unpacked footprint (exe + DLLs), not just the launcher exe.
+    whisper.sizeBytes = await dirBytes(path.dirname(whisper.path))
+  }
   return { ytDlp, ffmpeg, ffprobe, whisper, platform: process.platform, arch: process.arch }
 }
 
@@ -416,4 +424,29 @@ export async function ensureFfmpeg(vaultDir: string, signal?: AbortSignal): Prom
 
 export function platformSummary(): string {
   return `${os.platform()} ${os.arch()}`
+}
+
+async function dirBytes(dir: string): Promise<number> {
+  let total = 0
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    for (const e of entries) {
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) total += await dirBytes(full)
+      else {
+        const st = await fs.stat(full).catch(() => null)
+        if (st) total += st.size
+      }
+    }
+  } catch {
+    /* missing dir = 0 */
+  }
+  return total
+}
+
+/** Transparent on-disk size of managed media tools + downloaded Whisper models in this vault. */
+export async function mediaStorageUsage(vaultDir: string): Promise<{ toolsBytes: number; modelsBytes: number; totalBytes: number }> {
+  const toolsBytes = await dirBytes(mediaToolsDir(vaultDir))
+  const modelsBytes = await dirBytes(path.join(mediaCacheDir(vaultDir), 'models'))
+  return { toolsBytes, modelsBytes, totalBytes: toolsBytes + modelsBytes }
 }

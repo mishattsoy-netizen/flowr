@@ -1,6 +1,8 @@
 import { getVault } from '@/lib/vault/service'
-import { MediaError, detectMediaTools, ensureFfmpeg, ensureWhisperBinary, ensureWhisperModel, ensureYtDlp, mediaModelPath, type WhisperModelName } from '@/lib/media/tools'
+import { MediaError, detectMediaTools, ensureFfmpeg, ensureWhisperBinary, ensureWhisperModel, ensureYtDlp, mediaModelPath, mediaStorageUsage, WHISPER_MODELS, type WhisperModelName } from '@/lib/media/tools'
+import { WHISPER_MODEL_BYTES } from '@/lib/media/modelSizes'
 import { promises as fs } from 'node:fs'
+import * as path from 'node:path'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,9 +25,26 @@ export async function GET(): Promise<Response> {
   } catch {
     /* missing */
   }
+  const modelDir = path.join(svc.vaultDir, '.flowr', 'cache', 'media', 'models')
+  const downloaded: Record<string, number> = {}
+  for (const name of WHISPER_MODELS) {
+    try {
+      downloaded[name] = (await fs.stat(path.join(modelDir, `ggml-${name}.bin`))).size
+    } catch {
+      downloaded[name] = 0
+    }
+  }
+  const storage = await mediaStorageUsage(svc.vaultDir)
   return json({
     tools: report,
     whisperModel: { name: model, ready: modelBytes > 0, bytes: modelBytes },
+    whisperModels: WHISPER_MODELS.map((name) => ({
+      name,
+      bytes: WHISPER_MODEL_BYTES[name],
+      downloadedBytes: downloaded[name],
+      downloaded: downloaded[name] > 0,
+    })),
+    storage,
     config: cfg.media,
   })
 }

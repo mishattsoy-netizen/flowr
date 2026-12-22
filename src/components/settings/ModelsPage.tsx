@@ -21,6 +21,7 @@ import {
 } from "./kit";
 import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
 import type { ModelCapabilities } from "@/lib/attachments/types";
+import { MEDIA_TOOL_DOWNLOAD_MB, WHISPER_MODEL_BYTES, WHISPER_MODEL_LABELS } from "@/lib/media/modelSizes";
 
 /**
  * Settings → Models: default model picker, fallback chain, creativity
@@ -91,8 +92,16 @@ function temperatureWord(t: number): string {
 }
 
 type MediaToolsStatus = {
-  tools: Record<'ytDlp' | 'ffmpeg' | 'ffprobe' | 'whisper', { available: boolean; source: string; version?: string }>
+  tools: Record<'ytDlp' | 'ffmpeg' | 'ffprobe' | 'whisper', { available: boolean; source: string; version?: string; sizeBytes?: number }>
   whisperModel: { name: string; ready: boolean; bytes: number }
+  whisperModels?: Array<{ name: string; bytes: number; downloaded: boolean; downloadedBytes: number }>
+  storage?: { toolsBytes: number; modelsBytes: number; totalBytes: number }
+}
+
+function friendlyMB(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`
+  return `${Math.round(bytes / 1024)} KB`
 }
 
 export function ModelsPage() {
@@ -330,6 +339,7 @@ export function ModelsPage() {
 
   const optionByKey = (k: string) => options.find((o) => o.key === k);
   const capOverrides = cfg.modelCapabilities ?? {};
+  const capOverrideCount = Object.keys(capOverrides).length;
   const capOverride = capModel ? capOverrides[capModel] : undefined;
   const capOn = (flag: "vision" | "video" | "pdf" | "audio" | "tools"): boolean => {
     if (capOverride && typeof capOverride[flag] === "boolean") return capOverride[flag] as boolean;
@@ -567,6 +577,9 @@ export function ModelsPage() {
 
       <SettingsSection
         label="Model capabilities"
+        collapsible
+        defaultOpen={false}
+        summary={capOverrideCount > 0 ? `${capOverrideCount} override${capOverrideCount === 1 ? "" : "s"}` : "Detected"}
         description="Flowr detects these from the provider. Override them for local models when the guess is wrong — for example a VLM reported as text-only, or a custom context window."
       >
         {localModelOptions.length === 0 ? (
@@ -613,7 +626,7 @@ export function ModelsPage() {
             />
             <SettingsToggleRow
               title="Audio"
-              description="Reserved for audio-capable models; uploaded audio transcription arrives with the media transcription slice."
+              description="Saved for audio-capable models. Uploaded audio/video is transcribed through Media transcription instead of being played natively."
               checked={capOn("audio")}
               onChange={(v) => setCapFlag("audio", v)}
             />
@@ -666,20 +679,32 @@ export function ModelsPage() {
       >
         <SettingsRow
           title="Whisper model"
-          description="Local whisper.cpp model used when captions aren’t available or for uploaded audio/video. Downloaded on demand into the vault cache."
+          description={
+            (() => {
+              const sel = (cfg.media?.whisper_model ?? "base") as keyof typeof WHISPER_MODEL_BYTES
+              const info = mediaStatus?.whisperModels?.find((m) => m.name === sel)
+              const size = friendlyMB(WHISPER_MODEL_BYTES[sel])
+              const downloadedList = (mediaStatus?.whisperModels ?? [])
+                .filter((m) => m.downloaded)
+                .map((m) => `${m.name} (${friendlyMB(m.downloadedBytes)})`)
+              const current = mediaStatus
+                ? info?.downloaded
+                  ? `Selected: ${sel}, downloaded (${size}).`
+                  : `Selected: ${sel}, not downloaded yet — it downloads on first use or Prepare tools.`
+                : "Checking local files…"
+              return `Only the selected model downloads when needed (${size}) — picking just saves the choice. ${current}${downloadedList.length ? ` Downloaded in this vault: ${downloadedList.join(" · ")}.` : ""}`
+            })()
+          }
           control={
             <Select
               ariaLabel="Whisper model"
               value={cfg.media?.whisper_model ?? "base"}
               onChange={(v) => void saveMedia({ whisper_model: v })}
-              options={[
-                { value: "tiny", label: "Tiny — fastest, rough" },
-                { value: "base", label: "Base — fast (default)" },
-                { value: "small", label: "Small — balanced" },
-                { value: "medium", label: "Medium — slower, better" },
-                { value: "large-v3-turbo", label: "Large v3 Turbo — best, heavy" },
-              ]}
-              className="w-[260px]"
+              options={(["tiny", "base", "small", "medium", "large-v3-turbo"] as const).map((m) => ({
+                value: m,
+                label: `${WHISPER_MODEL_LABELS[m]} · ${friendlyMB(WHISPER_MODEL_BYTES[m])}`,
+              }))}
+              className="w-[330px]"
             />
           }
         />
@@ -732,7 +757,12 @@ export function ModelsPage() {
           title="Local tools"
           description={
             mediaStatus
-              ? `yt-dlp ${mediaStatus.tools.ytDlp.available ? "ready" : "will download on demand"} · ffmpeg ${mediaStatus.tools.ffmpeg.available ? "ready" : "will download on demand"} · whisper.cpp ${mediaStatus.tools.whisper.available ? "ready" : "will download on demand"} · ${mediaStatus.whisperModel.name} model ${mediaStatus.whisperModel.ready ? "ready" : "will download on demand"}`
+              ? [
+                  `yt-dlp ${mediaStatus.tools.ytDlp.available ? (mediaStatus.tools.ytDlp.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.ytDlp.sizeBytes)})` : "ready (system install)") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.ytDlp} MB)`}`,
+                  `ffmpeg ${mediaStatus.tools.ffmpeg.available ? (mediaStatus.tools.ffmpeg.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.ffmpeg.sizeBytes)})` : "ready (system install)") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.ffmpegWin} MB on Windows)`}`,
+                  `whisper.cpp ${mediaStatus.tools.whisper.available ? (mediaStatus.tools.whisper.sizeBytes ? `ready (${friendlyMB(mediaStatus.tools.whisper.sizeBytes)} exe + DLLs)` : "ready") : `downloads on demand (~${MEDIA_TOOL_DOWNLOAD_MB.whisper} MB archive)`}`,
+                  `${mediaStatus.whisperModel.name} model ${mediaStatus.whisperModel.ready ? `ready (${friendlyMB(mediaStatus.whisperModel.bytes)})` : `downloads on demand (${friendlyMB(WHISPER_MODEL_BYTES[(mediaStatus.whisperModel.name as keyof typeof WHISPER_MODEL_BYTES) ?? "base"])})`}`,
+                ].join(" · ")
               : "Checking installed tools…"
           }
           control={
@@ -741,6 +771,12 @@ export function ModelsPage() {
             </SettingsButton>
           }
         />
+        {mediaStatus?.storage ? (
+          <SettingsRow
+            title="Disk used in this vault"
+            description={`Managed tools ${friendlyMB(mediaStatus.storage.toolsBytes)} · Whisper models ${friendlyMB(mediaStatus.storage.modelsBytes)} · total ${friendlyMB(mediaStatus.storage.totalBytes)} in .flowr/tools + .flowr/cache/media. System-wide tools (PATH) and settings JSON aren’t counted here.`}
+          />
+        ) : null}
         {mediaNotice ? <div className="px-4 pb-3 text-[12.5px] text-[var(--bone-60)]">{mediaNotice}</div> : null}
         {mediaStatus && mediaStatus.tools.ytDlp.source === "path" ? (
           <div className="px-4 pb-3 text-[12px] text-[var(--bone-60)]">
