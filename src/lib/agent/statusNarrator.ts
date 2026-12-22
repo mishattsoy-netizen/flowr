@@ -183,7 +183,7 @@ export function hostToolStatus(toolName: string): string {
     case 'delete_vault_items':
       return 'Removing items'
     case 'list_tasks':
-      return 'Listing tasks'
+      return 'Checking tasks'
     case 'create_task':
       return 'Creating a task'
     case 'update_tasks':
@@ -191,6 +191,7 @@ export function hostToolStatus(toolName: string): string {
     case 'brain_context':
       return 'Recalling memories'
     case 'brain_add_node':
+      return 'Saving a memory'
     case 'brain_update_node':
     case 'brain_link':
     case 'brain_remove_node':
@@ -224,11 +225,15 @@ export function toolNarration(toolNames: string[]): string | null {
   if (reads > 0) parts.push(reads === 1 ? 'Read a note' : `Read ${reads} notes`)
   const searches = c('search_content') + c('list_content')
   if (searches > 0 && reads === 0) parts.push('Searched your notes')
+  const memoriesSaved = c('brain_add_node')
+  if (memoriesSaved > 0) parts.push(memoriesSaved === 1 ? 'Saved a memory' : `Saved ${memoriesSaved} memories`)
   const creates = c('create_content')
   const edits = c('update_content')
   if (creates > 0 && edits === 0) parts.push('Created a note')
   else if (edits > 0) parts.push('Edited a note')
-  if (c('create_task') + c('update_tasks') > 0) parts.push('Updated your tasks')
+  const newTasks = c('create_task')
+  if (newTasks > 0) parts.push(newTasks === 1 ? 'Created a task' : `Created ${newTasks} tasks`)
+  if (c('update_tasks') > 0) parts.push('Updated your tasks')
   if (c('list_tasks') > 0) parts.push('Checked your tasks')
   const chats = c('list_chats') + c('search_chats') + c('read_chat')
   if (chats > 0) parts.push('Checked past chats')
@@ -240,23 +245,24 @@ export function toolNarration(toolNames: string[]): string | null {
   return picked.join(' and ')
 }
 
-/** Final frozen status phrase: action summary for info-seeking tasks, custom summary for longer tasks. */
+/**
+ * Final frozen status phrase. Priority: model-written custom status (Claude-style) → tool action
+ * summary ("Searched the web", "Read 10 notes", "Saved a memory") → null (StepsBlock shows
+ * "Worked for Xs" when there are details, or nothing for quick quiet replies).
+ */
 export function finalStatusFor(
-  narration: PromptNarration,
+  _narration: PromptNarration,
   toolNames: string[],
   stopped = false,
-  opts: { hasThinking?: boolean; durationMs?: number } = {},
+  opts: { hasThinking?: boolean; durationMs?: number; customStatuses?: string[] } = {},
 ): string | null {
   if (stopped) return null
-  const set = new Set(toolNames)
-  // A questionnaire ends the turn waiting for the user — don't claim the task was completed.
-  if (set.has('ask_user')) return 'Asked you a few questions'
-  const actions = toolNarration(toolNames)
-  // Quick no-tool, no-thinking replies don't need a process row at all ("Replied 5s" is noise).
   const quickQuiet = toolNames.length === 0 && !opts.hasThinking && (opts.durationMs ?? 0) <= 10_000
-  if (narration.smalltalk) return actions || (quickQuiet ? null : narration.final)
-  if (narration.preferToolFinal) return actions || (quickQuiet ? null : narration.final)
-  if (narration.genericFinal) return actions || (quickQuiet ? null : narration.final)
+  const custom = (opts.customStatuses ?? []).map((s) => s.trim()).filter(Boolean)
+  if (_narration.smalltalk && quickQuiet) return null
+  if (custom.length) return custom[custom.length - 1]
   if (quickQuiet) return null
-  return narration.final
+  const set = new Set(toolNames)
+  if (set.has('ask_user')) return 'Asked you a few questions'
+  return toolNarration(toolNames)
 }

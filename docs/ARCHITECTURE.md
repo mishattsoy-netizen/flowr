@@ -53,6 +53,7 @@ Added for Flowr Local (all free, all used in `lib/` layers only):
 | `@modelcontextprotocol/sdk` | MCP server + client |
 | `remark-math`, `rehype-katex`, `katex` | chat math rendering (`$…$` / `$$…$$`) — MIT |
 | `rehype-raw`, `rehype-sanitize` | safe inline HTML allowlist (underline/ins/sub/sup/br) in chat markdown — MIT |
+| `shiki` | syntax highlighting for chat code blocks (lazy-loaded, client-side) — MIT |
 
 Anything else requires an entry in this table with a reason, in the same commit.
 

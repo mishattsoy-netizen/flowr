@@ -1798,6 +1798,25 @@ table:not(.rdp-table) tr:last-child td {
   border-bottom: none !important;
 }
 
+/* Chat markdown tables: compact rows, horizontal dividers only (same weight), bold header only. */
+.flowr-md table:not(.rdp-table) {
+  border-collapse: collapse !important;
+}
+.flowr-md table:not(.rdp-table) th,
+.flowr-md table:not(.rdp-table) td {
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--bone-10) !important;
+}
+.flowr-md table:not(.rdp-table) thead th,
+.flowr-md table:not(.rdp-table) thead td {
+  border-bottom: 1px solid var(--bone-10) !important;
+}
+.flowr-md table:not(.rdp-table) tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
 /* Sidebar Detail Drawer Slide-in Animation */
 @keyframes drawer-slide-in {
   from {
@@ -2691,17 +2710,62 @@ a:focus:not(:focus-visible),
 /* end action motion system */
 
 
-/* KaTeX math in chat markdown: inherit text color, allow wide display formulas to scroll. */
+/* Chat markdown reading rhythm: no outer margins on first/last blocks, bold numbered markers. */
+.flowr-md > :first-child { margin-top: 0 !important; }
+.flowr-md > :last-child { margin-bottom: 0 !important; }
+.flowr-md ul { list-style-type: disc; }
+.flowr-md ul ul { list-style-type: circle; }
+.flowr-md ul ul ul { list-style-type: square; }
+.flowr-md ol { list-style-type: decimal; }
+.flowr-md ol ol { list-style-type: lower-alpha; }
+.flowr-md ol ol ol { list-style-type: lower-roman; }
+/* Markers stay as bright as body text — never dimmed; nested levels remain visually distinct. */
+.flowr-md li::marker { color: var(--bone-90); }
+.flowr-md ol { list-style: none !important; padding-left: 0 !important; counter-reset: flowr-ol; }
+.flowr-md ol > li { counter-increment: flowr-ol; position: relative; padding-left: 1.9rem !important; }
+.flowr-md ol > li::before {
+  content: counter(flowr-ol) ".";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.35rem;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.68;
+  color: var(--bone-90);
+  font-variant-numeric: tabular-nums;
+}
+.flowr-md ol ol > li { padding-left: 1.75rem !important; }
+.flowr-md ol ol > li::before { width: 1.25rem; }
+
+/* KaTeX math in chat markdown: inherit text color, generous display spacing, scroll if wide. */
 .flowr-md .katex {
-  font-size: 1.04em;
+  font-size: 1.1em;
   color: inherit;
 }
 .flowr-md .katex-display {
-  margin: 0.65em 0;
-  padding: 2px 0;
+  margin: 1.25em 0;
+  padding: 8px 0;
   overflow-x: auto;
   overflow-y: hidden;
+  font-size: 1.1em;
+  line-height: 1.5;
 }
 .flowr-md .katex-display > .katex {
   white-space: nowrap;
+}
+
+/* Shiki code highlighting inside our own code container (transparent background, app mono font). */
+.flowr-code-shiki pre {
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-family: var(--font-mono) !important;
+  font-size: 13px !important;
+  line-height: 1.65 !important;
+}
+.flowr-code-shiki code {
+  font-family: var(--font-mono) !important;
+  background: transparent !important;
 }

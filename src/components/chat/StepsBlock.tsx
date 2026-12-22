@@ -239,10 +239,10 @@ export function StatusLine({
         <span
           className="inline-flex shrink-0 items-center overflow-hidden"
           style={{
-            width: !settled && !hasLabel ? 18 : 0,
-            marginRight: !settled && !hasLabel ? 8 : 0,
-            opacity: !settled && !hasLabel ? 1 : 0,
-            transition: 'width 240ms cubic-bezier(0.2,0.7,0.2,1), margin-right 240ms cubic-bezier(0.2,0.7,0.2,1), opacity 180ms ease',
+            width: !settled ? 18 : 0,
+            marginRight: !settled ? 8 : 0,
+            opacity: !settled ? 1 : 0,
+            transition: 'width 280ms cubic-bezier(0.2,0.7,0.2,1), margin-right 280ms cubic-bezier(0.2,0.7,0.2,1), opacity 220ms ease',
           }}
           aria-hidden="true"
         >

@@ -236,7 +236,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
 
   const components: Components = {
     p: ({ children }) => (
-      <p className="mb-3 whitespace-pre-wrap break-words text-[15px] leading-[1.65] last:mb-0">{children}</p>
+      <p className="mb-3.5 whitespace-pre-wrap break-words text-[15px] leading-[1.68] last:mb-0">{children}</p>
     ),
     a: ({ href, children }) => {
       const pill = flowrRef(href, children)
@@ -248,26 +248,26 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       return <span>{children}</span>
     },
     ul: ({ children }) => (
-      <ul className="mb-3 list-disc space-y-[7px] pl-[1.15rem] marker:text-[var(--bone-35)] [&_ol]:mb-0 [&_ol]:mt-[7px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.25rem] [&_ul]:mb-0 [&_ul]:mt-[7px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.1rem]">
+      <ul className="mb-3.5 list-disc space-y-[8px] pl-[1.25rem] marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.25rem]">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol className="mb-3 list-decimal space-y-[7px] pl-[1.35rem] marker:text-[var(--bone-35)] marker:text-[13px] [&_ol]:mb-0 [&_ol]:mt-[7px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.25rem] [&_ul]:mb-0 [&_ul]:mt-[7px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.1rem]">
+      <ol className="mb-3.5 list-decimal space-y-[8px] pl-[1.6rem] marker:font-medium marker:text-[var(--bone-90)] [&_ol]:mb-0 [&_ol]:mt-[6px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.35rem] [&_ul]:mb-0 [&_ul]:mt-[6px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.25rem]">
         {children}
       </ol>
     ),
     li: ({ children }) => (
-      <li className="break-words pl-0.5 leading-[1.65] [&>p]:mb-0 [&>p+p]:mt-2 [&>ul]:mb-0 [&>ol]:mb-0">
+      <li className="break-words pl-1 leading-[1.65] [&>p]:mb-0 [&>p+p]:mt-2 [&>ul]:mb-0 [&>ol]:mb-0">
         {children}
       </li>
     ),
-    h1: ({ children }) => <h2 className="mb-2.5 mt-5 text-[20px] font-semibold leading-[1.3] tracking-[-0.005em] text-[var(--bone-100)] first:mt-0">{children}</h2>,
-    h2: ({ children }) => <h3 className="mb-2 mt-4 text-[17.5px] font-semibold leading-[1.35] tracking-[-0.005em] text-[var(--bone-100)] first:mt-0">{children}</h3>,
-    h3: ({ children }) => <h4 className="mb-1.5 mt-3.5 text-[16px] font-medium leading-[1.4] text-[var(--bone-100)] first:mt-0">{children}</h4>,
-    h4: ({ children }) => <h5 className="mb-1.5 mt-3 text-[15px] font-medium leading-[1.45] text-[var(--bone-100)] first:mt-0">{children}</h5>,
-    h5: ({ children }) => <h6 className="mb-1.5 mt-2.5 text-[14.5px] font-medium leading-[1.45] text-[var(--bone-90)] first:mt-0">{children}</h6>,
-    h6: ({ children }) => <h6 className="mb-1.5 mt-2.5 text-[14px] font-medium leading-[1.45] text-[var(--bone-70)] first:mt-0">{children}</h6>,
+    h1: ({ children }) => <h2 className="mb-2 mt-6 text-[21px] font-semibold leading-[1.3] tracking-[-0.01em] text-[var(--bone-100)]">{children}</h2>,
+    h2: ({ children }) => <h3 className="mb-2 mt-6 text-[17.5px] font-semibold leading-[1.35] tracking-[-0.005em] text-[var(--bone-100)]">{children}</h3>,
+    h3: ({ children }) => <h4 className="mb-1.5 mt-5 text-[16px] font-semibold leading-[1.4] text-[var(--bone-100)]">{children}</h4>,
+    h4: ({ children }) => <h5 className="mb-1.5 mt-4 text-[15px] font-semibold leading-[1.45] text-[var(--bone-100)]">{children}</h5>,
+    h5: ({ children }) => <h6 className="mb-1.5 mt-4 text-[14.5px] font-semibold leading-[1.45] text-[var(--bone-90)]">{children}</h6>,
+    h6: ({ children }) => <h6 className="mb-1.5 mt-4 text-[14px] font-medium leading-[1.45] text-[var(--bone-70)]">{children}</h6>,
     strong: ({ children }) => <strong className="font-semibold text-[var(--bone-100)]">{children}</strong>,
     em: ({ children }) => <em className="italic">{children}</em>,
     del: ({ children }) => <del className="text-[var(--bone-60)] line-through">{children}</del>,
@@ -276,11 +276,11 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     sub: ({ children }) => <sub className="text-[0.78em]">{children}</sub>,
     sup: ({ children }) => <sup className="text-[0.78em]">{children}</sup>,
     blockquote: ({ children }) => (
-      <blockquote className="my-3 border-l-2 border-[var(--bone-12)] pl-3.5 text-[var(--bone-70)] [&>p:last-child]:mb-0">
+      <blockquote className="my-4 border-l-2 border-[var(--bone-12)] pl-4 text-[var(--bone-70)] [&>p:last-child]:mb-0">
         {children}
       </blockquote>
     ),
-    hr: () => <hr className="my-5 border-[var(--bone-10)]" />,
+    hr: () => <hr className="my-6 border-[var(--bone-10)]" />,
     pre: ({ children }) => {
       const child = Array.isArray(children) ? children[0] : children
       const cls =
@@ -296,23 +296,23 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       const isLanguage = typeof cls === 'string' && cls.startsWith('language-')
       if (isLanguage) return <code className={cls}>{children}</code>
       return (
-        <code className="rounded-[5px] bg-[var(--bone-6)] px-[5px] py-[1.5px] font-mono text-[13px] text-[var(--bone-90)] [box-decoration-break:clone]">
+        <code className="rounded-[5px] bg-[var(--bone-6)] px-[5.5px] py-[1.5px] font-mono text-[12.5px] text-[var(--bone-95)] [box-decoration-break:clone]">
           {children}
         </code>
       )
     },
     table: ({ children }) => (
-      <div className="my-3 max-w-full overflow-x-auto rounded-[10px] border border-[var(--bone-6)]">
-        <table className="w-full border-collapse text-[14px] leading-[1.55]">{children}</table>
+      <div className="my-3.5 max-w-full overflow-x-auto">
+        <table className="flowr-md-table w-full border-collapse text-[14px] leading-[1.5]">{children}</table>
       </div>
     ),
-    thead: ({ children }) => <thead className="bg-[var(--bone-3)]">{children}</thead>,
-    tbody: ({ children }) => <tbody className="[&>tr:last-child>td]:border-b-0">{children}</tbody>,
-    tr: ({ children }) => <tr className="transition-colors hover:bg-[var(--bone-2)]">{children}</tr>,
+    thead: ({ children }) => <thead>{children}</thead>,
+    tbody: ({ children }) => <tbody>{children}</tbody>,
+    tr: ({ children }) => <tr>{children}</tr>,
     th: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
       <th
         style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
-        className="whitespace-nowrap border-b border-[var(--bone-10)] px-3 py-2 text-left align-top text-[13.5px] font-medium text-[var(--bone-90)]"
+        className="whitespace-nowrap px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
       >
         {children}
       </th>
@@ -320,7 +320,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     td: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
       <td
         style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
-        className="border-b border-[var(--bone-6)] px-3 py-2 align-top text-[var(--bone-90)]"
+        className="px-2.5 py-1.5 align-top text-[14px] text-[var(--bone-90)] first:pl-0 last:pr-0"
       >
         {children}
       </td>
@@ -341,7 +341,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
   }
 
   return (
-    <div className={cn('flowr-md text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
+    <div className={cn('flowr-md max-w-[650px] text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
         rehypePlugins={[

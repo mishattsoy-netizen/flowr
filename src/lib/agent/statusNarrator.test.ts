@@ -2,75 +2,57 @@ import { describe, expect, it } from 'vitest'
 import { finalStatusFor, hostToolStatus, narratePrompt, toolNarration } from './statusNarrator'
 
 describe('hierarchical status narration', () => {
-  it('derives who/what/final phrases from the request', () => {
-    expect(narratePrompt('who is elon musk')).toMatchObject({
-      working: 'Finding out who elon musk is',
-      final: 'Answered who elon musk is',
-      genericFinal: false,
-      preferToolFinal: true,
-    })
-    expect(narratePrompt('who is Timothée Chalamet?').final).toBe('Answered who Timothée Chalamet is')
-    expect(narratePrompt('what is a vector database')).toMatchObject({
-      working: 'Finding out what a vector database is',
-      final: 'Answered what a vector database is',
+  it('derives who/what/action phrases and marks small talk', () => {
+    expect(narratePrompt('who is elon musk')).toMatchObject({ working: 'Finding out who elon musk is' })
+    expect(narratePrompt('build a study plan for next month')).toMatchObject({ working: 'Building a study plan for next month' })
+    expect(narratePrompt('how are you?')).toMatchObject({ working: 'Replying', smalltalk: true })
+    expect(narratePrompt('find out who is b4ne.vfx and write report in chat')).toMatchObject({
+      working: 'Finding out who b4ne.vfx is',
     })
   })
 
-  it('handles build/help/edit/summarize/notes prompts like a short process summary', () => {
-    expect(narratePrompt('build a study plan for next month')).toMatchObject({
-      working: 'Building a study plan for next month',
-      final: 'Built a study plan for next month',
-    })
-    expect(narratePrompt('help me with my trading journal')).toMatchObject({
-      working: 'Helping with my trading journal',
-      final: 'Helped with my trading journal',
-    })
-    expect(narratePrompt('edit my note about Dune')).toMatchObject({ working: 'Editing my note about Dune', final: 'Edited my note about Dune' })
-    expect(narratePrompt('summarize report.pdf and create a note')).toMatchObject({
-      working: 'Summarizing report.pdf',
-      final: 'Summarized report.pdf and created a note',
-    })
-  })
-
-  it('falls back to attachments/review/greeting/working labels', () => {
-    expect(narratePrompt('', true)).toMatchObject({ working: 'Reviewing your attachments', final: 'Reviewed your attachments' })
-    expect(narratePrompt('hey')).toMatchObject({ working: 'Replying', final: 'Replied' })
-    expect(narratePrompt('sounds good, do that')).toMatchObject({ working: 'Working on your request' })
-  })
-
-  it('keeps local tool fallbacks short and hierarchical', () => {
+  it('keeps local tool fallbacks short', () => {
     expect(hostToolStatus('web_search')).toBe('Searching the web')
-    expect(hostToolStatus('search_content')).toBe('Searching notes')
-    expect(hostToolStatus('mystery')).toBe('Working on your request')
+    expect(hostToolStatus('read_content')).toBe('Reading a note')
+    expect(hostToolStatus('create_task')).toBe('Creating a task')
+    expect(hostToolStatus('brain_add_node')).toBe('Saving a memory')
   })
 
-  it('refines the generic final label from tools and skips it when stopped', () => {
-    const n = narratePrompt('go ahead and do it')
-    expect(finalStatusFor(n, ['update_content'])).toBe('Edited a note')
-    expect(finalStatusFor(n, ['web_search'])).toBe('Searched the web')
-    expect(finalStatusFor(n, ['web_search'], true)).toBeNull()
-    expect(finalStatusFor(narratePrompt('build a study plan'), ['ask_user'])).toBe('Asked you a few questions')
+  it('uses tool action summaries instead of echoing the request', () => {
+    expect(toolNarration(['web_search', 'web_extract'])).toBe('Searched the web')
+    expect(toolNarration(['brain_context', 'brain_context', 'brain_context'])).toBe('Recalled 3 memories')
+    expect(toolNarration(Array(10).fill('read_content'))).toBe('Read 10 notes')
+    expect(toolNarration(['brain_add_node'])).toBe('Saved a memory')
+    expect(toolNarration(['create_task'])).toBe('Created a task')
+    expect(toolNarration(['update_content'])).toBe('Edited a note')
+    expect(toolNarration(['web_search', 'read_content'])).toBe('Searched the web and read a note')
+  })
+
+  it('prefers model-written custom statuses, then action summaries, then nothing', () => {
+    const lookup = narratePrompt('find out who is b4ne.vfx and write report in chat')
+    expect(finalStatusFor(lookup, ['web_search'], false, { hasThinking: true, durationMs: 14000 })).toBe('Searched the web')
+    expect(
+      finalStatusFor(lookup, ['web_search'], false, {
+        hasThinking: true,
+        durationMs: 14000,
+        customStatuses: ['Preparing a showcase', 'Checking how LaTeX renders in chat'],
+      }),
+    ).toBe('Checking how LaTeX renders in chat')
+    expect(finalStatusFor(lookup, ['web_search'], false, { customStatuses: ['Searching for rankings'], durationMs: 5000 })).toBe('Searching for rankings')
+    // ask_user fallback only when the model did not narrate
+    expect(finalStatusFor(lookup, ['ask_user'], false, { durationMs: 15000 })).toBe('Asked you a few questions')
+    expect(finalStatusFor(lookup, ['ask_user'], false, { durationMs: 15000, customStatuses: ['Double-checking with you'] })).toBe('Double-checking with you')
   })
 
   it('hides status for quick no-tool, no-thinking replies', () => {
     const hi = narratePrompt('how are you?')
     expect(hi.smalltalk).toBe(true)
     expect(finalStatusFor(hi, [], false, { hasThinking: false, durationMs: 3000 })).toBeNull()
-    expect(finalStatusFor(hi, [], false, { hasThinking: false, durationMs: 12000 })).toBe('Replied')
-    expect(finalStatusFor(hi, [], false, { hasThinking: true, durationMs: 3000 })).toBe('Replied')
+    expect(finalStatusFor(hi, [], false, { hasThinking: true, durationMs: 3000 })).toBeNull()
+    expect(finalStatusFor(narratePrompt('show your formatting capabilities'), [], false, { durationMs: 4000, customStatuses: ['Preparing a formatting showcase'] })).toBe('Preparing a formatting showcase')
+    expect(finalStatusFor(hi, [], false, { hasThinking: false, durationMs: 12000 })).toBeNull()
     expect(finalStatusFor(hi, ['web_search'], false, { durationMs: 3000 })).toBe('Searched the web')
     expect(finalStatusFor(narratePrompt('what is two plus two'), [], false, { durationMs: 2000 })).toBeNull()
-    expect(finalStatusFor(narratePrompt('write a long essay about Rome'), [], false, { durationMs: 20000 })).toBe('Wrote a long essay about Rome')
-  })
-
-  it('uses action summaries instead of echoing info-seeking requests, and counts vault actions', () => {
-    const lookup = narratePrompt('find out who is b4ne.vfx and write report in chat')
-    expect(lookup).toMatchObject({ working: 'Finding out who b4ne.vfx is', final: 'Answered who b4ne.vfx is', preferToolFinal: true })
-    expect(finalStatusFor(lookup, ['web_search', 'web_extract'])).toBe('Searched the web')
-    expect(finalStatusFor(lookup, ['brain_context', 'brain_context', 'brain_context'])).toBe('Recalled 3 memories')
-    expect(finalStatusFor(lookup, Array(10).fill('read_content'))).toBe('Read 10 notes')
-    // action tasks keep their custom past-tense summary
-    expect(finalStatusFor(narratePrompt('build a study plan for next month'), ['create_content'])).toBe('Built a study plan for next month')
-    expect(toolNarration(['web_search', 'read_content'])).toBe('Searched the web and read a note')
+    expect(finalStatusFor(narratePrompt('write a long essay about Rome'), [], false, { hasThinking: true, durationMs: 20000 })).toBeNull()
   })
 })

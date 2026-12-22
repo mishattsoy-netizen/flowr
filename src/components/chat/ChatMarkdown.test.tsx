@@ -9,23 +9,23 @@ function render(text: string, opts?: { streaming?: boolean }) {
 describe('ChatMarkdown rich formatting', () => {
   it('renders a calm heading hierarchy and paragraph rhythm', () => {
     const html = render('# Title\n\nIntro paragraph.\n\n## Section\n\n### Detail')
-    expect(html).toContain('<h2 class="mb-2.5 mt-5 text-[20px] font-semibold')
-    expect(html).toContain('<h3 class="mb-2 mt-4 text-[17.5px] font-semibold')
-    expect(html).toContain('<h4 class="mb-1.5 mt-3.5 text-[16px] font-medium')
-    expect(html).toContain('mb-3 whitespace-pre-wrap break-words text-[15px] leading-[1.65]')
+    expect(html).toContain('<h2 class="mb-2 mt-6 text-[21px] font-semibold')
+    expect(html).toContain('<h3 class="mb-2 mt-6 text-[17.5px] font-semibold')
+    expect(html).toContain('<h4 class="mb-1.5 mt-5 text-[16px] font-semibold')
+    expect(html).toContain('mb-3.5 whitespace-pre-wrap break-words text-[15px] leading-[1.68]')
   })
 
   it('renders bullet + numbered + nested lists with breathing room and bold lead-ins', () => {
     const html = render('- **Key:** value\n  - nested\n- second\n\n1. first\n2. second')
-    expect(html).toContain('list-disc space-y-[7px]')
-    expect(html).toContain('list-decimal space-y-[7px]')
+    expect(html).toContain('list-disc space-y-[8px]')
+    expect(html).toContain('list-decimal space-y-[8px]')
     expect(html).toContain('<strong class="font-semibold')
     expect(html).toContain('nested')
   })
 
   it('renders inline code and fenced code containers with copy button + language', () => {
     const inline = render('Run `npm test` now')
-    expect(inline).toContain('rounded-[5px] bg-[var(--bone-6)] px-[5px]')
+    expect(inline).toContain('rounded-[5px] bg-[var(--bone-6)] px-[5.5px]')
     const block = render('```ts\nconst a = 1\n```')
     expect(block).toContain('data-code-block=""')
     expect(block).toContain('>ts<')
@@ -37,8 +37,12 @@ describe('ChatMarkdown rich formatting', () => {
 
   it('renders tables inside a horizontal scroll wrapper with muted header', () => {
     const html = render('| Name | Value |\n| --- | --- |\n| Alpha | 1 |')
-    expect(html).toContain('overflow-x-auto rounded-[10px]')
-    expect(html).toContain('<thead class="bg-[var(--bone-3)]">')
+    expect(html).toContain('my-3.5 max-w-full overflow-x-auto')
+    expect(html).not.toContain('rounded-[10px]')
+    expect(html).toContain('font-semibold text-[var(--bone-100)]')
+    expect(html).toContain('pb-1.5 pt-0.5')
+    expect(html).not.toContain('border-r')
+    expect(html).not.toContain('hover:bg-')
     expect(html).toContain('Alpha')
   })
 
@@ -80,7 +84,7 @@ $$`)
 
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
-    expect(html).toContain('<hr class="my-5 border-[var(--bone-10)]"')
-    expect(html).toContain('border-l-2 border-[var(--bone-12)] pl-3.5')
+    expect(html).toContain('<hr class="my-6 border-[var(--bone-10)]"')
+    expect(html).toContain('border-l-2 border-[var(--bone-12)] pl-4')
   })
 })

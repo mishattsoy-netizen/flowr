@@ -711,6 +711,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (quietTurn) send({ type: 'quiet' })
           const commentaryParts: string[] = []
           const toolNames: string[] = []
+          const customStatuses: string[] = []
+          let parserHopId: number | null = null
+          let hopRaw = ''
+          let hopEmitted = 0
+          let hopChecked = false
+          let hopStatusStripped = false
+          let hopStripUntil = 0
+          let hopHasCustomStatus = false
+          let hopCustomApplied = false
           let usedTools = false
           let phase: 'boot' | 'thinking' | 'working' | 'long' | 'final' | 'done' = 'boot'
           let currentHop: number | null = null
@@ -834,6 +843,130 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             send({ type: 'commentary_end' })
             writeJournal({ type: 'narration', text: piece })
           }
+
+          // Model-written status lines: before tools a reply may start with `Status: <short phrase>`.
+          // We strip that line from visible text and use it as the live status label (max 2 distinct),
+          // then the last one freezes as the final summary (Claude-style narration).
+          const cleanStatusLabel = (raw: string): string | null => {
+            let v = raw
+              .replace(/[*_`#]+/g, '')
+              .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '')
+              .replace(/\s+/g, ' ')
+              .trim()
+            v = v.replace(/[.!?…:;,]+$/g, '').trim()
+            if (!v) return null
+            const first = v.charAt(0)
+            if (first && first === first.toLowerCase() && /[a-z]/i.test(first)) v = first.toUpperCase() + v.slice(1)
+            if (v.length > 64) {
+              const cut = v.slice(0, 64)
+              const at = cut.lastIndexOf(' ')
+              v = (at > 28 ? cut.slice(0, at) : cut).trim()
+            }
+            return v || null
+          }
+          const applyCustomStatus = (label: string) => {
+            const clean = cleanStatusLabel(label)
+            if (!clean) return
+            hopHasCustomStatus = true
+            const last = customStatuses[customStatuses.length - 1]
+            if (last === clean) return
+            if (customStatuses.length >= 2) customStatuses[1] = clean
+            else customStatuses.push(clean)
+            hopCustomApplied = true
+            phase = 'working'
+            sendStatus(clean)
+          }
+          const resetHopParser = () => {
+            hopRaw = ''
+            hopEmitted = 0
+            hopChecked = false
+            hopStatusStripped = false
+            hopStripUntil = 0
+            hopHasCustomStatus = false
+            hopCustomApplied = false
+          }
+          const emitVisible = (piece: string) => {
+            if (!piece) return
+            if (phase !== 'final') {
+              phase = 'final'
+              if (!hopHasCustomStatus && customStatuses.length === 0 && (!quietTurn || usedTools)) {
+                sendStatus(FINALIZING_STATUS)
+              }
+            }
+            text += piece
+            send({ content: piece })
+            writeJournal({ type: 'text', delta: piece })
+          }
+          const STATUS_LINE_RE = /^(?:\*\*|__)?\s*status\s*(?:\*\*|__)?\s*([:：\-–—])?\s*/i
+          const feedText = (delta: string) => {
+            hopRaw += delta
+            if (!hopChecked) {
+              const s = hopRaw.replace(/^\s+/, '')
+              const m = STATUS_LINE_RE.exec(s)
+              const letters = s.replace(/^(\*\*|__)?/, '').replace(/[\s*_:：\-–—]+$/g, '').toLowerCase()
+              if (m && m[1]) {
+                const nl = hopRaw.indexOf('\n')
+                if (nl >= 0) {
+                  const firstLine = hopRaw.slice(0, nl)
+                  const label = firstLine.replace(STATUS_LINE_RE, '')
+                  hopChecked = true
+                  hopStatusStripped = true
+                  hopStripUntil = nl + 1
+                  applyCustomStatus(label)
+                } else if (hopRaw.length > 160) {
+                  hopChecked = true
+                  hopStatusStripped = false
+                }
+              } else if (!m && letters.length > 0 && letters.length <= 6 && 'status'.startsWith(letters)) {
+                // could still become "Status:" — hold the tiny prefix
+              } else if (m && !m[1] && s.length < 14 && !s.includes('\n')) {
+                // "Status" without a separator yet — hold
+              } else if (!m && s.trim() === '') {
+                // hold leading whitespace briefly
+              } else {
+                hopChecked = true
+                hopStatusStripped = false
+              }
+            }
+            if (hopChecked) {
+              const from = Math.max(hopEmitted, hopStatusStripped ? hopStripUntil : 0)
+              if (hopRaw.length > from) {
+                const piece = hopRaw.slice(from)
+                hopEmitted = hopRaw.length
+                emitVisible(piece)
+              }
+            }
+          }
+          const finishHopParser = () => {
+            if (!hopChecked) {
+              const s = hopRaw.replace(/^\s+/, '')
+              const m = STATUS_LINE_RE.exec(s)
+              if (m && m[1]) {
+                const nl = hopRaw.indexOf('\n')
+                const firstLine = nl >= 0 ? hopRaw.slice(0, nl) : hopRaw
+                hopChecked = true
+                hopStatusStripped = true
+                hopStripUntil = nl >= 0 ? nl + 1 : hopRaw.length
+                applyCustomStatus(firstLine.replace(STATUS_LINE_RE, ''))
+                if (hopRaw.length > hopStripUntil) {
+                  emitVisible(hopRaw.slice(hopStripUntil))
+                  hopEmitted = hopRaw.length
+                }
+              } else {
+                hopChecked = true
+                hopStatusStripped = false
+                if (hopRaw.length > 0) {
+                  const piece = hopRaw
+                  hopEmitted = hopRaw.length
+                  emitVisible(piece)
+                }
+              }
+            } else if (hopStatusStripped && hopRaw.length > Math.max(hopEmitted, hopStripUntil)) {
+              const piece = hopRaw.slice(Math.max(hopEmitted, hopStripUntil))
+              hopEmitted = hopRaw.length
+              emitVisible(piece)
+            }
+          }
           if (!aborted) {
             if (localProvider) {
               const prov = cfg.model.provider as 'ollama' | 'lmstudio'
@@ -903,14 +1036,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 break
               case 'text': {
                 const hopId = typeof ev.hop === 'number' ? ev.hop : null
-                if (hopId !== null) currentHop = hopId
-                if (phase !== 'final') {
-                  phase = 'final'
-                  if (!quietTurn || usedTools) sendStatus(FINALIZING_STATUS)
+                if (hopId !== null && hopId !== parserHopId) {
+                  resetHopParser()
+                  parserHopId = hopId
                 }
-                text += ev.delta
-                send({ content: ev.delta })
-                writeJournal({ type: 'text', delta: ev.delta })
+                if (hopId !== null) currentHop = hopId
+                feedText(ev.delta)
                 break
               }
               case 'thinking':
@@ -919,16 +1050,19 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 writeJournal({ type: 'thinking', delta: ev.delta })
                 break
               case 'tool_call': {
+                finishHopParser()
                 flushCommentary()
                 toolNames.push(ev.name)
-                if (!usedTools || phase === 'final') {
-                  usedTools = true
-                  phase = 'working'
-                  sendStatus(localProvider ? hostToolStatus(ev.name) : intentNarration.working)
-                }
+                const firstTool = !usedTools
+                usedTools = true
+                phase = 'working'
+                // Default narration when the model didn't write a Status line.
+                if (firstTool && !hopCustomApplied && customStatuses.length === 0) sendStatus(hostToolStatus(ev.name))
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
+                parserHopId = null
+                resetHopParser()
                 break
               }
               case 'tool_result':
@@ -1025,6 +1159,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return finish()
           }
 
+          finishHopParser()
           phase = 'done'
           const final = text.length ? text : doneText
           const stopped = aborted === true
@@ -1032,6 +1167,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const finalStatus = finalStatusFor(intentNarration, toolNames, stopped, {
             hasThinking: !!reasoningFull && reasoningFull.trim().length > 0,
             durationMs,
+            customStatuses,
           })
           recordUsage(final, true)
           if (chatId && !isTemp) {

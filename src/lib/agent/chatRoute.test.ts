@@ -114,7 +114,10 @@ afterEach(async () => {
 
 /** Strip the cache-first dynamic tail (<current_context> … </current_context>) prepended to the new user message. */
 function stripDynamicTail(content: string): string {
-  return content.replace(/^<current_context>[\s\S]*?<\/current_context>\n\n/, '')
+  return content
+    .replace(/^<current_context>[\s\S]*?<\/current_context>\n\n/, '')
+    .replace(/^<memory_context>[\s\S]*?<\/memory_context>\n\n/, '')
+    .replace(/^<reply_contract>[\s\S]*?<\/reply_contract>\n\n/, '')
 }
 
 describe('transcripts', () => {
@@ -385,8 +388,41 @@ describe('chat route — plain answers and transcripts', () => {
     const lastAssistant = turns[turns.length - 1]
     expect(lastAssistant.content).toBe('All done — you have 0 tasks.')
     expect(lastAssistant.meta?.commentary).toEqual(['I am listing the files.', 'I am checking your tasks.'])
-    expect(lastAssistant.meta?.finalStatus).toBe('Reviewed my tasks')
+    expect(lastAssistant.meta?.finalStatus).toBe('Checked your tasks')
     expect(saved?.body).toContain('"name":"list_tasks"')
+  })
+
+  it('uses model-written Status lines as live labels and the frozen final summary (stripped from commentary)', async () => {
+    await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
+    const m = scriptedModel([
+      {
+        deltas: ['Status: Preparing a formatting showcase\n\n', "I'll test headings, tables and math. "],
+        toolCalls: [toolCall('t1', 'list_tasks')],
+      },
+      {
+        deltas: ['Status: Checking how LaTeX renders in chat\n\n', 'Checking the render now. '],
+        toolCalls: [toolCall('t2', 'list_tasks')],
+      },
+      { deltas: ['Everything renders correctly.'] },
+    ])
+    const { chat } = handlers(m.client)
+    const { frames } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'show your formatting capabilities' })))
+    const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => String(f.status))
+    expect(statuses).toEqual(['Preparing a formatting showcase', 'Checking how LaTeX renders in chat'])
+    const answer = frames.filter((f) => typeof f.content === 'string' && f.content).map((f) => String(f.content)).join('')
+    expect(answer).not.toContain('Status:')
+    expect(answer).toContain("I'll test headings, tables and math.")
+    expect(answer).toContain('Everything renders correctly.')
+    const doneFrame = frames.find((f) => f.type === 'done')
+    expect(doneFrame).toMatchObject({ type: 'done', final: 'Everything renders correctly.', finalStatus: 'Checking how LaTeX renders in chat' })
+    const chats = await repo.listChats()
+    const saved = await repo.getChat(chats[0].id)
+    const turns = parseChatTurns(saved!.body)
+    const lastAssistant = turns[turns.length - 1]
+    expect(lastAssistant.content).toBe('Everything renders correctly.')
+    expect(lastAssistant.meta?.commentary).toEqual(["I'll test headings, tables and math.", 'Checking the render now.'])
+    expect(lastAssistant.meta?.finalStatus).toBe('Checking how LaTeX renders in chat')
+    expect(lastAssistant.meta?.commentary?.join(' ')).not.toContain('Status:')
   })
 
   it('continues an existing chat: history comes from the file and tool calls are logged as comments', async () => {
@@ -423,7 +459,7 @@ describe('chat route — plain answers and transcripts', () => {
       'user:create a task to review my trading notes tomorrow',
     ])
     // the new user message carries the dynamic tail (date, no memories yet) before the prompt text
-    expect(m.snapshots[0][3].content).toMatch(/^<current_context>\nDate: [\s\S]*?<\/current_context>\n\ncreate a task/)
+    expect(m.snapshots[0][3].content).toMatch(/^<current_context>\nDate: [\s\S]*?<\/current_context>\n\n<reply_contract>[\s\S]*?<\/reply_contract>\n\ncreate a task/)
     // second call fed the tool result back with matching ids
     expect(m.snapshots[1].at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' })
     expect(m.snapshots[1].at(-1)?.content).toContain('Created task "Review trading notes"')
