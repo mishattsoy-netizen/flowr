@@ -37,7 +37,7 @@ describe('ChatMarkdown rich formatting', () => {
 
   it('renders tables inside a horizontal scroll wrapper with muted header', () => {
     const html = render('| Name | Value |\n| --- | --- |\n| Alpha | 1 |')
-    expect(html).toContain('my-3.5 max-w-full overflow-x-auto')
+    expect(html).toContain('mb-6 mt-3.5 max-w-full overflow-x-auto')
     expect(html).not.toContain('rounded-[10px]')
     expect(html).toContain('font-semibold text-[var(--bone-100)]')
     expect(html).toContain('pb-1.5 pt-0.5')
@@ -125,6 +125,20 @@ $$`)
     expect(partial).not.toContain('the-decoder.com')
     const bare = render('Check https://example.com/some/path', { streaming: true })
     expect(bare).not.toContain('example.com/some/path')
+  })
+
+  it('holds incomplete math and table fragments while streaming', () => {
+    const rawTable = render(`| Name | Value |
+| Alpha | 1 |`, { streaming: true })
+    expect(rawTable).not.toContain('| Name |')
+    const partialMath = render(String.raw`Growth: $\left(1 + rac{0.05}{1`, { streaming: true })
+    expect(partialMath).not.toContain('\left')
+    const partialRow = render(`| Name | Value |
+| --- | --- |
+| Beta | 2 |
+| Gam`, { streaming: true })
+    expect(partialRow).toContain('>Beta<')
+    expect(partialRow).not.toContain('Gam')
   })
 
   it('renders dividers and blockquotes', () => {

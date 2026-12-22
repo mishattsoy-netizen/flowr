@@ -14,7 +14,7 @@ import { VaultRefPill } from './VaultRefPill'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 import { CodeBlock } from './markdown/CodeBlock'
 import { rehypeFade } from './markdown/rehypeFade'
-import { sourcePillFor } from './markdown/SourcePill'
+import { siteNameFor, sourcePillFor } from './markdown/SourcePill'
 
 const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
 
@@ -65,7 +65,7 @@ function safeDecode(s: string): string {
 function safeUrl(raw: string): string {
   const url = raw.trim()
   if (/^(https?:|mailto:)/i.test(url)) return url
-  if (/^(flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/|\/|#)/i.test(url)) return url
+  if (/^(flowr:|flowr-source:|notes\/|canvases\/|brain\/|tasks\/|chats\/|\/|#)/i.test(url)) return url
   return ''
 }
 
@@ -248,6 +248,54 @@ function hideIncompleteLinks(text: string): string {
     .replace(/<?https?:\/\/[^\s>)]*$/i, '')
 }
 
+/** Hide incomplete math / table fragments at the streaming tail so raw $... or | | never flashes. */
+function stripStreamingIncomplete(text: string): string {
+  let out = text
+  // Unclosed display math block
+  const display = out.match(/(^|[^\\])\$\$/g)
+  if (display && display.length % 2 === 1) out = out.slice(0, out.lastIndexOf('$$'))
+  // Unclosed inline math (single $, ignoring escaped dollars and $$ pairs)
+  let open = -1
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i]
+    if (ch === '\\') {
+      i++
+      continue
+    }
+    if (ch !== '$') continue
+    if (out[i + 1] === '$') {
+      i++
+      continue
+    }
+    open = open === -1 ? i : -1
+  }
+  if (open !== -1) out = out.slice(0, open)
+  // Incomplete markdown table fragments: hold trailing pipe block until it has a separator row,
+  // and never show an unfinished trailing row.
+  const lines = out.split('\n')
+  let end = lines.length - 1
+  while (end >= 0 && lines[end].trim() === '') end--
+  if (end >= 0 && /^\s*\|/.test(lines[end]) && !/\|\s*$/.test(lines[end])) lines.splice(end, 1)
+  end = lines.length - 1
+  while (end >= 0 && lines[end].trim() === '') end--
+  if (end >= 0 && /^\s*\|/.test(lines[end])) {
+    let start = end
+    while (start >= 0 && /^\s*\|/.test(lines[start])) start--
+    const block = lines.slice(start + 1, end + 1)
+    if (!block.some((l) => /^\s*\|?\s*:?-{2,}/.test(l))) lines.splice(start + 1, block.length)
+  }
+  return lines.join('\n')
+}
+
+const SOURCE_PREFIX = 'flowr-source:'
+const stripSrc = (url: string) => (url.startsWith(SOURCE_PREFIX) ? url.slice(SOURCE_PREFIX.length) : url)
+const isExternal = (url: string) => /^https?:\/\//i.test(stripSrc(url))
+
+function markSourceLink(m: string, label: string, url: string): string {
+  if (!isExternal(url)) return m
+  return `[${label}](${url.startsWith(SOURCE_PREFIX) ? url : SOURCE_PREFIX + url})`
+}
+
 /** Strip parentheses/brackets and comma separators that models wrap around citation links. */
 export function cleanCitationLinks(text: string): string {
   let out = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
@@ -259,48 +307,57 @@ export function cleanCitationLinks(text: string): string {
     return `[${clean || label}](${url})`
   })
   const link = '\\[[^\\]\\n]+\\]\\([^)\\n]+\\)'
-  // Parenthesised citation groups: ([A](u1), [B](u2)) → [A](u1) [B](u2)
   for (let i = 0; i < 4; i++) {
     const next = out.replace(
       new RegExp(`\\(\\s*((?:${link})(?:\\s*(?:[,;·•/]|and|&)\\s*(?:${link}))*)\\s*\\)`, 'g'),
-      (_m, group: string) => group.replace(/\s*(?:[,;·•/]|and|&)\s*(?=\[)/g, ' ').trim(),
+      (_m, group: string) =>
+        group
+          .replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g, markSourceLink)
+          .replace(/\s*(?:[,;·•/]|and|&)\s*(?=\[)/g, ' ')
+          .trim(),
     )
     if (next === out) break
     out = next
   }
-  // Adjacent citations separated only by a comma/semicolon: drop the separator.
   for (let i = 0; i < 4; i++) {
     const next = out.replace(new RegExp(`(${link})\\s*[,;]\\s*(?=${link})`, 'g'), '$1 ')
     if (next === out) break
     out = next
   }
-  // Citation pills that sit before the sentence punctuation move BEHIND it: "... [Wiki](u)." → "... . [Wiki](u)"
+  // Links right after sentence punctuation are citations → force pill styling.
+  out = out.replace(/([.!?])[ \t]+\[([^\]\n]+)\]\(([^)\n]+)\)/g, (m, p: string, label: string, url: string) => {
+    if (!isExternal(url) || url.startsWith(SOURCE_PREFIX) || !sourcePillFor(stripSrc(url), label)) return m
+    return `${p} [${label}](${SOURCE_PREFIX}${url})`
+  })
+  // Citation pills that sit before sentence punctuation move BEHIND it.
   out = out.replace(/((?:\[[^\]\n]+\]\([^)\n]+\)\s*)+)([.!?])/g, (m, group: string, punct: string) => {
     const links = [...group.matchAll(/\[([^\]\n]+)\]\(([^)\n]+)\)/g)]
     if (!links.length) return m
-    const allPills = links.every((lm) => sourcePillFor(lm[2], lm[1]) !== null)
+    const allPills = links.every((lm) => lm[2].startsWith(SOURCE_PREFIX) || sourcePillFor(stripSrc(lm[2]), lm[1]) !== null)
     return allPills ? `${punct} ${group.trim()}` : m
   })
-  // Keep only a few unique, important source pills: no repeats (Wikipedia & Wikiwide count as one wiki),
-  // max 3 pills per answer; flowr/vault links and ordinary prose links are untouched.
   const seen = new Set<string>()
   const seenHosts = new Set<string>()
   let kept = 0
   out = out.replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g, (m, label: string, url: string) => {
-    const pill = sourcePillFor(url, label)
+    const realUrl = stripSrc(url)
+    const forced = url.startsWith(SOURCE_PREFIX)
+    const pill = sourcePillFor(realUrl, label)
     let hostKey = ''
     try {
-      const u = new URL(url)
+      const u = new URL(realUrl)
       if (u.protocol === 'http:' || u.protocol === 'https:') hostKey = u.hostname.replace(/^www\./, '').toLowerCase()
     } catch {
-      /* relative/vault link */
+      /* vault/relative link */
     }
-    if (!pill) {
-      // Same site already used as a pill must not appear again as a link.
-      if (hostKey && seenHosts.has(hostKey)) return ''
-      return m
+    if (!pill && !forced) return hostKey && seenHosts.has(hostKey) ? '' : m
+    let siteName = pill?.siteName ?? label
+    try {
+      if (!pill) siteName = siteNameFor(new URL(realUrl).hostname, label)
+    } catch {
+      /* keep label */
     }
-    const key = /wiki/i.test(pill.siteName) ? 'wiki' : pill.siteName.toLowerCase()
+    const key = /wiki/i.test(siteName) ? 'wiki' : siteName.toLowerCase()
     if (seen.has(key) || (hostKey && seenHosts.has(hostKey)) || kept >= 2) return ''
     seen.add(key)
     if (hostKey) seenHosts.add(hostKey)
@@ -336,6 +393,17 @@ const markdownComponents: Components = {
     const pill = flowrRef(href, children)
     if (pill) return pill
     const label = textOf(children)
+    if (href?.startsWith('flowr-source:')) {
+      const real = href.slice('flowr-source:'.length)
+      const forced = sourcePillFor(real, label)
+      let siteName = forced?.siteName ?? label
+      try {
+        siteName = forced?.siteName ?? siteNameFor(new URL(real).hostname, label)
+      } catch {
+        /* keep label */
+      }
+      return <ExternalLinkCard href={real} pill={{ siteName }}>{children}</ExternalLinkCard>
+    }
     const sourcePill = sourcePillFor(href, label)
     if (href) return <ExternalLinkCard href={href} pill={sourcePill ? { siteName: sourcePill.siteName } : undefined}>{children}</ExternalLinkCard>
     return <span>{children}</span>
@@ -385,7 +453,7 @@ const markdownComponents: Components = {
     )
   },
   table: ({ children }) => (
-    <div className="my-3.5 max-w-full overflow-x-auto">
+    <div className="mb-6 mt-3.5 max-w-full overflow-x-auto">
       <table className="flowr-md-table w-full border-collapse text-[14px] leading-[1.5]">{children}</table>
     </div>
   ),
@@ -414,7 +482,7 @@ const markdownComponents: Components = {
       aria-checked={!!checked}
       aria-disabled="true"
       data-task-checkbox=""
-      className="mr-2.5 inline-flex h-4 w-4 translate-y-[2px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--bone-30)] bg-[var(--app-dark)] align-middle"
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-[var(--bone-30)] bg-[var(--app-dark)]"
     >
       {checked ? <Check className="h-[10px] w-[10px] text-[var(--bone-100)]" strokeWidth={3} /> : null}
     </span>
@@ -426,29 +494,38 @@ const markdownComponents: Components = {
 }
 
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
-  const source = streaming ? prepareStreamingMarkdown(hideIncompleteLinks(text)) : text
+  const source = streaming ? prepareStreamingMarkdown(hideIncompleteLinks(stripStreamingIncomplete(hideIncompleteLinks(text)))) : text
   const rootRef = useRef<HTMLDivElement>(null)
-  const seenWords = useRef(0)
-  const prevLen = useRef(0)
+  const seenWords = useRef<Set<string>>(new Set())
+  const prevHead = useRef('')
 
-  // Fade only newly revealed words (invisible → solid in ~340ms). Old words keep no animation class,
-  // so React reconciliation can never make existing text transparent or re-fade it.
+  // Fade only newly revealed words (by stable source-position id). Structure changes from tables,
+  // math or links never reset the seen-set, so old words never re-fade or go transparent.
   useIsoLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
     const words = root.querySelectorAll<HTMLElement>('[data-word]')
     if (!streaming) {
-      seenWords.current = words.length
-      prevLen.current = source.length
+      for (const el of words) seenWords.current.add(el.dataset.wpos ?? '')
+      prevHead.current = source.slice(0, 80)
       return
     }
-    if (words.length === 0 || seenWords.current > words.length) seenWords.current = 0
-    for (let i = seenWords.current; i < words.length; i++) {
-      const el = words[i]
-      el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 460)
+    if (!source.trim()) {
+      seenWords.current.clear()
+      prevHead.current = ''
+      return
     }
-    seenWords.current = words.length
+    const head = source.slice(0, 80)
+    const prev = prevHead.current
+    if (prev && !source.startsWith(prev.slice(0, Math.min(24, prev.length)))) seenWords.current.clear()
+    prevHead.current = head
+    for (const el of words) {
+      const id = el.dataset.wpos ?? ''
+      if (seenWords.current.has(id)) continue
+      seenWords.current.add(id)
+      el.classList.add('word-in')
+      window.setTimeout(() => el.classList.remove('word-in'), 470)
+    }
   }, [source, streaming])
 
   return (

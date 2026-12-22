@@ -980,8 +980,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               const baseUrl = prov === 'ollama' ? cfg.local.ollama_url : cfg.local.lmstudio_url
               const st = await localModelState(prov, baseUrl, cfg.model.model)
               const wasLoading = !!(st && !st.loaded && st.loading)
-              if (wasLoading) sendStatus('Loading local model…', true)
-              else sendStatus('Thinking…', true)
+              if (wasLoading) sendStatus('Loading local model', true)
+              else sendStatus('Processing prompt', true)
 
               let lastPct: number | null = null
               let lastStateCheck = Date.now()
@@ -989,17 +989,19 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 void (async () => {
                   if (!pollTimer) return
                   // Model load state (cheap check every ~1.5s while still loading)
-                  if (lastStatus === 'Loading local model…' && Date.now() - lastStateCheck > 1400) {
+                  if (lastStatus === 'Loading local model' && Date.now() - lastStateCheck > 1400) {
                     lastStateCheck = Date.now()
                     const s2 = await localModelState(prov, baseUrl, cfg.model.model)
-                    if (s2?.loaded) sendStatus('Thinking…', true)
+                    if (s2?.loaded) sendStatus('Processing prompt', true)
                   }
                   // Real prompt-processing progress (LM Studio server log; llama-server sends its own frames)
-                  if (prov === 'lmstudio' && (lastStatus === 'Thinking…' || lastStatus === 'Loading local model…' || lastStatus === null)) {
+                  if (prov === 'lmstudio' && (lastStatus === 'Processing prompt' || lastStatus === 'Loading local model')) {
                     const pct = await lmStudioPromptProgress(cfg.model.model, streamStartedAt)
                     if (pct !== null && pct !== lastPct && pollTimer) {
                       lastPct = pct
                       send({ type: 'progress', phase: 'prompt', pct })
+                      // Prompt processing is done → generation/thinking starts; hide the prompt bar.
+                      if (pct >= 100 && lastStatus === 'Processing prompt') sendStatus('Thinking')
                     }
                   }
                 })()
@@ -1010,7 +1012,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (!aborted && !quietTurn) {
               clearThinkingTimer()
               thinkingTimer = setTimeout(() => {
-                if (!aborted && !lastStatus) sendStatus('Thinking…')
+                if (!aborted && !lastStatus) sendStatus('Thinking')
               }, 2000)
               if (typeof (thinkingTimer as { unref?: () => void }).unref === 'function') {
                 ;(thinkingTimer as { unref: () => void }).unref()
@@ -1034,11 +1036,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             if (ev.type !== 'status') stopPoll()
             switch (ev.type) {
               case 'status': {
-                const label = ev.label
-                if (localProvider && (label === 'Loading local model…' || label === 'Processing…' || label === 'Thinking…')) {
-                  if (label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer) break
-                  sendStatus(label, ev.progress === true)
-                  if (phase === 'boot' && label === 'Thinking…') phase = 'thinking'
+                const rawLabel = ev.label
+                let label = rawLabel.replace(/(?:…|\.{3})+\s*$/, '').trim()
+                if (label === 'Processing') label = 'Processing prompt'
+                if (localProvider && (label === 'Loading local model' || label === 'Processing prompt' || label === 'Thinking')) {
+                  if (label === 'Thinking' && lastStatus === 'Loading local model' && pollTimer) break
+                  // Generation start (Thinking) is not a blocking progress bar: hide the prompt bar.
+                  sendStatus(label, label === 'Thinking' ? false : ev.progress === true)
+                  if (phase === 'boot' && label === 'Thinking') phase = 'thinking'
                 }
                 // All other engine/tool statuses (per-tool labels, Thinking/Answering, transient
                 // connection-retry messages) are superseded by the steady hierarchical narration;
@@ -1046,7 +1051,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 break
               }
               case 'progress':
-                if (lastStatus === 'Thinking…' || lastStatus === 'Processing…' || lastStatus === 'Loading local model…') {
+                if (lastStatus === 'Processing prompt' || lastStatus === 'Loading local model') {
                   send({ type: 'progress', phase: ev.phase, pct: ev.pct })
                 }
                 break

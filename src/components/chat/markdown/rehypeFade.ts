@@ -13,6 +13,7 @@ function hasSkipClass(node: Element): boolean {
  * popping in. Skips code blocks, KaTeX output and structural list/table containers.
  */
 export function rehypeFade() {
+  let seq = 0
   return (tree: Root) => {
     const walk = (node: Root | Element) => {
       if (node.type === 'element' && (SKIP_TAGS.has(node.tagName) || hasSkipClass(node))) return
@@ -29,9 +30,22 @@ export function rehypeFade() {
             next.push(child)
             continue
           }
+          const pos = typeof child.position?.start?.offset === 'number' ? child.position.start.offset : undefined
+          let local = 0
           for (const word of value.split(/(\s+)/).filter(Boolean)) {
-            if (/^\s+$/.test(word)) next.push({ type: 'text', value: word })
-            else next.push({ type: 'element', tagName: 'span', properties: { 'data-word': '' }, children: [{ type: 'text', value: word }] })
+            if (/^\s+$/.test(word)) {
+              next.push({ type: 'text', value: word })
+            } else {
+              const wpos = pos !== undefined ? String(pos + local) : `s${seq}`
+              next.push({
+                type: 'element',
+                tagName: 'span',
+                properties: { 'data-word': '', 'data-wpos': wpos },
+                children: [{ type: 'text', value: word }],
+              })
+            }
+            local += word.length
+            seq += 1
           }
         } else if (child.type === 'element') {
           walk(child)

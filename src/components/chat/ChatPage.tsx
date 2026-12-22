@@ -667,27 +667,39 @@ export default function ChatPage() {
     }
   }, [editingTitle])
 
-  // Scroll policy: one bottom jump when a chat opens; when you SEND, smoothly bring your message
-  // near the top (with the 65vh runway) and never follow the stream afterward. Scrolling up stays
-  // where you put it — nothing teleports during or after reveal.
+  // Scroll policy: one bottom jump when opening a static chat; sending (or entering a live chat)
+  // smoothly brings the latest user message near the top. After that nothing scrolls for you —
+  // no stream follow, no finish jump, no browser scroll-anchor teleports.
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const chatKey = `${activeChatId ?? mode}`
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    const anchorUser = (id: string) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
+          if (!node) return
+          const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+          const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+        })
+      })
+    }
     const chatChanged = activeChatKeyRef.current !== chatKey
     if (chatChanged) {
       activeChatKeyRef.current = chatKey
       loadedChatRef.current = null
       lastUserIdRef.current = lastUser?.id ?? null
-    }
-    if (chatChanged) {
       if (messages.length > 0) {
         loadedChatRef.current = chatKey
-        requestAnimationFrame(() => {
-          const node = scrollRef.current
-          if (node) node.scrollTop = node.scrollHeight
-        })
+        if (isStreaming && lastUser) anchorUser(lastUser.id)
+        else if (!isStreaming) {
+          requestAnimationFrame(() => {
+            const node = scrollRef.current
+            if (node) node.scrollTop = node.scrollHeight
+          })
+        }
       }
       return
     }
@@ -695,15 +707,7 @@ export default function ChatPage() {
       lastUserIdRef.current = lastUser.id
       if (isStreaming) {
         loadedChatRef.current = chatKey
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
-            if (!node) return
-            const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
-            const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-          })
-        })
+        anchorUser(lastUser.id)
       }
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
@@ -1097,6 +1101,15 @@ export default function ChatPage() {
       {/* Thread */}
       <div
         ref={scrollRef}
+        onWheel={(e) => {
+          // User takes over: cancel any in-flight smooth anchor scroll immediately.
+          const el = e.currentTarget
+          el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
+        }}
+        onTouchMove={(e) => {
+          const el = e.currentTarget
+          el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
+        }}
         onMouseUp={handleSelection}
         onScroll={(e) => {
           const el = e.currentTarget
@@ -1154,7 +1167,7 @@ export default function ChatPage() {
               <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
             ) : null}
             {isCompressing ? <CompressionPendingCard /> : null}
-            <div aria-hidden="true" className={isStreaming ? 'h-[65vh] shrink-0' : 'h-1 shrink-0'} />
+            <div aria-hidden="true" className="h-1 shrink-0" />
           </div>
         )}
       </div>

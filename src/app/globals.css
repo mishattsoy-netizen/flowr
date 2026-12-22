@@ -2741,7 +2741,16 @@ a:focus:not(:focus-visible),
 .flowr-md ol ol > li::before { width: 1.25rem; }
 /* GFM task lists: no bullet, custom checkbox matching the notes editor. */
 .flowr-md ul:has([data-task-checkbox]) { list-style: none !important; padding-left: 0 !important; }
-.flowr-md li.task-list-item, .flowr-md li:has([data-task-checkbox]) { list-style: none !important; margin-left: 0 !important; padding-left: 0 !important; }
+.flowr-md li.task-list-item, .flowr-md li:has([data-task-checkbox]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  list-style: none !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}
+/* Center the 16px checkbox with the first 25px line of task text */
+.flowr-md li > [data-task-checkbox] { margin-top: 4.5px !important; transform: none !important; }
 .flowr-md li.task-list-item > p { display: inline; }
 .flowr-md li.task-list-item input { display: none; }
 
@@ -2801,4 +2810,4 @@ a:focus:not(:focus-visible),
 
 
 /* Reserve the scrollbar gutter so the chat column never shifts when the scrollbar appears. */
-.chat-thread-scroll { scrollbar-gutter: stable both-edges; }
+.chat-thread-scroll { scrollbar-gutter: stable; overflow-anchor: none; }

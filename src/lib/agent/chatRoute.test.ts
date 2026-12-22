@@ -318,7 +318,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(done).toBe(true)
 
     expect(frames[0]).toEqual({ contextWindow: 8192 })
-    expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Thinking…', progress: true })
+    expect(frames.find((f) => typeof f.status === 'string')).toEqual({ status: 'Processing prompt', progress: true })
     const streamed = frames
       .filter((f) => typeof f.content === 'string' && f.content)
       .map((f) => String(f.content))
