@@ -67,7 +67,7 @@ describe('/api/local/config', () => {
     expect(res.status).toBe(200);
     const j = await body(res);
     expect(j.vaultPath).toBe(vaultDir);
-    expect(j.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7 });
+    expect(j.model).toEqual({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] });
     expect(j.web.backend).toBe('ddgs');
     expect(j.localUrls).toEqual({ ollama_url: 'http://127.0.0.1:11434', lmstudio_url: 'http://127.0.0.1:1234' });
     expect(j.local.ollama).toEqual({ url: 'http://127.0.0.1:11434', reachable: true, models: ['llama3.2:latest', 'qwen2.5:7b'] });
@@ -204,6 +204,43 @@ describe('/api/local/config', () => {
     expect(auto.media.whisper_model).toBe('small');
   });
 
+
+  it('PUT persists fallback chain, reliability and picker preferences', async () => {
+    await initVault(vaultDir);
+    const res = await configRoute.PUT(
+      req('PUT', {
+        model: {
+          fallbacks: ['gemini:gemini-2.5-flash', 'openrouter:openai/gpt-4o-mini'],
+          retries: 3,
+          retry_delay_s: 5,
+          switch_on_fail: false,
+          favourite_models: ['ollama:qwen2.5:7b'],
+          hidden_models: ['lmstudio:qwen2.5-7b-instruct'],
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.model.fallbacks).toEqual(['gemini:gemini-2.5-flash', 'openrouter:openai/gpt-4o-mini']);
+    expect(j.model.retries).toBe(3);
+    expect(j.model.retry_delay_s).toBe(5);
+    expect(j.model.switch_on_fail).toBe(false);
+    expect(j.model.favourite_models).toEqual(['ollama:qwen2.5:7b']);
+    expect(j.model.hidden_models).toEqual(['lmstudio:qwen2.5-7b-instruct']);
+    const g = await body(await configRoute.GET());
+    expect(g.model).toMatchObject(j.model);
+    // Clearing arrays works (replace semantics, not merge).
+    const cleared = await body(await configRoute.PUT(req('PUT', { model: { fallbacks: [], favourite_models: [], hidden_models: [] } })));
+    expect(cleared.model.fallbacks).toEqual([]);
+    expect(cleared.model.favourite_models).toEqual([]);
+    expect(cleared.model.hidden_models).toEqual([]);
+    expect((await configRoute.PUT(req('PUT', { model: { retries: 9 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model: { retry_delay_s: 3 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model: { fallbacks: Array(4).fill('gemini:x') } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model: { favourite_models: ['badkey'] } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model: { switch_on_fail: 'yes' } }))).status).toBe(400);
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(
@@ -211,7 +248,7 @@ describe('/api/local/config', () => {
     );
     expect(res.status).toBe(200);
     const j = await body(res);
-    expect(j.model).toEqual({ provider: 'ollama', model: 'qwen2.5:7b', temperature: 0.7 });
+    expect(j.model).toEqual({ provider: 'ollama', model: 'qwen2.5:7b', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] });
     expect(j.web.backend).toBe('ddgs');
     expect(j.localUrls.ollama_url).toBe('http://192.168.1.50:11434');
     expect(j.localUrls.lmstudio_url).toBe('http://127.0.0.1:1234');

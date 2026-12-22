@@ -59,6 +59,8 @@ export interface BuiltinEngineDeps {
   guardConfig?: Partial<GuardrailConfig>
   maxRetries?: number
   retryDelaysMs?: number[]
+  /** Extra model clients tried in order when the active model fails after its retries. */
+  fallbackModels?: ModelClient[]
   /** Persist an oversized result to disk; returns the path shown to the model (or null). */
   persistResult?: (text: string) => Promise<string | null>
   /** Summarise older messages when the context crosses autoCompressAt. */
@@ -195,6 +197,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
   const resultCapChars = deps.resultCapChars ?? DEFAULTS.resultCapChars
   const maxRetries = Math.max(0, deps.maxRetries ?? DEFAULTS.maxRetries)
   const retryDelays = deps.retryDelaysMs ?? DEFAULTS.retryDelaysMs
+  const fallbackModels = deps.fallbackModels ?? []
   // Gemini transient overloads (high demand / 5xx / 429 / unknown stream error) deserve a longer
   // backoff budget so spikes recover instead of surfacing an error after ~4s.
   const GEMINI_MAX_RETRIES = 4
@@ -204,6 +207,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     const maxHops = turn.maxHops ?? maxHopsDefault
     const signal = turn.signal
     const guard = new ToolGuard(deps.guardConfig)
+    let activeModel = deps.model
+    let fallbackIndex = 0
     const baseCtx: ToolContext = {
       vaultDir: turn.context?.vaultDir,
       signal,
@@ -278,7 +283,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         // Cloud models: warn if the first token takes >20s. Local models skip this (loading/prompt eval is slow).
         armSlow(turn.slowFirstTokenMs ?? 20_000)
         try {
-          const res = await deps.model.chat({
+          const res = await activeModel.chat({
             messages,
             tools,
             signal,
@@ -332,6 +337,16 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           const transientGemini = me.provider === 'gemini' && (me.status === undefined || me.status === 429 || me.status >= 500)
           const retryBudget = transientGemini ? Math.max(maxRetries, GEMINI_MAX_RETRIES) : maxRetries
           if (!me.retryable || attempt >= retryBudget) {
+            const authFailure =
+              me.status === 401 || me.status === 403 || /api key|unauthorized|invalid.*key|authentication/i.test(me.message)
+            if (!authFailure && fallbackIndex < fallbackModels.length) {
+              activeModel = fallbackModels[fallbackIndex]
+              fallbackIndex += 1
+              attempt = 0
+              if (deltaEmitted) emit({ type: 'retry_reset' })
+              emit({ type: 'status', label: `Switching to fallback model (${fallbackIndex}/${fallbackModels.length})…` })
+              continue
+            }
             emit({
               type: 'error',
               message: me.message,

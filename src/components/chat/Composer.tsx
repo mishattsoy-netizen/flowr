@@ -123,7 +123,20 @@ function modelOptions(cfg: LocalConfigState | null): Array<{ key: string; provid
       }
     }
   }
+  // Settings → Models picker prefs: hidden models disappear; favourites float to the top in star order.
+  const hidden = new Set(cfg.model.hidden_models ?? [])
+  const favOrder = cfg.model.favourite_models ?? []
+  const favRank = new Map(favOrder.map((k, i) => [k, i]))
   return out
+    .filter((o) => !hidden.has(o.key))
+    .sort((a, b) => {
+      const ra = favRank.get(a.key)
+      const rb = favRank.get(b.key)
+      if (ra !== undefined && rb !== undefined) return ra - rb
+      if (ra !== undefined) return -1
+      if (rb !== undefined) return 1
+      return 0
+    })
 }
 
 // ── Context ring ────────────────────────────────────────────────────────────

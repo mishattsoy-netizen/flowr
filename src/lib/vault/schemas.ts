@@ -146,8 +146,17 @@ export const FlowrConfig = z
         /** Reasoning defaults for the selected model (5.9b); per-chat overrides live in the UI. */
         thinking: z.boolean().optional(),
         effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
+        /** Ordered fallback model keys (`provider:model`), tried when the default fails and switch_on_fail is on. */
+        fallbacks: z.array(z.string()).max(3).default([]),
+        /** Optional reliability overrides; omitted = derive from the active agent preset. */
+        retries: z.number().int().min(1).max(5).optional(),
+        retry_delay_s: z.number().int().min(1).max(30).optional(),
+        switch_on_fail: z.boolean().optional(),
+        /** Settings → Models picker prefs: keys (`provider:model`) starred / hidden in the chat picker. */
+        favourite_models: z.array(z.string()).default([]),
+        hidden_models: z.array(z.string()).default([]),
       })
-      .default({ provider: 'ollama', model: '', temperature: 0.7 }),
+      .default({ provider: 'ollama', model: '', temperature: 0.7, fallbacks: [], favourite_models: [], hidden_models: [] }),
     /** Manual per-model capability overrides keyed by `provider:model` (5f.3). */
     model_capabilities: z
       .record(

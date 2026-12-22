@@ -748,4 +748,25 @@ describe('built-in loop — context management', () => {
     expect(events.some((e) => e.type === 'error')).toBe(false)
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 2 })
   })
+  it('switches to a fallback model after primary retries are exhausted', async () => {
+    const primary = scriptedModel([{ throw: new ModelError('model', 'primary unavailable', { retryable: true }) }])
+    const fallback = scriptedModel([{ text: 'fallback answer' }])
+    const engine = makeEngine(primary.client, new ToolRegistry(), { maxRetries: 1, fallbackModels: [fallback.client] })
+    const events = await run(engine, { prompt: 'hello' })
+    expect(primary.calls.length).toBe(2)
+    expect(fallback.calls.length).toBe(1)
+    expect(events.some((e) => e.type === 'status' && /Switching to fallback model/.test(e.label))).toBe(true)
+    expect(events.find((e) => e.type === 'done')).toMatchObject({ text: 'fallback answer' })
+  })
+
+  it('does not switch to a fallback model on authentication errors', async () => {
+    const primary = scriptedModel([{ throw: new ModelError('model', 'Invalid API key', { retryable: false, status: 401 }) }])
+    const fallback = scriptedModel([{ text: 'should not run' }])
+    const engine = makeEngine(primary.client, new ToolRegistry(), { fallbackModels: [fallback.client] })
+    const events = await run(engine, { prompt: 'hello' })
+    expect(fallback.calls.length).toBe(0)
+    expect(events.some((e) => e.type === 'status' && /Switching to fallback model/.test(e.label))).toBe(false)
+    expect(events.some((e) => e.type === 'error')).toBe(true)
+  })
+
 })

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
-import { PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
+import { PRESETS, PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
 import {
   FOCUS_RING,
   Select,
@@ -122,13 +122,6 @@ export function ModelsPage() {
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoPersisted = useRef(0.9);
 
-  // Preview-only state (not persisted yet)
-  const [fallbacks, setFallbacks] = useState<string[]>([]);
-  const [retries, setRetries] = useState(2);
-  const [retryDelay, setRetryDelay] = useState("2");
-  const [switchOnFail, setSwitchOnFail] = useState(true);
-  const [favourites, setFavourites] = useState<Set<string>>(new Set());
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [capModel, setCapModel] = useState<string>("");
   const [detectedCaps, setDetectedCaps] = useState<ModelCapabilities | null>(null);
   const [capsLoading, setCapsLoading] = useState(false);
@@ -138,6 +131,7 @@ export function ModelsPage() {
   const [modelBusy, setModelBusy] = useState<string | null>(null);
   const [mediaAdvancedOpen, setMediaAdvancedOpen] = useState(false);
   const handledDownloadsRef = useRef<Set<string>>(new Set());
+  const modelWriteChain = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -170,6 +164,10 @@ export function ModelsPage() {
 
   const options = useMemo(() => (cfg ? availableModels(cfg) : []), [cfg]);
   const defaultKey = cfg?.model.model ? `${cfg.model.provider}:${cfg.model.model}` : "";
+  const fallbacks = cfg?.model.fallbacks ?? [];
+  const retries = cfg ? (cfg.model.retries ?? PRESETS[cfg.agent.preset]?.retries ?? 2) : 2;
+  const retryDelay = String(cfg?.model.retry_delay_s ?? 2);
+  const switchOnFail = cfg?.model.switch_on_fail ?? true;
 
   const localModelOptions = useMemo(() => {
     if (!cfg) return [] as Array<{ key: string; label: string }>;
@@ -326,29 +324,55 @@ export function ModelsPage() {
     }, 450);
   };
 
+  const saveModelPrefs = (patch: Partial<LocalConfigState["model"]>) => {
+    if (!cfg) return Promise.resolve();
+    setError(null);
+    const prev = cfg.model;
+    setCfg((p) => (p ? { ...p, model: { ...p.model, ...patch } } : p));
+    // Serialize PATCHes so rapid toggles (star + hide + retries) can't overwrite each other on disk.
+    const write = modelWriteChain.current.then(async () => {
+      try {
+        const res = await localClient.patchConfig({ model: patch });
+        setCfg((p) => (p ? { ...p, model: res.model } : p));
+      } catch (err) {
+        setCfg((p) => (p ? { ...p, model: prev } : p));
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
+    modelWriteChain.current = write;
+    return write;
+  };
+
   const addFallback = () => {
     const used = new Set([defaultKey, ...fallbacks]);
     const next = options.find((o) => !used.has(o.key));
-    if (next && fallbacks.length < 3) setFallbacks((prev) => [...prev, next.key]);
+    if (next && fallbacks.length < 3) void saveModelPrefs({ fallbacks: [...fallbacks, next.key] });
   };
 
   const moveFallback = (i: number, dir: -1 | 1) => {
-    setFallbacks((prev) => {
-      const j = i + dir;
-      if (j < 0 || j >= prev.length) return prev;
-      const copy = [...prev];
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-      return copy;
-    });
+    const j = i + dir;
+    if (!cfg || j < 0 || j >= fallbacks.length) return;
+    const copy = [...fallbacks];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+    void saveModelPrefs({ fallbacks: copy });
   };
 
-  const toggleSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, key: string) => {
-    setter((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const setFallbackAt = (i: number, key: string) => {
+    if (!cfg) return;
+    const copy = fallbacks.map((x, idx) => (idx === i ? key : x));
+    void saveModelPrefs({ fallbacks: copy });
+  };
+
+  const removeFallbackAt = (i: number) => {
+    if (!cfg) return;
+    void saveModelPrefs({ fallbacks: fallbacks.filter((_, idx) => idx !== i) });
+  };
+
+  const togglePickerPref = (field: "favourite_models" | "hidden_models", key: string) => {
+    if (!cfg) return;
+    const cur = cfg.model[field] ?? [];
+    const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key];
+    void saveModelPrefs({ [field]: next });
   };
 
   if (loading && !cfg) return <p className="text-[14px] text-[var(--bone-60)]">Loading model settings…</p>;
@@ -362,6 +386,8 @@ export function ModelsPage() {
   }
   if (!cfg) return null;
 
+  const favourites = new Set(cfg.model.favourite_models ?? []);
+  const hidden = new Set(cfg.model.hidden_models ?? []);
   const optionByKey = (k: string) => options.find((o) => o.key === k);
   const capOverrides = cfg.modelCapabilities ?? {};
   const capOverrideCount = Object.keys(capOverrides).length;
@@ -626,7 +652,7 @@ export function ModelsPage() {
                 tone="raised"
                 ariaLabel={`Fallback ${i + 1} model`}
                 value={optionByKey(fbKey) ? fbKey : ""}
-                onChange={(v) => setFallbacks((prev) => prev.map((x, idx) => (idx === i ? v : x)))}
+                onChange={(v) => setFallbackAt(i, v)}
                 options={fallbackSelectOptions(i)}
                 className="w-[236px]"
               />
@@ -646,7 +672,7 @@ export function ModelsPage() {
                 type="button"
                 aria-label={`Remove fallback ${i + 1}`}
                 className={ICON_BTN}
-                onClick={() => setFallbacks((prev) => prev.filter((_, idx) => idx !== i))}
+                onClick={() => removeFallbackAt(i)}
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
@@ -1018,13 +1044,13 @@ export function ModelsPage() {
           description="How many times to try a failed request before giving up or falling back."
           control={
             <div className="flex items-center gap-1.5">
-              <button type="button" aria-label="Fewer retries" className={STEP_BTN} disabled={retries <= 1} onClick={() => setRetries((n) => Math.max(1, n - 1))}>
+              <button type="button" aria-label="Fewer retries" className={STEP_BTN} disabled={retries <= 1 || busy !== null} onClick={() => void saveModelPrefs({ retries: Math.max(1, retries - 1) })}>
                 <Minus className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
               <span className="w-6 text-center text-[13px] tabular-nums text-[var(--bone-100)]" aria-live="polite">
                 {retries}
               </span>
-              <button type="button" aria-label="More retries" className={STEP_BTN} disabled={retries >= 5} onClick={() => setRetries((n) => Math.min(5, n + 1))}>
+              <button type="button" aria-label="More retries" className={STEP_BTN} disabled={retries >= 5 || busy !== null} onClick={() => void saveModelPrefs({ retries: Math.min(5, retries + 1) })}>
                 <Plus className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             </div>
@@ -1037,7 +1063,7 @@ export function ModelsPage() {
             <Select
               ariaLabel="Wait before retrying"
               value={retryDelay}
-              onChange={setRetryDelay}
+              onChange={(v) => void saveModelPrefs({ retry_delay_s: Number(v) })}
               options={[
                 { value: "1", label: "1 second" },
                 { value: "2", label: "2 seconds" },
@@ -1052,7 +1078,7 @@ export function ModelsPage() {
           title="Switch to the fallback model when retries fail"
           description="Keeps your chat going instead of showing an error."
           checked={switchOnFail}
-          onChange={setSwitchOnFail}
+          onChange={(v) => void saveModelPrefs({ switch_on_fail: v })}
         />
       </SettingsSection>
 
@@ -1075,7 +1101,7 @@ export function ModelsPage() {
                       type="button"
                       aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
                       aria-pressed={fav}
-                      onClick={() => toggleSet(setFavourites, o.key)}
+                      onClick={() => togglePickerPref("favourite_models", o.key)}
                       className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
                     >
                       <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
@@ -1086,7 +1112,7 @@ export function ModelsPage() {
                     role="switch"
                     aria-checked={shown}
                     aria-label={`Show ${o.label} in the chat picker`}
-                    onClick={() => toggleSet(setHidden, o.key)}
+                    onClick={() => togglePickerPref("hidden_models", o.key)}
                     className={cn("rounded-full", FOCUS_RING)}
                   >
                     <Switch checked={shown} />
@@ -1104,8 +1130,7 @@ export function ModelsPage() {
         </p>
       ) : null}
       <SettingsNote>
-        Default model and temperature save to this vault right away. Fallback chain, retries and picker preferences are a preview — they are not
-        saved yet.
+        Every setting on this page saves to this vault immediately and is restored after reloading the app.
       </SettingsNote>
     </SettingsPage>
   );

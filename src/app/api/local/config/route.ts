@@ -88,7 +88,76 @@ export async function PUT(req: Request): Promise<Response> {
       media?: unknown;
     }>(req);
     const patch: Record<string, unknown> = {};
-    if (isObject(body.model)) patch.model = body.model;
+    if (body.model !== undefined) {
+      if (!isObject(body.model)) return fail(400, 'model must be an object.');
+      const cur = (patch.model as Record<string, unknown> | undefined) ?? {};
+      const next: Record<string, unknown> = { ...cur };
+      const bm = body.model;
+      if (bm.provider !== undefined) {
+        if (typeof bm.provider !== 'string' || !['ollama', 'lmstudio', 'openrouter', 'gemini'].includes(bm.provider)) {
+          return fail(400, 'model.provider must be ollama, lmstudio, openrouter or gemini.');
+        }
+        next.provider = bm.provider;
+      }
+      if (bm.model !== undefined) {
+        if (typeof bm.model !== 'string' || bm.model.length > 300) return fail(400, 'model.model must be a string up to 300 chars.');
+        next.model = bm.model.trim();
+      }
+      if (bm.temperature !== undefined) {
+        if (typeof bm.temperature !== 'number' || !Number.isFinite(bm.temperature) || bm.temperature < 0 || bm.temperature > 2) {
+          return fail(400, 'model.temperature must be a number between 0 and 2.');
+        }
+        next.temperature = bm.temperature;
+      }
+      if (bm.thinking !== undefined) {
+        if (typeof bm.thinking !== 'boolean') return fail(400, 'model.thinking must be a boolean.');
+        next.thinking = bm.thinking;
+      }
+      if (bm.effort !== undefined) {
+        if (typeof bm.effort !== 'string' || !['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(bm.effort)) {
+          return fail(400, 'model.effort is invalid.');
+        }
+        next.effort = bm.effort;
+      }
+      const keyList = (raw: unknown, label: string, max: number): string[] | null => {
+        if (!Array.isArray(raw) || raw.some((x) => typeof x !== 'string')) return null;
+        const clean = [...new Set((raw as string[]).map((x) => x.trim()).filter((x) => x.length > 0 && x.length <= 240 && /^[a-z]+:.+/.test(x)))]
+        if (clean.length !== raw.length || clean.length > max) return null;
+        return clean;
+      };
+      if (bm.fallbacks !== undefined) {
+        const list = keyList(bm.fallbacks, 'model.fallbacks', 3);
+        if (!list) return fail(400, 'model.fallbacks must be an array of up to 3 provider:model keys.');
+        next.fallbacks = list;
+      }
+      if (bm.favourite_models !== undefined) {
+        const list = keyList(bm.favourite_models, 'model.favourite_models', 500);
+        if (!list) return fail(400, 'model.favourite_models must be an array of provider:model keys.');
+        next.favourite_models = list;
+      }
+      if (bm.hidden_models !== undefined) {
+        const list = keyList(bm.hidden_models, 'model.hidden_models', 500);
+        if (!list) return fail(400, 'model.hidden_models must be an array of provider:model keys.');
+        next.hidden_models = list;
+      }
+      if (bm.retries !== undefined) {
+        if (typeof bm.retries !== 'number' || !Number.isInteger(bm.retries) || bm.retries < 1 || bm.retries > 5) {
+          return fail(400, 'model.retries must be an integer from 1 to 5.');
+        }
+        next.retries = bm.retries;
+      }
+      if (bm.retry_delay_s !== undefined) {
+        if (typeof bm.retry_delay_s !== 'number' || ![1, 2, 5, 10].includes(bm.retry_delay_s)) {
+          return fail(400, 'model.retry_delay_s must be 1, 2, 5 or 10 seconds.');
+        }
+        next.retry_delay_s = bm.retry_delay_s;
+      }
+      if (bm.switch_on_fail !== undefined) {
+        if (typeof bm.switch_on_fail !== 'boolean') return fail(400, 'model.switch_on_fail must be a boolean.');
+        next.switch_on_fail = bm.switch_on_fail;
+      }
+      if (Object.keys(next).length > 0) patch.model = next;
+    }
     if (isObject(body.web)) patch.web = body.web;
     if (isObject(body.local)) patch.local = body.local;
     if (isObject(body.agent)) {

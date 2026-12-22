@@ -438,6 +438,25 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             errorModel = 'system'
             return fail(info)
           }
+          // Fallback chain from Settings → Models: built only when switching on failure is enabled.
+          const fallbackClients: ModelClient[] = []
+          if (cfg.model.switch_on_fail !== false && Array.isArray(cfg.model.fallbacks)) {
+            const primaryKey = `${cfg.model.provider}:${cfg.model.model}`
+            for (const fbKey of cfg.model.fallbacks.slice(0, 3)) {
+              if (fbKey === primaryKey) continue
+              const sep = fbKey.indexOf(':')
+              const fbProv = fbKey.slice(0, sep)
+              const fbModel = fbKey.slice(sep + 1)
+              if (!['ollama', 'lmstudio', 'openrouter', 'gemini'].includes(fbProv) || !fbModel) continue
+              try {
+                fallbackClients.push(
+                  createModel({ ...modelConfigFrom(cfg), provider: fbProv as ModelProviderId, model: fbModel }, env),
+                )
+              } catch {
+                /* skip an unusable fallback entry */
+              }
+            }
+          }
 
           // Slice 5e — resolve uploaded attachments, gate by model capability, and build model input.
           let attachments: AttachmentMeta[] = []
@@ -746,9 +765,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             resultCapChars: agentPreset.resultCapChars,
             pruneAt: agentPreset.pruneAt,
             autoCompressAt: agentPreset.autoCompressAt,
-            maxRetries: agentPreset.retries,
+            maxRetries: cfg.model.retries ?? agentPreset.retries,
+            ...(typeof cfg.model.retry_delay_s === 'number'
+              ? { retryDelaysMs: Array.from({ length: 5 }, () => Math.max(1, cfg.model.retry_delay_s ?? 2) * 1000) }
+              : {}),
             guardConfig: GUARDRAIL_CONFIGS[agentPreset.guardrails],
             contextWindow,
+            fallbackModels: fallbackClients,
             ...(deps.engineOptions ?? {}),
           })
 
@@ -1098,7 +1121,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 }
                 // Media transcription emits real stage labels (captions → download → local whisper);
                 // show them instead of leaving a generic narration until the tool finishes.
-                if (/^(Fetching captions|Downloading audio|Converting audio|Preparing local transcription|Preparing audio|Transcribing audio locally)\b/i.test(label)) {
+                if (/^(Fetching captions|Downloading audio|Converting audio|Preparing local transcription|Preparing audio|Transcribing audio locally|Switching to fallback model)\b/i.test(label)) {
                   sendStatus(label, ev.progress === true)
                   break
                 }

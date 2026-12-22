@@ -44,6 +44,12 @@ export interface LocalConfigState {
     temperature: number
     effort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
     thinking?: boolean
+    fallbacks: string[]
+    retries?: number
+    retry_delay_s?: number
+    switch_on_fail?: boolean
+    favourite_models: string[]
+    hidden_models: string[]
   };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
