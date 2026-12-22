@@ -474,7 +474,7 @@ const markdownComponents: Components = {
     )
   },
   table: ({ children }) => (
-    <div className="mb-6 mt-3.5 max-w-full overflow-x-auto">
+    <div className="mb-6 mt-3.5 max-w-full">
       <table className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]">{children}</table>
     </div>
   ),
@@ -484,7 +484,7 @@ const markdownComponents: Components = {
   th: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
     <th
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
-      className="whitespace-nowrap px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
+      className="whitespace-normal px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
     >
       {children}
     </th>
@@ -585,48 +585,54 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
   const cleaned = useMemo(() => cleanCitationLinks(normalizeRefLinks(source)), [source])
   const blocks = useMemo(() => splitMarkdownBlocks(cleaned), [cleaned])
   const rootRef = useRef<HTMLDivElement>(null)
-  const seenWords = useRef<Set<string>>(new Set())
-  const prevHead = useRef('')
+  const lastWordCount = useRef(0)
+  const lastFormulaCount = useRef(0)
+  const mountedRef = useRef(false)
 
-  // Fade only newly revealed words (by stable source-position id). Structure changes from tables,
-  // math or links never reset the seen-set, so old words never re-fade or go transparent.
+  // Reveal animation is strictly sequential: only words appended since the previous render
+  // (indices >= previous rendered word count) start their fade. Earlier words — mid-fade or
+  // finished — are never touched again, never remounted with a class, and never re-fade.
   useIsoLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
     const words = root.querySelectorAll<HTMLElement>('[data-word]')
-    if (!streaming) {
-      for (const el of words) seenWords.current.add(el.dataset.wpos ?? '')
-      for (const el of root.querySelectorAll<HTMLElement>('.katex')) {
-        if (el.textContent) seenWords.current.add(`k:${el.textContent}`)
-      }
-      prevHead.current = source.slice(0, 80)
-      return
-    }
-    if (!source.trim()) {
-      seenWords.current.clear()
-      prevHead.current = ''
-      return
-    }
-    const head = source.slice(0, 80)
-    const prev = prevHead.current
-    if (prev && !source.startsWith(prev.slice(0, Math.min(24, prev.length)))) seenWords.current.clear()
-    prevHead.current = head
-    for (const el of words) {
-      const id = el.dataset.wpos ?? ''
-      if (seenWords.current.has(id)) continue
-      seenWords.current.add(id)
-      el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 640)
-    }
-    // Math has no word spans; fade each newly rendered formula once as it appears.
     const formulas = root.querySelectorAll<HTMLElement>('.katex')
-    for (const el of formulas) {
-      const id = `k:${el.textContent ?? ''}`
-      if (!el.textContent || seenWords.current.has(id)) continue
-      seenWords.current.add(id)
-      el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 640)
+    // Remounting mid-reveal (chat switch / tab restore) must not replay the fade for existing text.
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      lastWordCount.current = words.length
+      lastFormulaCount.current = formulas.length
+      return
     }
+    if (!streaming) {
+      lastWordCount.current = words.length
+      lastFormulaCount.current = formulas.length
+      return
+    }
+    if (words.length === 0 && formulas.length === 0) {
+      lastWordCount.current = 0
+      lastFormulaCount.current = 0
+      return
+    }
+    // Structure can temporarily remove words (raw math hidden, links becoming pills): clamp the
+    // cursor so a later appended tail still fades, while remaining earlier words stay static.
+    if (words.length < lastWordCount.current) lastWordCount.current = words.length
+    const startWord = lastWordCount.current
+    for (let i = startWord; i < words.length; i++) {
+      const el = words[i]
+      el.classList.add('word-in')
+      window.setTimeout(() => el.classList.remove('word-in'), 560)
+    }
+    lastWordCount.current = words.length
+
+    if (formulas.length < lastFormulaCount.current) lastFormulaCount.current = formulas.length
+    const startFormula = lastFormulaCount.current
+    for (let i = startFormula; i < formulas.length; i++) {
+      const el = formulas[i]
+      el.classList.add('word-in')
+      window.setTimeout(() => el.classList.remove('word-in'), 560)
+    }
+    lastFormulaCount.current = formulas.length
   }, [source, streaming])
 
   return (

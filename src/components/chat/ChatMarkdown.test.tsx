@@ -37,7 +37,7 @@ describe('ChatMarkdown rich formatting', () => {
 
   it('renders tables inside a horizontal scroll wrapper with muted header', () => {
     const html = render('| Name | Value |\n| --- | --- |\n| Alpha | 1 |')
-    expect(html).toContain('mb-6 mt-3.5 max-w-full overflow-x-auto')
+    expect(html).toContain('mb-6 mt-3.5 max-w-full')
     expect(html).not.toContain('rounded-[10px]')
     expect(html).toContain('font-semibold text-[var(--bone-100)]')
     expect(html).toContain('pb-1.5 pt-0.5')
