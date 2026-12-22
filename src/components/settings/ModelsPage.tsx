@@ -132,6 +132,8 @@ export function ModelsPage() {
   const [mediaStatus, setMediaStatus] = useState<MediaToolsStatus | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
+  const [downloadJob, setDownloadJob] = useState<{ model: string; received: number; totalBytes: number; pct: number } | null>(null);
+  const [modelBusy, setModelBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -410,6 +412,76 @@ export function ModelsPage() {
       setMediaBusy(false)
     }
   };
+  const installModel = async (model: string) => {
+    if (downloadJob || modelBusy) return
+    setError(null)
+    setMediaNotice(null)
+    const totalBytes = WHISPER_MODEL_BYTES[model as keyof typeof WHISPER_MODEL_BYTES] ?? 0
+    setDownloadJob({ model, received: 0, totalBytes, pct: 0 })
+    try {
+      const res = await fetch('/api/media/tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'download-model', model }),
+      })
+      if (!res.ok || !res.body) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(j.error || 'Download failed.')
+      }
+      const reader = res.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        let idx = buf.indexOf('\n\n')
+        while (idx >= 0) {
+          const frame = buf.slice(0, idx)
+          buf = buf.slice(idx + 2)
+          for (const line of frame.split('\n')) {
+            if (!line.startsWith('data: ')) continue
+            let ev: { type?: string; model?: string; received?: number; totalBytes?: number; pct?: number; error?: string }
+            try {
+              ev = JSON.parse(line.slice(6)) as typeof ev
+            } catch {
+              continue
+            }
+            if (ev.type === 'progress' && ev.model && typeof ev.received === 'number' && typeof ev.totalBytes === 'number') {
+              setDownloadJob({ model: ev.model, received: ev.received, totalBytes: ev.totalBytes, pct: ev.pct ?? 0 })
+            } else if (ev.type === 'error') {
+              throw new Error(ev.error || 'Download failed.')
+            }
+          }
+          idx = buf.indexOf('\n\n')
+        }
+      }
+      await refreshMediaStatus()
+      setMediaNotice(`${model} model installed.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      void refreshMediaStatus()
+    } finally {
+      setDownloadJob(null)
+    }
+  }
+  const removeModel = async (model: string) => {
+    if (downloadJob || modelBusy) return
+    setError(null)
+    setMediaNotice(null)
+    setModelBusy(model)
+    try {
+      const res = await fetch(`/api/media/tools?model=${encodeURIComponent(model)}`, { method: 'DELETE' })
+      const j = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) throw new Error(j.error || 'Could not remove model.')
+      setMediaNotice(`${model} model removed.`)
+      await refreshMediaStatus()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setModelBusy(null)
+    }
+  }
   const saveCapContextWindow = (raw: string) => {
     if (!capModel) return;
     const prev = capOverrides;
@@ -576,7 +648,7 @@ export function ModelsPage() {
       </SettingsSection>
 
       <SettingsSection
-        label="Model capabilities"
+        label="Model capabilities override"
         collapsible
         defaultOpen={false}
         summary={capOverrideCount > 0 ? `${capOverrideCount} override${capOverrideCount === 1 ? "" : "s"}` : "Detected"}
@@ -684,15 +756,13 @@ export function ModelsPage() {
               const sel = (cfg.media?.whisper_model ?? "base") as keyof typeof WHISPER_MODEL_BYTES
               const info = mediaStatus?.whisperModels?.find((m) => m.name === sel)
               const size = friendlyMB(WHISPER_MODEL_BYTES[sel])
-              const downloadedList = (mediaStatus?.whisperModels ?? [])
-                .filter((m) => m.downloaded)
-                .map((m) => `${m.name} (${friendlyMB(m.downloadedBytes)})`)
-              const current = mediaStatus
-                ? info?.downloaded
-                  ? `Selected: ${sel}, downloaded (${size}).`
-                  : `Selected: ${sel}, not downloaded yet — it downloads on first use or Prepare tools.`
-                : "Checking local files…"
-              return `Only the selected model downloads when needed (${size}) — picking just saves the choice. ${current}${downloadedList.length ? ` Downloaded in this vault: ${downloadedList.join(" · ")}.` : ""}`
+              return `Local transcriptions use the selected model (${size}). Picking just saves the choice; install or download below when needed. ${
+                mediaStatus
+                  ? info?.downloaded
+                    ? "Selected model is installed."
+                    : "Selected model isn’t installed yet — it downloads on first use or Install."
+                  : "Checking local files…"
+              }`
             })()
           }
           control={
@@ -708,6 +778,64 @@ export function ModelsPage() {
             />
           }
         />
+        <div className="mx-4 mb-4 rounded-[12px] bg-[var(--bone-6)] p-1">
+          {(Object.keys(WHISPER_MODEL_BYTES) as Array<keyof typeof WHISPER_MODEL_BYTES>).map((m) => {
+            const info = mediaStatus?.whisperModels?.find((x) => x.name === m)
+            const installed = !!info?.downloaded
+            const installedCount = (mediaStatus?.whisperModels ?? []).filter((x) => x.downloaded).length
+            const progress = downloadJob?.model === m ? downloadJob : null
+            const busy = modelBusy === m
+            const [namePart, descPart] = WHISPER_MODEL_LABELS[m].split(" — ")
+            const anyBusy = !!downloadJob || !!modelBusy
+            return (
+              <div key={m} className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">
+                    {namePart}
+                    <span className="font-normal text-[var(--bone-60)]"> · {descPart} · {friendlyMB(WHISPER_MODEL_BYTES[m])}</span>
+                  </div>
+                  <div className="mt-0.5 text-[12px] leading-snug text-[var(--bone-60)]">
+                    {installed
+                      ? `Installed${info?.downloadedBytes ? ` · ${friendlyMB(info.downloadedBytes)} on disk` : ""}`
+                      : "Not installed"}
+                  </div>
+                  {progress ? (
+                    <div className="mt-1.5 w-[240px] max-w-full">
+                      <div className="h-[3px] overflow-hidden rounded-full bg-[var(--bone-10)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--brand-blue)] transition-[width] duration-200"
+                          style={{ width: `${Math.max(2, Math.min(100, progress.pct))}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 text-[11.5px] tabular-nums text-[var(--bone-60)]">
+                        {friendlyMB(progress.received)} / {friendlyMB(progress.totalBytes)} · {progress.pct.toFixed(1)}%
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="shrink-0">
+                  {installed ? (
+                    installedCount > 1 ? (
+                      <SettingsButton variant="danger" className="h-8" disabled={anyBusy} onClick={() => void removeModel(m)}>
+                        {busy ? "Removing…" : "Remove"}
+                      </SettingsButton>
+                    ) : (
+                      <span className="text-[11.5px] text-[var(--bone-35)]">Only installed</span>
+                    )
+                  ) : progress ? (
+                    <SettingsButton variant="primary" className="h-8" disabled>
+                      Downloading…
+                    </SettingsButton>
+                  ) : (
+                    <SettingsButton variant="primary" className="h-8" disabled={anyBusy} onClick={() => void installModel(m)}>
+                      Install
+                    </SettingsButton>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
         <SettingsRow
           title="Spoken language"
           description="Optional language hint for local transcription (en, cs, ru…). Leave empty to auto-detect; captions still use the original-language track."
