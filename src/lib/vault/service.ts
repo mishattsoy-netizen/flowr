@@ -82,8 +82,11 @@ let serviceDir: string | null = null;
 
 function buildService(dir: string): VaultService {
   // Temp chat attachments never persist across a server restart; unsent chat assets are orphans.
-  void cleanupTempAttachments(dir).catch(() => {});
-  void cleanupOrphanAttachments(dir).catch(() => []);
+  // Sequential so temp cleanup removes its cache entries before orphan cleanup scans the cache dirs.
+  void (async () => {
+    await cleanupTempAttachments(dir).catch(() => 0);
+    await cleanupOrphanAttachments(dir).catch(() => []);
+  })();
   const subscribers = new Set<(e: VaultEvent) => void>();
   const repo = createRepo(dir, {
     watch: true,

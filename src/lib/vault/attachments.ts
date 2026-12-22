@@ -604,18 +604,31 @@ export async function readAttachmentBytes(vaultDir: string, relPath: string): Pr
   return { bytes, mime: sniffMime(bytes, path.basename(relPath)) };
 }
 
-/** Remove all temp chat attachments (called on service start / temp cleanup). */
+/** Remove cached metadata/text files for the given attachment ids (ignores missing files). */
+async function removeAttachmentCacheEntries(vaultDir: string, ids: Iterable<string>): Promise<void> {
+  for (const id of ids) {
+    if (!SAFE_ID_RE.test(id)) continue;
+    for (const [relDir, suffix] of [[META_DIR_REL, '.json'], [TEXT_DIR_REL, '.txt']] as const) {
+      await fs.rm(path.join(vaultDir, relDir, `${id}${suffix}`), { force: true }).catch(() => {});
+    }
+  }
+}
+
+/** Remove all temp chat attachments and their cached metadata/text (called on service start / temp cleanup). */
 export async function cleanupTempAttachments(vaultDir: string): Promise<number> {
   const dir = path.join(vaultDir, TEMP_DIR_REL);
   let removed = 0;
+  const removedIds: string[] = [];
   try {
     for (const name of await fs.readdir(dir)) {
       await fs.rm(path.join(dir, name), { force: true, recursive: true });
       removed += 1;
+      removedIds.push(name.split('.')[0]);
     }
   } catch {
     /* no temp dir yet */
   }
+  if (removedIds.length) await removeAttachmentCacheEntries(vaultDir, removedIds);
   return removed;
 }
 
@@ -664,17 +677,19 @@ export async function cleanupOrphanAttachments(vaultDir: string): Promise<string
   } catch {
     /* none */
   }
+  const orphanCacheIds = new Set<string>();
   for (const [relDir, suffix] of [[META_DIR_REL, '.json'], [TEXT_DIR_REL, '.txt']] as const) {
     try {
       const dir = path.join(vaultDir, relDir);
       for (const entry of await fs.readdir(dir)) {
         const id = entry.endsWith(suffix) ? entry.slice(0, -suffix.length) : '';
         if (!SAFE_ID_RE.test(id) || keepIds.has(id)) continue;
-        await fs.rm(path.join(dir, entry), { force: true });
+        orphanCacheIds.add(id);
       }
     } catch {
       /* no cache dir */
     }
   }
+  await removeAttachmentCacheEntries(vaultDir, orphanCacheIds);
   return removed;
 }

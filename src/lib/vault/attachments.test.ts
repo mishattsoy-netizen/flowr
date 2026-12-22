@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AttachmentError,
   TEMP_DIR_REL,
+  META_DIR_REL,
   TEXT_DIR_REL,
   cleanupOrphanAttachments,
   cleanupTempAttachments,
@@ -61,11 +62,15 @@ describe('attachment store', () => {
     await expect(storeAttachment(dir, { name: 'empty.txt', bytes: Buffer.alloc(0) })).rejects.toThrow(/empty/);
   });
 
-  it('stores temp uploads under the cache dir and cleans them', async () => {
+  it('stores temp uploads under the cache dir and cleans them together with their meta/text cache', async () => {
     const a = await storeAttachment(dir, { name: 'tmp.txt', bytes: Buffer.from('temp') }, { temp: true });
     expect(a.path.startsWith(`${TEMP_DIR_REL}/`)).toBe(true);
+    await fs.access(path.join(dir, META_DIR_REL, `${a.id}.json`));
+    await fs.access(path.join(dir, TEXT_DIR_REL, `${a.id}.txt`));
     expect(await cleanupTempAttachments(dir)).toBe(1);
     expect(await fs.readdir(path.join(dir, TEMP_DIR_REL))).toEqual([]);
+    await expect(fs.access(path.join(dir, META_DIR_REL, `${a.id}.json`))).rejects.toThrow();
+    await expect(fs.access(path.join(dir, TEXT_DIR_REL, `${a.id}.txt`))).rejects.toThrow();
   });
 
   it('resolves send attachments by id and rejects unknown ids', async () => {
@@ -91,5 +96,32 @@ describe('attachment store', () => {
     expect(left[0]).toContain(keep.id);
     // text cache still exists for the kept attachment
     expect(await fs.readFile(path.join(dir, TEXT_DIR_REL, `${keep.id}.txt`), 'utf8')).toBe('keep');
+    await expect(fs.access(path.join(dir, META_DIR_REL, `${keep.id}.json`))).resolves.toBeUndefined();
+    // the removed asset's meta/text cache entries are deleted together with the asset
+    await expect(fs.access(path.join(dir, META_DIR_REL, `${drop.id}.json`))).rejects.toThrow();
+    await expect(fs.access(path.join(dir, TEXT_DIR_REL, `${drop.id}.txt`))).rejects.toThrow();
+  });
+
+  it('removes cache-only orphans whose asset file is already gone (meta + text)', async () => {
+    const keep = await storeAttachment(dir, { name: 'keep2.txt', bytes: Buffer.from('keep2') });
+    await fs.mkdir(path.join(dir, 'chats'), { recursive: true });
+    await fs.writeFile(
+      path.join(dir, 'chats/2026-12-21-keep.md'),
+      `---\nid: k_keep\ntitle: Keep\n---\n\n<!-- turn: ${JSON.stringify({ attachments: [keep] })} -->\n`,
+      'utf8',
+    );
+    const orphanId = '0123456789abcdef';
+    await fs.mkdir(path.join(dir, META_DIR_REL), { recursive: true });
+    await fs.mkdir(path.join(dir, TEXT_DIR_REL), { recursive: true });
+    await fs.writeFile(path.join(dir, META_DIR_REL, `${orphanId}.json`), '{}', 'utf8');
+    await fs.writeFile(path.join(dir, TEXT_DIR_REL, `${orphanId}.txt`), 'orphan text', 'utf8');
+    // not a valid attachment id -> must be left untouched
+    await fs.writeFile(path.join(dir, META_DIR_REL, 'not-an-id.json'), '{}', 'utf8');
+    await cleanupOrphanAttachments(dir);
+    await expect(fs.access(path.join(dir, META_DIR_REL, `${orphanId}.json`))).rejects.toThrow();
+    await expect(fs.access(path.join(dir, TEXT_DIR_REL, `${orphanId}.txt`))).rejects.toThrow();
+    await fs.access(path.join(dir, META_DIR_REL, `${keep.id}.json`));
+    await fs.access(path.join(dir, TEXT_DIR_REL, `${keep.id}.txt`));
+    await fs.access(path.join(dir, META_DIR_REL, 'not-an-id.json'));
   });
 });
