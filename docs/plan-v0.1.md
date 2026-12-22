@@ -998,7 +998,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [ ] Scanned PDF OCR path (when no native PDF model).
   - [ ] Clean up orphan `.flowr/cache/attachments/meta` and `text` entries together with orphan assets.
   - [ ] Optional Attachment library view/browser for `assets/chat` (user-facing, not just agent tool).
-  - [ ] Multi-file mixed-attachment regression live tests (md + image + PDF + Office current turn and follow-up) — unit paths covered; live mixed note kept for QA.
+  - [x] Multi-file mixed-attachment regression live QA: one saved chat with md + image (twin) + DOCX + PDF → Gemini answered all four correctly; follow-up with no attachments (same chatId) recalled Lighthouse budget + exact markdown sentence from rebuilt history; QA chat/assets cleaned up afterward. Non-vision twin fallback remains unit-tested (`Image · sent as saved description`).
 
 ### Slice 5g — Interactive pages & inline chat widgets (spec captured)
 - Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet).
