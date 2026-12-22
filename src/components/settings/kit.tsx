@@ -450,6 +450,7 @@ export function Select({
   className,
   disabled,
   tone = "default",
+  placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -457,6 +458,8 @@ export function Select({
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
+  /** Text shown when the current value is not among options (defaults to "Choose…"). */
+  placeholder?: string;
   /** "raised" sits on a filled box (fallback rows) and uses a lighter fill */
   tone?: "default" | "raised";
 }) {
@@ -542,7 +545,7 @@ export function Select({
           open && "ring-1 ring-[var(--brand-blue)]",
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{selected?.label ?? "Choose…"}</span>
+        <span className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder ?? "Choose…"}</span>
         <ChevronRight
           aria-hidden="true"
           className={cn("h-4 w-4 shrink-0 text-[var(--bone-60)] transition-transform duration-150", open && "rotate-90")}

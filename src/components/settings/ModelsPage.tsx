@@ -765,26 +765,28 @@ export function ModelsPage() {
           description={
             (() => {
               const sel = (cfg.media?.whisper_model ?? "base") as keyof typeof WHISPER_MODEL_BYTES
-              const info = mediaStatus?.whisperModels?.find((m) => m.name === sel)
-              const size = friendlyMB(WHISPER_MODEL_BYTES[sel])
-              return `Local transcriptions use the selected model (${size}). Picking just saves the choice; install or download below when needed. ${
-                mediaStatus
-                  ? info?.downloaded
-                    ? "Selected model is installed."
-                    : "Selected model isn’t installed yet — it downloads on first use or Install."
-                  : "Checking local files…"
-              }`
+              const installedList = (mediaStatus?.whisperModels ?? []).filter((m) => m.downloaded)
+              if (!mediaStatus) return "Checking installed models…"
+              if (installedList.length === 0) return "No Whisper models installed yet — install one below to use local transcription. The picker only lists installed models."
+              if (!installedList.some((m) => m.name === sel)) {
+                return `Current choice “${sel}” (${friendlyMB(WHISPER_MODEL_BYTES[sel])}) isn’t installed. Install it below or pick an installed model from this list.`
+              }
+              return `Local transcriptions use the selected installed model (${friendlyMB(WHISPER_MODEL_BYTES[sel])}). The picker lists only installed models.`
             })()
           }
           control={
             <Select
               ariaLabel="Whisper model"
-              value={cfg.media?.whisper_model ?? "base"}
+              value={(mediaStatus?.whisperModels ?? []).some((m) => m.downloaded && m.name === (cfg.media?.whisper_model ?? "base")) ? (cfg.media?.whisper_model ?? "base") : ""}
               onChange={(v) => void saveMedia({ whisper_model: v })}
-              options={(["tiny", "base", "small", "medium", "large-v3-turbo"] as const).map((m) => ({
-                value: m,
-                label: `${WHISPER_MODEL_LABELS[m]} · ${friendlyMB(WHISPER_MODEL_BYTES[m])}`,
-              }))}
+              options={(mediaStatus?.whisperModels ?? [])
+                .filter((m) => m.downloaded)
+                .map((m) => ({
+                  value: m.name,
+                  label: `${WHISPER_MODEL_LABELS[m.name as keyof typeof WHISPER_MODEL_LABELS]} · ${friendlyMB(m.downloadedBytes || m.bytes)}`,
+                }))}
+              placeholder={!mediaStatus ? "Checking…" : (mediaStatus.whisperModels ?? []).some((m) => m.downloaded) ? "Pick an installed model" : "No models installed"}
+              disabled={!mediaStatus || !(mediaStatus.whisperModels ?? []).some((m) => m.downloaded)}
               className="w-[330px]"
             />
           }
