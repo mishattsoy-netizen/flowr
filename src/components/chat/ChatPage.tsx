@@ -797,17 +797,20 @@ export default function ChatPage() {
       if (isStreaming) {
         loadedChatRef.current = chatKey
         const anchored = anchorUser(lastUser.id)
-        if (!anchored) {
+        if (anchored) return
+        // Above lower third: do not scroll. If a previous anchor runway is still open, fall through
+        // so the new message's height also consumes that runway (all chat content is excluded).
+        if (scrollModeRef.current !== 'anchor') {
           scrollModeRef.current = null
           anchoredUserIdRef.current = null
         }
-        return
       }
     }
 
     if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
-      // Close the runway automatically as the answer grows (1:1 with new content height). Scrolling
-      // stays blocked until the gap is back to the normal 100px; then normal scrolling resumes.
+      // Close the fixed runway 1:1 with ALL chat content growth (agent reply, status, actions,
+      // error cards, boxes, and any later user message): total scroll height stays fixed until the
+      // gap reaches 100px, then normal scrolling resumes while streaming.
       const withoutPad = el.scrollHeight - spacerHRef.current
       const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
       const desired = anchorPad0Ref.current - growth
