@@ -867,6 +867,34 @@ export default function ChatPage() {
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
+  // While the anchor gap is closing, only DOWNWARD scrolling is blocked; scrolling up stays native.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    let touchY: number | null = null
+    const onWheel = (e: WheelEvent) => {
+      if (scrollLockedRef.current && e.deltaY > 0) e.preventDefault()
+    }
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0]?.clientY ?? null
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (!scrollLockedRef.current || touchY === null) return
+      const y = e.touches[0]?.clientY
+      if (y === undefined) return
+      // Finger moving up scrolls the content down — block it; finger down (scroll up) stays allowed.
+      if (y < touchY - 1) e.preventDefault()
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+    }
+  }, [])
+
   // Reset the scroll stickiness per chat.
   useEffect(() => {
     stickRef.current = true
@@ -1268,6 +1296,10 @@ export default function ChatPage() {
           if (e.target === e.currentTarget) takeOverScroll(e.currentTarget)
         }}
         onKeyDown={(e) => {
+          if (scrollLockedRef.current && /^(?:ArrowDown|PageDown|End| )$/.test(e.key)) {
+            e.preventDefault()
+            return
+          }
           if (/^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) takeOverScroll(e.currentTarget)
         }}
         onMouseUp={handleSelection}
@@ -1277,7 +1309,6 @@ export default function ChatPage() {
           if (selPopup) setSelPopup(null)
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
-        style={scrollLocked ? { overflowY: 'hidden' } : undefined}
       >
         {empty ? (
           <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
