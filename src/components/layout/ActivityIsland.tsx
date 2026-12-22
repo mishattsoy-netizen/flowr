@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Pin, Square } from "lucide-react";
+import { ArrowRight, ChevronUp, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chatSessionKey, pendingApprovalsFor, useChatStore } from "@/data/chatStore";
 import { useStore } from "@/data/store";
@@ -70,6 +70,7 @@ export function ActivityIsland() {
   const prevRunningRef = useRef<Set<string>>(new Set());
 
   const [pinned, setPinned] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hover, setHover] = useState(false);
   const [now, setNow] = useState(0);
@@ -177,6 +178,11 @@ export function ActivityIsland() {
     return () => window.clearInterval(t);
   }, [hasRunning]);
 
+  // Collapse "+N more" again once the list fits.
+  useEffect(() => {
+    if (displayItems.length <= ROW_LIMIT && showAll) setShowAll(false);
+  }, [displayItems.length, showAll]);
+
   // Pull the island open when a new needs-you item shows up (never steals focus).
   useEffect(() => {
     if (attention && attention !== lastAttentionRef.current) setExpanded(true);
@@ -205,7 +211,7 @@ export function ActivityIsland() {
 
   if (!enabled) return null;
 
-  const { shown, more } = topIslandItems(displayItems, ROW_LIMIT);
+  const { shown, more } = topIslandItems(displayItems, showAll ? displayItems.length : ROW_LIMIT);
   const top = displayItems[0] ?? null;
   const hasItems = items.length > 0;
   const open = hasItems && (pinned || expanded || hover);
@@ -259,13 +265,12 @@ export function ActivityIsland() {
               }}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
             >
-              <ChevronDown strokeWidth={2} className="h-4 w-4" />
+              <ArrowRight strokeWidth={2} className="h-4 w-4" />
             </button>
           ) : null;
 
           if (item.kind === "approval") {
-            const approval = pendingApprovalsFor(item.chatId)[0] ?? null;
-            const busy = !!approval && approvalBusy === approval.id;
+            const approvals = pendingApprovalsFor(item.chatId);
             return (
               <div key={`${item.id}:${item.kind}`} className="rounded-[10px] px-2 py-1.5">
                 <div
@@ -282,65 +287,70 @@ export function ActivityIsland() {
                       if (!pinned) setExpanded(false);
                     }
                   }}
-                  className="flex cursor-pointer items-center gap-2.5"
+                  className="flex cursor-pointer items-center gap-2"
                 >
-                  <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(item.kind))} />
+                  <span aria-hidden className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(item.kind))} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
                       {item.title}
                     </div>
                     <div className="truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
-                      Wants to run a command
+                      {approvals.length > 1
+                        ? `Wants to run ${approvals.length} commands`
+                        : "Wants to run a command"}
                     </div>
                   </div>
                   {openButton}
                 </div>
-                {approval && (
-                  <>
-                    <div
-                      title={approval.description || approval.command}
-                      className="ml-[18px] mt-1 line-clamp-2 break-all rounded-[8px] bg-[var(--bone-6)] px-2 py-1.5 font-mono text-[11.5px] leading-[16px] text-[var(--bone-90)]"
-                    >
-                      {approval.command}
+                {approvals.map((approval, idx) => {
+                  const busy = approvalBusy === approval.id;
+                  return (
+                    <div key={approval.id} className={idx > 0 ? "mt-1.5" : undefined}>
+                      <div
+                        title={approval.description || approval.command}
+                        className="ml-[22px] mt-1 line-clamp-2 break-all rounded-[8px] bg-[var(--bone-6)] px-2 py-1.5 font-mono text-[11.5px] leading-[16px] text-[var(--bone-90)]"
+                      >
+                        {approval.command}
+                      </div>
+                      <div className="ml-[22px] mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            decideApproval(approval.id, "deny");
+                          }}
+                          className="btn-cancel h-7 rounded-[8px] px-2 text-[11.5px] disabled:opacity-50"
+                        >
+                          Deny
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title={`Always allow commands starting with: ${approval.prefix}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            decideApproval(approval.id, "allow_always");
+                          }}
+                          className="h-7 rounded-[8px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+                        >
+                          Always allow
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            decideApproval(approval.id, "allow_once");
+                          }}
+                          className="btn-pop h-7 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
+                        >
+                          Run once
+                        </button>
+                      </div>
                     </div>
-                    <div className="ml-[18px] mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          decideApproval(approval.id, "deny");
-                        }}
-                        className="btn-cancel h-7 rounded-[8px] px-2 text-[11.5px] disabled:opacity-50"
-                      >
-                        Deny
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        title={`Always allow commands starting with: ${approval.prefix}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          decideApproval(approval.id, "allow_always");
-                        }}
-                        className="h-7 rounded-[8px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-                      >
-                        Always allow
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          decideApproval(approval.id, "allow_once");
-                        }}
-                        className="btn-pop h-7 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
-                      >
-                        Run once
-                      </button>
-                    </div>
-                  </>
-                )}
+                  );
+                })}
               </div>
             );
           }
@@ -361,11 +371,11 @@ export function ActivityIsland() {
                   if (!pinned) setExpanded(false);
                 }
               }}
-              className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-[var(--hover-bg)]"
+              className="flex cursor-pointer items-center gap-2 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-[var(--hover-bg)]"
             >
               <span
                 aria-hidden
-                className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(item.kind))}
+                className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(item.kind))}
               />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
@@ -397,8 +407,17 @@ export function ActivityIsland() {
             </div>
           );
         })}
-        {more > 0 && (
-          <div className="px-2 pb-1 pt-0.5 text-[11.5px] text-[var(--bone-35)]">+{more} more</div>
+        {!showAll && more > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowAll(true);
+            }}
+            className="w-full cursor-pointer rounded-[10px] px-2 pb-1 pt-0.5 text-left text-[11.5px] text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+          >
+            +{more} more
+          </button>
         )}
       </div>
     </div>
@@ -416,10 +435,10 @@ export function ActivityIsland() {
       {top && (
         <span
           aria-hidden
-          className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(top.kind))}
+          className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(top.kind))}
         />
       )}
-      <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[var(--bone-90)]">
+      <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal text-[var(--bone-60)]">
         {pillSummary}
       </span>
       {displayItems.length > 1 && (

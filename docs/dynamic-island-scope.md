@@ -9,7 +9,7 @@
 2. **On/off from day one** via Settings → Notifications ("Activity island", default on). That is the v1 enable/disable; the plugin entry reuses the same setting later.
 3. **Idle = tiny dim capsule**, always there, no motion. It expands only when something needs the user, or on hover/click.
 4. **Answering without opening is built** (phase 5i.6), not replaced by "opens the chat".
-5. **Several chats:** expanded shows up to 3 rows + "N more"; compact shows the top item + a count.
+5. **Several chats:** expanded shows up to 3 rows + a "+N more" button that reveals the rest; compact shows the top item + a count. Several approvals in the **same** chat render as stacked blocks inside that chat's single approval row, and `chatStore` keeps the session in `waitingApproval` until the last pending approval is resolved.
 6. **Subagents:** rows designed now against the existing `WorkerState` model and `TeamPanel`; real rows appear when delegation ships.
 
 ## Today (what exists to build on)
@@ -29,7 +29,7 @@
 - **Hidden when empty**: with zero items the island is not shown at all (no idle capsule); it fades/slides in and out (200ms, opacity + 4px translate) when it appears or loses its last item.
 - **Motion**: pill ↔ card switch is instant (no height/grow animation — a grow-up height animation was built and rejected), no crossfade, no scale, no shadow.
 - **Pin instead of collapse**: the card header has a pin button (persisted in localStorage) that keeps the island expanded while it has items; unpinned it expands on hover/click and folds on pointer leave. When pinned is off and items empty, it hides as usual.
-- Status dots are the indicator (same language as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot. The pill shows the top item's dot; expanded rows have a right-hand action — **Stop** while running, **chevron-down (Open)** when it is ready to open.
+- Status dots are the indicator (same language and **same 6px size** as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot, with equal 8px gaps on its left and right. The pill shows the top item's dot and its summary text is dimmed (`bone-60`, regular); expanded rows have a 28px right-hand action — **Stop** while running, **arrow-right (Open)** pointing right when it is ready to open.
 - Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge.
 
 ### 2. States, in priority order
@@ -38,7 +38,7 @@ The island shows the highest-priority item that exists; every lower item collaps
 
 | Pri | Kind | When | Compact | Expanded |
 |---|---|---|---|---|
-| 1 | `approval` | Any chat (open or background) has a pending `run_command` approval | Amber dot + chat title | Command text (mono, 2-line clamp), description, **Allow once** · **Always allow `<prefix>`** · **Deny** → `resolveApproval(id, …)` directly |
+| 1 | `approval` | Any chat (open or background) has one or more pending `run_command` approvals | Amber dot + chat title | One block per pending approval (mono command box + **Deny** · **Always allow `<prefix>`** · **Run once** → `resolveApproval(id, …)` directly); header reads "Wants to run N commands" when several are queued in that chat |
 | 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Amber dot + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
 | 3 | `delete` | A delete-confirmation card is unresolved | Amber dot + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
 | 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** (chevron-down) |
