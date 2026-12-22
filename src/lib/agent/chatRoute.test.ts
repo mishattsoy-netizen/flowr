@@ -266,22 +266,22 @@ describe('chat route — plain answers and transcripts', () => {
     expect(frames.some((f) => typeof f.error === 'string')).toBe(false)
   })
 
-  it('cloud small talk stays quiet: no loader/status/timer, no finalStatus', async () => {
+  it('cloud small talk keeps loader/status/timer consistent (no quiet suppression)', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
     const m = scriptedModel([{ deltas: ['Hi'] }])
     const { chat } = handlers(m.client)
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' }))
     const { frames } = await readSse(res)
     const doneFrame = frames.find((f) => f.type === 'done')
-    expect(frames.some((f) => f.type === 'quiet')).toBe(true)
-    expect(frames.filter((f) => typeof f.status === 'string')).toHaveLength(0)
-    expect(doneFrame?.finalStatus).toBeUndefined()
+    expect(frames.some((f) => f.type === 'quiet')).toBe(false)
+    expect(frames.some((f) => typeof f.status === 'string')).toBe(true)
+    expect(doneFrame?.finalStatus).toBe('Greeted the user')
     // no simulated/fake progress bar for cloud models — progress frames are local-only
     expect(frames.some((f) => f.progress === true)).toBe(false)
     expect(frames.some((f) => f.type === 'progress')).toBe(false)
   })
 
-  it('quick no-tool, no-thinking replies skip the settled final status', async () => {
+  it('quick no-tool replies still get a settled final status summary', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
     const m = scriptedModel([{ deltas: ['Four.'] }])
     const { chat } = handlers(m.client)
@@ -289,7 +289,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { frames } = await readSse(res)
     const doneFrame = frames.find((f) => f.type === 'done')
     expect(doneFrame?.final).toBe('Four.')
-    expect(doneFrame?.finalStatus).toBeUndefined()
+    expect(doneFrame?.finalStatus).toBe('Answered what two plus two is')
   })
 
   it('records per-turn token usage in the durable usage ledger', async () => {

@@ -85,7 +85,10 @@ export function narratePrompt(prompt: string, hasAttachments = false): PromptNar
       : { working: 'Working on your request', final: 'Helped with your request', genericFinal: true, preferToolFinal: true }
   if (!p) return generic()
 
-  if (/^(hi|hello|hey|yo|sup|thanks|thank you|thx|good\s+(morning|afternoon|evening|night)|how are you(?: doing)?|how's it going|how is it going|what's up|whats up|ok|okay|cool|nice|great|got it|sure|bye|see you)\b[!.?\s]*$/i.test(p)) {
+  if (/^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening|night))\b[!.?\s]*$/i.test(p)) {
+    return { working: 'Greeting the user', final: 'Greeted the user', genericFinal: false, preferToolFinal: false, smalltalk: true }
+  }
+  if (/^(thanks|thank you|thx|how are you(?: doing)?|how's it going|how is it going|what's up|whats up|ok|okay|cool|nice|great|got it|sure|bye|see you)\b[!.?\s]*$/i.test(p)) {
     return { working: 'Replying', final: 'Replied', genericFinal: false, preferToolFinal: false, smalltalk: true }
   }
 
@@ -257,12 +260,13 @@ export function finalStatusFor(
   opts: { hasThinking?: boolean; durationMs?: number; customStatuses?: string[] } = {},
 ): string | null {
   if (stopped) return null
-  const quickQuiet = toolNames.length === 0 && !opts.hasThinking && (opts.durationMs ?? 0) <= 10_000
   const custom = (opts.customStatuses ?? []).map((s) => s.trim()).filter(Boolean)
-  if (_narration.smalltalk && quickQuiet) return null
   if (custom.length) return custom[custom.length - 1]
-  if (quickQuiet) return null
   const set = new Set(toolNames)
   if (set.has('ask_user')) return 'Asked you a few questions'
-  return toolNarration(toolNames)
+  const tool = toolNarration(toolNames)
+  if (tool) return tool
+  // Every completed turn keeps a final status summary (including greetings and quick replies) so the
+  // loader/timer/final row are consistent regardless of whether the model narrated its own status.
+  return _narration.final || 'Replied'
 }

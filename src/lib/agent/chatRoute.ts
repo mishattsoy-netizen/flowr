@@ -713,8 +713,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolLines: string[] = []
           let text = ''
           const intentNarration = narratePrompt(typedPrompt || prompt, attachments.length > 0)
-          const quietTurn = !!intentNarration.smalltalk && !localProvider
-          if (quietTurn) send({ type: 'quiet' })
+          // Status/loader/timer stay consistent for every turn, including greetings and chit-chat.
+          const quietTurn = false
           const commentaryParts: string[] = []
           const toolNames: string[] = []
           const customStatuses: string[] = []
