@@ -14,6 +14,7 @@ import {
 import { WHISPER_MODEL_BYTES } from '@/lib/media/modelSizes'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
+import * as os from 'node:os'
 import type { FlowrConfig } from '@/lib/vault/schemas'
 
 export const runtime = 'nodejs'
@@ -25,6 +26,19 @@ function json(obj: unknown, status = 200): Response {
 
 function isWhisperModelName(v: unknown): v is WhisperModelName {
   return typeof v === 'string' && (WHISPER_MODELS as readonly string[]).includes(v)
+}
+
+function machineRecommendation() {
+  const memGB = Math.max(1, Math.round(os.totalmem() / (1024 * 1024 * 1024)))
+  const cores = os.cpus().length || 1
+  const model: WhisperModelName =
+    memGB >= 64 ? 'large-v3-turbo' : memGB >= 32 ? 'medium' : memGB >= 16 ? 'small' : memGB >= 8 ? 'base' : 'tiny'
+  return {
+    model,
+    memoryGB: memGB,
+    cores,
+    reason: `${memGB} GB RAM · ${cores} CPU threads (conservative CPU-friendly pick; larger models work if you have time and memory).`,
+  }
 }
 
 async function buildStatus(vaultDir: string, cfg: Pick<FlowrConfig, 'media'>) {
@@ -57,6 +71,7 @@ async function buildStatus(vaultDir: string, cfg: Pick<FlowrConfig, 'media'>) {
       downloaded: downloaded[name] > 0,
     })),
     storage,
+    recommendation: machineRecommendation(),
     config: cfg.media,
   }
 }
@@ -153,7 +168,7 @@ export async function POST(req: Request): Promise<Response> {
       await ensureWhisperBinary(vaultDir)
       done.push('whisper.cpp')
     }
-    if (kind === 'model' || kind === 'prepare') {
+    if (kind === 'model') {
       await ensureWhisperModel(vaultDir, modelName)
       done.push(`model ${modelName}`)
     }

@@ -96,6 +96,7 @@ type MediaToolsStatus = {
   whisperModel: { name: string; ready: boolean; bytes: number }
   whisperModels?: Array<{ name: string; bytes: number; downloaded: boolean; downloadedBytes: number }>
   storage?: { toolsBytes: number; modelsBytes: number; totalBytes: number }
+  recommendation?: { model: string; memoryGB: number; cores: number; reason: string }
 }
 
 function friendlyMB(bytes: number): string {
@@ -404,7 +405,7 @@ export function ModelsPage() {
       const res = await fetch('/api/media/tools', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'prepare' }) })
       const j = (await res.json()) as { error?: string; done?: string[] }
       if (!res.ok) throw new Error(j.error || 'Could not prepare tools.')
-      setMediaNotice(j.done?.length ? `Ready: ${j.done.join(', ')}.` : 'Tools already ready.')
+      setMediaNotice(j.done?.length ? `Shared tools ready: ${j.done.join(', ')}.` : 'Shared tools already ready — no Whisper model was downloaded.')
       await refreshMediaStatus()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -793,6 +794,14 @@ export function ModelsPage() {
                   <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">
                     {namePart}
                     <span className="font-normal text-[var(--bone-60)]"> · {descPart} · {friendlyMB(WHISPER_MODEL_BYTES[m])}</span>
+                    {mediaStatus?.recommendation?.model === m ? (
+                      <span
+                        title={mediaStatus.recommendation.reason}
+                        className="ml-2 inline-flex h-[20px] max-w-full items-center rounded-full bg-[var(--tone-blue-soft)] px-2 align-middle text-[11px] font-medium leading-none text-[var(--bone-90)]"
+                      >
+                        Recommended for your machine
+                      </span>
+                    ) : null}
                   </div>
                   <div className="mt-0.5 text-[12px] leading-snug text-[var(--bone-60)]">
                     {installed
@@ -882,7 +891,7 @@ export function ModelsPage() {
           }
         />
         <SettingsRow
-          title="Local tools"
+          title="Shared tools"
           description={
             mediaStatus
               ? [
@@ -895,10 +904,16 @@ export function ModelsPage() {
           }
           control={
             <SettingsButton disabled={mediaBusy} onClick={() => void prepareMediaTools()}>
-              {mediaBusy ? "Preparing…" : "Prepare tools"}
+              {mediaBusy ? "Installing…" : "Install shared tools"}
             </SettingsButton>
           }
         />
+        <div className="px-4 pb-3 text-[12px] leading-relaxed text-[var(--bone-60)]">
+          Shared engines are downloaded automatically on first transcription; this button just pre-installs them. It never downloads a Whisper model — use Install on the model rows above.{" "}
+          {mediaStatus?.recommendation
+            ? `Recommended for this machine: ${mediaStatus.recommendation.model} (${mediaStatus.recommendation.reason})`
+            : ""}
+        </div>
         {mediaStatus?.storage ? (
           <SettingsRow
             title="Disk used in this vault"
