@@ -20,12 +20,16 @@ export async function uploadAttachment(file: File, temp: boolean): Promise<Attac
 const capsCache = new Map<string, { at: number; caps: ModelCapabilities }>();
 const CAPS_TTL_MS = 5 * 60 * 1000;
 
+export function clearModelCapabilitiesCache(): void {
+  capsCache.clear();
+}
+
 export async function getModelCapabilitiesClient(provider: string, model: string): Promise<ModelCapabilities> {
   const key = `${provider}:${model}`;
   const now = Date.now();
   const hit = capsCache.get(key);
   if (hit && now - hit.at < CAPS_TTL_MS) return hit.caps;
-  const res = await fetch(`/api/local/capabilities?provider=${encodeURIComponent(provider)}&model=${encodeURIComponent(model)}`);
+  const res = await fetch(`/api/local/capabilities?provider=${encodeURIComponent(provider)}&model=${encodeURIComponent(model)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`capabilities failed (${res.status})`);
   const caps = (await res.json()) as ModelCapabilities;
   capsCache.set(key, { at: Date.now(), caps });

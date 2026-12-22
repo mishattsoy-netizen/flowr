@@ -71,6 +71,30 @@ describe('model capability registry', () => {
     expect(missing.unknown).toBe(true);
   });
 
+
+  it('applies manual overrides immediately and updates label limits', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ capabilities: ['completion'] })));
+    const cfg = {
+      local: { ollama_url: 'http://127.0.0.1:11434', lmstudio_url: 'http://127.0.0.1:1234' },
+      model_capabilities: {
+        'ollama:custom-vl': { vision: true, pdf: true, tools: true, context_window: 32_768 },
+      },
+    };
+    const cap = await getModelCapabilities('ollama', 'custom-vl', cfg);
+    expect(cap.vision).toBe(true);
+    expect(cap.pdf).toBe(true);
+    expect(cap.tools).toBe(true);
+    expect(cap.contextWindow).toBe(32_768);
+    expect(cap.maxImageCount).toBeGreaterThan(0);
+    expect(cap.overridden).toBe(true);
+    const off = await getModelCapabilities('ollama', 'custom-vl', {
+      ...cfg,
+      model_capabilities: { 'ollama:custom-vl': { vision: false } },
+    });
+    expect(off.vision).toBe(false);
+    expect(off.maxImageCount).toBe(0);
+  });
+
   it('gives Gemini models vision + video', async () => {
     const cap = await getModelCapabilities('gemini', 'gemini-2.5-flash');
     expect(cap.vision).toBe(true);

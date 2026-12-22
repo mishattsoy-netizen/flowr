@@ -27,6 +27,15 @@ export interface KeyState {
 
 export type KeysState = Record<ProviderKeyName, KeyState>;
 
+export interface CapabilityOverrideState {
+  vision?: boolean
+  video?: boolean
+  pdf?: boolean
+  audio?: boolean
+  tools?: boolean
+  context_window?: number
+}
+
 export interface LocalConfigState {
   vaultPath: string;
   model: {
@@ -38,6 +47,7 @@ export interface LocalConfigState {
   };
   web: { backend: string; searxng_url?: string; [k: string]: unknown };
   localUrls: { ollama_url: string; lmstudio_url: string };
+  modelCapabilities?: Record<string, CapabilityOverrideState>;
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
   personalization: { instructions: string; about_you: string };
@@ -116,6 +126,7 @@ export const localClient = {
     model?: Partial<LocalConfigState['model']>;
     web?: Record<string, unknown>;
     local?: Partial<LocalConfigState['localUrls']>;
+    model_capabilities?: Record<string, CapabilityOverrideState>;
     agent?: Partial<LocalConfigState['agent']>;
     shell?: Partial<LocalConfigState['shell']>;
     personalization?: Partial<LocalConfigState['personalization']>;
@@ -126,6 +137,7 @@ export const localClient = {
       model: LocalConfigState['model'];
       web: LocalConfigState['web'];
       localUrls: LocalConfigState['localUrls'];
+      modelCapabilities?: LocalConfigState['modelCapabilities'];
       agent: LocalConfigState['agent'];
       shell: LocalConfigState['shell'];
       personalization: LocalConfigState['personalization'];

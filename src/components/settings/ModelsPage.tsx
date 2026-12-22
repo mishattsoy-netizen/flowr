@@ -16,8 +16,11 @@ import {
   SettingsToggleRow,
   Slider,
   Switch,
+  TextInput,
   TRANSITION,
 } from "./kit";
+import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
+import type { ModelCapabilities } from "@/lib/attachments/types";
 
 /**
  * Settings → Models: default model picker, fallback chain, creativity
@@ -109,6 +112,9 @@ export function ModelsPage() {
   const [switchOnFail, setSwitchOnFail] = useState(true);
   const [favourites, setFavourites] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [capModel, setCapModel] = useState<string>("");
+  const [detectedCaps, setDetectedCaps] = useState<ModelCapabilities | null>(null);
+  const [capsLoading, setCapsLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -141,6 +147,56 @@ export function ModelsPage() {
 
   const options = useMemo(() => (cfg ? availableModels(cfg) : []), [cfg]);
   const defaultKey = cfg?.model.model ? `${cfg.model.provider}:${cfg.model.model}` : "";
+
+  const localModelOptions = useMemo(() => {
+    if (!cfg) return [] as Array<{ key: string; label: string }>;
+    const out: Array<{ key: string; label: string }> = [];
+    const seen = new Set<string>();
+    for (const id of ["ollama", "lmstudio"] as const) {
+      for (const m of cfg.local[id].models ?? []) {
+        const key = `${id}:${m}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ key, label: `${m} · ${PROVIDER_LABELS[id]}` });
+      }
+    }
+    if ((cfg.model.provider === "ollama" || cfg.model.provider === "lmstudio") && cfg.model.model) {
+      const key = `${cfg.model.provider}:${cfg.model.model}`;
+      if (!seen.has(key)) out.push({ key, label: `${cfg.model.model} · ${PROVIDER_LABELS[cfg.model.provider]}` });
+    }
+    return out;
+  }, [cfg]);
+
+  useEffect(() => {
+    if (capModel || localModelOptions.length === 0) return;
+    setCapModel(localModelOptions[0].key);
+  }, [capModel, localModelOptions]);
+
+  useEffect(() => {
+    if (!capModel) {
+      setDetectedCaps(null);
+      return;
+    }
+    const idx = capModel.indexOf(":");
+    const provider = idx >= 0 ? capModel.slice(0, idx) : "";
+    const model = idx >= 0 ? capModel.slice(idx + 1) : "";
+    if (!provider || !model) return;
+    let live = true;
+    setCapsLoading(true);
+    void getModelCapabilitiesClient(provider, model)
+      .then((caps) => {
+        if (live) setDetectedCaps(caps);
+      })
+      .catch(() => {
+        if (live) setDetectedCaps(null);
+      })
+      .finally(() => {
+        if (live) setCapsLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [capModel, cfg?.modelCapabilities]);
 
   const saveDefault = async (key: string) => {
     if (!cfg) return;
@@ -252,6 +308,68 @@ export function ModelsPage() {
   if (!cfg) return null;
 
   const optionByKey = (k: string) => options.find((o) => o.key === k);
+  const capOverrides = cfg.modelCapabilities ?? {};
+  const capOverride = capModel ? capOverrides[capModel] : undefined;
+  const capOn = (flag: "vision" | "video" | "pdf" | "audio" | "tools"): boolean => {
+    if (capOverride && typeof capOverride[flag] === "boolean") return capOverride[flag] as boolean;
+    return !!detectedCaps?.[flag];
+  };
+  const persistCapabilities = async (
+    next: Record<string, { vision?: boolean; video?: boolean; pdf?: boolean; audio?: boolean; tools?: boolean; context_window?: number }>,
+    prev: Record<string, { vision?: boolean; video?: boolean; pdf?: boolean; audio?: boolean; tools?: boolean; context_window?: number }>,
+  ) => {
+    setCfg((p) => (p ? { ...p, modelCapabilities: next } : p));
+    setError(null);
+    try {
+      const res = await localClient.patchConfig({ model_capabilities: next });
+      setCfg((p) => (p ? { ...p, modelCapabilities: res.modelCapabilities ?? next } : p));
+      clearModelCapabilitiesCache();
+      if (capModel) {
+        const idx = capModel.indexOf(":");
+        const caps = await getModelCapabilitiesClient(capModel.slice(0, idx), capModel.slice(idx + 1));
+        setDetectedCaps(caps);
+      }
+    } catch (err) {
+      setCfg((p) => (p ? { ...p, modelCapabilities: prev } : p));
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const setCapFlag = (flag: "vision" | "video" | "pdf" | "audio" | "tools", value: boolean) => {
+    if (!capModel) return;
+    const prev = capOverrides;
+    const next = { ...prev, [capModel]: { ...(prev[capModel] ?? {}), [flag]: value } };
+    void persistCapabilities(next, prev);
+  };
+  const clearCapOverride = () => {
+    if (!capModel) return;
+    const prev = capOverrides;
+    const next = { ...prev };
+    delete next[capModel];
+    void persistCapabilities(next, prev);
+  };
+  const saveCapContextWindow = (raw: string) => {
+    if (!capModel) return;
+    const prev = capOverrides;
+    const entry = { ...(prev[capModel] ?? {}) };
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      if (entry.context_window === undefined) return;
+      delete entry.context_window;
+    } else {
+      const n = Number(trimmed);
+      if (!Number.isFinite(n)) {
+        setError("Context window must be a number of tokens (1024–4,000,000).");
+        return;
+      }
+      const clamped = Math.min(4_000_000, Math.max(1024, Math.round(n)));
+      if (entry.context_window === clamped) return;
+      entry.context_window = clamped;
+    }
+    const next = { ...prev };
+    if (Object.keys(entry).length > 0) next[capModel] = entry;
+    else delete next[capModel];
+    void persistCapabilities(next, prev);
+  };
   const fallbackSelectOptions = (slotIndex: number) => [
     { value: "", label: "Choose a model…" },
     ...options
@@ -392,6 +510,101 @@ export function ModelsPage() {
             Add fallback model
           </button>
         </div>
+      </SettingsSection>
+
+      <SettingsSection
+        label="Model capabilities"
+        description="Flowr detects these from the provider. Override them for local models when the guess is wrong — for example a VLM reported as text-only, or a custom context window."
+      >
+        {localModelOptions.length === 0 ? (
+          <SettingsRow
+            title="No local models connected"
+            description="Connect Ollama or LM Studio in Providers, or pick a cloud model — cloud capabilities are detected automatically."
+          />
+        ) : (
+          <>
+            <SettingsRow
+              title="Local model"
+              description="Choose a local model to inspect or override. Cloud models (Gemini/OpenRouter) are detected from their provider metadata."
+              control={
+                <Select
+                  ariaLabel="Local model for capability overrides"
+                  value={capModel}
+                  onChange={(v) => setCapModel(v)}
+                  options={localModelOptions.map((o) => ({ value: o.key, label: o.label }))}
+                  className="w-[300px]"
+                />
+              }
+            />
+            <SettingsToggleRow
+              title="Vision (images)"
+              description={
+                capsLoading
+                  ? "Checking detected capability…"
+                  : "Model can see image attachments. Turn on for local VLMs that Flowr didn't recognize."
+              }
+              checked={capOn("vision")}
+              onChange={(v) => setCapFlag("vision", v)}
+            />
+            <SettingsToggleRow
+              title="PDF / files"
+              description="Send PDFs natively as files instead of extracted text."
+              checked={capOn("pdf")}
+              onChange={(v) => setCapFlag("pdf", v)}
+            />
+            <SettingsToggleRow
+              title="Video"
+              description="Model accepts video attachments."
+              checked={capOn("video")}
+              onChange={(v) => setCapFlag("video", v)}
+            />
+            <SettingsToggleRow
+              title="Audio"
+              description="Reserved for audio-capable models; uploaded audio transcription arrives with the media transcription slice."
+              checked={capOn("audio")}
+              onChange={(v) => setCapFlag("audio", v)}
+            />
+            <SettingsToggleRow
+              title="Tools"
+              description="Hint that this local model supports tool calling."
+              checked={capOn("tools")}
+              onChange={(v) => setCapFlag("tools", v)}
+            />
+            <SettingsRow
+              title="Context window"
+              description="Manual token window override. Leave empty to use the detected window."
+              control={
+                <div className="flex items-center gap-2">
+                  <TextInput
+                    key={`${capModel}-${capOverride?.context_window ?? "auto"}`}
+                    type="number"
+                    min={1024}
+                    max={4_000_000}
+                    step={1024}
+                    aria-label="Context window override"
+                    placeholder={detectedCaps?.contextWindow ? String(detectedCaps.contextWindow) : "Automatic"}
+                    defaultValue={capOverride?.context_window ? String(capOverride.context_window) : ""}
+                    onBlur={(e) => saveCapContextWindow(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
+                    className="w-[140px]"
+                  />
+                  <span className="text-[12px] text-[var(--bone-60)]">tokens</span>
+                </div>
+              }
+            />
+            <SettingsRow
+              title="Overrides"
+              description={capOverride ? "Using manual capability overrides for this model." : "Using automatically detected capabilities."}
+              control={
+                <SettingsButton disabled={!capOverride} onClick={clearCapOverride}>
+                  Use detected
+                </SettingsButton>
+              }
+            />
+          </>
+        )}
       </SettingsSection>
 
       <SettingsSection label="Creativity">

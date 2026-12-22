@@ -48,7 +48,7 @@ export function configOps(ctx: RepoContext) {
   }
 
   /** Deep-merge a patch into flowr.yaml. Undefined keys in the patch are ignored. */
-  async function updateConfig(patch: Record<string, unknown>): Promise<FlowrConfig> {
+  async function updateConfig(patch: Record<string, unknown>, opts?: { replace?: string[] }): Promise<FlowrConfig> {
     const clean = deepMerge({}, patch) as Record<string, unknown>;
     const raw = await readText(ctx, 'flowr.yaml');
     let current: Record<string, unknown> = { version: 1 };
@@ -60,7 +60,13 @@ export function configOps(ctx: RepoContext) {
         current = { version: 1 };
       }
     }
-    const merged = FlowrConfig.parse(deepMerge(current, clean));
+    const nextRaw = deepMerge(current, clean) as Record<string, unknown>;
+    // Some sections are maps whose keys can be deleted (model_capabilities overrides); replace
+    // those maps wholesale when the caller asks instead of deep-merging stale keys forever.
+    for (const key of opts?.replace ?? []) {
+      if (key in clean) nextRaw[key] = clean[key];
+    }
+    const merged = FlowrConfig.parse(nextRaw);
     await ctx.writer.write('flowr.yaml', stringifyYaml(merged, { lineWidth: 0 }));
     clearReliabilityKey(ctx.vaultDir, 'configIssue');
     return merged;

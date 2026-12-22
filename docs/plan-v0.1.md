@@ -982,8 +982,8 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [x] Re-attach raw image pixels only for the last 1–2 turns when the model has vision (or on explicit request); older turns rely on the caption + manifest.
   - [x] For large text/PDF keep extracted text in history when it fits; otherwise keep a summary + id and let the agent fetch it via assets tool (`read_attachment` / `view_attachment`).
   - [x] Expose `read_attachment(id)` / `view_attachment(id)` for on-demand access.
-- [ ] **5f.3 Capability overrides & fallbacks**:
-  - [ ] Settings → Models manual capability override for local models (vision, PDF/file, audio, tools, context window).
+- [ ] **5f.3 Capability overrides & fallbacks** — partial: manual per-model capability overrides (vision/PDF/video/audio/tools/context window) + Settings UI + API/config persistence done; image OCR/vision fallback description, PDF page images, audio transcription remain.
+  - [x] Settings → Models manual capability override for local models (vision, PDF/file, audio, tools, context window) — `model_capabilities` map in flowr.yaml, validated PUT/GET `/api/local/config`, applied immediately in capabilities lookup without waiting for TTL, context-window override consumed by chatRoute; ModelsPage section with local model picker, toggles, context window input and Use detected reset.
   - [ ] Image on a non-vision model: optional OCR/vision-fallback description instead of only blocking, with an explicit "sent as description/OCR" notice.
   - [ ] PDF on a non-vision model: text extraction (done) plus optional page images when the model has vision.
   - [ ] Audio transcription support/notice (currently explicitly unsupported).

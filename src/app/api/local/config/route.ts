@@ -5,6 +5,7 @@ import { readEnv } from '@/lib/vault/env';
 import { PROVIDER_KEY_SET, readKeyStates, type KeyState, type ProviderKeyName } from '@/lib/local/providerKeys';
 import type { FlowrConfig } from '@/lib/vault/schemas';
 import { MEMORY_BUDGET_PRESETS, clampInt, MEMORY_TOKEN_RANGE, MEMORY_PER_MEMORY_RANGE } from '@/lib/memory/budget';
+import { clearModelCapabilityCache } from '@/lib/agent/modelCapabilities';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ interface LocalState {
   model: FlowrConfig['model'];
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
+  modelCapabilities: FlowrConfig['model_capabilities'];
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: FlowrConfig['shell'];
   personalization: FlowrConfig['personalization'];
@@ -38,6 +40,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     model: config.model,
     web: config.web,
     localUrls: config.local,
+    modelCapabilities: config.model_capabilities,
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     shell: config.shell,
     personalization: config.personalization,
@@ -79,6 +82,7 @@ export async function PUT(req: Request): Promise<Response> {
       personalization?: unknown;
       memory?: unknown;
       ui?: unknown;
+      model_capabilities?: unknown;
     }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
@@ -188,6 +192,36 @@ export async function PUT(req: Request): Promise<Response> {
       }
       if (Object.keys(nextMemory).length > 0) patch.memory = nextMemory;
     }
+    if (body.model_capabilities !== undefined) {
+      if (!isObject(body.model_capabilities)) return fail(400, 'model_capabilities must be an object keyed by provider:model.');
+      const clean: Record<string, Record<string, unknown>> = {};
+      for (const [rawKey, rawVal] of Object.entries(body.model_capabilities)) {
+        const key = rawKey.trim();
+        if (!/^(ollama|lmstudio|openrouter|gemini):.+/.test(key) || key.length > 240) {
+          return fail(400, `model_capabilities key is invalid: ${key} (expected provider:model).`);
+        }
+        if (rawVal === null) continue;
+        if (!isObject(rawVal)) return fail(400, `model_capabilities["${key}"] must be an object.`);
+        const entry: Record<string, unknown> = {};
+        for (const flag of ['vision', 'video', 'pdf', 'audio', 'tools'] as const) {
+          if (rawVal[flag] === undefined) continue;
+          if (typeof rawVal[flag] !== 'boolean') return fail(400, `model_capabilities["${key}"].${flag} must be a boolean.`);
+          entry[flag] = rawVal[flag];
+        }
+        if (rawVal.context_window !== undefined) {
+          if (typeof rawVal.context_window !== 'number' || !Number.isFinite(rawVal.context_window)) {
+            return fail(400, `model_capabilities["${key}"].context_window must be a number.`);
+          }
+          const win = Math.round(rawVal.context_window);
+          if (win < 1024 || win > 4_000_000) {
+            return fail(400, `model_capabilities["${key}"].context_window must be between 1024 and 4000000.`);
+          }
+          entry.context_window = win;
+        }
+        if (Object.keys(entry).length > 0) clean[key] = entry;
+      }
+      patch.model_capabilities = clean;
+    }
     if (isObject(body.ui) && isObject(body.ui.chat)) {
       const chat = body.ui.chat;
       const next: Record<string, unknown> = {};
@@ -208,11 +242,13 @@ export async function PUT(req: Request): Promise<Response> {
       patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), activity_island: body.ui.activity_island };
     }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
-    const config = await svc.repo.updateConfig(patch);
+    const config = await svc.repo.updateConfig(patch, patch.model_capabilities !== undefined ? { replace: ['model_capabilities'] } : undefined);
+    clearModelCapabilityCache();
     return ok({
       model: config.model,
       web: config.web,
       localUrls: config.local,
+      modelCapabilities: config.model_capabilities,
       agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
       shell: config.shell,
       personalization: config.personalization,

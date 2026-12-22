@@ -39,6 +39,14 @@ export interface ModelCapabilities {
   pdf: boolean;
   maxImageCount: number;
   maxImageBytes: number;
+  /** Provider accepts audio input natively (5f.3 override; transcription is 5j). */
+  audio?: boolean;
+  /** Provider supports tool calling (manual override hint). */
+  tools?: boolean;
+  /** Manual context-window override in tokens (5f.3). */
+  contextWindow?: number;
+  /** True when a manual override changed any detected capability. */
+  overridden?: boolean;
   /** True when the provider couldn't tell us — treated as text-only. */
   unknown?: boolean;
 }

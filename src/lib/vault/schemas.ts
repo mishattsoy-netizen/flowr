@@ -148,6 +148,20 @@ export const FlowrConfig = z
         effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
       })
       .default({ provider: 'ollama', model: '', temperature: 0.7 }),
+    /** Manual per-model capability overrides keyed by `provider:model` (5f.3). */
+    model_capabilities: z
+      .record(
+        z.string(),
+        z.object({
+          vision: z.boolean().optional(),
+          video: z.boolean().optional(),
+          pdf: z.boolean().optional(),
+          audio: z.boolean().optional(),
+          tools: z.boolean().optional(),
+          context_window: z.number().int().min(1024).max(4_000_000).optional(),
+        }),
+      )
+      .default({}),
     local: z
       .object({
         ollama_url: z.string().default('http://127.0.0.1:11434'),

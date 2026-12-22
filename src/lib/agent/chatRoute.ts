@@ -44,7 +44,7 @@ import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memor
 import { scheduleMemoryReview } from './memoryReview';
 import { appendUsage } from './usageStore';
 import { FINALIZING_STATUS, finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator';
-import { getModelCapabilities } from './modelCapabilities';
+import { capabilityOverrideFor, getModelCapabilities } from './modelCapabilities';
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
 import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } from '@/lib/vault/attachments';
@@ -668,11 +668,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const providerId = cfg.model.provider
           const infoBase =
             providerId === 'ollama' ? cfg.local.ollama_url : providerId === 'lmstudio' ? cfg.local.lmstudio_url : undefined
+          const windowOverride = capabilityOverrideFor(cfg, providerId, cfg.model.model)?.context_window
           const detectedWindow =
-            deps.engineOptions?.contextWindow !== undefined
+            deps.engineOptions?.contextWindow !== undefined || windowOverride !== undefined
               ? null
               : await getModelContextWindow(providerId, infoBase, cfg.model.model).catch(() => null)
-          const contextWindow = deps.engineOptions?.contextWindow ?? detectedWindow ?? DEFAULT_CONTEXT_WINDOW
+          const contextWindow = deps.engineOptions?.contextWindow ?? windowOverride ?? detectedWindow ?? DEFAULT_CONTEXT_WINDOW
           // Cache-first dynamic tail: current date + budgeted memories go immediately before the user prompt.
           const nowDate = deps.now?.() ?? new Date();
           let memorySelectionText = '';

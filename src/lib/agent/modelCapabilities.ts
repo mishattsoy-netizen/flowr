@@ -20,6 +20,60 @@ export function clearModelCapabilityCache(): void {
   inflight.clear();
 }
 
+export type CapabilityOverride = {
+  vision?: boolean;
+  video?: boolean;
+  pdf?: boolean;
+  audio?: boolean;
+  tools?: boolean;
+  context_window?: number;
+};
+
+export function capabilityOverrideFor(
+  cfg: { model_capabilities?: Record<string, CapabilityOverride> } | undefined,
+  provider: string,
+  model: string,
+): CapabilityOverride | undefined {
+  const map = cfg?.model_capabilities
+  if (!map || !model) return undefined
+  const direct = map[`${provider}:${model}`]
+  if (direct) return direct
+  const lower = `${provider}:${model}`.toLowerCase()
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase() === lower) return v
+  }
+  return undefined
+}
+
+export function applyCapabilityOverride(caps: ModelCapabilities, override: CapabilityOverride | undefined): ModelCapabilities {
+  if (!override) return caps
+  const next: ModelCapabilities = { ...caps }
+  let changed = false
+  for (const key of ['vision', 'video', 'pdf', 'audio', 'tools'] as const) {
+    const v = override[key]
+    if (typeof v === 'boolean') {
+      next[key] = v
+      changed = true
+    }
+  }
+  if (next.vision) {
+    next.maxImageCount = next.maxImageCount || Math.max(DEFAULT_MAX_IMAGES, 10)
+    next.maxImageBytes = next.maxImageBytes || DEFAULT_MAX_IMAGE_BYTES
+  } else if (override.vision === false) {
+    next.maxImageCount = 0
+    next.maxImageBytes = 0
+  }
+  if (typeof override.context_window === 'number' && Number.isFinite(override.context_window)) {
+    next.contextWindow = Math.round(override.context_window)
+    changed = true
+  }
+  if (changed) {
+    next.overridden = true
+    next.unknown = false
+  }
+  return next
+}
+
 function normalizeBase(url: string | undefined, fallback: string): string {
   return (url?.trim() || fallback).replace(/\/+$/, '');
 }
@@ -146,15 +200,16 @@ async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapab
 export async function getModelCapabilities(
   provider: string,
   model: string,
-  cfg?: Pick<FlowrConfig, 'local'>,
+  cfg?: Pick<FlowrConfig, 'local'> & { model_capabilities?: FlowrConfig['model_capabilities'] },
 ): Promise<ModelCapabilities> {
   const providerId = provider as ModelProviderId;
   const key = `${provider}:${model}`;
   const now = Date.now();
+  const override = capabilityOverrideFor(cfg, provider, model);
   const cached = cache.get(key);
-  if (cached && now - cached.at < TTL_MS) return cached.caps;
+  if (cached && now - cached.at < TTL_MS) return applyCapabilityOverride(cached.caps, override);
   const pending = inflight.get(key);
-  if (pending) return pending;
+  if (pending) return applyCapabilityOverride(await pending, override);
   const task = (async (): Promise<ModelCapabilities> => {
     let caps: ModelCapabilities;
     try {
@@ -175,12 +230,14 @@ export async function getModelCapabilities(
     } catch {
       caps = { provider: String(provider), model, vision: false, video: false, pdf: false, maxImageCount: 0, maxImageBytes: 0, unknown: true };
     }
+    // Cache only detected/base capabilities; manual overrides are applied per call so config edits
+    // take effect immediately without waiting for the 5-minute TTL.
     cache.set(key, { at: Date.now(), caps });
     return caps;
   })();
   inflight.set(key, task);
   try {
-    return await task;
+    return applyCapabilityOverride(await task, override);
   } finally {
     inflight.delete(key);
   }

@@ -159,6 +159,32 @@ describe('/api/local/config', () => {
     expect((await configRoute.PUT(req('PUT', { shell: { timeout_s: 'fast' } }))).status).toBe(400);
   });
 
+
+  it('PUT model_capabilities validates, persists and clears overrides', async () => {
+    await initVault(vaultDir);
+    const put = await configRoute.PUT(
+      req('PUT', {
+        model_capabilities: {
+          'ollama:custom-vl': { vision: true, pdf: true, tools: true, context_window: 32768 },
+          'lmstudio:other': { vision: false },
+        },
+      }),
+    );
+    expect(put.status).toBe(200);
+    const j = await body(put);
+    expect(j.modelCapabilities).toEqual({
+      'ollama:custom-vl': { vision: true, pdf: true, tools: true, context_window: 32768 },
+      'lmstudio:other': { vision: false },
+    });
+    const g = await body(await configRoute.GET());
+    expect(g.modelCapabilities['ollama:custom-vl'].vision).toBe(true);
+    expect((await configRoute.PUT(req('PUT', { model_capabilities: { 'bad key': { vision: true } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model_capabilities: { 'ollama:x': { vision: 'yes' } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { model_capabilities: { 'ollama:x': { context_window: 100 } } }))).status).toBe(400);
+    const cleared = await body(await configRoute.PUT(req('PUT', { model_capabilities: {} })));
+    expect(cleared.modelCapabilities).toEqual({});
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(
