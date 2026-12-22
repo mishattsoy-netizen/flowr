@@ -1145,7 +1145,8 @@ export default function ChatPage() {
         onClick={() => jumpToPrompt(activePrompt.id)}
         className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
       >
-        <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
+        <span className="shrink-0 text-[10px] font-medium uppercase leading-none tracking-[0.07em] text-[var(--bone-40)]">You</span>
+        <span className="h-3 w-px shrink-0 bg-[var(--bone-15)]" aria-hidden="true" />
         <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
         <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
       </button>
