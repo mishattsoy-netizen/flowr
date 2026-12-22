@@ -2321,6 +2321,8 @@ a:focus:not(:focus-visible),
   opacity: .65;
 }
 .flowr-menu-item:hover svg, .popup-item:hover svg { opacity: .85; }
+.flowr-menu-item .menu-muted { color: var(--bone-60); }
+.flowr-menu-item:hover .menu-muted { color: var(--bone-100); }
 
 .flowr-menu-item-danger, .popup-item-danger {
   color: var(--tone-red);

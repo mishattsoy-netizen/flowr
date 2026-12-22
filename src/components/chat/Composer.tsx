@@ -945,14 +945,14 @@ export function Composer(props: ComposerProps) {
                   <div className="popup-divider" />
                   <button
                     type="button"
-                    className={cn(ROW, "group")}
+                    className={ROW}
                     onClick={() => {
                       setOpenMenu(null)
                       useStore.getState().openModal({ kind: 'settings', tab: 'models' })
                     }}
                   >
                     <Settings2 className={ICON} strokeWidth={2} />
-                    <span className="flex-1 font-normal text-[var(--bone-60)] transition-colors group-hover:text-[var(--bone-100)]">Model settings</span>
+                    <span className="menu-muted flex-1 font-normal">Model settings</span>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
                 </>
