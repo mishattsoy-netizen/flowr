@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronUp, Pin, Square } from "lucide-react";
+import { ArrowRight, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { chatSessionKey, pendingApprovalsFor, useChatStore } from "@/data/chatStore";
+import { chatSessionKey, lastUserRequestFor, pendingApprovalsFor, useChatStore } from "@/data/chatStore";
 import { useStore } from "@/data/store";
 import { useIslandEnabled, loadIslandSetting } from "@/data/islandSettings";
 import {
@@ -159,7 +159,15 @@ export function ActivityIsland() {
   useEffect(() => {
     if (items.length > 0) setLastItems(items);
   }, [items]);
-  const displayItems = items.length > 0 ? items : lastItems;
+  // Label rows with the user's latest request in that chat instead of the chat title.
+  const displayItems = useMemo(() => {
+    const base = items.length > 0 ? items : lastItems;
+    return base.map((item) => {
+      const req = lastUserRequestFor(item.chatId, item.sessionKey);
+      return req ? { ...item, title: req } : item;
+    });
+    // Labels refresh whenever the item list is rebuilt (sessions/conversations are its inputs).
+  }, [items, lastItems]);
 
   // Remember when each running chat was first seen so the timer can count up.
   useEffect(() => {
@@ -423,6 +431,14 @@ export function ActivityIsland() {
     </div>
   );
 
+  const runningCount = displayItems.filter((i) => i.kind === "running").length;
+  const topTitle = top?.title ?? "";
+  const topStatus = top
+    ? top.kind === "running" && runningCount > 1
+      ? `${runningCount} chats working`
+      : top.detail
+    : "";
+  const readyTop = top?.kind === "ready";
   const pillSummary = top ? islandSummary(displayItems) : "";
   const pill = (
     <button
@@ -438,15 +454,39 @@ export function ActivityIsland() {
           className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(top.kind))}
         />
       )}
-      <span className="min-w-0 flex-1 truncate text-[12.5px] font-normal text-[var(--bone-60)]">
-        {pillSummary}
+      <span className="flex min-w-0 flex-1 items-center gap-1.5 leading-none">
+        {readyTop ? (
+          <>
+            <span className="shrink-0 text-[12.5px] font-normal leading-none text-[var(--bone-60)]">
+              Reply ready
+            </span>
+            <span className="shrink-0 text-[12.5px] leading-none text-[var(--bone-35)]">·</span>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-none text-[var(--bone-90)]">
+              {topTitle}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-none text-[var(--bone-90)]">
+              {topTitle}
+            </span>
+            {topStatus && (
+              <>
+                <span className="shrink-0 text-[12.5px] leading-none text-[var(--bone-35)]">·</span>
+                <span className="min-w-0 max-w-[45%] shrink-0 truncate text-[12.5px] font-normal leading-none text-[var(--bone-60)]">
+                  {topStatus}
+                </span>
+              </>
+            )}
+          </>
+        )}
       </span>
       {displayItems.length > 1 && (
-        <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium tabular-nums text-[var(--bone-70)]">
+        <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none tabular-nums text-[var(--bone-70)]">
           {displayItems.length}
         </span>
       )}
-      <ChevronUp strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" />
+      <ArrowRight strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
     </button>
   );
 

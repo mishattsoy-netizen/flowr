@@ -2070,3 +2070,26 @@ function countPendingApprovals(sessionKey: string): number {
   }
   return seen.size
 }
+
+/**
+ * The user's latest request in a chat (single-line, length-capped) — the activity
+ * island labels rows with what was asked, not the chat title.
+ */
+export function lastUserRequestFor(chatId: string | null, sessionKey?: string | null): string | null {
+  const st = useChatStore.getState()
+  const key = sessionKey ?? chatId
+  if (!key) return null
+  const lists: UiMessage[][] = []
+  if (chatSessionKey(st) === key) lists.push(st.messages)
+  const bg = backgroundMessages.get(key)
+  if (bg) lists.push(bg)
+  for (const list of lists) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i]
+      if (m.role !== 'user') continue
+      const text = m.content.replace(/\s+/g, ' ').trim()
+      if (text) return text.length > 140 ? `${text.slice(0, 139)}…` : text
+    }
+  }
+  return null
+}
