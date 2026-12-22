@@ -1,6 +1,6 @@
 # Chat polish scope (v0.1)
 
-> Status: **in progress — 5k.1–5k.3 built** (2026-12-23). Slice 5k.
+> Status: **in progress — 5k.1–5k.4 built** (2026-12-23). Slice 5k.
 > Goal: make long chats navigable and let you act on messages without leaving the keyboard: prompt rail, jump keys, search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
 
 ## Decisions (locked with the user)

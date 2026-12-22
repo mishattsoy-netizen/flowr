@@ -2812,6 +2812,15 @@ a:focus:not(:focus-visible),
 /* Fullscreen chat: a slightly thicker 6px scrollbar; split view keeps the thin 4px one. */
 .chat-thread-scroll { scrollbar-gutter: stable; overflow-anchor: none; }
 .chat-thread-scroll::-webkit-scrollbar { width: 6px; }
+/* In-chat search highlight (CSS Custom Highlight API): soft blue for every match, stronger for current */
+::highlight(chat-find) {
+  background-color: color-mix(in srgb, var(--brand-blue) 30%, transparent);
+}
+::highlight(chat-find-current) {
+  background-color: color-mix(in srgb, var(--brand-blue) 68%, transparent);
+  color: var(--bone-100);
+}
+
 /* Split view: the chat thread's scrollbar fades out while the pointer is outside the chat column.
    Opacity-only fade on the webkit thumb (no scrollbar-color: that would switch Chromium to
    native arrowed scrollbars). */

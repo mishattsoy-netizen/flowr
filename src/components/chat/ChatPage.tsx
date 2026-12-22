@@ -7,6 +7,9 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Search,
   Check,
   ChevronRight,
   Copy,
@@ -49,6 +52,8 @@ import { PromptRail } from './PromptRail'
 import { matchesShortcut } from '@/lib/shortcuts'
 import { promptTooltipText } from '@/lib/chat/promptMarks'
 import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
+import { isLongChat } from '@/lib/chat/search'
+import { useChatSearch } from './useChatSearch'
 import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
 import { useNowMinute } from './useNowMinute'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
@@ -743,6 +748,10 @@ export default function ChatPage() {
   const [activePromptIdx, setActivePromptIdx] = useState(0)
   /** True when the active prompt's bubble is scrolled out of view above the thread. */
   const [promptAboveViewport, setPromptAboveViewport] = useState(false)
+  /** In-chat search (5k.4): header bar + blue CSS-highlight matches. */
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const searchInputRef = useRef<HTMLInputElement>(null)
   /** True when the viewport sits >240px into the history above the end of the chat content. */
   const [scrolledUp, setScrolledUp] = useState(false)
   /** Assistant messages that arrived while scrolled up and haven't been seen yet. */
@@ -757,6 +766,13 @@ export default function ChatPage() {
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const { count: searchCount, current: searchCurrent, next: searchNext, prev: searchPrev } = useChatSearch({
+    active: searchOpen,
+    query: searchQuery,
+    messages,
+    contentRef,
+    scrollerRef: scrollRef,
+  })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
@@ -805,6 +821,28 @@ export default function ChatPage() {
     const target = Math.max(0, el.scrollTop + (nodeRect.top - elRect.top) - 78)
     el.scrollTo({ top: target, behavior: opts?.instant ? 'auto' : 'smooth' })
   }, [])
+  const openSearch = useCallback(() => {
+    // Searching pauses the send-anchor so found matches don't get pulled back.
+    if (anchorAnimRef.current !== null) {
+      cancelAnimationFrame(anchorAnimRef.current)
+      anchorAnimRef.current = null
+    }
+    scrollModeRef.current = null
+    anchoredUserIdRef.current = null
+    setSearchOpen(true)
+  }, [])
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false)
+    setSearchQuery('')
+  }, [])
+  useEffect(() => {
+    if (!searchOpen) return
+    const raf = requestAnimationFrame(() => {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [searchOpen])
   const handleActivePrompt = useCallback((index: number, above: boolean) => {
     activePromptIdxRef.current = index
     setActivePromptIdx((prev) => (prev === index ? prev : index))
@@ -813,6 +851,15 @@ export default function ChatPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat) return
+      if (matchesShortcut(e, 'chatFind')) {
+        e.preventDefault()
+        openSearch()
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus()
+          searchInputRef.current?.select()
+        })
+        return
+      }
       const t = e.target as HTMLElement | null
       const tag = t?.tagName?.toLowerCase()
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || t?.isContentEditable) return
@@ -828,7 +875,7 @@ export default function ChatPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [promptList, jumpToPrompt])
+  }, [promptList, jumpToPrompt, openSearch])
   // New-message notice: remember what was on screen while watching the bottom; anything that
   // arrives after the user scrolled into history counts as unread until the bottom is reached.
   const markSeen = useCallback(() => {
@@ -1025,6 +1072,8 @@ export default function ChatPage() {
     setPromptAboveViewport(false)
     activePromptIdxRef.current = 0
     setActivePromptIdx(0)
+    setSearchOpen(false)
+    setSearchQuery('')
     seenRef.current = null
     setEditingTitle(false)
     setAttachments([])
@@ -1089,6 +1138,65 @@ export default function ChatPage() {
     : null
   const unreadLabel =
     newBelowCount > 1 ? `${newBelowCount} new messages` : newBelowCount === 1 ? '1 new message' : newReplyStreaming ? 'New reply' : null
+  const searchArrowBtn =
+    'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35 disabled:hover:bg-transparent'
+  const searchBar = searchOpen ? (
+    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex h-8 min-w-0 max-w-[420px] flex-1 items-center gap-1 rounded-[8px] border border-[var(--bone-12)] bg-[var(--surface-nested)] pl-2.5 pr-1">
+        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+        <input
+          ref={searchInputRef}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (e.shiftKey) searchPrev()
+              else searchNext()
+            } else if (e.key === 'Escape') {
+              e.preventDefault()
+              closeSearch()
+            }
+          }}
+          placeholder="Search in chat"
+          aria-label="Search in chat"
+          className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-40)]"
+        />
+        <span className="shrink-0 whitespace-nowrap px-1 text-[12px] tabular-nums text-[var(--bone-50)]">
+          {searchQuery.trim() ? (searchCount > 0 ? `${searchCurrent + 1}/${searchCount}` : 'No matches') : ''}
+        </span>
+        <button
+          type="button"
+          aria-label="Previous match"
+          title="Previous match (Shift+Enter)"
+          disabled={searchCount === 0}
+          onClick={searchPrev}
+          className={searchArrowBtn}
+        >
+          <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          aria-label="Next match"
+          title="Next match (Enter)"
+          disabled={searchCount === 0}
+          onClick={searchNext}
+          className={searchArrowBtn}
+        >
+          <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      </div>
+      <button
+        type="button"
+        aria-label="Close search"
+        title="Close search (Esc)"
+        onClick={closeSearch}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+      >
+        <X className="h-4 w-4" strokeWidth={2} />
+      </button>
+    </div>
+  ) : null
   const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
   const splitViewActive = useStore((s) => s.splitViewActive)
@@ -1356,8 +1464,9 @@ export default function ChatPage() {
       {/* Header: title + actions (hidden on the empty landing screen) */}
       {!empty ? (
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-7">
-        <div className="flex min-w-0 items-center gap-2">
-          {canEditTitle ? (
+        <div className={cn('flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
+          {searchBar}
+          {searchOpen ? null : canEditTitle ? (
             editingTitle ? (
               <input
                 ref={titleInputRef}
@@ -1390,6 +1499,18 @@ export default function ChatPage() {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {!empty && !searchOpen && isLongChat(messages) ? (
+            <Tooltip content="Search in chat (Ctrl+F)">
+              <button
+                type="button"
+                aria-label="Search in chat"
+                onClick={openSearch}
+                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+              >
+                <Search className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </Tooltip>
+          ) : null}
           {mode === 'temp' && !empty ? (
             <Tooltip content="Clear chat">
               <button
