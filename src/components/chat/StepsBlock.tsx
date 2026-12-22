@@ -668,6 +668,9 @@ export function StepsBlock({
   const total = tools.length + (reasoning ? 1 : 0)
   const hasDetails = total > 0
   const canOpen = hasDetails || !streaming
+  // Before the first live status message arrives there is no arrow at all; once a status exists
+  // (streaming) or the row is settled, the disclosure arrow is consistently available.
+  const arrowVisible = canOpen && (!streaming || !!status?.trim())
   // Live rows appear even without tools/reasoning (waiting loader → status → frozen final summary).
   if (!streaming && !hasDetails && !finalStatus) return null
 
@@ -680,12 +683,12 @@ export function StepsBlock({
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}
-        disabled={!canOpen}
-        aria-expanded={canOpen ? openAll : undefined}
+        disabled={!arrowVisible}
+        aria-expanded={arrowVisible ? openAll : undefined}
         className={cn(
           'flex min-h-8 w-fit max-w-full items-center py-0.5 text-left text-[14px] text-[var(--bone-60)] transition-colors',
-          canOpen && 'hover:text-[var(--bone-100)]',
-          !canOpen && 'cursor-default pointer-events-none',
+          arrowVisible && 'hover:text-[var(--bone-100)]',
+          !arrowVisible && 'cursor-default pointer-events-none',
         )}
       >
         <StatusLine
@@ -697,11 +700,11 @@ export function StepsBlock({
           statusStartedAt={statusStartedAt}
           frozenMs={!streaming && finalStatus && hasDuration ? durationMs : undefined}
           showTimer={!!streaming || (!!finalStatus && hasDuration)}
-          trailing={canOpen ? <Arrow open={openAll} /> : undefined}
+          trailing={arrowVisible ? <Arrow open={openAll} /> : undefined}
         />
       </button>
 
-      {canOpen ? (
+      {arrowVisible ? (
         <Collapse open={openAll}>
           <div className="mt-1 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]">
             {hasDetails ? (

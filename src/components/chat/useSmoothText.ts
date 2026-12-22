@@ -21,12 +21,11 @@ const entries = new Map<string, Entry>()
 let ticker: ReturnType<typeof setInterval> | null = null
 
 function speedFor(backlog: number, targetLen: number, pos: number, streaming: boolean): number {
-  // Linear acceleration across the answer: start calm (~32 cps), rise steadily to ~130–210 cps
-  // depending on length; backlog only adds a small smooth nudge (no sudden speed jumps).
-  const progress = targetLen > 0 ? Math.min(1, pos / targetLen) : 0
-  const endSpeed = 126 + Math.min(84, targetLen * 0.065)
-  const base = 32 + progress * (endSpeed - 32) + Math.min(18, backlog * 0.06)
-  return streaming ? base : Math.min(520, Math.max(base * 1.55, backlog / 1.6))
+  void targetLen
+  // Linear acceleration over revealed distance: every revealed character adds a tiny, constant
+  // speed increment (32 → up to ~182 cps), so the gain is smooth and independent of target-size jumps.
+  const base = 32 + Math.min(150, pos * 0.14) + Math.min(12, backlog * 0.05)
+  return streaming ? base : Math.min(520, Math.max(base * 1.45, backlog / 1.8))
 }
 
 /** Reveal on a whole-word boundary so newly appearing words can fade in without re-fading old text. */

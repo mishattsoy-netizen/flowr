@@ -595,7 +595,9 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
   useIsoLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
-    const words = root.querySelectorAll<HTMLElement>('[data-word]')
+    // Table cells appear as complete rows; animating them looks like row flashing, so only
+    // prose words participate in the sequential fade.
+    const words = [...root.querySelectorAll<HTMLElement>('[data-word]')].filter((el) => !el.closest('table'))
     const formulas = root.querySelectorAll<HTMLElement>('.katex')
     // Remounting mid-reveal (chat switch / tab restore) must not replay the fade for existing text.
     if (!mountedRef.current) {
