@@ -2807,10 +2807,13 @@ a:focus:not(:focus-visible),
 
 
 /* Reserve the scrollbar gutter so the chat column never shifts when the scrollbar appears. */
+/* Fullscreen chat: a slightly thicker 6px scrollbar; split view keeps the thin 4px one. */
 .chat-thread-scroll { scrollbar-gutter: stable; overflow-anchor: none; }
+.chat-thread-scroll::-webkit-scrollbar { width: 6px; }
 /* Split view: the chat thread's scrollbar fades out while the pointer is outside the chat column.
    Opacity-only fade on the webkit thumb (no scrollbar-color: that would switch Chromium to
    native arrowed scrollbars). */
+.chat-scrollbar-auto::-webkit-scrollbar { width: 4px; }
 .chat-scrollbar-auto::-webkit-scrollbar-thumb {
   background-color: transparent;
   transition: background-color 180ms ease;
