@@ -22,6 +22,8 @@ interface PromptRailProps {
   prompts: { id: string; text: string }[]
   /** `instant` skips smooth scrolling (used while dragging across the rail). */
   onJump: (id: string, opts?: { instant?: boolean }) => void
+  /** Split view (another column beside chat): bar strip sits closer to the edge (30px vs 40px). */
+  splitView?: boolean
   /**
    * Active prompt index + whether that prompt's bubble is scrolled completely out of view above
    * the viewport (then the sticky "You asked" strip should show).
@@ -32,8 +34,9 @@ interface PromptRailProps {
 const TOOLTIP_DELAY_MS = 350
 /** Hit target = the 2px line plus its 5px gap (7px). */
 const LINE_HIT_HEIGHT = 7
-/** Rail sits this far from the thread's right edge (closer to the centre). */
+/** Bar strip inset from the thread's right edge: fullscreen 40px, split view 30px. */
 const RAIL_RIGHT_OFFSET = 40
+const RAIL_RIGHT_OFFSET_SPLIT = 30
 /** Pixels below the viewport top counted as "at the top" for the active prompt. */
 const ACTIVE_LINE = 16
 const ABOVE_MARGIN = 8
@@ -43,7 +46,7 @@ const ABOVE_MARGIN = 8
  * Rest: dim short lines in an 18px strip. Hover: the strip grows and the lines widen.
  * Click: scrolls to that prompt. Hover 350ms: tooltip with the prompt text (140 chars, 3 lines).
  */
-export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: PromptRailProps) {
+export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange, splitView = false }: PromptRailProps) {
   const [railH, setRailH] = useState(0)
   const [ys, setYs] = useState<number[]>([])
   /** Wide chat column → bar strip; narrow (split view) → dot strip near the edge; too tight → hidden. */
@@ -256,7 +259,9 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
   return (
     <div
       className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center"
-      style={{ marginRight: dots ? PROMPT_RAIL_DOTS_RIGHT_OFFSET : RAIL_RIGHT_OFFSET }}
+      style={{
+        marginRight: dots ? PROMPT_RAIL_DOTS_RIGHT_OFFSET : splitView ? RAIL_RIGHT_OFFSET_SPLIT : RAIL_RIGHT_OFFSET,
+      }}
     >
       <div
         ref={railRef}
