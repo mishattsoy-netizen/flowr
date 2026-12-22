@@ -654,6 +654,11 @@ export default function ChatPage() {
   const lastUserIdRef = useRef<string | null>(null)
   const loadedChatRef = useRef<string | null>(null)
   const activeChatKeyRef = useRef<string | null>(null)
+  const anchoredUserIdRef = useRef<string | null>(null)
+  const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
+  const anchorScrollingRef = useRef(false)
+  const spacerHRef = useRef(100)
+  const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
@@ -670,34 +675,87 @@ export default function ChatPage() {
     }
   }, [editingTitle])
 
-  // Scroll policy: one bottom jump when opening a static chat; sending (or entering a live chat)
-  // smoothly brings the latest user message near the top. After that nothing scrolls for you —
-  // no stream follow, no finish jump, no browser scroll-anchor teleports.
+  // Bottom runway is owned by a CSS variable so it can be resized synchronously from scroll /
+  // anchor handlers without React re-rendering or resetting it to a stale value.
+  const takeOverScroll = (el: HTMLDivElement) => {
+    // User started scrolling after a lower-third message was anchored: switch from "pinned at top"
+    // to free scroll. Cancel any in-flight smooth anchor at its current position, then shrink the
+    // runway to only what keeps the current viewport valid (no teleport, no big blank scroll area).
+    if (scrollModeRef.current !== 'anchor') return
+    scrollModeRef.current = 'free'
+    anchoredUserIdRef.current = null
+    if (anchorScrollingRef.current) {
+      anchorScrollingRef.current = false
+      el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
+    }
+    const withoutPad = el.scrollHeight - spacerHRef.current
+    applySpacer(el.scrollTop + el.clientHeight - withoutPad + 6)
+  }
+
+  const applySpacer = (height: number) => {
+    const next = Math.max(100, Math.ceil(height))
+    if (Math.abs(next - spacerHRef.current) < 1) return
+    spacerHRef.current = next
+    spacerRef.current?.style.setProperty('--chat-spacer', `${next}px`)
+  }
+
+  // Scroll policy: one bottom jump when opening a static chat. When sending a message that lands
+  // in the lower third of the visible chat, add just enough bottom runway so the user's bubble can
+  // become the first visible message at the top (extra space shrinks automatically as the answer
+  // grows). After that nothing scrolls for you — no stream follow, no finish jump.
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const chatKey = `${activeChatId ?? mode}`
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
-    const anchorUser = (id: string) => {
+    const freePad = (scroller: HTMLDivElement) => {
+      const withoutPad = scroller.scrollHeight - spacerHRef.current
+      return scroller.scrollTop + scroller.clientHeight - withoutPad + 6
+    }
+    const anchorUser = (id: string): boolean => {
+      const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
+      if (!node) return false
+      const elRect = el.getBoundingClientRect()
+      const nodeRect = node.getBoundingClientRect()
+      const relTop = nodeRect.top - elRect.top
+      // Only when the bubble lands in the lower third of the visible chat (or below the fold).
+      if (relTop < el.clientHeight * (2 / 3)) return false
+      const nodeTopContent = el.scrollTop + relTop
+      const withoutPad = el.scrollHeight - spacerHRef.current
+      const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
+      scrollModeRef.current = 'anchor'
+      anchoredUserIdRef.current = id
+      applySpacer(needed)
+      void el.scrollHeight
+      const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const target = Math.max(0, nodeTopContent - 12)
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
-          if (!node) return
-          const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
-          const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-        })
+        const cur = scrollRef.current
+        if (!cur || scrollModeRef.current !== 'anchor') return
+        anchorScrollingRef.current = true
+        cur.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
+        window.setTimeout(() => {
+          anchorScrollingRef.current = false
+        }, 900)
       })
+      return true
     }
     const chatChanged = activeChatKeyRef.current !== chatKey
     if (chatChanged) {
       activeChatKeyRef.current = chatKey
       loadedChatRef.current = null
+      anchoredUserIdRef.current = null
+      scrollModeRef.current = null
+      anchorScrollingRef.current = false
+      applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
       if (messages.length > 0) {
         loadedChatRef.current = chatKey
-        if (isStreaming && lastUser) anchorUser(lastUser.id)
-        else if (!isStreaming) {
+        if (isStreaming && lastUser) {
+          anchorUser(lastUser.id)
+          return
+        }
+        if (!isStreaming) {
           requestAnimationFrame(() => {
             const node = scrollRef.current
             if (node) node.scrollTop = node.scrollHeight
@@ -710,8 +768,27 @@ export default function ChatPage() {
       lastUserIdRef.current = lastUser.id
       if (isStreaming) {
         loadedChatRef.current = chatKey
-        anchorUser(lastUser.id)
+        const anchored = anchorUser(lastUser.id)
+        if (!anchored) {
+          scrollModeRef.current = null
+          anchoredUserIdRef.current = null
+        }
+        return
       }
+    }
+    if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
+      // Keep the anchored bubble fixed at the top while the answer grows: pad shrinks by exactly
+      // the content growth, so total scroll height stays constant (no scroll jumps).
+      const node = el.querySelector(`[data-msg-id="${CSS.escape(anchoredUserIdRef.current)}"]`) as HTMLElement | null
+      if (node) {
+        const nodeTopContent =
+          el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top
+        const withoutPad = el.scrollHeight - spacerHRef.current
+        applySpacer(nodeTopContent - 12 + el.clientHeight - withoutPad + 6)
+      }
+    } else if (scrollModeRef.current === 'free') {
+      // User took over scrolling: keep just the current viewport filled and no deep extra runways.
+      applySpacer(freePad(el))
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
@@ -1105,19 +1182,22 @@ export default function ChatPage() {
       <div
         ref={scrollRef}
         onWheel={(e) => {
-          // User takes over: cancel any in-flight smooth anchor scroll immediately.
           const el = e.currentTarget
-          el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
+          takeOverScroll(el)
         }}
         onTouchMove={(e) => {
           const el = e.currentTarget
-          el.scrollTo({ top: el.scrollTop, behavior: 'auto' })
+          takeOverScroll(el)
         }}
         onMouseUp={handleSelection}
         onScroll={(e) => {
           const el = e.currentTarget
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           if (selPopup) setSelPopup(null)
+          if (scrollModeRef.current === 'free') {
+            const withoutPad = el.scrollHeight - spacerHRef.current
+            applySpacer(el.scrollTop + el.clientHeight - withoutPad + 6)
+          }
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
       >
@@ -1159,7 +1239,6 @@ export default function ChatPage() {
                 key={m.id}
                 data-msg-id={m.id}
                 data-msg-role={m.role}
-                className={m.role === 'assistant' && i === messages.length - 1 ? 'pb-[100px]' : undefined}
               >
                 <MessageRow
                   m={m}
@@ -1175,7 +1254,7 @@ export default function ChatPage() {
               <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
             ) : null}
             {isCompressing ? <CompressionPendingCard /> : null}
-            <div aria-hidden="true" className="h-1 shrink-0" />
+            <div ref={spacerRef} aria-hidden="true" className="shrink-0" style={{ height: 'var(--chat-spacer, 100px)' }} />
           </div>
         )}
       </div>
