@@ -2808,3 +2808,22 @@ a:focus:not(:focus-visible),
 
 /* Reserve the scrollbar gutter so the chat column never shifts when the scrollbar appears. */
 .chat-thread-scroll { scrollbar-gutter: stable; overflow-anchor: none; }
+/* Split view: the chat thread's scrollbar fades out while the pointer is outside the chat column.
+   Opacity-only fade on the thumb (and on the Firefox scrollbar-color fallback). */
+.chat-scrollbar-auto {
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 180ms ease;
+}
+.chat-scrollbar-auto.is-scrollbar-visible {
+  scrollbar-color: var(--bone-15) transparent;
+}
+.chat-scrollbar-auto::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  transition: background-color 180ms ease;
+}
+.chat-scrollbar-auto.is-scrollbar-visible::-webkit-scrollbar-thumb {
+  background-color: var(--bone-15);
+}
+.chat-scrollbar-auto.is-scrollbar-visible::-webkit-scrollbar-thumb:hover {
+  background-color: var(--bone-30);
+}

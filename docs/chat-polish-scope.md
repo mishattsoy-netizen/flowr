@@ -129,3 +129,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 - Variants store the full alternate reply (content + tools + reasoning); no compression — acceptable for now.
 - Shortcut settings page is a display-only preview for all pre-existing entries; only the new chat keys are wired.
 - Retry on an older reply branches instead of truncating the current chat — no destructive history edits.
+
+## 8. Split view scrollbar fade
+
+- In split view (`splitViewActive`) the chat thread's scrollbar gets `chat-scrollbar-auto`: the thumb is transparent at rest and fades in (180ms, opacity only) when the pointer is anywhere over the chat column (`onMouseEnter`/`onMouseLeave` on the ChatPage root toggles `is-scrollbar-visible` on the scroller; includes the composer). Outside split view the scrollbar behaves as before. CSS lives next to `.chat-thread-scroll` in `globals.css` (webkit thumb + Firefox `scrollbar-color` fallback).

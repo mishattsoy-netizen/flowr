@@ -42,6 +42,7 @@ import {
   type UiMessage,
   type UiSummary,
 } from '@/data/chatStore'
+import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
@@ -95,10 +96,10 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
     att.chars ? `${formatCharCount(att.chars)} chars` : null,
   ].filter(Boolean).join(' · ')
   return (
-    <button
+    <Tooltip content={`${att.name} — click to open`} delay={400}>
+<button
       type="button"
       onClick={() => onOpen(att)}
-      title={`${att.name} — click to open`}
       className="flex h-11 w-[232px] max-w-full shrink-0 items-center gap-2 rounded-[10px] bg-[var(--bone-6)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover-bg)]"
     >
       {att.kind === 'image' && !att.error ? (
@@ -114,6 +115,7 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
         <span className="block truncate text-[11px] text-[var(--bone-50)]">{meta}</span>
       </span>
     </button>
+</Tooltip>
   )
 }
 
@@ -411,47 +413,52 @@ function MessageActions({ message }: { message: UiMessage }) {
         </Tooltip>
       ) : null}
       {message.content ? (
-        <button type="button" aria-label="Copy message" title="Copy" className={btn} onClick={() => void copy()}>
-          {copied ? (
-            <Check className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
-          ) : (
-            <Copy className="h-4 w-4" strokeWidth={2} />
-          )}
-        </button>
+        <Tooltip content="Copy" delay={300}>
+          <button type="button" aria-label="Copy message" className={btn} onClick={() => void copy()}>
+            {copied ? (
+              <Check className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
+            ) : (
+              <Copy className="h-4 w-4" strokeWidth={2} />
+            )}
+          </button>
+        </Tooltip>
       ) : null}
       {message.content ? (
-        <button
-          type="button"
-          aria-label="Reply to message"
-          title="Reply"
-          className={btn}
-          onClick={() => setReplyTo({ messageId: message.id, author: isUser ? 'you' : 'flowr', text: message.content })}
-        >
-          <Reply className="h-4 w-4" strokeWidth={2} />
-        </button>
+        <Tooltip content="Reply" delay={300}>
+          <button
+            type="button"
+            aria-label="Reply to message"
+            className={btn}
+            onClick={() => setReplyTo({ messageId: message.id, author: isUser ? 'you' : 'flowr', text: message.content })}
+          >
+            <Reply className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </Tooltip>
       ) : null}
       {!isUser ? (
         <>
-          <button
-            type="button"
-            aria-label="Good response"
-            title="Good response"
-            aria-pressed={vote === 'up'}
-            className={cn(btn, vote === 'up' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
-            onClick={() => setVote((v) => (v === 'up' ? null : 'up'))}
-          >
-            <ThumbsUp className="h-4 w-4" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            aria-label="Bad response"
-            title="Bad response"
-            aria-pressed={vote === 'down'}
-            className={cn(btn, vote === 'down' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
-            onClick={() => setVote((v) => (v === 'down' ? null : 'down'))}
-          >
-            <ThumbsDown className="h-4 w-4" strokeWidth={2} />
-          </button>
+          <Tooltip content="Good response" delay={300}>
+            <button
+              type="button"
+              aria-label="Good response"
+              aria-pressed={vote === 'up'}
+              className={cn(btn, vote === 'up' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
+              onClick={() => setVote((v) => (v === 'up' ? null : 'up'))}
+            >
+              <ThumbsUp className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </Tooltip>
+          <Tooltip content="Bad response" delay={300}>
+            <button
+              type="button"
+              aria-label="Bad response"
+              aria-pressed={vote === 'down'}
+              className={cn(btn, vote === 'down' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
+              onClick={() => setVote((v) => (v === 'down' ? null : 'down'))}
+            >
+              <ThumbsDown className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </Tooltip>
         </>
       ) : null}
     </div>
@@ -461,10 +468,12 @@ function MessageActions({ message }: { message: UiMessage }) {
 /** Compact history chip for a past error or interrupted reply (same system as Questions answered / Stopped by you). */
 function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: string; title?: string }) {
   return (
-    <div className="chip-compact w-fit pr-2.5" title={title}>
-      <span className="chip-compact-icon">{icon}</span>
-      <span className="chip-compact-label">{label}</span>
-    </div>
+    <Tooltip content={title} delay={400} disabled={!title}>
+      <div className="chip-compact w-fit pr-2.5">
+        <span className="chip-compact-icon">{icon}</span>
+        <span className="chip-compact-label">{label}</span>
+      </div>
+    </Tooltip>
   )
 }
 
@@ -1082,6 +1091,7 @@ export default function ChatPage() {
     newBelowCount > 1 ? `${newBelowCount} new messages` : newBelowCount === 1 ? '1 new message' : newReplyStreaming ? 'New reply' : null
   const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
+  const splitViewActive = useStore((s) => s.splitViewActive)
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -1319,6 +1329,8 @@ export default function ChatPage() {
   return (
     <div
       className="relative flex h-full min-h-0 w-full flex-1 flex-col bg-background"
+      onMouseEnter={() => scrollRef.current?.classList.add('is-scrollbar-visible')}
+      onMouseLeave={() => scrollRef.current?.classList.remove('is-scrollbar-visible')}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes('Files')) return
         e.preventDefault()
@@ -1359,18 +1371,19 @@ export default function ChatPage() {
                 className="h-8 w-[260px] rounded-[6px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
               />
             ) : (
-              <button
-                type="button"
-                onDoubleClick={() => {
-                  if (!activeConv) return
-                  setTitleDraft(activeConv.title)
-                  setEditingTitle(true)
-                }}
-                title="Double-click to rename"
-                className="max-w-[300px] truncate rounded-[6px] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)]"
-              >
-                {title}
-              </button>
+              <Tooltip content="Double-click to rename" delay={500} ignoreSuppression>
+                <button
+                  type="button"
+                  onDoubleClick={() => {
+                    if (!activeConv) return
+                    setTitleDraft(activeConv.title)
+                    setEditingTitle(true)
+                  }}
+                  className="max-w-[300px] truncate rounded-[6px] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)]"
+                >
+                  {title}
+                </button>
+              </Tooltip>
             )
           ) : (
             <span className="px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
@@ -1435,7 +1448,10 @@ export default function ChatPage() {
           setScrolledUp((prev) => (prev === up ? prev : up))
           if (selPopup) setSelPopup(null)
         }}
-        className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
+        className={cn(
+          'chat-thread-scroll min-h-0 flex-1 overflow-y-auto',
+          splitViewActive && 'chat-scrollbar-auto',
+        )}
       >
         {empty ? (
           <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
@@ -1506,16 +1522,17 @@ export default function ChatPage() {
         ) : null}
         {!empty && promptAboveViewport && activePrompt ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
-            <button
-              type="button"
-              onClick={() => jumpToPrompt(activePrompt.id)}
-              title="Jump to this prompt"
-              className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
-            >
-              <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
-              <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
-              <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            </button>
+            <Tooltip content="Jump to this prompt" delay={350} ignoreSuppression className="pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => jumpToPrompt(activePrompt.id)}
+                className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
+              >
+                <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
+                <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
+                <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              </button>
+            </Tooltip>
           </div>
         ) : null}
         {!empty && (scrolledUp || newBelowCount > 0 || newReplyStreaming) ? (
@@ -1531,15 +1548,16 @@ export default function ChatPage() {
                 <ArrowDown className="h-4 w-4" strokeWidth={2} />
               </button>
             ) : (
-              <button
-                type="button"
-                aria-label="Scroll to bottom"
-                title="Scroll to bottom"
-                onClick={scrollToLatest}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] text-[var(--bone-80)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
-              >
-                <ArrowDown className="h-4 w-4" strokeWidth={2} />
-              </button>
+              <Tooltip content="Scroll to bottom" delay={350} ignoreSuppression className="pointer-events-auto">
+                <button
+                  type="button"
+                  aria-label="Scroll to bottom"
+                  onClick={scrollToLatest}
+                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] text-[var(--bone-80)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
+                >
+                  <ArrowDown className="h-4 w-4" strokeWidth={2} />
+                </button>
+              </Tooltip>
             )}
           </div>
         ) : null}
