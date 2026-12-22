@@ -232,6 +232,17 @@ export const FlowrConfig = z
         confirm_writes: false,
         auto_compress_at: 0.9,
       }),
+    media: z
+      .object({
+        /** Local Whisper model downloaded on demand into .flowr/cache/media/models. */
+        whisper_model: z.enum(['tiny', 'base', 'small', 'medium', 'large-v3-turbo']).default('base'),
+        /** Empty = auto-detect; otherwise an ISO language code (en, cs, …). */
+        language: z.string().max(12).default(''),
+        max_duration_min: z.number().int().min(1).max(360).default(120),
+        /** Optional Netscape-format cookies file for yt-dlp (user-provided; site logins aren't bypassed). */
+        cookies_file: z.string().max(500).default(''),
+      })
+      .default({ whisper_model: 'base', language: '', max_duration_min: 120, cookies_file: '' }),
     shell: z
       .object({
         /** ask = approval card for every command · allowlist = listed programs run silently · auto = no prompts */

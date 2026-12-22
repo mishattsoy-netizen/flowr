@@ -49,6 +49,7 @@ export interface LocalConfigState {
   localUrls: { ollama_url: string; lmstudio_url: string };
   modelCapabilities?: Record<string, CapabilityOverrideState>;
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
+  media?: { whisper_model: string; language: string; max_duration_min: number; cookies_file: string };
   shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
   personalization: { instructions: string; about_you: string };
   memory: {
@@ -127,6 +128,7 @@ export const localClient = {
     web?: Record<string, unknown>;
     local?: Partial<LocalConfigState['localUrls']>;
     model_capabilities?: Record<string, CapabilityOverrideState>;
+    media?: Partial<NonNullable<LocalConfigState['media']>>;
     agent?: Partial<LocalConfigState['agent']>;
     shell?: Partial<LocalConfigState['shell']>;
     personalization?: Partial<LocalConfigState['personalization']>;
@@ -138,6 +140,7 @@ export const localClient = {
       web: LocalConfigState['web'];
       localUrls: LocalConfigState['localUrls'];
       modelCapabilities?: LocalConfigState['modelCapabilities'];
+      media?: LocalConfigState['media'];
       agent: LocalConfigState['agent'];
       shell: LocalConfigState['shell'];
       personalization: LocalConfigState['personalization'];

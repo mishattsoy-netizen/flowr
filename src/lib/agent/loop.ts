@@ -209,6 +209,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       signal,
       chatId: turn.chatId,
       requestApproval: turn.context?.approved,
+      emit,
     }
 
     const baseSystem = await deps.systemPrompt(turn)

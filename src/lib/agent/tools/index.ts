@@ -10,6 +10,7 @@ import { PRESETS, requestCapabilityTool, type AgentPresetConfig } from '../prese
 import { createRunCommandTool } from './shell'
 import { createAskUserTool } from './askUser'
 import { assetTools } from './assets'
+import { mediaTools } from './media'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
 
@@ -28,7 +29,7 @@ export interface BuiltinToolDeps {
 export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   const { repo } = deps
   const preset = deps.preset ?? PRESETS.default
-  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), createAskUserTool()]
+  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), ...mediaTools(repo), createAskUserTool()]
   if (deps.web && preset.capabilities.web) {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }

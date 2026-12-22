@@ -27,7 +27,7 @@ export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | nu
       return { status: 'ready', label: 'Image · sent as image', mode: 'image' };
     case 'video':
       if (att.error) return { status: 'error', label: att.error };
-      if (!cap.video) return { status: 'unsupported', label: `Video — not supported by ${name}` };
+      if (!cap.video) return { status: 'ready', label: 'Video · transcribe with media_transcribe', mode: 'reference' };
       return { status: 'ready', label: 'Video · sent as video', mode: 'video' };
     case 'pdf':
       // Like Hermes: model accepts file/PDF input → send the PDF as a file; otherwise extracted text.
@@ -49,7 +49,7 @@ export function attachmentState(att: AttachmentMeta, cap: ModelCapabilities | nu
     }
     case 'audio':
       if (att.error) return { status: 'error', label: att.error };
-      return { status: 'unsupported', label: 'Audio — transcription not supported yet' };
+      return { status: 'ready', label: 'Audio · transcribe with media_transcribe', mode: 'reference' };
     default:
       return att.error
         ? { status: 'error', label: att.error }

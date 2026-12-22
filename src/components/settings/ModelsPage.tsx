@@ -90,6 +90,11 @@ function temperatureWord(t: number): string {
   return "Unpredictable";
 }
 
+type MediaToolsStatus = {
+  tools: Record<'ytDlp' | 'ffmpeg' | 'ffprobe' | 'whisper', { available: boolean; source: string; version?: string }>
+  whisperModel: { name: string; ready: boolean; bytes: number }
+}
+
 export function ModelsPage() {
   const [cfg, setCfg] = useState<LocalConfigState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,6 +120,9 @@ export function ModelsPage() {
   const [capModel, setCapModel] = useState<string>("");
   const [detectedCaps, setDetectedCaps] = useState<ModelCapabilities | null>(null);
   const [capsLoading, setCapsLoading] = useState(false);
+  const [mediaStatus, setMediaStatus] = useState<MediaToolsStatus | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -166,6 +174,19 @@ export function ModelsPage() {
     }
     return out;
   }, [cfg]);
+
+  const refreshMediaStatus = async () => {
+    try {
+      const res = await fetch('/api/media/tools', { cache: 'no-store' })
+      if (res.ok) setMediaStatus((await res.json()) as MediaToolsStatus)
+    } catch {
+      /* non-blocking */
+    }
+  };
+
+  useEffect(() => {
+    void refreshMediaStatus()
+  }, []);
 
   useEffect(() => {
     if (capModel || localModelOptions.length === 0) return;
@@ -346,6 +367,38 @@ export function ModelsPage() {
     const next = { ...prev };
     delete next[capModel];
     void persistCapabilities(next, prev);
+  };
+  const saveMedia = async (patch: Partial<NonNullable<typeof cfg.media>>) => {
+    if (!cfg) return
+    const prev = cfg.media
+    const next = { whisper_model: 'base', language: '', max_duration_min: 120, cookies_file: '', ...(prev ?? {}), ...patch }
+    setCfg((p) => (p ? { ...p, media: next } : p))
+    setError(null)
+    setMediaNotice(null)
+    try {
+      const res = await localClient.patchConfig({ media: patch })
+      setCfg((p) => (p ? { ...p, media: res.media ?? next } : p))
+      void refreshMediaStatus()
+    } catch (err) {
+      setCfg((p) => (p ? { ...p, media: prev } : p))
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  };
+  const prepareMediaTools = async () => {
+    setMediaBusy(true)
+    setMediaNotice(null)
+    setError(null)
+    try {
+      const res = await fetch('/api/media/tools', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'prepare' }) })
+      const j = (await res.json()) as { error?: string; done?: string[] }
+      if (!res.ok) throw new Error(j.error || 'Could not prepare tools.')
+      setMediaNotice(j.done?.length ? `Ready: ${j.done.join(', ')}.` : 'Tools already ready.')
+      await refreshMediaStatus()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setMediaBusy(false)
+    }
   };
   const saveCapContextWindow = (raw: string) => {
     if (!capModel) return;
@@ -605,6 +658,95 @@ export function ModelsPage() {
             />
           </>
         )}
+      </SettingsSection>
+
+      <SettingsSection
+        label="Media transcription"
+        description="Transcribe YouTube and other public links (captions first, local Whisper fallback) or uploaded audio/video files. Free and local-first — no cloud speech API."
+      >
+        <SettingsRow
+          title="Whisper model"
+          description="Local whisper.cpp model used when captions aren’t available or for uploaded audio/video. Downloaded on demand into the vault cache."
+          control={
+            <Select
+              ariaLabel="Whisper model"
+              value={cfg.media?.whisper_model ?? "base"}
+              onChange={(v) => void saveMedia({ whisper_model: v })}
+              options={[
+                { value: "tiny", label: "Tiny — fastest, rough" },
+                { value: "base", label: "Base — fast (default)" },
+                { value: "small", label: "Small — balanced" },
+                { value: "medium", label: "Medium — slower, better" },
+                { value: "large-v3-turbo", label: "Large v3 Turbo — best, heavy" },
+              ]}
+              className="w-[260px]"
+            />
+          }
+        />
+        <SettingsRow
+          title="Spoken language"
+          description="Optional language hint for local transcription (en, cs, ru…). Leave empty to auto-detect; captions still use the original-language track."
+          control={
+            <TextInput
+              key={`media-lang-${cfg.media?.language ?? ""}`}
+              aria-label="Spoken language"
+              placeholder="Auto"
+              defaultValue={cfg.media?.language ?? ""}
+              onBlur={(e) => {
+                const v = e.currentTarget.value.trim().toLowerCase()
+                if (v !== (cfg.media?.language ?? "")) void saveMedia({ language: v === "auto" ? "" : v })
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur()
+              }}
+              className="w-[120px]"
+            />
+          }
+        />
+        <SettingsRow
+          title="Max media duration"
+          description="Longer files are rejected before download/transcription. Minutes (1–360)."
+          control={
+            <div className="flex items-center gap-2">
+              <TextInput
+                key={`media-dur-${cfg.media?.max_duration_min ?? 120}`}
+                type="number"
+                min={1}
+                max={360}
+                aria-label="Max media duration minutes"
+                defaultValue={String(cfg.media?.max_duration_min ?? 120)}
+                onBlur={(e) => {
+                  const n = Math.round(Number(e.currentTarget.value))
+                  if (Number.isFinite(n) && n !== (cfg.media?.max_duration_min ?? 120)) void saveMedia({ max_duration_min: n })
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur()
+                }}
+                className="w-[92px]"
+              />
+              <span className="text-[12px] text-[var(--bone-60)]">minutes</span>
+            </div>
+          }
+        />
+        <SettingsRow
+          title="Local tools"
+          description={
+            mediaStatus
+              ? `yt-dlp ${mediaStatus.tools.ytDlp.available ? "ready" : "will download on demand"} · ffmpeg ${mediaStatus.tools.ffmpeg.available ? "ready" : "will download on demand"} · whisper.cpp ${mediaStatus.tools.whisper.available ? "ready" : "will download on demand"} · ${mediaStatus.whisperModel.name} model ${mediaStatus.whisperModel.ready ? "ready" : "will download on demand"}`
+              : "Checking installed tools…"
+          }
+          control={
+            <SettingsButton disabled={mediaBusy} onClick={() => void prepareMediaTools()}>
+              {mediaBusy ? "Preparing…" : "Prepare tools"}
+            </SettingsButton>
+          }
+        />
+        {mediaNotice ? <div className="px-4 pb-3 text-[12.5px] text-[var(--bone-60)]">{mediaNotice}</div> : null}
+        {mediaStatus && mediaStatus.tools.ytDlp.source === "path" ? (
+          <div className="px-4 pb-3 text-[12px] text-[var(--bone-60)]">
+            Using system tools where already installed; Flowr stores managed downloads in this vault’s .flowr/tools folder.
+          </div>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection label="Creativity">

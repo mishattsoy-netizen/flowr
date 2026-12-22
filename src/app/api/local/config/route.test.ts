@@ -185,6 +185,25 @@ describe('/api/local/config', () => {
     expect(cleared.modelCapabilities).toEqual({});
   });
 
+
+  it('PUT media validates and persists transcription settings', async () => {
+    await initVault(vaultDir);
+    const okRes = await configRoute.PUT(req('PUT', { media: { whisper_model: 'small', language: 'CS', max_duration_min: 45, cookies_file: 'C:/cookies.txt' } }));
+    expect(okRes.status).toBe(200);
+    const j = await body(okRes);
+    expect(j.media).toEqual({ whisper_model: 'small', language: 'cs', max_duration_min: 45, cookies_file: 'C:/cookies.txt' });
+    const g = await body(await configRoute.GET());
+    expect(g.media.whisper_model).toBe('small');
+    expect(g.media.language).toBe('cs');
+    expect((await configRoute.PUT(req('PUT', { media: { whisper_model: 'huge' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { media: { language: 'not a language' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { media: { max_duration_min: 0 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { media: { max_duration_min: 361 } }))).status).toBe(400);
+    const auto = await body(await configRoute.PUT(req('PUT', { media: { language: 'auto' } })));
+    expect(auto.media.language).toBe('');
+    expect(auto.media.whisper_model).toBe('small');
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(

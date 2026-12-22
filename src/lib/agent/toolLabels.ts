@@ -132,6 +132,12 @@ function toolStatusCore(name: string, args?: unknown): string {
       const p = str(a.path) || str(a.id)
       return p ? `Attaching ${p.includes('/') ? fileName(p) : 'a saved file'}` : 'Attaching a saved file'
     }
+    case 'media_transcribe': {
+      const u = str(a.url)
+      const id = str(a.attachment_id)
+      if (u) return `Transcribing ${urlHost(u)}`
+      return id ? 'Transcribing audio locally' : 'Transcribing media'
+    }
     case 'read_attachment':
       return 'Reading an attachment'
     case 'view_attachment':
@@ -210,6 +216,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Searched chat assets'
     case 'attach_asset':
       return 'Attached a saved file'
+    case 'media_transcribe':
+      return 'Transcribed media'
     case 'read_attachment':
       return 'Read an attachment'
     case 'view_attachment':
@@ -231,6 +239,8 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.path) || str(a.id), 52)
     case 'web_extract':
       return urlLabel(str(a.url))
+    case 'media_transcribe':
+      return clip(str(a.url) || str(a.attachment_id), 52)
     case 'read_content':
     case 'update_content':
       return clip(str(a.path), 52)
@@ -334,6 +344,7 @@ export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' 
 export function toolKind(name: string): ToolKind {
   if (name.startsWith('delete')) return 'delete'
   if (name === 'ask_user') return 'question'
+  if (name === 'media_transcribe') return 'web'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'
   if (name.includes('task')) return 'task'

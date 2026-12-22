@@ -15,6 +15,7 @@ interface LocalState {
   web: FlowrConfig['web'];
   localUrls: FlowrConfig['local'];
   modelCapabilities: FlowrConfig['model_capabilities'];
+  media: FlowrConfig['media'];
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: FlowrConfig['shell'];
   personalization: FlowrConfig['personalization'];
@@ -41,6 +42,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     web: config.web,
     localUrls: config.local,
     modelCapabilities: config.model_capabilities,
+    media: config.media,
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     shell: config.shell,
     personalization: config.personalization,
@@ -83,6 +85,7 @@ export async function PUT(req: Request): Promise<Response> {
       memory?: unknown;
       ui?: unknown;
       model_capabilities?: unknown;
+      media?: unknown;
     }>(req);
     const patch: Record<string, unknown> = {};
     if (isObject(body.model)) patch.model = body.model;
@@ -222,6 +225,40 @@ export async function PUT(req: Request): Promise<Response> {
       }
       patch.model_capabilities = clean;
     }
+    if (body.media !== undefined) {
+      if (!isObject(body.media)) return fail(400, 'media must be an object.');
+      const cur = (patch.media as Record<string, unknown> | undefined) ?? {};
+      const next: Record<string, unknown> = { ...cur };
+      if (body.media.whisper_model !== undefined) {
+        if (!['tiny', 'base', 'small', 'medium', 'large-v3-turbo'].includes(String(body.media.whisper_model))) {
+          return fail(400, 'media.whisper_model must be tiny, base, small, medium or large-v3-turbo.');
+        }
+        next.whisper_model = body.media.whisper_model;
+      }
+      if (body.media.language !== undefined) {
+        if (typeof body.media.language !== 'string') return fail(400, 'media.language must be a string.');
+        const lang = body.media.language.trim().toLowerCase();
+        if (lang && lang !== 'auto' && !/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/.test(lang)) {
+          return fail(400, 'media.language must be empty, "auto", or a language code like "en" or "cs".');
+        }
+        next.language = lang === 'auto' ? '' : lang;
+      }
+      if (body.media.max_duration_min !== undefined) {
+        if (typeof body.media.max_duration_min !== 'number' || !Number.isFinite(body.media.max_duration_min)) {
+          return fail(400, 'media.max_duration_min must be a number.');
+        }
+        const mins = Math.round(body.media.max_duration_min);
+        if (mins < 1 || mins > 360) return fail(400, 'media.max_duration_min must be between 1 and 360.');
+        next.max_duration_min = mins;
+      }
+      if (body.media.cookies_file !== undefined) {
+        if (typeof body.media.cookies_file !== 'string' || body.media.cookies_file.length > 500) {
+          return fail(400, 'media.cookies_file must be a string up to 500 characters.');
+        }
+        next.cookies_file = body.media.cookies_file.trim();
+      }
+      patch.media = next;
+    }
     if (isObject(body.ui) && isObject(body.ui.chat)) {
       const chat = body.ui.chat;
       const next: Record<string, unknown> = {};
@@ -249,6 +286,7 @@ export async function PUT(req: Request): Promise<Response> {
       web: config.web,
       localUrls: config.local,
       modelCapabilities: config.model_capabilities,
+      media: config.media,
       agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
       shell: config.shell,
       personalization: config.personalization,

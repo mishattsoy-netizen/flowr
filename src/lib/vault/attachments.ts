@@ -337,7 +337,7 @@ export async function storeAttachment(
     } else if (kind === 'video') {
       // metadata only; duration parsing is a later pass
     } else if (kind === 'audio') {
-      meta.notice = 'Audio transcription isn’t available yet.';
+      // Transcribed on request by the media_transcribe tool (local whisper.cpp).
     } else {
       if (mime === 'application/msword' || mime === 'application/vnd.ms-powerpoint') {
         meta.notice = 'Legacy .doc/.ppt files aren’t supported — save as .docx/.pptx or PDF.';

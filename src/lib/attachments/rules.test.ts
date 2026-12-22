@@ -36,7 +36,7 @@ describe('attachment capability rules', () => {
     const v = att({ kind: 'video', name: 'clip.mp4', mime: 'video/mp4', path: 'assets/chat/aaaaaaaaaaaaaaaa.mp4' });
     expect(attachmentState(v, cap()).status).toBe('ready');
     const noVideo = cap({ video: false });
-    expect(attachmentState(v, noVideo).status).toBe('unsupported');
+    expect(attachmentState(v, noVideo)).toMatchObject({ status: 'ready', mode: 'reference', label: 'Video · transcribe with media_transcribe' });
   });
 
   it('sends PDFs as files when the model accepts PDF/file input, otherwise extracted text', () => {
@@ -50,8 +50,8 @@ describe('attachment capability rules', () => {
     expect(attachmentState(scanned, cap({ pdf: false })).status).toBe('unsupported');
   });
 
-  it('rejects audio and other binaries clearly', () => {
-    expect(attachmentState(att({ kind: 'audio', mime: 'audio/mpeg' }), cap()).status).toBe('unsupported');
+  it('allows audio for transcription and rejects other binaries clearly', () => {
+    expect(attachmentState(att({ kind: 'audio', mime: 'audio/mpeg' }), cap())).toMatchObject({ status: 'ready', mode: 'reference', label: 'Audio · transcribe with media_transcribe' });
     expect(attachmentState(att({ kind: 'other', mime: 'application/zip' }), cap()).status).toBe('unsupported');
   });
 

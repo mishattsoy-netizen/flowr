@@ -259,6 +259,8 @@ async function attachmentInputFromMetas(
           const cap = att.caption ? ` Caption: "${att.caption}"` : ''
           blocks.push(`[Previously attached image: ${att.name} — this model can’t view images.${cap}]`)
         }
+      } else if (att.kind === 'audio' || att.kind === 'video') {
+        blocks.push(`[Attached ${att.kind}: ${att.name} — id=${att.id}. This model can’t play media directly; call media_transcribe with attachment_id="${att.id}" if the user asks for a transcript or what was said.]`)
       } else {
         blocks.push(`[Previously attached file: ${att.name} — ${att.notice || att.error || 'contents not available to this model'}]`)
       }
@@ -443,7 +445,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let attachmentText = ''
           let retryAttachments: import('@/lib/attachments/types').AttachmentMeta[] = []
           let capabilities: import('@/lib/attachments/types').ModelCapabilities | null = null
-          let imageTwinTargets: import('@/lib/attachments/types').AttachmentMeta[] = []
+          const imageTwinTargets: import('@/lib/attachments/types').AttachmentMeta[] = []
           try {
             attachments = await resolveAttachmentsForSend(vaultDir, body.attachments, { temp: isTemp })
           } catch (e) {
@@ -487,6 +489,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               } else if (att.kind === 'text' || att.kind === 'pdf') {
                 const text = await readAttachmentText(vaultDir, att)
                 if (text.trim()) blocks.push(`[Attached file: ${att.name}]\n${text}`)
+              } else if (att.kind === 'audio' || att.kind === 'video') {
+                blocks.push(`[Attached ${att.kind}: ${att.name} — id=${att.id}. This model can’t play media directly; call media_transcribe with attachment_id="${att.id}" if the user asks for a transcript or what was said.]`)
               }
             }
             if (!prompt) prompt = 'Please see the attached files.'
@@ -1090,6 +1094,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 // instead of leaving the previous tool status frozen until the error card appears.
                 if (/^Connection problem\b/i.test(label)) {
                   sendStatus(label, false)
+                  break
+                }
+                // Media transcription emits real stage labels (captions → download → local whisper);
+                // show them instead of leaving a generic narration until the tool finishes.
+                if (/^(Fetching captions|Downloading audio|Converting audio|Preparing local transcription|Preparing audio|Transcribing audio locally)\b/i.test(label)) {
+                  sendStatus(label, ev.progress === true)
                   break
                 }
                 // All other engine/tool statuses (per-tool labels, Thinking/Answering) are superseded
