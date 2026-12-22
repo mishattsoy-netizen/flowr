@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronUp, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chatSessionKey, useChatStore } from "@/data/chatStore";
@@ -192,18 +192,6 @@ export function ActivityIsland() {
     [stopChat],
   );
 
-  // The wrapper animates its height to the content's measured height, so expanding
-  // simply grows upward from the bottom edge (no crossfade, no scale).
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const [contentH, setContentH] = useState(0);
-  // Measure after every render so pill ↔ card swaps and row changes animate to the right height.
-  useLayoutEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-    const h = el.offsetHeight;
-    setContentH((cur) => (cur === h ? cur : h));
-  }, [displayItems, pinned, expanded, hover]);
-
   if (!enabled) return null;
 
   const { shown, more } = topIslandItems(displayItems, ROW_LIMIT);
@@ -348,24 +336,17 @@ export function ActivityIsland() {
 
   return (
     <div
-      className="absolute bottom-full left-2 right-2 z-20 mb-2"
+      className={cn(
+        "absolute bottom-full left-2 right-2 z-20 mb-2 transition-[opacity,transform] duration-200 ease-out",
+        hasItems ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0",
+      )}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => {
         setHover(false);
         if (!pinned) setExpanded(false);
       }}
     >
-      <div
-        className={cn(
-          "relative overflow-hidden transition-[height] duration-200 ease-out",
-          !hasItems && "pointer-events-none",
-        )}
-        style={{ height: hasItems ? contentH : 0 }}
-      >
-        <div ref={contentRef} className="absolute inset-x-0 bottom-0">
-          {displayItems.length > 0 && (open ? card : pill)}
-        </div>
-      </div>
+      {displayItems.length > 0 && (open ? card : pill)}
     </div>
   );
 }

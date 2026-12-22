@@ -26,8 +26,8 @@
 - Sits in the left sidebar, floating **above** the Search · Plugins · vault block. It is absolutely positioned against the bottom of the tree area (8px inset, bottom edge ~8px above the utility divider) so it overlays the list instead of pushing rows up — no layout jump when it grows or shrinks.
 - Surface: `--surface-nested` over the sidebar, `rounded-[16px]` card / `rounded-[12px]` pill, one `border-[var(--bone-10)]` — **no shadow** and no new surface tokens.
 - Compact: one line, height 36px. Expanded: up to 280px wide (sidebar width − 16px), grows to content.
-- **Hidden when empty**: with zero items the island is not shown at all (no idle capsule); it appears and hides with a 200ms height animation.
-- **Motion**: the wrapper animates its measured height (200ms ease-out) with the content anchored to the bottom edge, so expanding simply grows upward; collapsing shrinks back down, and losing the last item slides the whole thing away. No crossfade, no scale, no shadow.
+- **Hidden when empty**: with zero items the island is not shown at all (no idle capsule); it fades/slides in and out (200ms, opacity + 4px translate) when it appears or loses its last item.
+- **Motion**: pill ↔ card switch is instant (no height/grow animation — a grow-up height animation was built and rejected), no crossfade, no scale, no shadow.
 - **Pin instead of collapse**: the card header has a pin button (persisted in localStorage) that keeps the island expanded while it has items; unpinned it expands on hover/click and folds on pointer leave. When pinned is off and items empty, it hides as usual.
 - Status dots are the indicator (same language as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot. The pill shows the top item's dot; expanded rows have a right-hand action — **Stop** while running, **arrow-right (Open)** when it is ready to open.
 - Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge.
