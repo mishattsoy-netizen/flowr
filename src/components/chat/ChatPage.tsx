@@ -721,7 +721,7 @@ export default function ChatPage() {
       if (relTop < el.clientHeight * (2 / 3)) return false
       const nodeTopContent = el.scrollTop + relTop
       const withoutPad = el.scrollHeight - spacerHRef.current
-      const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
+      const needed = nodeTopContent - 12 + el.clientHeight - withoutPad
       scrollModeRef.current = 'anchor'
       anchoredUserIdRef.current = id
       cancelAnchorAnim()
