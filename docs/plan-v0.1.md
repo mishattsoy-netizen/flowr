@@ -965,6 +965,14 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 - [x] Final answers stream into the message bubble; tool-hop text retracts via `text_reset` + narration; status row shows only short host labels, single line, label + timer + arrow centered on one row with 8px gaps.
 - [x] Windows multi-line commands run via PowerShell; interactive pages blocked with prompt + `run_command` guard until implemented.
 
+### Slice 5h — Chat formatting & rich markdown (next scope after status settle)
+- Scope + visual reference notes: `docs/chat-formatting-scope.md`.
+- Goal: match Claude's chat reading structure using Flowr tokens — calm heading/label hierarchy, paragraph and list breathing room, restrained weights, inline code pills, fenced code containers with copy button, responsive tables, underlined links, small web source pills, safe underline (`<u>`), dividers/blockquotes, and KaTeX math (`$…$` / `$$…$$`).
+- [ ] Refactor `ChatMarkdown` into focused renderers; add copy-button code blocks with language label, table wrapper styling, list/heading rhythm, inline link polish + source pills.
+- [ ] Add math support (`remark-math` + `rehype-katex` + `katex`, free MIT) and safe inline HTML allowlist for underline/ins; document new deps in `ARCHITECTURE.md`.
+- [ ] Update prompt formatting guidance (sparing headings, bullets/numbered steps, tables for comparisons, code fences with language, source links, LaTeX math).
+- [ ] Component tests for every markdown feature + sanitizer/copy/link safety + streaming stability; live visual QA against Claude reference screenshots.
+
 ### Slice 5f — Attachments v2 (next agent/UI slice)
 - [ ] **5f.1 Vault assets tool**: one read-only-by-scope tool with actions `list_assets`, `search_assets` (name/kind/date/size/message), and `attach_asset` to send an existing `assets/chat/*` file back into the current/next reply as a real attachment card. Restrict paths to the vault's `assets/chat`, reuse attachment metadata/store, no arbitrary FS access, require explicit user request to reuse/send, cap results, no shell access to `assets`. UI renders assistant-sent attachments with the same compact chips/viewer. Tests: path traversal, missing asset, duplicate attach, metadata lookup, chat round-trip.
 - [ ] **5f.2 Attachment recall v2** (Claude suggestions):

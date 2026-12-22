@@ -13,6 +13,8 @@ export interface PromptNarration {
   final: string
   /** True when `final` is the generic fallback and tool names can refine it. */
   genericFinal: boolean
+  /** Info-seeking tasks prefer the action summary (e.g. "Searched the web") over a past-tense echo. */
+  preferToolFinal: boolean
 }
 
 export const FINALIZING_STATUS = 'Writing the answer'
@@ -39,6 +41,11 @@ function normalizePrompt(prompt: string): string {
   const lines = prompt.replace(/\r/g, '').split('\n')
   while (lines.length && (/^\s*>\s*(You|Flowr):/i.test(lines[0]) || !lines[0].trim())) lines.shift()
   return lines.join(' ').replace(/\s+/g, ' ').trim()
+}
+
+/** Drop trailing second-task clauses ("... and write report in chat") from a subject. */
+function trimTrailingClause(raw: string): string {
+  return raw.replace(/\s+and\s+(?:write|create|make|give|send|tell|produce|summari[sz]e|report|explain|prepare|generate)\b.*$/i, '').trim()
 }
 
 function verbPair(verb: string): { ing: string; past: string } | null {
@@ -73,75 +80,83 @@ export function narratePrompt(prompt: string, hasAttachments = false): PromptNar
   const p = normalizePrompt(prompt)
   const generic = (): PromptNarration =>
     hasAttachments
-      ? { working: 'Reviewing your attachments', final: 'Reviewed your attachments', genericFinal: false }
-      : { working: 'Working on your request', final: 'Helped with your request', genericFinal: true }
+      ? { working: 'Reviewing your attachments', final: 'Reviewed your attachments', genericFinal: false, preferToolFinal: false }
+      : { working: 'Working on your request', final: 'Helped with your request', genericFinal: true, preferToolFinal: true }
   if (!p) return generic()
 
   if (/^(hi|hello|hey|yo|sup|thanks|thank you|good (morning|afternoon|evening)|how are you)\b[!.?\s]*$/i.test(p)) {
-    return { working: 'Replying', final: 'Replied', genericFinal: false }
+    return { working: 'Replying', final: 'Replied', genericFinal: false, preferToolFinal: false }
   }
 
   // "Summarize X and create a note" → keep both actions in the final summary.
   const sumNote = p.match(/^summari[sz]e\s+(.+?)\s+and\s+(?:create|write|make|save)\s+(?:a\s+)?note\b/i)
   if (sumNote) {
     const s = cleanSubject(sumNote[1])
-    if (s) return { working: `Summarizing ${s}`, final: `Summarized ${s} and created a note`, genericFinal: false }
+    if (s) return { working: `Summarizing ${s}`, final: `Summarized ${s} and created a note`, genericFinal: false, preferToolFinal: false }
+  }
+
+  const lookup = p.match(/^(?:find|figure|look)\s*(?:out|up)?\s+(?:who|what)\s+(?:is|was|are|were)?\s*(.+)$/i)
+  if (lookup) {
+    const s = cleanSubject(trimTrailingClause(lookup[1]))
+    const kind = /^\s*(?:find|figure|look)\s*(?:out|up)?\s+who/i.test(p) ? 'who' : 'what'
+    if (s) return { working: `Finding out ${kind} ${s} is`, final: `Answered ${kind} ${s} is`, genericFinal: false, preferToolFinal: true }
   }
 
   const who = p.match(/^(?:who|whos|who's)\s+(?:is|was|are|were)?\s*(.+)$/i)
   if (who) {
-    const s = cleanSubject(who[1])
-    if (s) return { working: `Finding out who ${s} is`, final: `Answered who ${s} is`, genericFinal: false }
+    const s = cleanSubject(trimTrailingClause(who[1]))
+    if (s) return { working: `Finding out who ${s} is`, final: `Answered who ${s} is`, genericFinal: false, preferToolFinal: true }
   }
 
   const what = p.match(/^what(?:\s+(?:is|was|are|were)|'s)\s+(.+)$/i)
   if (what) {
-    const s = cleanSubject(what[1])
-    if (s) return { working: `Finding out what ${s} is`, final: `Answered what ${s} is`, genericFinal: false }
+    const s = cleanSubject(trimTrailingClause(what[1]))
+    if (s) return { working: `Finding out what ${s} is`, final: `Answered what ${s} is`, genericFinal: false, preferToolFinal: true }
   }
 
   const how = p.match(/^how\s+(?:do|does|can|could|should|to)\s+(.+)$/i)
   if (how) {
     const s = cleanSubject(how[1])
-    if (s) return { working: `Figuring out how to ${s}`, final: `Explained how to ${s}`, genericFinal: false }
+    if (s) return { working: `Figuring out how to ${s}`, final: `Explained how to ${s}`, genericFinal: false, preferToolFinal: true }
   }
 
   const why = p.match(/^why\s+(?:is|are|was|were|does|do|did)\s+(.+)$/i)
   if (why) {
     const s = cleanSubject(why[1])
-    if (s) return { working: `Working out why ${s}`, final: `Explained why ${s}`, genericFinal: false }
+    if (s) return { working: `Working out why ${s}`, final: `Explained why ${s}`, genericFinal: false, preferToolFinal: true }
   }
 
   const summarize = p.match(/^(?:summari[sz]e|summary of|tl;?dr(?:\s+of)?)\s+(.+)$/i)
   if (summarize) {
     const s = cleanSubject(summarize[1])
-    if (s) return { working: `Summarizing ${s}`, final: `Summarized ${s}`, genericFinal: false }
+    if (s) return { working: `Summarizing ${s}`, final: `Summarized ${s}`, genericFinal: false, preferToolFinal: false }
   }
 
   const explain = p.match(/^explain\s+(.+)$/i)
   if (explain) {
     const s = cleanSubject(explain[1])
-    if (s) return { working: `Explaining ${s}`, final: `Explained ${s}`, genericFinal: false }
+    if (s) return { working: `Explaining ${s}`, final: `Explained ${s}`, genericFinal: false, preferToolFinal: false }
   }
 
   const help = p.match(/^help(?:\s+me)?(?:\s+with)?\s+(.+)$/i)
   if (help) {
     const s = cleanSubject(help[1])
-    if (s) return { working: `Helping with ${s}`, final: `Helped with ${s}`, genericFinal: false }
+    if (s) return { working: `Helping with ${s}`, final: `Helped with ${s}`, genericFinal: false, preferToolFinal: false }
   }
 
   const action = p.match(/^(look up|google|search|build|create|write|draft|make|plan|prepare|design|edit|update|fix|change|rewrite|improve|add|organize|research|find)\s+(.+)$/i)
   if (action) {
     const pair = verbPair(action[1].toLowerCase())
     const s = cleanSubject(action[2])
-    if (pair && s) return { working: `${pair.ing} ${s}`, final: `${pair.past} ${s}`, genericFinal: false }
+    const isSearch = /^(?:look up|google|search)$/i.test(action[1])
+    if (pair && s) return { working: `${pair.ing} ${s}`, final: `${pair.past} ${s}`, genericFinal: false, preferToolFinal: isSearch }
   }
 
   const review = p.match(/^(?:review|analy[sz]e|describe|inspect|check|compare|look at)\s+(.+)$/i)
   if (review) {
-    if (hasAttachments) return { working: 'Reviewing your attachments', final: 'Reviewed your attachments', genericFinal: false }
+    if (hasAttachments) return { working: 'Reviewing your attachments', final: 'Reviewed your attachments', genericFinal: false, preferToolFinal: false }
     const s = cleanSubject(review[1])
-    if (s) return { working: `Reviewing ${s}`, final: `Reviewed ${s}`, genericFinal: false }
+    if (s) return { working: `Reviewing ${s}`, final: `Reviewed ${s}`, genericFinal: false, preferToolFinal: false }
   }
 
   return generic()
@@ -194,21 +209,44 @@ export function hostToolStatus(toolName: string): string {
   }
 }
 
-/** Final frozen status phrase; refines the generic fallback using which tools actually ran. */
+/** Aggregate tool actions into a short Claude-style final row ("Searched the web", "Read 10 notes"). */
+export function toolNarration(toolNames: string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const n of toolNames) counts.set(n, (counts.get(n) ?? 0) + 1)
+  const c = (name: string) => counts.get(name) ?? 0
+  const parts: string[] = []
+  const web = c('web_search') + c('web_extract')
+  if (web > 0) parts.push('Searched the web')
+  const memories = c('brain_context')
+  if (memories > 0) parts.push(memories === 1 ? 'Recalled a memory' : `Recalled ${memories} memories`)
+  const reads = c('read_content')
+  if (reads > 0) parts.push(reads === 1 ? 'Read a note' : `Read ${reads} notes`)
+  const searches = c('search_content') + c('list_content')
+  if (searches > 0 && reads === 0) parts.push('Searched your notes')
+  const creates = c('create_content')
+  const edits = c('update_content')
+  if (creates > 0 && edits === 0) parts.push('Created a note')
+  else if (edits > 0) parts.push('Edited a note')
+  if (c('create_task') + c('update_tasks') > 0) parts.push('Updated your tasks')
+  if (c('list_tasks') > 0) parts.push('Checked your tasks')
+  const chats = c('list_chats') + c('search_chats') + c('read_chat')
+  if (chats > 0) parts.push('Checked past chats')
+  if (c('run_command') > 0) parts.push('Ran a command')
+  if (c('delete_vault_items') > 0) parts.push('Removed items')
+  if (!parts.length) return null
+  const picked = parts.slice(0, 2)
+  if (picked.length === 2) picked[1] = picked[1].charAt(0).toLowerCase() + picked[1].slice(1)
+  return picked.join(' and ')
+}
+
+/** Final frozen status phrase: action summary for info-seeking tasks, custom summary for longer tasks. */
 export function finalStatusFor(narration: PromptNarration, toolNames: string[], stopped = false): string | null {
   if (stopped) return null
   const set = new Set(toolNames)
   // A questionnaire ends the turn waiting for the user — don't claim the task was completed.
   if (set.has('ask_user')) return 'Asked you a few questions'
-  if (!narration.genericFinal) return narration.final
-  if (set.has('update_content') || set.has('create_content')) {
-    if (set.has('create_content') && !set.has('update_content')) return 'Created a note'
-    return 'Edited a note'
-  }
-  if (set.has('create_task') || set.has('update_tasks')) return 'Updated your tasks'
-  if (set.has('web_search') || set.has('web_extract')) return 'Answered your question'
-  if (set.has('brain_context') || set.has('brain_add_node') || set.has('brain_update_node')) return 'Recalled your memories'
-  if (set.has('list_content') || set.has('search_content') || set.has('read_content')) return 'Looked through your notes'
-  if (set.has('run_command')) return 'Ran a command'
+  const actions = toolNarration(toolNames)
+  if (narration.preferToolFinal && actions) return actions
+  if (narration.genericFinal) return actions || narration.final
   return narration.final
 }

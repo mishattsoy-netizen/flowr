@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator'
+import { finalStatusFor, hostToolStatus, narratePrompt, toolNarration } from './statusNarrator'
 
 describe('hierarchical status narration', () => {
   it('derives who/what/final phrases from the request', () => {
-    expect(narratePrompt('who is elon musk')).toEqual({
+    expect(narratePrompt('who is elon musk')).toMatchObject({
       working: 'Finding out who elon musk is',
       final: 'Answered who elon musk is',
       genericFinal: false,
+      preferToolFinal: true,
     })
     expect(narratePrompt('who is Timothée Chalamet?').final).toBe('Answered who Timothée Chalamet is')
     expect(narratePrompt('what is a vector database')).toMatchObject({
@@ -46,8 +47,19 @@ describe('hierarchical status narration', () => {
   it('refines the generic final label from tools and skips it when stopped', () => {
     const n = narratePrompt('go ahead and do it')
     expect(finalStatusFor(n, ['update_content'])).toBe('Edited a note')
-    expect(finalStatusFor(n, ['web_search'])).toBe('Answered your question')
+    expect(finalStatusFor(n, ['web_search'])).toBe('Searched the web')
     expect(finalStatusFor(n, ['web_search'], true)).toBeNull()
     expect(finalStatusFor(narratePrompt('build a study plan'), ['ask_user'])).toBe('Asked you a few questions')
+  })
+
+  it('uses action summaries instead of echoing info-seeking requests, and counts vault actions', () => {
+    const lookup = narratePrompt('find out who is b4ne.vfx and write report in chat')
+    expect(lookup).toMatchObject({ working: 'Finding out who b4ne.vfx is', final: 'Answered who b4ne.vfx is', preferToolFinal: true })
+    expect(finalStatusFor(lookup, ['web_search', 'web_extract'])).toBe('Searched the web')
+    expect(finalStatusFor(lookup, ['brain_context', 'brain_context', 'brain_context'])).toBe('Recalled 3 memories')
+    expect(finalStatusFor(lookup, Array(10).fill('read_content'))).toBe('Read 10 notes')
+    // action tasks keep their custom past-tense summary
+    expect(finalStatusFor(narratePrompt('build a study plan for next month'), ['create_content'])).toBe('Built a study plan for next month')
+    expect(toolNarration(['web_search', 'read_content'])).toBe('Searched the web and read a note')
   })
 })
