@@ -661,8 +661,8 @@ export default function ChatPage() {
   const wasStreamingRef = useRef(false)
   const anchorPad0Ref = useRef(0)
   const anchorContent0Ref = useRef(0)
-  const freezePad0Ref = useRef(0)
-  const freezeContent0Ref = useRef(0)
+  const [scrollLocked, setScrollLocked] = useState(false)
+  const scrollLockedRef = useRef(false)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -689,17 +689,18 @@ export default function ChatPage() {
       anchorAnimRef.current = null
     }
   }
+  const setLock = (locked: boolean) => {
+    scrollLockedRef.current = locked
+    setScrollLocked(locked)
+  }
   const takeOverScroll = (el: HTMLDivElement) => {
+    // While the anchor runway is closing (until the normal 100px gap is restored), scrolling is blocked.
+    if (scrollLockedRef.current) return
     if (finishAnimRef.current !== null) {
       cancelAnimationFrame(finishAnimRef.current)
       finishAnimRef.current = null
     }
-    if (scrollModeRef.current !== 'anchor') return
-    scrollModeRef.current = 'free'
-    anchoredUserIdRef.current = null
-    cancelAnchorAnim()
-    freezePad0Ref.current = spacerHRef.current
-    freezeContent0Ref.current = el.scrollHeight - spacerHRef.current
+    // Scroll is unlocked only after the runway reached 100px; after that normal native scrolling applies.
   }
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
@@ -734,6 +735,7 @@ export default function ChatPage() {
       const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
       scrollModeRef.current = 'anchor'
       anchoredUserIdRef.current = id
+      setLock(true)
       cancelAnchorAnim()
       applySpacer(needed)
       anchorPad0Ref.current = spacerHRef.current
@@ -823,6 +825,7 @@ export default function ChatPage() {
       const start = el.scrollTop
       if (start <= newMax + 1) {
         applySpacer(100)
+        setLock(false)
       } else {
         const pad0 = spacerHRef.current
         const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -836,27 +839,31 @@ export default function ChatPage() {
           const maxNow = Math.max(0, el.scrollHeight - el.clientHeight)
           if (el.scrollTop > maxNow) el.scrollTop = maxNow
           if (p < 1) finishAnimRef.current = requestAnimationFrame(step)
-          else finishAnimRef.current = null
+          else {
+            finishAnimRef.current = null
+            setLock(false)
+          }
         }
         finishAnimRef.current = requestAnimationFrame(step)
       }
       scrollModeRef.current = null
       anchoredUserIdRef.current = null
+      if (spacerHRef.current <= 101) setLock(false)
     }
     wasStreamingRef.current = isStreaming
 
     if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
-      // Absorb the runway as the answer grows: 92% of new content height removes pad, 8% extends
-      // the scrollable range (so you can scroll further down while the gap shrinks toward 100px).
+      // Close the runway automatically as the answer grows (1:1 with new content height). Scrolling
+      // stays blocked until the gap is back to the normal 100px; then normal scrolling resumes.
       const withoutPad = el.scrollHeight - spacerHRef.current
       const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
-      const desired = anchorPad0Ref.current - growth * 0.5
+      const desired = anchorPad0Ref.current - growth
       if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
-    } else if (scrollModeRef.current === 'free') {
-      const withoutPad = el.scrollHeight - spacerHRef.current
-      const growth = Math.max(0, withoutPad - freezeContent0Ref.current)
-      const desired = freezePad0Ref.current - growth * 0.5
-      if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
+      if (spacerHRef.current <= 101) {
+        scrollModeRef.current = null
+        anchoredUserIdRef.current = null
+        setLock(false)
+      }
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
@@ -1270,6 +1277,7 @@ export default function ChatPage() {
           if (selPopup) setSelPopup(null)
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
+        style={scrollLocked ? { overflowY: 'hidden' } : undefined}
       >
         {empty ? (
           <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
