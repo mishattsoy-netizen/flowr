@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertCircle,
   ArrowUp,
@@ -405,6 +406,8 @@ export function Composer(props: ComposerProps) {
   const [modelView, setModelView] = useState<'main' | 'models'>('main')
   const [effortOpen, setEffortOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [effortPos, setEffortPos] = useState<{ left: number; top: number } | null>(null)
+  const [agentPos, setAgentPos] = useState<{ left: number; top: number } | null>(null)
   const [query, setQuery] = useState('')
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -460,6 +463,43 @@ export function Composer(props: ComposerProps) {
     if (openMenu === 'model') void loadCfg()
   }, [openMenu, loadCfg])
 
+  // Other chat surfaces (e.g. error card "Switch model") ask the composer to open its model picker.
+  useEffect(() => {
+    const openPicker = () => {
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setOpenMenu('model')
+      setModelView('models')
+      setQuery('')
+      void loadCfg()
+    }
+    window.addEventListener('flowr:open-model-picker', openPicker)
+    return () => window.removeEventListener('flowr:open-model-picker', openPicker)
+  }, [loadCfg])
+
+  // Close portal submenus when the model menu closes, the window resizes or the chat scrolls.
+  useEffect(() => {
+    if (openMenu !== 'model') {
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setEffortPos(null)
+      setAgentPos(null)
+      return
+    }
+    const closeSubs = () => {
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setEffortPos(null)
+      setAgentPos(null)
+    }
+    window.addEventListener('resize', closeSubs)
+    window.addEventListener('scroll', closeSubs, true)
+    return () => {
+      window.removeEventListener('resize', closeSubs)
+      window.removeEventListener('scroll', closeSubs, true)
+    }
+  }, [openMenu])
+
   // Grow with the message (multi-line like Claude), capped, then scroll.
   useEffect(() => {
     const el = taRef.current
@@ -472,10 +512,14 @@ export function Composer(props: ComposerProps) {
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
+      const target = e.target as Element | null
+      if (target?.closest?.('[data-flowr-model-submenu]')) return
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpenMenu(null)
         setEffortOpen(false)
         setAgentOpen(false)
+        setEffortPos(null)
+        setAgentPos(null)
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -509,6 +553,18 @@ export function Composer(props: ComposerProps) {
 
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
+
+  const placeSubmenu = (rect: DOMRect, width: number, height: number): { left: number; top: number } => {
+    const gap = 4
+    const pad = 8
+    let left = rect.right + gap
+    if (left + width > window.innerWidth - pad) left = rect.left - width - gap
+    if (left < pad) left = Math.max(pad, window.innerWidth - width - pad)
+    let top = rect.bottom - height
+    if (top + height > window.innerHeight - pad) top = window.innerHeight - pad - height
+    if (top < pad) top = pad
+    return { left, top }
+  }
 
   const toggleMenu = (menu: 'plus' | 'model') => {
     setVoiceNote(null)
@@ -869,37 +925,54 @@ export function Composer(props: ComposerProps) {
                             type="button"
                             className={cn(ROW, effortOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
                             disabled={!thinkingOn}
-                            onClick={() => setEffortOpen((v) => !v)}
+                            onClick={(e) => {
+                              if (effortOpen) {
+                                setEffortOpen(false)
+                                setEffortPos(null)
+                                return
+                              }
+                              const height = cap.levels.length * 31 + 10
+                              setEffortPos(placeSubmenu(e.currentTarget.getBoundingClientRect(), 172, height))
+                              setEffortOpen(true)
+                            }}
                           >
                             <span className="flex-1 font-medium">Effort</span>
                             <span className="text-[12.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
                             <ChevronRight className={ICON} strokeWidth={2} />
                           </button>
-                          {effortOpen && thinkingOn ? (
-                            <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[172px]')}>
-                              {cap.levels.map((lvl) => {
-                                const active = lvl === effort
-                                return (
-                                  <button
-                                    key={lvl}
-                                    type="button"
-                                    className={ROW}
-                                    onClick={() => {
-                                      void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
-                                      setEffortOpen(false)
-                                      setOpenMenu(null)
-                                    }}
-                                  >
-                                    <span className="flex-1">{effortLabel(lvl)}</span>
-                                    {lvl === cap.recommendedLevel ? (
-                                      <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
-                                    ) : null}
-                                    {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          ) : null}
+                          {effortOpen && thinkingOn && effortPos && typeof document !== 'undefined'
+                            ? createPortal(
+                                <div
+                                  data-flowr-model-submenu
+                                  className={cn(PANEL, 'fixed z-[70] w-[172px]')}
+                                  style={{ left: effortPos.left, top: effortPos.top }}
+                                >
+                                  {cap.levels.map((lvl) => {
+                                    const active = lvl === effort
+                                    return (
+                                      <button
+                                        key={lvl}
+                                        type="button"
+                                        className={ROW}
+                                        onClick={() => {
+                                          void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
+                                          setEffortOpen(false)
+                                          setEffortPos(null)
+                                          setOpenMenu(null)
+                                        }}
+                                      >
+                                        <span className="flex-1">{effortLabel(lvl)}</span>
+                                        {lvl === cap.recommendedLevel ? (
+                                          <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
+                                        ) : null}
+                                        {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
+                                      </button>
+                                    )
+                                  })}
+                                </div>,
+                                document.body,
+                              )
+                            : null}
                         </div>
                       ) : null}
                     </>
@@ -910,7 +983,16 @@ export function Composer(props: ComposerProps) {
                     <button
                       type="button"
                       className={cn(ROW, agentOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
-                      onClick={() => setAgentOpen((v) => !v)}
+                      onClick={(e) => {
+                        if (agentOpen) {
+                          setAgentOpen(false)
+                          setAgentPos(null)
+                          return
+                        }
+                        const height = PRESET_IDS.length * 31 + 10
+                        setAgentPos(placeSubmenu(e.currentTarget.getBoundingClientRect(), 148, height))
+                        setAgentOpen(true)
+                      }}
                     >
                       <span className="flex-1 font-medium">Agent</span>
                       <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
@@ -918,29 +1000,37 @@ export function Composer(props: ComposerProps) {
                       </span>
                       <ChevronRight className={ICON} strokeWidth={2} />
                     </button>
-                    {agentOpen ? (
-                      <div className={cn(PANEL, 'bottom-0 left-full ml-1 w-[148px]')}>
-                        {PRESET_IDS.map((id) => {
-                          const active = id === effectivePreset
-                          return (
-                            <Tooltip key={id} content={PRESET_META[id].description} delay={400} ignoreSuppression>
-                              <button
-                                type="button"
-                                className={ROW}
-                                onClick={() => {
-                                  setAgentPreset(id)
-                                  setAgentOpen(false)
-                                  setOpenMenu(null)
-                                }}
-                              >
-                                <span className="flex-1">{PRESET_META[id].label}</span>
-                                {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
-                              </button>
-                            </Tooltip>
-                          )
-                        })}
-                      </div>
-                    ) : null}
+                    {agentOpen && agentPos && typeof document !== 'undefined'
+                      ? createPortal(
+                          <div
+                            data-flowr-model-submenu
+                            className={cn(PANEL, 'fixed z-[70] w-[148px]')}
+                            style={{ left: agentPos.left, top: agentPos.top }}
+                          >
+                            {PRESET_IDS.map((id) => {
+                              const active = id === effectivePreset
+                              return (
+                                <Tooltip key={id} content={PRESET_META[id].description} delay={400} ignoreSuppression>
+                                  <button
+                                    type="button"
+                                    className={ROW}
+                                    onClick={() => {
+                                      setAgentPreset(id)
+                                      setAgentOpen(false)
+                                      setAgentPos(null)
+                                      setOpenMenu(null)
+                                    }}
+                                  >
+                                    <span className="flex-1">{PRESET_META[id].label}</span>
+                                    {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
+                                  </button>
+                                </Tooltip>
+                              )
+                            })}
+                          </div>,
+                          document.body,
+                        )
+                      : null}
                   </div>
                   <div className="popup-divider" />
                   <button

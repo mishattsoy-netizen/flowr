@@ -52,6 +52,10 @@ export function ErrorCard({
       useChatStore.getState().newChat()
       return
     }
+    if (action.id === 'switch_model') {
+      window.dispatchEvent(new Event('flowr:open-model-picker'))
+      return
+    }
     const tab = action.tab ?? (action.id === 'open_usage' ? 'usage' : action.id === 'open_system' ? 'system' : action.id === 'open_providers' ? 'providers' : 'models')
     useStore.getState().openModal({ kind: 'settings', tab } as never)
   }
