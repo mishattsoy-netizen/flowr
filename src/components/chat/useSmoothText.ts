@@ -8,8 +8,14 @@ type Entry = {
   target: string
   streaming: boolean
   lastAt: number
+  /** Pre-roll: hold the first reveal until enough text is queued (or the wait cap elapses). */
+  started: boolean
+  firstTargetAt: number
   listeners: Set<() => void>
 }
+
+const PREROLL_CHARS = 28
+const PREROLL_MAX_MS = 450
 
 const entries = new Map<string, Entry>()
 let ticker: ReturnType<typeof setInterval> | null = null
@@ -19,7 +25,7 @@ function speedFor(backlog: number, targetLen: number, pos: number, streaming: bo
   // depending on length; backlog only adds a small smooth nudge (no sudden speed jumps).
   const progress = targetLen > 0 ? Math.min(1, pos / targetLen) : 0
   const endSpeed = 126 + Math.min(84, targetLen * 0.065)
-  const base = 32 + progress * (endSpeed - 32) + Math.min(34, backlog * 0.11)
+  const base = 32 + progress * (endSpeed - 32) + Math.min(18, backlog * 0.06)
   return streaming ? base : Math.min(520, Math.max(base * 1.55, backlog / 1.6))
 }
 
@@ -47,6 +53,20 @@ function tickAll() {
     e.lastAt = now
     if (e.pos > e.target.length) e.pos = e.target.length
     const backlog = e.target.length - e.pos
+    // Pre-roll buffer: let generation get slightly ahead so the reveal starts smooth (not word-by-word
+    // stutter). Bounded by time so slow local models never wait long for a buffer.
+    if (!e.started) {
+      if (e.target.length === 0) {
+        e.lastAt = now
+        continue
+      }
+      if (e.firstTargetAt === 0) e.firstTargetAt = now
+      const waited = now - e.firstTargetAt
+      if (backlog < PREROLL_CHARS && e.streaming && waited < PREROLL_MAX_MS) {
+        continue
+      }
+      e.started = true
+    }
     if (backlog > 0) {
       e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.target.length, e.pos, e.streaming) * dt)
     }
@@ -89,7 +109,16 @@ function syncEntry(id: string, target: string, streaming: boolean): Entry | null
     if (adopted) {
       e = adopted
     } else if (streaming) {
-      e = { pos: 0, cut: 0, target, streaming: true, lastAt: performance.now(), listeners: new Set() }
+      e = {
+        pos: 0,
+        cut: 0,
+        target,
+        streaming: true,
+        lastAt: performance.now(),
+        started: false,
+        firstTargetAt: target.length > 0 ? performance.now() : 0,
+        listeners: new Set(),
+      }
       entries.set(id, e)
     } else {
       return null
@@ -99,6 +128,12 @@ function syncEntry(id: string, target: string, streaming: boolean): Entry | null
   if (target.length < e.pos) {
     e.pos = target.length
     e.cut = target.length
+  }
+  if (target.length === 0) {
+    e.started = false
+    e.firstTargetAt = 0
+  } else if (!e.started && e.firstTargetAt === 0) {
+    e.firstTargetAt = performance.now()
   }
   e.target = target
   e.streaming = streaming
