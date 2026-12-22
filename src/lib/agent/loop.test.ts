@@ -483,6 +483,48 @@ describe('built-in loop — retries and errors', () => {
     expect(events.some((e) => e.type === 'done')).toBe(false)
   })
 
+  it('gives Gemini high-demand/server failures 4 retries instead of 2, then succeeds', async () => {
+    let calls = 0
+    const client: ModelClient = {
+      label: 'gemini',
+      async chat(req) {
+        calls += 1
+        if (calls <= 4) {
+          throw new ModelError('gemini', 'Gemini error: This model is currently experiencing high demand.', { status: 503, retryable: true })
+        }
+        req.onDelta?.('ok')
+        return { text: 'ok', toolCalls: [], finishReason: 'stop' }
+      },
+    }
+    const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
+    expect(calls).toBe(5)
+    const statuses = events.filter((e) => e.type === 'status').map((e) => (e.type === 'status' ? e.label : ''))
+    expect(statuses).toContain('Connection problem — retrying (4/4)…')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 1 })
+  })
+
+  it('emits retry_reset after a mid-stream error so partial text can be replaced', async () => {
+    let calls = 0
+    const client: ModelClient = {
+      label: 'gemini',
+      async chat(req) {
+        calls += 1
+        if (calls === 1) {
+          req.onDelta?.('partial ')
+          throw new ModelError('gemini', 'Gemini error: high demand', { status: 503, retryable: true })
+        }
+        req.onDelta?.('full answer')
+        return { text: 'full answer', toolCalls: [], finishReason: 'stop' }
+      },
+    }
+    const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
+    const types = events.map((e) => e.type)
+    expect(calls).toBe(2)
+    expect(types).toContain('retry_reset')
+    expect(types.indexOf('retry_reset')).toBeGreaterThan(types.indexOf('text'))
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'full answer', steps: 1 })
+  })
+
   it('a non-retryable error stops immediately', async () => {
     const { client, calls } = scriptedModel([{ throw: new ModelError('fake', 'bad key', { status: 401, retryable: false }) }])
     const events = await run(makeEngine(client, makeTools([])), { prompt: 'go' })
