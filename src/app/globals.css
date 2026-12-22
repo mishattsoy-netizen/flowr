@@ -800,8 +800,8 @@ html {
 
 /* Minimalist Custom Scrollbars - Universal */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 /* Firefox only (Webkit will use the rules above) */
@@ -812,7 +812,13 @@ html {
   }
 }
 
-::-webkit-scrollbar-button {
+/* No arrow buttons on any scrollbar (all single-track / start / end variants). */
+::-webkit-scrollbar-button,
+::-webkit-scrollbar-button:single-button,
+::-webkit-scrollbar-button:vertical:start:decrement,
+::-webkit-scrollbar-button:vertical:end:increment,
+::-webkit-scrollbar-button:horizontal:start:decrement,
+::-webkit-scrollbar-button:horizontal:end:increment {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
@@ -874,8 +880,8 @@ html {
 }
 
 .scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
@@ -941,14 +947,8 @@ html {
   background: var(--bone-40) !important;
 }
 
-.scrollbar-hover {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-.scrollbar-hover.is-scrolling {
-  scrollbar-color: var(--bone-20) transparent;
-}
+/* No scrollbar-width / scrollbar-color here: in Chromium 121+ those properties switch the
+   element to native OS scrollbars (with arrow buttons), which would bypass the webkit rules above. */
 
 .custom-scrollbar {
   /* Removed scrollbar-width: thin to allow full -webkit customization in Chrome */
@@ -2059,7 +2059,7 @@ a:focus:not(:focus-visible),
 
 /* Floating menu / select list scrollbar — thin, stays inside the rounded card */
 .flowr-menu-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .flowr-menu-scroll::-webkit-scrollbar-track {
   background: transparent;
@@ -2809,14 +2809,8 @@ a:focus:not(:focus-visible),
 /* Reserve the scrollbar gutter so the chat column never shifts when the scrollbar appears. */
 .chat-thread-scroll { scrollbar-gutter: stable; overflow-anchor: none; }
 /* Split view: the chat thread's scrollbar fades out while the pointer is outside the chat column.
-   Opacity-only fade on the thumb (and on the Firefox scrollbar-color fallback). */
-.chat-scrollbar-auto {
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 180ms ease;
-}
-.chat-scrollbar-auto.is-scrollbar-visible {
-  scrollbar-color: var(--bone-15) transparent;
-}
+   Opacity-only fade on the webkit thumb (no scrollbar-color: that would switch Chromium to
+   native arrowed scrollbars). */
 .chat-scrollbar-auto::-webkit-scrollbar-thumb {
   background-color: transparent;
   transition: background-color 180ms ease;
