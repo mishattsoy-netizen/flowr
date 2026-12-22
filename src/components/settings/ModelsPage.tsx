@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Minus, Plus, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
 import { PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
@@ -136,6 +136,7 @@ export function ModelsPage() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [modelBusy, setModelBusy] = useState<string | null>(null);
+  const [mediaAdvancedOpen, setMediaAdvancedOpen] = useState(false);
   const handledDownloadsRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
@@ -856,6 +857,34 @@ export function ModelsPage() {
             )
           })}
         </div>
+        {mediaNotice ? <div className="px-4 pb-3 text-[12.5px] text-[var(--bone-60)]">{mediaNotice}</div> : null}
+        <button
+          type="button"
+          aria-expanded={mediaAdvancedOpen}
+          onClick={() => setMediaAdvancedOpen((v) => !v)}
+          className={cn(
+            "flex w-full items-center gap-1.5 px-4 py-3 text-left text-[13px] font-medium leading-[18px] text-[var(--bone-90)] hover:text-[var(--bone-100)]",
+            FOCUS_RING,
+          )}
+        >
+          <span>Advanced</span>
+          <ChevronRight
+            className={cn("h-4 w-4 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out", mediaAdvancedOpen && "rotate-90")}
+            strokeWidth={2}
+          />
+          {!mediaAdvancedOpen ? (
+            <span className="ml-auto truncate pl-3 text-[12px] font-normal text-[var(--bone-60)]">
+              Language · duration · shared tools · disk use
+            </span>
+          ) : null}
+        </button>
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+            mediaAdvancedOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="overflow-hidden">
         <SettingsRow
           title="Spoken language"
           description="Optional language hint for local transcription (en, cs, ru…). Leave empty to auto-detect; captions still use the original-language track."
@@ -931,12 +960,13 @@ export function ModelsPage() {
             description={`Managed tools ${friendlyMB(mediaStatus.storage.toolsBytes)} · Whisper models ${friendlyMB(mediaStatus.storage.modelsBytes)} · total ${friendlyMB(mediaStatus.storage.totalBytes)} in .flowr/tools + .flowr/cache/media. System-wide tools (PATH) and settings JSON aren’t counted here.`}
           />
         ) : null}
-        {mediaNotice ? <div className="px-4 pb-3 text-[12.5px] text-[var(--bone-60)]">{mediaNotice}</div> : null}
         {mediaStatus && mediaStatus.tools.ytDlp.source === "path" ? (
           <div className="px-4 pb-3 text-[12px] text-[var(--bone-60)]">
             Using system tools where already installed; Flowr stores managed downloads in this vault’s .flowr/tools folder.
           </div>
         ) : null}
+          </div>
+        </div>
       </SettingsSection>
 
       <SettingsSection label="Creativity">
