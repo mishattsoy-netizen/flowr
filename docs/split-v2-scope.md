@@ -1,0 +1,80 @@
+# Split v2 scope (chat as a pane, multi-tool columns)
+
+> Status: **brainstormed** (2026-12-23), not started. Supersedes the current "split = two entity columns + global tab strip + sidebar chat list" model.
+> Goal: chat becomes a first-class **pane** that lives beside whatever you are doing; split becomes a two-slot multi-tool workspace (pages, chat, terminal, browser, launcher) without navigation turning into a mess.
+
+## Decisions (locked with the user)
+
+### 1. Model: two slots, one tool each
+
+- Max two columns. **Keep current 50/50 sizing** and divider drag; fullscreen = maximize a column (state, not a third mode).
+- A slot holds one **tool**: `Chat` (a chat session) · `Page` (note / canvas) · `Terminal` · `Browser` · `Launcher` (empty state).
+- Hard rules only where it is nonsense: **no chat beside chat**, **no same note twice**. Everything else is allowed (note | note, note | canvas, chat | anything, terminal | anything).
+- No "X forbids Y" pairing rules — the launcher only *ranks* sensible combinations.
+- **Swap button kept** in each column header.
+
+### 2. Column header (split mode)
+
+Each column header: `title · back/forward · picker (+ popup) · swap ⇄ · lock 🔒`.
+
+- **Picker / "+" popup** lists: open strip items (pages), plus **Browser**, **Terminal**, **Launcher** (bare/empty column — included; harmless, lets you clear a column).
+- Chat panes use the **chat header** (same header as fullscreen chat: title, model pill, history, new chat, temp, export, expand) — chat always has its own header in both modes.
+
+### 3. Lock (= pin a column)
+
+- **Radio-style**: locking a column pins it; only one column can be locked (locking one unpins the other). Locked column ignores sidebar clicks and picker replacements; the **other column is the sidebar target**.
+- **Both unlocked → focus decides**: the column you last clicked/typed in receives sidebar clicks. The focused column gets a **subtle blue stroke around the whole column** (1 px, brand blue at low opacity) + a **very faint blue gradient at the bottom edge** (fading upward, not bright) — no header-only highlight.
+- Lock button in each column header; hidden in single-column mode.
+- **Chat pin = "chat only" mode**: when the chat pane is locked in split, **hide "Chat" from the sidebar nav** (nothing left can replace chat; chats are switched via the pane header popup). Sidebar clicks then always go to the other column. No separate feature — it is the lock plus this one rule.
+
+### 4. Chat pane (chat hardware)
+
+- Chat stops being only a page; it can live in a split column (pane) with its own header. **Fullscreen chat page is kept** (single-column mode: "Chat" in sidebar opens the fullscreen chat page as today).
+- **Sidebar chat list (the Chat section listing conversations) is removed** — "Sidebar chat list dies" means the list, not the page. Chats are listed in the pane header popup only.
+- Sidebar "Chat" item behaviour: single mode → opens fullscreen chat; split mode (chat pane not pinned) → opens/focuses the chat pane; hidden when the chat pane is pinned.
+- **Chat history popup** (pane header, top-right): a popup of at most **5 visible rows** (inner scroll if more). Row = chat title (truncated) + **activity dot** (blue running, yellow needs-you, white ready/unread, red error — same palette as island/sidebar) + dim short time (`5m`, `2h`, `3d`, no "ago").
+  - Small **search input** at the top when there are more than ~5 chats; footer **"All chats…"** opening the full list.
+  - Next to the history button: **+** (new chat, instant) and **temp** (temporary chat toggle).
+- Clicking a chat in the popup/history loads it into the chat pane (does not disturb the other column).
+
+### 5. Split toggle (always visible, top-right)
+
+- One always-visible split button in the top bar.
+- No chat pane open → opens the **chat pane** on the right (common case).
+- A chat pane already open / any other split state → closes the second column (single mode). Opening a split when the second slot is free shows the **launcher**.
+
+### 6. Empty slot = launcher
+
+Launcher = compact start page in the slot, **ranked by what the other slot holds** (a ranking, not a restriction):
+
+| other slot holds | launcher leads with |
+|---|---|
+| a note / canvas | Chat about this · New note · Canvas · Terminal here · Recent files |
+| a chat | New note · Canvas · Recent files · Terminal · Browser |
+| dashboard / home | Continue recent chat · New chat · New note · Terminal |
+| terminal | Recent files · New note · Chat about this |
+
+- Plus an **"open anything…"** search row at the bottom (quick-open) so nothing is blocked.
+- Recently edited/opened files (`recentEntityIds`) is the anchor list.
+
+### 7. Tabs
+
+- **Single-column mode keeps the tab strip** for vault pages only (notes/canvases/folders; main pages Home/Tasks/Chat already excluded).
+- **Split mode: no global tab strip** — each column has its own header (title + back/forward + picker + swap + lock).
+
+### 8. Terminal and browser (deferred, agreed scope)
+
+- **Terminal**: later slice (not urgent; after the split rework, "with skills or now, wire later"). Design when built: node-pty + xterm pane; agent shares the same shell through the existing approval bridge; cwd rule (vault root by default) to be decided then.
+- **Browser**: user-only webview pane first; agent driving it is a separate later slice on the same webview. Not in v1 of split v2.
+- Interactive page tool: later.
+
+## Not doing
+
+- No third column; no global tab strip as a third navigation layer in split; no arbitrary pairing bans; no separate "sidebar chat" mechanism — one chat pane, one header.
+
+## Open / to decide during build
+
+- Exact intensity of the locked-column stroke + bottom gradient (target: visible at a glance, never bright).
+- Launcher card contents per tool page type (dashboard/terminal/browser).
+- "All chats…" target (fullscreen chat list page vs big popup) — probably a full-height popup in the pane.
+- Ordering of slices (suggested: lock/swap/headers + chat pane shell first, then popup + history, then launcher, then terminal/browser).
