@@ -50,7 +50,6 @@ import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
 import { matchesShortcut } from '@/lib/shortcuts'
-import { promptTooltipText } from '@/lib/chat/promptMarks'
 import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
 import { isLongChat } from '@/lib/chat/search'
 import { useChatSearch } from './useChatSearch'
@@ -752,6 +751,7 @@ export default function ChatPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const stickyPromptTextRef = useRef<HTMLSpanElement>(null)
   /** True when the viewport sits >240px into the history above the end of the chat content. */
   const [scrolledUp, setScrolledUp] = useState(false)
   /** Assistant messages that arrived while scrolled up and haven't been seen yet. */
@@ -843,6 +843,24 @@ export default function ChatPage() {
     })
     return () => cancelAnimationFrame(raf)
   }, [searchOpen])
+  // Single-prompt chats have no rail; still track whether that prompt scrolled out of view above.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || promptList.length !== 1) return
+    const update = () => {
+      const node = el.querySelector(`[data-msg-id="${CSS.escape(promptList[0].id)}"]`) as HTMLElement | null
+      if (!node) return
+      const scRect = el.getBoundingClientRect()
+      const bottom = el.scrollTop + (node.getBoundingClientRect().bottom - scRect.top)
+      const above = bottom <= el.scrollTop + 8
+      setPromptAboveViewport((prev) => (prev === above ? prev : above))
+      activePromptIdxRef.current = 0
+      setActivePromptIdx((prev) => (prev === 0 ? prev : 0))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    return () => el.removeEventListener('scroll', update)
+  }, [promptList])
   const handleActivePrompt = useCallback((index: number, above: boolean) => {
     activePromptIdxRef.current = index
     setActivePromptIdx((prev) => (prev === index ? prev : index))
@@ -1138,17 +1156,32 @@ export default function ChatPage() {
     : null
   const unreadLabel =
     newBelowCount > 1 ? `${newBelowCount} new messages` : newBelowCount === 1 ? '1 new message' : newReplyStreaming ? 'New reply' : null
+  const stickyPromptText = activePrompt ? activePrompt.text.replace(/\s+/g, ' ') : ''
+  // Sticky prompt is one line with a capped width: fade the right edge only when the text overflows.
+  useEffect(() => {
+    const el = stickyPromptTextRef.current
+    if (!el) return
+    const apply = () => {
+      const overflow = el.scrollWidth > el.clientWidth + 1
+      const mask = overflow ? 'linear-gradient(to right, black calc(100% - 26px), transparent 100%)' : ''
+      el.style.maskImage = mask
+      el.style.webkitMaskImage = mask
+    }
+    apply()
+    const raf = requestAnimationFrame(apply)
+    return () => cancelAnimationFrame(raf)
+  }, [stickyPromptText, promptAboveViewport])
   const stickyPromptPill = activePrompt ? (
     <Tooltip content="Jump to this prompt" delay={350} ignoreSuppression className="pointer-events-auto">
       <button
         type="button"
         onClick={() => jumpToPrompt(activePrompt.id)}
-        className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
+        className="pointer-events-auto flex max-w-[min(80%,460px)] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-85)] transition-colors hover:text-[var(--bone-100)]"
       >
-        <span className="shrink-0 text-[10px] font-medium uppercase leading-none tracking-[0.07em] text-[var(--bone-40)]">You</span>
-        <span className="h-3 w-px shrink-0 bg-[var(--bone-15)]" aria-hidden="true" />
-        <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
-        <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <span ref={stickyPromptTextRef} className="min-w-0 overflow-hidden whitespace-nowrap">
+          {stickyPromptText}
+        </span>
+        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--bone-55)]" strokeWidth={2} />
       </button>
     </Tooltip>
   ) : null
