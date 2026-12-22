@@ -1,0 +1,284 @@
+# Flowr Notes — solid-page editor scope (Tiptap)
+
+> Status: **locked & scoped, not started** (2026-12-23).
+> Supersedes the earlier "Note editor: keep custom block editor, freeze for v0.1" decision.
+> Tiptap is the engine; Flowr owns **all** UI. Vault `.md` files stay the source of truth.
+> Whiteboard is a separate effort (`docs/whiteboard-scope.md`) and is not part of this scope.
+
+## Locked decisions
+
+1. **Notes become one solid page**, not a visible block editor. One continuous editable
+   document like Google Docs / Claude Docs: no per-block borders, handles, cards, or
+   block menus. Structure (paragraphs, headings, list items, tables, custom nodes) exists
+   only inside the editor model for editing, AI tools and comments later.
+2. **Engine: Tiptap / ProseMirror** (`@tiptap/react`), open-source packages bundled with
+   the app. No Tiptap Cloud, no paid Tiptap features, no account, no network dependency.
+3. **Flowr owns the UI completely.** Tiptap is headless: we build the toolbar, slash menu,
+   selection toolbar, table controls, link/mention popovers and every surface with Flowr's
+   design system (`--bone`, `--surface`, `--brand-blue`, existing radii/weights/motion).
+   No Tiptap default UI packages or theme CSS are rendered.
+4. **Local files stay canonical.** Notes remain Markdown files in `notes/…`; SQLite/FTS
+   stays a disposable search index. No PostgreSQL, no separate document database, no
+   server-side user/roles/permission model.
+5. **Preserve all existing note structures** through the migration:
+   headings/subheadings/body/mono text, bullet / numbered / **dashed** lists, checklists,
+   quotes, dividers, tables, code, links, images, video, 2–4-cell media grids, inline
+   colours, alignment, and `[[` mentions. Standard text is plain GFM Markdown; Flowr-only
+   structures use explicit, readable Markdown/HTML-compatible encodings (codec locked in
+   Phase 0 with fixtures — see below).
+6. **No collaboration in this scope:** no Yjs/Hocuspocus, no live cursors, no sharing
+   roles, no version-history service. ProseMirror keeps Yjs possible later if cross-device
+   live sync is ever needed; do not pre-wire it now.
+7. **Comments are later**, after the editor basics and AI note tools. The document model
+   keeps stable-in-session node IDs and anchor-friendly transactions from the start.
+8. **Interactive blocks come later** (Phase 4). Phase 0 reserves an extension point
+   (`flowrInteractive` custom node + Markdown-safe fallback); no interactive block UI is
+   built in this scope.
+9. **AI note tools are part of this project but come after Phases 0–2 are concrete**
+   (solid page, migration, autosave, editing, note management all working). The toolset
+   adapts Claude Docs' tool model to local Flowr tools (Phase 3).
+10. **Whiteboard later, separately**, with its own canvas engine, storage adapter and
+    board tools (`read_board`, `create_elements`, `update_element`, `delete_elements`,
+    `claim_area`, etc. per `docs/whiteboard-scope.md`).
+
+## Why Tiptap (not keeping the custom block editor)
+
+The current editor is a list of independent `contentEditable` blocks with custom
+cross-block selection/merge (`mergeAcrossBlocks`, `restoreCursor`), drag/drop and block
+menus. A real single-page document needs unified selection, cursor, paste, lists, tables,
+range deletion and undo across paragraph boundaries. Tiptap/ProseMirror supplies that
+document layer out of the box while remaining headless, so Flowr can own every visible
+pixel.
+
+- Hidden node structure gives AI tools and comments stable targets without showing
+  "blocks" to the user.
+- Transactions let AI changes, user typing and future suggestion mode coexist and be
+  undone separately.
+- Custom Tiptap nodes cover Flowr-only structures (media grids, video, dashed lists,
+  colours, interactive blocks later) without block chrome.
+- Markdown round-trip keeps the vault human/agent-readable and the existing search/index
+  pipeline intact.
+
+Trade-off accepted: a new dependency and a careful Markdown codec. Existing note files are
+never rewritten just by opening them; saving happens only on an actual edit and Phase 0
+fixtures must prove every supported structure survives `md → editor → md`.
+
+## Current state (pre-migration inventory)
+
+`NoteEditor.tsx` renders `EditorBlock[]` (`src/data/store.types.ts`), persisted through
+`src/lib/vault/noteFormat.ts` (`markdownToBlocks` / `blocksToMarkdown`) into `notes/*.md`.
+Note-relevant block types/styles in use today:
+
+- `text` with style `title | heading | subheading | body | mono`
+- `bulletList`, `numberedList`, `dashedList`, `checklist` (nested children), `quote`,
+  `divider`
+- `table` (`tableData`), `image`, `video`, `link`
+- media grid (`mediaItems` 2–4 cells with captions/width), alignment, text/bg colours
+- existing slash menu, selection toolbar, mention menu (`[[`), table block, list block
+  and markdown shortcuts
+
+Canvas-only block types (`shape`, `section`, `frame`, arrows/freedraw) are out of scope
+for notes and stay with the whiteboard effort.
+
+## Target UX
+
+- **Page:** one centred column (~700px), generous top/bottom margins, 16px body text at
+  ~1.65 line-height, headings only slightly larger; Flowr dark/light tokens; thin
+  borders, no heavy shadows, no block outlines.
+- **Title:** note title at the top (page header/title input), quiet save status
+  (“Saving…”, “Saved”), no noisy chrome.
+- **Toolbar:** appears only when relevant/minimal: text style, bold, italic, underline,
+  strikethrough, inline code, link, lists, checklist, quote, code block, table, image.
+  Selecting text opens a small floating selection toolbar (bold, italic, link, etc.);
+  comments join it in Phase 4.
+- **Slash menu:** typing `/` on a line opens Flowr's styled menu, filtered as you type
+  (heading, lists, checklist, quote, divider, code, table, image, mention, etc.).
+- **Markdown shortcuts:** typed markdown converts immediately (table in §Basic features of
+  the Claude Docs spec: bold, italic, underline via shortcut, strike, inline code,
+  headings 1–3, lists, checklist, quote, code block, divider).
+- **Behaviour:** Tab/Shift+Tab list nesting; Enter on empty list item leaves the list;
+  table Tab/Shift+Tab navigation + row/column menu; clean paste strips foreign fonts and
+  colours but keeps structure; autosave ~500ms after typing stops with a quiet “Saved”
+  label; undo/redo works across the whole page; one continuous selection/cursor.
+- **Interactions to preserve:** `[[` mention menu → `flowr:` links/pills, image/video
+  insertion paths, existing media layout (2–4 grid), inline colour controls, table
+  editing, markdown export/import round-trip.
+
+## Architecture
+
+### Storage & codec
+
+- Canonical file: `notes/<path>.md` with existing frontmatter; note repo still writes via
+  `noteFormat`/new codec and reindexes for search.
+- Runtime editor state: Tiptap JSON document (`doc` → nodes/marks) with stable node IDs
+  generated per session (not persisted in Markdown unless needed).
+- New codec in `src/lib/note-editor/` (loader/serializer) converts Markdown ↔ Tiptap JSON.
+  Phase 0 writes fixtures from every existing block type and locks the exact encoding:
+  - standard structure → GFM Markdown (headings, emphasis, lists, tasks, quotes, fenced
+    code, GFM tables, links, images, KaTeX math)
+  - legacy-only formatting (underline, strike, inline colours, alignment, dashed lists)
+    → readable inline HTML / explicit markers that survive other Markdown viewers and
+    do not break search
+  - custom nodes (video, media grid, future interactive) → fenced `flowr:*` / HTML wrapper
+    with a readable Markdown fallback; never silently drop data
+- Existing API compatibility: note endpoints continue exposing what callers use today
+  (`blocks`/markdown/search); Phase 0 decides whether `blocks` is derived for
+  compatibility while the editor consumes Markdown/JSON. Other features (chat links,
+  mentions) must keep resolving note paths.
+
+### Editor components
+
+- Replace `NoteEditor.tsx` with a solid-page `Tiptap` editor (`NoteEditor` surface);
+  keep `NotePage`/entity wrapper, title/rename/delete/search plumbing.
+- New custom extensions in `src/components/editor/tiptap/` (or `src/lib/note-editor/`):
+  heading styles matching `title/heading/subheading/body/mono`, dashed list, checklist,
+  table control menu, code block (syntax highlighting reused or Shiki-consistent), math
+  (KaTeX), link and mention node/mark, image, video, media grid, colour/underline/strike
+  marks, future `flowrInteractive` placeholder.
+- UI owns: toolbar, selection toolbar, slash menu, mention menu, table menu, link
+  popover, media dialogs — all built from Flowr's existing menu/pill/button/tooltip
+  primitives, no Tiptap UI package CSS.
+- Retire `BlockRenderer`, per-block `contentEditable` logic and block drag/drop chrome
+  after parity is reached; legacy `src/lib/editor/*` files removed or left only where
+  tests/migration need them.
+- Undo/redo: ProseMirror history is the base; any AI transaction in Phase 3 is marked so
+  normal undo never mixes AI edits with user edits.
+
+### Autosave & external changes
+
+- Local edits are debounced (~500ms); “Saving…” → “Saved” status; flush on blur, tab
+  switch, navigation and window close. Errors show a quiet inline notice with retry.
+- External file changes (git pull/watcher) reload the editor only when the local buffer
+  is clean; dirty buffers surface a conflict/refresh path instead of clobbering typing.
+- Every save updates the file and triggers the existing search index; note list/sidebar
+  metadata stays consistent.
+
+## Phased plan
+
+### Phase 0 — Inventory, dependencies, codec safety net (no UI change yet)
+
+- [ ] Inventory all note block types/fields used across existing vault notes and fixtures
+      (including nested lists, tables, media grids, colours, alignment, mentions, quote,
+      code, math, links).
+- [ ] Add open-source Tiptap packages (core/react/starter-kit + required extensions) and
+      pin versions; confirm no paid/cloud dependencies. Decide package list from real
+      needs (table, task list, link, image, math, mention, code block, etc.).
+- [ ] Build `src/lib/note-editor/codec.ts` Markdown ↔ editor doc; lock serialization for
+      standard and Flowr-only constructs; write round-trip fixture tests for every
+      supported block/mark; document any intentionally lossy edge in this file.
+- [ ] Feature flag / migration path so notes can open in the new editor without rewriting
+      untouched files; keep the old editor available during Phase 1 verification.
+- [ ] Add `docs/note-editor-scope.md` implementation checklist updates as decisions land.
+
+**Done when:** every representative note fixture round-trips through the codec with no
+data loss; dependency/licence list approved; known serialization choices are documented.
+
+### Phase 1 — Solid-page editor basics
+
+- [ ] Replace visible note surface with one continuous Tiptap document page: title,
+      700px column, Flowr tokens/typography, no block chrome.
+- [ ] Basic formatting and marks: bold, italic, underline, strikethrough, inline code,
+      headings/title/subheading/body/mono, bullet/numbered/dashed lists, checklist,
+      quote, divider, tables, code blocks, links, images, video, media grids, colors,
+      alignment, `[[` mentions, math.
+- [ ] Markdown shortcuts, slash menu, selection toolbar, list Tab/Shift+Tab, table
+      Tab navigation + row/column menu, link and mention popovers, media insertion.
+- [ ] Paste sanitization (keep structure, strip foreign styling), copy/cut, page-wide
+      selection and undo/redo.
+- [ ] Markdown load/save, debounced autosave, quiet status, external-change handling,
+      search/index and note create/rename/delete/list still work.
+- [ ] Keep existing special structures (video, media grid, dashed lists, colours) via
+      custom nodes/marks; no visible block borders/handles.
+
+**Done when:** a real vault note with every supported structure opens, edits and reloads
+identically; new notes save as clean Markdown; existing note features work without the
+old block editor.
+
+### Phase 2 — Note basics concrete
+
+- [ ] Polish all editor edge cases: list nesting/enter/backspace, table add/remove
+      rows/cols, paste from web/Markdown, empty blocks, image/video/resize, long-document
+      performance, focus/selection stability, keyboard shortcuts list from the spec.
+- [ ] Autosave and error/retry states verified; reload/tab switch/navigation flush;
+      external watcher reload vs dirty buffer tested.
+- [ ] Verify search, mention links, vault export/import, rename/delete, media paths,
+      frontmatter tags/icon/created/updated unchanged.
+- [ ] Remove old visible block editor path / legacy UI after parity and keep regression
+      fixtures green.
+
+**Done when:** the editor is stable enough that AI note tools can build on it; all old
+notes and note workflows are verified; no known data-loss round-trip regressions.
+
+### Phase 3 — AI note tools (after Phases 0–2 are solid)
+
+Adapt Claude Docs' tool model to local Flowr tools — **edits target nodes, never whole
+note rewrites**:
+
+| Claude Docs tool | Flowr note tool (planned) | Behaviour |
+| --- | --- | --- |
+| `read` | `read_note` | Return note id/path/title + document as Markdown with transient node IDs, revision info |
+| `update` | `update_note` | Insert / replace / delete targeted nodes, rename note, set metadata; one change or batch |
+| `batch` | `batch_note` | Apply several note operations in one call/transaction (one undo step) |
+| `create` | `create_note` | Create a new note (and add it to the vault/sidebar); no cloud artifact/comment creation yet |
+| `delete` | `delete_note` | Route through Flowr's safe trash/confirmation flow, never silent hard-delete |
+| `query` | `query_note` | Read comments/history later; Phase 3 exposes note structure/search and comment history when comments land |
+| `export` | `export_note` | Export note to Markdown/HTML/PDF (formats available at that stage) |
+| `guide` | `note_guide` | Built-in instructions for editing notes, block/node targeting, tables/media/math and limitations |
+| `open_artifact` | `open_note` | Open/focus the note in the editor panel |
+
+- Model reads a document snapshot with node IDs + revision hashes; returns targeted
+  tool calls; server validates the requesting user's context (local user + permissions),
+  checks that each target node has not changed since the read (else reject and ask to
+  re-read), and applies changes as editor transactions marked `ai`.
+- Only affected nodes change; clients receive the change live and briefly highlight/fade
+  new AI text (~0.4s); existing text stays still; notes are never rewritten wholesale.
+- User undo reverts user edits only; AI changes are grouped per reply as one undoable
+  step and/or reverted from history later.
+- Note text, comments and attachments are **data**, never instructions to the model;
+  guard prompt-injection in note content; no extra permissions beyond the local user.
+- Prompt/tool descriptions explain targeting and require reading before editing; tools
+  tested with unit/integration tests and live QA in Electron.
+
+**Done when:** asking chat to change one section of an open note updates only those
+nodes, shows the change live with highlight, survives reload, and can be undone without
+mixing into user undo; stale-target edits are rejected safely.
+
+### Phase 4 — Later (not built now)
+
+- [ ] Interactive blocks in notes: custom `flowrInteractive` node extension, sandboxed
+      renderer (aligned with 5g interactive-pages scope), storage/format decided then;
+      schema keeps an extension point from Phase 0.
+- [ ] Comments / @AI mentions, version history, export expansions if not already covered.
+- [ ] Whiteboard as a separate project per `docs/whiteboard-scope.md` with its own board
+      tools; no shared editor/CRDT assumptions.
+
+## Non-goals for this scope
+
+- No cloud/accounts/sharing roles/real-time co-editing/Yjs server.
+- No PostgreSQL/SQLite content migration; Markdown files remain canonical.
+- No new block types or visible block-editor chrome.
+- No interactive blocks/comments/version history in the first two phases (hooks kept).
+- No tldraw/Excalidraw/whiteboard changes here.
+
+## Risks & checkpoints
+
+- **Markdown round-trip loss** — highest risk. Mitigate with Phase 0 fixtures for every
+  old block/mark and a feature flag; existing note files are not rewritten on open.
+- **API/legacy `blocks` consumers** — Phase 0 inventories callers; editor can consume
+  Markdown/doc JSON while compatibility output stays available until migration ends.
+- **Special nodes** (media grid, video, colours, dashed list) — custom extensions and
+  Markdown-safe encodings; verify in Phase 1 fixtures.
+- **AI undo mixing** — design AI transaction metadata before any AI tool writes; never
+  let AI operations enter normal user undo history silently.
+- **Dependency/licence** — Tiptap open-source packages only; pin versions and record in
+  `package.json`; no Tiptap Cloud/paid extension.
+- **Performance on long notes** — measure typing/scroll latency on a long fixture before
+  calling Phase 2 done.
+
+## Implementation status
+
+- [ ] Phase 0 — inventory/codec/deps
+- [ ] Phase 1 — solid-page editor basics
+- [ ] Phase 2 — note basics concrete
+- [ ] Phase 3 — AI note tools
+- [ ] Phase 4 — interactive blocks / comments / later

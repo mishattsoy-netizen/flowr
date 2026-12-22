@@ -919,7 +919,7 @@ Uses the old Supabase URL + service key from env (run once, never committed) →
 - Vault path is stored in the Electron `userData/flowr.json` and passed to the server as `FLOWR_VAULT`; default `~/Flowr`.
 - Chat SSE protocol stays compatible with the existing AIAssistant component (status / content-delta / final / [DONE]).
 - Connectors: `src/lib/connectors/` interface from day one; Telegram built in for v0.1 (long polling, `TELEGRAM_BOT_TOKEN`, allow-listed chat IDs); other platforms + plugin connectors in v0.2+.
-- Note editor: custom block editor kept and feature-frozen for v0.1.
+- Note editor: solid-page Tiptap rewrite is scoped in `docs/note-editor-scope.md` (supersedes the earlier custom-block-editor freeze; planned, not started).
 - Agent: Hermes-parity items (cron, sub-agents, hooks, browser, session_search, compaction, auto-capture) are v0.2+; interfaces are designed for them now.
 - Canvas engine: forked Excalidraw at `vendor/excalidraw/` (decision #19, choice B), pinned upstream SHA; old custom canvas deleted from the new repo; image files in `assets/canvas/`.
 
