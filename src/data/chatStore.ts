@@ -308,6 +308,8 @@ export interface ChatState {
   tempSummary: UiSummary | null
 
   loadConversations: () => Promise<void>
+  /** Merge the server inbox (detached live turns + pending approvals) into sessions. */
+  syncServerInbox: () => Promise<void>
   /** Apply an external vault SSE event for `chats/*.md` (deleted/renamed/edited on disk). */
   applyChatFileEvent: (e: ChatFileEvent) => void
   loadModelLabel: () => Promise<void>
@@ -348,6 +350,8 @@ const nextId = (prefix: string) => `${prefix}-${++seq}`
 const sessionControllers = new Map<string, AbortController>()
 const sessionTurnIds = new Map<string, string>()
 const backgroundMessages = new Map<string, UiMessage[]>()
+/** Approvals known only to the server (after a refresh) — merged into pendingApprovalsFor. */
+const serverApprovals = new Map<string, UiApproval[]>()
 const activePolls = new Map<string, ReturnType<typeof setTimeout>>()
 
 interface ActiveTurnPayload {
@@ -1776,6 +1780,65 @@ export const useChatStore = create<ChatState>()((set, get) => {
       notifyHealthRefresh()
     },
 
+    syncServerInbox: async () => {
+      try {
+        const res = await fetch('/api/ai/chat/inbox')
+        if (!res.ok) return
+        const data = (await res.json()) as {
+          sessions?: Array<{ chatId?: unknown; status?: unknown }>
+          approvals?: Array<{ id?: unknown; chatId?: unknown; command?: unknown; prefix?: unknown; description?: unknown; reason?: unknown }>
+        }
+        serverApprovals.clear()
+        for (const a of data.approvals ?? []) {
+          if (typeof a.id !== 'string' || typeof a.chatId !== 'string' || typeof a.command !== 'string') continue
+          const list = serverApprovals.get(a.chatId) ?? []
+          list.push({
+            id: a.id,
+            command: a.command,
+            prefix: typeof a.prefix === 'string' ? a.prefix : '',
+            ...(typeof a.description === 'string' && a.description ? { description: a.description } : {}),
+            ...(typeof a.reason === 'string' && a.reason ? { reason: a.reason } : {}),
+            decision: null,
+          })
+          serverApprovals.set(a.chatId, list)
+        }
+        const st = get()
+        const activeKey = st.mode === 'chat' ? st.activeChatId : null
+        const live = new Set<string>()
+        for (const s of data.sessions ?? []) {
+          if (typeof s.chatId !== 'string' || !s.chatId) continue
+          live.add(s.chatId)
+          if (s.chatId === activeKey) continue // the open chat follows its own stream / active poll
+          const cur = st.sessions[s.chatId]
+          if (cur && cur.isStreaming && !cur.remote) continue // a local stream owns this row
+          const waiting = s.status === 'waiting_approval'
+          const status = waiting ? 'Waiting for your approval' : (cur?.status ?? 'Working…')
+          if (cur && cur.isStreaming && cur.remote && cur.waitingApproval === waiting && cur.status === status) continue
+          updateSession(s.chatId, {
+            chatId: s.chatId,
+            mode: 'chat',
+            isStreaming: true,
+            remote: true,
+            waitingApproval: waiting,
+            status,
+          })
+        }
+        // A detached turn that left the server finished while this window was away.
+        for (const [key, sess] of Object.entries(st.sessions)) {
+          if (key === activeKey || !sess.remote || !sess.isStreaming || live.has(key)) continue
+          updateSession(key, {
+            isStreaming: false,
+            remote: false,
+            waitingApproval: false,
+            status: null,
+            unread: true,
+          })
+        }
+      } catch {
+        /* inbox is best-effort */
+      }
+    },
+
     compress: async () => {
       const st = get()
       if (st.isStreaming || st.isCompressing) return
@@ -2049,6 +2112,14 @@ export function pendingApprovalsFor(chatId: string | null): UiApproval[] {
           seen.add(a.id)
           out.push(a)
         }
+      }
+    }
+  }
+  if (chatId) {
+    for (const a of serverApprovals.get(chatId) ?? []) {
+      if (a.decision == null && !seen.has(a.id)) {
+        seen.add(a.id)
+        out.push(a)
       }
     }
   }

@@ -57,9 +57,21 @@ export class ApprovalBridge {
     return this.pending.has(id)
   }
 
+  /** Every still-waiting approval request (for the server inbox after a refresh). */
+  listPending(): ApprovalRequest[] {
+    return [...this.pending.values()].map((p) => p.req)
+  }
+
   pendingCount(): number {
     return this.pending.size
   }
+}
+
+/** Read the pending requests without relying on the instance's prototype (dev HMR can keep an older
+ *  bridge instance alive on globalThis, which would lack newer methods). */
+export function listPendingApprovals(bridge: ApprovalBridge): ApprovalRequest[] {
+  const pending = (bridge as unknown as { pending?: Map<string, { req: ApprovalRequest }> }).pending
+  return pending ? [...pending.values()].map((p) => p.req) : []
 }
 
 const GLOBAL_KEY = '__flowrApprovalBridge__'

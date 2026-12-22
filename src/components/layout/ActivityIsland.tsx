@@ -79,12 +79,23 @@ export function ActivityIsland() {
 
   useEffect(() => {
     void loadIslandSetting();
+    // The chat list (needs-input / error flags) is otherwise only loaded by the Chat view.
+    void useChatStore.getState().loadConversations();
     try {
       if (window.localStorage.getItem(PIN_KEY) === "1") setPinned(true);
     } catch {
       /* ignore storage failures */
     }
   }, []);
+
+  // Server inbox: recovers turns / approvals that kept running after a refresh.
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => void useChatStore.getState().syncServerInbox();
+    tick();
+    const t = window.setInterval(tick, 2500);
+    return () => window.clearInterval(t);
+  }, [enabled]);
 
   const togglePin = useCallback(() => {
     setPinned((cur) => {
@@ -169,6 +180,26 @@ export function ActivityIsland() {
     // Labels refresh whenever the item list is rebuilt (sessions/conversations are its inputs).
   }, [items, lastItems]);
 
+  // Keep rows from jumping around while they are on screen: rows already shown hold their
+  // order, new rows slot in by priority. Without this, two chats with the same priority
+  // (e.g. two pending approvals) swap places whenever a poll bumps their updatedAt.
+  const orderRef = useRef<string[]>([]);
+  const orderedItems = useMemo(() => {
+    const keyOf = (i: IslandItem) => `${i.id}:${i.kind}`;
+    const prevIndex = new Map(orderRef.current.map((k, i) => [k, i]));
+    const list = [...displayItems].sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      const pa = prevIndex.get(keyOf(a));
+      const pb = prevIndex.get(keyOf(b));
+      if (pa !== undefined && pb !== undefined) return pa - pb;
+      if (pa !== undefined) return -1;
+      if (pb !== undefined) return 1;
+      return 0;
+    });
+    orderRef.current = list.map(keyOf);
+    return list;
+  }, [displayItems]);
+
   // Remember when each running chat was first seen so the timer can count up.
   useEffect(() => {
     const starts = startedAtRef.current;
@@ -219,8 +250,8 @@ export function ActivityIsland() {
 
   if (!enabled) return null;
 
-  const { shown, more } = topIslandItems(displayItems, showAll ? displayItems.length : ROW_LIMIT);
-  const top = displayItems[0] ?? null;
+  const { shown, more } = topIslandItems(orderedItems, showAll ? orderedItems.length : ROW_LIMIT);
+  const top = orderedItems[0] ?? null;
   const hasItems = items.length > 0;
   const open = hasItems && (pinned || expanded || hover);
 
@@ -431,7 +462,7 @@ export function ActivityIsland() {
     </div>
   );
 
-  const runningCount = displayItems.filter((i) => i.kind === "running").length;
+  const runningCount = orderedItems.filter((i) => i.kind === "running").length;
   const topTitle = top?.title ?? "";
   const topStatus = top
     ? top.kind === "running" && runningCount > 1
@@ -439,7 +470,7 @@ export function ActivityIsland() {
       : top.detail
     : "";
   const readyTop = top?.kind === "ready";
-  const pillSummary = top ? islandSummary(displayItems) : "";
+  const pillSummary = top ? islandSummary(orderedItems) : "";
   const pill = (
     <button
       type="button"
@@ -481,9 +512,9 @@ export function ActivityIsland() {
           </>
         )}
       </span>
-      {displayItems.length > 1 && (
+      {orderedItems.length > 1 && (
         <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none tabular-nums text-[var(--bone-70)]">
-          {displayItems.length}
+          {orderedItems.length}
         </span>
       )}
       <ArrowRight strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
