@@ -500,7 +500,7 @@ const markdownComponents: Components = {
   },
   table: ({ children }) => (
     <div className="mb-6 mt-3.5 max-w-full">
-      <table className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]">{children}</table>
+      <table className="flowr-md-table w-full table-auto border-collapse text-[14px] leading-[1.5]">{children}</table>
     </div>
   ),
   thead: ({ children }) => <thead>{children}</thead>,
@@ -509,7 +509,7 @@ const markdownComponents: Components = {
   th: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
     <th
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
-      className="whitespace-normal px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
+      className="whitespace-normal break-words px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
     >
       {children}
     </th>
@@ -517,7 +517,7 @@ const markdownComponents: Components = {
   td: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
     <td
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
-      className="px-2.5 py-1.5 align-top text-[14px] text-[var(--bone-90)] first:pl-0 last:pr-0"
+      className="break-words px-2.5 py-1.5 align-top text-[14px] text-[var(--bone-90)] first:pl-0 last:pr-0"
     >
       {children}
     </td>
