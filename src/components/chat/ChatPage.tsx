@@ -482,7 +482,7 @@ const MessageRow = memo(function MessageRow({
           </div>
         ) : null}
         {m.content || m.quote ? (
-          <div className="user-msg-enter max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
+          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)]">
             {m.quote ? (
               <div className="mb-1.5 flex items-start gap-1.5 whitespace-normal border-l-2 border-[var(--bone-15)] pl-2 text-[13px] leading-snug text-[var(--bone-60)]">
                 <span className="shrink-0 font-medium">{m.quote.author === 'you' ? 'You' : 'Flowr'}:</span>

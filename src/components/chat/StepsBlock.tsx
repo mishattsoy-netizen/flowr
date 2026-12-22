@@ -56,7 +56,7 @@ export function StatusText({ label, className, settled }: { label: string; class
       data-text={shown}
       className={cn(
         settled
-          ? 'status-final-text inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)] transition-colors duration-300'
+          ? 'inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)]'
           : 'shimmer-text text-[14px] font-medium leading-[20px]',
         className,
       )}
@@ -211,14 +211,6 @@ export function StatusLine({
   const current = settled ? label : held
   const hasLabel = current.trim().length > 0
   const timerVisible = showTimer ?? !!startedAt
-  const [entered, setEntered] = useState(false)
-  // The label that came with the mount is static (no entrance slide when a chat is opened or
-  // switched to); only later label changes during the same turn animate in.
-  const firstLabelRef = useRef(current)
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setEntered(true))
-    return () => cancelAnimationFrame(id)
-  }, [])
 
   // Progress fill only applies to the live blocking wait (local loading / prompt processing).
   const [fill, setFill] = useState(() => progressFill(!settled && progress, pct, current, startedAt, statusStartedAt))
@@ -255,18 +247,12 @@ export function StatusLine({
         {hasLabel ? (
           <span className="flex min-w-0 items-center">
             <span className="relative flex min-w-0 items-center overflow-hidden">
-              <span
-                key={current}
-                className={cn(
-                  'inline-flex min-w-0 max-w-full',
-                  !settled && entered && current !== firstLabelRef.current && 'status-enter',
-                )}
-              >
+              <span key={current} className="inline-flex min-w-0 max-w-full">
                 <StatusText label={current} className="block truncate whitespace-nowrap" settled={settled} />
               </span>
             </span>
             {timerVisible ? (
-              <span className={cn('ml-1.5 flex shrink-0 items-center', settled && 'status-timer-settle')} style={{ transition: 'opacity 280ms ease' }}>
+              <span className="ml-1.5 flex shrink-0 items-center">
                 {settled && frozenMs !== undefined ? (
                   <ElapsedTimer frozenMs={frozenMs} />
                 ) : (
@@ -277,7 +263,7 @@ export function StatusLine({
           </span>
         ) : null}
         {trailing ? (
-          <span className={cn('ml-2 flex shrink-0 items-center', settled && 'status-arrow-settle')}>{trailing}</span>
+          <span className="ml-2 flex shrink-0 items-center">{trailing}</span>
         ) : null}
       </span>
       {!settled && progress && hasLabel ? (
