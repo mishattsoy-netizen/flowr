@@ -694,7 +694,7 @@ export function StepsBlock({
           statusStartedAt={statusStartedAt}
           frozenMs={!streaming && finalStatus && hasDuration ? durationMs : undefined}
           showTimer={!!streaming || (!!finalStatus && hasDuration)}
-          trailing={streaming || hasDetails ? <Arrow open={openAll} /> : undefined}
+          trailing={hasDetails ? <Arrow open={openAll} /> : undefined}
         />
       </button>
 
