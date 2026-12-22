@@ -18,7 +18,6 @@ export interface PromptNarration {
 }
 
 export const FINALIZING_STATUS = 'Writing the answer'
-export const LONG_RUN_STATUS = 'Working through the details'
 
 const MAX_SUBJECT = 52
 

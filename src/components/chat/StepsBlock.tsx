@@ -55,7 +55,7 @@ export function StatusText({ label, className, settled }: { label: string; class
       data-text={label}
       className={cn(
         settled
-          ? 'status-final-text inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)]'
+          ? 'status-enter inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)]'
           : 'shimmer-text text-[14px] font-medium leading-[20px]',
         className,
       )}
@@ -236,7 +236,16 @@ export function StatusLine({
   return (
     <span className="inline-flex min-w-0 max-w-full flex-col gap-1 text-left">
       <span className="flex min-w-0 max-w-full items-center">
-        <span className={cn('status-loader', (settled || !hasLabel) && 'is-settled')} aria-hidden="true">
+        <span
+          className="inline-flex shrink-0 items-center overflow-hidden"
+          style={{
+            width: !settled && !hasLabel ? 18 : 0,
+            marginRight: !settled && !hasLabel ? 8 : 0,
+            opacity: !settled && !hasLabel ? 1 : 0,
+            transition: 'width 240ms cubic-bezier(0.2,0.7,0.2,1), margin-right 240ms cubic-bezier(0.2,0.7,0.2,1), opacity 180ms ease',
+          }}
+          aria-hidden="true"
+        >
           <StatusDots />
         </span>
         {hasLabel ? (
@@ -247,7 +256,7 @@ export function StatusLine({
               </span>
             </span>
             {timerVisible ? (
-              <span className={cn('ml-1.5 flex shrink-0 items-center', settled && 'status-timer-settle')}>
+              <span className={cn('ml-1.5 flex shrink-0 items-center', settled && 'status-timer-settle')} style={{ transition: 'opacity 280ms ease' }}>
                 {settled && frozenMs !== undefined ? (
                   <ElapsedTimer frozenMs={frozenMs} />
                 ) : (

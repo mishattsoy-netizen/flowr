@@ -43,7 +43,7 @@ import type { FlowrConfig } from '@/lib/vault/schemas';
 import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
 import { scheduleMemoryReview } from './memoryReview';
 import { appendUsage } from './usageStore';
-import { FINALIZING_STATUS, LONG_RUN_STATUS, finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator';
+import { FINALIZING_STATUS, finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator';
 import { getModelCapabilities } from './modelCapabilities';
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
@@ -347,11 +347,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
         let slot: AcquiredSlot | null = null
         let abortCleanup: (() => void) | null = null
         let pollStop: (() => void) | null = null
-        let longTimer: ReturnType<typeof setTimeout> | null = null
-        const clearLongTimer = () => {
-          if (longTimer) clearTimeout(longTimer)
-          longTimer = null
-        }
         const writeJournal = (ev: JournalEventInput) => {
           if (journalVaultDir && journalChatId) {
             appendTurnEvent(journalVaultDir, journalChatId, { ...ev, at: Date.now() } as Parameters<typeof appendTurnEvent>[2])
@@ -716,16 +711,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const toolNames: string[] = []
           let usedTools = false
           let phase: 'boot' | 'thinking' | 'working' | 'long' | 'final' | 'done' = 'boot'
-          const scheduleLongRun = () => {
-            clearLongTimer()
-            longTimer = setTimeout(() => {
-              if (phase === 'working') {
-                phase = 'long'
-                sendStatus(LONG_RUN_STATUS)
-              }
-            }, 9000)
-            if (typeof (longTimer as { unref?: () => void }).unref === 'function') (longTimer as { unref: () => void }).unref()
-          }
           let currentHop: number | null = null
           let reasoningFull = ''
           const turnStartedAt = Date.now()
@@ -903,10 +888,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   if (label === 'Thinking…' && lastStatus === 'Loading local model…' && pollTimer) break
                   sendStatus(label, ev.progress === true)
                   if (phase === 'boot' && label === 'Thinking…') phase = 'thinking'
-                } else if (/^Connection problem/i.test(label)) {
-                  sendStatus(label)
                 }
-                // All other engine/tool statuses are superseded by the hierarchical narration.
+                // All other engine/tool statuses (per-tool labels, Thinking/Answering, transient
+                // connection-retry messages) are superseded by the steady hierarchical narration;
+                // fatal errors still surface as error cards after retries are exhausted.
                 break
               }
               case 'progress':
@@ -918,7 +903,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 const hopId = typeof ev.hop === 'number' ? ev.hop : null
                 if (hopId !== null) currentHop = hopId
                 if (phase !== 'final') {
-                  clearLongTimer()
                   phase = 'final'
                   sendStatus(FINALIZING_STATUS)
                 }
@@ -939,7 +923,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   usedTools = true
                   phase = 'working'
                   sendStatus(localProvider ? hostToolStatus(ev.name) : intentNarration.working)
-                  scheduleLongRun()
                 }
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
@@ -1040,7 +1023,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             return finish()
           }
 
-          clearLongTimer()
           phase = 'done'
           const final = text.length ? text : doneText
           const stopped = aborted === true
@@ -1130,7 +1112,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (session) sessions.finish(session, finalSessionStatus)
           finish()
         } catch (e) {
-          clearLongTimer()
           pollStop?.()
           const info = classifyAgentError({ message: errorMessage(e), provider: errorProvider, model: errorModel })
           writeJournal({ type: 'error', message: info.message, code: info.code })
@@ -1143,7 +1124,6 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (session) sessions.finish(session, 'error')
           finish()
         } finally {
-          clearLongTimer()
           // Any approval still pending when the turn ends (abort, error, disconnect) resolves as deny.
           approvalBridge.denyAll(turnApprovalIds)
           turnApprovalIds.clear()
