@@ -822,7 +822,7 @@ export function Composer(props: ComposerProps) {
               {modelView === 'main' ? (
                 <>
                   <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
-                    <span className="flex-1">Model</span>
+                    <span className="flex-1 font-semibold">Model</span>
                     <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
                       {modelName}
                     </span>
@@ -832,7 +832,7 @@ export function Composer(props: ComposerProps) {
                   {cap.supported ? (
                     <>
                       <div className={cn(ROW, 'cursor-default hover:bg-transparent hover:text-[var(--bone-70)]')}>
-                        <span className="flex-1">Thinking</span>
+                        <span className="flex-1 font-semibold">Thinking</span>
                         <button
                           type="button"
                           role="switch"
@@ -867,7 +867,7 @@ export function Composer(props: ComposerProps) {
                             disabled={!thinkingOn}
                             onClick={() => setEffortOpen((v) => !v)}
                           >
-                            <span className="flex-1">Effort</span>
+                            <span className="flex-1 font-semibold">Effort</span>
                             <span className="text-[12.5px] font-normal text-[var(--bone-60)]">{effort ? effortLabel(effort) : '—'}</span>
                             <ChevronRight className={ICON} strokeWidth={2} />
                           </button>
@@ -908,7 +908,7 @@ export function Composer(props: ComposerProps) {
                       className={cn(ROW, agentOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
                       onClick={() => setAgentOpen((v) => !v)}
                     >
-                      <span className="flex-1">Agent</span>
+                      <span className="flex-1 font-semibold">Agent</span>
                       <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
                         {PRESET_META[effectivePreset].label}
                       </span>
@@ -948,7 +948,7 @@ export function Composer(props: ComposerProps) {
                     }}
                   >
                     <Settings2 className={ICON} strokeWidth={2} />
-                    <span className="flex-1">Model settings</span>
+                    <span className="flex-1 font-semibold">Model settings</span>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
                 </>
