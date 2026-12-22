@@ -292,10 +292,16 @@ export function stripStreamingIncomplete(text: string): string {
     lines[math.line] = lines[math.line].slice(0, math.col)
     lines.length = math.line + 1
   }
+  // While streaming, a table line is only complete once its newline has arrived. Holding the
+  // unterminated trailing table line prevents partial rows from repeatedly appearing/disappearing
+  // (and replaying their fade/slide animation) as each cell/pipe streams in.
+  if (lines.length) {
+    const last = lines.length - 1
+    if (lines[last].trim() !== '' && /^\s*\|/.test(lines[last])) lines.splice(last, 1)
+  }
   // Complete the table handling on the trimmed lines.
   let end = lines.length - 1
   while (end >= 0 && lines[end].trim() === '') end--
-  if (end >= 0 && /^\s*\|/.test(lines[end]) && !/\|\s*$/.test(lines[end])) lines.splice(end, 1)
   end = lines.length - 1
   while (end >= 0 && lines[end].trim() === '') end--
   if (end >= 0 && /^\s*\|/.test(lines[end])) {

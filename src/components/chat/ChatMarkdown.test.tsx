@@ -157,6 +157,19 @@ Quick check: $$10\,000 \cdot 1.1^2 = 12\,100`, { streaming: true })
     expect(bi).toContain('italic')
   })
 
+  it('holds an unterminated table row until its newline arrives (no partial row flash)', () => {
+    const partial = render(`| A | B |
+| --- | --- |
+| Row one | text |`, { streaming: true })
+    expect(partial).not.toContain('Row')
+    const complete = render(`| A | B |
+| --- | --- |
+| Row one | text |
+`, { streaming: true })
+    expect(complete).toContain('Row')
+    expect(complete).toContain('one')
+  })
+
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
     expect(html).toContain('<hr class="mb-8 mt-6 border-[var(--bone-10)]"')
