@@ -5,6 +5,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
 import { Segmented, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
+import { Tooltip } from "@/components/layout/Tooltip";
 
 /**
  * Settings → Usage: real token ledger from `.flowr/state/usage.jsonl` plus live OpenRouter credit
@@ -177,17 +178,22 @@ export function UsagePage() {
                   const inH = (d.inTok / maxDay) * 100;
                   const outH = (d.outTok / maxDay) * 100;
                   return (
-                    <div
+                    <Tooltip
                       key={`${d.label}-${i}`}
-                      className="flex h-full min-w-0 flex-1 flex-col justify-end"
-                      title={`${d.label} · in ${compact(d.inTok)} · out ${compact(d.outTok)}`}
+                      content={`${d.label} · in ${compact(d.inTok)} · out ${compact(d.outTok)}`}
+                      delay={150}
+                      position="top"
+                      ignoreSuppression
+                      className="w-max"
                     >
-                      <div className="w-full rounded-t-[3px] bg-[var(--tone-blue-strong)]" style={{ height: `${outH}%` }} />
-                      <div
-                        className={cn("w-full bg-[var(--brand-blue)]", inH > 0 && outH === 0 && "rounded-t-[3px]")}
-                        style={{ height: `${inH}%` }}
-                      />
-                    </div>
+                      <div className="flex h-full min-w-0 flex-1 flex-col justify-end">
+                        <div className="w-full rounded-t-[3px] bg-[var(--tone-blue-strong)]" style={{ height: `${outH}%` }} />
+                        <div
+                          className={cn("w-full bg-[var(--brand-blue)]", inH > 0 && outH === 0 && "rounded-t-[3px]")}
+                          style={{ height: `${inH}%` }}
+                        />
+                      </div>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -223,18 +229,19 @@ export function UsagePage() {
           summary.models.map((m) => (
             <div key={`${m.provider}:${m.model}:${m.label}`} className="grid grid-cols-[1fr_72px_72px] items-center gap-2 px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate font-mono text-[12.5px] leading-snug text-[var(--bone-100)]" title={m.model}>
-                  {m.model || m.label}
-                </div>
+                <Tooltip content={m.model || m.label} delay={250} ignoreSuppression>
+                  <div className="truncate font-mono text-[12.5px] leading-snug text-[var(--bone-100)]">
+                    {m.model || m.label}
+                  </div>
+                </Tooltip>
                 <div className="mt-0.5 text-[11.5px] leading-none text-[var(--bone-60)]">{providerName(m.provider)}</div>
               </div>
               <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{compact(m.requests)}</span>
-              <span
-                className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]"
-                title={`in ${m.promptTokens.toLocaleString()} · out ${m.completionTokens.toLocaleString()}`}
-              >
-                {compact(m.promptTokens + m.completionTokens)}
-              </span>
+              <Tooltip content={`in ${m.promptTokens.toLocaleString()} · out ${m.completionTokens.toLocaleString()}`} delay={150} position="top" ignoreSuppression>
+                <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">
+                  {compact(m.promptTokens + m.completionTokens)}
+                </span>
+              </Tooltip>
             </div>
           ))
         )}

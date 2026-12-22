@@ -88,7 +88,7 @@ export function AppearancePage() {
               {ACCENTS.map((a) => {
                 const active = accent === a.id;
                 return (
-                  <Tooltip key={a.id} content={a.label}>
+                  <Tooltip key={a.id} content={a.label} ignoreSuppression>
                     <button
                       type="button"
                       aria-label={a.label}

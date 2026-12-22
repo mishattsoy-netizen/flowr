@@ -20,6 +20,7 @@ import {
   TRANSITION,
 } from "./kit";
 import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
+import { Tooltip } from "@/components/layout/Tooltip";
 import type { ModelCapabilities } from "@/lib/attachments/types";
 import { MEDIA_TOOL_DOWNLOAD_MB, WHISPER_MODEL_BYTES, WHISPER_MODEL_LABELS } from "@/lib/media/modelSizes";
 
@@ -97,6 +98,7 @@ type MediaToolsStatus = {
   whisperModels?: Array<{ name: string; bytes: number; downloaded: boolean; downloadedBytes: number }>
   storage?: { toolsBytes: number; modelsBytes: number; totalBytes: number }
   recommendation?: { model: string; memoryGB: number; cores: number; reason: string }
+  downloads?: Array<{ id: string; model: string; status: 'running' | 'done' | 'error' | 'cancelled'; received: number; totalBytes: number; pct: number; startedAt: number; finishedAt?: number; error?: string }>
 }
 
 function friendlyMB(bytes: number): string {
@@ -133,8 +135,8 @@ export function ModelsPage() {
   const [mediaStatus, setMediaStatus] = useState<MediaToolsStatus | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
-  const [downloadJob, setDownloadJob] = useState<{ model: string; received: number; totalBytes: number; pct: number } | null>(null);
   const [modelBusy, setModelBusy] = useState<string | null>(null);
+  const handledDownloadsRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -199,6 +201,25 @@ export function ModelsPage() {
   useEffect(() => {
     void refreshMediaStatus()
   }, []);
+
+  const hasRunningDownload = !!mediaStatus?.downloads?.some((d) => d.status === "running");
+  useEffect(() => {
+    if (!hasRunningDownload) return;
+    const timer = setInterval(() => {
+      void refreshMediaStatus();
+    }, 600);
+    return () => clearInterval(timer);
+  }, [hasRunningDownload]);
+
+  useEffect(() => {
+    for (const job of mediaStatus?.downloads ?? []) {
+      if (job.status === "running" || handledDownloadsRef.current.has(job.id)) continue;
+      handledDownloadsRef.current.add(job.id);
+      if (job.status === "done") setMediaNotice(`${job.model} model installed.`);
+      else if (job.status === "error") setError(job.error || "Download failed.");
+      else if (job.status === "cancelled") setMediaNotice(`${job.model} download cancelled.`);
+    }
+  }, [mediaStatus]);
 
   useEffect(() => {
     if (capModel || localModelOptions.length === 0) return;
@@ -414,60 +435,46 @@ export function ModelsPage() {
     }
   };
   const installModel = async (model: string) => {
-    if (downloadJob || modelBusy) return
+    if (modelBusy || hasRunningDownload) return
     setError(null)
     setMediaNotice(null)
-    const totalBytes = WHISPER_MODEL_BYTES[model as keyof typeof WHISPER_MODEL_BYTES] ?? 0
-    setDownloadJob({ model, received: 0, totalBytes, pct: 0 })
     try {
       const res = await fetch('/api/media/tools', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'download-model', model }),
       })
-      if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(j.error || 'Download failed.')
-      }
-      const reader = res.body.getReader()
-      const dec = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += dec.decode(value, { stream: true })
-        let idx = buf.indexOf('\n\n')
-        while (idx >= 0) {
-          const frame = buf.slice(0, idx)
-          buf = buf.slice(idx + 2)
-          for (const line of frame.split('\n')) {
-            if (!line.startsWith('data: ')) continue
-            let ev: { type?: string; model?: string; received?: number; totalBytes?: number; pct?: number; error?: string }
-            try {
-              ev = JSON.parse(line.slice(6)) as typeof ev
-            } catch {
-              continue
-            }
-            if (ev.type === 'progress' && ev.model && typeof ev.received === 'number' && typeof ev.totalBytes === 'number') {
-              setDownloadJob({ model: ev.model, received: ev.received, totalBytes: ev.totalBytes, pct: ev.pct ?? 0 })
-            } else if (ev.type === 'error') {
-              throw new Error(ev.error || 'Download failed.')
-            }
-          }
-          idx = buf.indexOf('\n\n')
-        }
-      }
+      const j = (await res.json().catch(() => ({}))) as { error?: string; job?: { status?: string; error?: string } }
+      if (!res.ok) throw new Error(j.error || 'Download failed.')
+      if (j.job?.status === 'error') throw new Error(j.job.error || 'Download failed.')
       await refreshMediaStatus()
-      setMediaNotice(`${model} model installed.`)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       void refreshMediaStatus()
+    }
+  }
+  const cancelModel = async (model: string) => {
+    if (modelBusy) return
+    setError(null)
+    setMediaNotice(null)
+    setModelBusy(model)
+    try {
+      const res = await fetch('/api/media/tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'cancel-download', model }),
+      })
+      const j = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) throw new Error(j.error || 'Could not cancel download.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setDownloadJob(null)
+      setModelBusy(null)
+      await refreshMediaStatus()
     }
   }
   const removeModel = async (model: string) => {
-    if (downloadJob || modelBusy) return
+    if (modelBusy || hasRunningDownload) return
     setError(null)
     setMediaNotice(null)
     setModelBusy(model)
@@ -784,10 +791,10 @@ export function ModelsPage() {
             const info = mediaStatus?.whisperModels?.find((x) => x.name === m)
             const installed = !!info?.downloaded
             const installedCount = (mediaStatus?.whisperModels ?? []).filter((x) => x.downloaded).length
-            const progress = downloadJob?.model === m ? downloadJob : null
+            const progress = (mediaStatus?.downloads ?? []).find((d) => d.model === m && d.status === "running") ?? null
             const busy = modelBusy === m
             const [namePart, descPart] = WHISPER_MODEL_LABELS[m].split(" — ")
-            const anyBusy = !!downloadJob || !!modelBusy
+            const anyBusy = hasRunningDownload || !!modelBusy
             return (
               <div key={m} className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2">
                 <div className="min-w-0">
@@ -795,12 +802,11 @@ export function ModelsPage() {
                     {namePart}
                     <span className="font-normal text-[var(--bone-60)]"> · {descPart} · {friendlyMB(WHISPER_MODEL_BYTES[m])}</span>
                     {mediaStatus?.recommendation?.model === m ? (
-                      <span
-                        title={mediaStatus.recommendation.reason}
-                        className="ml-2 inline-flex h-[20px] max-w-full items-center rounded-full bg-[var(--tone-blue-soft)] px-2 align-middle text-[11px] font-medium leading-none text-[var(--bone-90)]"
-                      >
-                        Recommended for your machine
-                      </span>
+                      <Tooltip content={mediaStatus.recommendation.reason} delay={200} position="top" ignoreSuppression>
+                        <span className="ml-2 inline-flex h-[20px] max-w-full items-center rounded-full bg-[var(--tone-blue-soft)] px-2 align-middle text-[11px] font-medium leading-none text-[var(--bone-90)]">
+                          Recommended for your machine
+                        </span>
+                      </Tooltip>
                     ) : null}
                   </div>
                   <div className="mt-0.5 text-[12px] leading-snug text-[var(--bone-60)]">
@@ -832,8 +838,8 @@ export function ModelsPage() {
                       <span className="text-[11.5px] text-[var(--bone-35)]">Only installed</span>
                     )
                   ) : progress ? (
-                    <SettingsButton variant="primary" className="h-8" disabled>
-                      Downloading…
+                    <SettingsButton variant="secondary" className="h-8" disabled={busy} onClick={() => void cancelModel(m)}>
+                      {busy ? "Cancelling…" : "Cancel"}
                     </SettingsButton>
                   ) : (
                     <SettingsButton variant="primary" className="h-8" disabled={anyBusy} onClick={() => void installModel(m)}>
@@ -1029,16 +1035,17 @@ export function ModelsPage() {
                   <div className="mt-0.5 text-[12px] leading-none text-[var(--bone-60)]">{o.providerLabel}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <button
-                    type="button"
-                    aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
-                    aria-pressed={fav}
-                    title={fav ? "Favourite" : "Add to favourites"}
-                    onClick={() => toggleSet(setFavourites, o.key)}
-                    className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
-                  >
-                    <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
-                  </button>
+                  <Tooltip content={fav ? "Favourite" : "Add to favourites"} delay={200} ignoreSuppression>
+                    <button
+                      type="button"
+                      aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
+                      aria-pressed={fav}
+                      onClick={() => toggleSet(setFavourites, o.key)}
+                      className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
+                    >
+                      <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
+                    </button>
+                  </Tooltip>
                   <button
                     type="button"
                     role="switch"

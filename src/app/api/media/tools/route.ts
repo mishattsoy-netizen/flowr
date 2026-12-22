@@ -12,6 +12,7 @@ import {
   type WhisperModelName,
 } from '@/lib/media/tools'
 import { WHISPER_MODEL_BYTES } from '@/lib/media/modelSizes'
+import { cancelModelDownload, listModelDownloads, startModelDownload } from '@/lib/media/jobs'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
@@ -72,6 +73,7 @@ async function buildStatus(vaultDir: string, cfg: Pick<FlowrConfig, 'media'>) {
     })),
     storage,
     recommendation: machineRecommendation(),
+    downloads: listModelDownloads(vaultDir),
     config: cfg.media,
   }
 }
@@ -102,60 +104,14 @@ export async function POST(req: Request): Promise<Response> {
     if (kind === 'download-model') {
       const wanted = body.model || cfg.media?.whisper_model || 'base'
       if (!isWhisperModelName(wanted)) return json({ error: 'Unknown Whisper model.' }, 400)
-      const modelName = wanted
-      const expected = WHISPER_MODEL_BYTES[modelName]
-      const encoder = new TextEncoder()
-      const stream = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          const send = (obj: unknown) => {
-            try {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`))
-            } catch {
-              /* client disconnected */
-            }
-          }
-          try {
-            if (req.signal.aborted) throw new MediaError('Cancelled.', 'cancelled')
-            send({ type: 'start', model: modelName, totalBytes: expected })
-            let lastAt = 0
-            let lastPct = -1
-            await ensureWhisperModel(vaultDir, modelName, {
-              signal: req.signal,
-              onProgress: (received, total) => {
-                const tot = total ?? expected
-                const pct = tot > 0 ? Math.min(100, (received / tot) * 100) : 0
-                const now = Date.now()
-                if (now - lastAt >= 120 || Math.floor(pct) !== lastPct || received >= tot) {
-                  lastAt = now
-                  lastPct = Math.floor(pct)
-                  send({ type: 'progress', model: modelName, received, totalBytes: tot, pct: Math.round(pct * 10) / 10 })
-                }
-              },
-            })
-            send({ type: 'done', model: modelName, status: await buildStatus(vaultDir, cfg) })
-          } catch (err) {
-            send({
-              type: 'error',
-              error: err instanceof MediaError ? err.message : err instanceof Error ? err.message : String(err),
-              code: err instanceof MediaError ? err.code : 'download_failed',
-            })
-          } finally {
-            try {
-              controller.close()
-            } catch {
-              /* already closed */
-            }
-          }
-        },
-      })
-      return new Response(stream, {
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-          'X-Accel-Buffering': 'no',
-        },
-      })
+      const job = await startModelDownload(vaultDir, wanted)
+      return json({ ok: true, job })
+    }
+    if (kind === 'cancel-download') {
+      const wanted = body.model || cfg.media?.whisper_model || 'base'
+      if (!isWhisperModelName(wanted)) return json({ error: 'Unknown Whisper model.' }, 400)
+      const job = cancelModelDownload(vaultDir, wanted)
+      return json({ ok: true, job, cancelled: job?.status === 'cancelled' })
     }
 
     const modelName = (body.model || cfg.media?.whisper_model || 'base') as WhisperModelName
@@ -200,6 +156,8 @@ export async function DELETE(req: Request): Promise<Response> {
         /* not installed */
       }
     }
+    const active = listModelDownloads(svc.vaultDir).find((j) => j.model === wanted && j.status === 'running')
+    if (active) return json({ error: `${wanted} is still downloading — cancel the download first.` }, 409)
     if (!installed.includes(wanted)) return json({ error: `${wanted} is not installed.` }, 404)
     if (installed.length <= 1) {
       return json({ error: 'Keep at least one installed Whisper model — the only installed model can’t be removed.' }, 400)

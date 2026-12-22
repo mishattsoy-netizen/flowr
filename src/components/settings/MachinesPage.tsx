@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Cloud, FolderSync, GitBranch, Monitor } from "lucide-react";
 import { vaultClient } from "@/data/vaultClient";
+import { Tooltip } from "@/components/layout/Tooltip";
 import { SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection } from "./kit";
 
 /**
@@ -25,9 +26,13 @@ export function MachinesPage() {
       title="Machines"
       lead="Keep one vault in sync across all your computers, so a note written on one shows up on the others."
       actions={
-        <SettingsButton variant="primary" disabled title="Sync is coming in a later build">
-          Set up sync
-        </SettingsButton>
+        <Tooltip content="Sync is coming in a later build" delay={200} position="bottom" ignoreSuppression>
+          <span className="inline-flex">
+            <SettingsButton variant="primary" disabled>
+              Set up sync
+            </SettingsButton>
+          </span>
+        </Tooltip>
       }
     >
       <SettingsSection label="Your computers">
