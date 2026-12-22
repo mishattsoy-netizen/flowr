@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { chatSessionKey, useChatStore } from "@/data/chatStore";
+import { chatSessionKey, pendingApprovalsFor, useChatStore } from "@/data/chatStore";
 import { useStore } from "@/data/store";
 import { useIslandEnabled, loadIslandSetting } from "@/data/islandSettings";
 import {
@@ -14,6 +14,7 @@ import {
   type IslandItem,
   type IslandItemKind,
 } from "@/lib/island/items";
+import type { ApprovalChoice } from "@/data/chatStore";
 
 /**
  * Sidebar activity island (Slice 5i.1–5i.3, docs/dynamic-island-scope.md).
@@ -94,6 +95,16 @@ export function ActivityIsland() {
       }
       return next;
     });
+  }, []);
+
+  // Inline approval decisions (allow once / always / deny) go straight to the server by id.
+  const [approvalBusy, setApprovalBusy] = useState<string | null>(null);
+  const decideApproval = useCallback((approvalId: string, choice: ApprovalChoice) => {
+    setApprovalBusy(approvalId);
+    void useChatStore
+      .getState()
+      .resolveApproval(approvalId, choice)
+      .finally(() => setApprovalBusy((cur) => (cur === approvalId ? null : cur)));
   }, []);
 
   // A reply that finishes off-screen shows as "Reply ready" until that chat is opened.
@@ -211,7 +222,7 @@ export function ActivityIsland() {
     <div
       className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-1"
     >
-      <div className="flex items-center justify-between px-2 pb-1 pt-0.5">
+      <div className="flex items-center justify-between pl-2 pr-2 pb-0.5">
         <span className="text-[11.5px] font-medium text-[var(--bone-60)]">Activity</span>
         <button
           type="button"
@@ -223,7 +234,7 @@ export function ActivityIsland() {
             togglePin();
           }}
           className={cn(
-            "flex h-5 w-5 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
             pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
           )}
         >
@@ -236,6 +247,104 @@ export function ActivityIsland() {
           const elapsed = elapsedFor(item);
           const canOpen = !!item.chatId;
           const canStop = item.kind === "running" && (!!item.chatId || !!item.sessionKey);
+          const openButton = canOpen ? (
+            <button
+              type="button"
+              aria-label={`Open ${item.title}`}
+              title="Open chat"
+              onClick={(e) => {
+                e.stopPropagation();
+                openItem(item);
+                if (!pinned) setExpanded(false);
+              }}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            >
+              <ChevronDown strokeWidth={2} className="h-4 w-4" />
+            </button>
+          ) : null;
+
+          if (item.kind === "approval") {
+            const approval = pendingApprovalsFor(item.chatId)[0] ?? null;
+            const busy = !!approval && approvalBusy === approval.id;
+            return (
+              <div key={`${item.id}:${item.kind}`} className="rounded-[10px] px-2 py-1.5">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    openItem(item);
+                    if (!pinned) setExpanded(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openItem(item);
+                      if (!pinned) setExpanded(false);
+                    }
+                  }}
+                  className="flex cursor-pointer items-center gap-2.5"
+                >
+                  <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(item.kind))} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
+                      {item.title}
+                    </div>
+                    <div className="truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
+                      Wants to run a command
+                    </div>
+                  </div>
+                  {openButton}
+                </div>
+                {approval && (
+                  <>
+                    <div
+                      title={approval.description || approval.command}
+                      className="ml-[18px] mt-1 line-clamp-2 break-all rounded-[8px] bg-[var(--bone-6)] px-2 py-1.5 font-mono text-[11.5px] leading-[16px] text-[var(--bone-90)]"
+                    >
+                      {approval.command}
+                    </div>
+                    <div className="ml-[18px] mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          decideApproval(approval.id, "deny");
+                        }}
+                        className="btn-cancel h-7 rounded-[8px] px-2 text-[11.5px] disabled:opacity-50"
+                      >
+                        Deny
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        title={`Always allow commands starting with: ${approval.prefix}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          decideApproval(approval.id, "allow_always");
+                        }}
+                        className="h-7 rounded-[8px] bg-[var(--bone-10)] px-2 text-[11.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+                      >
+                        Always allow
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          decideApproval(approval.id, "allow_once");
+                        }}
+                        className="btn-pop h-7 rounded-[8px] bg-[var(--brand-blue)] px-2 text-[11.5px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
+                      >
+                        Run once
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          }
+
           return (
             <div
               key={`${item.id}:${item.kind}`}
@@ -282,21 +391,9 @@ export function ActivityIsland() {
                 >
                   <Square strokeWidth={2} className="h-3 w-3 fill-current" />
                 </button>
-              ) : canOpen ? (
-                <button
-                  type="button"
-                  aria-label={`Open ${item.title}`}
-                  title="Open chat"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openItem(item);
-                    if (!pinned) setExpanded(false);
-                  }}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-                >
-                  <ChevronDown strokeWidth={2} className="h-4 w-4" />
-                </button>
-              ) : null}
+              ) : (
+                openButton
+              )}
             </div>
           );
         })}

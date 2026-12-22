@@ -1,6 +1,6 @@
 # Activity island (sidebar dynamic island) — scope
 
-> Status: **in progress — 5i.1–5i.3 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open) with the Settings toggle. Next: 5i.4 attention rows, 5i.5 server inbox, 5i.6 answer-for-chat. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
+> Status: **in progress — 5i.1–5i.4 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open), inline command approvals, Settings toggle. Next: 5i.5 server inbox, 5i.6 answer-for-chat, 5i.7 worker rows. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
 > Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats, subagents, anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
 
 ## Decisions locked (2026-12-22)
@@ -108,7 +108,7 @@ OS notifications / toasts / sound; an island outside the sidebar (topbar, floati
 - **5i.1 Island shell** ✅: floating pill above the Search/Plugins/vault block (auto-expands on new needs-you items, 4s fold-back when empty), hover/click card, Settings → Notifications toggle + `ui.activity_island` config key.
 - **5i.2 Item model** ✅: pure `buildIslandItems(...)` + `topIslandItems` / `islandSummary` / `attentionKey` in `src/lib/island/items.ts`, 13 unit tests.
 - **5i.3 Live rows** ✅: running / queued / ready rows with Stop (`chatStore.stopChat`) and Open; "Reply ready" also covers a turn that finishes while the user is on another page (unread only flips on a chat switch), cleared when that chat is opened.
-- **5i.4 Attention rows A**: approvals inline (existing `resolveApproval`), questions and delete cards with Open-at-card for foreground resolution.
+- **5i.4 Attention rows A** ✅: pending `run_command` approvals render inline (amber dot, chat title, mono command box, **Deny** · **Always allow `<prefix>`** · **Run once** → `resolveApproval` by id, works for background chats; row disappears when the server resolves it and the chat keeps running). Question / delete cards (`input` rows) open the chat at the card via the row or the chevron (inline answering is 5i.6). Pin button in the header shares the 28px row-action slot (solid `bone-10` hover fill) so it lines up with the row chevrons/stop buttons.
 - **5i.5 Server inbox**: `GET /api/ai/chat/inbox`, polling/merge with client state, reload recovery.
 - **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` (card persist + detached follow-up turn + server-side delete), `chatStore.answerCard`, shared follow-up prompt builder.
 - **5i.7 Worker rows**: render `WorkerState` rows under their parent session (design now, real data with delegation).

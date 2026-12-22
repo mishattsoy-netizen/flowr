@@ -2029,3 +2029,28 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
   }
 })
+
+/**
+ * Pending (undecided) approvals for a chat — used by the sidebar activity island
+ * to show inline Allow/Deny for a background chat without opening it.
+ */
+export function pendingApprovalsFor(chatId: string | null): UiApproval[] {
+  const st = useChatStore.getState()
+  const lists: UiMessage[][] = []
+  if (chatId && st.mode === 'chat' && st.activeChatId === chatId) lists.push(st.messages)
+  const bg = chatId ? backgroundMessages.get(chatId) : undefined
+  if (bg) lists.push(bg)
+  const seen = new Set<string>()
+  const out: UiApproval[] = []
+  for (const list of lists) {
+    for (const m of list) {
+      for (const a of m.approvals ?? []) {
+        if (a.decision == null && !seen.has(a.id)) {
+          seen.add(a.id)
+          out.push(a)
+        }
+      }
+    }
+  }
+  return out
+}
