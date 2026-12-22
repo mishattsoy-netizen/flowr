@@ -2792,8 +2792,13 @@ a:focus:not(:focus-visible),
 
 
 /* Newly revealed words only: invisible → solid in 340ms; old words never animate. */
-.flowr-md .word-in { animation: flowr-word-in 460ms cubic-bezier(0.22, 0.61, 0.36, 1) both; will-change: opacity; }
-@keyframes flowr-word-in { from { opacity: 0; } to { opacity: 1; } }
+.flowr-md .word-in { animation: flowr-word-in 460ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+/* Paint-only fade (color alpha) instead of opacity: no compositing layer, so text never shifts or
+   re-rasterises when the animation settles; currentColor preserves link/heading colours. */
+@keyframes flowr-word-in {
+  from { color: color-mix(in srgb, currentColor 0%, transparent); }
+  to { color: color-mix(in srgb, currentColor 100%, transparent); }
+}
 /* Newly revealed table rows: fade in while rising from the bottom (animating cells so it works reliably). */
 .flowr-md tr.row-in > td > .table-cell-reveal,
 .flowr-md tr.row-in > th > .table-cell-reveal {
