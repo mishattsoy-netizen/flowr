@@ -170,6 +170,19 @@ Quick check: $$10\,000 \cdot 1.1^2 = 12\,100`, { streaming: true })
     expect(complete).toContain('one')
   })
 
+  it('sizes table columns from content (narrow rank, wide strengths)', () => {
+    const html = render(`| Rank | Model Name | Provider | Primary Strengths |
+| --- | --- | --- | --- |
+| #1 | Claude Opus 4.6 Thinking | Anthropic | Advanced chain-of-thought reasoning, top-tier coding |`)
+    expect(html).toContain('<colgroup>')
+    const widths = [...html.matchAll(/width:([0-9.]+)%/g)].map((m) => Number(m[1]))
+    expect(widths).toHaveLength(4)
+    expect(widths[0]).toBeLessThan(widths[2])
+    expect(widths[2]).toBeLessThan(widths[1])
+    expect(widths[3]).toBeGreaterThan(widths[1])
+    expect(widths.reduce((a, b) => a + b, 0)).toBeGreaterThan(99)
+  })
+
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
     expect(html).toContain('<hr class="mb-8 mt-6 border-[var(--bone-10)]"')

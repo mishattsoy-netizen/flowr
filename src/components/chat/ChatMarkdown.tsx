@@ -308,7 +308,10 @@ export function stripStreamingIncomplete(text: string): string {
     let start = end
     while (start >= 0 && /^\s*\|/.test(lines[start])) start--
     const block = lines.slice(start + 1, end + 1)
-    if (!block.some((l) => /^\s*\|?\s*:?-{2,}/.test(l))) lines.splice(start + 1, block.length)
+    const sepIdx = block.findIndex((l) => /^\s*\|?\s*:?-{2,}/.test(l))
+    // Hide the table until the header, separator, and at least one complete data row exist, so it
+    // appears with final column widths (no header-only frame that shifts when rows arrive).
+    if (sepIdx < 0 || block.length <= sepIdx + 1) lines.splice(start + 1, block.length)
   }
   out = lines.join('\n')
   return out
@@ -431,6 +434,60 @@ const StableTableRow = memo(
   (prev, next) => elementText(prev.children) === elementText(next.children),
 )
 
+function extractTableRows(node: React.ReactNode, rows: string[][] = []): string[][] {
+  if (Array.isArray(node)) {
+    node.forEach((n) => extractTableRows(n, rows))
+    return rows
+  }
+  if (!isValidElement(node)) return rows
+  const kids = React.Children.toArray((node.props as { children?: React.ReactNode }).children)
+  const cells = kids.filter(
+    (k): k is React.ReactElement =>
+      isValidElement(k) &&
+      (k.type === 'td' || k.type === 'th' || k.type === markdownComponents.td || k.type === markdownComponents.th),
+  )
+  if (cells.length > 0) {
+    rows.push(cells.map((c) => elementText((c.props as { children?: React.ReactNode }).children).trim()))
+    return rows
+  }
+  kids.forEach((k) => extractTableRows(k, rows))
+  return rows
+}
+
+function computeTableColWidths(rows: string[][]): number[] | null {
+  if (rows.length < 2) return null
+  const cols = Math.max(...rows.map((r) => r.length))
+  const weights = Array.from({ length: cols }, (_, i) => {
+    const maxLen = Math.max(...rows.map((r) => (r[i] ?? '').length), 1)
+    // Approximate rendered width: characters × factor + cell padding, capped so one long
+    // description doesn't starve narrow numeric/provider columns.
+    return Math.min(44, Math.max(6.5, maxLen * 0.75 + 4))
+  })
+  const sum = weights.reduce((a, b) => a + b, 0) || 1
+  return weights.map((w) => (w / sum) * 100)
+}
+
+/** Table with content-proportional widths locked on the first complete row (no shifts while rows stream). */
+function ChatTable({ children }: { children?: React.ReactNode }) {
+  const widthsRef = useRef<number[] | null>(null)
+  if (!widthsRef.current) widthsRef.current = computeTableColWidths(extractTableRows(children))
+  const widths = widthsRef.current
+  return (
+    <div className="mb-6 mt-3.5 max-w-full">
+      <table className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]">
+        {widths ? (
+          <colgroup>
+            {widths.map((w, i) => (
+              <col key={i} style={{ width: `${w.toFixed(2)}%` }} />
+            ))}
+          </colgroup>
+        ) : null}
+        {children}
+      </table>
+    </div>
+  )
+}
+
 const markdownComponents: Components = {
   p: ({ children }) => (
     <p className="mb-3.5 whitespace-pre-wrap break-words text-[15px] leading-[1.68] last:mb-0">{children}</p>
@@ -498,11 +555,7 @@ const markdownComponents: Components = {
       </code>
     )
   },
-  table: ({ children }) => (
-    <div className="mb-6 mt-3.5 max-w-full">
-      <table className="flowr-md-table w-full table-auto border-collapse text-[14px] leading-[1.5]">{children}</table>
-    </div>
-  ),
+  table: ChatTable,
   thead: ({ children }) => <thead>{children}</thead>,
   tbody: ({ children }) => <tbody>{children}</tbody>,
   tr: ({ children }) => <StableTableRow>{children}</StableTableRow>,
@@ -626,7 +679,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     const words = [...root.querySelectorAll<HTMLElement>('[data-word]')].filter((el) => !el.closest('table'))
     const formulas = root.querySelectorAll<HTMLElement>('.katex')
     // Remounting mid-reveal (chat switch / tab restore) must not replay the fade for existing text.
-    const rows = root.querySelectorAll<HTMLElement>('tbody tr')
+    const rows = root.querySelectorAll<HTMLElement>('thead tr, tbody tr')
     if (!mountedRef.current) {
       mountedRef.current = true
       lastWordCount.current = words.length
