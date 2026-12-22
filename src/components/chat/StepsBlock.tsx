@@ -55,7 +55,7 @@ export function StatusText({ label, className, settled }: { label: string; class
       data-text={label}
       className={cn(
         settled
-          ? 'status-enter inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)]'
+          ? 'status-final-text inline-block whitespace-nowrap text-[14px] font-medium leading-[20px] text-[var(--bone-60)] transition-colors duration-300'
           : 'shimmer-text text-[14px] font-medium leading-[20px]',
         className,
       )}

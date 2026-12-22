@@ -197,7 +197,7 @@ export function formatNow(d: Date): string {
 
 /** Dynamic tail placed immediately before the current user message (never cached prefix). */
 const REPLY_CONTRACT = `<reply_contract>
-When this reply does real work (tool calls, multi-part answer, showcase, comparison, or calculation), begin your message with one line "Status: <2-7 word present-tense phrase>" before any other text or tool call; the last Status line freezes as the final summary. Use a Markdown table for comparisons of 3+ items, put formulas/fractions in $$...$$ display math with brief steps before the final calculated number, split different themes into short sections with 2–4 short bullets each, and link handles/emails/sources instead of wrapping them in inline code.
+When this reply does real work (tool calls, multi-part answer, showcase, comparison, or calculation), begin your message with one line "Status: <2-7 word present-tense phrase>" before any other text or tool call; the last Status line freezes as the final summary. Use a Markdown table for comparisons of 3+ items, put formulas/fractions in $$...$$ display math with brief steps before the final calculated number, split different themes into short sections with 2–4 short bullets each, bold names/key terms, and link handles/emails/sources instead of wrapping them in inline code. For person/company/current-info questions call web_search before answering; lead "who is" answers with 1–2 direct sentences and stay around 90–160 words.
 </reply_contract>`;
 
 export function buildDynamicTail(parts: { now?: Date; memoryText?: string }): string {
@@ -207,7 +207,21 @@ export function buildDynamicTail(parts: { now?: Date; memoryText?: string }): st
   return blocks.join('\n\n');
 }
 
+/** Task-specific formatting directive placed closest to the prompt (strongest compliance). */
+function intentDirective(prompt: string): string {
+  const p = prompt.trim();
+  if (/^(?:who|what)\s+(?:is|was|are|were)\b|^who's\b/i.test(p) || /\b(find out who|tell me about)\b/i.test(p)) {
+    return '<reply_directive>This is a "who is X" request. Call web_search first (never answer from memory), then reply: one direct sentence starting with **Full Name** (birth/role) — then 2–3 short ## sections (e.g. Background, Ventures, Recent/Contact) with 2–4 concise bullets each, bold entity/key names, cite sources inline as links on the bullets they support (no separate Source: bullets). Total ~90–150 words; no long plain paragraphs, no long closing paragraph.</reply_directive>';
+  }
+  if (/\b(report|roundup|compare|comparison|best|top \d+|vs\.?|versus)\b/i.test(p) && !/^(?:hey|hi|hello)\b/i.test(p)) {
+    return '<reply_directive>This is a comparison/report request: use ## sections, a Markdown table for 3+ items compared, short bullets, a "Which to pick" section keyed to use cases, bold names/key terms, and linked sources. Keep bullets short and scan-friendly.</reply_directive>';
+  }
+  return '';
+}
+
 /** Combine the dynamic tail with the user's message for the model call only. */
 export function composeUserPrompt(prompt: string, tail: string): string {
-  return tail.trim() ? `${tail.trim()}\n\n${prompt}` : prompt;
+  const directive = intentDirective(prompt);
+  const head = [tail.trim(), directive].filter(Boolean).join('\n\n');
+  return head ? `${head}\n\n${prompt}` : prompt;
 }
