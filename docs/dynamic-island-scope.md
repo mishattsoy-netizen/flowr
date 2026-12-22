@@ -32,6 +32,7 @@
 - Status dots are the indicator (same language and **same 6px size** as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot, with equal 8px gaps on its left and right. Expanded rows have a 28px right-hand action — **Stop** while running, **arrow-right (Open)** pointing right when it is ready to open.
 - **Labels are the user's latest request**, not the chat title (`chatStore.lastUserRequestFor`) when that chat's messages are in memory; falls back to the chat title otherwise. In the compact pill the request (or `Reply ready` for the ready state) is the bright `bone-90` medium text and **only the status is dimmed** (`bone-60`); dot, text and a right-pointing arrow are vertically centred in the 36px pill.
 - Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge.
+- **Fullscreen chat**: the island is not rendered while the Chat view is the active fullscreen view (`activeEntityId === 'chat' && !splitViewActive`) — chat shows its own status line, steps arrow and approval cards. It comes back on any other page (Home, notes, canvas, …) and stays visible while chat is in **split view**.
 
 ### 2. States, in priority order
 
