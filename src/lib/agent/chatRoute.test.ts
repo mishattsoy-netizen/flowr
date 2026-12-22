@@ -253,6 +253,19 @@ describe('per-chat model selection', () => {
 })
 
 describe('chat route — plain answers and transcripts', () => {
+  it('cloud retries show the retry label instead of freezing the previous tool status', async () => {
+    const m = scriptedModel([
+      { throws: new ModelError('gemini', 'Gemini error: This model is currently experiencing high demand.', { status: 503, retryable: true }) },
+      { deltas: ['Recovered answer'] },
+    ])
+    const { chat } = handlers(m.client, { retryDelaysMs: [0, 0, 0, 0] })
+    const { frames, done } = await readSse(await chat(postJson('http://localhost/api/ai/chat', { prompt: 'hello' })))
+    expect(done).toBe(true)
+    const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => String(f.status))
+    expect(statuses.some((s) => s.startsWith('Connection problem — retrying (1/4)'))).toBe(true)
+    expect(frames.some((f) => typeof f.error === 'string')).toBe(false)
+  })
+
   it('cloud small talk stays quiet: no loader/status/timer, no finalStatus', async () => {
     await repo.updateConfig({ model: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } })
     const m = scriptedModel([{ deltas: ['Hi'] }])

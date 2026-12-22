@@ -1044,10 +1044,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   // Generation start (Thinking) is not a blocking progress bar: hide the prompt bar.
                   sendStatus(label, label === 'Thinking' ? false : ev.progress === true)
                   if (phase === 'boot' && label === 'Thinking') phase = 'thinking'
+                  break
                 }
-                // All other engine/tool statuses (per-tool labels, Thinking/Answering, transient
-                // connection-retry messages) are superseded by the steady hierarchical narration;
-                // fatal errors still surface as error cards after retries are exhausted.
+                // Provider retries are important feedback for every model (cloud included): show them
+                // instead of leaving the previous tool status frozen until the error card appears.
+                if (/^Connection problem\b/i.test(label)) {
+                  sendStatus(label, false)
+                  break
+                }
+                // All other engine/tool statuses (per-tool labels, Thinking/Answering) are superseded
+                // by the steady hierarchical narration; fatal errors still surface after retries.
                 break
               }
               case 'progress':
@@ -1060,6 +1066,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 // retried answer replaces it cleanly instead of duplicating it.
                 text = ''
                 parserHopId = null
+                if ((phase as string) === 'final') phase = 'working'
                 resetHopParser()
                 send({ type: 'content_reset' })
                 break
