@@ -24,10 +24,13 @@
 ### 1. Place and shape
 
 - Sits in the left sidebar, floating **above** the Search · Plugins · vault block. It is absolutely positioned against the bottom of the tree area (8px inset, bottom edge ~8px above the utility divider) so it overlays the list instead of pushing rows up — no layout jump when it grows or shrinks.
-- Surface: `--surface-nested` over the sidebar, `rounded-[16px]`, one `border-[var(--bone-10)]`, soft shadow `0 8px 24px rgba(0,0,0,0.35)`. Same quiet card palette as the rest of the app; no new surface tokens.
-- Compact: one line, height 36px, radius 12px. Expanded: up to 280px wide (sidebar width − 16px), grows to content, max-height with the list scrolling internally.
-- Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge. (A badge + popover was built first and removed: that state is unreachable in the current shell.)
-- Motion: expand/collapse 200ms ease-out on opacity + translateY(4px) (no height animation, no shimmer, no looping pulse on static dots). The status dot is static, coloured by the existing dot palette.
+- Surface: `--surface-nested` over the sidebar, `rounded-[16px]` card / `rounded-[12px]` pill, one `border-[var(--bone-10)]` — **no shadow** and no new surface tokens.
+- Compact: one line, height 36px. Expanded: up to 280px wide (sidebar width − 16px), grows to content.
+- **Hidden when empty**: with zero items the island is not shown at all (no idle capsule); it appears and hides with a 200ms height animation.
+- **Motion**: the wrapper animates its measured height (200ms ease-out) with the content anchored to the bottom edge, so expanding simply grows upward; collapsing shrinks back down, and losing the last item slides the whole thing away. No crossfade, no scale, no shadow.
+- **Pin instead of collapse**: the card header has a pin button (persisted in localStorage) that keeps the island expanded while it has items; unpinned it expands on hover/click and folds on pointer leave. When pinned is off and items empty, it hides as usual.
+- Status dots are the indicator (same language as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot. The pill shows the top item's dot; expanded rows have a right-hand action — **Stop** while running, **arrow-right (Open)** when it is ready to open.
+- Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge.
 
 ### 2. States, in priority order
 
@@ -35,18 +38,18 @@ The island shows the highest-priority item that exists; every lower item collaps
 
 | Pri | Kind | When | Compact | Expanded |
 |---|---|---|---|---|
-| 1 | `approval` | Any chat (open or background) has a pending `run_command` approval | Terminal icon + chat title | Command text (mono, 2-line clamp), description, **Allow once** · **Always allow `<prefix>`** · **Deny** → `resolveApproval(id, …)` directly |
-| 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Question icon + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
-| 3 | `delete` | A delete-confirmation card is unresolved | Trash icon + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
-| 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Amber/red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** |
-| 5 | `running` / `queued` | Live turn session on any chat | Chat title + live status word + elapsed timer | Status line + **Stop**; worker rows indented under the parent (name · current step · steps) when `workers` is non-empty |
-| 6 | `ready` | Finished reply the user hasn't seen (`unread`) | Chat title + "Reply ready" | Click opens the chat and clears `unread` |
+| 1 | `approval` | Any chat (open or background) has a pending `run_command` approval | Amber dot + chat title | Command text (mono, 2-line clamp), description, **Allow once** · **Always allow `<prefix>`** · **Deny** → `resolveApproval(id, …)` directly |
+| 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Amber dot + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
+| 3 | `delete` | A delete-confirmation card is unresolved | Amber dot + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
+| 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** (arrow-right) |
+| 5 | `running` / `queued` | Live turn session on any chat | Blue pulsing dot + chat title + live status word + elapsed timer | Status line + **Stop**; worker rows indented under the parent (name · current step · steps) when `workers` is non-empty |
+| 6 | `ready` | Finished reply the user hasn't seen (`unread`, or finished while another page was open) | White dot + "Reply ready" | Click or the arrow-right button opens the chat and clears the row |
 | 7 | idle | Nothing above | Dim capsule with the Flowr activity glyph; no text | Quiet line "Nothing running" + link to the chat list |
 
 Rules:
 
 - **Auto-expand** only for priorities 1–3 and for a *new* error/interrupted item. It never takes focus and never covers the composer.
-- A manual collapse (click the capsule or the chevron) holds until the next *new* needs-you item arrives.
+- Pinning keeps the card open until the island empties; unpinned, hovering or clicking expands it and leaving collapses it (no collapse button — pin only).
 - Clicking a row opens that chat (`openChat`) and scrolls to the card or the message it refers to.
 - When an item is resolved it disappears immediately (optimistic) and the next one takes the slot; an empty island folds back to the capsule after a short delay (~4s).
 - Timers tick off `startedAt` like the chat's `ElapsedTimer`; status words reuse `toolStatusLabel` phrasing where they come from tool events.

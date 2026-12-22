@@ -1,16 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  CircleHelp,
-  Square,
-  Terminal,
-} from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, ChevronUp, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chatSessionKey, useChatStore } from "@/data/chatStore";
 import { useStore } from "@/data/store";
@@ -31,25 +22,21 @@ import {
  * the most useful live thing right now: a chat waiting for approval, an open
  * question / delete card, an errored chat, running turns (with Stop), or an
  * unread reply. Compact = one pill; expanded = up to three rows.
+ *
+ * Status dots match the sidebar chat list: blue + pulse = running, amber =
+ * waiting for you, white = new reply, red = error. The island hides itself when
+ * there is nothing to show and can be pinned open until it empties.
  */
 
-const CARD_SHADOW = "shadow-[0_8px_24px_rgba(0,0,0,0.35)]";
 const ROW_LIMIT = 3;
+const PIN_KEY = "flowr.island.pinned";
 
-const KIND_ICON: Record<IslandItemKind, typeof Activity> = {
-  approval: Terminal,
-  input: CircleHelp,
-  error: AlertTriangle,
-  running: Activity,
-  ready: Check,
-};
-
-function kindColor(kind: IslandItemKind): string {
-  if (kind === "approval") return "text-amber-400";
-  if (kind === "input") return "text-blue-400";
-  if (kind === "error") return "text-danger";
-  if (kind === "ready") return "text-emerald-400";
-  return "text-blue-400";
+/** Same dot language as the sidebar chat rows. */
+function dotClass(kind: IslandItemKind): string {
+  if (kind === "running") return "bg-[var(--brand-blue)] animate-pulse";
+  if (kind === "approval" || kind === "input") return "bg-amber-500";
+  if (kind === "error") return "bg-danger";
+  return "bg-[var(--bone-100)]";
 }
 
 function formatElapsed(ms: number): string {
@@ -81,6 +68,7 @@ export function ActivityIsland() {
   const [readyChats, setReadyChats] = useState<Record<string, { title: string; at: number }>>({});
   const prevRunningRef = useRef<Set<string>>(new Set());
 
+  const [pinned, setPinned] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hover, setHover] = useState(false);
   const [now, setNow] = useState(0);
@@ -89,6 +77,23 @@ export function ActivityIsland() {
 
   useEffect(() => {
     void loadIslandSetting();
+    try {
+      if (window.localStorage.getItem(PIN_KEY) === "1") setPinned(true);
+    } catch {
+      /* ignore storage failures */
+    }
+  }, []);
+
+  const togglePin = useCallback(() => {
+    setPinned((cur) => {
+      const next = !cur;
+      try {
+        window.localStorage.setItem(PIN_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore storage failures */
+      }
+      return next;
+    });
   }, []);
 
   // A reply that finishes off-screen shows as "Reply ready" until that chat is opened.
@@ -136,6 +141,14 @@ export function ActivityIsland() {
   const hasRunning = items.some((i) => i.kind === "running");
   const attention = attentionKey(items);
 
+  // Keep the last non-empty list while the island animates out (the last item clearing
+  // must not unmount its own row mid-transition).
+  const [lastItems, setLastItems] = useState<IslandItem[]>([]);
+  useEffect(() => {
+    if (items.length > 0) setLastItems(items);
+  }, [items]);
+  const displayItems = items.length > 0 ? items : lastItems;
+
   // Remember when each running chat was first seen so the timer can count up.
   useEffect(() => {
     const starts = startedAtRef.current;
@@ -159,10 +172,12 @@ export function ActivityIsland() {
     lastAttentionRef.current = attention;
   }, [attention]);
 
-  const close = useCallback(() => {
-    setExpanded(false);
-    setHover(false);
-  }, []);
+  // Fold back to the capsule a few seconds after the last item clears.
+  useEffect(() => {
+    if (items.length > 0 || !expanded) return;
+    const t = window.setTimeout(() => setExpanded(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [items.length, expanded]);
 
   /** Stop a running turn from the island (saved chats by id, unsaved new/temp through the active session). */
   const stopItem = useCallback(
@@ -177,18 +192,24 @@ export function ActivityIsland() {
     [stopChat],
   );
 
-  // Fold back to the capsule a few seconds after the last item clears.
-  useEffect(() => {
-    if (items.length > 0 || !expanded) return;
-    const t = window.setTimeout(() => setExpanded(false), 4000);
-    return () => window.clearTimeout(t);
-  }, [items.length, expanded]);
+  // The wrapper animates its height to the content's measured height, so expanding
+  // simply grows upward from the bottom edge (no crossfade, no scale).
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [contentH, setContentH] = useState(0);
+  // Measure after every render so pill ↔ card swaps and row changes animate to the right height.
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const h = el.offsetHeight;
+    setContentH((cur) => (cur === h ? cur : h));
+  }, [displayItems, pinned, expanded, hover]);
 
   if (!enabled) return null;
 
-  const { shown, more } = topIslandItems(items, ROW_LIMIT);
-  const top = items[0] ?? null;
-  const open = expanded || hover;
+  const { shown, more } = topIslandItems(displayItems, ROW_LIMIT);
+  const top = displayItems[0] ?? null;
+  const hasItems = items.length > 0;
+  const open = hasItems && (pinned || expanded || hover);
 
   const elapsedFor = (item: IslandItem): string | null => {
     if (item.kind !== "running") return null;
@@ -200,117 +221,125 @@ export function ActivityIsland() {
 
   const card = (
     <div
-      className={cn(
-        "rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-1",
-        CARD_SHADOW,
-      )}
+      className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-1"
     >
       <div className="flex items-center justify-between px-2 pb-1 pt-0.5">
         <span className="text-[11.5px] font-medium text-[var(--bone-60)]">Activity</span>
         <button
           type="button"
-          aria-label="Collapse activity"
-          title="Collapse"
+          aria-label={pinned ? "Unpin activity island" : "Pin activity island"}
+          aria-pressed={pinned}
+          title={pinned ? "Unpin — closes when the pointer leaves" : "Pin open until empty"}
           onClick={(e) => {
             e.stopPropagation();
-            close();
+            togglePin();
           }}
-          className="flex h-5 w-5 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+          className={cn(
+            "flex h-5 w-5 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
+            pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
+          )}
         >
-          <ChevronDown strokeWidth={2} className="h-3.5 w-3.5" />
+          <Pin strokeWidth={2} className={cn("h-3.5 w-3.5", pinned && "fill-current")} />
         </button>
       </div>
 
-      {shown.length === 0 ? (
-        <div className="px-2 pb-1.5 text-[12px] text-[var(--bone-60)]">Nothing running</div>
-      ) : (
-        <div className="flex flex-col gap-[2px]">
-          {shown.map((item) => {
-            const Icon = KIND_ICON[item.kind];
-            const elapsed = elapsedFor(item);
-            return (
-              <div
-                key={`${item.id}:${item.kind}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
+      <div className="flex flex-col gap-[2px]">
+        {shown.map((item) => {
+          const elapsed = elapsedFor(item);
+          const canOpen = !!item.chatId;
+          const canStop = item.kind === "running" && (!!item.chatId || !!item.sessionKey);
+          return (
+            <div
+              key={`${item.id}:${item.kind}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                openItem(item);
+                if (!pinned) setExpanded(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
                   openItem(item);
-                  close();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openItem(item);
-                    close();
-                  }
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-[var(--hover-bg)]"
-              >
-                <Icon strokeWidth={2} className={cn("h-3.5 w-3.5 shrink-0", kindColor(item.kind))} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
-                    {item.title}
-                  </div>
-                  <div className="flex items-center gap-1.5 truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
-                    <span className="truncate">{item.detail}</span>
-                    {elapsed && (
-                      <span className="shrink-0 tabular-nums text-[var(--bone-35)]">{elapsed}</span>
-                    )}
-                  </div>
+                  if (!pinned) setExpanded(false);
+                }
+              }}
+              className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-[var(--hover-bg)]"
+            >
+              <span
+                aria-hidden
+                className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(item.kind))}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
+                  {item.title}
                 </div>
-                {item.kind === "running" && (item.chatId || item.sessionKey) && (
-                  <button
-                    type="button"
-                    aria-label={`Stop ${item.title}`}
-                    title="Stop"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      stopItem(item);
-                    }}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
-                  >
-                    <Square strokeWidth={2} className="h-3 w-3 fill-current" />
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5 truncate text-[11.5px] leading-[15px] text-[var(--bone-60)]">
+                  <span className="truncate">{item.detail}</span>
+                  {elapsed && (
+                    <span className="shrink-0 tabular-nums text-[var(--bone-35)]">{elapsed}</span>
+                  )}
+                </div>
               </div>
-            );
-          })}
-          {more > 0 && (
-            <div className="px-2 pb-1 pt-0.5 text-[11.5px] text-[var(--bone-35)]">+{more} more</div>
-          )}
-        </div>
-      )}
+              {canStop ? (
+                <button
+                  type="button"
+                  aria-label={`Stop ${item.title}`}
+                  title="Stop"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    stopItem(item);
+                  }}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                >
+                  <Square strokeWidth={2} className="h-3 w-3 fill-current" />
+                </button>
+              ) : canOpen ? (
+                <button
+                  type="button"
+                  aria-label={`Open ${item.title}`}
+                  title="Open chat"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openItem(item);
+                    if (!pinned) setExpanded(false);
+                  }}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                >
+                  <ArrowRight strokeWidth={2} className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+        {more > 0 && (
+          <div className="px-2 pb-1 pt-0.5 text-[11.5px] text-[var(--bone-35)]">+{more} more</div>
+        )}
+      </div>
     </div>
   );
 
-  const pillSummary = top ? islandSummary(items) : "Nothing running";
-  const TopIcon = top ? KIND_ICON[top.kind] : Activity;
+  const pillSummary = top ? islandSummary(displayItems) : "";
   const pill = (
     <button
       type="button"
       onClick={() => setExpanded(true)}
       aria-label="Activity island"
       title={pillSummary}
-      className={cn(
-        "flex h-9 w-full items-center gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-2.5 text-left transition-colors hover:border-[var(--bone-15)]",
-        CARD_SHADOW,
-      )}
+      className="flex h-9 w-full items-center gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-3 text-left transition-colors hover:border-[var(--bone-15)]"
     >
-      <TopIcon
-        strokeWidth={2}
-        className={cn("h-3.5 w-3.5 shrink-0", top ? kindColor(top.kind) : "text-[var(--bone-35)]")}
-      />
-      <span
-        className={cn(
-          "min-w-0 flex-1 truncate text-[12.5px] font-medium",
-          top ? "text-[var(--bone-90)]" : "font-normal text-[var(--bone-60)]",
-        )}
-      >
+      {top && (
+        <span
+          aria-hidden
+          className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(top.kind))}
+        />
+      )}
+      <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[var(--bone-90)]">
         {pillSummary}
       </span>
-      {items.length > 1 && (
+      {displayItems.length > 1 && (
         <span className="shrink-0 rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium tabular-nums text-[var(--bone-70)]">
-          {items.length}
+          {displayItems.length}
         </span>
       )}
       <ChevronUp strokeWidth={2} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" />
@@ -319,11 +348,24 @@ export function ActivityIsland() {
 
   return (
     <div
-      className="absolute bottom-full left-2 right-2 z-20 mb-2 flex flex-col"
+      className="absolute bottom-full left-2 right-2 z-20 mb-2"
       onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseLeave={() => {
+        setHover(false);
+        if (!pinned) setExpanded(false);
+      }}
     >
-      {open ? card : pill}
+      <div
+        className={cn(
+          "relative overflow-hidden transition-[height] duration-200 ease-out",
+          !hasItems && "pointer-events-none",
+        )}
+        style={{ height: hasItems ? contentH : 0 }}
+      >
+        <div ref={contentRef} className="absolute inset-x-0 bottom-0">
+          {displayItems.length > 0 && (open ? card : pill)}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1011,9 +1011,9 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 
 ### Slice 5i — Activity island (sidebar dynamic island; spec captured)
 - Spec: `docs/dynamic-island-scope.md` (2026-12-22; core shell feature, not a plugin; on/off toggle in Settings → Notifications).
-- [x] **5i.1 Island shell**: floating pill above the Search/Plugins/vault block (auto-expands on new needs-you items, folds back when empty), hover/click card, `ui.activity_island` config key, Settings → Notifications toggle. Collapsed sidebar hides the island with it (desktop collapse = zero width).
+- [x] **5i.1 Island shell**: floating pill above the Search/Plugins/vault block, **hidden entirely when empty**; height-animated grow-up expand/collapse (measured content height, bottom-anchored, no crossfade, no shadow); pin button (persisted) keeps it open until empty instead of a collapse button; `ui.activity_island` config key + Settings → Notifications toggle. Collapsed sidebar hides the island with it (desktop collapse = zero width).
 - [x] **5i.2 Item model**: pure `buildIslandItems(...)` — priority order (approval → input → error → running → ready), per-chat dedupe, top-3 + "N more", summary + attention key; 13 unit tests (`src/lib/island/items.test.ts`).
-- [x] **5i.3 Live rows**: running / queued / ready rows with Stop (`chatStore.stopChat`) and Open; background-finished "Reply ready" cleared on opening the chat.
+- [x] **5i.3 Live rows**: running / queued / ready rows; row + pill status dots match the sidebar chat list (blue pulse running, amber waiting, white reply ready, red error); right-hand action is **Stop** (`chatStore.stopChat`) while running and **arrow-right Open** when ready to open; background-finished "Reply ready" cleared on opening the chat.
 - [ ] **5i.4 Attention rows A**: approvals inline (existing `resolveApproval`); questions and delete cards open the chat at the card.
 - [ ] **5i.5 Server inbox**: `GET /api/ai/chat/inbox` (live sessions + pending approvals + needs_input/error_pending + dirty journals), polling/merge, reload recovery.
 - [ ] **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` — persist card, optional server-side delete, start detached follow-up turn for that chat; `chatStore.answerCard`; shared follow-up prompt builder.
