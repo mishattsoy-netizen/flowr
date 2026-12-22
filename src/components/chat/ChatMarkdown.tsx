@@ -1,15 +1,57 @@
 'use client'
 
-import { useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import React, { isValidElement, useState } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
+import rehypeKatex from 'rehype-katex'
 import { AtSign, Check, Copy, ExternalLink, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
+import { CodeBlock } from './markdown/CodeBlock'
+import { SourcePill, sourcePillFor } from './markdown/SourcePill'
 
 const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
+
+/** Only inline formatting tags are accepted from raw HTML; markdown + math + tables are kept. */
+const SANITIZE_TAGS = [
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'p', 'br', 'hr', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
+  'a', 'strong', 'em', 'del', 's', 'u', 'ins', 'sub', 'sup',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+  'input', 'img',
+]
+
+const sanitizeSchema = {
+  ...defaultSchema,
+  tagNames: SANITIZE_TAGS,
+  protocols: {
+    ...defaultSchema.protocols,
+    href: [...(defaultSchema.protocols?.href ?? []), 'flowr'],
+  },
+  attributes: {
+    ...defaultSchema.attributes,
+    code: [['className', /^language-/, 'math-inline', 'math-display']],
+    th: [...(defaultSchema.attributes?.th ?? []), ['align', 'left', 'center', 'right']],
+    td: [...(defaultSchema.attributes?.td ?? []), ['align', 'left', 'center', 'right']],
+    input: [['type', 'checkbox'], ['checked', true], ['disabled', true]],
+    u: [],
+    ins: [],
+    sub: [],
+    sup: [],
+  },
+}
+
+function textOf(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (isValidElement(node)) return textOf((node.props as { children?: React.ReactNode }).children)
+  return ''
+}
 
 function safeDecode(s: string): string {
   try {
@@ -17,6 +59,13 @@ function safeDecode(s: string): string {
   } catch {
     return s
   }
+}
+
+function safeUrl(raw: string): string {
+  const url = raw.trim()
+  if (/^(https?:|mailto:)/i.test(url)) return url
+  if (/^(flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/|\/|#)/i.test(url)) return url
+  return ''
 }
 
 /** Render a flowr:<kind>/<target> markdown link as a vault pill; null when it isn't one. */
@@ -31,7 +80,6 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
     target = safeDecode(slash >= 0 ? rest.slice(slash + 1) : '')
     kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : 'note'
   } else if (/^(notes|canvases|brain|tasks|chats)\//.test(href)) {
-    // relative vault path written by the model, e.g. notes/random-note.md
     const decoded = safeDecode(href.replace(/^\/+/, ''))
     kind = decoded.startsWith('canvases/')
       ? 'canvas'
@@ -46,27 +94,13 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
   } else {
     return null
   }
-  const childText =
-    typeof children === 'string'
-      ? children
-      : Array.isArray(children)
-        ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
-        : ''
+  const childText = textOf(children)
   const fallback = target.split('/').filter(Boolean).pop() ?? target
   const GENERIC = new Set(['task', 'note', 'canvas', 'folder', 'memory', 'brain', 'file', 'link', 'page', 'chat'])
   const childTrim = childText.trim()
   const title = (childTrim && !GENERIC.has(childTrim.toLowerCase()) ? childTrim : fallback.replace(/\.(md|excalidraw)$/, '')) || childTrim
   const path = kind === 'task' ? undefined : target || undefined
   return <VaultRefPill kind={kind} title={title} path={path} />
-}
-
-/** Minimal markdown rendering for chat answers (GFM, code blocks, links). */
-/** Spaces break markdown link destinations — wrap flowr/vault links containing spaces in <...>. */
-export function normalizeRefLinks(text: string): string {
-  return text.replace(
-    /\[([^\]\n]+)\]\(((?:flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/)[^)\n]*)\)/g,
-    (m, label: string, target: string) => (target.includes(' ') ? `[${label}](<${target}>)` : m),
-  )
 }
 
 /** Hover card for external links/emails in chat answers: favicon (or @), title, dimmed link, Open + Copy. */
@@ -87,7 +121,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
   } catch {
     host = href
   }
-  const label = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : host
+  const label = textOf(children)
   const display = isMail ? host : href.replace(/^https?:\/\//, '').replace(/\/$/, '')
   const title = isMail ? host : label || host
   const copy = async () => {
@@ -109,7 +143,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-[var(--brand-blue)] underline underline-offset-2"
+        className="text-[var(--brand-blue)] underline decoration-[color:var(--brand-blue)] decoration-1 underline-offset-[3px] transition-opacity hover:opacity-80"
         onFocus={() => setOpen(true)}
         onBlur={(e) => {
           if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setOpen(false)
@@ -119,7 +153,7 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
       </a>
       {open ? (
         <span className="absolute bottom-full left-0 z-50 block pb-1.5 text-left font-normal tracking-normal normal-case">
-          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2 text-[14px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+          <span className="block w-[226px] max-w-[80vw] whitespace-normal rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-2 text-[14px] leading-normal shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
             <span className="flex items-center gap-2">
               <span className="relative flex h-8 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[var(--bone-6)]">
                 {isMail ? (
@@ -177,52 +211,146 @@ function ExternalLinkCard({ href, children }: { href: string; children: React.Re
   )
 }
 
+/** Spaces break markdown link destinations — wrap flowr/vault links containing spaces in <...>. */
+export function normalizeRefLinks(text: string): string {
+  return text.replace(
+    /\[([^\]\n]+)\]\(((?:flowr:|notes\/|canvases\/|brain\/|tasks\/|chats\/)[^)\n]*)\)/g,
+    (m, label: string, target: string) => (target.includes(' ') ? `[${label}](<${target}>)` : m),
+  )
+}
+
+function extractFence(children: React.ReactNode): { code: string; language?: string } {
+  const child = Array.isArray(children) ? children[0] : children
+  if (isValidElement(child)) {
+    const props = child.props as { className?: string; children?: React.ReactNode }
+    const cls = typeof props.className === 'string' ? props.className : ''
+    const language = /language-([\w+-]+)/.exec(cls)?.[1]
+    return { code: textOf(props.children), language }
+  }
+  return { code: textOf(children) }
+}
+
+/** Rich markdown rendering for chat answers: GFM, safe underline, KaTeX math, code copy, tables, source pills. */
 export function ChatMarkdown({ text, className, streaming }: { text: string; className?: string; streaming?: boolean }) {
   const source = streaming ? prepareStreamingMarkdown(text) : text
+
+  const components: Components = {
+    p: ({ children }) => (
+      <p className="mb-3 whitespace-pre-wrap break-words text-[15px] leading-[1.65] last:mb-0">{children}</p>
+    ),
+    a: ({ href, children }) => {
+      const pill = flowrRef(href, children)
+      if (pill) return pill
+      const label = textOf(children)
+      const sourcePill = sourcePillFor(href, label)
+      if (sourcePill) return <SourcePill {...sourcePill} />
+      if (href) return <ExternalLinkCard href={href}>{children}</ExternalLinkCard>
+      return <span>{children}</span>
+    },
+    ul: ({ children }) => (
+      <ul className="mb-3 list-disc space-y-[7px] pl-[1.15rem] marker:text-[var(--bone-35)] [&_ol]:mb-0 [&_ol]:mt-[7px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.25rem] [&_ul]:mb-0 [&_ul]:mt-[7px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.1rem]">
+        {children}
+      </ul>
+    ),
+    ol: ({ children }) => (
+      <ol className="mb-3 list-decimal space-y-[7px] pl-[1.35rem] marker:text-[var(--bone-35)] marker:text-[13px] [&_ol]:mb-0 [&_ol]:mt-[7px] [&_ol]:space-y-[6px] [&_ol]:pl-[1.25rem] [&_ul]:mb-0 [&_ul]:mt-[7px] [&_ul]:space-y-[6px] [&_ul]:pl-[1.1rem]">
+        {children}
+      </ol>
+    ),
+    li: ({ children }) => (
+      <li className="break-words pl-0.5 leading-[1.65] [&>p]:mb-0 [&>p+p]:mt-2 [&>ul]:mb-0 [&>ol]:mb-0">
+        {children}
+      </li>
+    ),
+    h1: ({ children }) => <h2 className="mb-2.5 mt-5 text-[20px] font-semibold leading-[1.3] tracking-[-0.005em] text-[var(--bone-100)] first:mt-0">{children}</h2>,
+    h2: ({ children }) => <h3 className="mb-2 mt-4 text-[17.5px] font-semibold leading-[1.35] tracking-[-0.005em] text-[var(--bone-100)] first:mt-0">{children}</h3>,
+    h3: ({ children }) => <h4 className="mb-1.5 mt-3.5 text-[16px] font-medium leading-[1.4] text-[var(--bone-100)] first:mt-0">{children}</h4>,
+    h4: ({ children }) => <h5 className="mb-1.5 mt-3 text-[15px] font-medium leading-[1.45] text-[var(--bone-100)] first:mt-0">{children}</h5>,
+    h5: ({ children }) => <h6 className="mb-1.5 mt-2.5 text-[14.5px] font-medium leading-[1.45] text-[var(--bone-90)] first:mt-0">{children}</h6>,
+    h6: ({ children }) => <h6 className="mb-1.5 mt-2.5 text-[14px] font-medium leading-[1.45] text-[var(--bone-70)] first:mt-0">{children}</h6>,
+    strong: ({ children }) => <strong className="font-semibold text-[var(--bone-100)]">{children}</strong>,
+    em: ({ children }) => <em className="italic">{children}</em>,
+    del: ({ children }) => <del className="text-[var(--bone-60)] line-through">{children}</del>,
+    u: ({ children }) => <u className="underline decoration-[var(--bone-35)] underline-offset-[3px]">{children}</u>,
+    ins: ({ children }) => <ins className="underline decoration-[var(--bone-35)] underline-offset-[3px]">{children}</ins>,
+    sub: ({ children }) => <sub className="text-[0.78em]">{children}</sub>,
+    sup: ({ children }) => <sup className="text-[0.78em]">{children}</sup>,
+    blockquote: ({ children }) => (
+      <blockquote className="my-3 border-l-2 border-[var(--bone-12)] pl-3.5 text-[var(--bone-70)] [&>p:last-child]:mb-0">
+        {children}
+      </blockquote>
+    ),
+    hr: () => <hr className="my-5 border-[var(--bone-10)]" />,
+    pre: ({ children }) => {
+      const child = Array.isArray(children) ? children[0] : children
+      const cls =
+        isValidElement(child) && typeof (child.props as { className?: string }).className === 'string'
+          ? (child.props as { className: string }).className
+          : ''
+      // Display math is rendered by KaTeX; never wrap it in a code container.
+      if (/\bmath-/.test(cls)) return <div className="my-3 overflow-x-auto">{children}</div>
+      const fence = extractFence(children)
+      return <CodeBlock code={fence.code} language={fence.language} streaming={streaming} />
+    },
+    code: ({ className: cls, children }) => {
+      const isLanguage = typeof cls === 'string' && cls.startsWith('language-')
+      if (isLanguage) return <code className={cls}>{children}</code>
+      return (
+        <code className="rounded-[5px] bg-[var(--bone-6)] px-[5px] py-[1.5px] font-mono text-[13px] text-[var(--bone-90)] [box-decoration-break:clone]">
+          {children}
+        </code>
+      )
+    },
+    table: ({ children }) => (
+      <div className="my-3 max-w-full overflow-x-auto rounded-[10px] border border-[var(--bone-6)]">
+        <table className="w-full border-collapse text-[14px] leading-[1.55]">{children}</table>
+      </div>
+    ),
+    thead: ({ children }) => <thead className="bg-[var(--bone-3)]">{children}</thead>,
+    tbody: ({ children }) => <tbody className="[&>tr:last-child>td]:border-b-0">{children}</tbody>,
+    tr: ({ children }) => <tr className="transition-colors hover:bg-[var(--bone-2)]">{children}</tr>,
+    th: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
+      <th
+        style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
+        className="whitespace-nowrap border-b border-[var(--bone-10)] px-3 py-2 text-left align-top text-[13.5px] font-medium text-[var(--bone-90)]"
+      >
+        {children}
+      </th>
+    ),
+    td: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
+      <td
+        style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
+        className="border-b border-[var(--bone-6)] px-3 py-2 align-top text-[var(--bone-90)]"
+      >
+        {children}
+      </td>
+    ),
+    input: ({ checked }: { checked?: boolean }) => (
+      <input
+        type="checkbox"
+        checked={!!checked}
+        readOnly
+        disabled
+        className="mr-1.5 translate-y-[1px] accent-[var(--brand-blue)]"
+      />
+    ),
+    img: ({ src, alt }: { src?: string | Blob; alt?: string }) => (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} className="my-2 max-h-[380px] max-w-full rounded-[10px] object-contain" />
+    ),
+  }
+
   return (
-    <div className={cn('text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
+    <div className={cn('flowr-md text-[15px] leading-[1.65] text-[var(--bone-100)]', className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        urlTransform={(url) => url}
-        components={{
-          p: ({ children }) => <p className="mb-2.5 whitespace-pre-wrap break-words last:mb-0">{children}</p>,
-          a: ({ href, children }) => {
-            const pill = flowrRef(href, children)
-            if (pill) return pill
-            if (href) return <ExternalLinkCard href={href}>{children}</ExternalLinkCard>
-            return <span>{children}</span>
-          },
-          ul: ({ children }) => <ul className="mb-2.5 list-disc space-y-1 pl-5">{children}</ul>,
-          ol: ({ children }) => <ol className="mb-2.5 list-decimal space-y-1 pl-5">{children}</ol>,
-          li: ({ children }) => <li className="break-words">{children}</li>,
-          h1: ({ children }) => <h3 className="mb-2 mt-3 text-[17px] font-medium first:mt-0">{children}</h3>,
-          h2: ({ children }) => <h3 className="mb-2 mt-3 text-[16px] font-medium first:mt-0">{children}</h3>,
-          h3: ({ children }) => <h3 className="mb-1.5 mt-2.5 text-[15px] font-medium first:mt-0">{children}</h3>,
-          strong: ({ children }) => <strong className="font-medium">{children}</strong>,
-          blockquote: ({ children }) => (
-            <blockquote className="mb-2.5 border-l-2 border-[var(--bone-12)] pl-3 text-[var(--bone-70)]">{children}</blockquote>
-          ),
-          code: ({ className, children }) => {
-            const block = typeof className === 'string' && className.startsWith('language-')
-            if (block) return <code className={className}>{children}</code>
-            return (
-              <code className="rounded-[5px] bg-[var(--bone-6)] px-1 py-0.5 font-mono text-[13.5px]">{children}</code>
-            )
-          },
-          pre: ({ children }) => (
-            <pre className="mb-2.5 overflow-x-auto rounded-[10px] bg-[var(--surface-nested)] p-3 font-mono text-[13.5px] leading-relaxed">
-              {children}
-            </pre>
-          ),
-          hr: () => <hr className="my-3 border-[var(--bone-6)]" />,
-          table: ({ children }) => (
-            <div className="mb-2.5 overflow-x-auto">
-              <table className="w-full border-collapse text-[14px]">{children}</table>
-            </div>
-          ),
-          th: ({ children }) => <th className="border-b border-[var(--bone-10)] px-2 py-1.5 text-left font-medium">{children}</th>,
-          td: ({ children }) => <td className="border-b border-[var(--bone-6)] px-2 py-1.5 align-top">{children}</td>,
-        }}
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
+        rehypePlugins={[
+          rehypeRaw,
+          [rehypeSanitize, sanitizeSchema],
+          [rehypeKatex, { throwOnError: false, strict: 'ignore', errorColor: 'var(--bone-60)' }],
+        ]}
+        urlTransform={(url) => safeUrl(url)}
+        components={components}
       >
         {normalizeRefLinks(source)}
       </ReactMarkdown>

@@ -80,6 +80,15 @@ How to use tools well:
 - If the user asks what you are doing, explain in plain words what you already checked or ran and what you learned.
 - Cite URLs as normal markdown links. Vault items (notes, canvases, folders, tasks, memories, chats) are shown as chips: link them with the flowr scheme — [Title](flowr:note/<vault path>), [Title](flowr:canvas/<vault path>), [Title](flowr:folder/<vault path>), [Title](flowr:task/<task title>), [Title](flowr:brain/<path>), [Title](flowr:chat/<chat path>). The link text is the human title, never a path. Only when the user explicitly asks for a path, print the path as plain text (e.g. notes/new-note-2.md).`
 
+const FORMAT_RULES = `## Formatting
+Your answers render as rich Markdown in a calm reading column. Write for scanning:
+- Short paragraphs with blank lines. Use headings (## / ###) only on longer answers that need sections; never for short replies, never in all caps.
+- Bullets for scannable facts, numbered lists for steps, tables for comparisons or 3+ fields.
+- Keep bold to short lead-ins (**Label:** text), not whole paragraphs. Inline code for commands, identifiers and file names in prose; fenced code blocks with a language (for example bash or ts) for multi-line snippets.
+- Cite web sources as Markdown links with short labels (source/page name), not raw URLs. Vault items keep flowr: links.
+- Math: use $inline$ or $$block$$ LaTeX; keep surrounding prose plain.
+- Use --- for section breaks sparingly, > for quotes, <u>...</u> for underline. Never emit raw HTML widgets, SVG or scripts.`
+
 /**
  * Stable system prefix (cache-first, docs/memory-design.md §3):
  * identity → stable context (platform/vault) → AGENTS.md → user instructions → skills → tool rules.

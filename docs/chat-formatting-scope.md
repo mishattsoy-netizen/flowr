@@ -23,40 +23,40 @@
 
 ## 2. Markdown features to support / polish (`src/components/chat/ChatMarkdown.tsx`)
 
-- [ ] **Paragraphs & typography** — body font, line-height, spacing between paragraphs; keep paragraphs
+- [x] **Paragraphs & typography** — body font, line-height, spacing between paragraphs; keep paragraphs
       left aligned (already), break long words/links cleanly; italics for emphasis.
-- [ ] **Headings** — explicit h1/h2/h3 styles (e.g. 20px/600, 17px/600, 15.5px/600) with top spacing
+- [x] **Headings** — explicit h1/h2/h3 styles (e.g. 20px/600, 17px/600, 15.5px/600) with top spacing
       larger than bottom (e.g. 20px/8px); first heading in a message has no top margin; no all-caps.
-- [ ] **Bullet lists** — custom markers (small muted dot), 7–8px item gap, indent guides for nested
+- [x] **Bullet lists** — custom markers (small muted dot), 7–8px item gap, indent guides for nested
       lists, 8–10px left padding; bold lead-ins (`**Label:** text`) stay inline.
-- [ ] **Numbered lists** — tabular numbers, muted markers, same spacing as bullets; nested ordered/
+- [x] **Numbered lists** — tabular numbers, muted markers, same spacing as bullets; nested ordered/
       unordered mixing; multi-paragraph list items keep indent.
-- [ ] **Task lists** — GFM checkboxes styled with design tokens (optional if cheap).
-- [ ] **Inline code** — DM Mono 13px, compact neutral pill (`bone-6` bg, radius 5px, 1–2px 5px padding),
+- [x] **Task lists** — GFM checkboxes styled with design tokens (optional if cheap).
+- [x] **Inline code** — DM Mono 13px, compact neutral pill (`bone-6` bg, radius 5px, 1–2px 5px padding),
       no heavy border; wraps safely.
-- [ ] **Code blocks** — rounded container (`surface-nested`, subtle 1px `bone-8` border, radius 12px),
+- [x] **Code blocks** — rounded container (`surface-nested`, subtle 1px `bone-8` border, radius 12px),
       DM Mono 13px / 1.6, horizontal scroll, 12–14px padding; optional language label top-left; **copy
       button top-right** (Copy → Check feedback, same pattern as existing message copy); streaming-safe
       (button only once the fence closes or block stops changing); nested scroll never traps page scroll.
-- [ ] **Tables** — horizontal-scroll wrapper with max-width, subtle row dividers (`bone-8`), 8–10px
+- [x] **Tables** — horizontal-scroll wrapper with max-width, subtle row dividers (`bone-8`), 8–10px
       cell padding, left-aligned text by default, header slightly muted/medium; rounded outer frame;
       keep streaming safe.
-- [ ] **Links** — inline links use blue accent + underline with offset; hover brightens; external
+- [x] **Links** — inline links use blue accent + underline with offset; hover brightens; external
       link cards stay for standalone/block links if useful, but prose links should stay inline.
-- [ ] **Web source pills** — small neutral pills after claims/links (e.g. `instagram`, `payhip`,
+- [x] **Web source pills** — small neutral pills after claims/links (e.g. `instagram`, `payhip`,
       `tiktok`, `github` style), showing source name/domain with subtle favicon or dot; support from
       web_search/extract results and plain markdown links where appropriate. Clicking opens externally
       through the existing link safety path; avoid turning every link into a pill.
-- [ ] **Underline** — support underline markdown/HTML safely (`<u>…</u>` / `<ins>…</ins>`) with a
+- [x] **Underline** — support underline markdown/HTML safely (`<u>…</u>` / `<ins>…</ins>`) with a
       restricted sanitizer (allow only inline formatting tags: `u`, `ins`, `br`, `sub`, `sup`), styled
       with `text-decoration` + offset; never allow arbitrary raw HTML/scripts.
-- [ ] **Math symbols** — add KaTeX (free, MIT) with `remark-math` + `rehype-katex` + KaTeX CSS for
+- [x] **Math symbols** — add KaTeX (free, MIT) with `remark-math` + `rehype-katex` + KaTeX CSS for
       `$inline$` and `$$block$$` math; check single-dollar false positives; fallback to plain unicode
       symbols when KaTeX fails; style display formulas centered with vertical breathing room and
       inline formulas matching body size. Document new deps in `ARCHITECTURE.md`.
-- [ ] **Dividers** — `hr` with 16–20px vertical margin, `bone-10` hairline.
-- [ ] **Blockquotes** — muted left rule (`bone-15`), 10–12px inner padding, muted text; no italic wall.
-- [ ] **Footnotes / definition lists** (nice-to-have) — only if cheap.
+- [x] **Dividers** — `hr` with 16–20px vertical margin, `bone-10` hairline.
+- [x] **Blockquotes** — muted left rule (`bone-15`), 10–12px inner padding, muted text; no italic wall.
+- [x] **Footnotes / definition lists** (nice-to-have) — only if cheap.
 
 ## 3. Source pills & link handling
 
@@ -106,3 +106,12 @@
 - Inline HTML/SVG widgets and interactive pages (Slice 5g).
 - Syntax highlighting themes for code blocks (optional follow-up; copy container first).
 - Editing artifacts/exporting markdown; Mermaid diagrams; LaTeX package management beyond KaTeX.
+
+
+## 8. Implementation notes (landed)
+
+- `ChatMarkdown.tsx` keeps the public surface; new `markdown/CodeBlock.tsx` (copy + fallback, streaming hides button) and `markdown/SourcePill.tsx` (bare source-name links → neutral pill) hold the rich blocks.
+- Pipeline: `remarkGfm` + `remarkMath` → `rehypeRaw` → `rehypeSanitize` (strict tag allowlist, `flowr` href protocol added) → `rehypeKatex`; KaTeX CSS imported in `layout.tsx` with small `.flowr-md` overrides in `globals.css`.
+- Source pills trigger only when link text has no spaces/dots and matches the hostname's base (`github`, `huggingface`, `instagram`); descriptive links stay underlined with the hover card; vault links remain `VaultRefPill`.
+- Code copy uses clipboard API with an `execCommand('copy')` fallback; live verified copied state under granted clipboard permission.
+- Live showcase verified: heading hierarchy, nested bullets/numbered list, table scroll wrapper, bash code block + copy button, source pill + underlined link, `<u>` underline, inline KaTeX, divider and blockquote at 684px reading column.

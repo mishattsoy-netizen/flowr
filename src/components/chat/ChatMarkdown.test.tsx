@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ChatMarkdown } from './ChatMarkdown'
+
+function render(text: string, opts?: { streaming?: boolean }) {
+  return renderToStaticMarkup(<ChatMarkdown text={text} streaming={opts?.streaming} />)
+}
+
+describe('ChatMarkdown rich formatting', () => {
+  it('renders a calm heading hierarchy and paragraph rhythm', () => {
+    const html = render('# Title\n\nIntro paragraph.\n\n## Section\n\n### Detail')
+    expect(html).toContain('<h2 class="mb-2.5 mt-5 text-[20px] font-semibold')
+    expect(html).toContain('<h3 class="mb-2 mt-4 text-[17.5px] font-semibold')
+    expect(html).toContain('<h4 class="mb-1.5 mt-3.5 text-[16px] font-medium')
+    expect(html).toContain('mb-3 whitespace-pre-wrap break-words text-[15px] leading-[1.65]')
+  })
+
+  it('renders bullet + numbered + nested lists with breathing room and bold lead-ins', () => {
+    const html = render('- **Key:** value\n  - nested\n- second\n\n1. first\n2. second')
+    expect(html).toContain('list-disc space-y-[7px]')
+    expect(html).toContain('list-decimal space-y-[7px]')
+    expect(html).toContain('<strong class="font-semibold')
+    expect(html).toContain('nested')
+  })
+
+  it('renders inline code and fenced code containers with copy button + language', () => {
+    const inline = render('Run `npm test` now')
+    expect(inline).toContain('rounded-[5px] bg-[var(--bone-6)] px-[5px]')
+    const block = render('```ts\nconst a = 1\n```')
+    expect(block).toContain('data-code-block=""')
+    expect(block).toContain('>ts<')
+    expect(block).toContain('Copy code')
+    expect(block).toContain('const a = 1')
+    const streaming = render('```ts\nconst a = 1', { streaming: true })
+    expect(streaming).not.toContain('Copy code')
+  })
+
+  it('renders tables inside a horizontal scroll wrapper with muted header', () => {
+    const html = render('| Name | Value |\n| --- | --- |\n| Alpha | 1 |')
+    expect(html).toContain('overflow-x-auto rounded-[10px]')
+    expect(html).toContain('<thead class="bg-[var(--bone-3)]">')
+    expect(html).toContain('Alpha')
+  })
+
+  it('turns web links into source pills or inline links, and vault links into pills', () => {
+    const source = render('Read more on [github](https://github.com/example/repo).')
+    expect(source).toContain('data-source-pill=""')
+    expect(source).toContain('github')
+    const normal = render('See [the full guide](https://example.com/a/b) for details.')
+    expect(normal).not.toContain('data-source-pill=""')
+    expect(normal).toContain('underline-offset-[3px]')
+    const vault = render('Open [my note](flowr:note/notes/my-note.md).')
+    expect(vault).toContain('title="notes/my-note.md"')
+    expect(vault).toContain('<button type="button"')
+  })
+
+  it('supports underline + ins safe HTML and strips scripts/event handlers', () => {
+    const html = render('This is <u>underlined</u> and <ins>inserted</ins>.<script>alert(1)</script> <img src=x onerror="alert(2)">')
+    expect(html).toContain('<u class="underline')
+    expect(html).toContain('<ins class="underline')
+    expect(html).not.toContain('<script')
+    expect(html).not.toContain('onerror')
+  })
+
+  it('rejects unsafe link protocols', () => {
+    const html = render('[bad](javascript:alert(1)) [also](data:text/html,hi)')
+    expect(html).not.toContain('javascript:')
+    expect(html).not.toContain('href="data:')
+  })
+
+  it('renders KaTeX inline and block math', () => {
+    const inline = render('Energy is $E = mc^2$ exactly.')
+    expect(inline).toContain('katex')
+    expect(inline).not.toContain('$E = mc^2$')
+    const block = render(String.raw`$$
+\int_0^1 x^2 dx
+$$`)
+    expect(block).toContain('katex-display')
+  })
+
+  it('renders dividers and blockquotes', () => {
+    const html = render('Above\n\n---\n\n> Quoted line')
+    expect(html).toContain('<hr class="my-5 border-[var(--bone-10)]"')
+    expect(html).toContain('border-l-2 border-[var(--bone-12)] pl-3.5')
+  })
+})

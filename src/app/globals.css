@@ -2689,3 +2689,19 @@ a:focus:not(:focus-visible),
   }
 }
 /* end action motion system */
+
+
+/* KaTeX math in chat markdown: inherit text color, allow wide display formulas to scroll. */
+.flowr-md .katex {
+  font-size: 1.04em;
+  color: inherit;
+}
+.flowr-md .katex-display {
+  margin: 0.65em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.flowr-md .katex-display > .katex {
+  white-space: nowrap;
+}

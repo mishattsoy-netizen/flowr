@@ -51,6 +51,8 @@ Added for Flowr Local (all free, all used in `lib/` layers only):
 | `@mozilla/readability` | web_extract main-article extraction |
 | `turndown` | Readability HTML → markdown for web_extract only (notes use our own serializer) |
 | `@modelcontextprotocol/sdk` | MCP server + client |
+| `remark-math`, `rehype-katex`, `katex` | chat math rendering (`$…$` / `$$…$$`) — MIT |
+| `rehype-raw`, `rehype-sanitize` | safe inline HTML allowlist (underline/ins/sub/sup/br) in chat markdown — MIT |
 
 Anything else requires an entry in this table with a reason, in the same commit.
 
