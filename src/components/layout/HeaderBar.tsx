@@ -960,7 +960,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     <EntityHeaderControls entityId={splitViewLeftId} />
                   </div>
                 )}
-                {splitViewLeftId && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
                   <Tooltip content="New Entity">
                     <button
@@ -988,7 +988,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     <EntityHeaderControls entityId={splitViewRightId} />
                   </div>
                 )}
-                {splitViewRightId && <StaticTabPill tabId={splitViewRightId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'right'} />}
+                {splitViewRightId && splitViewRightId !== 'chat' && <StaticTabPill tabId={splitViewRightId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'right'} />}
                 <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
                   <Tooltip content="New Entity">
                     <button
@@ -1041,7 +1041,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             </button>
           </Tooltip>
         </div>
-      ) : activeTabId !== 'chat' ? (
+      ) : (
         <div
           className={cn("flex items-center justify-center gap-1 shrink-0 pr-0 z-10 [-webkit-app-region:no-drag]", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")}
           style={{ height: BAR_H }}
@@ -1058,7 +1058,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             </button>
           </Tooltip>
         </div>
-      ) : null}
+      )}
 
       {/* Right Window Controls Reserve */}
       {isDesktopEnv && (

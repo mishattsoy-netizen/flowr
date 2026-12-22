@@ -469,11 +469,8 @@ export const useStore = create<AppState>()(
             selectedSidebarIds: [],
           });
         } else {
-          // Chat itself cannot sit in a split column, but the Brain view (shown
-          // inside the chat tab) can: it always opens split with the canvas left.
-          if (state.activeTabId === 'chat' && state.activeEntityId !== 'brain') return;
-
-          // Enter split
+          // Enter split (chat-first: a split always brings the chat pane along — when the
+          // current view already is chat it becomes the left column with a launcher on the right).
           let leftId: string;
           let rightId: string | null;
           let isPinned: boolean;
@@ -498,16 +495,26 @@ export const useStore = create<AppState>()(
               if (!nextTabs.includes(id)) nextTabs.push(id);
             }
           } else {
-            // Default: current view → left, paired entity → right (or empty)
+            // Chat-first default: keep the current view on the left and open the chat pane on the
+            // right; when the current view already is chat it stays left and the right slot shows
+            // the launcher (empty).
             leftId = state.activeEntityId === 'brain' ? 'brain' : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
             if (leftId === 'brain' && !nextTabs.includes('brain')) nextTabs.push('brain');
             const leftEntity = state.entities.find(e => e.id === leftId);
-            rightId = leftEntity?.pairedEntityId ?? null;
-            isPinned = !!(leftEntity?.pairedEntityId);
+            if (leftId === 'chat') {
+              rightId = null;
+              isPinned = false;
+            } else if (leftEntity?.pairedEntityId) {
+              rightId = leftEntity.pairedEntityId;
+              isPinned = true;
+            } else {
+              rightId = 'chat';
+              isPinned = false;
+            }
           }
 
           const isColumnId = (id: string | null) =>
-            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || state.entities.some(e => e.id === id));
+            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || id === 'chat' || state.entities.some(e => e.id === id));
           const leftIsReal = isColumnId(leftId);
           const rightIsReal = isColumnId(rightId);
           if (!leftIsReal && !rightIsReal) {
@@ -530,6 +537,13 @@ export const useStore = create<AppState>()(
       },
       setColumnEntity: (column, entityId) => {
         const state = get();
+        if (entityId && entityId === (column === 'left' ? state.splitViewRightId : state.splitViewLeftId)) {
+          // Chat lives in one pane at a time: opening it where the other pane already is moves it over.
+          if (entityId === 'chat') {
+            set(column === 'left' ? { splitViewLeftId: 'chat', splitViewRightId: null } : { splitViewRightId: 'chat', splitViewLeftId: null });
+          }
+          return;
+        }
         if (column === 'left') {
           if (entityId && entityId === state.splitViewRightId) return;
           set({ splitViewLeftId: entityId });
@@ -2350,54 +2364,57 @@ export const useStore = create<AppState>()(
 
         // When split view is active and the user navigates, replace the current active column
         // rather than exiting split view.
-        if (state.splitViewActive && id && id !== state.splitViewLeftId && id !== state.splitViewRightId) {
+        if (state.splitViewActive && id) {
+          const leftCol = state.splitViewLeftId;
+          const rightCol = state.splitViewRightId;
+          const chatColumn: 'left' | 'right' | null = leftCol === 'chat' ? 'left' : rightCol === 'chat' ? 'right' : null;
+          if (!nextTabs.includes(id)) nextTabs.push(id);
+
+          // Already open in a column → just focus that column.
+          if (id === leftCol || id === rightCol) {
+            set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            const h = state.navigationHistory.slice(0, state.historyIndex + 1);
+            h.push(id);
+            set({ navigationHistory: h, historyIndex: h.length - 1 });
+            return;
+          }
+
           if (id === 'chat') {
-            // Chat forces exit of split view
-            if (!nextTabs.includes(id)) {
-              nextTabs.push(id);
-            }
+            // Chat opens as a pane on the right; if the right column is busy, replace the focused column.
+            const target: 'left' | 'right' = rightCol
+              ? (state.activeEntityId === leftCol ? 'left' : 'right')
+              : 'right';
             set({
               openTabIds: nextTabs,
               activeTabId: id,
               activeEntityId: id,
-              splitViewActive: false,
-              splitViewLeftId: null,
-              splitViewRightId: null,
+              splitViewLeftId: target === 'left' ? 'chat' : leftCol,
+              splitViewRightId: target === 'right' ? 'chat' : rightCol,
               splitViewPinned: false,
               recentEntityIds: nextRecent,
             });
-            const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
-            newHistory.push(id);
-            set({
-              navigationHistory: newHistory,
-              historyIndex: newHistory.length - 1,
-            });
+            const h = state.navigationHistory.slice(0, state.historyIndex + 1);
+            h.push(id);
+            set({ navigationHistory: h, historyIndex: h.length - 1 });
             return;
           }
 
           const isLeftActive = state.activeEntityId === state.splitViewLeftId;
-          const newLeftId = isLeftActive ? id : state.splitViewLeftId;
-          const newRightId = !isLeftActive ? id : state.splitViewRightId;
-          
-          if (!nextTabs.includes(id)) {
-            nextTabs.push(id);
-          }
-          
+          let target: 'left' | 'right' = isLeftActive ? 'left' : 'right';
+          // The chat pane is sticky: sidebar browsing never replaces it, it goes to the other column.
+          if (chatColumn && target === chatColumn) target = chatColumn === 'left' ? 'right' : 'left';
           set({
             openTabIds: nextTabs,
             activeTabId: id,
             activeEntityId: id,
-            splitViewLeftId: newLeftId,
-            splitViewRightId: newRightId,
+            splitViewLeftId: target === 'left' ? id : leftCol,
+            splitViewRightId: target === 'right' ? id : rightCol,
             splitViewPinned: false,
             recentEntityIds: nextRecent,
           });
-          const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
-          newHistory.push(id);
-          set({
-            navigationHistory: newHistory,
-            historyIndex: newHistory.length - 1,
-          });
+          const h = state.navigationHistory.slice(0, state.historyIndex + 1);
+          h.push(id);
+          set({ navigationHistory: h, historyIndex: h.length - 1 });
           return;
         }
 

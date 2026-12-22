@@ -1038,3 +1038,12 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 - [x] **5k.5 "New since you left" divider** ✅: `flowr.chatSeen.<chatId>` in localStorage; divider above first message newer than last seen.
 - [~] **5k.6 Retry variants** — ⏸ **rescheduled for later (2026-12-23)**; chat polish paused after 5k.5, split v2 next: retry last assistant message → new variant in place (`‹ 2/3 ›`), `POST /api/ai/chat/variant`; older message → branch.
 - [~] **5k.7 Edit → branch + branch chips** — ⏸ **rescheduled for later (2026-12-23)**: inline editor, `POST /api/ai/chat/branch`, `branched_from` frontmatter, header chip + sidebar marker.
+
+### Slice 5l — Split v2 (chat as a pane, multi-tool columns) — in progress
+- Scope: `docs/split-v2-scope.md`. Goal: chat lives as a pane beside whatever you are doing; split = two tool slots (chat / page / terminal / browser / launcher) with lock, swap, per-column headers, chat history popup.
+- [x] **5l.1 Chat pane + chat-first split toggle + launcher chat card** ✅: chat is a valid split column; toggle enters as `view | chat` (chat view → `chat | launcher`); sidebar nav never replaces the chat pane; split toggle always visible; chat columns keep their own header; launcher leads with Chat / Chat about this.
+- [ ] **5l.2 Lock + column header**: radio lock (blue stroke + faint bottom gradient on the locked column), headers = title · back/forward · picker · swap · lock; routing honors lock; chat pin hides sidebar Chat.
+- [ ] **5l.3 Chat history popup + sidebar chat list removal**: history popup (≤5 rows, dot, dim time, search, All chats…), + and temp in pane header; sidebar chat list gone.
+- [ ] **5l.4 Picker popup + launcher ranking**: + popup with open items + Browser + Terminal + Launcher; launcher ranked by the other slot + "open anything…".
+- [ ] **5l.5 Terminal pane** (later): node-pty + xterm, agent shares shell via approvals.
+- [ ] **5l.6 Browser pane** (later): user-only webview first, agent control later.

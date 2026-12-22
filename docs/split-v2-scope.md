@@ -1,6 +1,6 @@
 # Split v2 scope (chat as a pane, multi-tool columns)
 
-> Status: **brainstormed** (2026-12-23), not started. Supersedes the current "split = two entity columns + global tab strip + sidebar chat list" model.
+> Status: **in progress** (2026-12-23) — slice 5l.1 built (chat pane + chat-first split toggle + launcher card); 5l.2+ next. Supersedes the current "split = two entity columns + global tab strip + sidebar chat list" model.
 > Goal: chat becomes a first-class **pane** that lives beside whatever you are doing; split becomes a two-slot multi-tool workspace (pages, chat, terminal, browser, launcher) without navigation turning into a mess.
 
 ## Decisions (locked with the user)
@@ -78,3 +78,12 @@ Launcher = compact start page in the slot, **ranked by what the other slot holds
 - Launcher card contents per tool page type (dashboard/terminal/browser).
 - "All chats…" target (fullscreen chat list page vs big popup) — probably a full-height popup in the pane.
 - Ordering of slices (suggested: lock/swap/headers + chat pane shell first, then popup + history, then launcher, then terminal/browser).
+
+## Slices
+
+1. **5l.1 Chat pane + chat-first split toggle + launcher chat card** ✅ (2026-12-23) — `'chat'` is a valid split column (store `toggleSplitView` no longer blocks/forces exit; default entry = current view left + chat pane right, chat view → chat left + empty launcher right); `setActiveEntityId` in split treats the chat pane as sticky (sidebar navigation goes to the other column; clicking Chat focuses the existing pane; clicking chat from a split without chat opens it on the right); the always-visible split toggle now also shows in fullscreen chat; chat columns render without the app-header tab pill (both HeaderBar split pills and ColumnHeader web pill are skipped) and without the outer OverlayScrollbar (ChatPage owns its scroll); dragging chat onto a column is allowed; launcher (`ColumnPlaceholder`) leads with a **Chat** / **Chat about this** button (hidden when the other column is already chat), then New Note / New Canvas, search and recents; entrance fade removed from the launcher.
+2. **5l.2 Lock + column header** — radio-style column lock (one locked at a time; locked column ignores sidebar clicks/picker; both unlocked → focused column, derived from `activeEntityId === column`); subtle blue 1px stroke around the locked column + faint bottom gradient; each split column header: title · back/forward · picker (+ popup) · swap ⇄ · lock 🔒; lock button hidden in single-column mode; chat pin = hide "Chat" in sidebar nav.
+3. **5l.3 Chat history popup + sidebar chat list removal** — pane header right side: history ▾ (popup ≤5 rows: title + activity dot + dim `5m/2h/3d`; search when >5; "All chats…" footer), + new chat, temp toggle; remove the sidebar chat list section; sidebar Chat = pane toggle in split, fullscreen chat page in single mode.
+4. **5l.4 Picker popup + launcher ranking** — column "+" popup lists open strip items + Browser + Terminal + Launcher; launcher cards ranked by the other slot (note/canvas → Chat about this · New note · Canvas · Terminal here · Recent; chat → New note · Canvas · Recent · Terminal · Browser; etc.) + "open anything…" row.
+5. **5l.5 Terminal pane** (later) — node-pty + xterm pane; agent shares the same shell via the existing approval bridge; cwd rule TBD (vault root default).
+6. **5l.6 Browser pane** (later) — user-only webview pane first; agent control later on the same webview.

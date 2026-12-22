@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
-import { Search, FileText, Frame, ChevronRight } from 'lucide-react';
+import { Search, FileText, Frame, ChevronRight, MessageCircle } from 'lucide-react';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml } from '@/lib/utils';
 import { useState } from 'react';
@@ -15,8 +15,14 @@ export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderPro
   const entities = useStore(s => s.entities);
   const recentEntityIds = useStore(s => s.recentEntityIds);
   const addEntity = useStore(s => s.addEntity);
+  const leftColId = useStore(s => s.splitViewLeftId);
+  const rightColId = useStore(s => s.splitViewRightId);
   const [searchQuery, setSearchQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const otherId = column === 'left' ? rightColId : leftColId;
+  const otherEntity = entities.find(e => e.id === otherId);
+  const otherIsPage = !!otherEntity && (otherEntity.type === 'note' || otherEntity.type === 'canvas');
+  const chatLabel = otherIsPage ? 'Chat about this' : 'Chat';
 
   const recentEntities = recentEntityIds
     .map(id => entities.find(e => e.id === id))
@@ -46,9 +52,18 @@ export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderPro
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 min-h-0 overflow-y-auto animate-fade-in bg-[var(--app-background)] relative">
-      {/* Quick action buttons */}
-      <div className="flex items-center gap-4">
+    <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 min-h-0 overflow-y-auto bg-[var(--app-background)] relative">
+      {/* Quick action buttons — Chat leads the launcher (the split's main tool) */}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {otherId !== 'chat' ? (
+          <button
+            onClick={() => onOpenEntity('chat')}
+            className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-25)] hover:bg-[var(--hover-bg)] transition-colors"
+          >
+            <MessageCircle strokeWidth={2} className="w-5 h-5 opacity-70" />
+            {chatLabel}
+          </button>
+        ) : null}
         <button
           onClick={() => handleNewEntity('note')}
           className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 text-sm font-semibold select-none"

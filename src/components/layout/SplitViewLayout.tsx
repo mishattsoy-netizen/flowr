@@ -48,7 +48,6 @@ export function SplitViewLayout() {
       canDrop: ({ source }) => {
         const entityType = source.data.entityType as string | undefined;
         const id = source.data.id as string | undefined;
-        if (id === 'chat') return false;
         return entityType === 'note' || entityType === 'canvas' || entityType === 'workspace' || entityType === 'folder' || entityType === 'main_page';
       },
       onDragEnter: () => setColumnDragOver('left'),
@@ -66,7 +65,6 @@ export function SplitViewLayout() {
       canDrop: ({ source }) => {
         const entityType = source.data.entityType as string | undefined;
         const id = source.data.id as string | undefined;
-        if (id === 'chat') return false;
         return entityType === 'note' || entityType === 'canvas' || entityType === 'workspace' || entityType === 'folder' || entityType === 'main_page';
       },
       onDragEnter: () => setColumnDragOver('right'),
@@ -181,7 +179,11 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="left" entityId={splitViewLeftId} />}
-        {splitViewLeftId ? (
+        {splitViewLeftId === 'chat' ? (
+          <div className="flex-1 min-h-0 flex">
+            <EntityPageRenderer entityId="chat" />
+          </div>
+        ) : splitViewLeftId ? (
           <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
             <EntityPageRenderer entityId={splitViewLeftId} />
           </OverlayScrollbar>
@@ -242,7 +244,11 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
-        {splitViewRightId ? (
+        {splitViewRightId === 'chat' ? (
+          <div className="flex-1 min-h-0 flex">
+            <EntityPageRenderer entityId="chat" />
+          </div>
+        ) : splitViewRightId ? (
           <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
             <EntityPageRenderer entityId={splitViewRightId} />
           </OverlayScrollbar>

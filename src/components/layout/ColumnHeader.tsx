@@ -218,7 +218,9 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
             </div>
           )}
 
-          {/* ── Tab pill — identical to HeaderBar's StaticTabPill ── */}
+          {/* ── Tab pill — identical to HeaderBar's StaticTabPill ──
+              Chat columns carry their own chat header, so no pill for them. */}
+          {entityId !== 'chat' ? (
           <Tooltip content={stripHtml(title || '')} position="bottom">
             <div
               className="relative flex-shrink min-w-0 max-w-[200px]"
@@ -288,6 +290,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
             </div>
           </div>
           </Tooltip>
+          ) : null}
 
           {/* New Entity Button (next to active tab) */}
           {entityId !== 'brain' && (
