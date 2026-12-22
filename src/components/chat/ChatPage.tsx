@@ -1138,6 +1138,19 @@ export default function ChatPage() {
     : null
   const unreadLabel =
     newBelowCount > 1 ? `${newBelowCount} new messages` : newBelowCount === 1 ? '1 new message' : newReplyStreaming ? 'New reply' : null
+  const stickyPromptPill = activePrompt ? (
+    <Tooltip content="Jump to this prompt" delay={350} ignoreSuppression className="pointer-events-auto">
+      <button
+        type="button"
+        onClick={() => jumpToPrompt(activePrompt.id)}
+        className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-[10px] border border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
+      >
+        <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
+        <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
+        <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+      </button>
+    </Tooltip>
+  ) : null
   const searchArrowBtn =
     'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-35 disabled:hover:bg-transparent'
   const searchBar = searchOpen ? (
@@ -1200,6 +1213,8 @@ export default function ChatPage() {
   const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
   const splitViewActive = useStore((s) => s.splitViewActive)
+  /** Fullscreen chat: the header floats over the thread as a transparent gradient (text fades under it). */
+  const floatingHeader = !splitViewActive
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -1461,9 +1476,24 @@ export default function ChatPage() {
           </div>
         </div>
       ) : null}
-      {/* Header: title + actions (hidden on the empty landing screen) */}
+      {/* Header: title + actions (hidden on the empty landing screen).
+          Fullscreen: absolute transparent gradient overlay — the thread scrolls underneath and its
+          text fades out at the top; the sticky "You asked" pill lives in the top zone above the
+          lowered action row. Split: solid in-flow row. */}
       {!empty ? (
-      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-7">
+      <div
+        className={cn(
+          floatingHeader
+            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_70%,transparent_100%)] px-7 pb-2 pt-[30px]'
+            : 'flex h-12 shrink-0 items-center justify-between gap-3 px-7',
+        )}
+      >
+        {floatingHeader ? (
+          <div className="pointer-events-none absolute inset-x-0 top-1 flex justify-center">
+            {promptAboveViewport && activePrompt ? stickyPromptPill : null}
+          </div>
+        ) : null}
+        <div className={cn('flex w-full min-w-0 items-center justify-between gap-3', floatingHeader && 'pointer-events-auto')}>
         <div className={cn('flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
           {searchBar}
           {searchOpen ? null : canEditTitle ? (
@@ -1477,7 +1507,7 @@ export default function ChatPage() {
                   if (e.key === 'Enter') saveTitle()
                   if (e.key === 'Escape') setEditingTitle(false)
                 }}
-                className="h-8 w-[260px] rounded-[6px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
+                className="h-8 w-[260px] rounded-[8px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
               />
             ) : (
               <Tooltip content="Double-click to rename" delay={500} ignoreSuppression>
@@ -1488,14 +1518,14 @@ export default function ChatPage() {
                     setTitleDraft(activeConv.title)
                     setEditingTitle(true)
                   }}
-                  className="max-w-[300px] truncate rounded-[6px] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)]"
+                  className="max-w-[300px] truncate rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
                 >
                   {title}
                 </button>
               </Tooltip>
             )
           ) : (
-            <span className="px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
+            <span className="rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -1535,6 +1565,7 @@ export default function ChatPage() {
               </button>
             </Tooltip>
           ) : null}
+        </div>
         </div>
       </div>
       ) : null}
@@ -1606,7 +1637,7 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4 pt-2">
+          <div className={cn('mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4', floatingHeader ? 'pt-[70px]' : 'pt-2')}>
             <div ref={contentRef} className="flex flex-col gap-6">
               {messages.map((m, i) => (
                 <div
@@ -1642,19 +1673,11 @@ export default function ChatPage() {
             splitView={splitViewActive}
           />
         ) : null}
-        {!empty && promptAboveViewport && activePrompt ? (
+        {!empty && !floatingHeader && promptAboveViewport && activePrompt ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
-            <Tooltip content="Jump to this prompt" delay={350} ignoreSuppression className="pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => jumpToPrompt(activePrompt.id)}
-                className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
-              >
-                <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
-                <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
-                <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              </button>
-            </Tooltip>
+            <div className="pointer-events-auto rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] p-0.5">
+              {stickyPromptPill}
+            </div>
           </div>
         ) : null}
         {!empty && (scrolledUp || newBelowCount > 0 || newReplyStreaming) ? (
