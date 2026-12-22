@@ -1055,6 +1055,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   send({ type: 'progress', phase: ev.phase, pct: ev.pct })
                 }
                 break
+              case 'retry_reset': {
+                // A mid-stream provider error is being retried: discard the partial hop text so the
+                // retried answer replaces it cleanly instead of duplicating it.
+                text = ''
+                parserHopId = null
+                resetHopParser()
+                send({ type: 'content_reset' })
+                break
+              }
               case 'text': {
                 const hopId = typeof ev.hop === 'number' ? ev.hop : null
                 if (hopId !== null && hopId !== parserHopId) {

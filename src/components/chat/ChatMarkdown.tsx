@@ -406,6 +406,25 @@ function MarkdownPre({ children }: { children?: React.ReactNode }) {
   return <CodeBlock code={fence.code} language={fence.language} streaming={streaming} />
 }
 
+function elementText(node: React.ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(elementText).join('')
+  if (isValidElement(node)) {
+    const p = node.props as { children?: React.ReactNode }
+    return elementText(p.children) + (node.key ?? '')
+  }
+  return ''
+}
+
+/** Existing table rows stay byte-identical during streaming (no re-render / flash). */
+const StableTableRow = memo(
+  function StableTableRow({ children }: { children?: React.ReactNode }) {
+    return <tr>{children}</tr>
+  },
+  (prev, next) => elementText(prev.children) === elementText(next.children),
+)
+
 const markdownComponents: Components = {
   p: ({ children }) => (
     <p className="mb-3.5 whitespace-pre-wrap break-words text-[15px] leading-[1.68] last:mb-0">{children}</p>
@@ -480,7 +499,7 @@ const markdownComponents: Components = {
   ),
   thead: ({ children }) => <thead>{children}</thead>,
   tbody: ({ children }) => <tbody>{children}</tbody>,
-  tr: ({ children }) => <tr>{children}</tr>,
+  tr: ({ children }) => <StableTableRow>{children}</StableTableRow>,
   th: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
     <th
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}

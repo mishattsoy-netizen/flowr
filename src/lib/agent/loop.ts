@@ -335,6 +335,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
             return { res: null, aborted: false, hopText }
           }
           attempt++
+          if (deltaEmitted) emit({ type: 'retry_reset' })
           emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${maxRetries})…` })
           const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)] ?? 3000
           await sleep(delay, signal)

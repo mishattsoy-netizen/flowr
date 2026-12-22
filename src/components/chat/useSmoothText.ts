@@ -22,10 +22,10 @@ let ticker: ReturnType<typeof setInterval> | null = null
 
 function speedFor(backlog: number, targetLen: number, pos: number, streaming: boolean): number {
   void targetLen
-  // Linear acceleration over revealed distance: every revealed character adds a tiny, constant
-  // speed increment (32 → up to ~182 cps), so the gain is smooth and independent of target-size jumps.
-  const base = 32 + Math.min(150, pos * 0.14) + Math.min(12, backlog * 0.05)
-  return streaming ? base : Math.min(520, Math.max(base * 1.45, backlog / 1.8))
+  // Smooth acceleration: starts calm (~50 cps) and gains speed continuously with revealed distance,
+  // easing toward ~215 cps — no target-size jumps, no abrupt step.
+  const base = 50 + 165 * (1 - Math.exp(-pos / 260)) + Math.min(26, backlog * 0.07)
+  return streaming ? base : Math.min(520, Math.max(base * 1.35, backlog / 1.8))
 }
 
 /** Reveal on a whole-word boundary so newly appearing words can fade in without re-fading old text. */

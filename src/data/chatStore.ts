@@ -1247,8 +1247,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
               model: typeof frame.model === 'string' ? frame.model : m.model,
             }))
             updateSession(sessionKey, { isStreaming: false, status: null, waitingApproval: false, error: info })
+            if (chatSessionKey(get()) === sessionKey) set({ isStreaming: false })
+            else syncActiveStreaming()
             return
           }
+          if (streamErrored) return
           if (frame.type === 'session') {
             const cid = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
             if (typeof frame.turnId === 'string' && frame.turnId) sessionTurnIds.set(sessionKey, frame.turnId)
@@ -1342,6 +1345,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
             return
           }
           switch (frame.type) {
+            case 'content_reset':
+              statusLocked = false
+              patchA((m) => ({ ...m, content: '', error: undefined, errorInfo: null }))
+              break
             case 'quiet':
               patchA((m) => ({ ...m, quiet: true, status: null, statusProgress: false, progressPct: null }))
               updateSession(sessionKey, { status: null })

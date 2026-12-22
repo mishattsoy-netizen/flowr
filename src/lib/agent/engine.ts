@@ -43,6 +43,7 @@ export type AgentEvent =
   | { type: 'status'; label: string; progress?: boolean }
   | { type: 'progress'; phase: 'load' | 'prompt'; pct: number }
   | { type: 'text'; delta: string; hop?: number }
+  | { type: 'retry_reset' }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string }
