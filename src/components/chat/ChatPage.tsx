@@ -657,12 +657,8 @@ export default function ChatPage() {
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
-  const finishAnimRef = useRef<number | null>(null)
-  const wasStreamingRef = useRef(false)
   const anchorPad0Ref = useRef(0)
   const anchorContent0Ref = useRef(0)
-  const [scrollLocked, setScrollLocked] = useState(false)
-  const scrollLockedRef = useRef(false)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -689,18 +685,11 @@ export default function ChatPage() {
       anchorAnimRef.current = null
     }
   }
-  const setLock = (locked: boolean) => {
-    scrollLockedRef.current = locked
-    setScrollLocked(locked)
-  }
-  const takeOverScroll = (el: HTMLDivElement) => {
-    // While the anchor runway is closing (until the normal 100px gap is restored), scrolling is blocked.
-    if (scrollLockedRef.current) return
-    if (finishAnimRef.current !== null) {
-      cancelAnimationFrame(finishAnimRef.current)
-      finishAnimRef.current = null
-    }
-    // Scroll is unlocked only after the runway reached 100px; after that normal native scrolling applies.
+  const takeOverScroll = (_el: HTMLDivElement) => {
+    // Native wheel/touch takes over from our rAF anchor at the exact current pixel. The anchor
+    // runway stays fixed (pad shrinks only as agent content grows), so scrolling back down still
+    // stops at "my message at top" and never enters the blank gap.
+    cancelAnchorAnim()
   }
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
@@ -735,7 +724,6 @@ export default function ChatPage() {
       const needed = nodeTopContent - 12 + el.clientHeight - withoutPad + 6
       scrollModeRef.current = 'anchor'
       anchoredUserIdRef.current = id
-      setLock(true)
       cancelAnchorAnim()
       applySpacer(needed)
       anchorPad0Ref.current = spacerHRef.current
@@ -816,41 +804,6 @@ export default function ChatPage() {
         return
       }
     }
-    // When the answer finishes, collapse any leftover anchor runway down to the normal 100px gap.
-    // If the current scroll position is beyond the new max, glide it down to the new bottom first
-    // (we control the rAF) so nothing snaps/teleports.
-    if (wasStreamingRef.current && !isStreaming && spacerHRef.current > 101 && !anchorAnimRef.current) {
-      const withoutPad = el.scrollHeight - spacerHRef.current
-      const newMax = Math.max(0, withoutPad + 100 - el.clientHeight)
-      const start = el.scrollTop
-      if (start <= newMax + 1) {
-        applySpacer(100)
-        setLock(false)
-      } else {
-        const pad0 = spacerHRef.current
-        const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        const dur = reduceMotion ? 0 : 260
-        const t0 = performance.now()
-        const step = (now: number) => {
-          const p = dur === 0 ? 1 : Math.min(1, (now - t0) / dur)
-          const eased = 1 - Math.pow(1 - p, 3)
-          const padNow = Math.max(100, pad0 + (100 - pad0) * eased)
-          applySpacer(padNow)
-          const maxNow = Math.max(0, el.scrollHeight - el.clientHeight)
-          if (el.scrollTop > maxNow) el.scrollTop = maxNow
-          if (p < 1) finishAnimRef.current = requestAnimationFrame(step)
-          else {
-            finishAnimRef.current = null
-            setLock(false)
-          }
-        }
-        finishAnimRef.current = requestAnimationFrame(step)
-      }
-      scrollModeRef.current = null
-      anchoredUserIdRef.current = null
-      if (spacerHRef.current <= 101) setLock(false)
-    }
-    wasStreamingRef.current = isStreaming
 
     if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
       // Close the runway automatically as the answer grows (1:1 with new content height). Scrolling
@@ -862,38 +815,9 @@ export default function ChatPage() {
       if (spacerHRef.current <= 101) {
         scrollModeRef.current = null
         anchoredUserIdRef.current = null
-        setLock(false)
       }
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
-
-  // While the anchor gap is closing, only DOWNWARD scrolling is blocked; scrolling up stays native.
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    let touchY: number | null = null
-    const onWheel = (e: WheelEvent) => {
-      if (scrollLockedRef.current && e.deltaY > 0) e.preventDefault()
-    }
-    const onTouchStart = (e: TouchEvent) => {
-      touchY = e.touches[0]?.clientY ?? null
-    }
-    const onTouchMove = (e: TouchEvent) => {
-      if (!scrollLockedRef.current || touchY === null) return
-      const y = e.touches[0]?.clientY
-      if (y === undefined) return
-      // Finger moving up scrolls the content down — block it; finger down (scroll up) stays allowed.
-      if (y < touchY - 1) e.preventDefault()
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    el.addEventListener('touchstart', onTouchStart, { passive: true })
-    el.addEventListener('touchmove', onTouchMove, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', onWheel)
-      el.removeEventListener('touchstart', onTouchStart)
-      el.removeEventListener('touchmove', onTouchMove)
-    }
-  }, [])
 
   // Reset the scroll stickiness per chat.
   useEffect(() => {
@@ -1296,10 +1220,6 @@ export default function ChatPage() {
           if (e.target === e.currentTarget) takeOverScroll(e.currentTarget)
         }}
         onKeyDown={(e) => {
-          if (scrollLockedRef.current && /^(?:ArrowDown|PageDown|End| )$/.test(e.key)) {
-            e.preventDefault()
-            return
-          }
           if (/^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) takeOverScroll(e.currentTarget)
         }}
         onMouseUp={handleSelection}
