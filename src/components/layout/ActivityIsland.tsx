@@ -234,7 +234,7 @@ export function ActivityIsland() {
             togglePin();
           }}
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:text-[var(--bone-100)]",
             pinned ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]",
           )}
         >
