@@ -704,18 +704,16 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     if (words.length < lastWordCount.current) lastWordCount.current = words.length
     const startWord = lastWordCount.current
     for (let i = startWord; i < words.length; i++) {
-      const el = words[i]
-      el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 560)
+      // Keep the class: the animation holds opacity 1 at its end, and not removing the class
+      // means there is no style/layer change when the fade settles (no text shift).
+      words[i].classList.add('word-in')
     }
     lastWordCount.current = words.length
 
     if (formulas.length < lastFormulaCount.current) lastFormulaCount.current = formulas.length
     const startFormula = lastFormulaCount.current
     for (let i = startFormula; i < formulas.length; i++) {
-      const el = formulas[i]
-      el.classList.add('word-in')
-      window.setTimeout(() => el.classList.remove('word-in'), 560)
+      formulas[i].classList.add('word-in')
     }
     lastFormulaCount.current = formulas.length
 
