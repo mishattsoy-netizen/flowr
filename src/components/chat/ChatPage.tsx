@@ -42,6 +42,8 @@ import {
 } from '@/data/chatStore'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
+import { useNowMinute } from './useNowMinute'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
 import { QuestionnaireCard } from './QuestionnaireCard'
 import { ToolCardSummary } from './ToolCardSummary'
@@ -380,6 +382,8 @@ function MessageActions({ message }: { message: UiMessage }) {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
   const [copied, setCopied] = useState(false)
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
+  const now = useNowMinute()
+  const isUser = message.role === 'user'
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(message.content)
@@ -393,42 +397,57 @@ function MessageActions({ message }: { message: UiMessage }) {
     'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
   return (
     <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
-      <button type="button" aria-label="Copy message" title="Copy" className={btn} onClick={() => void copy()}>
-        {copied ? (
-          <Check className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
-        ) : (
-          <Copy className="h-4 w-4" strokeWidth={2} />
-        )}
-      </button>
-      <button
-        type="button"
-        aria-label="Reply to message"
-        title="Reply"
-        className={btn}
-        onClick={() => setReplyTo({ messageId: message.id, author: 'flowr', text: message.content })}
-      >
-        <Reply className="h-4 w-4" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Good response"
-        title="Good response"
-        aria-pressed={vote === 'up'}
-        className={cn(btn, vote === 'up' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
-        onClick={() => setVote((v) => (v === 'up' ? null : 'up'))}
-      >
-        <ThumbsUp className="h-4 w-4" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Bad response"
-        title="Bad response"
-        aria-pressed={vote === 'down'}
-        className={cn(btn, vote === 'down' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
-        onClick={() => setVote((v) => (v === 'down' ? null : 'down'))}
-      >
-        <ThumbsDown className="h-4 w-4" strokeWidth={2} />
-      </button>
+      {typeof message.at === 'number' ? (
+        <Tooltip content={exactTime(message.at)} delay={300}>
+          <span className="mr-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none text-[var(--bone-35)]">
+            {timeAgo(message.at, now)}
+          </span>
+        </Tooltip>
+      ) : null}
+      {message.content ? (
+        <button type="button" aria-label="Copy message" title="Copy" className={btn} onClick={() => void copy()}>
+          {copied ? (
+            <Check className="h-4 w-4 text-[var(--brand-blue)]" strokeWidth={2} />
+          ) : (
+            <Copy className="h-4 w-4" strokeWidth={2} />
+          )}
+        </button>
+      ) : null}
+      {message.content ? (
+        <button
+          type="button"
+          aria-label="Reply to message"
+          title="Reply"
+          className={btn}
+          onClick={() => setReplyTo({ messageId: message.id, author: isUser ? 'you' : 'flowr', text: message.content })}
+        >
+          <Reply className="h-4 w-4" strokeWidth={2} />
+        </button>
+      ) : null}
+      {!isUser ? (
+        <>
+          <button
+            type="button"
+            aria-label="Good response"
+            title="Good response"
+            aria-pressed={vote === 'up'}
+            className={cn(btn, vote === 'up' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
+            onClick={() => setVote((v) => (v === 'up' ? null : 'up'))}
+          >
+            <ThumbsUp className="h-4 w-4" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Bad response"
+            title="Bad response"
+            aria-pressed={vote === 'down'}
+            className={cn(btn, vote === 'down' && 'text-[var(--brand-blue)] hover:text-[var(--brand-blue)]')}
+            onClick={() => setVote((v) => (v === 'down' ? null : 'down'))}
+          >
+            <ThumbsDown className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -492,6 +511,7 @@ const MessageRow = memo(function MessageRow({
             {m.content}
           </div>
         ) : null}
+        {!m.streaming && (m.content || (m.attachments?.length ?? 0) > 0) ? <MessageActions message={m} /> : null}
       </div>
     )
   }

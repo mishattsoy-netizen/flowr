@@ -1031,7 +1031,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 
 ### Slice 5k — Chat polish (navigation, search, message actions) — planned
 - Scope: `docs/chat-polish-scope.md`. Goal: long chats navigable and actionable — proportional prompt rail with tooltips, jump keys, in-chat search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
-- [ ] **5k.1 Timestamps + message actions row**: `at` in `TurnMeta`/`UiMessage`; time-ago with exact date/time tooltip; copy/reply on user bubbles too.
+- [x] **5k.1 Timestamps + message actions row** ✅: `at` in `TurnMeta`/`UiMessage`; time-ago with exact date/time tooltip; copy/reply on user bubbles too.
 - [ ] **5k.2 Prompt rail + jump keys**: proportional mini-map of user prompts (min gap 6px, hover grow, click scrolls ~80px from top + pauses follow), tooltip 140 chars / 3 lines after 350ms; `Alt+↑/↓` prev/next prompt; "Chat" shortcuts group persisted in `localStorage['flowr.shortcuts']`.
 - [ ] **5k.3 Sticky prompt strip + scroll-to-bottom + new-message notice**: pinned current-prompt bar while scrolled up; bottom-centre down button, pill `New reply ↓` / `N new messages ↓`, clears at bottom.
 - [ ] **5k.4 Search in chat**: header search button in long chats (`>= 6` messages or `>= 2500` chars) + `Mod+F`; input, count, ↑ ↓, close; blue highlight for all matches, stronger for current.

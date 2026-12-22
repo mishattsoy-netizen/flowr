@@ -34,6 +34,8 @@ export const CHAT_SUMMARY_MARKER = SUMMARY_END_MARKER
 export const KEEP_RECENT_TURNS = 4
 
 export interface TurnMeta {
+  /** Epoch ms when the turn happened (user: sent time; assistant: reply finished time). */
+  at?: number
   durationMs?: number
   reasoning?: string
   tokens?: { promptTokens: number; completionTokens: number }

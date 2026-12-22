@@ -1140,3 +1140,10 @@ describe('reliability: error cards, continue/retry, recovery and background sess
     expect(msgs.at(-1)).toMatchObject({ role: 'assistant', content: 'Second reply', streaming: false })
   })
 })
+
+it('messagesFromTranscript carries persisted message timestamps (meta.at)', () => {
+  const body = '## User\n\nhi\n\n## Flowr\n\nhello\n\n<!-- turn: {"at":1700000000000,"durationMs":5} -->\n'
+  const msgs = messagesFromTranscript({ body })
+  expect(msgs[0].at).toBeUndefined()
+  expect(msgs[1].at).toBe(1700000000000)
+})

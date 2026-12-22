@@ -1,6 +1,6 @@
 # Chat polish scope (v0.1)
 
-> Status: **planned** (2026-12-23). Slice 5k.
+> Status: **in progress — 5k.1 built** (2026-12-23). Slice 5k.
 > Goal: make long chats navigable and let you act on messages without leaving the keyboard: prompt rail, jump keys, search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
 
 ## Decisions (locked with the user)
@@ -106,7 +106,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 
 ## Slices
 
-1. **5k.1 Timestamps + message actions row** — `at` in meta/UiMessage, time-ago + tooltip, copy/reply on user bubbles.
+1. **5k.1 Timestamps + message actions row** ✅ — `at` in meta/UiMessage, time-ago + tooltip, copy/reply on user bubbles.
 2. **5k.2 Prompt rail + jump keys** — `promptMarks.ts` + tests, `PromptRail.tsx`, follow pause, "Chat" shortcut group + `src/lib/shortcuts.ts` persistence.
 3. **5k.3 Sticky prompt strip + scroll-to-bottom + new-message notice** — shared follow state.
 4. **5k.4 Search in chat** — header button (long chats), bar, blue highlights, count, keys.

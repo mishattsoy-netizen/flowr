@@ -83,6 +83,8 @@ export interface UiMessage {
   /** When the current status label began (ms epoch) — keeps the progress fill across remounts/chat switches. */
   statusStartedAt?: number
   durationMs?: number
+  /** Epoch ms when the turn happened (persisted in turn meta as `at`; absent on old chats). */
+  at?: number
   /** True while the current status is a blocking wait (e.g. "Loading local model"). */
   statusProgress?: boolean
   /** Real progress 0..100 for the current blocking status, when the provider reports it. */
@@ -602,6 +604,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
+    ...(typeof meta?.at === 'number' ? { at: meta.at } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
     ...(meta?.model ? { model: meta.model } : {}),
     ...(meta?.stopped ? { stopped: true } : {}),
@@ -1165,6 +1168,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         role: 'user',
         content: text,
         tools: [],
+        at: Date.now(),
         ...(reply ? { quote: { author: reply.author, text: reply.text } } : {}),
         ...(opts?.attachments?.length ? { attachments: opts.attachments } : {}),
       }
@@ -1257,6 +1261,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
               narration: undefined,
             narrationLive: false,
               durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+              at: Date.now(),
               status: null,
               finalStatus: null,
               error: frame.error as string,
@@ -1557,6 +1562,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 narration: undefined,
                 narrationLive: false,
                 durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+                at: Date.now(),
                 status: null,
                 statusProgress: false,
                 progressPct: null,
@@ -1582,6 +1588,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   narration: undefined,
             narrationLive: false,
                   durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+                  at: Date.now(),
                   status: null,
                   statusProgress: false,
                   progressPct: null,
@@ -1599,6 +1606,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             narration: undefined,
             narrationLive: false,
             durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+            at: Date.now(),
             status: null,
             statusProgress: false,
             progressPct: null,
@@ -1616,6 +1624,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             narration: undefined,
             narrationLive: false,
             durationMs: m.startedAt ? Date.now() - m.startedAt : undefined,
+            at: Date.now(),
             status: null,
             statusProgress: false,
             progressPct: null,

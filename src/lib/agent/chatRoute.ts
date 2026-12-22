@@ -646,7 +646,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               const afterUser = await repo.appendTurn(chatId, {
                 role: 'user',
                 content: typedPrompt,
-                ...(attachments.length ? { meta: formatTurnMeta({ attachments }) } : {}),
+                meta: formatTurnMeta({ at: Date.now(), ...(attachments.length ? { attachments } : {}) }),
               })
               chatPath = afterUser.path
             }
@@ -1220,6 +1220,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   content: '',
                   toolLog: toolLines.length ? toolLines.join('\n') : undefined,
                   meta: formatTurnMeta({
+                    at: Date.now(),
                     durationMs: Date.now() - turnStartedAt,
                     ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                     ...(usage ? { tokens: usage } : {}),
@@ -1261,6 +1262,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           if (chatId && !isTemp) {
             if (final.trim() || stopped) {
               const turnMeta = formatTurnMeta({
+                at: Date.now(),
                 durationMs,
                 ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                 ...(usage ? { tokens: usage } : {}),
