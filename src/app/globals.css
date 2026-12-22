@@ -2795,13 +2795,13 @@ a:focus:not(:focus-visible),
 .flowr-md .word-in { animation: flowr-word-in 460ms cubic-bezier(0.22, 0.61, 0.36, 1) both; will-change: opacity; }
 @keyframes flowr-word-in { from { opacity: 0; } to { opacity: 1; } }
 /* Newly revealed table rows: fade in while rising from the bottom (animating cells so it works reliably). */
-.flowr-md tr.row-in > td,
-.flowr-md tr.row-in > th {
-  animation: flowr-row-in 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+.flowr-md tr.row-in > td > .table-cell-reveal,
+.flowr-md tr.row-in > th > .table-cell-reveal {
+  animation: flowr-row-in 500ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
   will-change: opacity, transform;
 }
 @keyframes flowr-row-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .user-msg-enter { animation: flowr-user-msg-in 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
@@ -2810,7 +2810,7 @@ a:focus:not(:focus-visible),
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flowr-md .word-in, .flowr-md tr.row-in > td, .flowr-md tr.row-in > th, .user-msg-enter { animation: none; }
+  .flowr-md .word-in, .flowr-md .table-cell-reveal, .user-msg-enter { animation: none; }
 }
 
 

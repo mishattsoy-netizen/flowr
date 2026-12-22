@@ -564,7 +564,7 @@ const markdownComponents: Components = {
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
       className="whitespace-normal break-words px-2.5 pb-1.5 pt-0.5 text-left align-bottom text-[13px] font-semibold text-[var(--bone-100)] first:pl-0 last:pr-0"
     >
-      {children}
+      <div className="table-cell-reveal">{children}</div>
     </th>
   ),
   td: ({ children, align }: { children?: React.ReactNode; align?: string }) => (
@@ -572,7 +572,7 @@ const markdownComponents: Components = {
       style={align ? { textAlign: align as React.CSSProperties['textAlign'] } : undefined}
       className="break-words px-2.5 py-1.5 align-top text-[14px] text-[var(--bone-90)] first:pl-0 last:pr-0"
     >
-      {children}
+      <div className="table-cell-reveal">{children}</div>
     </td>
   ),
   input: ({ checked }: { checked?: boolean }) => (
