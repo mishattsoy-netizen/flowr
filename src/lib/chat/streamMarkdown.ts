@@ -11,6 +11,8 @@
 type Frame = { marker: string; kind: 'strong' | 'em' | 'strike' | 'code'; index: number }
 
 const DELIMS: Array<{ marker: string; kind: Frame['kind'] }> = [
+  { marker: '***', kind: 'strong' },
+  { marker: '___', kind: 'strong' },
   { marker: '**', kind: 'strong' },
   { marker: '__', kind: 'strong' },
   { marker: '~~', kind: 'strike' },

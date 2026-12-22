@@ -141,6 +141,22 @@ $$`)
     expect(partialRow).not.toContain('Gam')
   })
 
+  it('ignores table price dollars and hides unclosed math after them', () => {
+    const html = render(`| Option | Cost |
+| --- | --- |
+| A | $$ |
+
+Quick check: $$10\,000 \cdot 1.1^2 = 12\,100`, { streaming: true })
+    expect(html).toContain('Quick')
+    expect(html).toContain('check:')
+    expect(html).not.toContain('1.1^2')
+    expect(html).not.toContain('***')
+    const bi = render('***bold + italic', { streaming: true })
+    expect(bi).not.toContain('***')
+    expect(bi).toContain('bold')
+    expect(bi).toContain('italic')
+  })
+
   it('renders dividers and blockquotes', () => {
     const html = render('Above\n\n---\n\n> Quoted line')
     expect(html).toContain('<hr class="mb-8 mt-6 border-[var(--bone-10)]"')

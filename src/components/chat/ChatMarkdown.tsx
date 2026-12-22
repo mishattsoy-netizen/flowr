@@ -249,30 +249,50 @@ function hideIncompleteLinks(text: string): string {
 }
 
 /** Hide incomplete math / table fragments at the streaming tail so raw $... or | | never flashes. */
-function stripStreamingIncomplete(text: string): string {
+export function stripStreamingIncomplete(text: string): string {
   let out = text
-  // Unclosed display math block
-  const display = out.match(/(^|[^\\])\$\$/g)
-  if (display && display.length % 2 === 1) out = out.slice(0, out.lastIndexOf('$$'))
-  // Unclosed inline math (single $, ignoring escaped dollars and $$ pairs)
-  let open = -1
-  for (let i = 0; i < out.length; i++) {
-    const ch = out[i]
-    if (ch === '\\') {
-      i++
-      continue
-    }
-    if (ch !== '$') continue
-    if (out[i + 1] === '$') {
-      i++
-      continue
-    }
-    open = open === -1 ? i : -1
-  }
-  if (open !== -1) out = out.slice(0, open)
-  // Incomplete markdown table fragments: hold trailing pipe block until it has a separator row,
-  // and never show an unfinished trailing row.
+  // Scan trailing math state across lines, skipping fenced code and table rows (a `$$` inside a
+  // table cell is a price, not display math). Unclosed display/inline math is hidden until closed.
   const lines = out.split('\n')
+  let inFence = false
+  let math: { kind: 'display' | 'inline'; line: number; col: number } | null = null
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    if (/^\s*\|/.test(line) && !math) continue
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j]
+      if (ch === '\\') {
+        j++
+        continue
+      }
+      if (ch !== '$') continue
+      if (!math) {
+        if (line[j + 1] === '$') {
+          math = { kind: 'display', line: li, col: j }
+          j++
+        } else {
+          math = { kind: 'inline', line: li, col: j }
+        }
+      } else if (math.kind === 'display') {
+        if (line[j + 1] === '$') {
+          math = null
+          j++
+        }
+      } else if (line[j + 1] !== '$') {
+        math = null
+      }
+    }
+  }
+  if (math) {
+    lines[math.line] = lines[math.line].slice(0, math.col)
+    lines.length = math.line + 1
+  }
+  // Complete the table handling on the trimmed lines.
   let end = lines.length - 1
   while (end >= 0 && lines[end].trim() === '') end--
   if (end >= 0 && /^\s*\|/.test(lines[end]) && !/\|\s*$/.test(lines[end])) lines.splice(end, 1)
@@ -284,7 +304,8 @@ function stripStreamingIncomplete(text: string): string {
     const block = lines.slice(start + 1, end + 1)
     if (!block.some((l) => /^\s*\|?\s*:?-{2,}/.test(l))) lines.splice(start + 1, block.length)
   }
-  return lines.join('\n')
+  out = lines.join('\n')
+  return out
 }
 
 const SOURCE_PREFIX = 'flowr-source:'
@@ -454,7 +475,7 @@ const markdownComponents: Components = {
   },
   table: ({ children }) => (
     <div className="mb-6 mt-3.5 max-w-full overflow-x-auto">
-      <table className="flowr-md-table w-full border-collapse text-[14px] leading-[1.5]">{children}</table>
+      <table className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]">{children}</table>
     </div>
   ),
   thead: ({ children }) => <thead>{children}</thead>,
@@ -514,11 +535,14 @@ function splitMarkdownBlocks(src: string): string[] {
       continue
     }
     if (!inFence) {
-      const dd = (line.match(/(^|[^\\])\$\$/g) || []).length
-      if (inMath) {
-        if (dd % 2 === 1) inMath = false
-      } else if (dd % 2 === 1) {
-        inMath = true
+      // Table rows may contain literal `$$` prices; never let them toggle math-block splitting.
+      if (!/^\s*\|/.test(line)) {
+        const dd = (line.match(/(^|[^\\])\$\$/g) || []).length
+        if (inMath) {
+          if (dd % 2 === 1) inMath = false
+        } else if (dd % 2 === 1) {
+          inMath = true
+        }
       }
       if (line.trim() === '' && !inMath) {
         flush()
@@ -572,6 +596,9 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     const words = root.querySelectorAll<HTMLElement>('[data-word]')
     if (!streaming) {
       for (const el of words) seenWords.current.add(el.dataset.wpos ?? '')
+      for (const el of root.querySelectorAll<HTMLElement>('.katex')) {
+        if (el.textContent) seenWords.current.add(`k:${el.textContent}`)
+      }
       prevHead.current = source.slice(0, 80)
       return
     }
@@ -587,6 +614,15 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     for (const el of words) {
       const id = el.dataset.wpos ?? ''
       if (seenWords.current.has(id)) continue
+      seenWords.current.add(id)
+      el.classList.add('word-in')
+      window.setTimeout(() => el.classList.remove('word-in'), 640)
+    }
+    // Math has no word spans; fade each newly rendered formula once as it appears.
+    const formulas = root.querySelectorAll<HTMLElement>('.katex')
+    for (const el of formulas) {
+      const id = `k:${el.textContent ?? ''}`
+      if (!el.textContent || seenWords.current.has(id)) continue
       seenWords.current.add(id)
       el.classList.add('word-in')
       window.setTimeout(() => el.classList.remove('word-in'), 640)
