@@ -1,0 +1,112 @@
+# Activity island (sidebar dynamic island) — scope
+
+> Status: **backlog / scope** (2026-12-22). Planned as **Slice 5i** in `docs/plan-v0.1.md`; starts after 5d live reruns, alongside 5f.
+> Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats, subagents, anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
+
+## Decisions locked (2026-12-22)
+
+1. **Core shell feature, not the first plugin.** Plugins are vault-scoped, there is no plugin runtime yet (Slice 6 / 2d), and the island reads every chat's live state and resolves approvals — first-party shell territory. Built behind its own seam (one item source + one component) so it can register as a built-in plugin once UI slots land.
+2. **On/off from day one** via Settings → Notifications ("Activity island", default on). That is the v1 enable/disable; the plugin entry reuses the same setting later.
+3. **Idle = tiny dim capsule**, always there, no motion. It expands only when something needs the user, or on hover/click.
+4. **Answering without opening is built** (phase 5i.6), not replaced by "opens the chat".
+5. **Several chats:** expanded shows up to 3 rows + "N more"; compact shows the top item + a count.
+6. **Subagents:** rows designed now against the existing `WorkerState` model and `TeamPanel`; real rows appear when delegation ships.
+
+## Today (what exists to build on)
+
+- **Per-chat live state** — `chatStore.sessions: Record<key, ChatSessionState>` carries `isStreaming`, `status`, `waitingApproval`, `unread`, `error`, `stopping`, `remote`; `backgroundMessages` keeps the messages of chats you switched away from; streams keep running on chat switch. Sidebar dots already rank states: error → waitingApproval → streaming → interrupted → needsInput → unread.
+- **Server-side durability** — turns keep running after a refresh and re-attach through `GET /api/ai/chat/active?chatId=`; dirty turns sit in the durable journal; `GET /api/vault/health` reports them; the chat list flags `needs_input` / `error_pending`; `POST /api/ai/chat/card` persists resolved card summaries; `POST /api/ai/chat/approval` resolves a pending approval **by id** (chat-agnostic).
+- **Cards exist** — `ApprovalCard`, `QuestionnaireCard`, `DeleteConfirmCard`, `ErrorCard`, `RecoveryCard` all render inside `ChatPage` from `UiMessage` state.
+- **Gaps** — answering a questionnaire or delete card goes through `chatStore.send()` on the *active* chat and `recordToolCard` posts the *active* chat id, so a background chat cannot be answered from outside; there is no single server "inbox" endpoint; nothing survives a reload into the island; workers exist only as a data model + `TeamPanel`.
+
+## Required behaviour
+
+### 1. Place and shape
+
+- Sits in the left sidebar, floating **above** the Search · Plugins · vault block. It is absolutely positioned against the bottom of the tree area (8px inset, bottom edge ~8px above the utility divider) so it overlays the list instead of pushing rows up — no layout jump when it grows or shrinks.
+- Surface: `--surface-nested` over the sidebar, `rounded-[16px]`, one `border-[var(--bone-10)]`, soft shadow `0 8px 24px rgba(0,0,0,0.35)`. Same quiet card palette as the rest of the app; no new surface tokens.
+- Compact: one line, height 36px, radius 12px. Expanded: up to 280px wide (sidebar width − 16px), grows to content, max-height with the list scrolling internally.
+- Collapsed sidebar: a 36px rounded badge with a status dot + count; opening it shows the same card as a popover to the right of the sidebar, clamped to the viewport.
+- Motion: expand/collapse 200ms ease-out on opacity + translateY(4px) (no height animation, no shimmer, no looping pulse on static dots). The status dot is static, coloured by the existing dot palette.
+
+### 2. States, in priority order
+
+The island shows the highest-priority item that exists; every lower item collapses into a count. `kind` values are the item kinds the item source returns.
+
+| Pri | Kind | When | Compact | Expanded |
+|---|---|---|---|---|
+| 1 | `approval` | Any chat (open or background) has a pending `run_command` approval | Terminal icon + chat title | Command text (mono, 2-line clamp), description, **Allow once** · **Always allow `<prefix>`** · **Deny** → `resolveApproval(id, …)` directly |
+| 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Question icon + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
+| 3 | `delete` | A delete-confirmation card is unresolved | Trash icon + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
+| 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Amber/red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** |
+| 5 | `running` / `queued` | Live turn session on any chat | Chat title + live status word + elapsed timer | Status line + **Stop**; worker rows indented under the parent (name · current step · steps) when `workers` is non-empty |
+| 6 | `ready` | Finished reply the user hasn't seen (`unread`) | Chat title + "Reply ready" | Click opens the chat and clears `unread` |
+| 7 | idle | Nothing above | Dim capsule with the Flowr activity glyph; no text | Quiet line "Nothing running" + link to the chat list |
+
+Rules:
+
+- **Auto-expand** only for priorities 1–3 and for a *new* error/interrupted item. It never takes focus and never covers the composer.
+- A manual collapse (click the capsule or the chevron) holds until the next *new* needs-you item arrives.
+- Clicking a row opens that chat (`openChat`) and scrolls to the card or the message it refers to.
+- When an item is resolved it disappears immediately (optimistic) and the next one takes the slot; an empty island folds back to the capsule after a short delay (~4s).
+- Timers tick off `startedAt` like the chat's `ElapsedTimer`; status words reuse `toolStatusLabel` phrasing where they come from tool events.
+- No sound and no OS notification in v1 (see non-goals).
+
+### 3. Answering without opening the chat
+
+Approvals already work anywhere (`POST /api/ai/chat/approval` by id). Questions and delete confirmations need one new server path:
+
+- `POST /api/ai/chat/answer` `{ chatId, cardId?, kind, payload }`
+  - validates the chat and that the card is the unresolved one on its last turn;
+  - persists the card record via the same `appendChatCard` call the card uses (`recordToolCard` path);
+  - builds the follow-up prompt with the shared `formatQuestionnaireFollowUp` (moved out of the card into `src/lib/chat/`) or the confirm/cancel text;
+  - for `delete`, performs the deletion server-side with the same repo calls + trash semantics as `DeleteConfirmCard` (per-item try/catch, failures returned in the response instead of silently dropped);
+  - starts the follow-up turn **detached** for that `chatId` — registers a `TurnSession` (kind from the model provider) and runs the loop writing the transcript, exactly like a turn whose browser stream has closed, so `/api/ai/chat/active?chatId=` and the island's live view pick it up. No SSE connection to the island is required.
+- Client: one `answerCard(target, payload)` action in `chatStore`. If the target chat is the open one, it routes through the existing in-chat path (identical result, keeps the current local UX); otherwise it calls `/api/ai/chat/answer` and starts following that chat's session (`/api/ai/chat/active`) so the island shows it as a live row.
+- The chat's reply then completes in the background; opening the chat later shows the finished turn and its card summary.
+
+### 4. Server inbox (reload-proof)
+
+- `GET /api/ai/chat/inbox` returns `{ items: [{ chatId, title, kind, payload, priority, updatedAt }] }`, merging: live turn sessions from the registry (`live()`), pending approvals from the approval bridge, needs-input / error-pending flags from the chat list, and dirty journals (interrupted).
+- While the app is alive the island reads `chatStore.sessions` + `conversations` first (instant, no latency) and uses the inbox to fill gaps — after a reload, for chats whose stream was never opened in this window, and for server-side turns started by 5i.6.
+- Poll ~2s while anything is live, otherwise on `flowr:health-refresh`, window focus, and after every chat-list reload. One request, small payload, no SSE.
+
+### 5. Settings toggle and future plugin
+
+- `flowr.yaml` gets `ui.activity_island: true` (defaulted; wired through `schemas.ts`, `/api/local/config` in all four places, `LocalConfigState`/`localClient`, and `repo.test.ts` expectations).
+- Settings → Notifications gets an "Activity island" toggle (same row style as the existing desktop-alert toggle) with a one-line description; turning it off unmounts the island entirely (no overlay, no popover).
+- When wave-2 §2d (UI slots) lands, the island registers as a built-in, default-on plugin reading the same config key — no rewrite of the component.
+
+## Non-goals for v1
+
+OS notifications / toasts / sound; an island outside the sidebar (topbar, floating over the main area); user-configurable widgets or third-party plugins in the island; delegating subagents (display only once they exist); a dedicated inbox page; mobile/keyboard-only navigation beyond Escape to collapse.
+
+## Safety and constraints
+
+- Approvals show the same command, description and prefix as `ApprovalCard`; "Always allow" writes the same allowlist entry; no new auto-allow path.
+- Nothing is answered automatically — every state change comes from an explicit click.
+- Delete from the island goes through the same trash-based delete path as the card; partial failures stay listed in the card and are never reported as success.
+- Long commands/titles truncate in the island; full text stays in the chat.
+- The island must not render a question, delete card or approval for a chat whose last turn is still streaming (the card only exists once the turn settled).
+
+## Verification scenarios
+
+1. Two chats running at once (one local, one cloud) while a note is open: both rows show live status + timers; Stop on one stops only that chat.
+2. A background chat requests a shell approval: the island expands, **Allow once** resolves it, the chat finishes; opening it shows the step completed.
+3. A background chat asks a question with single-select options: answered from the island; the chat continues on its own and finishes; the transcript contains the answers and the card summary.
+4. A background chat requests deletion: the island lists the items, one is unchecked, **Delete selected** trashes only the checked ones, the follow-up turn runs, the card is persisted.
+5. Quit mid-turn on chat A, break a provider on chat B: on reopen the island shows Interrupted (Continue) and Error (Retry) rows.
+6. Refresh while a turn is running: the live row comes back from the inbox without opening the chat.
+7. Idle: capsule only, nothing animates; toggle off in Settings removes the island with no leftover overlay.
+8. Collapsed sidebar: badge with count, popover opens to the right and stays inside the viewport.
+
+## Plan tasks (Slice 5i in `docs/plan-v0.1.md`)
+
+- **5i.1 Island shell**: placement + compact/expanded/collapsed-sidebar states, tokens, motion, Settings toggle + `ui.activity_island` config wiring.
+- **5i.2 Item model**: pure `buildIslandItems(...)` (priority order, dedupe per chat, top-N + "N more") with unit tests on synthetic session/conversation/journal inputs.
+- **5i.3 Live rows**: running / queued / ready / unread with Stop and Open, reading `chatStore.sessions` + background messages.
+- **5i.4 Attention rows A**: approvals inline (existing `resolveApproval`), questions and delete cards with Open-at-card for foreground resolution.
+- **5i.5 Server inbox**: `GET /api/ai/chat/inbox`, polling/merge with client state, reload recovery.
+- **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` (card persist + detached follow-up turn + server-side delete), `chatStore.answerCard`, shared follow-up prompt builder.
+- **5i.7 Worker rows**: render `WorkerState` rows under their parent session (design now, real data with delegation).
+- **5i.8 Live verification** in Electron (real background turn, real approval/question/delete from the island, reload, collapsed sidebar).

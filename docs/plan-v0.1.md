@@ -1008,3 +1008,14 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 - [ ] **5g.4 Interactive pages**: `.page.html` page type in vault/index/sidebar/file tree, create/read/update tools, promote widget to page, per-page storage, vault data bridge, export/templates, tests.
 - [ ] **5g.5 Security + chaos tests**: CSP, bridge validation, size limits, broken page/widget fallback, offline behavior, compiled-library allowlist.
 - [ ] **5g.6 Remove interim guard** (`run_command` `.page.html` block + prompt "not implemented" note) only when 5g lands, and update system prompt/skill docs.
+
+### Slice 5i — Activity island (sidebar dynamic island; spec captured)
+- Spec: `docs/dynamic-island-scope.md` (2026-12-22; core shell feature, not a plugin; on/off toggle in Settings → Notifications).
+- [ ] **5i.1 Island shell**: floating capsule above the Search/Plugins/vault block, compact/expanded/collapsed-sidebar states, tokens + motion, `ui.activity_island` config key, Settings → Notifications toggle.
+- [ ] **5i.2 Item model**: pure `buildIslandItems(...)` — priority order (approval → question → delete → interrupted/error → running/queued → ready → idle), per-chat dedupe, top-3 + "N more"; unit tests.
+- [ ] **5i.3 Live rows**: running / queued / ready / unread with Stop and Open, from `chatStore.sessions` + background messages.
+- [ ] **5i.4 Attention rows A**: approvals inline (existing `resolveApproval`); questions and delete cards open the chat at the card.
+- [ ] **5i.5 Server inbox**: `GET /api/ai/chat/inbox` (live sessions + pending approvals + needs_input/error_pending + dirty journals), polling/merge, reload recovery.
+- [ ] **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` — persist card, optional server-side delete, start detached follow-up turn for that chat; `chatStore.answerCard`; shared follow-up prompt builder.
+- [ ] **5i.7 Worker rows**: subagent rows under their parent session from `WorkerState` (real data once delegation ships).
+- [ ] **5i.8 Live verification** in Electron: background turn, approval/question/delete answered from the island, reload recovery, collapsed sidebar.
