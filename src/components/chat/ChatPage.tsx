@@ -4,7 +4,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Check,
   ChevronRight,
   Copy,
@@ -44,6 +46,8 @@ import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
 import { matchesShortcut } from '@/lib/shortcuts'
+import { promptTooltipText } from '@/lib/chat/promptMarks'
+import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
 import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
 import { useNowMinute } from './useNowMinute'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
@@ -727,6 +731,15 @@ export default function ChatPage() {
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   /** Active prompt index reported by the prompt rail (for Alt+↑/↓ jump keys). */
   const activePromptIdxRef = useRef(0)
+  const [activePromptIdx, setActivePromptIdx] = useState(0)
+  /** True when the viewport sits >240px into the history above the end of the chat content. */
+  const [scrolledUp, setScrolledUp] = useState(false)
+  /** Assistant messages that arrived while scrolled up and haven't been seen yet. */
+  const [newBelowCount, setNewBelowCount] = useState(0)
+  const [newReplyStreaming, setNewReplyStreaming] = useState(false)
+  const seenRef = useRef<SeenSnapshot | null>(null)
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const anchorAnimRef = useRef<number | null>(null)
   const anchorPad0Ref = useRef(0)
   const anchorContent0Ref = useRef(0)
@@ -783,6 +796,7 @@ export default function ChatPage() {
   }, [])
   const handleActivePrompt = useCallback((index: number) => {
     activePromptIdxRef.current = index
+    setActivePromptIdx((prev) => (prev === index ? prev : index))
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -803,6 +817,30 @@ export default function ChatPage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [promptList, jumpToPrompt])
+  // New-message notice: remember what was on screen while watching the bottom; anything that
+  // arrives after the user scrolled into history counts as unread until the bottom is reached.
+  const markSeen = useCallback(() => {
+    seenRef.current = seenSnapshot(messagesRef.current)
+    setNewBelowCount(0)
+    setNewReplyStreaming(false)
+  }, [])
+  const scrollToLatest = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    cancelAnchorAnim()
+    scrollModeRef.current = null
+    anchoredUserIdRef.current = null
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [])
+  useEffect(() => {
+    if (stickRef.current) {
+      seenRef.current = seenSnapshot(messages)
+      return
+    }
+    const { count, streaming } = computeUnread(messages, seenRef.current)
+    setNewBelowCount((c) => (c === count ? c : count))
+    setNewReplyStreaming((s) => (s === streaming ? s : streaming))
+  }, [messages])
   const applySpacer = (height: number) => {
     const next = Math.max(100, Math.ceil(height))
     if (Math.abs(next - spacerHRef.current) < 1) return
@@ -969,6 +1007,10 @@ export default function ChatPage() {
   // Reset the scroll stickiness per chat.
   useEffect(() => {
     stickRef.current = true
+    setScrolledUp(false)
+    setNewBelowCount(0)
+    setNewReplyStreaming(false)
+    seenRef.current = null
     setEditingTitle(false)
     setAttachments([])
     setAttachmentNote(null)
@@ -1027,6 +1069,11 @@ export default function ChatPage() {
   const canEditTitle = mode === 'chat' && !!activeConv
   const validation = useMemo(() => validateAttachments(attachments, capability), [attachments, capability])
   const attachmentStates = validation.states
+  const activePrompt = promptList.length
+    ? promptList[Math.max(0, Math.min(promptList.length - 1, activePromptIdx))]
+    : null
+  const unreadLabel =
+    newBelowCount > 1 ? `${newBelowCount} new messages` : newBelowCount === 1 ? '1 new message' : newReplyStreaming ? 'New reply' : null
   const attachmentIssue = attachments.length ? validation.reason : null
   const isBusy = isStreaming || isCompressing
   const attachmentTokens = attachments.reduce(
@@ -1373,7 +1420,13 @@ export default function ChatPage() {
         onMouseUp={handleSelection}
         onScroll={(e) => {
           const el = e.currentTarget
-          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+          // Distance to the end of the scroll content (the bottom runway/spacer is not content).
+          const gap = el.scrollHeight - el.scrollTop - el.clientHeight - spacerHRef.current
+          const watching = gap < 80
+          stickRef.current = watching
+          if (watching) markSeen()
+          const up = gap > 240
+          setScrolledUp((prev) => (prev === up ? prev : up))
           if (selPopup) setSelPopup(null)
         }}
         className="chat-thread-scroll min-h-0 flex-1 overflow-y-auto"
@@ -1444,6 +1497,45 @@ export default function ChatPage() {
             onJump={jumpToPrompt}
             onActiveChange={handleActivePrompt}
           />
+        ) : null}
+        {!empty && scrolledUp && activePrompt ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
+            <button
+              type="button"
+              onClick={() => jumpToPrompt(activePrompt.id)}
+              title="Jump to this prompt"
+              className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--color-panel)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] shadow-[0_4px_14px_rgba(0,0,0,0.28)] transition-colors hover:text-[var(--bone-90)]"
+            >
+              <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
+              <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
+              <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
+        {!empty && (scrolledUp || newBelowCount > 0 || newReplyStreaming) ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
+            {unreadLabel ? (
+              <button
+                type="button"
+                aria-label={unreadLabel}
+                onClick={scrollToLatest}
+                className="pointer-events-auto flex h-9 items-center gap-2 rounded-full border border-[var(--bone-12)] bg-[var(--color-panel)] pl-3.5 pr-3 text-[13px] font-medium text-[var(--bone-90)] shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--hover-bg)]"
+              >
+                {unreadLabel}
+                <ArrowDown className="h-4 w-4" strokeWidth={2} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Scroll to bottom"
+                title="Scroll to bottom"
+                onClick={scrollToLatest}
+                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--color-panel)] text-[var(--bone-80)] shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                <ArrowDown className="h-4 w-4" strokeWidth={2} />
+              </button>
+            )}
+          </div>
         ) : null}
       </div>
 
