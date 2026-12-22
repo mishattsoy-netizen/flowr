@@ -661,6 +661,7 @@ export default function ChatPage() {
   const anchorContent0Ref = useRef(0)
   const spacerHRef = useRef(100)
   const spacerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
@@ -697,6 +698,33 @@ export default function ChatPage() {
     spacerHRef.current = next
     spacerRef.current?.style.setProperty('--chat-spacer', `${next}px`)
   }
+
+  const absorbAnchorRunway = useCallback(() => {
+    const el = scrollRef.current
+    if (!el || scrollModeRef.current !== 'anchor' || !anchoredUserIdRef.current) return
+    // Everything inside the chat content (user bubbles, agent replies, status, action buttons,
+    // error cards, notices, chips...) counts: pad shrinks 1:1 with total content growth.
+    const withoutPad = el.scrollHeight - spacerHRef.current
+    const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
+    // Track exact desired pad (min 100, max initial pad) so transient box swaps that shrink
+    // content restore the pad too — total scroll height/max stay truly fixed.
+    const desired = Math.min(anchorPad0Ref.current, Math.max(100, anchorPad0Ref.current - growth))
+    applySpacer(desired)
+    if (spacerHRef.current <= 101) {
+      scrollModeRef.current = null
+      anchoredUserIdRef.current = null
+    }
+  }, [])
+  // Any size change of chat content (streamed text, status, action buttons, errors, boxes) updates
+  // the runway immediately, independent of React effect timing.
+  const hasMessages = messages.length > 0
+  useEffect(() => {
+    const node = contentRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => absorbAnchorRunway())
+    ro.observe(node)
+    return () => ro.disconnect()
+  }, [absorbAnchorRunway, hasMessages])
 
   // Scroll policy: one bottom jump when opening a static chat. When sending a message that lands
   // in the lower third of the visible chat, add just enough bottom runway so the user's bubble can
@@ -807,19 +835,7 @@ export default function ChatPage() {
       }
     }
 
-    if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
-      // Close the fixed runway 1:1 with ALL chat content growth (agent reply, status, actions,
-      // error cards, boxes, and any later user message): total scroll height stays fixed until the
-      // gap reaches 100px, then normal scrolling resumes while streaming.
-      const withoutPad = el.scrollHeight - spacerHRef.current
-      const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
-      const desired = anchorPad0Ref.current - growth
-      if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
-      if (spacerHRef.current <= 101) {
-        scrollModeRef.current = null
-        anchoredUserIdRef.current = null
-      }
-    }
+    absorbAnchorRunway()
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
   // Reset the scroll stickiness per chat.
@@ -1266,26 +1282,28 @@ export default function ChatPage() {
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4 pt-2">
-            {messages.map((m, i) => (
-              <div
-                key={m.id}
-                data-msg-id={m.id}
-                data-msg-role={m.role}
-              >
-                <MessageRow
-                  m={m}
-                  settings={chatSettings}
-                  isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
-                  isLatest={i === messages.length - 1}
-                  agentPreset={effectiveAgentPreset}
-                  onPreviewAttachment={openAttachmentPreview}
-                />
-              </div>
-            ))}
-            {!isStreaming && pendingMine.length > 0 ? (
-              <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
-            ) : null}
-            {isCompressing ? <CompressionPendingCard /> : null}
+            <div ref={contentRef} className="flex flex-col gap-6">
+              {messages.map((m, i) => (
+                <div
+                  key={m.id}
+                  data-msg-id={m.id}
+                  data-msg-role={m.role}
+                >
+                  <MessageRow
+                    m={m}
+                    settings={chatSettings}
+                    isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
+                    isLatest={i === messages.length - 1}
+                    agentPreset={effectiveAgentPreset}
+                    onPreviewAttachment={openAttachmentPreview}
+                  />
+                </div>
+              ))}
+              {!isStreaming && pendingMine.length > 0 ? (
+                <MemoryProposalChip proposals={pendingMine} onChanged={() => void loadPendingMine()} />
+              ) : null}
+              {isCompressing ? <CompressionPendingCard /> : null}
+            </div>
             <div ref={spacerRef} aria-hidden="true" className="shrink-0" style={{ height: 'var(--chat-spacer, 100px)' }} />
           </div>
         )}
