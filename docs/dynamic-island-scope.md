@@ -1,6 +1,6 @@
 # Activity island (sidebar dynamic island) — scope
 
-> Status: **in progress — 5i.1–5i.5 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open), inline command approvals, Settings toggle. Next: 5i.6 answer-for-chat, 5i.7 worker rows. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
+> Status: **in progress — 5i.1–5i.5 built** (2026-12-22): shell, item model, live rows (running / ready / Stop / Open), inline command approvals, Settings toggle. Next: 5i.7 worker rows (when delegation ships), 5i.8 live verification. Executes as **Slice 5i** in `docs/plan-v0.1.md`.
 > Goal: one floating capsule in the left sidebar that always shows the most useful live thing in Flowr right now — running agents/chats, subagents, anything that needs your answer (approvals, questions, delete confirmations), stuck/errored chats with Continue/Retry, and finished replies you haven't read — and lets you answer without opening the chat.
 
 ## Decisions locked (2026-12-22)
@@ -8,7 +8,7 @@
 1. **Core shell feature, not the first plugin.** Plugins are vault-scoped, there is no plugin runtime yet (Slice 6 / 2d), and the island reads every chat's live state and resolves approvals — first-party shell territory. Built behind its own seam (one item source + one component) so it can register as a built-in plugin once UI slots land.
 2. **On/off from day one** via Settings → Notifications ("Activity island", default on). That is the v1 enable/disable; the plugin entry reuses the same setting later.
 3. **Idle = tiny dim capsule**, always there, no motion. It expands only when something needs the user, or on hover/click.
-4. **Answering without opening is built** (phase 5i.6), not replaced by "opens the chat".
+4. **Questions and delete confirmations are NOT answered from the island** (decided 2026-12-22, supersedes the earlier 5i.6 plan): they stay **"Needs your answer"** rows — the island flags them, and clicking the row opens that chat at the card so you answer in context. Only command approvals (single-button decisions) are resolved inline.
 5. **Several chats:** expanded shows up to 3 rows + a "+N more" button that reveals the rest; compact shows the top item + a count. Several approvals in the **same** chat render as stacked blocks inside that chat's single approval row, and `chatStore` keeps the session in `waitingApproval` until the last pending approval is resolved.
 6. **Subagents:** rows designed now against the existing `WorkerState` model and `TeamPanel`; real rows appear when delegation ships.
 
@@ -56,18 +56,11 @@ Rules:
 - Timers tick off `startedAt` like the chat's `ElapsedTimer`; status words reuse `toolStatusLabel` phrasing where they come from tool events.
 - No sound and no OS notification in v1 (see non-goals).
 
-### 3. Answering without opening the chat
+### 3. Questions and deletes open the chat (approvals stay inline)
 
-Approvals already work anywhere (`POST /api/ai/chat/approval` by id). Questions and delete confirmations need one new server path:
-
-- `POST /api/ai/chat/answer` `{ chatId, cardId?, kind, payload }`
-  - validates the chat and that the card is the unresolved one on its last turn;
-  - persists the card record via the same `appendChatCard` call the card uses (`recordToolCard` path);
-  - builds the follow-up prompt with the shared `formatQuestionnaireFollowUp` (moved out of the card into `src/lib/chat/`) or the confirm/cancel text;
-  - for `delete`, performs the deletion server-side with the same repo calls + trash semantics as `DeleteConfirmCard` (per-item try/catch, failures returned in the response instead of silently dropped);
-  - starts the follow-up turn **detached** for that `chatId` — registers a `TurnSession` (kind from the model provider) and runs the loop writing the transcript, exactly like a turn whose browser stream has closed, so `/api/ai/chat/active?chatId=` and the island's live view pick it up. No SSE connection to the island is required.
-- Client: one `answerCard(target, payload)` action in `chatStore`. If the target chat is the open one, it routes through the existing in-chat path (identical result, keeps the current local UX); otherwise it calls `/api/ai/chat/answer` and starts following that chat's session (`/api/ai/chat/active`) so the island shows it as a live row.
-- The chat's reply then completes in the background; opening the chat later shows the finished turn and its card summary.
+- Pending `run_command` approvals are the only decision resolved from the island (`POST /api/ai/chat/approval` by id — chat-agnostic, works for background chats).
+- Question cards and delete confirmations are shown as **`input` rows ("Needs your answer")** at priority 2; the row and its arrow open that chat, which renders the real card on the last turn. No inline answering and no `/api/ai/chat/answer` endpoint (dropped — a question needs the full context of the reply and the card, and the user should focus on the chat to answer properly).
+- The session's chat row in the sidebar shows the same amber dot as the island row.
 
 ### 4. Server inbox (reload-proof)
 
@@ -97,8 +90,8 @@ OS notifications / toasts / sound; an island outside the sidebar (topbar, floati
 
 1. Two chats running at once (one local, one cloud) while a note is open: both rows show live status + timers; Stop on one stops only that chat.
 2. A background chat requests a shell approval: the island expands, **Allow once** resolves it, the chat finishes; opening it shows the step completed.
-3. A background chat asks a question with single-select options: answered from the island; the chat continues on its own and finishes; the transcript contains the answers and the card summary.
-4. A background chat requests deletion: the island lists the items, one is unchecked, **Delete selected** trashes only the checked ones, the follow-up turn runs, the card is persisted.
+3. A background chat asks a question: the island shows the amber "Needs your answer" row; clicking it opens that chat at the question card, which is answered there.
+4. A background chat requests deletion: the island shows the amber row; opening the chat shows the delete card on the last turn, where items are selected and confirmed as usual.
 5. Quit mid-turn on chat A, break a provider on chat B: on reopen the island shows Interrupted (Continue) and Error (Retry) rows.
 6. Refresh while a turn is running: the live row comes back from the inbox without opening the chat.
 7. Idle: capsule only, nothing animates; toggle off in Settings removes the island with no leftover overlay.
@@ -111,6 +104,6 @@ OS notifications / toasts / sound; an island outside the sidebar (topbar, floati
 - **5i.3 Live rows** ✅: running / queued / ready rows with Stop (`chatStore.stopChat`) and Open; "Reply ready" also covers a turn that finishes while the user is on another page (unread only flips on a chat switch), cleared when that chat is opened.
 - **5i.4 Attention rows A** ✅: pending `run_command` approvals render inline (amber dot, chat title, mono command box, **Deny** · **Always allow `<prefix>`** · **Run once** → `resolveApproval` by id, works for background chats; row disappears when the server resolves it and the chat keeps running). Question / delete cards (`input` rows) open the chat at the card via the row or the chevron (inline answering is 5i.6). Pin button in the header shares the 28px row-action slot (solid `bone-10` hover fill) so it lines up with the row chevrons/stop buttons.
 - **5i.5 Server inbox** ✅: `GET /api/ai/chat/inbox` (`buildInbox(registry, bridge)` → live sessions + pending approvals mapped to their chatId); the island polls every 2.5 s through `chatStore.syncServerInbox()`, merges detached turns into `sessions` as `remote` rows (so the sidebar chat-list dots and the island both light up after a refresh without opening the chat), stores server-known approvals in a module map merged by `pendingApprovalsFor`, and marks a detached turn that finished while away as unread. The island also calls `loadConversations()` on mount (the chat list was otherwise only loaded by the Chat view). Row order is sticky (`orderRef`): on-screen rows keep their positions, new rows slot in by priority — two equal-priority approvals no longer swap places on each poll. Refreshed pending-approval chats keep their header: the active-turn endpoint restores the last status label while the session is `waiting_approval` (so the status line + timer + steps disclosure show above the approval card like a settled card does), and the in-flight tool in reconstructed steps is shown as running instead of the journal's crash-recovery "Interrupted before finishing." error. Known gap: the status text of a detached remote turn is generic ("Working…") until that chat is opened.
-- **5i.6 Answer-for-chat**: `POST /api/ai/chat/answer` (card persist + detached follow-up turn + server-side delete), `chatStore.answerCard`, shared follow-up prompt builder.
+- **5i.6 Answer-for-chat** ⏸ dropped (2026-12-22): questions and deletes stay open-at-card; no `/api/ai/chat/answer`, no detached follow-up turn from the island.
 - **5i.7 Worker rows**: render `WorkerState` rows under their parent session (design now, real data with delegation).
 - **5i.8 Live verification** in Electron (real background turn, real approval/question/delete from the island, reload, collapsed sidebar).

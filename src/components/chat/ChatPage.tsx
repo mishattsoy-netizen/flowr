@@ -699,6 +699,8 @@ export default function ChatPage() {
   const lastUserIdRef = useRef<string | null>(null)
   const loadedChatRef = useRef<string | null>(null)
   const activeChatKeyRef = useRef<string | null>(null)
+  /** Chat key waiting for its messages to arrive so it can jump to the latest turn once. */
+  const openScrollPendingRef = useRef<string | null>(null)
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
@@ -835,6 +837,19 @@ export default function ChatPage() {
       return true
     }
     const chatChanged = activeChatKeyRef.current !== chatKey
+    const jumpToLatest = () => {
+      const run = () => {
+        const node = scrollRef.current
+        if (node) node.scrollTop = node.scrollHeight
+      }
+      // Jump right now (effects run after layout, and rAF is throttled in hidden windows), then
+      // refine on the next two frames for late layout (code blocks, KaTeX, images).
+      run()
+      requestAnimationFrame(() => {
+        run()
+        requestAnimationFrame(run)
+      })
+    }
     if (chatChanged) {
       activeChatKeyRef.current = chatKey
       // New-chat promotion ('new' → real chat id) happens right after send while the same turn is
@@ -842,6 +857,7 @@ export default function ChatPage() {
       // would jump the scroll back if the user already started scrolling).
       if (isStreaming && lastUser && lastUser.id === lastUserIdRef.current) {
         loadedChatRef.current = chatKey
+        openScrollPendingRef.current = null
         return
       }
       loadedChatRef.current = null
@@ -850,19 +866,22 @@ export default function ChatPage() {
       cancelAnchorAnim()
       applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
+      // Every chat opens at its latest turn: jump to the end now if the messages are already in
+      // memory, otherwise when they finish loading (openChat clears messages first and fills them
+      // asynchronously, so the chat-switch effect usually runs with an empty list).
+      openScrollPendingRef.current = chatKey
       if (messages.length > 0) {
         loadedChatRef.current = chatKey
-        if (isStreaming && lastUser) {
-          anchorUser(lastUser.id)
-          return
-        }
-        if (!isStreaming) {
-          requestAnimationFrame(() => {
-            const node = scrollRef.current
-            if (node) node.scrollTop = node.scrollHeight
-          })
-        }
+        openScrollPendingRef.current = null
+        jumpToLatest()
       }
+      return
+    }
+    if (openScrollPendingRef.current === chatKey && messages.length > 0) {
+      openScrollPendingRef.current = null
+      loadedChatRef.current = chatKey
+      lastUserIdRef.current = lastUser?.id ?? null
+      jumpToLatest()
       return
     }
     if (lastUser && lastUser.id !== lastUserIdRef.current) {
