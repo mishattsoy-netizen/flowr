@@ -13,7 +13,8 @@ import {
 interface PromptRailProps {
   scrollerRef: React.RefObject<HTMLDivElement | null>
   prompts: { id: string; text: string }[]
-  onJump: (id: string) => void
+  /** `instant` skips smooth scrolling (used while dragging across the rail). */
+  onJump: (id: string, opts?: { instant?: boolean }) => void
   /**
    * Active prompt index + whether that prompt's bubble is scrolled completely out of view above
    * the viewport (then the sticky "You asked" strip should show).
@@ -25,7 +26,7 @@ const TOOLTIP_DELAY_MS = 350
 /** Hit target = the 2px line plus its 5px gap (7px). */
 const LINE_HIT_HEIGHT = 7
 /** Rail sits this far from the thread's right edge (closer to the centre). */
-const RAIL_RIGHT_OFFSET = 25
+const RAIL_RIGHT_OFFSET = 40
 /** Pixels below the viewport top counted as "at the top" for the active prompt. */
 const ACTIVE_LINE = 16
 const ABOVE_MARGIN = 8
@@ -45,6 +46,10 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
   /** … and its tooltip opens after a short rest. */
   const [tipIndex, setTipIndex] = useState<number | null>(null)
   const tipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Grab-and-slide scrubbing across the strip (pointer down + move). */
+  const railRef = useRef<HTMLDivElement>(null)
+  const dragIdxRef = useRef<number | null>(null)
+  const [dragging, setDragging] = useState(false)
   const topsRef = useRef<number[]>([])
   const bottomsRef = useRef<number[]>([])
   const activeRef = useRef(0)
@@ -183,17 +188,81 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
     setHot(false)
   }
 
+  /** Index of the line closest to a client Y coordinate inside the rail. */
+  const indexAtClientY = useCallback((clientY: number): number => {
+    const box = railRef.current?.getBoundingClientRect()
+    if (!box || ys.length === 0) return 0
+    const y = clientY - box.top
+    let best = 0
+    let bestDist = Infinity
+    for (let i = 0; i < ys.length; i++) {
+      const d = Math.abs(ys[i] - y)
+      if (d < bestDist) {
+        bestDist = d
+        best = i
+      }
+    }
+    return best
+  }, [ys])
+
+  const scrubTo = useCallback((idx: number, instant: boolean) => {
+    const target = promptsRef.current[idx]
+    if (!target) return
+    if (dragIdxRef.current === idx && !instant) return
+    dragIdxRef.current = idx
+    setHoverIdx(idx)
+    setTipIndex(idx)
+    clearTipTimer()
+    onJump(target.id, instant ? { instant: true } : undefined)
+  }, [clearTipTimer, onJump])
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragIdxRef.current === null) return
+    dragIdxRef.current = null
+    setDragging(false)
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {
+      /* capture already released */
+    }
+    setHoverIdx(null)
+    setTipIndex(null)
+  }
+
   if (prompts.length <= 1 || railH === 0) return null
 
   return (
     <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center" style={{ marginRight: RAIL_RIGHT_OFFSET }}>
       <div
+        ref={railRef}
         role="navigation"
         aria-label="Jump to prompt"
-        className="pointer-events-auto relative"
-        style={{ height: railH, width: hot ? 22 : 18, transition: 'width 150ms ease' }}
+        className="pointer-events-auto relative select-none"
+        style={{ height: railH, width: hot || dragging ? 22 : 18, transition: 'width 150ms ease', touchAction: 'none' }}
         onMouseEnter={() => setHot(true)}
-        onMouseLeave={leaveRail}
+        onMouseLeave={() => {
+          if (!dragging) leaveRail()
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          e.preventDefault()
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId)
+          } catch {
+            /* capture unsupported */
+          }
+          setDragging(true)
+          setHot(true)
+          dragIdxRef.current = null
+          scrubTo(indexAtClientY(e.clientY), true)
+        }}
+        onPointerMove={(e) => {
+          if (dragIdxRef.current === null) return
+          const idx = indexAtClientY(e.clientY)
+          if (idx !== dragIdxRef.current) scrubTo(idx, true)
+        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       >
         {prompts.map((p, i) => {
           const isActive = i === active
@@ -211,6 +280,7 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
               onMouseEnter={() => hoverLine(i)}
               onMouseLeave={leaveLine}
               onClick={() => {
+                if (dragging) return
                 leaveLine()
                 onJump(p.id)
               }}

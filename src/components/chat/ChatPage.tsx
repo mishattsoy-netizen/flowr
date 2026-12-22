@@ -783,7 +783,7 @@ export default function ChatPage() {
     () => messages.filter((m) => m.role === 'user' && m.content.trim()).map((m) => ({ id: m.id, text: m.content })),
     [messages],
   )
-  const jumpToPrompt = useCallback((id: string) => {
+  const jumpToPrompt = useCallback((id: string, opts?: { instant?: boolean }) => {
     const el = scrollRef.current
     if (!el) return
     const node = el.querySelector(`[data-msg-id="${CSS.escape(id)}"]`) as HTMLElement | null
@@ -794,7 +794,7 @@ export default function ChatPage() {
     const elRect = el.getBoundingClientRect()
     const nodeRect = node.getBoundingClientRect()
     const target = Math.max(0, el.scrollTop + (nodeRect.top - elRect.top) - 78)
-    el.scrollTo({ top: target, behavior: 'smooth' })
+    el.scrollTo({ top: target, behavior: opts?.instant ? 'auto' : 'smooth' })
   }, [])
   const handleActivePrompt = useCallback((index: number, above: boolean) => {
     activePromptIdxRef.current = index
