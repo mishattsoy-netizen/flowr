@@ -657,6 +657,8 @@ export default function ChatPage() {
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
   const anchorAnimRef = useRef<number | null>(null)
+  const finishAnimRef = useRef<number | null>(null)
+  const wasStreamingRef = useRef(false)
   const anchorPad0Ref = useRef(0)
   const anchorContent0Ref = useRef(0)
   const freezePad0Ref = useRef(0)
@@ -688,16 +690,14 @@ export default function ChatPage() {
     }
   }
   const takeOverScroll = (el: HTMLDivElement) => {
-    // User started scrolling: cancel our rAF anchor at the exact current pixel and never write
-    // layout/scroll state in response to scrolling (zero resistance, zero teleport). The spare
-    // runway is only gradually reclaimed as new answer content grows, keeping total scroll height
-    // constant so the user's position never shifts.
+    if (finishAnimRef.current !== null) {
+      cancelAnimationFrame(finishAnimRef.current)
+      finishAnimRef.current = null
+    }
     if (scrollModeRef.current !== 'anchor') return
     scrollModeRef.current = 'free'
     anchoredUserIdRef.current = null
     cancelAnchorAnim()
-    // Remember the starting pad/content so runway can be absorbed slightly slower than new answer
-    // content grows: the screen gains scroll range while the gap shrinks toward 100px.
     freezePad0Ref.current = spacerHRef.current
     freezeContent0Ref.current = el.scrollHeight - spacerHRef.current
   }
@@ -814,17 +814,48 @@ export default function ChatPage() {
         return
       }
     }
+    // When the answer finishes, collapse any leftover anchor runway down to the normal 100px gap.
+    // If the current scroll position is beyond the new max, glide it down to the new bottom first
+    // (we control the rAF) so nothing snaps/teleports.
+    if (wasStreamingRef.current && !isStreaming && spacerHRef.current > 101 && !anchorAnimRef.current) {
+      const withoutPad = el.scrollHeight - spacerHRef.current
+      const newMax = Math.max(0, withoutPad + 100 - el.clientHeight)
+      const start = el.scrollTop
+      if (start <= newMax + 1) {
+        applySpacer(100)
+      } else {
+        const pad0 = spacerHRef.current
+        const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        const dur = reduceMotion ? 0 : 260
+        const t0 = performance.now()
+        const step = (now: number) => {
+          const p = dur === 0 ? 1 : Math.min(1, (now - t0) / dur)
+          const eased = 1 - Math.pow(1 - p, 3)
+          const padNow = Math.max(100, pad0 + (100 - pad0) * eased)
+          applySpacer(padNow)
+          const maxNow = Math.max(0, el.scrollHeight - el.clientHeight)
+          if (el.scrollTop > maxNow) el.scrollTop = maxNow
+          if (p < 1) finishAnimRef.current = requestAnimationFrame(step)
+          else finishAnimRef.current = null
+        }
+        finishAnimRef.current = requestAnimationFrame(step)
+      }
+      scrollModeRef.current = null
+      anchoredUserIdRef.current = null
+    }
+    wasStreamingRef.current = isStreaming
+
     if (scrollModeRef.current === 'anchor' && anchoredUserIdRef.current) {
       // Absorb the runway as the answer grows: 92% of new content height removes pad, 8% extends
       // the scrollable range (so you can scroll further down while the gap shrinks toward 100px).
       const withoutPad = el.scrollHeight - spacerHRef.current
       const growth = Math.max(0, withoutPad - anchorContent0Ref.current)
-      const desired = anchorPad0Ref.current - growth * 0.92
+      const desired = anchorPad0Ref.current - growth * 0.5
       if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
     } else if (scrollModeRef.current === 'free') {
       const withoutPad = el.scrollHeight - spacerHRef.current
       const growth = Math.max(0, withoutPad - freezeContent0Ref.current)
-      const desired = freezePad0Ref.current - growth * 0.92
+      const desired = freezePad0Ref.current - growth * 0.5
       if (desired < spacerHRef.current) applySpacer(Math.max(100, desired))
     }
   }, [messages, isStreaming, isCompressing, activeChatId, mode])
