@@ -1042,7 +1042,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 ### Slice 5l — Split v2 (chat as a pane, multi-tool columns) — in progress
 - Scope: `docs/split-v2-scope.md`. Goal: chat lives as a pane beside whatever you are doing; split = two tool slots (chat / page / terminal / browser / launcher) with lock, swap, per-column headers, chat history popup.
 - [x] **5l.1 Chat pane + chat-first split toggle + launcher chat card** ✅: chat is a valid split column; toggle enters as `view | chat` (chat view → `chat | launcher`); sidebar nav never replaces the chat pane; split toggle always visible; chat columns keep their own header; launcher leads with Chat / Chat about this.
-- [ ] **5l.2 Lock + column header**: radio lock (blue stroke + faint bottom gradient on the locked column), headers = title · back/forward · picker · swap · lock; routing honors lock; chat pin hides sidebar Chat.
+- [x] **5l.2 Lock + column header** ✅: radio column lock (`splitViewLocked`, blue inset ring + bottom gradient on the locked column), per-column header (`+` picker · back/forward via `columnHistory` · swap · lock), sidebar/picker routing honors the lock, swap moves the lock, chat pin hides the sidebar Chat tab & chat list.
 - [ ] **5l.3 Chat history popup + sidebar chat list removal**: history popup (≤5 rows, dot, dim time, search, All chats…), + and temp in pane header; sidebar chat list gone.
 - [ ] **5l.4 Picker popup + launcher ranking**: + popup with open items + Browser + Terminal + Launcher; launcher ranked by the other slot + "open anything…".
 - [ ] **5l.5 Terminal pane** (later): node-pty + xterm, agent shares shell via approvals.

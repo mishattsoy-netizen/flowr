@@ -419,6 +419,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const isGated = tier !== null && tier !== 'pro' && tier !== 'max';
   const isChatTabVisible = useStore(state => state.isChatTabVisible);
   const showChatNav = isChatTabVisible;
+  // Chat pinned in a split column: sidebar drops the Chat tab & chat list (files switch the other column).
+  const chatPaneLocked = useStore(
+    (s) =>
+      s.splitViewActive &&
+      s.splitViewLocked !== null &&
+      (s.splitViewLocked === 'left' ? s.splitViewLeftId : s.splitViewRightId) === 'chat',
+  );
+  const chatNavVisible = showChatNav && !chatPaneLocked;
   const [signOutOpen, setSignOutOpen] = useState(false);
   const cachedDisplayName = useStore(state => state.cachedDisplayName);
   const setCachedDisplayName = useStore(state => state.setCachedDisplayName);
@@ -1199,7 +1207,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
               </button>
             </Tooltip>
-            {!showChatNav && (
+            {!chatNavVisible && (
               <Tooltip content="Chat">
                 <button
                   onClick={() => {
@@ -1223,7 +1231,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             <div className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]">
               {/* Sliding Pill */}
               {(() => {
-                const mainTabs = showChatNav
+                const mainTabs = chatNavVisible
                   ? [
                       { id: 'dashboard', label: 'Home', icon: Home },
                       { id: 'tracker', label: 'Tasks', icon: ListTodo },
@@ -1237,7 +1245,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
 
                 const getTabForId = (id: string | null) => {
                   if (id === 'tracker') return 1;
-                  if (showChatNav && (id === 'chat' || id === 'brain')) return 2;
+                  if (chatNavVisible && (id === 'chat' || id === 'brain')) return 2;
                   return 0;
                 };
 
@@ -1298,7 +1306,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   );
                 }
               })()}
-              {(showChatNav ? [
+              {(chatNavVisible ? [
                 { id: 'dashboard', label: 'Home', icon: Home },
                 { id: 'tracker', label: 'Tasks', icon: ListTodo },
                 { id: 'chat', label: 'Chat', icon: MessageCircle }
@@ -1359,7 +1367,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              {(activeEntityId === 'chat' || activeEntityId === 'brain') ? (
+              {((activeEntityId === 'chat' && !chatPaneLocked) || activeEntityId === 'brain') ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     {(() => {

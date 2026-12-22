@@ -108,6 +108,22 @@ const DEFAULT_DASHBOARD_LAYOUT: WidgetConfig[] = [
 // bucket as the chat page (not a separate sid keyed by "brain").
 const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain', 'plugins'];
 
+// ── Split v2 column history (5l.2) ─────────────────────────────────────────────
+export type ColumnHist = { stack: string[]; idx: number };
+export const emptyColumnHistory = (): { left: ColumnHist; right: ColumnHist } => ({
+  left: { stack: [], idx: -1 },
+  right: { stack: [], idx: -1 },
+});
+/** Push a column id onto a history stack (no-op for repeats / empty); caps at 50 entries. */
+export function pushColHistory(h: ColumnHist, id: string | null): ColumnHist {
+  if (!id) return h;
+  if (h.stack[h.idx] === id) return h;
+  const stack = h.stack.slice(0, h.idx + 1);
+  stack.push(id);
+  if (stack.length > 50) stack.shift();
+  return { stack, idx: stack.length - 1 };
+}
+
 export const getChatSessionId = (
   activeChatId: string | null,
   activeEntityId: string | null,
@@ -299,6 +315,8 @@ export const useStore = create<AppState>()(
       splitViewLeftId: null,
       splitViewRightId: null,
       splitViewPinned: false,
+      splitViewLocked: null as 'left' | 'right' | null,
+      columnHistory: emptyColumnHistory(),
       splitViewPosition: 50,
       columnDragOver: null as 'left' | 'right' | null,
       isFullWidth: false,
@@ -466,6 +484,8 @@ export const useStore = create<AppState>()(
             splitViewLeftId: null,
             splitViewRightId: null,
             splitViewPinned: false,
+            splitViewLocked: null,
+            columnHistory: emptyColumnHistory(),
             selectedSidebarIds: [],
           });
         } else {
@@ -526,6 +546,11 @@ export const useStore = create<AppState>()(
             splitViewLeftId: leftId,
             splitViewRightId: rightId,
             splitViewPinned: isPinned,
+            splitViewLocked: null,
+            columnHistory: {
+              left: pushColHistory({ stack: [], idx: -1 }, leftId),
+              right: pushColHistory({ stack: [], idx: -1 }, rightId),
+            },
             splitViewPosition: 50,
             openTabIds: nextTabs,
             activeEntityId: leftId,
@@ -537,20 +562,27 @@ export const useStore = create<AppState>()(
       },
       setColumnEntity: (column, entityId) => {
         const state = get();
+        // A locked column ignores picker/launcher replacements until it is unlocked.
+        if (state.splitViewLocked === column) return;
         if (entityId && entityId === (column === 'left' ? state.splitViewRightId : state.splitViewLeftId)) {
           // Chat lives in one pane at a time: opening it where the other pane already is moves it over.
-          if (entityId === 'chat') {
-            set(column === 'left' ? { splitViewLeftId: 'chat', splitViewRightId: null } : { splitViewRightId: 'chat', splitViewLeftId: null });
+          if (entityId === 'chat' && state.splitViewLocked !== 'left' && state.splitViewLocked !== 'right') {
+            set(
+              column === 'left'
+                ? { splitViewLeftId: 'chat', splitViewRightId: null }
+                : { splitViewRightId: 'chat', splitViewLeftId: null },
+            );
           }
           return;
         }
+        const nextHist = { ...state.columnHistory, [column]: pushColHistory(state.columnHistory[column], entityId) };
         if (column === 'left') {
           if (entityId && entityId === state.splitViewRightId) return;
-          set({ splitViewLeftId: entityId });
+          set({ splitViewLeftId: entityId, columnHistory: nextHist });
           if (entityId) set({ activeEntityId: entityId, activeTabId: entityId });
         } else {
           if (entityId && entityId === state.splitViewLeftId) return;
-          set({ splitViewRightId: entityId });
+          set({ splitViewRightId: entityId, columnHistory: nextHist });
         }
         // Recompute pinned state
         const next = get();
@@ -591,10 +623,53 @@ export const useStore = create<AppState>()(
         set({
           splitViewLeftId: state.splitViewRightId,
           splitViewRightId: state.splitViewLeftId,
+          splitViewLocked: state.splitViewLocked === 'left' ? 'right' : state.splitViewLocked === 'right' ? 'left' : null,
+          columnHistory: { left: state.columnHistory.right, right: state.columnHistory.left },
           activeEntityId: state.splitViewRightId ?? state.activeEntityId,
           activeTabId: state.splitViewRightId ?? state.activeTabId,
         });
         get().syncUIStateToCloud();
+      },
+      setSplitViewLocked: (column) => {
+        const state = get();
+        if (!state.splitViewActive) return;
+        if (column) {
+          // Only lock a column that actually holds something.
+          const id = column === 'left' ? state.splitViewLeftId : state.splitViewRightId;
+          if (!id) return;
+        }
+        // Radio-style: locking one column pins it and releases the other; toggling the same unlocks.
+        set({ splitViewLocked: state.splitViewLocked === column ? null : column });
+      },
+      columnBack: (column) => {
+        const state = get();
+        const h = state.columnHistory[column];
+        const next = h.idx - 1;
+        if (next < 0) return;
+        const id = h.stack[next];
+        if (!id) return;
+        const hist = { ...state.columnHistory, [column]: { ...h, idx: next } };
+        if (column === 'left') {
+          set({ columnHistory: hist, splitViewLeftId: id, activeEntityId: id, activeTabId: id });
+        } else {
+          set({ columnHistory: hist, splitViewRightId: id });
+        }
+        if (!state.openTabIds.includes(id)) set({ openTabIds: [...state.openTabIds, id] });
+      },
+      columnForward: (column) => {
+        const state = get();
+        const h = state.columnHistory[column];
+        const next = h.idx + 1;
+        if (next >= h.stack.length) return;
+        const id = h.stack[next];
+        if (!id) return;
+        const hist = { ...state.columnHistory, [column]: { ...h, idx: next } };
+        if (column === 'left') {
+          set({ columnHistory: hist, splitViewLeftId: id, activeEntityId: id, activeTabId: id });
+        } else {
+          set({ columnHistory: hist, splitViewRightId: id });
+        }
+        if (!state.openTabIds.includes(id)) set({ openTabIds: [...state.openTabIds, id] });
       },
       exitSplitView: () => {
         const state = get();
@@ -606,6 +681,8 @@ export const useStore = create<AppState>()(
           splitViewLeftId: null,
           splitViewRightId: null,
           splitViewPinned: false,
+          splitViewLocked: null,
+          columnHistory: emptyColumnHistory(),
         });
       },
       openBrainNode: (entityId: string) => {
@@ -621,6 +698,11 @@ export const useStore = create<AppState>()(
             activeEntityId: 'brain',
             activeTabId: 'brain',
             splitViewPinned: false,
+            splitViewLocked: null,
+            columnHistory: {
+              left: pushColHistory({ stack: [], idx: -1 }, 'brain'),
+              right: pushColHistory({ stack: [], idx: -1 }, entityId),
+            },
           });
         } else {
           // Split already active, set the right column (doesn't change left/canvas)
@@ -2330,6 +2412,11 @@ export const useStore = create<AppState>()(
               splitViewLeftId: id,
               splitViewRightId: pairedId,
               splitViewPinned: true,
+              splitViewLocked: null,
+              columnHistory: {
+                left: pushColHistory({ stack: [], idx: -1 }, id),
+                right: pushColHistory({ stack: [], idx: -1 }, pairedId),
+              },
               splitViewPosition: 50,
             });
             const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
@@ -2355,6 +2442,8 @@ export const useStore = create<AppState>()(
             splitViewLeftId: null,
             splitViewRightId: null,
             splitViewPinned: false,
+            splitViewLocked: null,
+            columnHistory: emptyColumnHistory(),
           });
           const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
           newHistory.push('brain');
@@ -2379,17 +2468,26 @@ export const useStore = create<AppState>()(
             return;
           }
 
+          const locked = state.splitViewLocked;
           if (id === 'chat') {
             // Chat opens as a pane on the right; if the right column is busy, replace the focused column.
-            const target: 'left' | 'right' = rightCol
-              ? (state.activeEntityId === leftCol ? 'left' : 'right')
-              : 'right';
+            // A locked column is never replaced — chat goes to the other one.
+            const isLeftActiveNow = state.activeEntityId === leftCol;
+            const target: 'left' | 'right' = locked
+              ? (locked === 'left' ? 'right' : 'left')
+              : rightCol
+                ? (isLeftActiveNow ? 'left' : 'right')
+                : 'right';
             set({
               openTabIds: nextTabs,
               activeTabId: id,
               activeEntityId: id,
               splitViewLeftId: target === 'left' ? 'chat' : leftCol,
               splitViewRightId: target === 'right' ? 'chat' : rightCol,
+              columnHistory: {
+                ...state.columnHistory,
+                [target]: pushColHistory(state.columnHistory[target], 'chat'),
+              },
               splitViewPinned: false,
               recentEntityIds: nextRecent,
             });
@@ -2400,15 +2498,25 @@ export const useStore = create<AppState>()(
           }
 
           const isLeftActive = state.activeEntityId === state.splitViewLeftId;
-          let target: 'left' | 'right' = isLeftActive ? 'left' : 'right';
-          // The chat pane is sticky: sidebar browsing never replaces it, it goes to the other column.
-          if (chatColumn && target === chatColumn) target = chatColumn === 'left' ? 'right' : 'left';
+          let target: 'left' | 'right';
+          if (locked) {
+            // A locked column ignores sidebar clicks: navigation always lands in the other column.
+            target = locked === 'left' ? 'right' : 'left';
+          } else {
+            target = isLeftActive ? 'left' : 'right';
+            // The chat pane is sticky: sidebar browsing never replaces it, it goes to the other column.
+            if (chatColumn && target === chatColumn) target = chatColumn === 'left' ? 'right' : 'left';
+          }
           set({
             openTabIds: nextTabs,
             activeTabId: id,
             activeEntityId: id,
             splitViewLeftId: target === 'left' ? id : leftCol,
             splitViewRightId: target === 'right' ? id : rightCol,
+            columnHistory: {
+              ...state.columnHistory,
+              [target]: pushColHistory(state.columnHistory[target], id),
+            },
             splitViewPinned: false,
             recentEntityIds: nextRecent,
           });

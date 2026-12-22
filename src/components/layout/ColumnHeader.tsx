@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Columns2, Pin, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig } from 'lucide-react';
+import { X, Columns2, Pin, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -95,6 +95,11 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const splitViewPinned = useStore(s => s.splitViewPinned);
   const togglePin = useStore(s => s.togglePin);
   const swapColumns = useStore(s => s.swapColumns);
+  const colHist = useStore(s => s.columnHistory[column]);
+  const columnBack = useStore(s => s.columnBack);
+  const columnForward = useStore(s => s.columnForward);
+  const colLocked = useStore(s => s.splitViewLocked === column);
+  const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
   const splitViewRightId = useStore(s => s.splitViewRightId);
   const setColumnEntity = useStore(s => s.setColumnEntity);
@@ -350,6 +355,44 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   />
                 </button>
               </Tooltip>
+            )}
+            {entityId && (
+              <>
+                <Tooltip content="Back">
+                  <button
+                    aria-label={`${column} column back`}
+                    disabled={colHist.idx <= 0}
+                    onClick={e => { e.stopPropagation(); columnBack(column); }}
+                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors disabled:opacity-25 disabled:pointer-events-none"
+                  >
+                    <ChevronLeft strokeWidth={2} className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Forward">
+                  <button
+                    aria-label={`${column} column forward`}
+                    disabled={colHist.idx >= colHist.stack.length - 1}
+                    onClick={e => { e.stopPropagation(); columnForward(column); }}
+                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors disabled:opacity-25 disabled:pointer-events-none"
+                  >
+                    <ChevronRight strokeWidth={2} className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content={colLocked ? 'Unlock column' : 'Lock column'}>
+                  <button
+                    aria-label={colLocked ? 'Unlock column' : 'Lock column'}
+                    aria-pressed={colLocked}
+                    onClick={e => { e.stopPropagation(); setSplitViewLocked(column); }}
+                    className={cn(
+                      "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] shrink-0 z-10 transition-colors",
+                      colLocked ? "" : "text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
+                    )}
+                    style={colLocked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
+                  >
+                    <Lock strokeWidth={2} className="w-4 h-4" fill={colLocked ? "currentColor" : "none"} />
+                  </button>
+                </Tooltip>
+              </>
             )}
             {column === 'right' && splitViewLeftId !== 'brain' && (
               <Tooltip content="Swap columns">

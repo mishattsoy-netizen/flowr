@@ -16,6 +16,17 @@ const MAX_COLUMN_PCT = 66.67;
 export function SplitViewLayout() {
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
   const splitViewRightId = useStore(s => s.splitViewRightId);
+  const splitViewLocked = useStore(s => s.splitViewLocked);
+  const LOCKED_RING = 'inset 0 0 0 1px color-mix(in srgb, var(--brand-blue) 42%, transparent)';
+  const LOCKED_GLOW = 'linear-gradient(to top, color-mix(in srgb, var(--brand-blue) 16%, transparent), transparent)';
+  const lockedOverlay = (col: 'left' | 'right') =>
+    splitViewLocked === col ? (
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28"
+        style={{ background: LOCKED_GLOW }}
+        aria-hidden="true"
+      />
+    ) : null;
 
   const splitViewPosition = useStore(s => s.splitViewPosition);
   const setSplitViewPosition = useStore(s => s.setSplitViewPosition);
@@ -170,8 +181,10 @@ export function SplitViewLayout() {
         style={{
           width: `calc(${clampedPosition}% - ${isDesktopEnv ? '4px' : '0px'})`,
           transition: isResizing ? 'none' : undefined,
+          ...(splitViewLocked === 'left' ? { boxShadow: isDesktopEnv ? LOCKED_RING : LOCKED_RING } : null),
         }}
       >
+        {lockedOverlay('left')}
         {columnDragOver === 'left' && (
           <div 
             className="absolute inset-x-0 bottom-0 bg-[var(--bone-5)] pointer-events-none z-50"
@@ -236,7 +249,9 @@ export function SplitViewLayout() {
             columnDragOver === 'right' ? "border-[var(--bone-15)]" : "border-[var(--bone-10)]"
           ) : "bg-[var(--app-background)]"
         )}
+        style={splitViewLocked === 'right' ? { boxShadow: LOCKED_RING } : undefined}
       >
+        {lockedOverlay('right')}
         {columnDragOver === 'right' && (
           <div 
             className="absolute inset-x-0 bottom-0 bg-[var(--bone-5)] pointer-events-none z-50"
