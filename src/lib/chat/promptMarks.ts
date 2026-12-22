@@ -3,8 +3,10 @@
 export const PROMPT_TOOLTIP_MAX_CHARS = 140
 /** Top/bottom inset of marks inside the rail. */
 export const PROMPT_RAIL_PAD = 4
-/** Minimum vertical distance between two mark centres (also the hit-target height). */
-export const PROMPT_RAIL_MIN_GAP = 8
+/** Fixed visual gap between stacked lines. */
+export const PROMPT_RAIL_GAP = 5
+/** Line thickness. */
+export const PROMPT_RAIL_BAR = 2
 
 /** Flat one-line tooltip text, capped at `maxChars` with an ellipsis. */
 export function promptTooltipText(text: string, maxChars: number = PROMPT_TOOLTIP_MAX_CHARS): string {
@@ -20,34 +22,35 @@ export function markWidth(textLength: number, maxLength: number, hovered: boolea
   return Math.round(Math.min(17, base + (hovered ? 2 : 0) + (active ? 3 : 0)))
 }
 
+export interface RailStack {
+  /** Centre y of each line, in rail px (index = prompt order). */
+  ys: number[]
+  /** Total height of the stack. */
+  height: number
+  /** Gap actually used between lines (5px unless the strip had to compress to fit `maxHeight`). */
+  gap: number
+}
+
 /**
- * Map marks (0..1 fractions of the scroll content) onto rail pixels `0..height`, keeping at least
- * `minGap` px between neighbours. Fractions are sorted; the result stays inside [pad, height - pad].
+ * Even stack of lines: `gap` px of air between every pair (5px by default), bar thickness 2px,
+ * `pad` px above the first and below the last line. When `count` doesn't fit into `maxHeight`
+ * the gap shrinks evenly (never below 1px) so the strip stays inside the rail.
  */
-export function layoutMarks(
-  fractions: number[],
-  height: number,
+export function stackMarks(
+  count: number,
+  maxHeight: number,
+  gap: number = PROMPT_RAIL_GAP,
   pad: number = PROMPT_RAIL_PAD,
-  minGap: number = PROMPT_RAIL_MIN_GAP,
-): number[] {
-  const n = fractions.length
-  if (n === 0) return []
-  const usable = Math.max(0, height - 2 * pad)
-  const order = fractions.map((f, i) => ({ f: Math.max(0, Math.min(1, f)), i })).sort((a, b) => a.f - b.f)
-  const ys = order.map(({ f }) => pad + f * usable)
-  for (let k = 1; k < n; k++) ys[k] = Math.max(ys[k], ys[k - 1] + minGap)
-  const maxY = height - pad
-  if (ys[n - 1] > maxY) {
-    ys[n - 1] = maxY
-    for (let k = n - 2; k >= 0; k--) ys[k] = Math.min(ys[k], ys[k + 1] - minGap)
-  }
-  if (ys[0] < pad) {
-    ys[0] = pad
-    for (let k = 1; k < n; k++) ys[k] = Math.max(ys[k], ys[k - 1] + minGap)
-  }
-  const out = new Array<number>(n)
-  for (let k = 0; k < n; k++) out[order[k].i] = ys[k]
-  return out
+  bar: number = PROMPT_RAIL_BAR,
+): RailStack {
+  if (count <= 0) return { ys: [], height: 0, gap }
+  const fit = (g: number) => 2 * pad + count * bar + Math.max(0, count - 1) * g
+  let g = gap
+  if (fit(g) > maxHeight) g = count > 1 ? Math.max(1, Math.floor((maxHeight - 2 * pad - count * bar) / (count - 1))) : g
+  const pitch = bar + g
+  const ys: number[] = []
+  for (let i = 0; i < count; i++) ys.push(pad + bar / 2 + i * pitch)
+  return { ys, height: fit(g), gap: g }
 }
 
 /**

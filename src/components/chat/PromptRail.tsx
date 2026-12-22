@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import {
-  layoutMarks,
   markWidth,
   promptAtScroll,
   promptTooltipText,
+  stackMarks,
   PROMPT_TOOLTIP_MAX_CHARS,
 } from '@/lib/chat/promptMarks'
 
@@ -22,7 +22,8 @@ interface PromptRailProps {
 }
 
 const TOOLTIP_DELAY_MS = 350
-const LINE_HIT_HEIGHT = 8
+/** Hit target = the 2px line plus its 5px gap (7px). */
+const LINE_HIT_HEIGHT = 7
 /** Rail sits this far from the thread's right edge (closer to the centre). */
 const RAIL_RIGHT_OFFSET = 25
 /** Pixels below the viewport top counted as "at the top" for the active prompt. */
@@ -87,32 +88,28 @@ export function PromptRail({ scrollerRef, prompts, onJump, onActiveChange }: Pro
       setYs([])
       return
     }
-    // Compact strip: proportional but never taller than ~240px / a third of the viewport.
-    const height = Math.max(48, Math.round(Math.min(240, el.clientHeight * 0.36)))
+    // Compact even stack: 5px air between every line; shrinks the gap only if the chat has so
+    // many prompts that the strip would not fit the viewport.
     const scRect = el.getBoundingClientRect()
-    const scrollH = Math.max(1, el.scrollHeight)
     const tops: number[] = []
     const bottoms: number[] = []
-    const fractions: number[] = []
     for (const p of list) {
       const node = el.querySelector(`[data-msg-id="${CSS.escape(p.id)}"]`) as HTMLElement | null
       if (!node) {
         tops.push(0)
         bottoms.push(0)
-        fractions.push(0)
         continue
       }
       const r = node.getBoundingClientRect()
       const top = el.scrollTop + (r.top - scRect.top)
-      const bottom = top + r.height
       tops.push(top)
-      bottoms.push(bottom)
-      fractions.push(Math.max(0, Math.min(1, (top + r.height / 2) / scrollH)))
+      bottoms.push(top + r.height)
     }
+    const stack = stackMarks(list.length, Math.max(48, Math.round(el.clientHeight * 0.72)))
     topsRef.current = tops
     bottomsRef.current = bottoms
-    const nextYs = layoutMarks(fractions, height)
-    setRailH(height)
+    const nextYs = stack.ys
+    setRailH(stack.height)
     setYs((prev) => (prev.length === nextYs.length && prev.every((v, i) => Math.abs(v - nextYs[i]) < 0.5) ? prev : nextYs))
     syncActive(el)
   }, [scrollerRef, syncActive])

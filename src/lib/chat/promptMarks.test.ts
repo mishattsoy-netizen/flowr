@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutMarks, markWidth, promptAtScroll, promptTooltipText } from './promptMarks'
+import { markWidth, promptAtScroll, promptTooltipText, stackMarks } from './promptMarks'
 
 describe('promptTooltipText', () => {
   it('collapses whitespace and keeps short text', () => {
@@ -23,34 +23,28 @@ describe('markWidth', () => {
   })
 })
 
-describe('layoutMarks', () => {
-  it('maps fractions proportionally inside the padded rail', () => {
-    const ys = layoutMarks([0, 0.5, 1], 206)
-    expect(ys[0]).toBeCloseTo(4)
-    expect(ys[1]).toBeCloseTo(103)
-    expect(ys[2]).toBeCloseTo(202)
+describe('stackMarks', () => {
+  it('stacks lines evenly with a 5px gap between each pair', () => {
+    const s = stackMarks(6, 400)
+    expect(s.gap).toBe(5)
+    expect(s.ys.length).toBe(6)
+    // 2px bar + 5px gap = 7px pitch; first centre = pad(4) + bar/2 (1)
+    expect(s.ys).toEqual([5, 12, 19, 26, 33, 40])
+    expect(s.height).toBe(2 * 4 + 6 * 2 + 5 * 5)
+    for (let i = 1; i < s.ys.length; i++) expect(s.ys[i] - s.ys[i - 1]).toBe(7)
   })
 
-  it('keeps a minimum gap when prompts are close together', () => {
-    const ys = layoutMarks([0.5, 0.5, 0.5], 200)
-    expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(8)
-    expect(ys[2] - ys[1]).toBeGreaterThanOrEqual(8)
+  it('shrinks the gap evenly only when the strip cannot fit the viewport', () => {
+    const s = stackMarks(60, 300)
+    expect(s.gap).toBeLessThan(5)
+    expect(s.gap).toBeGreaterThanOrEqual(1)
+    expect(s.height).toBeLessThanOrEqual(300)
+    for (let i = 1; i < s.ys.length; i++) expect(s.ys[i] - s.ys[i - 1]).toBe(s.gap + 2)
   })
 
-  it('compresses collisions at the bottom and stays in range', () => {
-    const ys = layoutMarks([0.98, 0.99, 1, 1], 100)
-    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(7.999)
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(4)
-    expect(Math.max(...ys)).toBeLessThanOrEqual(96)
-  })
-
-  it('returns positions in the original (unsorted) prompt order', () => {
-    const ys = layoutMarks([0.9, 0.1], 200)
-    expect(ys[0]).toBeGreaterThan(ys[1])
-  })
-
-  it('handles empty input', () => {
-    expect(layoutMarks([], 200)).toEqual([])
+  it('handles a single mark and empty input', () => {
+    expect(stackMarks(1, 400)).toEqual({ ys: [5], height: 10, gap: 5 })
+    expect(stackMarks(0, 400)).toEqual({ ys: [], height: 0, gap: 5 })
   })
 })
 
