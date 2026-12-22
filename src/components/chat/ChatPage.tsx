@@ -1143,7 +1143,7 @@ export default function ChatPage() {
       <button
         type="button"
         onClick={() => jumpToPrompt(activePrompt.id)}
-        className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-[10px] border border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
+        className="pointer-events-auto flex max-w-[80%] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-90)]"
       >
         <span className="shrink-0 text-[var(--bone-40)]">You asked</span>
         <span className="truncate text-[var(--bone-85)]">{promptTooltipText(activePrompt.text, 100)}</span>
@@ -1484,12 +1484,12 @@ export default function ChatPage() {
       <div
         className={cn(
           floatingHeader
-            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_70%,transparent_100%)] px-7 pb-2 pt-[30px]'
+            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] px-7 pb-3 pt-[38px]'
             : 'flex h-12 shrink-0 items-center justify-between gap-3 px-7',
         )}
       >
         {floatingHeader ? (
-          <div className="pointer-events-none absolute inset-x-0 top-1 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
             {promptAboveViewport && activePrompt ? stickyPromptPill : null}
           </div>
         ) : null}
@@ -1637,7 +1637,7 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className={cn('mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4', floatingHeader ? 'pt-[70px]' : 'pt-2')}>
+          <div className={cn('mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4', floatingHeader ? 'pt-[80px]' : 'pt-2')}>
             <div ref={contentRef} className="flex flex-col gap-6">
               {messages.map((m, i) => (
                 <div
@@ -1675,9 +1675,7 @@ export default function ChatPage() {
         ) : null}
         {!empty && !floatingHeader && promptAboveViewport && activePrompt ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">
-            <div className="pointer-events-auto rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] p-0.5">
-              {stickyPromptPill}
-            </div>
+            {stickyPromptPill}
           </div>
         ) : null}
         {!empty && (scrolledUp || newBelowCount > 0 || newReplyStreaming) ? (
