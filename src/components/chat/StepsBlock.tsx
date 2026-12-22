@@ -106,6 +106,18 @@ export function StatusDots() {
 export const NARRATION_HOLD_MS = 1000
 /** Minimum time any status/narration label stays readable before another replaces it. */
 export const STATUS_HOLD_MS = 850
+/** Fast replies skip the first live label so it never flashes for a fraction of a second. */
+export const FIRST_STATUS_DELAY_MS = 300
+
+/** Milliseconds the first live label still needs to wait (0 when the label is already old enough). */
+export function firstStatusDelayRemaining(
+  statusStartedAt: number | undefined,
+  now = Date.now(),
+  delay = FIRST_STATUS_DELAY_MS,
+): number {
+  if (!statusStartedAt) return delay
+  return Math.max(0, delay - Math.max(0, now - statusStartedAt))
+}
 
 interface StatusView {
   text: string
@@ -232,7 +244,7 @@ export function StatusLine({
 
   return (
     <span className="inline-flex min-w-0 max-w-full flex-col gap-1 text-left">
-      <span className="flex min-w-0 max-w-full items-center">
+      <span className="flex h-5 min-w-0 max-w-full items-center">
         <span
           className="inline-flex shrink-0 items-center overflow-hidden"
           style={{
@@ -661,12 +673,48 @@ export function StepsBlock({
   finalStatus,
 }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
+  // Hold the FIRST live label for ~300ms: fast replies settle before it appears, so no label flash.
+  const [firstLabelReady, setFirstLabelReady] = useState(() => !streaming)
+  const firstLabelReleasedRef = useRef(!streaming)
+  const firstLabelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (!streaming) {
+      if (firstLabelTimerRef.current) {
+        clearTimeout(firstLabelTimerRef.current)
+        firstLabelTimerRef.current = null
+      }
+      firstLabelReleasedRef.current = true
+      setFirstLabelReady(true)
+      return
+    }
+    if (firstLabelReleasedRef.current) return
+    if (!(status ?? '').trim()) return
+    const wait = firstStatusDelayRemaining(statusStartedAt)
+    if (wait <= 0) {
+      firstLabelReleasedRef.current = true
+      setFirstLabelReady(true)
+      return
+    }
+    if (firstLabelTimerRef.current) return
+    firstLabelTimerRef.current = setTimeout(() => {
+      firstLabelTimerRef.current = null
+      firstLabelReleasedRef.current = true
+      setFirstLabelReady(true)
+    }, wait)
+  }, [streaming, status, statusStartedAt])
+  useEffect(
+    () => () => {
+      if (firstLabelTimerRef.current) clearTimeout(firstLabelTimerRef.current)
+    },
+    [],
+  )
+  const liveStatus = streaming && !firstLabelReady ? '' : (status ?? '')
   const total = tools.length + (reasoning ? 1 : 0)
   const hasDetails = total > 0
   const canOpen = hasDetails || !streaming
   // Before the first live status message arrives there is no arrow at all; once a status exists
   // (streaming) or the row is settled, the disclosure arrow is consistently available.
-  const arrowVisible = canOpen && (!streaming || !!status?.trim())
+  const arrowVisible = canOpen && (!streaming || !!liveStatus.trim())
   // Live rows appear even without tools/reasoning (waiting loader → status → frozen final summary).
   if (!streaming && !hasDetails && !finalStatus) return null
 
@@ -688,7 +736,7 @@ export function StepsBlock({
         )}
       >
         <StatusLine
-          label={streaming ? (status ?? '') : settledLabel}
+          label={streaming ? liveStatus : settledLabel}
           settled={!streaming}
           progress={streaming ? progress : false}
           pct={streaming && progress ? (progressPct ?? null) : null}

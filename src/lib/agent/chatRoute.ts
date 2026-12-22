@@ -43,7 +43,7 @@ import type { FlowrConfig } from '@/lib/vault/schemas';
 import { selectMemories, buildDynamicTail, composeUserPrompt } from '@/lib/memory/context';
 import { scheduleMemoryReview } from './memoryReview';
 import { appendUsage } from './usageStore';
-import { FINALIZING_STATUS, finalStatusFor, hostToolStatus, narratePrompt } from './statusNarrator';
+import { FINALIZING_STATUS, finalStatusFor, hostToolStatusForCount, narratePrompt } from './statusNarrator';
 import { capabilityOverrideFor, getModelCapabilities } from './modelCapabilities';
 import { validateAttachments } from '@/lib/attachments/rules';
 import type { AttachmentMeta } from '@/lib/attachments/types';
@@ -840,6 +840,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           const quietTurn = false
           const commentaryParts: string[] = []
           const toolNames: string[] = []
+          const hostToolCounts = new Map<string, number>()
           const customStatuses: string[] = []
           let parserHopId: number | null = null
           let hopRaw = ''
@@ -1219,11 +1220,16 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 finishHopParser()
                 flushCommentary()
                 toolNames.push(ev.name)
-                const firstTool = !usedTools
                 usedTools = true
                 phase = 'working'
-                // Default narration when the model didn't write a Status line.
-                if (firstTool && !hopCustomApplied && customStatuses.length === 0) sendStatus(hostToolStatus(ev.name))
+                // Default narration when the model didn't write a Status line. Repeated calls with
+                // the same label aggregate ("Reading notes (5)") instead of flashing the same text.
+                if (!hopCustomApplied && customStatuses.length === 0) {
+                  const base = hostToolStatusForCount(ev.name, 1)
+                  const count = (hostToolCounts.get(base) ?? 0) + 1
+                  hostToolCounts.set(base, count)
+                  sendStatus(hostToolStatusForCount(ev.name, count))
+                }
                 toolArgs.set(ev.id, ev.args)
                 send({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })
                 writeJournal({ type: 'tool_call', id: ev.id, name: ev.name, args: ev.args })

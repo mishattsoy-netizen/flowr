@@ -21,9 +21,13 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : ''
 }
 
+/** Clip to a word boundary (never cut a word in half); no ellipsis — callers add `…` for status. */
 function clip(s: string, max = 44): string {
   const one = s.replace(/\s+/g, ' ').trim()
-  return one.length > max ? `${one.slice(0, max - 1)}…` : one
+  if (one.length <= max) return one
+  const cut = one.slice(0, max)
+  const at = cut.lastIndexOf(' ')
+  return (at >= Math.min(12, Math.floor(max * 0.5)) ? cut.slice(0, at) : cut).trim()
 }
 
 export function urlHost(url: string): string {
@@ -60,7 +64,7 @@ function toolStatusCore(name: string, args?: unknown): string {
   const a = asArgs(args)
   switch (name) {
     case 'web_search': {
-      const q = clip(str(a.query), 48)
+      const q = clip(str(a.query), 32)
       return q ? `Searching the web for “${q}”` : 'Searching the web'
     }
     case 'web_extract': {
@@ -70,7 +74,7 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'list_chats':
       return 'Listing past chats'
     case 'search_chats': {
-      const q = clip(str(a.query), 40)
+      const q = clip(str(a.query), 32)
       return q ? `Searching past chats for “${q}”` : 'Searching past chats'
     }
     case 'read_chat': {
@@ -80,7 +84,7 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'list_content':
       return 'Listing the vault'
     case 'search_content': {
-      const q = clip(str(a.query), 40)
+      const q = clip(str(a.query), 32)
       return q ? `Searching notes for “${q}”` : 'Searching notes'
     }
     case 'read_content': {
@@ -88,7 +92,7 @@ function toolStatusCore(name: string, args?: unknown): string {
       return p ? `Reading ${p.includes('/') ? fileName(p) : p}` : 'Reading a note'
     }
     case 'create_content': {
-      const t = clip(str(a.title), 40)
+      const t = clip(str(a.title), 32)
       return t ? `Writing “${t}”` : 'Writing a note'
     }
     case 'update_content': {
@@ -98,11 +102,11 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'list_tasks':
       return 'Listing tasks'
     case 'create_task': {
-      const t = clip(str(a.title), 40)
+      const t = clip(str(a.title), 32)
       return t ? `Creating task “${t}”` : 'Creating a task'
     }
     case 'update_task': {
-      const t = clip(str(a.title) || str(a.task), 40)
+      const t = clip(str(a.title) || str(a.task), 32)
       return t ? `Updating task “${t}”` : 'Updating a task'
     }
     case 'brain_context':
@@ -125,7 +129,7 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'list_assets':
       return 'Looking through chat assets'
     case 'search_assets': {
-      const q = clip(str(a.query), 40)
+      const q = clip(str(a.query), 32)
       return q ? `Searching chat assets for “${q}”` : 'Searching chat assets'
     }
     case 'attach_asset': {
@@ -147,7 +151,7 @@ function toolStatusCore(name: string, args?: unknown): string {
     case 'ask_user':
       return 'Asking you a question'
     case 'run_command': {
-      const d = clip(str(a.description).replace(/[.!?]+$/, ''), 64)
+      const d = clip(str(a.description).replace(/[.!?]+$/, ''), 56)
       if (d) return d
       const c = clip(str(a.command), 40)
       return c ? `Running ${c}` : 'Running a command'

@@ -214,6 +214,29 @@ export function hostToolStatus(toolName: string): string {
   }
 }
 
+/** Pluralize a host tool label for repeated calls ("Reading a note" → "Reading notes"). */
+function pluralizeHostLabel(label: string): string {
+  return label
+    .replace(/\ba note\b/, 'notes')
+    .replace(/\ba task\b/, 'tasks')
+    .replace(/\ba memory\b/, 'memories')
+    .replace(/\ba command\b/, 'commands')
+    .replace(/\ba web page\b/, 'web pages')
+    .replace(/\ba question\b/, 'questions')
+    .replace(/\ba saved file\b/, 'saved files')
+    .replace(/\ban attachment\b/, 'attachments')
+}
+
+/**
+ * Host fallback status for a tool call: repeated calls with the same label aggregate instead of
+ * repeating ("Reading a note" → "Reading notes (5)").
+ */
+export function hostToolStatusForCount(toolName: string, count: number): string {
+  const base = hostToolStatus(toolName)
+  if (count <= 1) return base
+  return `${pluralizeHostLabel(base)} (${count})`
+}
+
 /** Aggregate tool actions into a short Claude-style final row ("Searched the web", "Read 10 notes"). */
 export function toolNarration(toolNames: string[]): string | null {
   const counts = new Map<string, number>()

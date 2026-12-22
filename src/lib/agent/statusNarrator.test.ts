@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finalStatusFor, hostToolStatus, narratePrompt, toolNarration } from './statusNarrator'
+import { finalStatusFor, hostToolStatus, hostToolStatusForCount, narratePrompt, toolNarration } from './statusNarrator'
 
 describe('hierarchical status narration', () => {
   it('derives who/what/action phrases and marks small talk', () => {
@@ -16,6 +16,18 @@ describe('hierarchical status narration', () => {
     expect(hostToolStatus('read_content')).toBe('Reading a note')
     expect(hostToolStatus('create_task')).toBe('Creating a task')
     expect(hostToolStatus('brain_add_node')).toBe('Saving a memory')
+  })
+
+
+  it('aggregates repeated host tool labels with a count and pluralizes them', () => {
+    expect(hostToolStatusForCount('read_content', 1)).toBe('Reading a note')
+    expect(hostToolStatusForCount('read_content', 5)).toBe('Reading notes (5)')
+    expect(hostToolStatusForCount('create_task', 2)).toBe('Creating tasks (2)')
+    expect(hostToolStatusForCount('brain_add_node', 2)).toBe('Saving memories (2)')
+    expect(hostToolStatusForCount('run_command', 2)).toBe('Running commands (2)')
+    expect(hostToolStatusForCount('web_extract', 2)).toBe('Reading web pages (2)')
+    expect(hostToolStatusForCount('web_search', 2)).toBe('Searching the web (2)')
+    expect(hostToolStatusForCount('update_tasks', 2)).toBe('Updating tasks (2)')
   })
 
   it('uses tool action summaries instead of echoing the request', () => {

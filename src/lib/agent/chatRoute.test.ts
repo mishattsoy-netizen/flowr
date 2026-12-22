@@ -391,8 +391,10 @@ describe('chat route — plain answers and transcripts', () => {
     expect(answer).toContain('All done — you have 0 tasks.')
     const doneFrame = frames.find((f) => f.type === 'done')
     expect(doneFrame).toMatchObject({ type: 'done', final: 'All done — you have 0 tasks.' })
-    // Hierarchical status narration: one host label on first tool, then finalizing on the answer.
+    // Hierarchical status narration: first host label, aggregated repeated tool label, then finalizing.
     const statuses = frames.filter((f) => typeof f.status === 'string').map((f) => String(f.status))
+    expect(statuses).toContain('Checking tasks')
+    expect(statuses).toContain('Checking tasks (2)')
     expect(statuses).toContain('Writing the answer')
     expect(new Set(statuses).size).toBeLessThanOrEqual(4)
 

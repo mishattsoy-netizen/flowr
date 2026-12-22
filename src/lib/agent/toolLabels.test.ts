@@ -35,6 +35,16 @@ describe('toolLabels', () => {
     expect(toolStatusLabel('run_command', { command: 'pip install yt-dlp' })).toBe('Running pip install yt-dlp…')
   })
 
+
+  it('clips long status labels at word boundaries so they stay one line', () => {
+    const label = toolStatusLabel('web_search', { query: 'alpha beta gamma delta epsilon zeta eta theta' })
+    expect(label).toBe('Searching the web for “alpha beta gamma delta epsilon”…')
+    expect(label).not.toContain('ze”')
+    expect(toolStatusLabel('create_task', { title: 'alpha beta gamma delta epsilon zeta eta' })).toBe(
+      'Creating task “alpha beta gamma delta epsilon”…',
+    )
+  })
+
   it('titles, hints, kinds and raw-data rules', () => {
     expect(toolTitle('create_content')).toBe('Wrote a note')
     expect(toolTitle('unknown_tool')).toBe('unknown tool')
