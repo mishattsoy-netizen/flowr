@@ -195,6 +195,10 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
   const resultCapChars = deps.resultCapChars ?? DEFAULTS.resultCapChars
   const maxRetries = Math.max(0, deps.maxRetries ?? DEFAULTS.maxRetries)
   const retryDelays = deps.retryDelaysMs ?? DEFAULTS.retryDelaysMs
+  // Gemini transient overloads (high demand / 5xx / 429 / unknown stream error) deserve a longer
+  // backoff budget so spikes recover instead of surfacing an error after ~4s.
+  const GEMINI_MAX_RETRIES = 4
+  const GEMINI_RETRY_DELAYS = [1500, 3500, 7000, 12000]
 
   async function runTurn(turn: AgentTurn, emit: (e: AgentEvent) => void): Promise<void> {
     const maxHops = turn.maxHops ?? maxHopsDefault
@@ -324,7 +328,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
               ? err
               : new ModelError('model', errorMessage(err), { retryable: false })
           if (me.message === 'Request cancelled') return { res: null, aborted: true, hopText }
-          if (!me.retryable || attempt >= maxRetries) {
+          const transientGemini = me.provider === 'gemini' && (me.status === undefined || me.status === 429 || me.status >= 500)
+          const retryBudget = transientGemini ? Math.max(maxRetries, GEMINI_MAX_RETRIES) : maxRetries
+          if (!me.retryable || attempt >= retryBudget) {
             emit({
               type: 'error',
               message: me.message,
@@ -336,8 +342,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           }
           attempt++
           if (deltaEmitted) emit({ type: 'retry_reset' })
-          emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${maxRetries})…` })
-          const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)] ?? 3000
+          emit({ type: 'status', label: `Connection problem — retrying (${attempt}/${retryBudget})…` })
+          const delays = transientGemini && retryDelays === DEFAULTS.retryDelaysMs ? GEMINI_RETRY_DELAYS : retryDelays
+          const delay = delays[Math.min(attempt - 1, delays.length - 1)] ?? 3000
           await sleep(delay, signal)
         }
       }

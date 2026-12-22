@@ -412,7 +412,7 @@ function elementText(node: React.ReactNode): string {
   if (Array.isArray(node)) return node.map(elementText).join('')
   if (isValidElement(node)) {
     const p = node.props as { children?: React.ReactNode }
-    return elementText(p.children) + (node.key ?? '')
+    return elementText(p.children)
   }
   return ''
 }
@@ -606,6 +606,7 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
   const rootRef = useRef<HTMLDivElement>(null)
   const lastWordCount = useRef(0)
   const lastFormulaCount = useRef(0)
+  const lastRowCount = useRef(0)
   const mountedRef = useRef(false)
 
   // Reveal animation is strictly sequential: only words appended since the previous render
@@ -619,20 +620,24 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
     const words = [...root.querySelectorAll<HTMLElement>('[data-word]')].filter((el) => !el.closest('table'))
     const formulas = root.querySelectorAll<HTMLElement>('.katex')
     // Remounting mid-reveal (chat switch / tab restore) must not replay the fade for existing text.
+    const rows = root.querySelectorAll<HTMLElement>('tbody tr')
     if (!mountedRef.current) {
       mountedRef.current = true
       lastWordCount.current = words.length
       lastFormulaCount.current = formulas.length
+      lastRowCount.current = rows.length
       return
     }
     if (!streaming) {
       lastWordCount.current = words.length
       lastFormulaCount.current = formulas.length
+      lastRowCount.current = rows.length
       return
     }
-    if (words.length === 0 && formulas.length === 0) {
+    if (words.length === 0 && formulas.length === 0 && rows.length === 0) {
       lastWordCount.current = 0
       lastFormulaCount.current = 0
+      lastRowCount.current = 0
       return
     }
     // Structure can temporarily remove words (raw math hidden, links becoming pills): clamp the
@@ -654,6 +659,16 @@ export function ChatMarkdown({ text, className, streaming }: { text: string; cla
       window.setTimeout(() => el.classList.remove('word-in'), 560)
     }
     lastFormulaCount.current = formulas.length
+
+    // Table rows appear complete and fade once, one by one as they are revealed; memoized prior
+    // rows are never touched again.
+    if (rows.length < lastRowCount.current) lastRowCount.current = rows.length
+    for (let i = lastRowCount.current; i < rows.length; i++) {
+      const row = rows[i]
+      row.classList.add('row-in')
+      window.setTimeout(() => row.classList.remove('row-in'), 560)
+    }
+    lastRowCount.current = rows.length
   }, [source, streaming])
 
   return (
