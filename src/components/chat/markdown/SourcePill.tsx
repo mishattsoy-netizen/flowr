@@ -1,50 +1,65 @@
-'use client'
-
-import { useState } from 'react'
-
-/** Small neutral citation pill for external links whose label is the bare source/domain name. */
-export function SourcePill({ href, label, host }: { href: string; label: string; host: string }) {
-  const [faviconOk, setFaviconOk] = useState(true)
-  const favicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={host}
-      data-source-pill=""
-      className="mx-0.5 inline-flex max-w-full translate-y-[-1px] items-center gap-1.5 rounded-[5px] bg-[var(--bone-6)] px-[6px] py-[1.5px] align-baseline text-[12px] font-medium leading-[1.45] text-[var(--bone-70)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-    >
-      {faviconOk ? (
-        <img
-          src={favicon}
-          alt=""
-          width={12}
-          height={12}
-          className="h-3 w-3 shrink-0 rounded-[3px] object-contain opacity-80"
-          onError={() => setFaviconOk(false)}
-        />
-      ) : (
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-hidden="true" />
-      )}
-      <span className="truncate">{label}</span>
-    </a>
-  )
+const KNOWN_SITES: Record<string, string> = {
+  'youtube.com': 'YouTube',
+  'youtu.be': 'YouTube',
+  'instagram.com': 'Instagram',
+  'github.com': 'GitHub',
+  'x.com': 'X',
+  'twitter.com': 'X',
+  'tiktok.com': 'TikTok',
+  'linkedin.com': 'LinkedIn',
+  'reddit.com': 'Reddit',
+  'openai.com': 'OpenAI',
+  'google.com': 'Google',
+  'wikipedia.org': 'Wikipedia',
 }
 
-/** True when an external link's short label matches the site's base name (github, huggingface…). */
-export function sourcePillFor(href: string | undefined, label: string): { href: string; label: string; host: string } | null {
+const GENERIC_LINK_WORDS = new Set([
+  'the', 'a', 'an', 'this', 'that', 'these', 'those', 'here', 'more', 'details', 'full', 'official',
+  'website', 'site', 'page', 'link', 'source', 'sources', 'report', 'article', 'guide', 'read', 'view',
+  'open', 'visit', 'click', 'his', 'her', 'their', 'my', 'it', 'and', 'or', 'of', 'for', 'on', 'in',
+])
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+
+/** Human site name for a source pill: Instagram, YouTube, Wikipedia, Fello AI, Grokipedia… */
+export function siteNameFor(host: string, label = ''): string {
+  const clean = host.replace(/^www\./i, '').toLowerCase()
+  if (clean.endsWith('.wikipedia.org')) return 'Wikipedia'
+  if (KNOWN_SITES[clean]) return KNOWN_SITES[clean]
+  const base = clean.split('.')[0]
+  const labelNorm = norm(label)
+  if (label && (labelNorm.includes(norm(base)) || norm(base).includes(labelNorm))) return label
+  if (base.length <= 4 && label.toUpperCase().startsWith(base.toUpperCase())) return base.toUpperCase()
+  return base.charAt(0).toUpperCase() + base.slice(1)
+}
+
+/**
+ * Decide whether an external link is a citation/source pill (short source-like label or matching
+ * the host) versus a regular blue prose link (descriptive generic labels like "the full guide").
+ */
+export function sourcePillFor(
+  href: string | undefined,
+  label: string,
+): { href: string; label: string; siteName: string; host: string } | null {
   if (!href) return null
   const text = label.trim()
-  if (!text || /\s/.test(text) || text.includes('.') || text.length > 22) return null
+  if (!text || text.length > 36) return null
+  let u: URL
   try {
-    const u = new URL(href)
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
-    const host = u.hostname.replace(/^www\./, '')
-    const base = host.split('.')[0]
-    if (base.toLowerCase() !== text.toLowerCase()) return null
-    return { href, label: text, host }
+    u = new URL(href)
   } catch {
     return null
   }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+  const host = u.hostname.replace(/^www\./, '')
+  const base = host.split('.')[0]
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length > 4) return null
+  const hostMatch = norm(base).length >= 3 && (norm(text).includes(norm(base)) || norm(base).includes(norm(text)))
+  const domainLike = text.includes('.') || norm(text) === norm(host)
+  const proper = words.every((w) => /^[A-Z0-9]/.test(w)) || text === text.toUpperCase()
+  const hasGeneric = words.some((w) => GENERIC_LINK_WORDS.has(w.toLowerCase()))
+  const citationLike = hostMatch || domainLike || (proper && !hasGeneric)
+  if (!citationLike) return null
+  return { href, label: text, siteName: siteNameFor(host, text), host }
 }

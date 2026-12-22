@@ -409,8 +409,8 @@ function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: str
   )
 }
 
-function AssistantMarkdown({ text, live, streaming }: { text: string; live: boolean; streaming: boolean }) {
-  const shown = useSmoothText(text, live)
+function AssistantMarkdown({ id, text, live, streaming }: { id: string; text: string; live: boolean; streaming: boolean }) {
+  const shown = useSmoothText(id, text, live)
   return <ChatMarkdown text={shown} streaming={streaming} />
 }
 
@@ -537,7 +537,7 @@ const MessageRow = memo(function MessageRow({
           ))}
         </div>
       ) : null}
-      {m.content ? <AssistantMarkdown text={m.content} live={!!m.streaming} streaming={!!m.streaming || !!m.stopped} /> : null}
+      {m.content ? <AssistantMarkdown id={m.id} text={m.content} live={!!m.streaming} streaming={!!m.streaming || !!m.stopped} /> : null}
       {m.recovered ? (
         isLast && !m.streaming ? (
           <RecoveryCard turn={m.recovered} />
@@ -649,6 +649,8 @@ export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
   const lastUserIdRef = useRef<string | null>(null)
+  const loadedChatRef = useRef<string | null>(null)
+  const activeChatKeyRef = useRef<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
@@ -665,33 +667,46 @@ export default function ChatPage() {
     }
   }, [editingTitle])
 
-  // Sending a message: anchor it near the top with generous bottom runway so the growing reply
-  // never drags the viewport down chunk by chunk (Claude-style). Otherwise stick to bottom only
-  // when new non-streaming content arrives while already near the bottom.
+  // Scroll policy: one bottom jump when a chat opens; when you SEND, smoothly bring your message
+  // near the top (with the 65vh runway) and never follow the stream afterward. Scrolling up stays
+  // where you put it — nothing teleports during or after reveal.
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    const chatKey = `${activeChatId ?? mode}`
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    const chatChanged = activeChatKeyRef.current !== chatKey
+    if (chatChanged) {
+      activeChatKeyRef.current = chatKey
+      loadedChatRef.current = null
+      lastUserIdRef.current = lastUser?.id ?? null
+    }
+    if (chatChanged) {
+      if (messages.length > 0) {
+        loadedChatRef.current = chatKey
+        requestAnimationFrame(() => {
+          const node = scrollRef.current
+          if (node) node.scrollTop = node.scrollHeight
+        })
+      }
+      return
+    }
     if (lastUser && lastUser.id !== lastUserIdRef.current) {
-      const hadPrev = lastUserIdRef.current !== null
       lastUserIdRef.current = lastUser.id
-      if (isStreaming || hadPrev) {
-        if (isStreaming) {
+      if (isStreaming) {
+        loadedChatRef.current = chatKey
+        requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
-              if (!node) return
-              const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
-              const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-              el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-            })
+            const node = el.querySelector(`[data-msg-id="${CSS.escape(lastUser.id)}"]`) as HTMLElement | null
+            if (!node) return
+            const top = el.scrollTop + node.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+            const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            el.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
           })
-        }
-        return
+        })
       }
     }
-    if (!isStreaming && stickRef.current) el.scrollTop = el.scrollHeight
-  }, [messages, isStreaming, isCompressing])
+  }, [messages, isStreaming, isCompressing, activeChatId, mode])
 
   // Reset the scroll stickiness per chat.
   useEffect(() => {

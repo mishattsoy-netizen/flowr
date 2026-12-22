@@ -1,59 +1,147 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer } from 'react'
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type Entry = {
+  pos: number
+  cut: number
+  target: string
+  streaming: boolean
+  lastAt: number
+  listeners: Set<() => void>
+}
+
+const entries = new Map<string, Entry>()
+let ticker: ReturnType<typeof setInterval> | null = null
+
+function speedFor(backlog: number, streaming: boolean): number {
+  // Adaptive: calm baseline; grows gently with backlog so long answers speed up, short ones don't drag.
+  const base = Math.max(28, Math.min(190, 26 + backlog * 0.9))
+  // Once the model is done, catch up a little faster so nobody waits on animation.
+  return streaming ? base : Math.min(380, Math.max(base * 1.4, backlog / 2.5))
+}
+
+/** Reveal on a whole-word boundary so newly appearing words can fade in without re-fading old text. */
+function cutFor(target: string, pos: number): number {
+  const len = target.length
+  if (pos >= len) return len
+  const n = Math.max(0, Math.floor(pos))
+  if (n <= 0) return 0
+  let cut = n
+  while (cut < len && !/\s/.test(target[cut])) cut++
+  // Very long tokens (URLs, code) reveal in small chunks instead of popping all at once.
+  if (cut - n > 18) cut = n + 6
+  return Math.min(len, cut)
+}
+
+function notify(e: Entry) {
+  for (const listener of e.listeners) listener()
+}
+
+function tickAll() {
+  const now = performance.now()
+  for (const [id, e] of entries) {
+    const dt = Math.min(now - e.lastAt, 30_000) / 1000
+    e.lastAt = now
+    if (e.pos > e.target.length) e.pos = e.target.length
+    const backlog = e.target.length - e.pos
+    if (backlog > 0) {
+      e.pos = Math.min(e.target.length, e.pos + speedFor(backlog, e.streaming) * dt)
+    }
+    const nextCut = cutFor(e.target, e.pos)
+    if (nextCut !== e.cut) {
+      e.cut = nextCut
+      notify(e)
+    }
+    if (e.pos >= e.target.length && e.listeners.size === 0) entries.delete(id)
+  }
+  if (entries.size === 0 && ticker) {
+    clearInterval(ticker)
+    ticker = null
+  }
+}
+
+function ensureTicker() {
+  if (!ticker) ticker = setInterval(tickAll, 45)
+}
+
+function adoptEntry(id: string, target: string): Entry | null {
+  const head = target.slice(0, 80)
+  if (!head) return null
+  for (const [oldId, e] of entries) {
+    if (e.listeners.size > 0) continue
+    const oldHead = e.target.slice(0, 80)
+    if (oldHead && (oldHead === head || oldHead.startsWith(head) || head.startsWith(oldHead))) {
+      entries.delete(oldId)
+      entries.set(id, e)
+      return e
+    }
+  }
+  return null
+}
+
+function syncEntry(id: string, target: string, streaming: boolean): Entry | null {
+  let e = entries.get(id)
+  if (!e) {
+    const adopted = target ? adoptEntry(id, target) : null
+    if (adopted) {
+      e = adopted
+    } else if (streaming) {
+      e = { pos: 0, cut: 0, target, streaming: true, lastAt: performance.now(), listeners: new Set() }
+      entries.set(id, e)
+    } else {
+      return null
+    }
+  }
+  // Target/content can reset mid-turn (tool-hop commentary → final answer): keep progress consistent.
+  if (target.length < e.pos) {
+    e.pos = target.length
+    e.cut = target.length
+  }
+  e.target = target
+  e.streaming = streaming
+  if (!streaming && e.pos >= target.length) {
+    entries.delete(id)
+    return null
+  }
+  ensureTicker()
+  return e
+}
+
 /**
- * Smoothly reveal a streaming string at a steady, readable pace. Reveal keeps going after the
- * server finishes until it catches up (no snap at done). History messages show full immediately.
+ * Durable streaming text reveal shared across chat switches and background tabs. Progress is
+ * advanced from wall-clock time by a module-level ticker (not per-component rAF), so alt-tabbing
+ * or switching chats continues the reveal at the same pace; returning mid-reveal resumes instead
+ * of dumping the whole answer. History messages always render fully.
  */
-export function useSmoothText(target: string, streaming: boolean): string {
-  const [len, setLen] = useState(() => target.length)
-  const [active, setActive] = useState(streaming)
-  const pos = useRef(target.length)
-  const goal = useRef(target)
-  const live = useRef(streaming)
-  goal.current = target
-  live.current = streaming
+export function useSmoothText(id: string, target: string, streaming: boolean): string {
+  const [, bump] = useReducer((c: number) => c + 1, 0)
+  const entry = syncEntry(id, target, streaming)
 
   useEffect(() => {
-    if (streaming) {
-      if (pos.current > target.length) {
-        pos.current = target.length
-        setLen(target.length)
-      }
-      setActive(true)
+    const e = entries.get(id)
+    if (!e) return
+    const listener = () => bump()
+    e.listeners.add(listener)
+    return () => {
+      e.listeners.delete(listener)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [streaming])
+  }, [id])
 
+  // Streaming may start after mount (empty assistant placeholder); make sure a listener is attached.
+  const hasListener = entry && entry.listeners.size === 0 && streaming
   useEffect(() => {
-    if (!active) return
-    let id = 0
-    let last = performance.now()
-    const tick = (now: number) => {
-      const dt = Math.min(now - last, 100) / 1000
-      last = now
-      const goalLen = goal.current.length
-      if (pos.current > goalLen) pos.current = goalLen
-      const backlog = goalLen - pos.current
-      if (backlog > 0) {
-        // Gradual baseline speed; mild catch-up so bursts stay smooth instead of jumping.
-        const speed = Math.min(85, Math.max(24, 26 + backlog * 0.55))
-        pos.current = Math.min(goalLen, pos.current + speed * dt)
-        const next = Math.floor(pos.current)
-        setLen((prev) => (next !== prev ? next : prev))
-      } else if (!live.current) {
-        setLen((prev) => (prev !== goalLen ? goalLen : prev))
-        setActive(false)
-        return
-      }
-      id = requestAnimationFrame(tick)
+    if (!hasListener) return
+    const e = entries.get(id)
+    if (!e) return
+    const listener = () => bump()
+    e.listeners.add(listener)
+    return () => {
+      e.listeners.delete(listener)
     }
-    id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
-  }, [active])
+  }, [hasListener, id])
 
-  if (!streaming && !active) return target
-  return target.slice(0, Math.min(Math.floor(len), target.length))
+  if (!entry) return target
+  const cut = Math.min(entry.cut, target.length)
+  return cut >= target.length ? target : target.slice(0, cut)
 }
