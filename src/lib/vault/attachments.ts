@@ -397,7 +397,6 @@ export function slimAssetMeta(meta: AttachmentMeta): AttachmentMeta {
     ...(meta.notice ? { notice: meta.notice } : {}),
     ...(meta.createdAt ? { createdAt: meta.createdAt } : {}),
     ...(meta.caption ? { caption: meta.caption } : {}),
-    ...(meta.twin ? { twin: meta.twin } : {}),
   }
 }
 
@@ -463,9 +462,9 @@ export async function listChatAssets(vaultDir: string, opts: AssetListOptions = 
     if (opts.since && (meta.createdAt ?? 0) < opts.since) continue
     if (opts.maxBytes && meta.size > opts.maxBytes) continue
     if (opts.query) {
-      const q = opts.query.toLowerCase()
+      const tokens = opts.query.toLowerCase().split(/\s+/).filter(Boolean)
       const hay = [meta.id, meta.name, meta.kind, meta.mime, meta.caption ?? '', meta.preview ?? ''].join(' ').toLowerCase()
-      if (!hay.includes(q)) continue
+      if (!tokens.every((t) => hay.includes(t))) continue
     }
     out.push(meta)
   }
@@ -540,7 +539,8 @@ export async function searchChatAssets(
     const hay = [asset.id, asset.name, asset.kind, asset.mime, asset.caption ?? '', asset.preview ?? '', date, size, ...chats.map((c) => c.title)]
       .join(' ')
       .toLowerCase()
-    if (hay.includes(q)) matched.push({ asset, chats })
+    const tokens = q.split(/\s+/).filter(Boolean)
+    if (tokens.every((t) => hay.includes(t))) matched.push({ asset, chats })
     if (matched.length >= limit) break
   }
   return matched
