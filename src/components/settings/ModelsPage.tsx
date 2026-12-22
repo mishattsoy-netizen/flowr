@@ -107,6 +107,23 @@ function friendlyMB(bytes: number): string {
   return `${Math.round(bytes / 1024)} KB`
 }
 
+const MODEL_PROVIDER_ORDER: AIProviderId[] = ["ollama", "lmstudio", "openrouter", "gemini"];
+
+/** Build Select options separated by small provider headers (no provider suffix on rows). */
+function groupModelOptions<T extends { key: string; provider: AIProviderId; label: string }>(
+  list: T[],
+  first: Array<{ value: string; label: string }> = [],
+): Array<{ value: string; label: string; header?: boolean }> {
+  const out: Array<{ value: string; label: string; header?: boolean }> = [...first];
+  for (const id of MODEL_PROVIDER_ORDER) {
+    const items = list.filter((o) => o.provider === id);
+    if (!items.length) continue;
+    out.push({ value: `__header_${id}`, label: PROVIDER_LABELS[id], header: true });
+    for (const o of items) out.push({ value: o.key, label: o.label });
+  }
+  return out;
+}
+
 export function ModelsPage() {
   const [cfg, setCfg] = useState<LocalConfigState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,20 +187,20 @@ export function ModelsPage() {
   const switchOnFail = cfg?.model.switch_on_fail ?? true;
 
   const localModelOptions = useMemo(() => {
-    if (!cfg) return [] as Array<{ key: string; label: string }>;
-    const out: Array<{ key: string; label: string }> = [];
+    if (!cfg) return [] as Array<{ key: string; provider: AIProviderId; label: string }>;
+    const out: Array<{ key: string; provider: AIProviderId; label: string }> = [];
     const seen = new Set<string>();
     for (const id of ["ollama", "lmstudio"] as const) {
       for (const m of cfg.local[id].models ?? []) {
         const key = `${id}:${m}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        out.push({ key, label: `${m} · ${PROVIDER_LABELS[id]}` });
+        out.push({ key, provider: id, label: m });
       }
     }
     if ((cfg.model.provider === "ollama" || cfg.model.provider === "lmstudio") && cfg.model.model) {
       const key = `${cfg.model.provider}:${cfg.model.model}`;
-      if (!seen.has(key)) out.push({ key, label: `${cfg.model.model} · ${PROVIDER_LABELS[cfg.model.provider]}` });
+      if (!seen.has(key)) out.push({ key, provider: cfg.model.provider, label: cfg.model.model });
     }
     return out;
   }, [cfg]);
@@ -540,12 +557,13 @@ export function ModelsPage() {
     else delete next[capModel];
     void persistCapabilities(next, prev);
   };
-  const fallbackSelectOptions = (slotIndex: number) => [
-    { value: "", label: "Choose a model…" },
-    ...options
-      .filter((o) => o.key !== defaultKey && !fallbacks.some((f, i) => i !== slotIndex && f === o.key))
-      .map((o) => ({ value: o.key, label: `${o.label} · ${o.providerLabel}` })),
-  ];
+  const fallbackSelectOptions = (slotIndex: number) =>
+    groupModelOptions(
+      options
+        .filter((o) => o.key !== defaultKey && !fallbacks.some((f, i) => i !== slotIndex && f === o.key))
+        .map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
+      [{ value: "", label: "Choose a model…" }],
+    );
   const canAddFallback =
     fallbacks.length < 3 && options.some((o) => o.key !== defaultKey && !fallbacks.includes(o.key));
 
@@ -628,10 +646,10 @@ export function ModelsPage() {
                 value={defaultKey}
                 onChange={(v) => void saveDefault(v)}
                 disabled={busy !== null}
-                options={[
-                  { value: "", label: "No default model" },
-                  ...options.map((o) => ({ value: o.key, label: `${o.label} · ${o.providerLabel}` })),
-                ]}
+                options={groupModelOptions(
+                  options.map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
+                  [{ value: "", label: "No default model" }],
+                )}
                 className="w-[300px]"
               />
             ) : undefined
@@ -707,7 +725,7 @@ export function ModelsPage() {
                   ariaLabel="Local model for capability overrides"
                   value={capModel}
                   onChange={(v) => setCapModel(v)}
-                  options={localModelOptions.map((o) => ({ value: o.key, label: o.label }))}
+                  options={groupModelOptions(localModelOptions)}
                   className="w-[300px]"
                 />
               }

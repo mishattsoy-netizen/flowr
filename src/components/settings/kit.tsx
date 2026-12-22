@@ -436,6 +436,8 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** Render as a non-selectable small group header above the following options. */
+  header?: boolean;
 }
 
 /**
@@ -468,7 +470,8 @@ export function Select({
   const [pos, setPos] = useState<FloatingMenuPos | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const selectedIndex = options.findIndex((o) => o.value === value);
+  const selectable = (o?: SelectOption) => !!o && !o.disabled && !o.header;
+  const selectedIndex = options.findIndex((o) => !o.header && o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
 
   const close = useCallback(() => setOpen(false), []);
@@ -478,8 +481,7 @@ export function Select({
   const openMenu = () => {
     if (disabled || !btnRef.current) return;
     const r = btnRef.current.getBoundingClientRect();
-    const itemH = 32;
-    const fullH = options.length * itemH + 8;
+    const fullH = options.reduce((h, o) => h + (o.header ? 24 : 32), 0) + 8;
     const spaceBelow = window.innerHeight - r.bottom - 12;
     const spaceAbove = r.top - 12;
     const maxHeight = Math.max(96, Math.min(320, fullH, Math.max(spaceBelow, spaceAbove)));
@@ -491,7 +493,8 @@ export function Select({
       top: up ? r.top - height - 4 : r.bottom + 4,
       maxHeight,
     });
-    setActive(selectedIndex >= 0 ? selectedIndex : 0);
+    const firstSelectable = options.findIndex((o) => selectable(o));
+    setActive(selectedIndex >= 0 && selectable(options[selectedIndex]) ? selectedIndex : Math.max(0, firstSelectable));
     setOpen(true);
   };
 
@@ -506,7 +509,7 @@ export function Select({
           let n = i;
           for (let k = 0; k < options.length; k++) {
             n = (n + dir + options.length) % options.length;
-            if (!options[n]?.disabled) break;
+            if (selectable(options[n])) break;
           }
           return n;
         });
@@ -514,7 +517,7 @@ export function Select({
         e.preventDefault();
         e.stopPropagation();
         const o = options[active];
-        if (o && !o.disabled) {
+        if (o && selectable(o)) {
           onChange(o.value);
           close();
         }
@@ -561,6 +564,17 @@ export function Select({
             >
               <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {options.map((o, i) => {
+                  if (o.header) {
+                    return (
+                      <div
+                        key={`__header__${o.value}`}
+                        role="presentation"
+                        className="px-2.5 pb-1 pt-2 text-[11px] font-medium leading-none text-[var(--bone-60)] first:pt-1"
+                      >
+                        {o.label}
+                      </div>
+                    );
+                  }
                   const isSel = o.value === value;
                   return (
                     <button

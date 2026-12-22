@@ -85,16 +85,30 @@ const PROVIDER_LABEL: Record<string, string> = {
   ollama: 'Ollama',
   lmstudio: 'LM Studio',
   openrouter: 'OpenRouter',
-  gemini: 'Gemini',
+  gemini: 'Gemini API',
 }
 
 function shortModel(id: string): string {
   return id.split('/').pop() || id
 }
 
-function modelOptions(cfg: LocalConfigState | null): Array<{ key: string; provider: AIProviderId; model: string }> {
+interface ModelOption {
+  key: string
+  provider: AIProviderId
+  model: string
+}
+
+interface ModelSection {
+  key: string
+  label: string
+  options: ModelOption[]
+}
+
+const PROVIDER_ORDER: AIProviderId[] = ['ollama', 'lmstudio', 'openrouter', 'gemini']
+
+function baseModelOptions(cfg: LocalConfigState | null): ModelOption[] {
   if (!cfg) return []
-  const out: Array<{ key: string; provider: AIProviderId; model: string }> = []
+  const out: ModelOption[] = []
   const seen = new Set<string>()
   for (const id of ['ollama', 'lmstudio'] as const) {
     for (const m of cfg.local[id].models ?? []) {
@@ -123,20 +137,25 @@ function modelOptions(cfg: LocalConfigState | null): Array<{ key: string; provid
       }
     }
   }
-  // Settings → Models picker prefs: hidden models disappear; favourites float to the top in star order.
-  const hidden = new Set(cfg.model.hidden_models ?? [])
-  const favOrder = cfg.model.favourite_models ?? []
-  const favRank = new Map(favOrder.map((k, i) => [k, i]))
   return out
-    .filter((o) => !hidden.has(o.key))
-    .sort((a, b) => {
-      const ra = favRank.get(a.key)
-      const rb = favRank.get(b.key)
-      if (ra !== undefined && rb !== undefined) return ra - rb
-      if (ra !== undefined) return -1
-      if (rb !== undefined) return 1
-      return 0
-    })
+}
+
+/** Chat picker sections: Favourites first, then providers (hidden models removed; no duplicates). */
+function modelSections(cfg: LocalConfigState | null): ModelSection[] {
+  if (!cfg) return []
+  const hidden = new Set(cfg.model.hidden_models ?? [])
+  const visible = baseModelOptions(cfg).filter((o) => !hidden.has(o.key))
+  const byKey = new Map(visible.map((o) => [o.key, o]))
+  const favKeys = cfg.model.favourite_models ?? []
+  const favSet = new Set(favKeys)
+  const favs = favKeys.map((k) => byKey.get(k)).filter((o): o is ModelOption => !!o)
+  const sections: ModelSection[] = []
+  if (favs.length) sections.push({ key: '__favourites__', label: 'Favourites', options: favs })
+  for (const id of PROVIDER_ORDER) {
+    const opts = visible.filter((o) => o.provider === id && !favSet.has(o.key))
+    if (opts.length) sections.push({ key: id, label: PROVIDER_LABEL[id] ?? id, options: opts })
+  }
+  return sections
 }
 
 // ── Context ring ────────────────────────────────────────────────────────────
@@ -415,6 +434,11 @@ export function Composer(props: ComposerProps) {
     void loadCfg()
   }, [loadCfg])
 
+  // Refresh preferences whenever the model menu opens (stars/hidden may have changed in Settings).
+  useEffect(() => {
+    if (openMenu === 'model') void loadCfg()
+  }, [openMenu, loadCfg])
+
   // Grow with the message (multi-line like Claude), capped, then scroll.
   useEffect(() => {
     const el = taRef.current
@@ -447,12 +471,19 @@ export function Composer(props: ComposerProps) {
   const cap = useMemo(() => reasoningCapability({ provider: sel.provider, model: sel.model }), [sel.provider, sel.model])
   const thinkingOn = sel.thinking === null ? cap.defaultEnabled : sel.thinking
   const effort = sel.effort ?? cap.recommendedLevel
-  const options = useMemo(() => modelOptions(cfg), [cfg])
-  const filtered = useMemo(() => {
+  const sections = useMemo(() => modelSections(cfg), [cfg])
+  const filteredSections = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return options
-    return options.filter((o) => `${o.model} ${PROVIDER_LABEL[o.provider] ?? o.provider}`.toLowerCase().includes(q))
-  }, [options, query])
+    if (!q) return sections
+    return sections
+      .map((sec) => ({
+        ...sec,
+        options: sec.options.filter((o) =>
+          `${o.model} ${PROVIDER_LABEL[o.provider] ?? o.provider}`.toLowerCase().includes(q),
+        ),
+      }))
+      .filter((sec) => sec.options.length > 0)
+  }, [sections, query])
 
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
@@ -766,10 +797,10 @@ export function Composer(props: ComposerProps) {
           </button>
 
           {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[264px]')}>
+            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5 w-[324px]')}>
               {modelView === 'main' ? (
                 <>
-                  <button type="button" className={ROW} onClick={() => { setModelView('models'); setQuery('') }}>
+                  <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
                     <span className="flex-1">Model</span>
                     <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]" title={sel.model}>
                       {modelName}
@@ -927,26 +958,30 @@ export function Composer(props: ComposerProps) {
                       className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
-                  <div className="max-h-[240px] overflow-y-auto">
-                    {filtered.length === 0 ? (
+                  <div className="max-h-[360px] overflow-y-auto">
+                    {filteredSections.length === 0 ? (
                       <p className="px-2.5 py-2.5 text-[13px] leading-relaxed text-[var(--bone-60)]">
                         No models found. Check your providers in Settings → Providers.
                       </p>
                     ) : (
-                      filtered.map((o) => {
-                        const active = o.provider === sel.provider && o.model === sel.model
-                        return (
-                          <button key={o.key} type="button" className={ROW} onClick={() => pickModel(o.provider, o.model)}>
-                            <span className="flex-1 truncate" title={o.model}>
-                              {o.model}
-                            </span>
-                            <span className="shrink-0 text-[11.5px] font-normal text-[var(--bone-35)]">
-                              {PROVIDER_LABEL[o.provider] ?? o.provider}
-                            </span>
-                            {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
-                          </button>
-                        )
-                      })
+                      filteredSections.map((sec) => (
+                        <div key={sec.key}>
+                          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium leading-none text-[var(--bone-60)] first:pt-1">
+                            {sec.label}
+                          </div>
+                          {sec.options.map((o) => {
+                            const active = o.provider === sel.provider && o.model === sel.model
+                            return (
+                              <button key={o.key} type="button" className={ROW} onClick={() => pickModel(o.provider, o.model)}>
+                                <span className="flex-1 truncate" title={o.model}>
+                                  {o.model}
+                                </span>
+                                {active ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} /> : null}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ))
                     )}
                   </div>
                   <div className="popup-divider" />
