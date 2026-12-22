@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronUp, Pin, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, Pin, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chatSessionKey, useChatStore } from "@/data/chatStore";
 import { useStore } from "@/data/store";
@@ -256,7 +256,7 @@ export function ActivityIsland() {
             >
               <span
                 aria-hidden
-                className={cn("h-[6px] w-[6px] shrink-0 rounded-full", dotClass(item.kind))}
+                className={cn("h-2 w-2 shrink-0 rounded-full", dotClass(item.kind))}
               />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[12.5px] font-medium leading-[17px] text-[var(--bone-90)]">
@@ -278,7 +278,7 @@ export function ActivityIsland() {
                     e.stopPropagation();
                     stopItem(item);
                   }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                 >
                   <Square strokeWidth={2} className="h-3 w-3 fill-current" />
                 </button>
@@ -292,9 +292,9 @@ export function ActivityIsland() {
                     openItem(item);
                     if (!pinned) setExpanded(false);
                   }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                 >
-                  <ArrowRight strokeWidth={2} className="h-3.5 w-3.5" />
+                  <ChevronDown strokeWidth={2} className="h-4 w-4" />
                 </button>
               ) : null}
             </div>

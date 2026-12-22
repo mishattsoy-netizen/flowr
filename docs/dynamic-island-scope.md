@@ -29,7 +29,7 @@
 - **Hidden when empty**: with zero items the island is not shown at all (no idle capsule); it fades/slides in and out (200ms, opacity + 4px translate) when it appears or loses its last item.
 - **Motion**: pill ↔ card switch is instant (no height/grow animation — a grow-up height animation was built and rejected), no crossfade, no scale, no shadow.
 - **Pin instead of collapse**: the card header has a pin button (persisted in localStorage) that keeps the island expanded while it has items; unpinned it expands on hover/click and folds on pointer leave. When pinned is off and items empty, it hides as usual.
-- Status dots are the indicator (same language as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot. The pill shows the top item's dot; expanded rows have a right-hand action — **Stop** while running, **arrow-right (Open)** when it is ready to open.
+- Status dots are the indicator (same language as the sidebar chat list): **blue + pulse** running, **amber** waiting for you (approval/question), **white** reply ready/unread, **red** error; each expanded row carries its own dot. The pill shows the top item's dot; expanded rows have a right-hand action — **Stop** while running, **chevron-down (Open)** when it is ready to open.
 - Collapsed sidebar: on desktop the sidebar collapses to zero width (hover-peek), so the island simply hides with it — no separate rail badge.
 
 ### 2. States, in priority order
@@ -41,9 +41,9 @@ The island shows the highest-priority item that exists; every lower item collaps
 | 1 | `approval` | Any chat (open or background) has a pending `run_command` approval | Amber dot + chat title | Command text (mono, 2-line clamp), description, **Allow once** · **Always allow `<prefix>`** · **Deny** → `resolveApproval(id, …)` directly |
 | 2 | `question` | A questionnaire card is unresolved on some chat's last turn | Amber dot + chat title | Question text; single-select: options are tappable and send the answer; multi-part / multi-select: **Open chat** at the card |
 | 3 | `delete` | A delete-confirmation card is unresolved | Amber dot + "Confirm deletion" | Item rows with checkboxes (pre-checked = what the model asked to delete), title + kind; **Delete selected** / **Cancel** |
-| 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** (arrow-right) |
+| 4 | `interrupted` / `error` | Dirty turn journal, or last turn ended in an error | Red dot + chat title + one-line reason | **Continue** / **Retry** / **Open** (chevron-down) |
 | 5 | `running` / `queued` | Live turn session on any chat | Blue pulsing dot + chat title + live status word + elapsed timer | Status line + **Stop**; worker rows indented under the parent (name · current step · steps) when `workers` is non-empty |
-| 6 | `ready` | Finished reply the user hasn't seen (`unread`, or finished while another page was open) | White dot + "Reply ready" | Click or the arrow-right button opens the chat and clears the row |
+| 6 | `ready` | Finished reply the user hasn't seen (`unread`, or finished while another page was open) | White dot + "Reply ready" | Click or the chevron-down button opens the chat and clears the row |
 | 7 | idle | Nothing above | Dim capsule with the Flowr activity glyph; no text | Quiet line "Nothing running" + link to the chat list |
 
 Rules:
