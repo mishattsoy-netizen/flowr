@@ -323,12 +323,16 @@ function promoteStandaloneMath(text: string): string {
   const lines = text.split('\n')
   const out: string[] = []
   for (const line of lines) {
-    const m = /^([ \t]*)\$(?!\$)([^\n$]+?)\$(?!\$)[ \t]*$/.exec(line)
-    if (m && /[\\^_=]/.test(m[2])) {
+    // Model output often uses `$$...$$` on one line; remark-math treats that as inline math unless
+    // the fences sit on their own lines. Also promote standalone single-dollar `$...$` lines.
+    const dm = /^([ \t]*)\$\$(.+?)\$\$[ \t]*$/.exec(line)
+    const m = dm ? null : /^([ \t]*)\$(?!\$)([^\n$]+?)\$(?!\$)[ \t]*$/.exec(line)
+    const match = dm ? ([dm[0], dm[1], dm[2]] as const) : m
+    if (match && /[\\^_=]/.test(match[2]) && !match[2].includes('$$')) {
       if (out.length && out[out.length - 1].trim() !== '') out.push('')
-      out.push(`${m[1]}$$`)
-      out.push(`${m[1]}${m[2]}`)
-      out.push(`${m[1]}$$`)
+      out.push(`${match[1]}$$`)
+      out.push(`${match[1]}${match[2]}`)
+      out.push(`${match[1]}$$`)
       out.push('')
     } else {
       out.push(line)

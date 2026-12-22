@@ -62,6 +62,9 @@ export function SmoothScroll() {
 
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // Chat thread owns its scrolling (anchor-to-top, runway, native wheel/trackpad): never hijack
+      // it with the custom wheel-glide, which fought the anchor and caused resistance/teleports.
+      if ((e.target as HTMLElement | null)?.closest?.('.chat-thread-scroll')) return;
 
       // Cheap checks first: trackpad gestures bypass the custom smooth scroll
       // entirely — they have native OS momentum. Only chunky mouse wheels

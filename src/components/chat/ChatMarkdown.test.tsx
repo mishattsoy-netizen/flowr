@@ -193,6 +193,9 @@ After.`)
     expect(html).not.toContain('$v_e')
     expect(html).toContain('Step')
     expect(html).toContain('After.')
+    const inlineDisp = render('Escape:\n$$v_e = \\sqrt{\\frac{2GM}{R}}$$\n\nDone.')
+    expect(inlineDisp).toContain('katex-display')
+    expect(inlineDisp).not.toContain('katex-error')
   })
 
   it('renders dividers and blockquotes', () => {
