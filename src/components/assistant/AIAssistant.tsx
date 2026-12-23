@@ -180,7 +180,7 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
 
   const {
     isRecording,
-    audioBlob,
+    chunk,
     microphones,
     selectedMicId,
     setSelectedMicId,
@@ -481,10 +481,10 @@ const AIAssistantComponent = ({ isFloating = false, chatPageMode = false, forceV
   };
 
   useEffect(() => {
-    if (audioBlob) {
-      handleAudioTranscription(audioBlob);
+    if (chunk?.final) {
+      handleAudioTranscription(chunk.blob);
     }
-  }, [audioBlob]);
+  }, [chunk]);
 
   const handleAudioTranscription = async (blob: Blob) => {
     try {
