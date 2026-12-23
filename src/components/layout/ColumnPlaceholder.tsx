@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Search, FileText, Frame, Globe, Terminal, MousePointerClick, ArrowUp, CornerLeftDown } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
@@ -71,7 +71,9 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
   const addEntity = useStore((s) => s.addEntity);
   const [query, setQuery] = useState('');
   const [askMode, setAskMode] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
 
   const pages = entities.filter((e) => e.type === 'note' || e.type === 'canvas');
   const q = query.trim();
@@ -81,6 +83,17 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
         .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0))
         .slice(0, 6)
     : [];
+
+  // Keep the highlight on the top match for every new query.
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [q]);
+
+  // Scroll the highlighted row into view when arrowing through a long list.
+  useEffect(() => {
+    const el = rowsRef.current?.querySelector<HTMLElement>(`[data-match-idx="${activeIdx}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx, q]);
 
   // Ask mode: toggled by the Ask chip, or auto-engaged when the query matches no page.
   const askActive = askMode || (q.length > 0 && matches.length === 0);
@@ -120,8 +133,9 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
       askAI(q);
       return;
     }
-    if (matches[0]) {
-      onOpenEntity(matches[0].id);
+    const target = matches[Math.min(activeIdx, matches.length - 1)] ?? matches[0];
+    if (target) {
+      onOpenEntity(target.id);
       setQuery('');
     }
   };
@@ -148,6 +162,14 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') submit();
+                  if (e.key === 'ArrowDown' && showPopup) {
+                    e.preventDefault();
+                    setActiveIdx((i) => Math.min(matches.length - 1, i + 1));
+                  }
+                  if (e.key === 'ArrowUp' && showPopup) {
+                    e.preventDefault();
+                    setActiveIdx((i) => Math.max(0, i - 1));
+                  }
                   if (e.key === 'Escape') {
                     setQuery('');
                     setAskMode(false);
@@ -206,18 +228,26 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 aria-label="Matching pages"
                 className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
               >
-                <div className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
-                  {matches.map((entity) => {
+                <div ref={rowsRef} className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
+                  {matches.map((entity, idx) => {
                     const Icon = iconFor(entity);
                     return (
                       <button
                         key={entity.id}
                         type="button"
+                        data-match-idx={idx}
+                        data-active={idx === activeIdx ? 'true' : undefined}
+                        onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => {
                           onOpenEntity(entity.id);
                           setQuery('');
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+                        className={cn(
+                          'flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] transition-colors',
+                          idx === activeIdx
+                            ? 'bg-[var(--hover-bg)] text-[var(--bone-100)]'
+                            : 'text-[var(--bone-90)] hover:bg-[var(--hover-bg)]',
+                        )}
                       >
                         <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-60" />
                         <span className="min-w-0 flex-1 truncate">{stripHtml(entity.title || 'Untitled')}</span>
