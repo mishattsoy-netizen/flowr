@@ -772,7 +772,7 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - **Verify:** unit tests (body, linked file, disabled, unknown). **Commit** `feat(skills): skill_view tool and enable/disable config`.
 
 ### Task 5m.3: Skills library — core set + Flowr Coding bundle
-- [ ] **5m.3a** `src/lib/skills/library/**`: core `flowr-notes`, `deep-research` (moved from `seed/skills`), `study-plan`, `weekly-review`, `document-pdf`; coding bundle `coding-workflow`, `brainstorming`, `writing-plans`, `executing-plans`, `systematic-debugging`, `tdd`, `verification`, `code-review`, `simplify-code`, `git-commits`, `writing-skills` (adapted from obra/superpowers, mattpocock/skills, addyosmani/agent-skills — MIT; `NOTICE.md` with sources + licences). Flowr tools only in the text; universal wording (any learner / developer / professional).
+- [ ] **5m.3a** `src/lib/skills/library/**`: core `flowr-notes`, `deep-research` (moved from `seed/skills`), `study-plan`, `weekly-review`, `document-pdf`; coding bundle `coding-workflow`, `brainstorming`, `architecture`, `writing-plans`, `executing-plans`, `systematic-debugging`, `tdd`, `verification`, `code-review`, `simplify-code`, `git-commits`, `writing-skills` (adapted from obra/superpowers, mattpocock/skills, addyosmani/agent-skills — MIT; `NOTICE.md` with sources + licences). Flowr tools only in the text; universal wording (any learner / developer / professional). Design bundle (11) and `flowr-guide` / `flowr-doctor` land in Slice 5q.
 - [ ] **5m.3b** `src/lib/skills/install.ts`: install / install-bundle / remove / enable / disable; `skills.seeded` bookkeeping so a removed skill is never re-seeded; `initVault` seeds core + coding bundle; migration for existing vaults adds missing core + bundle skills. Tests.
 - **Verify:** fresh vault + existing-vault migration tests. **Commit** `feat(skills): bundled library — core skills and Flowr coding bundle`.
 
@@ -790,6 +790,28 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - [ ] **5m.6a** Tool `update_plan({steps, explanation?})` (full-list replace, 1–30 steps, one `in_progress`); `loop.ts`: plan state, `<plan>` injected in the dynamic tail every hop, pending-step nudge once before the final answer, `plan` event; `turnJournal.ts` + `TurnMeta.plan` (`transcript.ts`) so reload / Continue keep it; `chatRoute.ts`; labels.
 - [ ] **5m.6b** `PlanBlock` at the top of the process block in `StepsBlock.tsx` (checklist icons, step count, tucked-block behaviour, live while streaming).
 - **Verify:** unit tests; live — multi-step task shows the plan, ticks steps, survives reload and Continue. **Commit** `feat(agent): plan state for complex tasks`.
+
+---
+
+## Slice 5q — Design systems, design bundle, Flowr guide & doctor
+
+Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): visuals are the owner's top priority and this only depends on the skills runtime from 5m.
+
+### Task 5q.1: Design systems runtime
+- [ ] `design/<slug>/` layout (`DESIGN.md` frontmatter + body, `tokens.json`, optional `tokens.css` / `preview.html` / `assets/`); `flowr.yaml design: { default: 'editorial', seeded: [] }`; `src/lib/design/store.ts` (list / read / save / validate; `source: agent | user | bundled`); tools `list_design_systems`, `read_design_system`, `save_design_system` (delete → confirmation payload); prompt `## Design systems` index (default marker) + Design rule in IDENTITY (5m.1a); labels; tool counts. Tests.
+
+### Task 5q.2: Shipped design systems + seeding
+- [ ] `design/editorial` (default) and `design/flowr` (Flowr tokens) in the app library; seeding + `design.seeded` bookkeeping (same pattern as skills); migration for existing vaults. Tests.
+
+### Task 5q.3: Design bundle skills (11)
+- [ ] `src/lib/skills/library/design/`: `design-workflow`, `design-foundations` (anti-slop ban list + senior checklist), `design-brief`, `design-system-builder`, `design-web`, `design-dashboard`, `design-document`, `design-slides`, `design-graphics`, `design-diagram`, `design-audit` — Flowr tools only, universal (any user, any medium), non-overlapping descriptions; seeded as a bundle with core + coding. Tests.
+
+### Task 5q.4: Plugins → Design tab
+- [ ] `PluginsPage.tsx` third filter **Design**: installed systems (preview tile from `preview.html` or token swatches, description, default badge + Set default, Remove confirm) + shipped systems from the library (Add); API `GET/POST /api/vault/design`; `vaultClient.ts`. Verify live.
+
+### Task 5q.5: Flowr internal skills + health tools
+- [ ] Tools `flowr_health()` (reuses the health + diagnostics builders) and `flowr_repair({action})` (`rebuild_index`, `clear_web_cache`, `clear_tool_results_cache`, `clear_orphan_attachments`, `discard_turn_journal`, `reseed_missing_dirs`, `reseed_core_skills`; destructive → confirmation payload); core skills `flowr-guide` (product manual) and `flowr-doctor` (symptom → check → safe fix → verify); prompt / labels / tool counts; tests.
+- **Verify (5q):** live — poster + document use a design system and pass `design-audit`; reference image → new system; Flowr doctor repairs a broken config value. **Commit** per task.
 
 ---
 
