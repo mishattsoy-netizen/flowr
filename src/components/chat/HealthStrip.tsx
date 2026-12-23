@@ -213,13 +213,13 @@ export function HealthStrip() {
     <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
       <div
         className={cn(
-          'flex w-full gap-3 rounded-[12px] bg-[var(--surface-card)] py-[7px] pl-3 pr-[7px] text-[12.5px] leading-snug shadow-[inset_0_0_0_1px_var(--bone-10)]',
+          'flex w-full gap-1.5 rounded-[12px] bg-[var(--surface-card)] py-[7px] pl-3 pr-[7px] text-[12.5px] leading-snug shadow-[inset_0_0_0_1px_var(--bone-10)]',
           multiLine ? 'items-start' : 'items-center',
         )}
         role="status"
       >
         <AlertCircle
-          className={cn('h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500', multiLine && 'mt-[5px]')}
+          className={cn('mr-1.5 h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500', multiLine && 'mt-[5px]')}
           strokeWidth={2}
         />
         <div ref={contentRef} className="flex min-h-6 min-w-0 flex-1 flex-col gap-1.5">
@@ -228,9 +228,9 @@ export function HealthStrip() {
             const btnCls =
               'flex h-6 shrink-0 items-center justify-center rounded-[6px] px-2 text-[12px] font-medium transition-colors disabled:opacity-50'
             return (
-              <div key={c.id} className="flex min-h-6 min-w-0 items-center gap-3">
+              <div key={c.id} className="flex min-h-6 min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 pt-px text-[var(--bone-70)]">{c.message}</span>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {isTurns && interrupted.length ? (
                     <button
                       type="button"

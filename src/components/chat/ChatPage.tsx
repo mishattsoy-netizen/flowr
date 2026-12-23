@@ -1557,12 +1557,27 @@ export default function ChatPage() {
       focusSignal={composerFocus}
     />
     {notice ? (
-      <div className={cn('-mt-2 flex items-start gap-1.5 px-7 pb-3 text-[13px] leading-relaxed', notice.kind === 'error' ? 'text-danger' : 'text-[var(--bone-70)]')}>
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
-        <span className="flex-1">{notice.text}</span>
-        <button type="button" onClick={clearNotice} className="shrink-0 text-[var(--bone-60)] hover:text-[var(--bone-100)]">
-          Dismiss
-        </button>
+      <div className="mx-auto mb-2 w-full max-w-[800px] px-7">
+        <div
+          role="status"
+          className="flex w-full items-center gap-1.5 rounded-[12px] bg-[var(--surface-card)] py-[7px] pl-3 pr-[7px] text-[12.5px] leading-snug shadow-[inset_0_0_0_1px_var(--bone-10)]"
+        >
+          <AlertCircle
+            className={cn('mr-1.5 h-3.5 w-3.5 shrink-0', notice.kind === 'error' ? 'text-danger' : 'text-amber-500')}
+            strokeWidth={2}
+          />
+          <span className="min-w-0 flex-1 pt-px text-[var(--bone-70)]">{notice.text}</span>
+          <Tooltip content="Dismiss" delay={400}>
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={clearNotice}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </Tooltip>
+        </div>
       </div>
     ) : null}
     </div>
