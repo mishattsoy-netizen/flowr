@@ -1104,8 +1104,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
     4,
     window.innerWidth - 40,
   );
-  const colHandleTop = Math.max(2, wrapperRect.top - 22);
-  const rowHandleLeft = Math.max(2, wrapperRect.left - 22);
+  // Center each handle on the table edge so the table border passes under its middle.
+  const colHandleTop = Math.max(2, wrapperRect.top - 14);
+  const rowHandleLeft = Math.max(2, wrapperRect.left - 14);
   const rowHandleTop = clamp(
     rowRect.top + rowRect.height / 2 - 16,
     2,
