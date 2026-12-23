@@ -777,8 +777,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       <ScrollWrapper isSplit={splitViewActive}>
         <div
           className={cn(
-            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-12',
-            splitViewActive && 'px-8 pt-8',
+            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-20',
+            splitViewActive && 'px-8 pt-14',
             entity.fontFamily === 'sans' && 'flowr-note-sans',
           )}
           dir="ltr"
