@@ -182,14 +182,16 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 className="min-w-0 flex-1 bg-transparent pt-[1.5px] text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
               />
               {showSend ? (
-                <button
-                  type="button"
-                  aria-label="Send message"
-                  onClick={() => askAI(q)}
-                  className="btn-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--brand-blue)] text-white hover:brightness-110"
-                >
-                  <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
-                </button>
+                <Tooltip content="Send" delay={400}>
+                  <button
+                    type="button"
+                    aria-label="Send message"
+                    onClick={() => askAI(q)}
+                    className="btn-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--brand-blue)] text-white hover:brightness-110"
+                  >
+                    <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
+                  </button>
+                </Tooltip>
               ) : (
                 <Tooltip content="Ask Flowr">
                 <button
@@ -198,7 +200,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                   aria-label="Toggle Ask"
                   onClick={() => setAskMode((v) => !v)}
                   className={cn(
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] transition-colors',
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors',
                     askActive
                       ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
                       : 'text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]',
