@@ -10,7 +10,8 @@ import { SpacePage } from './workspace/SpacePage';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
 import { MemoryPage } from '@/components/memory/MemoryPage';
-import { PluginsPage } from '@/components/plugins/PluginsPage';
+import { PluginsPage } from '@/components/plugins/PluginsPage'
+import { BrowserPane } from '@/components/browser/BrowserPane';
 
 import { ChatMainSkeleton } from './chat/ChatSkeleton';
 import { TrackerSkeleton } from './tracker/TrackerSkeleton';
@@ -51,6 +52,10 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
 
   if (entityId === 'plugins') {
     return <PluginsPage />;
+  }
+
+  if (entityId === 'browser') {
+    return <BrowserPane />;
   }
 
   if (entityId === 'settings') {

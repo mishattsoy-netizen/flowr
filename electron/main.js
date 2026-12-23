@@ -455,7 +455,23 @@ async function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: false,
+      // Slice 5l.6: the split-view Browser pane uses a <webview> guest (user-only, no agent control).
+      webviewTag: true,
     },
+  });
+
+  // Harden any <webview> the renderer attaches: no preload, no node, http(s) only.
+  mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    try {
+      const u = new URL(params.src);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
   });
 
   mainWindow.once('ready-to-show', () => {
@@ -576,7 +592,38 @@ async function createWindow() {
   }, 6000);
 }
 
+// Browser-pane webview guests: popups/new windows go to the system browser, http(s) only.
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() !== 'webview') return;
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') void shell.openExternal(url);
+    } catch {
+      /* ignore malformed URLs */
+    }
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    try {
+      const u = new URL(url);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+});
+
 app.whenReady().then(() => {
+  // Browser-pane guest session: deny camera/mic/geolocation/notifications (user-only browsing v1).
+  try {
+    const { session } = require('electron');
+    const browserSession = session.fromPartition('persist:flowr-browser');
+    browserSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  } catch {
+    /* older Electron or missing session API */
+  }
+
   // app.quit() from a lost single-instance race is asynchronous — without this
   // guard the losing instance still boots a full server + window before dying,
   // leaving the user staring at a window whose server is gone.

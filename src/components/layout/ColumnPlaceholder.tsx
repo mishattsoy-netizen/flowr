@@ -268,7 +268,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
           <ActionButton icon={FileText} label="New note" color={COLOR.note} onClick={() => handleNewEntity('note')} />
           <ActionButton icon={Frame} label="New canvas" color={COLOR.canvas} onClick={() => handleNewEntity('canvas')} />
           <ActionButton icon={MousePointerClick} label="Interactive" color={COLOR.interactive} disabled />
-          <ActionButton icon={Globe} label="Browser" color={COLOR.browser} disabled />
+          <ActionButton icon={Globe} label="Browser" color={COLOR.browser} onClick={() => onOpenEntity('browser')} />
           <ActionButton icon={Terminal} label="Terminal" color={COLOR.terminal} disabled span />
         </div>
 

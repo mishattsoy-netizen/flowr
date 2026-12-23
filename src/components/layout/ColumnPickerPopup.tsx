@@ -164,11 +164,12 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
                   <span className="flex-1">Chat</span>
                 </button>
               ) : null}
-              <div className={soonRow} aria-disabled="true">
-                <Globe strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="flex-1">Browser</span>
-                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[11px]">Soon</span>
-              </div>
+              {otherId !== 'browser' ? (
+                <button type="button" onClick={() => place('browser')} className={row}>
+                  <Globe strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
+                  <span className="flex-1">Browser</span>
+                </button>
+              ) : null}
               <div className={soonRow} aria-disabled="true">
                 <Terminal strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
                 <span className="flex-1">Terminal</span>

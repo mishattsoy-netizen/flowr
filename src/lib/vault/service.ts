@@ -29,9 +29,29 @@ function expandHome(p: string): string {
   return p.replace(/^~(?=$|[\\/])/, os.homedir());
 }
 
+/**
+ * The vault the registry chose last time (defaultVaultPath / vaultPath in the desktop
+ * flowr.json or ~/.flowr/vaults.json). Plain `next dev` starts without FLOWR_VAULT and
+ * used to fall back to ~/Flowr even when the user's real vault was registered elsewhere.
+ */
+function configuredVaultDir(): string | null {
+  try {
+    const cfg = process.env.FLOWR_CONFIG_PATH?.trim();
+    const file = cfg && cfg.length > 0 ? cfg : path.join(os.homedir(), '.flowr', 'vaults.json');
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { defaultVaultPath?: unknown; vaultPath?: unknown };
+    for (const v of [parsed.defaultVaultPath, parsed.vaultPath]) {
+      if (typeof v === 'string' && v.trim().length > 0) return v.trim();
+    }
+  } catch {
+    /* no registry store yet (first run) */
+  }
+  return null;
+}
+
 export function resolveVaultDir(): string {
   const fromEnv = process.env.FLOWR_VAULT?.trim();
-  return path.resolve(expandHome(fromEnv && fromEnv.length ? fromEnv : path.join(os.homedir(), 'Flowr')));
+  if (fromEnv && fromEnv.length > 0) return path.resolve(expandHome(fromEnv));
+  return path.resolve(expandHome(configuredVaultDir() ?? path.join(os.homedir(), 'Flowr')));
 }
 
 /** A folder counts as a vault once it has flowr.yaml or AGENTS.md. */

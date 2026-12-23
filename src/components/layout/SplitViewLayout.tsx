@@ -183,9 +183,9 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="left" entityId={splitViewLeftId} />}
-        {splitViewLeftId === 'chat' ? (
+        {splitViewLeftId === 'chat' || splitViewLeftId === 'browser' ? (
           <div className="flex-1 min-h-0 flex">
-            <EntityPageRenderer entityId="chat" />
+            <EntityPageRenderer entityId={splitViewLeftId} />
           </div>
         ) : splitViewLeftId ? (
           <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
@@ -249,9 +249,9 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
-        {splitViewRightId === 'chat' ? (
+        {splitViewRightId === 'chat' || splitViewRightId === 'browser' ? (
           <div className="flex-1 min-h-0 flex">
-            <EntityPageRenderer entityId="chat" />
+            <EntityPageRenderer entityId={splitViewRightId} />
           </div>
         ) : splitViewRightId ? (
           <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
