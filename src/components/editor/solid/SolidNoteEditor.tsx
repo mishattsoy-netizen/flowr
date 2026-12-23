@@ -47,6 +47,7 @@ import {
 } from './EditorMenus';
 import { TableChrome } from './TableChrome';
 import { MediaChrome } from './MediaChrome';
+import { NoteOutlineRail } from './NoteOutlineRail';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 
 interface SolidNoteEditorProps {
@@ -121,13 +122,19 @@ function formatDate(date: string | number): string {
 const ScrollWrapper = ({
   children,
   isSplit,
+  scrollRef,
 }: {
   children: React.ReactNode;
   isSplit: boolean;
+  scrollRef?: (node: HTMLDivElement | null) => void;
 }) => {
   if (isSplit) {
     return (
-      <div id="note-editor-container" className="note-editor-bg min-h-0 flex-1 overflow-hidden">
+      <div
+        id="note-editor-container"
+        ref={scrollRef}
+        className="note-editor-bg min-h-0 flex-1 overflow-hidden"
+      >
         {children}
       </div>
     );
@@ -136,6 +143,7 @@ const ScrollWrapper = ({
     <OverlayScrollbar
       thumbOffsetRight={0}
       thumbRightClass="right-0"
+      scrollRef={scrollRef}
       scrollProps={{ id: 'note-editor-container' } as never}
       className="note-editor-bg min-h-0 flex-1"
       scrollClassName="note-editor-bg flex-1"
@@ -191,6 +199,10 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const tagInputRef = useRef<HTMLInputElement>(null);
 
   const [toolbarPos, setToolbarPos] = useState<ToolbarPosition | null>(null);
+  const [noteScroller, setNoteScroller] = useState<HTMLDivElement | null>(null);
+  const attachNoteScroller = useCallback((node: HTMLDivElement | null) => {
+    setNoteScroller(node);
+  }, []);
   const toolbarScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const [mentionMenu, setMentionMenu] = useState<MentionMenuState | null>(null);
@@ -896,7 +908,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         </div>
       )}
 
-      <ScrollWrapper isSplit={splitViewActive}>
+      <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
         <div
           className={cn(
             'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-20',
@@ -1057,6 +1069,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           </div>
         </div>
       </ScrollWrapper>
+
+      <NoteOutlineRail scroller={noteScroller} title={title} editor={editor} splitView={splitViewActive} />
 
       {editor && toolbarPos && !isReadMode ? (
         <EditorToolbar editor={editor} position={toolbarPos} />
