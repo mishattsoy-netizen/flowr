@@ -355,9 +355,11 @@ old block editor.
 **Progress (2026-12-23): table UX overhaul + tabular paste**
 - Replaced the floating table bar with direct on-table chrome (`src/components/editor/solid/TableChrome.tsx`): hover/active-cell column handle above the column, row handle left of the row, circular `+` buttons right (add column) and bottom-left (add row), subtle row/column/cell highlights.
 - Row/column handles: click for Flowr menu (insert above/below, left/right, move, delete row/column, delete table; disabled when destructive action would empty the table); drag a handle onto another row/column to reorder (pointer-based, one undo step). Live-verified row drag, insert row/column, add buttons, menus.
-- Table visuals refreshed: rounded outer corners, subtle grid using Flowr tokens, header tint, selected cell outline; Tiptap column resizing enabled on border hover (column widths are view-state only and not persisted in Markdown yet).
+- Table visuals refreshed: rounded outer border owned by `.tableWrapper` (table constrained to the note column with internal horizontal scroll), subtle grid using Flowr tokens, header tint, selected cell outline.
+- Usability follow-up (2026-12-23): much larger handle/add hit zones and sticky proximity around the table; single solid column-resize strip spanning the table height with 150ms hover delay + `col-resize` cursor and live `ew-resize` drag updates (columns resize while dragging; table stays inside the note column); row/column drag reorder with ghost pill and strong target highlight; add-paragraph-below button + menu item; Move table up/down menu items; divider is click-selectable and deletable via Delete/Backspace or trash button; heading collapse arrow vertically centered with heading text.
 - Tabular paste: pasting a Markdown pipe table or spreadsheet TSV into an empty/other block creates an editable table (first row header; inline Markdown parsed for Markdown tables); ordinary prose falls through to normal paste. Tests in `src/lib/note-editor/tablePaste.test.ts`.
 - Toolbar More menu now has **Table** alongside slash `/` → Table.
+- Note: column resizing changes are view-state only and not persisted to Markdown yet.
 
 Still open for Phase 2:
 - [ ] Polish remaining editor edge cases: list nesting/enter/backspace, empty blocks, image/video/resize, long-document performance, focus/selection stability, keyboard shortcuts list from the spec.

@@ -7,7 +7,7 @@ import {
   NodeViewWrapper,
   type NodeViewProps,
 } from '@tiptap/react';
-import { ChevronRight, FileText, ExternalLink } from 'lucide-react';
+import { ChevronRight, FileText, ExternalLink, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { useStore } from '@/data/store';
@@ -53,7 +53,7 @@ export function HeadingView(props: NodeViewProps) {
       <span
         contentEditable={false}
         className={cn(
-          'flowr-heading-arrow absolute -left-7 top-[0.28em] flex h-5 w-5 items-center justify-center opacity-0 transition-opacity duration-100',
+          'flowr-heading-arrow absolute -left-7 flex w-5 items-center justify-center opacity-0 transition-opacity duration-100',
           'group-hover/heading:opacity-100 focus-within:opacity-100',
           collapsed && 'opacity-70',
         )}
@@ -84,6 +84,64 @@ export function HeadingView(props: NodeViewProps) {
       ) : (
         <NodeViewContent<'h3'> as="h3" className={cn('flowr-heading-content', typography)} />
       )}
+    </NodeViewWrapper>
+  );
+}
+
+export function DividerView(props: NodeViewProps) {
+  const select = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const pos = props.getPos?.();
+    if (typeof pos === 'number') props.editor.commands.setNodeSelection(pos);
+  };
+  const remove = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = props.getPos?.();
+    if (typeof pos === 'number') {
+      props.editor
+        .chain()
+        .focus()
+        .deleteRange({ from: pos, to: pos + props.node.nodeSize })
+        .run();
+    }
+  };
+  const selected = props.selected;
+  return (
+    <NodeViewWrapper
+      as="div"
+      className={cn('flowr-divider-node group/divider relative', selected && 'is-selected')}
+      contentEditable={false}
+      onMouseDown={select}
+    >
+      <div
+        role="separator"
+        aria-label="Divider — click to select, Delete/Backspace to remove"
+        className="flowr-divider-hit -mx-2 -my-1 cursor-pointer select-none rounded-[6px] px-2 py-2"
+      >
+        <div className="flowr-divider-line h-px w-full bg-[var(--bone-12)] transition-colors duration-100" />
+      </div>
+      <span
+        className={cn(
+          'flowr-divider-delete absolute right-1 top-1/2 flex -translate-y-1/2 items-center transition-opacity duration-100 group-hover/divider:opacity-100 group-focus-within/divider:opacity-100',
+          selected ? 'opacity-100' : 'opacity-0',
+        )}
+      >
+        <Tooltip content="Delete divider" ignoreSuppression>
+          <button
+            type="button"
+            aria-label="Delete divider"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={remove}
+            className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+          >
+            <Trash2 className="h-3 w-3" strokeWidth={2} />
+          </button>
+        </Tooltip>
+      </span>
     </NodeViewWrapper>
   );
 }

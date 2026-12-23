@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { TextSelection } from '@tiptap/pm/state';
 import {
   BookOpen,
   Check,
@@ -401,7 +402,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       return;
     }
     const { selection } = ed.state;
-    if (selection.empty || ed.isActive('codeBlock')) {
+    if (
+      !(selection instanceof TextSelection) ||
+      selection.empty ||
+      ed.isActive('codeBlock')
+    ) {
       setToolbarPos(null);
       return;
     }

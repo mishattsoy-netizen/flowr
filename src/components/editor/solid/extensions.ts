@@ -4,17 +4,19 @@ import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import type { Extensions } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Heading from '@tiptap/extension-heading';
+import HorizontalRule from '@tiptap/extension-horizontal-rule';
 import { Image } from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import { TaskList } from '@tiptap/extension-task-list';
 import { TaskItem } from '@tiptap/extension-task-item';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import { ReactNodeViewRenderer } from '@tiptap/react';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
   BlockMathView,
+  DividerView,
   FlowrRefView,
   HeadingView,
   ImageView,
@@ -115,9 +117,21 @@ const FlowrHeading = Heading.extend({
 const FlowrShortcuts = Extension.create({
   name: 'flowrShortcuts',
   addKeyboardShortcuts() {
+    const selectedDivider = () => {
+      const sel = this.editor.state.selection;
+      return sel instanceof NodeSelection && sel.node.type.name === 'horizontalRule';
+    };
     return {
       'Mod-Alt-0': () => this.editor.chain().focus().setParagraph().run(),
       'Mod-Alt-7': () => this.editor.chain().focus().toggleCodeBlock().run(),
+      Backspace: () => {
+        if (!selectedDivider()) return false;
+        return this.editor.chain().focus().deleteSelection().run();
+      },
+      Delete: () => {
+        if (!selectedDivider()) return false;
+        return this.editor.chain().focus().deleteSelection().run();
+      },
       Tab: () => {
         if (!this.editor.isActive('table')) return false;
         return this.editor.commands.goToNextCell();
@@ -131,6 +145,12 @@ const FlowrShortcuts = Extension.create({
 });
 
 /** Dashed list keeps the legacy Flowr list style. */
+const FlowrHorizontalRule = HorizontalRule.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(DividerView);
+  },
+});
+
 const FlowrDashedList = Node.create({
   name: 'dashedList',
   group: 'block',
@@ -389,6 +409,7 @@ export function buildSolidExtensions(): Extensions {
   return [
     StarterKit.configure({
       heading: false,
+      horizontalRule: false,
       link: {
         openOnClick: false,
         autolink: true,
@@ -401,6 +422,7 @@ export function buildSolidExtensions(): Extensions {
     FlowrAlign,
     FlowrHeading,
     FlowrShortcuts,
+    FlowrHorizontalRule,
     FlowrDashedList,
     FlowrImage,
     FlowrVideo,
@@ -411,10 +433,10 @@ export function buildSolidExtensions(): Extensions {
     FlowrBlockMath,
     TableKit.configure({
       table: {
-        resizable: true,
-        lastColumnResizable: true,
+        // Resizing is handled by Flowr's TableChrome solid strip (live colwidth
+        // updates); Tiptap's per-cell resize handles are disabled.
+        resizable: false,
         cellMinWidth: 80,
-        handleWidth: 6,
       },
     }),
     TaskList,
