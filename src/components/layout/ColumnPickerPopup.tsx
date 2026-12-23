@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Globe, Terminal, LayoutGrid, FileText, Frame, File, Search } from 'lucide-react';
+import { MessageCircle, Globe, Terminal, LayoutGrid, File, Frame, Search } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { getEntityIcon } from '@/data/icons';
-import { stripHtml } from '@/lib/utils';
+import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
+import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip } from '@/components/ui/new-page-chip';
 
 interface ColumnPickerPopupProps {
   column: 'left' | 'right';
@@ -13,16 +14,23 @@ interface ColumnPickerPopupProps {
   onClose: () => void;
 }
 
-const POPUP_W = 280;
+const POPUP_W = 248;
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-1 pt-2 text-[11.5px] font-medium text-[var(--bone-35)]">{children}</div>;
+type IconType = typeof File;
+interface Row {
+  key: string;
+  label: string;
+  Icon: IconType;
+  run: () => void;
+  color?: string;
+  idx?: number;
 }
 
 /**
- * Split v2 column picker (5l.4): opened from a column's "+". Picks what fills that column —
- * open tabs, tools (Chat, Browser/Terminal as "soon" placeholders, Launcher) or a new Note/Canvas —
- * and a search field to find any page.
+ * Split v2 column picker (5l.4) — same popup as the fullscreen tabs "+" (NewTabPopup):
+ * flowr-menu surface, boxed search field, arrow-key navigation, section labels and the
+ * coloured chip rows for new pages. Picks what fills this column: open tabs, tools
+ * (Chat, Browser, Launcher; Terminal soon) or a new Note/Canvas.
  */
 export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopupProps) {
   const entities = useStore((s) => s.entities);
@@ -30,26 +38,27 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
   const leftId = useStore((s) => s.splitViewLeftId);
   const rightId = useStore((s) => s.splitViewRightId);
   const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const otherId = column === 'left' ? rightId : leftId;
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => inputRef.current?.focus());
-    const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('keydown', onKey);
     return () => {
       cancelAnimationFrame(raf);
-      document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('keydown', onKey);
     };
   }, [onClose]);
+
+  // Keep the highlight on the top match for every new query.
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
 
   /** Put `id` (or null = launcher) into this column and focus it. */
   const place = (id: string | null) => {
@@ -78,7 +87,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
     place(id);
   };
 
-  const pageIcon = (e: (typeof entities)[number]) => (e.icon ? getEntityIcon(e.icon) : e.type === 'canvas' ? Frame : FileText);
+  const pageIcon = (e: (typeof entities)[number]) => (e.icon ? getEntityIcon(e.icon) : e.type === 'canvas' ? Frame : File);
 
   const pages = useMemo(
     () => entities.filter((e) => e.type === 'note' || e.type === 'canvas'),
@@ -98,96 +107,159 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
         .slice(0, 8)
     : [];
 
-  const row = 'flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]';
-  const soonRow = 'flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[var(--bone-35)] cursor-default';
+  const openRows: Row[] = q
+    ? []
+    : openItems.map((e) => ({ key: `o-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }));
+  const openKeys = new Set(openRows.map((r) => r.key));
+  const toolLeadRows: Row[] = q
+    ? []
+    : [
+        ...(otherId !== 'chat' ? [{ key: 't-chat', label: 'Chat', Icon: MessageCircle, run: () => place('chat') }] : []),
+        ...(otherId !== 'browser' ? [{ key: 't-browser', label: 'Browser', Icon: Globe, run: () => place('browser') }] : []),
+      ];
+  const toolTailRows: Row[] = q ? [] : [{ key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) }];
+  const newRows: Row[] = q
+    ? []
+    : NEW_PAGE_KINDS.filter((k) => !k.soon).map((k) => ({
+        key: `n-${k.type}`,
+        label: k.label,
+        Icon: k.Icon,
+        color: k.color,
+        run: () => newPage(k.type as 'note' | 'canvas'),
+      }));
+  const searchRows: Row[] = q
+    ? results.map((e) => ({ key: `s-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }))
+    : [];
+
+  // Flat order for arrow-key navigation (matches the rendered order).
+  const listItems: Row[] = q ? searchRows : [...openRows, ...toolLeadRows, ...toolTailRows, ...newRows];
+  listItems.forEach((r, i) => {
+    r.idx = i;
+  });
+
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIndex}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, q]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!listItems.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % listItems.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + listItems.length) % listItems.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      listItems[Math.min(activeIndex, listItems.length - 1)]?.run();
+    }
+  };
+
+  const sectionLabel = (text: string) => (
+    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-45)]">{text}</div>
+  );
+
+  const renderRow = (row: Row) => {
+    const active = row.idx === activeIndex;
+    if (row.color) {
+      // Chip rows: uniform 8px inset around the chip — same as the fullscreen "+" popup.
+      return (
+        <button
+          key={row.key}
+          type="button"
+          data-idx={row.idx}
+          onMouseEnter={() => setActiveIndex(row.idx ?? 0)}
+          onClick={row.run}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-[8px] p-2 text-left text-[13px] font-medium tracking-wide transition-colors',
+            active ? 'bg-[var(--hover-bg)] text-[var(--bone-100)]' : 'text-[var(--bone-90)] hover:bg-[var(--hover-bg)]',
+          )}
+        >
+          <PageTypeChip color={row.color} icon={row.Icon} />
+          <span className="min-w-0 flex-1 truncate">{row.label}</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        key={row.key}
+        type="button"
+        data-idx={row.idx}
+        onMouseEnter={() => setActiveIndex(row.idx ?? 0)}
+        onClick={row.run}
+        className={cn('flowr-menu-item', active && 'bg-[var(--hover-bg)]')}
+      >
+        <row.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+        <span className="min-w-0 flex-1 truncate">{row.label}</span>
+      </button>
+    );
+  };
 
   const left = Math.max(8, Math.min(anchor.x, (typeof window !== 'undefined' ? window.innerWidth : 1440) - POPUP_W - 12));
 
   return (
     <Portal>
+      <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        ref={rootRef}
         role="dialog"
         aria-label="Open in column"
-        className="fixed z-[90] w-[280px] overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+        className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
         style={{ left, top: anchor.y }}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-[var(--bone-10)] py-2.5 pl-3 pr-3.5">
-          <Search className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        {/* Search field — focused on open, same box as the fullscreen "+" popup */}
+        <div className="relative mb-1">
+          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-50)]" />
           <input
             ref={inputRef}
+            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && q && results[0]) place(results[0].id);
-            }}
+            onKeyDown={onKeyDown}
             placeholder="Open in this column…"
             aria-label="Open in column"
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
           />
         </div>
-        <div className="flex max-h-[min(60vh,380px)] flex-col gap-0.5 overflow-y-auto p-1.5 scrollbar-thin">
+
+        <div ref={listRef} className="flex flex-col">
           {q ? (
-            results.length ? (
-              results.map((e) => {
-                const Icon = pageIcon(e);
-                return (
-                  <button key={e.id} type="button" onClick={() => place(e.id)} className={row}>
-                    <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                    <span className="min-w-0 flex-1 truncate">{stripHtml(e.title || 'Untitled')}</span>
-                  </button>
-                );
-              })
-            ) : (
-              <div className="px-2.5 py-2 text-[12.5px] text-[var(--bone-35)]">No matching pages</div>
-            )
+            <>
+              {sectionLabel('Pages')}
+              {searchRows.length === 0 ? (
+                <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No matching pages</div>
+              ) : (
+                <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{searchRows.map(renderRow)}</div>
+              )}
+            </>
           ) : (
             <>
-              {openItems.length > 0 ? (
+              {openRows.length > 0 ? (
                 <>
-                  <SectionLabel>Open</SectionLabel>
-                  {openItems.map((e) => {
-                    const Icon = pageIcon(e);
-                    return (
-                      <button key={e.id} type="button" onClick={() => place(e.id)} className={row}>
-                        <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                        <span className="min-w-0 flex-1 truncate">{stripHtml(e.title || 'Untitled')}</span>
-                      </button>
-                    );
-                  })}
+                  {sectionLabel('Open')}
+                  <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{openRows.map(renderRow)}</div>
                 </>
               ) : null}
-              <SectionLabel>Tools</SectionLabel>
-              {otherId !== 'chat' ? (
-                <button type="button" onClick={() => place('chat')} className={row}>
-                  <MessageCircle strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                  <span className="flex-1">Chat</span>
-                </button>
-              ) : null}
-              {otherId !== 'browser' ? (
-                <button type="button" onClick={() => place('browser')} className={row}>
-                  <Globe strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                  <span className="flex-1">Browser</span>
-                </button>
-              ) : null}
-              <div className={soonRow} aria-disabled="true">
-                <Terminal strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="flex-1">Terminal</span>
-                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[11px]">Soon</span>
+              <div className={cn(openKeys.size > 0 && 'mt-1.5')}>
+                {sectionLabel('Tools')}
+                <div className="flex flex-col gap-[1px]">
+                  {toolLeadRows.map(renderRow)}
+                  <button type="button" disabled className="flowr-menu-item">
+                    <Terminal strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+                    <span className="min-w-0 flex-1 truncate">Terminal</span>
+                    <span className="pr-0.5 text-[11px]">Soon</span>
+                  </button>
+                  {toolTailRows.map(renderRow)}
+                </div>
               </div>
-              <button type="button" onClick={() => place(null)} className={row}>
-                <LayoutGrid strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="flex-1">Launcher</span>
-              </button>
-              <SectionLabel>New</SectionLabel>
-              <button type="button" onClick={() => newPage('note')} className={row}>
-                <File strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="flex-1">Note</span>
-              </button>
-              <button type="button" onClick={() => newPage('canvas')} className={row}>
-                <Frame strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
-                <span className="flex-1">Canvas</span>
-              </button>
+              <div className="mt-1.5">
+                {sectionLabel('New')}
+                <div className="flex flex-col gap-[1px]">{newRows.map(renderRow)}</div>
+                {NEW_PAGE_KINDS.filter((k) => k.soon).map((k) => (
+                  <NewPageKindRow key={k.type} kind={k} />
+                ))}
+              </div>
             </>
           )}
         </div>
@@ -195,3 +267,4 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
     </Portal>
   );
 }
+
