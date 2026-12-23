@@ -1,6 +1,8 @@
 import { buildInbox } from '@/lib/agent/inbox'
 import { getApprovalBridge } from '@/lib/agent/approvalBridge'
 import { getTurnSessionRegistry } from '@/lib/agent/sessions'
+import { listRecoveredTurns } from '@/lib/agent/turnJournal'
+import { getVault } from '@/lib/vault/service'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +13,21 @@ export const dynamic = 'force-dynamic'
  * the sidebar chat-list dots honest while a turn runs detached).
  */
 export async function GET(): Promise<Response> {
-  const inbox = buildInbox(getTurnSessionRegistry(), getApprovalBridge())
+  let interrupted: Array<{ chatId: string; prompt: string; updatedAt: number; textPreview?: string }> = []
+  try {
+    const svc = await getVault()
+    if (svc) {
+      interrupted = listRecoveredTurns(svc.vaultDir).map((t) => ({
+        chatId: t.chatId,
+        prompt: t.prompt,
+        updatedAt: t.updatedAt,
+        ...(t.text ? { textPreview: t.text.slice(0, 200) } : {}),
+      }))
+    }
+  } catch {
+    /* interrupted journals are best-effort */
+  }
+  const inbox = buildInbox(getTurnSessionRegistry(), getApprovalBridge(), interrupted)
   return new Response(JSON.stringify(inbox), {
     status: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },

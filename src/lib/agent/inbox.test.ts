@@ -51,6 +51,6 @@ describe('buildInbox', () => {
     const bridge = new ApprovalBridge()
     const session = registry.register({ chatId: null, turnId: 't_tmp', kind: 'local' })
     void registry.acquire(session)
-    expect(buildInbox(registry, bridge)).toEqual({ sessions: [], approvals: [] })
+    expect(buildInbox(registry, bridge)).toEqual({ sessions: [], approvals: [], interrupted: [] })
   })
 })

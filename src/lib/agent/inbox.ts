@@ -23,12 +23,25 @@ export interface InboxApproval {
   reason?: string
 }
 
+/** A chat with an unfinished turn journal (app quit / crashed mid-turn). */
+export interface InboxInterrupted {
+  chatId: string
+  prompt: string
+  updatedAt: number
+  textPreview?: string
+}
+
 export interface ServerInbox {
   sessions: InboxSession[]
   approvals: InboxApproval[]
+  interrupted: InboxInterrupted[]
 }
 
-export function buildInbox(registry: TurnSessionRegistry, bridge: ApprovalBridge): ServerInbox {
+export function buildInbox(
+  registry: TurnSessionRegistry,
+  bridge: ApprovalBridge,
+  interrupted: InboxInterrupted[] = [],
+): ServerInbox {
   const live = registry.live()
   const chatByApproval = new Map<string, string>()
   const sessions: InboxSession[] = []
@@ -45,5 +58,5 @@ export function buildInbox(registry: TurnSessionRegistry, bridge: ApprovalBridge
     ...(req.description ? { description: req.description } : {}),
     ...(req.reason ? { reason: req.reason } : {}),
   }))
-  return { sessions, approvals }
+  return { sessions, approvals, interrupted }
 }

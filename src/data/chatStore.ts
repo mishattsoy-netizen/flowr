@@ -863,6 +863,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
     }
   }
 
+  const INTERRUPTED_ERROR_TITLE = 'Interrupted reply'
+  const clearInterruptedError = (s: ChatSessionState): ChatSessionState =>
+    s.error?.title === INTERRUPTED_ERROR_TITLE ? { ...s, error: null } : s
   const updateSession = (key: string, patch: Partial<ChatSessionState>) => {
     set((st) => {
       const cur = st.sessions[key]
@@ -1195,7 +1198,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const liveSess = st.sessions[id]
       const liveBuf = backgroundMessages.get(id)
       const sessions = { ...st.sessions }
-      if (sessions[id]) sessions[id] = { ...sessions[id], unread: false }
+      if (sessions[id]) sessions[id] = { ...clearInterruptedError(sessions[id]), unread: false }
       if (oldKey === id && oldSess?.isStreaming) {
         set({ sessions })
         return
@@ -1242,7 +1245,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const lastTurnModel = [...loadedMsgs].reverse().find((m) => typeof m.model === 'string' && m.model.trim())?.model
         const chatModel = chatModelForOpen(chat, lastTurnModel, newChatModel(cur))
         const nextSessions = { ...cur.sessions }
-        if (nextSessions[id]) nextSessions[id] = { ...nextSessions[id], unread: false }
+        if (nextSessions[id]) nextSessions[id] = { ...clearInterruptedError(nextSessions[id]), unread: false }
         set({
           mode: 'chat',
           activeChatId: id,
@@ -2047,6 +2050,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const data = (await res.json()) as {
           sessions?: Array<{ chatId?: unknown; status?: unknown }>
           approvals?: Array<{ id?: unknown; chatId?: unknown; command?: unknown; prefix?: unknown; description?: unknown; reason?: unknown }>
+          interrupted?: Array<{ chatId?: unknown; prompt?: unknown; updatedAt?: unknown }>
         }
         serverApprovals.clear()
         for (const a of data.approvals ?? []) {
@@ -2093,6 +2097,35 @@ export const useChatStore = create<ChatState>()((set, get) => {
             status: null,
             unread: true,
           })
+        }
+        // Unfinished turn journals (app quit/crashed mid-turn): show an Interrupted row until opened or resolved.
+        const interruptedIds = new Set<string>()
+        for (const it of data.interrupted ?? []) {
+          if (typeof it.chatId !== 'string' || !it.chatId) continue
+          interruptedIds.add(it.chatId)
+          if (it.chatId === activeKey || live.has(it.chatId)) continue
+          const cur = st.sessions[it.chatId]
+          if (cur && (cur.isStreaming || cur.isCompressing)) continue
+          if (cur && cur.error?.title === INTERRUPTED_ERROR_TITLE) continue
+          updateSession(it.chatId, {
+            chatId: it.chatId,
+            mode: 'chat',
+            isStreaming: false,
+            remote: false,
+            waitingApproval: false,
+            status: null,
+            error: {
+              code: 'unknown',
+              title: INTERRUPTED_ERROR_TITLE,
+              message: 'Interrupted — open the chat to continue or discard it.',
+              actions: [],
+            },
+          })
+        }
+        for (const [key, sess] of Object.entries(get().sessions)) {
+          if (sess.error?.title !== INTERRUPTED_ERROR_TITLE) continue
+          if (interruptedIds.has(key) || key === activeKey) continue
+          updateSession(key, { error: null })
         }
       } catch {
         /* inbox is best-effort */
