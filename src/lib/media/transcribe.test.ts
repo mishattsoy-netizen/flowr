@@ -282,3 +282,19 @@ describe('transcribeAttachment', () => {
     await expect(transcribeAttachment({ vaultDir, asset: wrongKind, config: BASE_CFG, deps })).rejects.toMatchObject({ code: 'wrong_attachment_kind' })
   })
 })
+
+describe('live dictation capability', () => {
+  it('cloud Gemini transcription is live-capable, local models only tiny/base/small', async () => {
+    const { isLiveTranscriptionModel } = await import('./liveCapability')
+    expect(isLiveTranscriptionModel('gemini:gemini-transcribe-1')).toBe(true)
+    expect(isLiveTranscriptionModel('GEMINI:gemini-3.5-flash-lite')).toBe(true)
+    expect(isLiveTranscriptionModel('tiny')).toBe(true)
+    expect(isLiveTranscriptionModel('base')).toBe(true)
+    expect(isLiveTranscriptionModel('small')).toBe(true)
+    expect(isLiveTranscriptionModel('medium')).toBe(false)
+    expect(isLiveTranscriptionModel('large-v3-turbo')).toBe(false)
+    // Empty / unknown values fall back to local base on the server → live-capable.
+    expect(isLiveTranscriptionModel('')).toBe(true)
+    expect(isLiveTranscriptionModel(undefined)).toBe(true)
+  })
+})

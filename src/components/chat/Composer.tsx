@@ -37,6 +37,7 @@ import type { EffortLevel } from '@/lib/agent/models/types'
 import { PRESET_IDS, PRESET_META, type AgentPresetId } from '@/lib/agent/presets'
 import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
+import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
@@ -401,6 +402,22 @@ function ContextRing({
 
 // ── Composer ────────────────────────────────────────────────────────────────
 
+/** Upload one recording segment to the transcription route and return its text. */
+async function postTranscribe(blob: Blob, seq: number): Promise<string> {
+  const type = blob.type || 'audio/webm'
+  const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : type.includes('wav') ? 'wav' : 'webm'
+  const formData = new FormData()
+  formData.append('audio', blob, `voice-${seq}.${ext}`)
+  const res = await fetch('/api/ai/chat/transcribe', { method: 'POST', body: formData })
+  const data = (await res.json().catch(() => null)) as { text?: string; error?: string; code?: string } | null
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Transcription failed.') as Error & { code?: string }
+    err.code = data?.code
+    throw err
+  }
+  return (data?.text || '').trim()
+}
+
 export function Composer(props: ComposerProps) {
   const { input, onInput, onKeyDown, onSend, onStop, isStreaming, isCompressing, sendDisabled } = props
   const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
@@ -442,10 +459,15 @@ export function Composer(props: ComposerProps) {
     const len = el.value.length
     el.setSelectionRange(len, len)
   }, [props.focusSignal])
-  const { isRecording, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
+  const { isRecording, startRecording, stopRecording, chunk } = useVoiceRecorder()
   // Latest input value + setter, read when an async transcription finishes.
   const composeStateRef = useRef({ input, onInput })
   composeStateRef.current = { input, onInput }
+  // Voice session bookkeeping: live mode, whether any text arrived yet, first live error, queue.
+  const liveModeRef = useRef(false)
+  const gotTextRef = useRef(false)
+  const liveErrorNotifiedRef = useRef(false)
+  const voiceQueueRef = useRef<Promise<void>>(Promise.resolve())
 
   const loadCfg = useCallback(async (spinner = false) => {
     if (spinner) setRefreshing(true)
@@ -531,49 +553,51 @@ export function Composer(props: ComposerProps) {
     return () => document.removeEventListener('mousedown', onDown)
   }, [])
 
-  // Voice: when recording stops, transcribe the clip with the configured media model
-  // (media.whisper_model — local whisper.cpp or gemini:<model>) and append the text to the input.
+  // Voice chunks: live mode transcribes every ~2.5s segment while speaking; single-shot mode only
+  // gets the final chunk on stop. Text is appended to the input as each segment settles.
   useEffect(() => {
-    if (!audioBlob) return
-    let cancelled = false
-    setTranscribing(true)
-    setVoiceNote('Transcribing your recording…')
-    const type = audioBlob.type || 'audio/webm'
-    const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : type.includes('wav') ? 'wav' : 'webm'
-    const formData = new FormData()
-    formData.append('audio', audioBlob, `voice.${ext}`)
-    void fetch('/api/ai/chat/transcribe', { method: 'POST', body: formData })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => null)) as { text?: string; error?: string; code?: string } | null
-        if (!res.ok) {
-          if (data?.code === 'empty_transcript' || /no speech/i.test(data?.error || '')) {
-            throw new Error('No speech was detected in the recording.')
-          }
-          throw new Error(data?.error || 'Transcription failed.')
-        }
-        return data
-      })
-      .then((data) => {
-        if (cancelled) return
-        const text = (data?.text || '').trim()
-        if (!text) {
-          setVoiceNote('No speech was detected in the recording.')
-          return
-        }
-        const { input: cur, onInput: setCur } = composeStateRef.current
-        setCur(cur.trim().length > 0 ? `${cur.replace(/\s+$/, '')} ${text}` : text)
-        setVoiceNote(null)
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setVoiceNote(err instanceof Error && err.message ? err.message : 'Transcription failed.')
-      })
-      .finally(() => {
-        if (!cancelled) setTranscribing(false)
-      })
-    return () => {
-      cancelled = true
+    if (!chunk) return
+    const { blob, final, seq } = chunk
+    const live = liveModeRef.current
+    if (blob.size < 200) {
+      if (final) {
+        setTranscribing(false)
+        if (!gotTextRef.current) setVoiceNote('No audio was captured — check your microphone and try again.')
+      }
+      return
     }
-  }, [audioBlob])
+    if (final) {
+      setTranscribing(true)
+      setVoiceNote(live ? 'Finishing transcription…' : 'Transcribing your recording…')
+    } else if (!live) {
+      return
+    }
+    voiceQueueRef.current = voiceQueueRef.current.then(async () => {
+      try {
+        const text = await postTranscribe(blob, seq)
+        if (text) {
+          gotTextRef.current = true
+          const { input: cur, onInput: setCur } = composeStateRef.current
+          setCur(cur.trim().length > 0 ? `${cur.replace(/\s+$/, '')} ${text}` : text)
+          if (final) setVoiceNote(null)
+        } else if (final) {
+          setVoiceNote(gotTextRef.current ? null : 'No speech was detected in the recording.')
+        }
+      } catch (err: unknown) {
+        const e = err as Error & { code?: string }
+        const noSpeech = e?.code === 'empty_transcript' || /no speech/i.test(e?.message || '')
+        if (final) {
+          setVoiceNote(noSpeech ? (gotTextRef.current ? null : 'No speech was detected in the recording.') : e?.message || 'Transcription failed.')
+        } else if (!noSpeech && !liveErrorNotifiedRef.current) {
+          // Quiet windows are normal between words; real errors are shown once and recording continues.
+          liveErrorNotifiedRef.current = true
+          setVoiceNote(e?.message || 'Live transcription failed — the recording will be transcribed when you stop.')
+        }
+      } finally {
+        if (final) setTranscribing(false)
+      }
+    })
+  }, [chunk])
 
   const sel: ModelSelection = selection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
   const cap = useMemo(() => reasoningCapability({ provider: sel.provider, model: sel.model }), [sel.provider, sel.model])
@@ -633,7 +657,14 @@ export function Composer(props: ComposerProps) {
       return
     }
     if (transcribing) return
-    void Promise.resolve(startRecording()).catch((err: unknown) => {
+    // Live dictation only for models fast enough to transcribe ~2.5s segments in near real time.
+    const live = isLiveTranscriptionModel(cfg?.media?.whisper_model)
+    liveModeRef.current = live
+    gotTextRef.current = false
+    liveErrorNotifiedRef.current = false
+    voiceQueueRef.current = Promise.resolve()
+    setTranscribing(false)
+    void Promise.resolve(startRecording({ live })).catch((err: unknown) => {
       // startRecording only resolves when the recorder is really running, so "Recording" is
       // never shown for a failed session — the reason appears under the composer instead.
       const msg = err instanceof Error && err.message ? err.message : 'Microphone unavailable — check Windows privacy settings.'
