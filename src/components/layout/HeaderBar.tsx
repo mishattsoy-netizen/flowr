@@ -6,7 +6,7 @@ import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, RotateCcw, Home, MessageCircle,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, Plus, PanelLeft, Columns2,
-  File, Frame, Folder, Search, Pin, ArrowLeftRight, Plug,
+  File, Frame, Folder, Search, ArrowLeftRight, Plug,
   MoreVertical, BookOpen, Pencil, Lock
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -220,8 +220,9 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
  * focus immediately, the 3 most recently opened/edited pages, and the New list.
  * Arrow keys move the highlight, Enter runs it, Escape closes.
  */
-/** Split v2 column controls (5l.2): per-column back/forward history, swap and the radio lock. */
-function ColumnControls({ column }: { column: 'left' | 'right' }) {
+/** Split v2 column controls (5l.2): per-column back/forward history, swap and the radio lock.
+ *  Same size/style as the other column-header buttons and only shown while the column header is hovered. */
+function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; isDesktopEnv: boolean }) {
   const hist = useStore(s => s.columnHistory[column]);
   const colId = useStore(s => (column === 'left' ? s.splitViewLeftId : s.splitViewRightId));
   const locked = useStore(s => s.splitViewLocked === column);
@@ -229,22 +230,31 @@ function ColumnControls({ column }: { column: 'left' | 'right' }) {
   const columnForward = useStore(s => s.columnForward);
   const swapColumns = useStore(s => s.swapColumns);
   const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
-  const btn = 'flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity disabled:opacity-25 disabled:pointer-events-none';
+  const btn = cn(
+    'flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 cursor-pointer transition-opacity',
+    isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7',
+    'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25 disabled:pointer-events-none',
+  );
   return (
-    <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-0.5">
+    <div
+      className={cn(
+        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-0.5 transition-opacity',
+        locked ? 'opacity-100' : 'opacity-0 group-hover/split-header:opacity-100 focus-within:opacity-100',
+      )}
+    >
       <Tooltip content="Back">
-        <button aria-label={`${column} column back`} disabled={hist.idx <= 0} onClick={() => columnBack(column)} className={cn(btn, 'text-[var(--bone-100)]')}>
+        <button aria-label={`${column} column back`} disabled={hist.idx <= 0} onClick={() => columnBack(column)} className={btn}>
           <ChevronLeft strokeWidth={2} className="w-4 h-4" />
         </button>
       </Tooltip>
       <Tooltip content="Forward">
-        <button aria-label={`${column} column forward`} disabled={hist.idx >= hist.stack.length - 1} onClick={() => columnForward(column)} className={cn(btn, 'text-[var(--bone-100)]')}>
+        <button aria-label={`${column} column forward`} disabled={hist.idx >= hist.stack.length - 1} onClick={() => columnForward(column)} className={btn}>
           <ChevronRight strokeWidth={2} className="w-4 h-4" />
         </button>
       </Tooltip>
       <Tooltip content="Swap columns">
-        <button aria-label="Swap columns" onClick={() => swapColumns()} className={cn(btn, 'text-[var(--bone-100)]')}>
-          <ArrowLeftRight strokeWidth={2} className="w-3.5 h-3.5" />
+        <button aria-label="Swap columns" onClick={() => swapColumns()} className={btn}>
+          <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
         </button>
       </Tooltip>
       <Tooltip content={locked ? 'Unlock column' : 'Lock column'}>
@@ -253,10 +263,10 @@ function ColumnControls({ column }: { column: 'left' | 'right' }) {
           aria-pressed={locked}
           disabled={!colId}
           onClick={() => setSplitViewLocked(column)}
-          className={cn(btn, locked ? 'opacity-100' : 'text-[var(--bone-100)]')}
+          className={cn(btn, locked && 'opacity-100')}
           style={locked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
         >
-          <Lock strokeWidth={2} className="w-3.5 h-3.5" fill={locked ? 'currentColor' : 'none'} />
+          <Lock strokeWidth={2} className="w-4 h-4" fill={locked ? 'currentColor' : 'none'} />
         </button>
       </Tooltip>
     </div>
@@ -445,8 +455,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const { isReady: hasHydrated } = useAppReady();
 
-  const splitViewPinned = useStore(s => s.splitViewPinned);
-  const togglePin = useStore(s => s.togglePin);
 
   const isDesktopEnv = isDesktop();
   const isMac = typeof window !== 'undefined' && window.navigator.userAgent.indexOf('Mac') !== -1;
@@ -995,7 +1003,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         {splitViewActive && (
           <div className="flex flex-1 h-full relative" style={{ gap: '8px' }}>
             {/* Mirrors SplitViewLayout: content area = 100vw - px-2(16) - sidebar - gap(8) - [right panel + gap(8)]; left column = pos% - 4px */}
-            <div className="flex items-end h-full min-w-0" style={{ width: `calc( (100vw - ${(leftWidth || 0) + 24 + (rightWidth ? rightWidth + 8 : 0)}px) * ${splitViewPosition / 100} - 4px )`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc( (100vw - ${(leftWidth || 0) + 24 + (rightWidth ? rightWidth + 8 : 0)}px) * ${splitViewPosition / 100} - 4px )`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && !['dashboard', 'chat', 'tracker', 'brain'].includes(splitViewLeftId) && (
                   <div className="h-full flex items-center mr-[3px]">
@@ -1003,25 +1011,27 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   </div>
                 )}
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
-                <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
-                  <Tooltip content="New Entity">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (newItemPopup) { setNewItemPopup(null); return; }
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
-                      }}
-                      className={cn(
-                        `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                      )}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
-                </div>
-                <ColumnControls column="left" />
+                {splitViewLeftId !== 'chat' && (
+                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
+                    <Tooltip content="New Entity">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (newItemPopup) { setNewItemPopup(null); return; }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        }}
+                        className={cn(
+                          `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
+                          newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                        )}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                )}
+                <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
             <div className="flex items-end h-full justify-between min-w-0 flex-1 group/split-header" style={{ paddingLeft: (splitViewRightId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewRightId)) ? (isDesktopEnv ? 30 : 20) : 10, paddingRight: safeRightPadding ?? 8, overflow: 'clip', overflowClipMargin: '2px' }}>
@@ -1032,25 +1042,27 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   </div>
                 )}
                 {splitViewRightId && splitViewRightId !== 'chat' && <StaticTabPill tabId={splitViewRightId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'right'} />}
-                <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
-                  <Tooltip content="New Entity">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (newItemPopup) { setNewItemPopup(null); return; }
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
-                      }}
-                      className={cn(
-                        `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                        newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                      )}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
-                </div>
-                <ColumnControls column="right" />
+                {splitViewRightId !== 'chat' && (
+                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
+                    <Tooltip content="New Entity">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (newItemPopup) { setNewItemPopup(null); return; }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                        }}
+                        className={cn(
+                          `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
+                          newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                        )}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                )}
+                <ColumnControls column="right" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
           </div>
@@ -1067,13 +1079,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               </button>
             </Tooltip>
           </div>
-          {splitViewLeftId && splitViewRightId && (
-            <Tooltip content={splitViewPinned ? "Unpin pair" : "Pin pair"}>
-              <button onClick={togglePin} className={cn(`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`, splitViewPinned ? "bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]")}>
-                <Pin strokeWidth={2} className="w-4 h-4" fill={splitViewPinned ? "currentColor" : "none"} />
-              </button>
-            </Tooltip>
-          )}
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
               <Columns2 strokeWidth={2} className="w-4 h-4" />
