@@ -155,23 +155,102 @@ for notes and stay with the whiteboard effort.
 
 ## Phased plan
 
-### Phase 0 — Inventory, dependencies, codec safety net (no UI change yet)
+### Phase 0 — Inventory, dependencies, codec safety net (no UI change yet) ✅ done (2026-12-23)
 
-- [ ] Inventory all note block types/fields used across existing vault notes and fixtures
+- [x] Inventory all note block types/fields used across existing vault notes and fixtures
       (including nested lists, tables, media grids, colours, alignment, mentions, quote,
       code, math, links).
-- [ ] Add open-source Tiptap packages (core/react/starter-kit + required extensions) and
+- [x] Add open-source Tiptap packages (core/react/starter-kit + required extensions) and
       pin versions; confirm no paid/cloud dependencies. Decide package list from real
       needs (table, task list, link, image, math, mention, code block, etc.).
-- [ ] Build `src/lib/note-editor/codec.ts` Markdown ↔ editor doc; lock serialization for
+- [x] Build `src/lib/note-editor/codec.ts` Markdown ↔ editor doc; lock serialization for
       standard and Flowr-only constructs; write round-trip fixture tests for every
       supported block/mark; document any intentionally lossy edge in this file.
-- [ ] Feature flag / migration path so notes can open in the new editor without rewriting
-      untouched files; keep the old editor available during Phase 1 verification.
-- [ ] Add `docs/note-editor-scope.md` implementation checklist updates as decisions land.
+- [x] Keep the old editor as default; the new codec is standalone and never rewrites
+      untouched files. The feature flag that opens notes in the new editor lands with the
+      Phase 1 UI switch (old editor stays available for comparison until Phase 2).
+- [x] Add `docs/note-editor-scope.md` implementation checklist updates as decisions land.
 
 **Done when:** every representative note fixture round-trips through the codec with no
 data loss; dependency/licence list approved; known serialization choices are documented.
+
+#### Phase 0 implementation notes (2026-12-23)
+
+**Files added**
+- `src/lib/note-editor/types.ts` — Tiptap JSON node/mark types + custom node names
+  (including reserved `flowrInteractive`).
+- `src/lib/note-editor/schema.ts` — real Tiptap extension list used for schema validation
+  and reused by Phase 1: StarterKit (bold/italic/strike/underline/code/link/lists/quotes/
+  codeBlock/heading/paragraph/hardBreak/horizontalRule), `TableKit`, `TaskList`/`TaskItem`,
+  `Image` (+ `mediaWidth`), `TextStyle`/`Color`/`BackgroundColor`, and Flowr custom nodes
+  `dashedList`, `video`, `mediaGrid`/`mediaItem`, `flowrRef`, `inlineMath`, `blockMath`,
+  `flowrAlign` global alignment. `flowrInteractive` is reserved, not implemented.
+- `src/lib/note-editor/codec.ts` — `markdownToDoc`, `docToMarkdown`,
+  `markdownInlineToNodes`; deterministic canonical Markdown, safe inline HTML parsing and
+  style sanitization.
+- `src/lib/note-editor/fixtures.ts` — canonical full-structure Markdown, legacy disk
+  Markdown, literal-line fixture, direct doc cases.
+- `src/lib/note-editor/codec.test.ts` — 27 tests: canonical byte-for-byte serialization,
+  node/mark structure checks, legacy migration fixed-point, old-converter compatibility,
+  inline edge cases, combined marks, unsafe style rejection, math, CRLF, code fences,
+  adjacent list separation, whitespace-boundary marks, Tiptap schema validation for every
+  fixture doc.
+
+**Dependencies (all pinned exact 3.35.3, MIT, bundled locally; no Tiptap Cloud/paid)**
+`@tiptap/core`, `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`,
+`@tiptap/extension-table`, `@tiptap/extension-task-list`, `@tiptap/extension-task-item`,
+`@tiptap/extension-text-style`, `@tiptap/extension-image`.
+
+Math uses custom `inlineMath` / `blockMath` nodes rendered with the existing `katex`
+package. The official `@tiptap/extension-mathematics@3.35.3` was rejected because its
+peer range (`katex ^0.16–0.18`) conflicts with the project's existing `katex@0.19.1`;
+we do not use `--force`/`--legacy-peer-deps`.
+
+**Inventory findings**
+- Current note storage: `notes/*.md` body converted by the legacy `vault/noteFormat.ts`
+  (repo/search/agent tools) and `editor/markdownBlocks.ts` (old editor + Brain previews).
+  Both remain untouched in Phase 0; no note file is rewritten by adding the new codec.
+- Note-relevant `EditorBlock` fields/types: `text` with `style` (`title/heading/
+  subheading/body/mono`), `checklist` (checked, nested children), `bulletList`,
+  `dashedList`, `numberedList`, `quote`, `divider`, `table` (`tableData`), `image` &
+  `video` (`mediaUrl/mediaType/mediaCaption`), media grid (`mediaItems` 2–4 cells),
+  `link` block (`linkUrl`), `align`, `mediaWidth`. Canvas-only types (`shape`, `section`,
+  `frame`, canvas geometry/style fields) are out of scope.
+- Inline content is legacy HTML: `strong/b`, `em/i`, `code`, `br`, normal links,
+  `inline-link-btn` URL pills, `entity-pill` mentions/entity links; old Markdown
+  converter drops underline, strike, inline colors, alignment, dashed lists, media grid
+  layout and link blocks. The new codec preserves all of these except the standalone
+  `link` block, which maps to a normal paragraph with an inline link (existing disk form
+  was already flat Markdown link; no content loss).
+
+**Locked encoding contract**
+| Structure | Canonical Markdown |
+| --- | --- |
+| Headings | `#` / `##` / `###` (legacy levels 4–6 clamp to `###`) |
+| Inline formatting | `**bold**`, `*italic*` (`_italic_` inside bold), `<u>`, `<s>`, `` `code` ``, standard `[label](url)` links, bare URLs |
+| Inline colors | `<span style="color:#…;background-color:#…">…</span>` (only safe hex/rgb/hsl/named colors accepted) |
+| Mentions/pills | `[@Title](flowr:type:id)`, `[pill:Label](url-or-id)` |
+| Lists | `- ` bullet, `1. ` ordered (2-space nesting), `- [ ]` / `- [x]` checklist |
+| Dashed list | `<!-- flowr:list=dashed -->` … `<!-- /flowr:list=dashed -->` wrapping normal `- ` items |
+| Alignment | `<!-- flowr:align=left|center|right|justify -->` before the block |
+| Media width | `<!-- flowr:media width=1..4 -->` before image/video |
+| Media grid | `<!-- flowr:media-grid width=1..4 -->` + image/video lines + `<!-- /flowr:media-grid -->` |
+| Video | `<video src="…" controls></video>` |
+| Math | `$x^2$` inline; `$$\n…\n$$` block |
+| Code | fenced backticks with language info; dynamic fence length if content has backticks |
+| Safe text | literal block-start lines backslash-escaped; HTML fallback for emphasis runs whose boundary is whitespace |
+
+**Known edges locked for later phases**
+- Frontmatter is handled outside the codec by the vault repo; the codec receives/serializes
+  bodies only.
+- Non-list indented child blocks are flattened after the parent (content preserved, no
+  data loss; list nesting, checklist nesting and blockquote children are preserved).
+- The codec always emits block separation with blank lines and stable canonical forms;
+  legacy files are parsed into the same semantics even though their original spacing is
+  normalized only when the note is actually saved.
+- Phase 1 still needs the UI switch (feature flag), Tiptap React renderer, KaTeX views,
+  markdown shortcuts/slash menu, and autosave wiring; none of the visible editor changed
+  in Phase 0.
 
 ### Phase 1 — Solid-page editor basics
 
@@ -277,7 +356,7 @@ mixing into user undo; stale-target edits are rejected safely.
 
 ## Implementation status
 
-- [ ] Phase 0 — inventory/codec/deps
+- [x] Phase 0 — inventory/codec/deps (2026-12-23)
 - [ ] Phase 1 — solid-page editor basics
 - [ ] Phase 2 — note basics concrete
 - [ ] Phase 3 — AI note tools
