@@ -51,7 +51,7 @@ function ActionButton({
       )}
     >
       <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px]"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
         style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
       >
         <Icon strokeWidth={2} className="h-4 w-4" />
