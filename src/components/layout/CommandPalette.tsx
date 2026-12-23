@@ -9,7 +9,7 @@ import { ScrollFade } from '@/components/ui/ScrollFade';
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
-  MessageCircle, MessageCircleDashed, Settings2, LibraryBig, Home, Plug,
+  MessageCircle, MessageCircleDashed, Settings2, LibraryBig, Home, Plug, FolderPlus,
 } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 
@@ -25,15 +25,16 @@ import { cn, stripHtml } from '@/lib/utils';
 
 type IconType = typeof Search;
 
+/**
+ * Chip colours. Reserved page colours (never reused for anything else):
+ * Note #7ea6ff, Canvas #b18cff, Interactive #ffc46b. Accents are unique per action;
+ * default views/pages (Home, Chat, Tasks, Memory, Plugins, Settings) stay mono.
+ */
 const ACTION_COLORS = {
   note: '#7ea6ff',
   canvas: '#b18cff',
-  chat: '#6fe3a8',
-  task: '#ffc46b',
-  memory: '#f78fa7',
-  settings: '#9aa7b8',
-  space: '#64c9f5',
-  home: '#6fe3a8',
+  task: '#f26b9a',
+  vault: '#a3e635',
 } as const;
 
 interface Entry {
@@ -42,8 +43,10 @@ interface Entry {
   label: string;
   sub?: string;
   Icon: IconType;
-  /** Set for coloured-chip rows/tiles (actions, commands); plain icons for pages. */
+  /** Accent colour for action/command chips; undefined = mono chip (default views). */
   color?: string;
+  /** Action rows show an icon chip; page/chat results show a plain icon. */
+  chip?: boolean;
   run: () => void;
 }
 
@@ -155,7 +158,6 @@ export function CommandPalette() {
       {
         key: 'new-chat',
         label: 'New chat',
-        color: ACTION_COLORS.chat,
         Icon: MessageCircle as IconType,
         run: () => {
           close();
@@ -178,7 +180,6 @@ export function CommandPalette() {
       {
         key: 'memory',
         label: 'Memory',
-        color: ACTION_COLORS.memory,
         Icon: LibraryBig as IconType,
         run: () => {
           setActiveEntityId('brain');
@@ -188,7 +189,6 @@ export function CommandPalette() {
       {
         key: 'settings',
         label: 'Settings',
-        color: ACTION_COLORS.settings,
         Icon: Settings2 as IconType,
         run: () => {
           openModal({ kind: 'settings' });
@@ -202,17 +202,17 @@ export function CommandPalette() {
   // ── Commands ("/…") ───────────────────────────────────────────────────────
   const commands = useMemo(
     () => [
-      { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note, Icon: FileText as IconType, shortcut: '/note', aliases: [] as string[], run: () => createPage('note') },
-      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
-      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateId()); close(); } },
-      { id: 'workspace-create', label: 'Create space', description: 'Workspace setup dialog', color: ACTION_COLORS.space, Icon: Folder as IconType, shortcut: '/workspace', aliases: [] as string[], run: () => { openModal({ kind: 'newVault' }); close(); } },
-      { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
-      { id: 'chat', label: 'Go to chat', description: 'Chat page', color: ACTION_COLORS.chat, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },
-      { id: 'temp', label: 'Temporary chat', description: 'New temp chat — nothing is saved', color: ACTION_COLORS.chat, Icon: MessageCircleDashed as IconType, shortcut: '/temp', aliases: ['temp chat', 'temporary'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); useChatStore.getState().startTempChat(); st.setActiveEntityId('chat'); close(); } },
-      { id: 'memory', label: 'Open memory', description: 'Memory & brain', color: ACTION_COLORS.memory, Icon: LibraryBig as IconType, shortcut: '/memory', aliases: ['brain'], run: () => { setActiveEntityId('brain'); close(); } },
-      { id: 'plugins', label: 'Open plugins', description: 'Plugins & skills', color: ACTION_COLORS.space, Icon: Plug as IconType, shortcut: '/plugins', aliases: ['skills'], run: () => { setActiveEntityId('plugins'); close(); } },
-      { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: ACTION_COLORS.home, Icon: Home as IconType, shortcut: '/dashboard', aliases: [], run: () => { setActiveEntityId('dashboard'); close(); } },
-      { id: 'settings', label: 'Open settings', description: 'Application settings', color: ACTION_COLORS.settings, Icon: Settings2 as IconType, shortcut: '/settings', aliases: [], run: () => { openModal({ kind: 'settings' }); close(); } },
+      { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note as string | undefined, Icon: FileText as IconType, shortcut: '/note', aliases: [] as string[], run: () => createPage('note') },
+      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas as string | undefined, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
+      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task as string | undefined, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateId()); close(); } },
+      { id: 'vault-create', label: 'Create vault', description: 'New vault setup dialog', color: ACTION_COLORS.vault as string | undefined, Icon: FolderPlus as IconType, shortcut: '/vault', aliases: ['workspace', 'workspaces', 'space', 'spaces', 'new vault'], run: () => { openModal({ kind: 'newVault' }); close(); } },
+      { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: undefined as string | undefined, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
+      { id: 'chat', label: 'Go to chat', description: 'Chat page', color: undefined as string | undefined, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },
+      { id: 'temp', label: 'Temporary chat', description: 'New temp chat — nothing is saved', color: undefined as string | undefined, Icon: MessageCircleDashed as IconType, shortcut: '/temp', aliases: ['temp chat', 'temporary'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); useChatStore.getState().startTempChat(); st.setActiveEntityId('chat'); close(); } },
+      { id: 'memory', label: 'Open memory', description: 'Memory & brain', color: undefined as string | undefined, Icon: LibraryBig as IconType, shortcut: '/memory', aliases: ['brain'], run: () => { setActiveEntityId('brain'); close(); } },
+      { id: 'plugins', label: 'Open plugins', description: 'Plugins & skills', color: undefined as string | undefined, Icon: Plug as IconType, shortcut: '/plugins', aliases: ['skills'], run: () => { setActiveEntityId('plugins'); close(); } },
+      { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: undefined as string | undefined, Icon: Home as IconType, shortcut: '/dashboard', aliases: [], run: () => { setActiveEntityId('dashboard'); close(); } },
+      { id: 'settings', label: 'Open settings', description: 'Application settings', color: undefined as string | undefined, Icon: Settings2 as IconType, shortcut: '/settings', aliases: [], run: () => { openModal({ kind: 'settings' }); close(); } },
     ],
     [createPage, close, openModal, openTaskPanel, setActiveEntityId],
   );
@@ -262,7 +262,7 @@ export function CommandPalette() {
 
   // ── Sections for the current state ────────────────────────────────────────
   const sections: Section[] = useMemo(() => {
-    const tiles: Omit<Entry, 'idx'>[] = recommended.map((a) => ({ key: a.key, label: a.label, Icon: a.Icon, color: a.color, run: a.run }));
+    const tiles: Omit<Entry, 'idx'>[] = recommended.map((a) => ({ key: a.key, label: a.label, Icon: a.Icon, color: a.color, chip: true, run: a.run }));
     const pageEntry = (e: Entity): Omit<Entry, 'idx'> => ({
       key: e.id,
       label: stripHtml(e.title || 'Untitled'),
@@ -283,7 +283,7 @@ export function CommandPalette() {
           key: 'commands',
           label: 'Commands',
           kind: 'rows',
-          entries: filteredCommands.map((c) => ({ key: c.id, label: c.label, sub: c.shortcut, Icon: c.Icon, color: c.color, run: c.run })),
+          entries: filteredCommands.map((c) => ({ key: c.id, label: c.label, sub: c.shortcut, Icon: c.Icon, color: c.color, chip: true, run: c.run })),
         });
       } else {
         out.push({ key: 'actions', label: 'Recommended', kind: 'tiles', entries: tiles });
@@ -386,6 +386,15 @@ export function CommandPalette() {
     <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{text}</div>
   );
 
+  const chip = (e: Entry) =>
+    e.color ? (
+      <PageTypeChip color={e.color} icon={e.Icon} />
+    ) : (
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+        <e.Icon strokeWidth={2} className="h-4 w-4" />
+      </span>
+    );
+
   const renderTile = (e: Entry) => {
     const active = e.idx === activeIdx;
     return (
@@ -402,7 +411,7 @@ export function CommandPalette() {
             : 'border-[var(--bone-10)] bg-[var(--bone-3)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
         )}
       >
-        <PageTypeChip color={e.color ?? ACTION_COLORS.note} icon={e.Icon} />
+        {chip(e)}
         <span className="min-w-0 flex-1 truncate">{e.label}</span>
       </button>
     );
@@ -419,8 +428,8 @@ export function CommandPalette() {
         onClick={e.run}
         className={cn('flowr-menu-item', active && 'bg-[var(--hover-bg)]')}
       >
-        {e.color ? (
-          <PageTypeChip color={e.color} icon={e.Icon} />
+        {e.chip ? (
+          chip(e)
         ) : (
           <e.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
         )}
@@ -515,16 +524,6 @@ export function CommandPalette() {
 
             {/* Body */}
             <ScrollFade innerRef={listRef} className="flex max-h-[min(54vh,420px)] flex-col gap-1 overflow-y-auto px-1.5 pb-1.5">
-              {noMatchAsk && (
-                <div className="px-2 pb-0.5 pt-1 text-[12.5px] text-[var(--bone-35)]">
-                  Nothing matches “{q}”
-                </div>
-              )}
-              {isCommandMode && filteredCommands.length === 0 && (
-                <div className="px-2 pb-0.5 pt-1 text-[12.5px] text-[var(--bone-35)]">
-                  No matching commands
-                </div>
-              )}
               {indexedSections.map((sec, i) => (
                 <div key={sec.key}>
                   {sectionLabel(sec.label)}

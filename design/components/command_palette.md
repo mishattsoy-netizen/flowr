@@ -27,27 +27,34 @@
 
 | State | Trigger | Body | Right slot |
 |---|---|---|---|
-| **Default** | empty query | Section **Actions** — 2-col grid of coloured tiles: New note, New canvas, New chat, New task, Memory, Settings · divider · Section **Recent** — up to 3 recent pages (plain rows) | star |
+| **Default** | empty query | Section **Actions** — 2-col grid of tiles: New note (blue), New canvas (violet), New chat (mono), New task (rose), Memory (mono), Settings (mono) · divider · Section **Recent** — up to 3 recent pages (plain rows) | star |
 | **Matches** | query, ≥1 page or chat matches | Section **Pages** — up to 10 matching pages (rows, entity icon, title) · divider · Section **Chats** — up to 6 chat sessions matching title (MessageCircle icon; opens the chat in the Chat view, exits split) | star |
-| **Nothing found → Ask** | query, 0 page **and** chat matches | `Nothing matches “…”` notice · Section **Recommended** — the same 6 action tiles · hint `↵ Ask Flowr — opens chat` | **blue send** |
+| **Nothing found → Ask** | query, 0 page **and** chat matches | No notice text · Section **Recommended** — the same 6 action tiles · hint `↵ Ask Flowr — opens chat` | **blue send** |
 | **Ask toggled** | star clicked | empty query: default body · with query: only the `↵ Ask Flowr — opens chat` hint | **blue send** when text |
-| **Commands** | query starts with `/` (ask off) | Section **Commands** — coloured-chip rows with dim shortcut on the right: Create note `/note`, Create canvas `/canvas`, Create task `/task`, Create space `/workspace`, Open tasks `/tasks` (alias `/kanban`), Go to chat `/chat`, Temporary chat `/temp` (new unsaved temp chat), Open memory `/memory` (alias `/brain`), Open plugins `/plugins` (alias `/skills`), Go to home `/dashboard`, Open settings `/settings` · no match: `No matching commands` + Recommended tiles | star |
+| **Commands** | query starts with `/` (ask off) | Section **Commands** — chip rows with dim shortcut on the right: Create note `/note`, Create canvas `/canvas`, Create task `/task`, Create vault `/vault` (aliases `/workspace`, `/space`, `vault` → new vault dialog), Open tasks `/tasks` (alias `/kanban`), Go to chat `/chat`, Temporary chat `/temp`, Open memory `/memory` (alias `/brain`), Open plugins `/plugins` (alias `/skills`), Go to home `/dashboard`, Open settings `/settings` · no match: Recommended tiles only (no notice text) | star |
 
-## Actions (coloured chips — launcher palette)
+## Icon chip colours
 
-| Tile | Icon | Colour |
+**Reserved page colours** — never reused for anything else: **Note `#7ea6ff`**, **Canvas `#b18cff`**,
+**Interactive `#ffc46b`**.
+
+**Coloured action chips** (unique per kind, never repeat):
+
+| Chip | Icon | Colour |
 |---|---|---|
-| New note | FileText | `#7ea6ff` |
-| New canvas | Frame | `#b18cff` |
-| New chat | MessageCircle | `#6fe3a8` |
-| New task | ListTodo | `#ffc46b` |
-| Memory | LibraryBig | `#f78fa7` |
-| Settings | Settings2 | `#9aa7b8` |
-| Create space (command only) | Folder | `#64c9f5` |
-| Go to home (command only) | Home | `#6fe3a8` |
+| Create note / New note | FileText | `#7ea6ff` (reserved for Note) |
+| Create canvas / New canvas | Frame | `#b18cff` (reserved for Canvas) |
+| Create task / New task | ListTodo | `#f26b9a` (rose) |
+| Create vault (`/vault`, aliases `/workspace`, `/space`) | FolderPlus | `#a3e635` (lime) |
 
-Tile: `h-11 rounded-[10px] border bone-10 bg bone-3 p-2` with 28px `PageTypeChip` (18% tint);
-active/hover: `border bone-30 bg bone-6`.
+**Mono chips** — default views/pages and navigation commands are neutral, never coloured:
+New chat, Go to chat, Temporary chat, Open tasks, Open memory, Open plugins, Go to home,
+Open settings, Settings tile, Memory tile. Mono chip = 28px `rounded-[6px]`, `bg var(--bone-6)`,
+`text var(--bone-60)`, icon `strokeWidth 2`.
+
+Tile: `h-11 rounded-[10px] border bone-10 bg bone-3 p-2` with the chip; instant hover/active (no
+transition, 0ms rule) → `border bone-30 bg bone-6`. Search results (pages, chats) use plain
+`bone-60` icons, no chip.
 
 ## Sections
 
