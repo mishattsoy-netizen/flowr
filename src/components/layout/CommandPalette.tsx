@@ -9,12 +9,12 @@ import { ScrollFade } from '@/components/ui/ScrollFade';
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
-  MessageCircle, Settings2, LibraryBig, Home,
+  MessageCircle, MessageCircleDashed, Settings2, LibraryBig, Home, Plug,
 } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 
 /**
- * Command palette (Ctrl+K) — Flowr's Spotlight:
+ * Command palette (Ctrl+Space; editable in Settings → Shortcuts) — Flowr's Spotlight:
  *  - empty query: recommended action tiles (coloured chips, launcher style) + recent pages
  *  - query: page matches; when nothing matches the palette turns into "Ask Flowr":
  *    recommended actions stay visible and the AI star toggle becomes the blue send button
@@ -63,6 +63,7 @@ export function CommandPalette() {
   const openModal = useStore((s) => s.openModal);
   const openTaskPanel = useStore((s) => s.openTaskPanel);
   const addEntity = useStore((s) => s.addEntity);
+  const conversations = useChatStore((s) => s.conversations);
 
   const [query, setQuery] = useState('');
   const [askMode, setAskMode] = useState(false);
@@ -83,6 +84,19 @@ export function CommandPalette() {
     const t = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(t);
   }, [isOpen]);
+
+  // Esc closes the palette even when the input lost focus (global while open).
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, setOpen]);
 
   // Smooth grow/shrink: track the measured content height and let CSS transition it.
   useLayoutEffect(() => {
@@ -188,12 +202,17 @@ export function CommandPalette() {
   // ── Commands ("/…") ───────────────────────────────────────────────────────
   const commands = useMemo(
     () => [
-      { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note, Icon: FileText as IconType, shortcut: '/note', run: () => createPage('note') },
-      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, shortcut: '/canvas', run: () => createPage('canvas') },
-      { id: 'workspace-create', label: 'Create space', description: 'Workspace setup dialog', color: ACTION_COLORS.space, Icon: Folder as IconType, shortcut: '/workspace', run: () => { openModal({ kind: 'newVault' }); close(); } },
-      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/task', run: () => { openTaskPanel(generateId()); close(); } },
-      { id: 'settings', label: 'Open settings', description: 'Application settings', color: ACTION_COLORS.settings, Icon: Settings2 as IconType, shortcut: '/settings', run: () => { openModal({ kind: 'settings' }); close(); } },
-      { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: ACTION_COLORS.home, Icon: Home as IconType, shortcut: '/dashboard', run: () => { setActiveEntityId('dashboard'); close(); } },
+      { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note, Icon: FileText as IconType, shortcut: '/note', aliases: [] as string[], run: () => createPage('note') },
+      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
+      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateId()); close(); } },
+      { id: 'workspace-create', label: 'Create space', description: 'Workspace setup dialog', color: ACTION_COLORS.space, Icon: Folder as IconType, shortcut: '/workspace', aliases: [] as string[], run: () => { openModal({ kind: 'newVault' }); close(); } },
+      { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
+      { id: 'chat', label: 'Go to chat', description: 'Chat page', color: ACTION_COLORS.chat, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },
+      { id: 'temp', label: 'Temporary chat', description: 'New temp chat — nothing is saved', color: ACTION_COLORS.chat, Icon: MessageCircleDashed as IconType, shortcut: '/temp', aliases: ['temp chat', 'temporary'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); useChatStore.getState().startTempChat(); st.setActiveEntityId('chat'); close(); } },
+      { id: 'memory', label: 'Open memory', description: 'Memory & brain', color: ACTION_COLORS.memory, Icon: LibraryBig as IconType, shortcut: '/memory', aliases: ['brain'], run: () => { setActiveEntityId('brain'); close(); } },
+      { id: 'plugins', label: 'Open plugins', description: 'Plugins & skills', color: ACTION_COLORS.space, Icon: Plug as IconType, shortcut: '/plugins', aliases: ['skills'], run: () => { setActiveEntityId('plugins'); close(); } },
+      { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: ACTION_COLORS.home, Icon: Home as IconType, shortcut: '/dashboard', aliases: [], run: () => { setActiveEntityId('dashboard'); close(); } },
+      { id: 'settings', label: 'Open settings', description: 'Application settings', color: ACTION_COLORS.settings, Icon: Settings2 as IconType, shortcut: '/settings', aliases: [], run: () => { openModal({ kind: 'settings' }); close(); } },
     ],
     [createPage, close, openModal, openTaskPanel, setActiveEntityId],
   );
@@ -201,7 +220,13 @@ export function CommandPalette() {
     if (!isCommandMode) return [];
     const term = query.slice(1).toLowerCase().trim();
     if (!term) return commands;
-    return commands.filter((c) => c.id.includes(term) || c.label.toLowerCase().includes(term));
+    return commands.filter(
+      (c) =>
+        c.id.includes(term) ||
+        c.label.toLowerCase().includes(term) ||
+        c.aliases.some((a) => a.includes(term)) ||
+        c.shortcut.slice(1).includes(term),
+    );
   }, [isCommandMode, query, commands]);
 
   // ── Page matches ──────────────────────────────────────────────────────────
@@ -211,6 +236,11 @@ export function CommandPalette() {
       .filter((e) => stripHtml(e.title || '').toLowerCase().includes(qLower) || (e.tags ?? []).some((t) => t.toLowerCase().includes(qLower)))
       .slice(0, 10);
   }, [q, qLower, isCommandMode, entities]);
+
+  const chatMatches = useMemo(() => {
+    if (!q || isCommandMode) return [];
+    return conversations.filter((c) => (c.title || '').toLowerCase().includes(qLower)).slice(0, 6);
+  }, [q, qLower, isCommandMode, conversations]);
 
   const recentPages = useMemo(() => {
     const out: Entity[] = [];
@@ -226,7 +256,7 @@ export function CommandPalette() {
     return out;
   }, [recentEntityIds, entities]);
 
-  const noMatchAsk = !isCommandMode && q.length > 0 && matches.length === 0;
+  const noMatchAsk = !isCommandMode && q.length > 0 && matches.length === 0 && chatMatches.length === 0;
   const askActive = !isCommandMode && (askMode || noMatchAsk);
   const showSend = askActive && q.length > 0;
 
@@ -263,7 +293,27 @@ export function CommandPalette() {
     if (q.length > 0) {
       if (matches.length > 0) {
         out.push({ key: 'pages', label: 'Pages', kind: 'rows', entries: matches.map(pageEntry) });
-      } else {
+      }
+      if (chatMatches.length > 0) {
+        out.push({
+          key: 'chats',
+          label: 'Chats',
+          kind: 'rows',
+          entries: chatMatches.map((c) => ({
+            key: `chat-${c.id}`,
+            label: stripHtml(c.title || 'Untitled chat'),
+            Icon: MessageCircle as IconType,
+            run: () => {
+              close();
+              const st = useStore.getState();
+              if (st.splitViewActive) st.exitSplitView();
+              useStore.getState().setActiveEntityId('chat');
+              void useChatStore.getState().openChat(c.id);
+            },
+          })),
+        });
+      }
+      if (matches.length === 0 && chatMatches.length === 0) {
         // Nothing found → the AI fallback: recommended actions stay available.
         out.push({ key: 'actions', label: 'Recommended', kind: 'tiles', entries: tiles });
       }
@@ -275,7 +325,7 @@ export function CommandPalette() {
       out.push({ key: 'recent', label: 'Recent', kind: 'rows', entries: recentPages.map(pageEntry) });
     }
     return out;
-  }, [recommended, filteredCommands, matches, recentPages, showSend, noMatchAsk, isCommandMode, q.length, setActiveEntityId, close]);
+  }, [recommended, filteredCommands, matches, chatMatches, recentPages, showSend, noMatchAsk, isCommandMode, q.length, setActiveEntityId, close]);
 
   // Assign flat indices in render order for arrow-key navigation.
   const entries: Entry[] = useMemo(() => {
@@ -346,7 +396,7 @@ export function CommandPalette() {
         onMouseEnter={() => setActiveIdx(e.idx)}
         onClick={e.run}
         className={cn(
-          'flex h-11 items-center gap-2 rounded-[10px] border p-2 text-left text-[13px] font-medium tracking-wide transition-colors',
+          'flex h-11 items-center gap-2 rounded-[10px] border p-2 text-left text-[13px] font-medium tracking-wide',
           active
             ? 'border-[var(--bone-30)] bg-[var(--bone-6)] text-[var(--bone-100)]'
             : 'border-[var(--bone-10)] bg-[var(--bone-3)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
@@ -388,14 +438,15 @@ export function CommandPalette() {
   }));
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-start justify-center pt-[14vh]" onClick={close}>
-      <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" />
+    <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" onClick={close}>
+      <div className="absolute inset-0 bg-black/40" />
       <div className="relative w-full max-w-[560px] px-4" onClick={(e) => e.stopPropagation()}>
         <div
           className="overflow-hidden rounded-[14px] border border-[var(--bone-12)] bg-[var(--app-panel)] shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
           style={{
             height: contentH != null ? contentH : undefined,
-            transition: contentH != null ? 'height 180ms cubic-bezier(0.2, 0.8, 0.2, 1)' : undefined,
+            transition: contentH != null ? 'height 150ms cubic-bezier(0.25, 0.9, 0.3, 1)' : undefined,
+            willChange: 'height',
           }}
         >
           <div ref={contentRef} className="flex flex-col">
@@ -466,7 +517,7 @@ export function CommandPalette() {
             <ScrollFade innerRef={listRef} className="flex max-h-[min(54vh,420px)] flex-col gap-1 overflow-y-auto px-1.5 pb-1.5">
               {noMatchAsk && (
                 <div className="px-2 pb-0.5 pt-1 text-[12.5px] text-[var(--bone-35)]">
-                  No pages match “{q}”
+                  Nothing matches “{q}”
                 </div>
               )}
               {isCommandMode && filteredCommands.length === 0 && (

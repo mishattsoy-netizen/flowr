@@ -1,4 +1,4 @@
-# Spec: Command Palette (Ctrl+K) — Flowr's Spotlight
+# Spec: Command Palette (Ctrl+Space) — Flowr's Spotlight
 
 > Redesign 2026-12-23. One floating card, Spotlight/Raycast posture: search-first, actionable
 > defaults, the AI star → blue send morph from the launcher, no footer chrome.
@@ -7,12 +7,14 @@
 
 ## Surface
 
-- Backdrop: `bg-black/35 backdrop-blur-sm`, card centred at `pt-[14vh]`, `max-w-[560px]`.
+- Backdrop: `bg-black/40` (no blur — keeps the height animation cheap), card **vertically and horizontally centered** (`items-center justify-center p-4`), `max-w-[560px]`.
+- Shortcut: **Ctrl+Space** by default (`commandPalette` in `SHORTCUT_GROUPS` → tokens `["Mod","Space"]` = Ctrl+Space on Windows/Linux, ⌘+Space on macOS; on macOS rebind to Ctrl+Space in Settings). It is editable in **Settings → Shortcuts** (`flowr.shortcuts` localStorage override + `flowr:shortcuts-changed` event); the global handler lives in `Shell.tsx` (`matchesShortcut(e, 'commandPalette')` → `toggleCommandPalette()`), and the sidebar Search hint (`SidebarUtilityLinks`) renders the current binding via `bindingLabel('commandPalette')`.
 - Card: `rounded-[14px]`, `border var(--bone-12)`, `bg var(--app-panel)`, `shadow 0 24px 64px rgba(0,0,0,.55)`.
 - **No footer.** No "Navigate / Open / ESC" bar — shortcuts are discoverable (Esc, ↑/↓, ↵).
 - **Smooth resize:** the card height follows the measured content (`ResizeObserver` →
-  `height` style with `transition: height 180ms cubic-bezier(.2,.8,.2,1)`); shrinking and growing
-  when typing are animated, no entrance animation.
+  `height` style with `transition: height 150ms cubic-bezier(.25,.9,.3,1)` + `will-change: height`,
+  backdrop without blur so each frame is cheap); shrinking and growing when typing are animated, no
+  entrance animation. Action tiles have **no hover transition** (0ms mandate).
 - Input row (always): Search icon (→ `Command` icon in `/` mode), 14.5px input, right slot:
   - **AI star toggle** (custom `/Main brand icons/Ai star.svg` mask, never a lucide sparkle) — off:
     muted icon; on (`aria-pressed`): blue tint + blue glyph.
@@ -26,10 +28,10 @@
 | State | Trigger | Body | Right slot |
 |---|---|---|---|
 | **Default** | empty query | Section **Actions** — 2-col grid of coloured tiles: New note, New canvas, New chat, New task, Memory, Settings · divider · Section **Recent** — up to 3 recent pages (plain rows) | star |
-| **Matches** | query, ≥1 page matches title/tags | Section **Pages** — up to 10 matching pages (rows, entity icon, title) | star |
-| **Nothing found → Ask** | query, 0 matches | `No pages match “…”` notice · Section **Recommended** — the same 6 action tiles · hint `↵ Ask Flowr — opens chat` | **blue send** |
+| **Matches** | query, ≥1 page or chat matches | Section **Pages** — up to 10 matching pages (rows, entity icon, title) · divider · Section **Chats** — up to 6 chat sessions matching title (MessageCircle icon; opens the chat in the Chat view, exits split) | star |
+| **Nothing found → Ask** | query, 0 page **and** chat matches | `Nothing matches “…”` notice · Section **Recommended** — the same 6 action tiles · hint `↵ Ask Flowr — opens chat` | **blue send** |
 | **Ask toggled** | star clicked | empty query: default body · with query: only the `↵ Ask Flowr — opens chat` hint | **blue send** when text |
-| **Commands** | query starts with `/` (ask off) | Section **Commands** — coloured-chip rows: Create note, Create canvas, Create space, Create task, Open settings, Go to home; dim shortcut (`/note`…) on the right · no match: `No matching commands` + Recommended tiles | star |
+| **Commands** | query starts with `/` (ask off) | Section **Commands** — coloured-chip rows with dim shortcut on the right: Create note `/note`, Create canvas `/canvas`, Create task `/task`, Create space `/workspace`, Open tasks `/tasks` (alias `/kanban`), Go to chat `/chat`, Temporary chat `/temp` (new unsaved temp chat), Open memory `/memory` (alias `/brain`), Open plugins `/plugins` (alias `/skills`), Go to home `/dashboard`, Open settings `/settings` · no match: `No matching commands` + Recommended tiles | star |
 
 ## Actions (coloured chips — launcher palette)
 
@@ -58,5 +60,5 @@ active/hover: `border bone-30 bg bone-6`.
 
 - ↑/↓ cycle the flat list (tiles + rows in render order, wraps), hover also sets the highlight,
   Enter runs the highlighted entry, or sends the query when the send button is showing.
-- Esc closes; click on backdrop closes; opening resets query + ask mode and focuses the input.
+- Esc closes even when the input lost focus (global listener while open; pressing the palette shortcut again toggles it closed); click on backdrop closes; opening resets query + ask mode and focuses the input.
 - Asking opens a new chat in the Chat view (exits split if active) and sends the prompt.

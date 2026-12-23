@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Plug, Search } from "lucide-react";
 import { useStore } from "@/data/store";
 import { cn } from "@/lib/utils";
-import { currentPlatform, formatShortcut, type Platform } from "@/lib/platform";
+import { currentPlatform, type Platform } from "@/lib/platform";
+import { bindingLabel, SHORTCUTS_CHANGED_EVENT } from "@/lib/shortcuts";
 
 /**
  * Two rows above the profile box, styled exactly like the other sidebar
@@ -22,12 +23,17 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
   const activeEntityId = useStore((s) => s.activeEntityId);
 
   const [platform, setPlatform] = useState<Platform>("windows");
+  const [hintTick, setHintTick] = useState(0);
   useEffect(() => {
     setPlatform(currentPlatform());
+    const onChanged = () => setHintTick((t) => t + 1);
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, onChanged);
   }, []);
 
   const pluginsActive = activeEntityId === "plugins";
-  const searchHint = formatShortcut(["Mod", "K"], platform);
+  // Current binding for the command palette (default Ctrl+Space; editable in Settings → Shortcuts).
+  const searchHint = hintTick >= 0 ? bindingLabel("commandPalette", undefined, platform) : "";
 
   if (collapsed) {
     return (

@@ -23,6 +23,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { AIAssistant } from '../assistant/AIAssistant';
 import { TaskInspectorPanel } from '../tracker/TaskInspectorPanel';
 import { CommandPalette } from './CommandPalette';
+import { matchesShortcut } from '@/lib/shortcuts';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -119,11 +120,15 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'r') {
           e.preventDefault();
           window.location.reload();
+        } else if (matchesShortcut(e, 'commandPalette')) {
+          // Command palette (default Ctrl+Space on Windows/Linux, ⌘+Space on macOS — editable in Settings → Shortcuts).
+          e.preventDefault();
+          toggleCommandPalette();
         }
       };
     window.addEventListener('keydown', handleNavigationShortcuts);
     return () => window.removeEventListener('keydown', handleNavigationShortcuts);
-  }, []);
+  }, [toggleCommandPalette]);
 
   // Global Copy Event Interceptor: Enforces plain text copying to prevent custom styling and background colors from leaking
   useEffect(() => {
