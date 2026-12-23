@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
   ArrowDown,
   ArrowLeft,
@@ -65,6 +66,13 @@ interface TableSettingsState {
   x: number;
   y: number;
   sub: 'align' | 'borders' | null;
+}
+
+interface TableDragState {
+  lineY: number;
+  left: number;
+  width: number;
+  dim: { left: number; top: number; width: number; height: number } | null;
 }
 
 interface ResizeStrip {
@@ -343,8 +351,6 @@ function menuItemRows(
   index: number,
   rowCount: number,
   colCount: number,
-  canUp: boolean,
-  canDown: boolean,
 ): TableMenuItem[] {
   const items: TableMenuItem[] =
     kind === 'row'
@@ -362,11 +368,7 @@ function menuItemRows(
           { id: 'col-down', label: 'Move column right', icon: ArrowRight, disabled: index >= colCount - 1 },
           { id: 'delete-col', label: 'Delete column', icon: Trash2, danger: true, disabled: colCount <= 1 },
         ];
-  return [
-    ...items,
-    { id: 'table-up', label: 'Move table up', icon: ArrowUp, disabled: !canUp },
-    { id: 'table-down', label: 'Move table down', icon: ArrowDown, disabled: !canDown },
-  ];
+  return items;
 }
 
 function detectColumnBorder(ev: MouseEvent, tableEl: HTMLTableElement) {
@@ -514,6 +516,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [settingsMenu, setSettingsMenu] = useState<TableSettingsState | null>(null);
+  const [tableDrag, setTableDrag] = useState<TableDragState | null>(null);
   const [cornerHot, setCornerHot] = useState(false);
   const [resizeStrip, setResizeStrip] = useState<ResizeStrip | null>(null);
   const [resizing, setResizing] = useState(false);
@@ -1164,7 +1167,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       setSettingsMenu((prev) => {
         if (prev && prev.table === table) return null;
         const width = 196;
-        const height = 158;
+        const height = 224;
         const x = clamp(button.left, 8, Math.max(8, window.innerWidth - width - 8));
         let y = button.bottom + 6;
         if (y + height > window.innerHeight - 8) y = Math.max(8, button.top - height - 6);
@@ -1172,6 +1175,119 @@ export function TableChrome({ editor }: { editor: Editor }) {
       });
     },
     [clearResizeHint],
+  );
+
+  const beginTableSettingsHandle = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>, table: HTMLTableElement) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearResizeHint();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let moved = false;
+      let lastSlot: number | null = null;
+
+      const onMove = (ev: MouseEvent) => {
+        if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+        if (!moved) {
+          moved = true;
+          setMenu(null);
+          setSettingsMenu(null);
+          setCornerHotState(false);
+          dragActiveRef.current = true;
+          document.body.style.cursor = 'grabbing';
+          document.body.style.userSelect = 'none';
+        }
+        const info = tableInfo(editor, table);
+        if (!info) return;
+        const doc = editor.state.doc;
+        const remaining: Array<{ rect: DOMRect | null }> = [];
+        doc.forEach((_node, offset) => {
+          if (offset === info.pos) return;
+          const dom = editor.view.nodeDOM(offset);
+          const el = dom instanceof HTMLElement ? dom : null;
+          remaining.push({ rect: el ? el.getBoundingClientRect() : null });
+        });
+        const edRect = editor.view.dom.getBoundingClientRect();
+        let slot = remaining.length;
+        let lineY = edRect.top;
+        let any = false;
+        for (let k = 0; k < remaining.length; k++) {
+          const r = remaining[k].rect;
+          if (!r) continue;
+          any = true;
+          if (ev.clientY < r.top + r.height / 2) {
+            slot = k;
+            lineY = r.top;
+            break;
+          }
+          lineY = r.bottom;
+        }
+        if (!any) lineY = edRect.top;
+        lastSlot = slot;
+        const wEl = wrapperFor(table);
+        const wRect = wEl?.getBoundingClientRect() ?? null;
+        setTableDrag({
+          lineY,
+          left: edRect.left,
+          width: edRect.width,
+          dim: wRect
+            ? { left: wRect.left, top: wRect.top, width: wRect.width, height: wRect.height }
+            : null,
+        });
+      };
+
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        dragActiveRef.current = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        setTableDrag(null);
+        if (!moved) {
+          openTableSettings(table, rect);
+          return;
+        }
+        const slot = lastSlot;
+        if (slot == null) {
+          requestAnimationFrame(refresh);
+          return;
+        }
+        const info = tableInfo(editor, table);
+        if (!info) {
+          requestAnimationFrame(refresh);
+          return;
+        }
+        const doc = editor.state.doc;
+        const all: ProseMirrorNode[] = [];
+        doc.forEach((node) => all.push(node));
+        const sourceIndex = info.blockIndex;
+        const remaining = all.filter((_node, i) => i !== sourceIndex);
+        const target = clamp(slot, 0, remaining.length);
+        if (target === sourceIndex) {
+          requestAnimationFrame(refresh);
+          return;
+        }
+        const children = [...remaining];
+        children.splice(target, 0, info.node);
+        const newDoc = doc.type.create(doc.attrs, children);
+        const tr = editor.state.tr.replaceWith(0, doc.content.size, newDoc);
+        editor.view.dispatch(tr);
+        hoverRef.current = null;
+        setSettingsMenu(null);
+        setCornerHotState(false);
+        requestAnimationFrame(() => {
+          refresh();
+          updateTableFades();
+        });
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    },
+    [clearResizeHint, editor, openTableSettings, refresh, setCornerHotState, updateTableFades],
   );
 
   if (!geo) return null;
@@ -1325,6 +1441,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const settingsTable = settingsMenu?.table ?? null;
   const settingsWrapper = settingsTable ? wrapperFor(settingsTable) : null;
   const settingsRect = settingsWrapper?.getBoundingClientRect() ?? null;
+  const settingsCan = settingsTable
+    ? tableBlockBounds(editor, settingsTable)
+    : { canUp: false, canDown: false };
   const settingsAlign = settingsTable
     ? (settingsTable.getAttribute('data-align') || 'left').toLowerCase()
     : 'left';
@@ -1424,7 +1543,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
         />
       ) : null}
 
-      {/* Whole-table selection border while the table settings menu is open. */}
+      {/* Whole-table selection highlight while the table settings menu is open: same
+          blue wash + 1px stroke as a focused row/column, applied to the whole table. */}
       {settingsRect ? (
         <div
           data-flowr-table-settings-border
@@ -1434,9 +1554,39 @@ export function TableChrome({ editor }: { editor: Editor }) {
             top: settingsRect.top + 1,
             width: Math.max(0, settingsRect.width - 2),
             height: Math.max(0, settingsRect.height - 2),
-            boxShadow: 'inset 0 0 0 1px #4DA3FF',
+            background: 'rgba(77,163,255,0.075)',
+            boxShadow: 'inset 0 0 0 1px rgba(77,163,255,0.55)',
           }}
         />
+      ) : null}
+
+      {/* Whole-table drag: dim the table + horizontal insertion line. */}
+      {tableDrag ? (
+        <>
+          {tableDrag.dim ? (
+            <div
+              className="pointer-events-none fixed z-[76]"
+              style={{
+                left: tableDrag.dim.left,
+                top: tableDrag.dim.top,
+                width: tableDrag.dim.width,
+                height: tableDrag.dim.height,
+                background: 'var(--app-background)',
+                opacity: 0.66,
+              }}
+            />
+          ) : null}
+          <div
+            data-flowr-table-drop-line
+            className="pointer-events-none fixed z-[140] rounded-full bg-[#4DA3FF]"
+            style={{
+              left: tableDrag.left,
+              top: tableDrag.lineY - 1,
+              width: tableDrag.width,
+              height: 2,
+            }}
+          />
+        </>
       ) : null}
 
       {/* Controls fade in/out as a group; highlights and the caret wash live outside. */}
@@ -1514,20 +1664,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
             pointerEvents: 'auto',
           }}
         >
-          <Tooltip content="Table settings" delay={350} ignoreSuppression>
+          <Tooltip content="Click for table settings · drag to move" delay={350} ignoreSuppression>
             <button
               type="button"
               aria-label="Table settings"
               aria-haspopup="menu"
               aria-expanded={settingsOpenForTable}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openTableSettings(tableEl, e.currentTarget.getBoundingClientRect());
+              onMouseDown={(e) => beginTableSettingsHandle(e, tableEl)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openTableSettings(tableEl, e.currentTarget.getBoundingClientRect());
+                }
               }}
               className={cn(
                 'flex h-7 w-5 items-center justify-center rounded-[6px] transition-colors duration-150',
@@ -1661,8 +1809,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
               menu.index,
               menu.rowCount,
               menu.colCount,
-              menu.canUp,
-              menu.canDown,
             ).map((item) => {
               const Icon = item.icon;
               return (
@@ -1759,6 +1905,48 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   >
                     <span className="flex-1">Borders</span>
                     <ChevronRight className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!settingsCan.canUp}
+                    className={cn(
+                      'flowr-menu-item',
+                      !settingsCan.canUp && 'pointer-events-none opacity-35',
+                    )}
+                    onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: null } : prev))}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      moveTableBlock(editor, table, 'up');
+                      setSettingsMenu(null);
+                      hoverRef.current = null;
+                      setCornerHotState(false);
+                      requestAnimationFrame(refresh);
+                    }}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span className="flex-1">Move table up</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!settingsCan.canDown}
+                    className={cn(
+                      'flowr-menu-item',
+                      !settingsCan.canDown && 'pointer-events-none opacity-35',
+                    )}
+                    onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: null } : prev))}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      moveTableBlock(editor, table, 'down');
+                      setSettingsMenu(null);
+                      hoverRef.current = null;
+                      setCornerHotState(false);
+                      requestAnimationFrame(refresh);
+                    }}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span className="flex-1">Move table down</span>
                   </button>
                   <div className="flowr-menu-divider" />
                   <button
