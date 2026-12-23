@@ -550,7 +550,7 @@ export function CommandPalette() {
                   ) : (
                     <div className="flex flex-col gap-[1px]">{sec.entries.map(renderRow)}</div>
                   )}
-                  {i < indexedSections.length - 1 && <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />}
+                  {i < indexedSections.length - 1 && sec.kind !== 'tiles' && <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />}
                 </div>
               ))}
               {showSend && (
