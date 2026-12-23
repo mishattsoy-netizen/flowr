@@ -303,3 +303,86 @@ Routines / cron with triggers, plugins runtime, MCP client/server, connectors (T
 8. Design: "make me a poster for X" → agent reads `design-workflow` → `design-foundations` → `design-graphics`, picks a design system (`list_design_systems`), builds HTML → PDF in `assets/`, runs `design-audit`; no banned slop pattern in the output.
 9. Design system from a reference: attach a screenshot → `design-brief` extracts tokens → `create_design_system` → new system listed in the prompt index and in Plugins → Design; reuse it on a document.
 10. Flowr doctor: break the config (invalid `flowr.yaml` value) → "fix my app" → `flowr_health` shows the failing check → `flowr_repair` fixes it → verify passes; report in plain words.
+
+## 15. Model-adaptive inputs & outputs — capability-driven media resolution (Slice 5r, proposed 2026-12-24)
+
+Owner's ask: the internals must adapt to the model that is active. Gemini can see images, audio, video and PDFs; some models can generate images; a text-only local model sees none of that. Native capability must be used when the model has it (no unnecessary PDF→text conversion for a vision model), a switch mid-session must just work, and models must be swappable.
+
+### 15.0 Ground truth (what exists today)
+
+- `ModelCapabilities` registry (`src/lib/agent/modelCapabilities.ts`, type in `src/lib/attachments/types.ts`): `vision`, `video`, `pdf`, `audio`, `tools`, `contextWindow`, `maxImageCount`, `maxImageBytes`, `unknown`, `overridden` — detected per provider (LiteLLM/OpenRouter modalities, Gemini list, Ollama `/api/show`, LM Studio) with per-model overrides in `flowr.yaml model_capabilities` (Settings → Models → *Model capabilities override*).
+- Per-chat model is stored on the chat (`model`, `model_provider`, `model_id`; composer model picker switches it) and sent in the chat body (`body.provider`, `body.model`); each turn's `TurnMeta.model` records which model produced it. Per-chat switching already exists.
+- Attachment pipeline is capability-aware for the current turn: native parts when supported; PDF → text or page images; audio/video → `media_transcribe`; non-vision models get the manifest line + image **twin** (generated after a vision turn, `imageTwin.ts`); history replay gives raw parts only to the last 2 attachment-bearing turns; older turns → manifest + twin.
+- Composer already shows a per-chip state and a "Switch to vision model" hint; unsupported attachments disable Send.
+
+**Gaps this slice closes:** (a) capability support is a flat set of booleans — no "native vs derived" choice and no output capabilities; (b) `chatRoute.ts` still reads `cfg.model.*` (the default model) in several capability/attachment paths — the *active per-chat model* must drive all of them; (c) twins/transcripts are produced only eagerly after a vision turn — a switch to a text-only model can leave an attachment with no representation; (d) rules are enforced at attach time (Send blocked) instead of **resolving at send time**; (e) derived views are not cached as first-class sidecar data; (f) no image-generation output path.
+
+### 15.1 A model profile, not booleans
+
+Extend the capability object into a **ModelProfile** (same detection + override sources):
+
+```
+inputs:  { text, image, audio, video, pdf }     // what the model accepts natively
+outputs: { text, image }                         // image = can generate images
+limits:  { contextWindow, maxImageCount, maxImageBytes, maxAudioSeconds?, maxVideoSeconds? }
+tools:   boolean                                 // native tool calling
+```
+
+Per-modality resolution returns one of **`native | derived | none`** instead of a yes/no. The existing Settings override UI is generalised from the 5 booleans to `inputs` + `outputs`; `flowr.yaml model_capabilities` keeps the same keys.
+
+### 15.2 Per-turn resolution at send time (never block attaching)
+
+Each attachment's sidecar meta gains a **derived-view cache** keyed by content hash:
+
+```
+derived: {
+  text?:       { chars, generatedAt }                         // PDF / DOCX / code / csv extract (already produced for text+PDF)
+  pages?:      { count }                                       // PDF page images for vision-only models (already exists)
+  twin?:       { summary, description, ocrText, visualData, model, at }   // image description (imageTwin today)
+  transcript?: { text, source: 'whisper' | 'captions', model, at }        // audio / video transcript (media_transcribe today)
+  poster?:     { dataUrl }                                     // first-frame thumbnail for video (cheap, optional)
+}
+```
+
+At send time, resolved against **the active model of this turn**:
+
+| Attachment | Model supports natively | Else: existing derived view | Else: derive now | Else |
+|---|---|---|---|---|
+| image | native image part | `twin` | twin via a vision-capable model (last vision model used in this chat, else background model if vision-capable) | chip: "needs a vision model" — offer switch / remove |
+| PDF | native PDF part | `text` | text extract (cheap, always) | — |
+| audio | native audio part | `transcript` | transcribe (whisper / captions) — chip says so before Send when it would be slow | — |
+| video | native video part | `transcript` (+ `poster`) | audio-track transcribe (whisper) — **ask/confirm on the chip when > ~2 min** | — |
+| text / code / csv / office | inline text (always) | — | — | — |
+
+- The composer shows per-chip state for the **active model**: *sent natively* · *sent as text (extracted)* · *sent as page images* · *sent as description* · *will be transcribed (~40 s)* · *needs a vision model*. Send is only disabled when nothing can be produced at all, and then with two concrete options (switch model / remove).
+- Derived views are cached on the asset permanently — switching back and forth never re-derives.
+- No silent expensive downgrade: a long transcription on a text-only model is announced on the chip before Send (cheap conversions are automatic).
+
+### 15.3 Mid-session model switch
+
+- The transcript stores attachment **references** (id, name, kind, size), not resolved payloads — so resolution runs per turn and switching the model only changes how the *next* turn's attachments and the replayed history are encoded. No migration, no errors.
+- History replay uses the same resolver: the last 2 attachment-bearing turns get raw parts only for modalities the active model supports natively; older turns stay manifest + best derived view (twin / transcript / text). The manifest line adapts (`video, 41 s — transcript available` vs `not re-sent to this model`).
+- Worked cases: (a) Gemini turn with a video → switch to a text-only model → next question about that video arrives as `transcript` (or twin/poster) — never an error; (b) switch from text-only to Gemini mid-chat → the last 2 attachment turns become native again (the prompt is rebuilt each turn), nothing breaks; (c) missing twin after a switch → lazy derivation via the last vision model used in the chat (or background model if vision-capable), else plain offer to switch.
+- **Fix + test:** every capability lookup in `chatRoute.ts` must use the active model (`body.provider/model`, falling back to the chat's stored model, then `cfg.model`) — today several paths read `cfg.model` directly. Regression test: same chat switched from a vision model to a text-only model resolves the same attachment differently in one turn.
+- UX: one dim line in the model popover when the chat has attachments — *"3 attachments — readable natively by this model"* / *"will be converted (descriptions / transcripts)"*; no blocking dialog, no toast spam.
+
+### 15.4 Output capabilities
+
+- `outputs.image` → a `generate_image({prompt, aspect?, filename?})` tool registered **only** when the chat model supports image output or a dedicated image model is configured (`flowr.yaml media.image_model`: `auto` | `{provider, model}`, picked in Settings → Models as *Image model*). PNG saved to `assets/generated/<slug>.png` and returned as a vault pill; the agent embeds it (`![alt](assets/generated/…)`) in notes, pages and posters.
+- Models that return images inline in a chat reply (Gemini image models): inline image parts are captured, saved to `assets/generated/`, and rendered in the chat as an image block (today they would be dropped).
+- Capability-driven tool visibility: `view_attachment` is not offered to a model without vision; `generate_image` is not offered without an image-capable model — the agent receives the plain fact ("no image model is configured") instead of a callable tool that fails. Tool-count assertions updated.
+- Audio/TTS output (`generate_speech`) is **not** in this slice.
+
+### 15.5 Config & UI changes
+
+- `flowr.yaml`: `media.image_model` (new); `model_capabilities` extended to inputs + outputs (existing keys still valid).
+- Settings → Models: capability override rows gain `image`, `audio`, `video`, `pdf` inputs + `image output`; new *Image model* picker (`auto` = chat model if image-capable).
+- Composer: chips reflect the active model (states above); the model popover shows the attachment compatibility line; nothing else moves.
+
+### 15.6 Verification scenarios
+
+1. **Gemini selected** → attach a photo, a PDF, an audio file and a video → all four sent natively (no PDF→text, no transcription); the reply uses the video content; chips read *sent natively*.
+2. **Switch the same chat to a text-only model** → ask about the video → resolved from `transcript` (or twin for the photo) with no error; the chip says *sent as transcript*; switch back to Gemini → native again, transcription not re-run.
+3. **Image model**: with an image-capable model, `generate_image` appears and saves a PNG into `assets/generated/`; without one, the tool is absent and the agent answers that it can't generate images.
+4. **Override**: mark a model `video: false` in Settings → a video goes through the transcript path.
+5. **No silent downgrade**: a 20-minute video to a text-only model shows *will be transcribed* on the chip before Send.

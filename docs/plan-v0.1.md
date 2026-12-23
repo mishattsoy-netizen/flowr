@@ -815,6 +815,28 @@ Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): vi
 
 ---
 
+## Slice 5r — Model-adaptive inputs & outputs (capability-driven media resolution)
+
+Scope: `docs/agent-internals-scope.md` §15. Runs after 5g; independent of 5q/5n/5o/5p.
+
+### Task 5r.1: ModelProfile + active-model fix
+- [ ] Extend the capability object into a `ModelProfile` (`inputs.{text,image,audio,video,pdf}`, `outputs.{text,image}`, limits, tools) from the same detection + `flowr.yaml model_capabilities` overrides (Settings override UI generalised); **fix every capability lookup in `chatRoute.ts` to use the active model** (`body.provider/model` → chat's stored model → `cfg.model`), not `cfg.model` directly. Tests: same attachment resolves differently when the chat switches vision → text-only.
+
+### Task 5r.2: Derived-view cache + send-time resolver
+- [ ] Attachment sidecar meta gains `derived.{text,pages,twin,transcript,poster}` (reuse extraction + `imageTwin`; add transcript from `media_transcribe`); `resolveAttachment(att, profile)` → `native | derived(view) | derive-now | none`; `chatRoute.ts` uses the resolver for the current turn **and** history replay (last-2-turn raw window per modality; older = manifest + best derived view; manifest text adapts); attaching never blocks — chips show the resolution per active model (native / converted with what / needs a supporting model).
+- [ ] Lazy twin/transcript when missing after a model switch (last vision model used in the chat, else background model if vision-capable, else offer a switch); cached permanently on the asset; long transcriptions announced on the chip before Send (no silent expensive downgrade). Tests.
+
+### Task 5r.3: Switch-model UX
+- [ ] Model popover dim line when a chat has attachments (`3 attachments — readable natively by this model` / `will be converted (descriptions / transcripts)`); chip states for the active model; no blocking dialog. Verify live.
+
+### Task 5r.4: Output capabilities
+- [ ] `ModelProfile.outputs.image` → `generate_image({prompt, aspect?, filename?})` registered only when the chat model or `media.image_model` (Settings → Models *Image model*, `auto` | `{provider, model}`) supports image output; PNG → `assets/generated/<slug>.png` + pill; inline image parts in replies captured to the same folder and rendered in chat; `view_attachment` hidden when the active model has no vision; tool-count tests.
+
+### Task 5r.5: Live verification
+- [ ] Gemini: photo/PDF/audio/video sent natively. Switch the same chat to a text-only model → old video/photo resolved from derived view, no error; switch back → native again, cached. Image model → `generate_image` works; without → tool absent and the agent says so. Override `video:false` → transcript path. **Commit** per task.
+
+---
+
 ## Slice 5n — Agent internals II: memory tools, retrieval feedback, review v2, consolidation, profile
 
 Scope: `docs/agent-internals-scope.md` §8.
