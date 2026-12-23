@@ -34,8 +34,8 @@ export function SmoothScroll() {
       // Apply velocity
       currentY += velocity;
       
-      // Apply friction/resistance (0.9 means it glides, lower means more resistance)
-      velocity *= 0.95;
+      // Apply friction/resistance (0.96 = light glide; lower means more resistance)
+      velocity *= 0.96;
 
       const maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
 
@@ -62,9 +62,6 @@ export function SmoothScroll() {
 
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      // Chat thread owns its scrolling (anchor-to-top, runway, native wheel/trackpad): never hijack
-      // it with the custom wheel-glide, which fought the anchor and caused resistance/teleports.
-      if ((e.target as HTMLElement | null)?.closest?.('.chat-thread-scroll')) return;
 
       // Cheap checks first: trackpad gestures bypass the custom smooth scroll
       // entirely — they have native OS momentum. Only chunky mouse wheels
@@ -87,15 +84,12 @@ export function SmoothScroll() {
         velocity = 0;
       }
 
-      // We use raw e.deltaY to respect high-precision mice, but clamp it 
-      // just in case your OS is sending massive numbers.
+      // Slightly lighter glide than before: a bit more travel per wheel tick and higher cap.
       const rawDelta = Math.max(-100, Math.min(100, e.deltaY));
       
-      // Extremely low sensitivity multiplier
-      velocity += rawDelta * 0.03;
+      velocity += rawDelta * 0.034;
 
-      // Cap the maximum velocity to a slower speed
-      velocity = Math.max(-20, Math.min(20, velocity));
+      velocity = Math.max(-24, Math.min(24, velocity));
 
       if (!rafId) {
         rafId = requestAnimationFrame(update);

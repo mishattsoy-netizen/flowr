@@ -485,24 +485,6 @@ function nearestCellRefNear(dom: HTMLElement, x: number, y: number): CellRef | n
   return validCell({ table, row, col });
 }
 
-function setDragSourceDimmed(
-  table: HTMLTableElement,
-  kind: HandleKind,
-  index: number,
-  dimmed: boolean,
-): void {
-  if (kind === 'row') {
-    const rowEl = table.rows[index];
-    if (!rowEl) return;
-    Array.from(rowEl.cells).forEach((cell) => cell.classList.toggle('flowr-drag-source', dimmed));
-    return;
-  }
-  Array.from(table.rows).forEach((rowEl) => {
-    const cell = rowEl.cells[index];
-    if (cell) cell.classList.toggle('flowr-drag-source', dimmed);
-  });
-}
-
 /** Three dots — horizontal pill with a dot row for columns, vertical pill with a dot column for rows. */
 function HandleGlyph({ orientation }: { orientation: 'column' | 'row' }) {
   return (
@@ -526,6 +508,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const [resizing, setResizing] = useState(false);
 
   const geoRef = useRef<TableGeometry | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const hoverRef = useRef<CellRef | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
@@ -861,7 +844,33 @@ export function TableChrome({ editor }: { editor: Editor }) {
       beginResize(e.clientX, border.table, border.colIndex);
     };
 
-    const onScroll = () => {
+    let scrollIdleTimer: number | null = null;
+    const hideWhileScrolling = (e?: Event) => {
+      const target = e?.target instanceof Element ? e.target : null;
+      if (target && target !== document.documentElement) {
+        const related = target.id === 'note-editor-container' || target.contains(dom) || dom.contains(target);
+        if (!related) return;
+      }
+      const root = rootRef.current;
+      if (root) {
+        root.style.transition = 'none';
+        root.style.opacity = '0';
+        root.style.visibility = 'hidden';
+      }
+      if (scrollIdleTimer != null) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        scrollIdleTimer = null;
+        refresh();
+        updateTableFades();
+        const r = rootRef.current;
+        if (r) {
+          r.style.transition = '';
+          r.style.opacity = '';
+          r.style.visibility = '';
+        }
+      }, 140);
+    };
+    const onEditorChange = () => {
       refresh();
       updateTableFades();
     };
@@ -869,21 +878,22 @@ export function TableChrome({ editor }: { editor: Editor }) {
     observer.observe(dom, { childList: true, subtree: true });
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mousedown', onDown, true);
-    document.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onScroll);
-    editor.on('transaction', onScroll);
-    editor.on('selectionUpdate', onScroll);
+    document.addEventListener('scroll', hideWhileScrolling, true);
+    window.addEventListener('resize', hideWhileScrolling);
+    editor.on('transaction', onEditorChange);
+    editor.on('selectionUpdate', onEditorChange);
     refresh();
     updateTableFades();
     return () => {
       observer.disconnect();
       if (raf) cancelAnimationFrame(raf);
+      if (scrollIdleTimer != null) window.clearTimeout(scrollIdleTimer);
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mousedown', onDown, true);
-      document.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onScroll);
-      editor.off('transaction', onScroll);
-      editor.off('selectionUpdate', onScroll);
+      document.removeEventListener('scroll', hideWhileScrolling, true);
+      window.removeEventListener('resize', hideWhileScrolling);
+      editor.off('transaction', onEditorChange);
+      editor.off('selectionUpdate', onEditorChange);
       if (resizeTimerRef.current != null) window.clearTimeout(resizeTimerRef.current);
       if (hideTimerRef.current != null) {
         window.clearTimeout(hideTimerRef.current);
@@ -950,7 +960,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
           moved = true;
           active = true;
           dragActiveRef.current = true;
-          setDragSourceDimmed(table, kind, index, true);
           setMenu(null);
           setDragging({ kind, from: index, target: index, place, x: ev.clientX, y: ev.clientY });
           document.body.style.cursor = kind === 'row' ? 'grabbing' : 'ew-resize';
@@ -972,7 +981,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
         dragActiveRef.current = false;
-        document.querySelectorAll('.flowr-drag-source').forEach((el) => el.classList.remove('flowr-drag-source'));
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         setDragCursor(null);
@@ -1123,6 +1131,32 @@ export function TableChrome({ editor }: { editor: Editor }) {
     };
   })();
 
+  const dragDim = (() => {
+    if (!dragging) return null;
+    if (dragging.kind === 'row') {
+      const r = tableEl.rows[dragging.from]?.getBoundingClientRect();
+      if (!r) return null;
+      const top = Math.max(r.top, wrapperRect.top + 1);
+      const bottom = Math.min(r.bottom, wrapperRect.bottom - 1);
+      return {
+        left: wrapperRect.left + 1,
+        top,
+        width: Math.max(0, wrapperRect.width - 2),
+        height: Math.max(0, bottom - top),
+      };
+    }
+    const r = tableEl.rows[0]?.cells[dragging.from]?.getBoundingClientRect();
+    if (!r) return null;
+    const left = Math.max(r.left, wrapperRect.left + 1);
+    const right = Math.min(r.right, wrapperRect.right - 1);
+    return {
+      left,
+      top: wrapperRect.top + 1,
+      width: Math.max(0, right - left),
+      height: Math.max(0, wrapperRect.height - 2),
+    };
+  })();
+
   const colHandleLeft = clamp(
     Math.min(Math.max(colRect.left + colRect.width / 2, wrapperRect.left + 20), wrapperRect.right - 20) -
       18,
@@ -1182,6 +1216,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
   return createPortal(
     <div
       data-flowr-table-chrome
+      ref={rootRef}
       className="pointer-events-none fixed inset-0 z-[80]"
     >
       {/* Very light hover wash: neutral, no outlines. */}
@@ -1251,6 +1286,21 @@ export function TableChrome({ editor }: { editor: Editor }) {
             height: focusedRect.height,
             background: 'rgba(77,163,255,0.075)',
             boxShadow: 'inset 0 0 0 1px rgba(77,163,255,0.55)',
+          }}
+        />
+      ) : null}
+
+      {/* Dragged row/column: fade its contents toward the page background (like lower opacity). */}
+      {dragDim ? (
+        <div
+          className="pointer-events-none fixed"
+          style={{
+            left: dragDim.left,
+            top: dragDim.top,
+            width: dragDim.width,
+            height: dragDim.height,
+            background: 'var(--app-background)',
+            opacity: 0.66,
           }}
         />
       ) : null}

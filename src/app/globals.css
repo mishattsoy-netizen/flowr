@@ -3143,11 +3143,6 @@ a:focus:not(:focus-visible),
   margin: 0;
 }
 
-.flowr-tiptap .flowr-drag-source {
-  opacity: 0.34;
-  transition: opacity 120ms ease;
-}
-
 .flowr-tiptap td.selectedCell::after,
 .flowr-tiptap th.selectedCell::after {
   content: '';

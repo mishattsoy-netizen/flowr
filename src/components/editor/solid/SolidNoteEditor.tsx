@@ -190,6 +190,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const tagInputRef = useRef<HTMLInputElement>(null);
 
   const [toolbarPos, setToolbarPos] = useState<ToolbarPosition | null>(null);
+  const toolbarScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const [mentionMenu, setMentionMenu] = useState<MentionMenuState | null>(null);
   const dismissedTriggerRef = useRef<string | null>(null);
@@ -473,15 +474,35 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   useEffect(() => {
     if (!editor) return;
     const onSelection = () => updateToolbar();
+    const editDom = editor.view.dom as HTMLElement;
+    const hideToolbarForScroll = (e: Event) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && target !== document.documentElement) {
+        const related = target.id === 'note-editor-container' || target.contains(editDom) || editDom.contains(target);
+        if (!related) return;
+      }
+      const bar = document.querySelector('.flowr-editor-toolbar') as HTMLElement | null;
+      if (bar) bar.style.visibility = 'hidden';
+      if (toolbarScrollTimerRef.current) clearTimeout(toolbarScrollTimerRef.current);
+      toolbarScrollTimerRef.current = setTimeout(() => {
+        toolbarScrollTimerRef.current = null;
+        updateToolbar();
+        window.setTimeout(() => {
+          const nextBar = document.querySelector('.flowr-editor-toolbar') as HTMLElement | null;
+          if (nextBar) nextBar.style.visibility = '';
+        }, 0);
+      }, 140);
+    };
     editor.on('selectionUpdate', onSelection);
     editor.on('transaction', onSelection);
     window.addEventListener('resize', onSelection);
-    document.addEventListener('scroll', onSelection, true);
+    document.addEventListener('scroll', hideToolbarForScroll, true);
     return () => {
       editor.off('selectionUpdate', onSelection);
       editor.off('transaction', onSelection);
       window.removeEventListener('resize', onSelection);
-      document.removeEventListener('scroll', onSelection, true);
+      document.removeEventListener('scroll', hideToolbarForScroll, true);
+      if (toolbarScrollTimerRef.current) clearTimeout(toolbarScrollTimerRef.current);
     };
   }, [editor, updateToolbar]);
 
