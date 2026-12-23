@@ -43,7 +43,7 @@ function ActionButton({
       onClick={onClick}
       title={disabled ? 'Soon' : undefined}
       className={cn(
-        'flex h-11 items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-2.5 text-left text-[13px] font-medium tracking-wide transition-colors',
+        'flex h-11 items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] p-2 text-left text-[13px] font-medium tracking-wide transition-colors',
         disabled
           ? 'cursor-default opacity-45'
           : 'text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
@@ -51,7 +51,7 @@ function ActionButton({
       )}
     >
       <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px]"
         style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
       >
         <Icon strokeWidth={2} className="h-4 w-4" />
