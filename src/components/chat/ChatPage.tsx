@@ -1603,7 +1603,7 @@ export default function ChatPage() {
         className={cn(
           floatingHeader
             ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] px-7 pb-3 pt-[35px]'
-            : 'flex h-12 shrink-0 items-center justify-between gap-3 pl-[9px] pr-[6px]',
+            : 'flex h-14 shrink-0 items-center justify-between gap-3 pl-3 pr-2.5',
         )}
       >
         {floatingHeader ? (
