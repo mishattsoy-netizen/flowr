@@ -541,7 +541,7 @@ export function CommandPalette() {
             </div>
 
             {/* Body */}
-            <ScrollFade innerRef={listRef} className="flex max-h-[min(54vh,420px)] flex-col gap-1 overflow-y-auto px-1.5 pb-1.5">
+            <ScrollFade innerRef={listRef} className="flex max-h-[min(54vh,420px)] flex-col gap-1 overflow-y-auto px-1.5 pb-3.5">
               {indexedSections.map((sec, i) => (
                 <div key={sec.key}>
                   {sectionLabel(sec.label)}
