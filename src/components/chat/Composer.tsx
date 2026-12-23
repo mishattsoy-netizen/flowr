@@ -413,6 +413,7 @@ export function Composer(props: ComposerProps) {
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
+  const [transcribing, setTranscribing] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -442,6 +443,9 @@ export function Composer(props: ComposerProps) {
     el.setSelectionRange(len, len)
   }, [props.focusSignal])
   const { isRecording, startRecording, stopRecording, audioBlob } = useVoiceRecorder()
+  // Latest input value + setter, read when an async transcription finishes.
+  const composeStateRef = useRef({ input, onInput })
+  composeStateRef.current = { input, onInput }
 
   const loadCfg = useCallback(async (spinner = false) => {
     if (spinner) setRefreshing(true)
@@ -527,10 +531,48 @@ export function Composer(props: ComposerProps) {
     return () => document.removeEventListener('mousedown', onDown)
   }, [])
 
-  // Voice: recording works locally; transcription needs a speech-to-text backend (not wired yet).
+  // Voice: when recording stops, transcribe the clip with the configured media model
+  // (media.whisper_model — local whisper.cpp or gemini:<model>) and append the text to the input.
   useEffect(() => {
     if (!audioBlob) return
-    setVoiceNote('Transcription is not connected yet — type your message instead.')
+    let cancelled = false
+    setTranscribing(true)
+    setVoiceNote('Transcribing your recording…')
+    const type = audioBlob.type || 'audio/webm'
+    const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : type.includes('wav') ? 'wav' : 'webm'
+    const formData = new FormData()
+    formData.append('audio', audioBlob, `voice.${ext}`)
+    void fetch('/api/ai/chat/transcribe', { method: 'POST', body: formData })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as { text?: string; error?: string; code?: string } | null
+        if (!res.ok) {
+          if (data?.code === 'empty_transcript' || /no speech/i.test(data?.error || '')) {
+            throw new Error('No speech was detected in the recording.')
+          }
+          throw new Error(data?.error || 'Transcription failed.')
+        }
+        return data
+      })
+      .then((data) => {
+        if (cancelled) return
+        const text = (data?.text || '').trim()
+        if (!text) {
+          setVoiceNote('No speech was detected in the recording.')
+          return
+        }
+        const { input: cur, onInput: setCur } = composeStateRef.current
+        setCur(cur.trim().length > 0 ? `${cur.replace(/\s+$/, '')} ${text}` : text)
+        setVoiceNote(null)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setVoiceNote(err instanceof Error && err.message ? err.message : 'Transcription failed.')
+      })
+      .finally(() => {
+        if (!cancelled) setTranscribing(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [audioBlob])
 
   const sel: ModelSelection = selection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
@@ -590,7 +632,13 @@ export function Composer(props: ComposerProps) {
       stopRecording()
       return
     }
-    void Promise.resolve(startRecording()).catch(() => setVoiceNote('Microphone unavailable — check Windows privacy settings.'))
+    if (transcribing) return
+    void Promise.resolve(startRecording()).catch((err: unknown) => {
+      // startRecording only resolves when the recorder is really running, so "Recording" is
+      // never shown for a failed session — the reason appears under the composer instead.
+      const msg = err instanceof Error && err.message ? err.message : 'Microphone unavailable — check Windows privacy settings.'
+      setVoiceNote(msg)
+    })
   }
 
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -812,6 +860,13 @@ export function Composer(props: ComposerProps) {
             </button>
           ) : isCompressing ? (
             <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--bone-6)] text-[var(--bone-35)]">
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+            </span>
+          ) : transcribing ? (
+            <span
+              aria-label="Transcribing"
+              className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--bone-6)] text-[var(--bone-35)]"
+            >
               <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             </span>
           ) : hasContent ? (

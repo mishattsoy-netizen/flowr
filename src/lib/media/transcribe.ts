@@ -539,7 +539,8 @@ async function transcribeWithWhisper(opts: {
     }
   }
   if (!parsed) {
-    const seg = parseWhisperText(res.stdout || res.stderr || '')
+    // Only stdout can carry a transcript — stderr is whisper.cpp diagnostics and must never be parsed as speech.
+    const seg = parseWhisperText(res.stdout || '')
     if (seg.length) parsed = { segments: seg, text: seg.map((s) => s.text).join(' ').trim() }
   }
   await fs.rm(`${base}.json`, { force: true }).catch(() => {})
@@ -855,6 +856,95 @@ export async function transcribeAttachment(opts: TranscribeAttachmentOptions): P
     }
     await writeCached(cachePath, result)
     return result
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+export interface TranscribeAudioFileOptions {
+  vaultDir: string
+  /** Absolute path to a local audio file (e.g. a composer voice recording temp file). */
+  filePath: string
+  name?: string
+  config: MediaConfig
+  language?: string
+  deps?: TranscribeDeps
+}
+
+/**
+ * Transcribe a local audio file with the configured transcription model (media.whisper_model —
+ * local whisper.cpp or `gemini:<model>`), without a vault attachment or cache entry. Used by the
+ * composer's voice-recording button (POST /api/ai/chat/transcribe).
+ */
+export async function transcribeAudioFile(opts: TranscribeAudioFileOptions): Promise<TranscriptResult> {
+  const { vaultDir, filePath, config } = opts
+  const deps = opts.deps ?? {}
+  const signal = deps.signal
+  const run = deps.run ?? runMediaCommand
+  const name = opts.name || path.basename(filePath)
+  const language = (opts.language || config.language || '').trim()
+  if (!(await fs.stat(filePath).catch(() => null))) {
+    throw new MediaError('The recording is no longer on disk.', 'missing_file')
+  }
+  deps.onStatus?.('Preparing audio…', false)
+  const ensureFf = deps.ensureFfmpeg ?? (() => ensureFfmpeg(vaultDir, signal))
+  const { ffmpeg, ffprobe } = await ensureFf()
+  const durationSec = await probeDuration(ffprobe, filePath, run, signal)
+  applyDurationGuard(durationSec, config)
+  const tmpDir = path.join(mediaCacheDir(vaultDir), 'tmp', `rec-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`)
+  await fs.mkdir(tmpDir, { recursive: true })
+  const wav = path.join(tmpDir, 'audio16k.wav')
+  const source = { provider: 'direct' as const, title: name, ...(durationSec ? { durationSec } : {}) }
+  try {
+    await ffmpegToWav(ffmpeg, filePath, wav, run, signal)
+    const spec = parseTranscriptionModel(config.whisper_model)
+    if (spec.kind === 'cloud') {
+      const out = await transcribeWithGemini({
+        vaultDir,
+        wav,
+        model: spec.model,
+        language: language && language !== 'auto' ? language : undefined,
+        signal,
+        onStatus: deps.onStatus,
+      })
+      return {
+        version: 1,
+        source,
+        method: 'cloud',
+        engine: 'gemini',
+        model: config.whisper_model || `gemini:${spec.model}`,
+        language: out.language || (language && language !== 'auto' ? language : undefined),
+        text: out.text,
+        segments: out.segments,
+        notice: `Transcribed via Gemini API (${spec.model}).`,
+      }
+    }
+    const model = spec.model
+    const ensureWhisper = deps.ensureWhisper ?? (() => ensureWhisperBinary(vaultDir, signal))
+    const ensureModel = deps.ensureModel ?? ((m) => ensureWhisperModel(vaultDir, m, { signal }))
+    const out = await transcribeWithWhisper({
+      vaultDir,
+      wav,
+      config,
+      language,
+      durationSec,
+      signal,
+      onStatus: deps.onStatus,
+      run,
+      ensureWhisper,
+      ensureModel,
+    })
+    return {
+      version: 1,
+      source,
+      method: 'whisper',
+      engine: 'whisper.cpp',
+      model,
+      language: out.language || (language && language !== 'auto' ? language : undefined),
+      text: out.text,
+      segments: out.segments,
+      notice: 'Transcribed locally (whisper.cpp).',
+    }
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {})
   }
