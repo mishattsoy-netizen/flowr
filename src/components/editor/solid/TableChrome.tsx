@@ -1548,7 +1548,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       {settingsRect ? (
         <div
           data-flowr-table-settings-border
-          className="pointer-events-none fixed z-[75]"
+          className="pointer-events-none fixed"
           style={{
             left: settingsRect.left + 1,
             top: settingsRect.top + 1,
@@ -1565,7 +1565,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
         <>
           {tableDrag.dim ? (
             <div
-              className="pointer-events-none fixed z-[76]"
+              className="pointer-events-none fixed"
               style={{
                 left: tableDrag.dim.left,
                 top: tableDrag.dim.top,
