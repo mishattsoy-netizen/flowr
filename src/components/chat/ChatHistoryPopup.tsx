@@ -83,7 +83,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
           />
         </div>
       ) : null}
-      <div className={cn('p-1.5', expanded && 'max-h-[min(60vh,420px)] overflow-y-auto scrollbar-thin')}>
+      <div className={cn('p-1.5', (expanded || query.trim().length > 0) && 'max-h-[min(60vh,420px)] overflow-y-auto scrollbar-thin')}>
         {visible.length === 0 ? (
           <div className="px-2.5 py-3 text-[12.5px] text-[var(--bone-35)]">No chats found</div>
         ) : (
@@ -119,7 +119,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
         )}
       </div>
       {conversations.length > MAX_COLLAPSED_ROWS ? (
-        <div className="border-t border-[var(--bone-10)] p-1.5">
+        <div className="p-1.5 pt-0">
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
