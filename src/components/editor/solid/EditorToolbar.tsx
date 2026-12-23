@@ -23,6 +23,7 @@ import {
   Redo2,
   SeparatorHorizontal,
   Strikethrough,
+  Table as TableIcon,
   Underline as UnderlineIcon,
   Undo2,
   Unlink,
@@ -768,6 +769,18 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
 
       {menu?.kind === 'more' ? (
         <FloatingMenu anchor={menu.anchor} width={220} onClose={() => setMenu(null)}>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+              setMenu(null);
+            }}
+            className="flowr-menu-item"
+          >
+            <TableIcon className="h-4 w-4" strokeWidth={2} />
+            <span className="flex-1">Table</span>
+          </button>
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}

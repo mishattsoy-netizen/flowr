@@ -3073,27 +3073,61 @@ a:focus:not(:focus-visible),
 }
 
 .flowr-tiptap .tableWrapper {
-  margin: 16px 0;
+  margin: 18px 0 22px;
   overflow-x: auto;
+  padding-bottom: 1px;
 }
 
 .flowr-tiptap table {
   width: 100%;
   min-width: 360px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
-  font-size: 14.5px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 .flowr-tiptap th,
 .flowr-tiptap td {
   position: relative;
-  border: 1px solid var(--bone-10);
-  padding: 7px 10px;
+  border-right: 1px solid var(--bone-8);
+  border-bottom: 1px solid var(--bone-8);
+  padding: 9px 12px;
   vertical-align: top;
   text-align: left;
-  min-width: 84px;
+  min-width: 96px;
+  background: transparent;
+}
+
+.flowr-tiptap tr:first-child > th,
+.flowr-tiptap tr:first-child > td {
+  border-top: 1px solid var(--bone-10);
+}
+
+.flowr-tiptap tr > :first-child {
+  border-left: 1px solid var(--bone-10);
+}
+
+.flowr-tiptap tr:last-child > th,
+.flowr-tiptap tr:last-child > td {
+  border-bottom: 1px solid var(--bone-10);
+}
+
+.flowr-tiptap tr:first-child > :first-child {
+  border-top-left-radius: 10px;
+}
+
+.flowr-tiptap tr:first-child > :last-child {
+  border-top-right-radius: 10px;
+}
+
+.flowr-tiptap tr:last-child > :first-child {
+  border-bottom-left-radius: 10px;
+}
+
+.flowr-tiptap tr:last-child > :last-child {
+  border-bottom-right-radius: 10px;
 }
 
 .flowr-tiptap th {
@@ -3111,19 +3145,23 @@ a:focus:not(:focus-visible),
 .flowr-tiptap th.selectedCell::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border: 1.5px solid var(--brand-blue);
+  border-radius: 2px;
   pointer-events: none;
+  z-index: 3;
 }
 
 .flowr-tiptap .column-resize-handle {
   position: absolute;
-  right: -2px;
+  right: -3px;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 6px;
   background: var(--brand-blue);
+  border-radius: 3px;
   pointer-events: none;
+  z-index: 4;
 }
 
 .flowr-tiptap .resize-cursor {

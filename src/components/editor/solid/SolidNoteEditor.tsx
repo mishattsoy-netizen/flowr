@@ -41,10 +41,11 @@ import { EditorToolbar, toggleDashedList, type ToolbarPosition } from './EditorT
 import {
   NewMentionMenu,
   SlashMenu,
-  TableControls,
   type MentionMenuState,
   type SlashMenuState,
 } from './EditorMenus';
+import { TableChrome } from './TableChrome';
+import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 
 interface SolidNoteEditorProps {
   entity: Entity;
@@ -263,6 +264,39 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           }
         }
         return false;
+      },
+      handlePaste: (view, event) => {
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        if (!text || !text.includes('\n')) return false;
+        const { state } = view;
+        const { $from } = state.selection;
+        for (let d = $from.depth; d > 0; d--) {
+          const name = $from.node(d).type.name;
+          if (name === 'table' || name === 'codeBlock') return false;
+        }
+        const parsed = parseDelimitedTable(text);
+        if (!parsed) return false;
+        let node;
+        try {
+          node = state.schema.nodeFromJSON(tablePasteToTiptap(parsed));
+        } catch {
+          return false;
+        }
+        const tr = state.tr;
+        if (
+          state.selection.empty &&
+          $from.parent.type.name === 'paragraph' &&
+          $from.parent.content.size === 0
+        ) {
+          tr.replaceWith($from.before($from.depth), $from.after($from.depth), node);
+        } else {
+          let depth = $from.depth;
+          while (depth > 1) depth -= 1;
+          tr.insert($from.after(depth), node);
+        }
+        event.preventDefault();
+        view.dispatch(tr.scrollIntoView());
+        return true;
       },
     },
     onUpdate: ({ editor: ed }) => handleUpdateRef.current(ed),
@@ -940,7 +974,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         <EditorToolbar editor={editor} position={toolbarPos} />
       ) : null}
 
-      {editor ? <TableControls editor={editor} /> : null}
+      {editor ? <TableChrome editor={editor} /> : null}
 
       {slashMenu ? (
         <SlashMenu

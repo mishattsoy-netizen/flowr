@@ -352,15 +352,18 @@ old block editor.
 
 ### Phase 2 — Note basics concrete
 
-- [ ] Polish all editor edge cases: list nesting/enter/backspace, table add/remove
-      rows/cols, paste from web/Markdown, empty blocks, image/video/resize, long-document
-      performance, focus/selection stability, keyboard shortcuts list from the spec.
-- [ ] Autosave and error/retry states verified; reload/tab switch/navigation flush;
-      external watcher reload vs dirty buffer tested.
-- [ ] Verify search, mention links, vault export/import, rename/delete, media paths,
-      frontmatter tags/icon/created/updated unchanged.
-- [ ] Remove old visible block editor path / legacy UI after parity and keep regression
-      fixtures green.
+**Progress (2026-12-23): table UX overhaul + tabular paste**
+- Replaced the floating table bar with direct on-table chrome (`src/components/editor/solid/TableChrome.tsx`): hover/active-cell column handle above the column, row handle left of the row, circular `+` buttons right (add column) and bottom-left (add row), subtle row/column/cell highlights.
+- Row/column handles: click for Flowr menu (insert above/below, left/right, move, delete row/column, delete table; disabled when destructive action would empty the table); drag a handle onto another row/column to reorder (pointer-based, one undo step). Live-verified row drag, insert row/column, add buttons, menus.
+- Table visuals refreshed: rounded outer corners, subtle grid using Flowr tokens, header tint, selected cell outline; Tiptap column resizing enabled on border hover (column widths are view-state only and not persisted in Markdown yet).
+- Tabular paste: pasting a Markdown pipe table or spreadsheet TSV into an empty/other block creates an editable table (first row header; inline Markdown parsed for Markdown tables); ordinary prose falls through to normal paste. Tests in `src/lib/note-editor/tablePaste.test.ts`.
+- Toolbar More menu now has **Table** alongside slash `/` → Table.
+
+Still open for Phase 2:
+- [ ] Polish remaining editor edge cases: list nesting/enter/backspace, empty blocks, image/video/resize, long-document performance, focus/selection stability, keyboard shortcuts list from the spec.
+- [ ] Autosave and error/retry states verified; reload/tab switch/navigation flush; external watcher reload vs dirty buffer tested live.
+- [ ] Verify search, mention links, vault export/import, rename/delete, media paths, frontmatter tags/icon/created/updated unchanged.
+- [ ] Remove old visible block editor path / legacy UI after parity and keep regression fixtures green.
 
 **Done when:** the editor is stable enough that AI note tools can build on it; all old
 notes and note workflows are verified; no known data-loss round-trip regressions.

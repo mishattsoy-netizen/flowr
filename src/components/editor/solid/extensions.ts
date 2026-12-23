@@ -409,7 +409,14 @@ export function buildSolidExtensions(): Extensions {
     FlowrRef,
     FlowrInlineMath,
     FlowrBlockMath,
-    TableKit,
+    TableKit.configure({
+      table: {
+        resizable: true,
+        lastColumnResizable: true,
+        cellMinWidth: 80,
+        handleWidth: 6,
+      },
+    }),
     TaskList,
     TaskItem.configure({ nested: true }),
     TextStyle,

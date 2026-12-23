@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Editor } from '@tiptap/react';
 import {
   CheckSquare,
   Code,
@@ -15,8 +14,6 @@ import {
   List,
   ListOrdered,
   Minus,
-  MoreHorizontal,
-  Plus,
   Quote,
   SeparatorHorizontal,
   Sigma,
@@ -331,147 +328,6 @@ export function NewMentionMenu({
             </button>
           ))
         )}
-      </div>
-    </div>
-  );
-}
-
-interface TableMenuPos {
-  left: number;
-  top: number;
-}
-
-export function TableControls({ editor }: { editor: Editor }) {
-  const [pos, setPos] = useState<TableMenuPos | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const update = () => {
-      if (!editor.isEditable || !editor.isActive('table')) {
-        setPos(null);
-        setMenuOpen(false);
-        return;
-      }
-      const dom = editor.view.dom as HTMLElement;
-      const sel = window.getSelection();
-      let selEl: Element | null = null;
-      if (sel?.anchorNode) {
-        selEl =
-          sel.anchorNode.nodeType === Node.ELEMENT_NODE
-            ? (sel.anchorNode as Element)
-            : sel.anchorNode.parentElement;
-      }
-      const activeTable = selEl?.closest('table') ?? dom.querySelector('table');
-      const wrapper = (activeTable?.closest('.tableWrapper') as HTMLElement | null) ?? activeTable;
-      if (!wrapper) {
-        setPos(null);
-        return;
-      }
-      const rect = wrapper.getBoundingClientRect();
-      const top = rect.top - 40 > 8 ? rect.top - 40 : rect.bottom + 8;
-      setPos({
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - 240)),
-        top: Math.max(8, top),
-      });
-    };
-    editor.on('transaction', update);
-    editor.on('selectionUpdate', update);
-    window.addEventListener('resize', update);
-    document.addEventListener('scroll', update, true);
-    update();
-    return () => {
-      editor.off('transaction', update);
-      editor.off('selectionUpdate', update);
-      window.removeEventListener('resize', update);
-      document.removeEventListener('scroll', update, true);
-    };
-  }, [editor]);
-
-  if (!pos) return null;
-
-  return (
-    <div
-      className="fixed z-[95] flex items-center gap-0.5 rounded-[10px] border border-[var(--bone-12)] bg-[#242423] p-1 shadow-[0_6px_18px_rgba(0,0,0,0.32)]"
-      style={{ left: pos.left, top: pos.top }}
-      onMouseDown={(e) => e.preventDefault()}
-    >
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => editor.chain().focus().addRowAfter().run()}
-        className="flex h-7 items-center gap-1 rounded-[7px] px-2 text-[12px] font-medium text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-      >
-        <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-        Row
-      </button>
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => editor.chain().focus().addColumnAfter().run()}
-        className="flex h-7 items-center gap-1 rounded-[7px] px-2 text-[12px] font-medium text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-      >
-        <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-        Column
-      </button>
-      <div className="relative">
-        <button
-          type="button"
-          aria-label="Table options"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setMenuOpen((v) => !v)}
-          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-        >
-          <MoreHorizontal className="h-4 w-4" strokeWidth={2.2} />
-        </button>
-        {menuOpen ? (
-          <div className="flowr-menu absolute right-0 top-full z-[150] mt-1 w-[186px]">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                editor.chain().focus().deleteRow().run();
-                setMenuOpen(false);
-              }}
-              className="flowr-menu-item"
-            >
-              Delete row
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                editor.chain().focus().deleteColumn().run();
-                setMenuOpen(false);
-              }}
-              className="flowr-menu-item"
-            >
-              Delete column
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                editor.chain().focus().toggleHeaderRow().run();
-                setMenuOpen(false);
-              }}
-              className="flowr-menu-item"
-            >
-              Toggle header row
-            </button>
-            <div className="flowr-menu-divider" />
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                editor.chain().focus().deleteTable().run();
-                setMenuOpen(false);
-              }}
-              className="flowr-menu-item-danger"
-            >
-              Delete table
-            </button>
-          </div>
-        ) : null}
       </div>
     </div>
   );
