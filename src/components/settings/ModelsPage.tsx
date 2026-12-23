@@ -1147,7 +1147,7 @@ export function ModelsPage() {
       </SettingsSection>
 
       <SettingsSection label="Model picker in chats">
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--bone-10)] px-4 py-3">
           <div className="min-w-0">
             <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">Show capability icons in the chat picker</div>
             <div className="mt-0.5 text-[11.5px] leading-snug text-[var(--bone-60)]">

@@ -114,6 +114,38 @@ const FlowrHeading = Heading.extend({
   },
 }).configure({ levels: [1, 2, 3] });
 
+const FlowrKeepParagraphBelow = Extension.create({
+  name: 'flowrKeepParagraphBelow',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('flowrKeepParagraphBelow'),
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null;
+          const { doc, schema } = newState;
+          const insertAt: number[] = [];
+          let pos = 0;
+          for (let i = 0; i < doc.childCount; i++) {
+            const node = doc.child(i);
+            if (node.type.name === 'table' || node.type.name === 'horizontalRule') {
+              const next = i + 1 < doc.childCount ? doc.child(i + 1) : null;
+              if (!next || next.type.name !== 'paragraph') {
+                insertAt.push(pos + node.nodeSize);
+              }
+            }
+            pos += node.nodeSize;
+          }
+          if (!insertAt.length) return null;
+          const tr = newState.tr;
+          const paragraph = schema.nodes.paragraph.create();
+          for (const at of insertAt.sort((a, b) => b - a)) tr.insert(at, paragraph);
+          return tr;
+        },
+      }),
+    ];
+  },
+});
+
 const FlowrShortcuts = Extension.create({
   name: 'flowrShortcuts',
   addKeyboardShortcuts() {
@@ -422,6 +454,7 @@ export function buildSolidExtensions(): Extensions {
     FlowrAlign,
     FlowrHeading,
     FlowrShortcuts,
+    FlowrKeepParagraphBelow,
     FlowrHorizontalRule,
     FlowrDashedList,
     FlowrImage,

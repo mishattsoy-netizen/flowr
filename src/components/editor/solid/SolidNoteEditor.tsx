@@ -32,7 +32,7 @@ import { vaultClient } from '@/data/vaultClient';
 import { recordNoteWrite } from '@/data/vaultSync';
 import { markdownToDoc, docToMarkdown } from '@/lib/note-editor/codec';
 import { docToEditorBlocks } from '@/lib/note-editor/legacy';
-import type { NoteDoc } from '@/lib/note-editor/types';
+import type { NoteDoc, NoteNode } from '@/lib/note-editor/types';
 import { blocksToMarkdown as legacyBlocksToMarkdown } from '@/lib/editor/markdownBlocks';
 import { Portal } from '@/components/layout/Portal';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -61,12 +61,50 @@ function initialMarkdownFor(entity: Entity): string {
   return '';
 }
 
+function ensureEmptyParagraphs(doc: NoteDoc): NoteDoc {
+  const content = doc.content ?? [];
+  if (!content.length) return doc;
+  const out: NoteNode[] = [];
+  for (let i = 0; i < content.length; i++) {
+    const node = content[i];
+    out.push(node);
+    if (node.type === 'table' || node.type === 'horizontalRule') {
+      const next = content[i + 1];
+      if (!next || next.type !== 'paragraph') out.push({ type: 'paragraph' });
+    }
+  }
+  return { ...doc, content: out };
+}
+
 function editorDocFromMarkdown(markdown: string): NoteDoc {
   const doc = markdownToDoc(markdown);
   if (!doc.content?.length) {
     return { type: 'doc', content: [{ type: 'paragraph' }] };
   }
-  return doc;
+  return ensureEmptyParagraphs(doc);
+}
+
+/** Put the caret after the last character; non-text endings get an empty paragraph below them. */
+function focusEndOfNote(ed: Editor): void {
+  const { doc, schema } = ed.state;
+  const last = doc.lastChild;
+  if (!last) {
+    ed.chain().focus('end').run();
+    return;
+  }
+  const focusable =
+    last.isTextblock ||
+    ['bulletList', 'orderedList', 'dashedList', 'taskList', 'blockquote'].includes(last.type.name);
+  if (!focusable) {
+    const paragraph = schema.nodes.paragraph.create();
+    const end = doc.content.size;
+    const tr = ed.state.tr.insert(end, paragraph);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(end + 1)));
+    ed.view.dispatch(tr.scrollIntoView());
+    ed.commands.focus();
+    return;
+  }
+  ed.chain().focus('end').run();
 }
 
 function formatDate(date: string | number): string {
@@ -760,8 +798,31 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     <div
       className="note-editor-bg relative flex flex-1 flex-col overflow-hidden"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          editorRef.current?.commands.focus('end');
+        const ed = editorRef.current;
+        if (!ed) return;
+        const target = e.target as HTMLElement | null;
+        if (
+          !target ||
+          target.closest(
+            'textarea, input, button, a, [role="button"], [role="dialog"], [role="menu"], .flowr-tiptap, .flowr-menu, [data-flowr-table-chrome]',
+          )
+        ) {
+          return;
+        }
+        const editorEl = ed.view.dom as HTMLElement;
+        const rect = editorEl.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+        // Left/right blank margins of the note page: deselect.
+        if (e.clientX < rect.left || e.clientX > rect.right) {
+          e.preventDefault();
+          ed.commands.blur();
+          window.getSelection()?.removeAllRanges();
+          return;
+        }
+        // Below the last block: put the caret at the end so typing starts immediately.
+        if (e.clientY > rect.bottom) {
+          e.preventDefault();
+          if (ed.isEditable) focusEndOfNote(ed);
         }
       }}
     >

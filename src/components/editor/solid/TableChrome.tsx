@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
 import {
   ArrowDown,
   ArrowLeft,
@@ -12,7 +11,6 @@ import {
   Plus,
   Table as TableIcon,
   Trash2,
-  Type as TypeIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -331,27 +329,6 @@ function moveTableBlock(editor: Editor, tableEl: HTMLTableElement, direction: 'u
   return true;
 }
 
-function addParagraphBelowTable(editor: Editor, tableEl: HTMLTableElement): boolean {
-  const info = tableInfo(editor, tableEl);
-  if (!info) return false;
-  const after = info.pos + info.node.nodeSize;
-  const doc = editor.state.doc;
-  const nextIsEmptyParagraph =
-    info.blockIndex < doc.childCount - 1 &&
-    doc.child(info.blockIndex + 1).type.name === 'paragraph' &&
-    doc.child(info.blockIndex + 1).content.size === 0;
-  if (nextIsEmptyParagraph) {
-    editor.chain().focus().setTextSelection(after + 1).run();
-    return true;
-  }
-  const para = editor.state.schema.nodes.paragraph.create();
-  const tr = editor.state.tr.insert(after, para);
-  tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
-  editor.view.dispatch(tr.scrollIntoView());
-  editor.commands.focus();
-  return true;
-}
-
 function menuItemRows(
   kind: HandleKind,
   index: number,
@@ -378,7 +355,6 @@ function menuItemRows(
         ];
   return [
     ...items,
-    { id: 'add-paragraph', label: 'Add paragraph below', icon: TypeIcon, disabled: false },
     { id: 'table-up', label: 'Move table up', icon: ArrowUp, disabled: !canUp },
     { id: 'table-down', label: 'Move table down', icon: ArrowDown, disabled: !canDown },
   ];
@@ -454,6 +430,77 @@ function computeDropTarget(
     }
   }
   return { target: rects.length - 1, place: 'after' };
+}
+
+/** Find the nearest cell in a table whose halo (handles / + buttons area) contains the pointer. */
+function nearestCellRefNear(dom: HTMLElement, x: number, y: number): CellRef | null {
+  let best: { table: HTMLTableElement; wrapper: DOMRect; dist: number } | null = null;
+  const tables = Array.from(dom.querySelectorAll('table')) as HTMLTableElement[];
+  for (const table of tables) {
+    const wrapper = wrapperFor(table);
+    if (!wrapper) continue;
+    const rect = wrapper.getBoundingClientRect();
+    if (
+      x < rect.left - CHROME_MARGIN.left ||
+      x > rect.right + CHROME_MARGIN.right ||
+      y < rect.top - CHROME_MARGIN.top ||
+      y > rect.bottom + CHROME_MARGIN.bottom
+    ) {
+      continue;
+    }
+    const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+    const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+    const dist = dx + dy;
+    if (!best || dist < best.dist) best = { table, wrapper: rect, dist };
+  }
+  if (!best) return null;
+  const { table, wrapper: rect } = best;
+  const rows = Array.from(table.rows);
+  if (!rows.length) return null;
+  let row = 0;
+  let bestDy = Infinity;
+  rows.forEach((rowEl, i) => {
+    const r = rowEl.getBoundingClientRect();
+    const center = r.top + r.height / 2;
+    const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : Math.abs(y - center) * 0.01;
+    if (d < bestDy) {
+      bestDy = d;
+      row = i;
+    }
+  });
+  const cells = Array.from(rows[0].cells);
+  if (!cells.length) return null;
+  let col = 0;
+  let bestDx = Infinity;
+  cells.forEach((cell, i) => {
+    const r = cell.getBoundingClientRect();
+    const center = r.left + r.width / 2;
+    const d = x < r.left ? r.left - x : x > r.right ? x - r.right : Math.abs(x - center) * 0.01;
+    if (d < bestDx) {
+      bestDx = d;
+      col = i;
+    }
+  });
+  void rect;
+  return validCell({ table, row, col });
+}
+
+function setDragSourceDimmed(
+  table: HTMLTableElement,
+  kind: HandleKind,
+  index: number,
+  dimmed: boolean,
+): void {
+  if (kind === 'row') {
+    const rowEl = table.rows[index];
+    if (!rowEl) return;
+    Array.from(rowEl.cells).forEach((cell) => cell.classList.toggle('flowr-drag-source', dimmed));
+    return;
+  }
+  Array.from(table.rows).forEach((rowEl) => {
+    const cell = rowEl.cells[index];
+    if (cell) cell.classList.toggle('flowr-drag-source', dimmed);
+  });
 }
 
 /** Three dots — horizontal pill with a dot row for columns, vertical pill with a dot column for rows. */
@@ -775,6 +822,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
           return;
         }
       }
+      // Pointer in the halo around a table (handles / + buttons) wakes the chrome even
+      // before the user has hovered a cell directly.
+      const near = nearestCellRefNear(dom, e.clientX, e.clientY);
+      if (near) {
+        const prev = hoverRef.current;
+        if (!prev || prev.table !== near.table || prev.row !== near.row || prev.col !== near.col) {
+          hoverRef.current = near;
+          refresh();
+        }
+        clearResizeHint();
+        return;
+      }
       if (geoRef.current && isNearChrome(e.clientX, e.clientY, geoRef.current)) {
         clearResizeHint();
         return;
@@ -891,6 +950,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
           moved = true;
           active = true;
           dragActiveRef.current = true;
+          setDragSourceDimmed(table, kind, index, true);
           setMenu(null);
           setDragging({ kind, from: index, target: index, place, x: ev.clientX, y: ev.clientY });
           document.body.style.cursor = kind === 'row' ? 'grabbing' : 'ew-resize';
@@ -912,6 +972,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
         dragActiveRef.current = false;
+        document.querySelectorAll('.flowr-drag-source').forEach((el) => el.classList.remove('flowr-drag-source'));
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         setDragCursor(null);
@@ -958,9 +1019,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       }
       selectTableCell(editor, table, selectRow, selectCol);
       const chain = editor.chain().focus();
-      if (id === 'add-paragraph') {
-        addParagraphBelowTable(editor, table);
-      } else if (id === 'row-above') chain.addRowBefore().run();
+      if (id === 'row-above') chain.addRowBefore().run();
       else if (id === 'row-below') chain.addRowAfter().run();
       else if (id === 'delete-row') chain.deleteRow().run();
       else if (id === 'col-left') chain.addColumnBefore().run();
@@ -1004,12 +1063,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
       selectTableCell(editor, cell.table, rowCount, 0);
       refresh();
     });
-  }, [editor, geo, refresh]);
-
-  const addParagraphBelow = useCallback(() => {
-    if (!geo) return;
-    addParagraphBelowTable(editor, geo.cell.table);
-    requestAnimationFrame(refresh);
   }, [editor, geo, refresh]);
 
   if (!geo) return null;
@@ -1060,32 +1113,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
         height: Math.max(0, bottom - top),
       };
     }
-    const left = Math.max(r.left, wrapperRect.left + 1);
-    const right = Math.min(r.right, wrapperRect.right - 1);
-    return {
-      left,
-      top: wrapperRect.top + 1,
-      width: Math.max(0, right - left),
-      height: Math.max(0, wrapperRect.height - 2),
-    };
-  })();
-
-  const dragDim = (() => {
-    if (!dragging) return null;
-    if (dragging.kind === 'row') {
-      const r = tableEl.rows[dragging.from]?.getBoundingClientRect();
-      if (!r) return null;
-      const top = Math.max(r.top, wrapperRect.top + 1);
-      const bottom = Math.min(r.bottom, wrapperRect.bottom - 1);
-      return {
-        left: wrapperRect.left + 1,
-        top,
-        width: Math.max(0, wrapperRect.width - 2),
-        height: Math.max(0, bottom - top),
-      };
-    }
-    const r = tableEl.rows[0]?.cells[dragging.from]?.getBoundingClientRect();
-    if (!r) return null;
     const left = Math.max(r.left, wrapperRect.left + 1);
     const right = Math.min(r.right, wrapperRect.right - 1);
     return {
@@ -1151,8 +1178,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const addColTop = clamp(wrapperRect.top + 5, 4, window.innerHeight - 30);
   const addRowLeft = Math.max(4, wrapperRect.left);
   const addRowTop = Math.min(wrapperRect.bottom + 5, window.innerHeight - 30);
-  const addTextLeft = Math.min(addRowLeft + 30, window.innerWidth - 30);
-  const addTextTop = addRowTop;
 
   return createPortal(
     <div
@@ -1218,7 +1243,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       {/* Focused row/column (menu open): soft blue fill + 1px blue stroke only here. */}
       {focusedRect ? (
         <div
-          className="pointer-events-none fixed rounded-[2px]"
+          className="pointer-events-none fixed"
           style={{
             left: focusedRect.left,
             top: focusedRect.top,
@@ -1226,20 +1251,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
             height: focusedRect.height,
             background: 'rgba(77,163,255,0.075)',
             boxShadow: 'inset 0 0 0 1px rgba(77,163,255,0.55)',
-          }}
-        />
-      ) : null}
-
-      {/* Dragged row/column: dim the source, no blue highlight. */}
-      {dragDim ? (
-        <div
-          className="pointer-events-none fixed rounded-[2px]"
-          style={{
-            left: dragDim.left,
-            top: dragDim.top,
-            width: dragDim.width,
-            height: dragDim.height,
-            background: 'rgba(0,0,0,0.4)',
           }}
         />
       ) : null}
@@ -1392,28 +1403,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
             className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-30)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        </Tooltip>
-      </div>
-
-      {/* Add paragraph below table */}
-      <div
-        className="fixed"
-        style={{
-          left: addTextLeft,
-          top: addTextTop,
-          pointerEvents: chromeVisible ? 'auto' : 'none',
-        }}
-      >
-        <Tooltip content="Add text paragraph below table" delay={350} ignoreSuppression>
-          <button
-            type="button"
-            aria-label="Add paragraph below table"
-            onClick={addParagraphBelow}
-            onMouseDown={(e) => e.preventDefault()}
-            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-30)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]"
-          >
-            <TypeIcon className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </Tooltip>
       </div>
