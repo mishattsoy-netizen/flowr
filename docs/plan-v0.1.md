@@ -840,6 +840,10 @@ Scope: `docs/agent-internals-scope.md` §8.
 - [ ] Asymmetric writes: with `ask_before=false` the review may `create`/append a normal memory; `update`/`merge`/`archive`/`forget` of an existing memory and every skill op always go to the pending queue. Per-vault memory write mutex (review worker vs live `create_memory`); memory `source.origin: 'review' | 'tool' | 'user'`. Tests.
 - [ ] Idle deferral for automatic reviews: the vault worker holds jobs while a chat turn is running/queued; with a local chat provider it also waits for 15 s quiet + no active local generation (reuse `localModelState()`), max 30 min; a new user turn preempts the running review (job back to the queue, attempts not incremented). Tests.
 
+### Task 5n.7: Self-improvement review notice (Hermes-style strip)
+- [ ] `memoryReview.ts` + `consolidateMemories` write a notice record after each run: `.flowr/cache/memory/review-notices.json` (newest 50 per chat; `{chatId, at, items: [{kind: 'memory' | 'skill' | 'design', action, title, path?}], pending}`); `GET /api/ai/chat/inbox` returns `reviewNotices[]` (newest per chat, dismissed excluded); dismiss endpoint sets `dismissedAt`; tests.
+- [ ] `ReviewNotice` row directly above the composer in `ChatPage.tsx`: AI star icon + "Self-improvement review" + `VaultRefPill` items (memory → Memory page, skill → Plugins → Skills) + `Review` chip (pending panel) + `×` dismiss; one per chat, hidden when nothing was saved, no entrance animation; island row while the review runs. Unit tests + live (review fires → strip appears → pill opens the item → dismiss survives reload).
+
 ---
 
 ## Slice 5o — Agent internals III: security hardening + approval modes
@@ -1130,13 +1134,13 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 
 ### Slice 5g — Interactive pages & inline chat widgets (spec captured)
 > Runs after Slice 5q (design): 5g.1 injects the default design system's `tokens.css`, and the authoring guidance lives in the design bundle (`design-web`, `design-dashboard`). 5g.3's `render_widget` tool and 5g.6's prompt-guard removal touch `tools/index.ts` / `prompt.ts` / the tool-count tests that Slice 5m changes — land them after 5m + 5q. Only 5g.1 (sandboxed renderer) + 5g.2 (message bridge) are conflict-free to build in parallel.
-- Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet).
-- [ ] **5g.1 Shared sandboxed renderer**: HTML/SVG iframe (`sandbox="allow-scripts"`, no same-origin), CSP/network restrictions, auto-resize, design-system CSS variable injection, streaming-safe script execution.
+- Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet) — **read its "Alignment with agent internals" section first: it wins over the captured wording.**
+- [ ] **5g.1 Shared sandboxed renderer**: HTML/SVG iframe (`sandbox="allow-scripts"`, no same-origin), CSP/network restrictions, auto-resize, design-system CSS variable injection (default `design/<slug>/tokens.css` from 5q + app light/dark vars), streaming-safe script execution.
 - [ ] **5g.2 Message bridge**: `sendPrompt`, `openLink`, `vault.*` (pages), `page.storage.get/set/delete/list`, `bridgeVersion`, source/schema validation.
-- [ ] **5g.3 Inline widgets**: `render_widget` tool, message history persistence, toolbar (Save as page / Copy / Download), unavailable fallback, agent guidance + design-system skill.
-- [ ] **5g.4 Interactive pages**: `.page.html` page type in vault/index/sidebar/file tree, create/read/update tools, promote widget to page, per-page storage, vault data bridge, export/templates, tests.
-- [ ] **5g.5 Security + chaos tests**: CSP, bridge validation, size limits, broken page/widget fallback, offline behavior, compiled-library allowlist.
-- [ ] **5g.6 Remove interim guard** (`run_command` `.page.html` block + prompt "not implemented" note) only when 5g lands, and update system prompt/skill docs.
+- [ ] **5g.3 Inline widgets**: `render_widget` tool, message history persistence, toolbar (Save as page / Copy / Download), unavailable fallback, agent guidance in `design-dashboard` / `design-web` + short `## Interactive pages` prompt block.
+- [ ] **5g.4 Interactive pages**: `.page.html` page type in vault/index/sidebar/file tree, tools `list_pages`, `read_page`, `create_page`, `update_page`, promote widget to page, per-page storage, vault data bridge, export/templates, tests.
+- [ ] **5g.5 Security + chaos tests**: CSP, bridge validation, size limits, broken page/widget fallback, offline behavior, compiled-library allowlist, untrusted-content fencing of bridge data (5o.4 rule).
+- [ ] **5g.6 Remove interim guard** (`run_command` `.page.html` block + prompt "not implemented" note) only when 5g lands; extend the Design rule in IDENTITY (5m.1a) to name interactive pages and widgets; update the design skills and system prompt docs.
 
 ### Slice 5i — Activity island (sidebar dynamic island; spec captured)
 - Spec: `docs/dynamic-island-scope.md` (2026-12-22; core shell feature, not a plugin; on/off toggle in Settings → Notifications).

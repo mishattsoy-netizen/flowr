@@ -7,6 +7,20 @@
 
 ---
 
+## Alignment with agent internals (locked 2026-12-23/24 — read this first when building 5g)
+
+This spec was captured 2026-12-22, before the agent-internals slices (5m, 5q) were designed. When building 5g, these rules win over the earlier wording:
+
+- **Runs after Slice 5q** (`docs/agent-internals-scope.md` §5A): the vault's `design/<slug>/` systems (DESIGN.md + tokens.json + tokens.css) are the theming source. §1.2's "design-system skill" is replaced by the **design bundle** skills (`design-foundations`, `design-web`, `design-dashboard`, `design-brief`, `design-audit`). There is no separate `read_design_guidelines` tool — the agent reads its system with `read_design_system(name)` and skills with `read_skill(name)`.
+- **Token injection (5g.1)**: the sandboxed iframe receives the default design system's `tokens.css` (or the system the user names) as CSS variables, plus the app's light/dark theme variables. The agent writes against tokens only — never hex colours. With no `design/` folder present, fall back to the app theme variables only.
+- **Tool names (CRUD, same verbs as the content tools)**: `render_widget` stays as-is; pages use `list_pages`, `read_page`, `create_page`, `update_page` (find/replace `edits[]` preferred; full `code` rewrite allowed with `baseVersion`); deleting goes through `delete_vault_items` (kind `page`). All are always-on — register them in `tools/index.ts`, add labels in `toolLabels.ts` / `statusNarrator.ts`, and update the tool-count assertions in `vaultTools.test.ts` / `chatRoute.test.ts` in the same commit.
+- **Prompt**: the "Interactive pages … NOT implemented yet" rule in IDENTITY (rewritten by 5m.1) is removed by 5g.6; the **Design rule** in IDENTITY (5m.1a) is extended to name interactive pages and inline widgets; the per-widget guidance (§2.3) lives in `design-dashboard` / `design-web` plus a short `## Interactive pages` prompt block — not in the identity text.
+- **Untrusted content**: the 5m untrusted-content rule and 5o.4 fencing apply to page/widget code and to data pages read through the `vault.*` bridge — page code renders bridge data with `textContent`, never `innerHTML`.
+- **Transcript**: widget blocks persist in the chat transcript with the same JSON-comment pattern as tool logs, alongside `TurnMeta.plan` (5m.6) — one `widget` entry in the turn metadata, no second comment format.
+- **Templates & skills (§3.11)**: starter templates ship as files inside the design skills (`templates/*.html`) or as library skills (`bundle: design`); users and the agent add their own page-pattern skills with `create_skill` (5m.5) — no separate template system.
+- **Design systems are user-owned files**: shipped `editorial` / `flowr` are read-only to the agent (`update_design_system` refuses shipped systems and saves a copy under a new slug instead); §6.6's "read-only: design system" row follows this.
+- **Parallel safety**: only 5g.1 (renderer) and 5g.2 (bridge) are conflict-free to build before 5m/5q land; 5g.3 (`render_widget` + page tools), 5g.4 (page type in vault/index/sidebar), 5g.5 and 5g.6 touch shared files (`tools/index.ts`, `prompt.ts`, `transcript.ts`, counts) — land them after 5m + 5q.
+
 ## 0. Context
 
 The app is a local, open-source agent app with a local vault. Current features: notes, whiteboards, kanban tasks, and an agent chat page. The agent is close to Hermes agent (commands, tools, skills, memory, plugins, connectors), but for now its tools only manipulate vault content. A sidebar agent mode is planned.
@@ -33,7 +47,7 @@ Both forms use the same renderer. A chat widget can be promoted to a page.
 ### 1.2 Theming and design system
 
 - Inject CSS variables into the iframe so content follows the app theme (light and dark) automatically: text (`--text-primary`, `--text-secondary`, `--text-muted`), surfaces, borders, radius, fonts, and role colors (accent, danger, success, warning).
-- Ship a design-system **skill** (see 5.2) that tells the agent how to use the variables. The agent should never hardcode colors.
+- Design systems live in `design/<slug>/` with `tokens.css` injected as the variables (Slice 5q); the design bundle skills (`design-foundations`, `design-web`, `design-dashboard`) teach the agent how to use them. The agent should never hardcode colors.
 - Suggested style defaults: flat, no gradients or shadows, sentence case, two font weights, compact layouts.
 
 ### 1.3 Message bridge
@@ -88,7 +102,7 @@ Keep the bridge small and versioned (`bridgeVersion`), so it can grow without br
 }
 ```
 
-An optional `read_design_guidelines` tool (or skill load) returns the design-system rules on demand, so they do not have to live in the main system prompt.
+Design rules and tokens are loaded on demand with `read_skill('design-dashboard')` / `read_design_system(name)` (5q) — there is no separate `read_design_guidelines` tool.
 
 ### 2.3 Agent prompt guidance (add to the agent's instructions or skill)
 
@@ -154,10 +168,10 @@ Pages should declare what they use (for example `notes:read`, `tasks:read`, `tas
 
 | Tool | Purpose |
 |---|---|
-| `page_create` | Create a page (title, code, optional declared capabilities). |
-| `page_read` | Read a page's code and metadata. |
-| `page_edit` | Patch a page with find/replace edits (preferred over rewriting the whole file). |
-| `page_list` | List pages. |
+| `create_page` | Create a page (title, code, optional declared capabilities). |
+| `read_page` | Read a page's code and metadata. |
+| `update_page` | Patch a page with find/replace `edits[]` (preferred over rewriting the whole file); full `code` rewrite needs `baseVersion`. |
+| `list_pages` | List pages. |
 
 **Deleting pages uses the existing `delete_vault_items` tool.** No separate `page_delete`.
 
@@ -166,7 +180,7 @@ The existing vault tools (move, rename, search) should treat pages like any othe
 ### 3.7 Promote chat widget to page
 
 - "Save as page" on a chat widget creates a page from the widget code (the user picks a title and location, or the agent suggests them).
-- The agent can also do this itself by passing a widget's code to `page_create`.
+- The agent can also do this itself by passing a widget's code to `create_page`.
 
 ### 3.8 Version history (recommended)
 
@@ -185,9 +199,9 @@ Keep the last N versions of each page (suggest ~20) with one-click restore. Agen
 
 ### 3.11 Templates and skills
 
-- Ship a design-system skill with the CSS variable reference, bundled libraries, bridge APIs, and examples.
-- Ship a few starter templates the agent can adapt: dashboard, tracker, UI mockup, chart page, report.
-- Users can add their own templates and skills, and the agent follows them when generating pages.
+- Design rules live in the design bundle: `design-dashboard` (CSS variable reference, bridge APIs, chart rules, examples) + `design/<slug>/tokens.css` (5q).
+- Ship a few starter templates the agent can adapt: dashboard, tracker, UI mockup, chart page, report — as `templates/*.html` inside design skills or library skills (`bundle: design`).
+- Users can add their own templates and skills, and the agent follows them when generating pages; the agent can save a page-pattern skill with `create_skill` (5m.5).
 
 ---
 
@@ -300,7 +314,7 @@ Rules:
 | Scope | Examples |
 |---|---|
 | Protected (no agent access) | App binaries and source, app settings, plugin host, other plugins' code and data, credentials, vault internals (index, version store) |
-| Read-only | Skills shipped with the app, the design system, validator rules |
+- Read-only | Skills shipped with the app, `design/<slug>/` systems (agent reads them; writes only through `create_design_system` / `update_design_system` — shipped systems refused, save-a-copy instead), validator rules |
 | Writable | Vault content, pages, the agent's own skills, its own plugin drafts |
 
 **Mechanics:**
