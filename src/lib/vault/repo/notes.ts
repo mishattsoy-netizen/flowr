@@ -17,6 +17,11 @@ function indexDoc(ctx: RepoContext, rel: string, raw: string): void {
   }
 }
 
+/** API Markdown body is normalized CRLF/trailing-newline-free; the file itself is untouched. */
+function cleanBody(body: string): string {
+  return body.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+}
+
 async function findDoc(ctx: RepoContext, id: string, kinds: Array<'note' | 'canvas'>): Promise<{ path: string; kind: 'note' | 'canvas' } | null> {
   const hit = ctx.index
     .listDocs()
@@ -29,6 +34,7 @@ export function notesOps(ctx: RepoContext) {
     const raw = await readText(ctx, pathAbsRel);
     if (raw === null) throw new Error(`note not found: ${pathAbsRel}`);
     const { data, body } = parseMd(raw, NoteFrontmatter, pathAbsRel);
+    const markdown = cleanBody(body);
     return {
       id: data.id,
       title: data.title,
@@ -37,7 +43,8 @@ export function notesOps(ctx: RepoContext) {
       tags: data.tags,
       created: data.created,
       updated: data.updated,
-      blocks: markdownToBlocks(body),
+      blocks: markdownToBlocks(markdown),
+      markdown,
     };
   }
 
@@ -71,10 +78,21 @@ export function notesOps(ctx: RepoContext) {
       updated: now,
     });
     const blocks = input.blocks ?? [];
-    const raw = serializeMd(fm, blocksToMarkdown(blocks));
+    const body = input.markdown !== undefined ? cleanBody(input.markdown) : blocksToMarkdown(blocks);
+    const raw = serializeMd(fm, body);
     await ctx.writer.write(rel, raw);
     indexDoc(ctx, rel, raw);
-    return { id: fm.id, title: fm.title, path: rel, icon: fm.icon, tags: fm.tags, created: now, updated: now, blocks };
+    return {
+      id: fm.id,
+      title: fm.title,
+      path: rel,
+      icon: fm.icon,
+      tags: fm.tags,
+      created: now,
+      updated: now,
+      blocks: input.markdown !== undefined ? markdownToBlocks(body) : blocks,
+      markdown: body,
+    };
   }
 
   async function createCanvas(input: { id?: string; title: string; parentPath?: string }): Promise<CanvasEntity> {
@@ -101,8 +119,17 @@ export function notesOps(ctx: RepoContext) {
     const now = nowIso();
     const next = { ...data, ...(patch.title !== undefined ? { title: patch.title } : {}), ...(patch.tags !== undefined ? { tags: patch.tags } : {}), updated: now };
     if (patch.icon !== undefined) next.icon = patch.icon;
-    const blocks = patch.blocks ?? markdownToBlocks(body);
-    const content = serializeMd(next, blocksToMarkdown(blocks));
+    // Prefer raw Markdown from the solid-page editor; keep the existing body
+    // untouched when only metadata (title/tags/icon) changed so opening a note
+    // never normalizes/rewrites its Markdown implicitly.
+    const bodyText =
+      patch.markdown !== undefined
+        ? cleanBody(patch.markdown)
+        : patch.blocks !== undefined
+          ? blocksToMarkdown(patch.blocks)
+          : cleanBody(body);
+    const blocks = patch.blocks ?? markdownToBlocks(bodyText);
+    const content = serializeMd(next, bodyText);
 
     let target = doc.path;
     if (patch.title !== undefined && patch.title !== data.title) {
@@ -117,7 +144,7 @@ export function notesOps(ctx: RepoContext) {
       await ctx.writer.write(doc.path, content);
       indexDoc(ctx, doc.path, content);
     }
-    return { id, title: next.title, path: target, icon: next.icon, tags: next.tags, created: next.created, updated: now, blocks };
+    return { id, title: next.title, path: target, icon: next.icon, tags: next.tags, created: next.created, updated: now, blocks, markdown: bodyText };
   }
 
   async function updateCanvas(id: string, patch: { title?: string; elements?: Record<string, unknown>[]; background?: CanvasFile['background'] }): Promise<CanvasEntity> {

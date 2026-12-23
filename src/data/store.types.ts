@@ -199,6 +199,8 @@ export interface Entity {
   icon?: string;
   tags?: string[];
   content?: EditorBlock[];
+  /** Raw Markdown body (source of truth for the solid-page note editor). */
+  markdown?: string;
   widgetLayout?: WidgetConfig[];
   spaceId?: string | null;
   /** Vault-relative path: the file for note/canvas, the folder for folder/workspace.

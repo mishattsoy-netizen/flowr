@@ -132,7 +132,7 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       if (!note) return;
       const idx = entities.findIndex((e) => e.id === notes[i].id);
       if (idx !== -1) {
-        entities[idx] = { ...entities[idx], content: note.blocks, tags: note.tags, icon: note.icon, title: note.title };
+        entities[idx] = { ...entities[idx], content: note.blocks, markdown: note.markdown, tags: note.tags, icon: note.icon, title: note.title };
       }
     });
 
@@ -224,7 +224,9 @@ function applyPathToEntity(id: string, path: string): void {
 function notePatchBetween(e: Entity, prev: Entity): UpdateNotePatch {
   const patch: UpdateNotePatch = {};
   if (e.title !== prev.title) patch.title = e.title;
-  if (e.content !== prev.content && JSON.stringify(e.content ?? []) !== JSON.stringify(prev.content ?? [])) {
+  if (e.markdown !== prev.markdown) {
+    patch.markdown = e.markdown ?? '';
+  } else if (e.content !== prev.content && JSON.stringify(e.content ?? []) !== JSON.stringify(prev.content ?? [])) {
     patch.blocks = e.content ?? [];
   }
   const tags = (e.tags ?? []).filter((t) => t && t.trim());
@@ -232,6 +234,37 @@ function notePatchBetween(e: Entity, prev: Entity): UpdateNotePatch {
   if (e.tags !== prev.tags && JSON.stringify(tags) !== JSON.stringify(prevTags)) patch.tags = tags;
   if ((e.icon ?? null) !== (prev.icon ?? null)) patch.icon = e.icon ?? '';
   return patch;
+}
+
+/**
+ * Called by the solid-page editor after its direct raw-Markdown PATCH succeeds:
+ * update the store + vaultSync snapshot for the body only, leaving title/tags
+ * metadata diffs for the normal store-to-vault mirror to flush.
+ */
+export function recordNoteWrite(
+  id: string,
+  note: { markdown: string; blocks?: EditorBlock[]; path?: string },
+): void {
+  const current = useStore.getState().entities.find((e) => e.id === id);
+  if (!current) return;
+  const nextEntity: Entity = {
+    ...current,
+    markdown: note.markdown,
+    ...(note.blocks !== undefined ? { content: note.blocks } : {}),
+    ...(note.path ? { filePath: note.path } : {}),
+    lastModified: Date.now(),
+  };
+  setStoreQuietly((s) => ({
+    entities: s.entities.map((e) => (e.id === id ? nextEntity : e)),
+    lastSaved: Date.now(),
+  }));
+  const prev = prevEntities.get(id) ?? current;
+  prevEntities.set(id, {
+    ...prev,
+    markdown: note.markdown,
+    ...(note.blocks !== undefined ? { content: note.blocks } : {}),
+    ...(note.path ? { filePath: note.path } : {}),
+  });
 }
 
 async function flushNote(id: string): Promise<void> {
@@ -246,7 +279,21 @@ async function flushNote(id: string): Promise<void> {
   }
   const res = await vaultClient.updateNote(id, patch);
   applyPathToEntity(id, res.path);
-  const sent = { ...e, filePath: res.path };
+  let sent: Entity = { ...e, filePath: res.path };
+  // Metadata-only PATCHes return the same body; legacy block edits may have
+  // normalized Markdown server-side — keep the store's raw body in step with it.
+  if (res.markdown !== undefined && res.markdown !== e.markdown) {
+    const synced: Entity = {
+      ...e,
+      filePath: res.path,
+      markdown: res.markdown,
+      ...(res.blocks !== undefined ? { content: res.blocks } : {}),
+    };
+    sent = synced;
+    setStoreQuietly((s) => ({
+      entities: s.entities.map((x) => (x.id === id ? synced : x)),
+    }));
+  }
   prevEntities.set(id, sent);
   // edits made while the request was in flight are written on the next pass
   const latest = useStore.getState().entities.find((x) => x.id === id);
@@ -596,6 +643,7 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
       icon: note.icon,
       tags: note.tags,
       content: note.blocks,
+      markdown: note.markdown,
       pairedEntityId: null,
       syncMode: 'local-only',
       spaceId: VAULT_SPACE_ID,

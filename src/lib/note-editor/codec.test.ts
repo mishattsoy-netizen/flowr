@@ -8,6 +8,7 @@ import {
   LITERAL_LINES_MARKDOWN,
 } from './fixtures';
 import { noteSchemaExtensions } from './schema';
+import { docToEditorBlocks } from './legacy';
 import type { NoteDoc, NoteNode } from './types';
 import { markdownToBlocks } from '@/lib/vault/noteFormat';
 
@@ -304,5 +305,20 @@ describe('note codec — direct documents and edge blocks', () => {
     const parsed = markdownToDoc(md);
     validateDoc(parsed);
     expect(parsed).toEqual(doc);
+  });
+
+  it('produces legacy preview blocks for PDF/preview surfaces', () => {
+    const doc = markdownToDoc(CANONICAL_NOTE_MARKDOWN);
+    const blocks = docToEditorBlocks(doc);
+    expect(blocks.some((b) => b.type === 'text' && b.style === 'title')).toBe(true);
+    expect(blocks.some((b) => b.type === 'image')).toBe(true);
+    expect(blocks.some((b) => b.type === 'table')).toBe(true);
+    expect(blocks.some((b) => b.type === 'checklist')).toBe(true);
+    const quote = blocks.find((b) => b.type === 'quote');
+    expect(quote?.content).toContain('A wise');
+    const mention = blocks.find((b) => b.content.includes('data-mention-ref="flowr:note:n_1234abcd"'));
+    expect(mention).toBeTruthy();
+    // derived only: re-reading the source Markdown still has no marker leak into text
+    expect(blocks.some((b) => b.content.includes('flowr:list=dashed'))).toBe(false);
   });
 });

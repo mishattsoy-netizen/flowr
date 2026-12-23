@@ -13,6 +13,8 @@ export interface NoteEntity {
   created: string;
   updated: string;
   blocks: EditorBlock[];
+  /** Raw Markdown body (source of truth; includes Flowr-only markers the legacy block parser doesn't model). */
+  markdown?: string;
 }
 
 export interface CanvasEntity {
@@ -93,6 +95,8 @@ export interface CreateNoteInput {
   /** e.g. "notes/Flowr" — defaults to "notes" */
   parentPath?: string;
   blocks?: EditorBlock[];
+  /** Raw Markdown body (takes precedence over blocks when provided). */
+  markdown?: string;
   tags?: string[];
   icon?: string;
 }
@@ -100,6 +104,8 @@ export interface CreateNoteInput {
 export interface UpdateNotePatch {
   title?: string;
   blocks?: EditorBlock[];
+  /** Raw Markdown body (preferred for the solid-page editor; preserves Flowr-only markers). */
+  markdown?: string;
   tags?: string[];
   icon?: string;
 }

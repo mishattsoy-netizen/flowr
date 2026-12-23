@@ -2835,3 +2835,392 @@ a:focus:not(:focus-visible),
 .chat-scrollbar-auto.is-scrollbar-visible::-webkit-scrollbar-thumb:hover {
   background-color: var(--bone-30);
 }
+
+/* ───────────────────────── Solid note editor (Tiptap) ───────────────────────── */
+
+.flowr-tiptap {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--bone-100);
+  letter-spacing: -0.005em;
+  caret-color: var(--bone-100);
+  word-break: break-word;
+}
+
+.flowr-tiptap:focus {
+  outline: none;
+}
+
+.flowr-tiptap > :first-child {
+  margin-top: 0;
+}
+
+.flowr-tiptap p {
+  margin: 0 0 11px;
+  min-height: 1.65em;
+}
+
+.flowr-tiptap p:last-child {
+  margin-bottom: 0;
+}
+
+.flowr-tiptap [data-align='center'] {
+  text-align: center;
+}
+
+.flowr-tiptap [data-align='right'] {
+  text-align: right;
+}
+
+.flowr-tiptap [data-align='justify'] {
+  text-align: justify;
+}
+
+.flowr-tiptap strong {
+  font-weight: 650;
+}
+
+.flowr-tiptap em {
+  font-style: italic;
+}
+
+.flowr-tiptap u {
+  text-decoration: underline;
+  text-underline-offset: 2.5px;
+}
+
+.flowr-tiptap s {
+  text-decoration: line-through;
+  color: var(--bone-70);
+}
+
+.flowr-tiptap a:not(.flowr-ref-pill) {
+  color: var(--bone-100);
+  text-decoration: underline;
+  text-decoration-color: var(--bone-30);
+  text-underline-offset: 2.5px;
+  transition: text-decoration-color 120ms ease-out;
+}
+
+.flowr-tiptap a:not(.flowr-ref-pill):hover {
+  text-decoration-color: var(--bone-100);
+}
+
+.flowr-tiptap code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.88em;
+  background: var(--bone-6);
+  border: 1px solid var(--bone-6);
+  border-radius: 5px;
+  padding: 1px 5px;
+  color: var(--bone-90);
+}
+
+.flowr-tiptap pre {
+  margin: 14px 0;
+  padding: 13px 16px;
+  background: var(--bone-3);
+  border: 1px solid var(--bone-6);
+  border-radius: 12px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--bone-90);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.flowr-tiptap pre code {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.flowr-tiptap blockquote {
+  margin: 14px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--bone-15);
+  color: var(--bone-70);
+}
+
+.flowr-tiptap blockquote p {
+  margin-bottom: 6px;
+}
+
+.flowr-tiptap blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.flowr-tiptap hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--bone-12);
+}
+
+.flowr-tiptap ul,
+.flowr-tiptap ol {
+  margin: 6px 0 12px;
+  padding-left: 22px;
+}
+
+.flowr-tiptap li {
+  margin: 4px 0;
+}
+
+.flowr-tiptap li > p {
+  margin-bottom: 4px;
+}
+
+.flowr-tiptap li > p:last-child {
+  margin-bottom: 0;
+}
+
+.flowr-tiptap ul {
+  list-style: disc;
+}
+
+.flowr-tiptap ul > li::marker {
+  color: var(--bone-35);
+}
+
+.flowr-tiptap ol > li::marker {
+  color: var(--bone-60);
+  font-variant-numeric: tabular-nums;
+}
+
+.flowr-tiptap ul[data-flowr-list='dashed'] {
+  list-style: none;
+  padding-left: 18px;
+}
+
+.flowr-tiptap ul[data-flowr-list='dashed'] > li {
+  position: relative;
+}
+
+.flowr-tiptap ul[data-flowr-list='dashed'] > li::before {
+  content: '–';
+  position: absolute;
+  left: -14px;
+  color: var(--bone-60);
+  line-height: 1.65;
+}
+
+.flowr-tiptap ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 5px 0;
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > label {
+  flex-shrink: 0;
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox'] {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--bone-30);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox']:hover {
+  border-color: var(--bone-70);
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox']:checked {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox']:checked::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  border-left: 1.6px solid #fff;
+  border-bottom: 1.6px solid #fff;
+  transform: rotate(-45deg) translateY(-0.5px);
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.flowr-tiptap ul[data-type='taskList'] > li[data-checked='true'] > div {
+  color: var(--bone-60);
+  text-decoration: line-through;
+  text-decoration-color: var(--bone-30);
+}
+
+.flowr-tiptap .tableWrapper {
+  margin: 16px 0;
+  overflow-x: auto;
+}
+
+.flowr-tiptap table {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.flowr-tiptap th,
+.flowr-tiptap td {
+  position: relative;
+  border: 1px solid var(--bone-10);
+  padding: 7px 10px;
+  vertical-align: top;
+  text-align: left;
+  min-width: 84px;
+}
+
+.flowr-tiptap th {
+  background: var(--bone-3);
+  font-weight: 600;
+  color: var(--bone-90);
+}
+
+.flowr-tiptap th p,
+.flowr-tiptap td p {
+  margin: 0;
+}
+
+.flowr-tiptap td.selectedCell::after,
+.flowr-tiptap th.selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--brand-blue);
+  pointer-events: none;
+}
+
+.flowr-tiptap .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--brand-blue);
+  pointer-events: none;
+}
+
+.flowr-tiptap .resize-cursor {
+  cursor: col-resize;
+}
+
+.flowr-heading-row {
+  position: relative;
+}
+
+.flowr-heading-row[data-level='1'] {
+  margin-top: 30px;
+  margin-bottom: 10px;
+}
+
+.flowr-heading-row[data-level='2'] {
+  margin-top: 26px;
+  margin-bottom: 8px;
+}
+
+.flowr-heading-row[data-level='3'] {
+  margin-top: 22px;
+  margin-bottom: 6px;
+}
+
+.flowr-heading-content {
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--bone-100);
+  outline: none;
+  margin: 0;
+}
+
+.flowr-note-sans .flowr-heading-content {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
+.flowr-heading-row.is-collapsed .flowr-heading-content {
+  opacity: 0.86;
+}
+
+.flowr-collapsed-block {
+  display: none !important;
+}
+
+.flowr-heading-arrow {
+  z-index: 2;
+}
+
+.flowr-heading-arrow button {
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+
+.flowr-image-node img,
+.flowr-video-node video {
+  max-height: 70vh;
+}
+
+.flowr-video-node video {
+  background: #000;
+}
+
+.flowr-media-item img,
+.flowr-media-item video {
+  aspect-ratio: 4 / 3;
+  height: auto;
+  max-height: 320px;
+}
+
+.flowr-media-grid {
+  align-items: start;
+}
+
+.flowr-math-inline {
+  display: inline-block;
+  vertical-align: baseline;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.flowr-math-block {
+  display: block;
+  text-align: center;
+  padding: 4px 0;
+  border-radius: 8px;
+}
+
+.flowr-math-node:hover {
+  background: var(--bone-3);
+}
+
+.flowr-tiptap .ProseMirror-selectednode {
+  outline: none;
+}
+
+.flowr-editor-toolbar input {
+  user-select: text;
+}
+

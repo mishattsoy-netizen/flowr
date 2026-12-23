@@ -119,6 +119,33 @@ describe('notes and canvases', () => {
     expect(raw).not.toContain('old');
   });
 
+  it('stores raw Markdown bodies from the solid-page editor and returns them', async () => {
+    const md = '# Heading\n\n<!-- flowr:list=dashed -->\n- item\n<!-- /flowr:list=dashed -->\n\nMath $x^2$ and it\'s preserved.';
+    const note = await repo.createNote({ title: 'Solid note', markdown: md });
+    expect(note.markdown).toBe(md);
+    expect(await read(note.path)).toContain('<!-- flowr:list=dashed -->');
+    const loaded = await repo.getEntity(note.id);
+    expect(loaded && 'markdown' in loaded && loaded.markdown).toBe(md);
+    // legacy block output remains for old editor/API consumers, without the markers
+    expect(loaded && 'blocks' in loaded && loaded.blocks.some((b) => b.content.includes('flowr:'))).toBe(false);
+
+    const updatedMd = md + '\n\nEdited paragraph.';
+    const upd = await repo.updateNote(note.id, { markdown: updatedMd });
+    expect(upd.markdown).toBe(updatedMd);
+    expect(await read(note.path)).toContain('Edited paragraph.');
+  });
+
+  it('metadata-only PATCH leaves the existing Markdown body untouched', async () => {
+    const legacyBody = '# Title\nBody line one\nBody line two';
+    const note = await repo.createNote({ title: 'Keep body', markdown: legacyBody });
+    const renamed = await repo.updateNote(note.id, { title: 'Keep body renamed', tags: ['qa'] });
+    // Returned markdown is trimmed of the file's trailing newline; the body itself is not normalized.
+    expect(renamed.markdown).toBe(legacyBody);
+    const raw = await read(renamed.path);
+    const { body } = parseMd(raw, NoteFrontmatter, renamed.path);
+    expect(body).toBe(legacyBody + '\n');
+  });
+
   it('renameEntity renames the file but keeps the id in frontmatter', async () => {
     const note = await repo.createNote({ title: 'First Name', parentPath: 'notes/Flowr' });
     const newPath = await repo.renameEntity(note.id, 'Second Name');

@@ -141,6 +141,9 @@ function classifyLine(raw: string): { indent: number; kind: LineKind } {
   const line = normalized.slice(leadingSpaces).trimStart();
 
   if (line === '') return { indent, kind: { kind: 'blank' } };
+  // Flowr-only Markdown markers (dashed list, alignment, media width/grid) are
+  // metadata for the solid-page editor; legacy block consumers skip them.
+  if (/^<!--\s*\/?flowr:/.test(line) && line.endsWith('-->')) return { indent, kind: { kind: 'blank' } };
   if (line === '---') return { indent, kind: { kind: 'divider' } };
   if (line.startsWith('```')) return { indent, kind: { kind: 'fenceOpen' } };
   // A bare "#"/"##"/"###" with no heading text (the list-splitter above can

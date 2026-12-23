@@ -454,6 +454,8 @@ export function markdownToBlocks(md: string): EditorBlock[] {
 
   for (let li = 0; li < lines.length; li++) {
     const raw = lines[li];
+    const flowrMarker = raw.trim();
+    if (/^<!--\s*\/?flowr:/.test(flowrMarker) && flowrMarker.endsWith('-->')) continue;
 
     // fenced code
     if (raw.trimStart().startsWith('```')) {

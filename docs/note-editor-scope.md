@@ -252,26 +252,103 @@ we do not use `--force`/`--legacy-peer-deps`.
   markdown shortcuts/slash menu, and autosave wiring; none of the visible editor changed
   in Phase 0.
 
-### Phase 1 — Solid-page editor basics
+### Phase 1 — Solid-page editor basics ✅ built & live-verified (2026-12-23)
 
-- [ ] Replace visible note surface with one continuous Tiptap document page: title,
+- [x] Replace visible note surface with one continuous Tiptap document page: title,
       700px column, Flowr tokens/typography, no block chrome.
-- [ ] Basic formatting and marks: bold, italic, underline, strikethrough, inline code,
+- [x] Basic formatting and marks: bold, italic, underline, strikethrough, inline code,
       headings/title/subheading/body/mono, bullet/numbered/dashed lists, checklist,
       quote, divider, tables, code blocks, links, images, video, media grids, colors,
       alignment, `[[` mentions, math.
-- [ ] Markdown shortcuts, slash menu, selection toolbar, list Tab/Shift+Tab, table
+- [x] Markdown shortcuts, slash menu, selection toolbar, list Tab/Shift+Tab, table
       Tab navigation + row/column menu, link and mention popovers, media insertion.
-- [ ] Paste sanitization (keep structure, strip foreign styling), copy/cut, page-wide
+- [x] Paste sanitization (keep structure, strip foreign styling), copy/cut, page-wide
       selection and undo/redo.
-- [ ] Markdown load/save, debounced autosave, quiet status, external-change handling,
+- [x] Markdown load/save, debounced autosave, quiet status, external-change handling,
       search/index and note create/rename/delete/list still work.
-- [ ] Keep existing special structures (video, media grid, dashed lists, colours) via
+- [x] Keep existing special structures (video, media grid, dashed lists, colours) via
       custom nodes/marks; no visible block borders/handles.
 
 **Done when:** a real vault note with every supported structure opens, edits and reloads
 identically; new notes save as clean Markdown; existing note features work without the
 old block editor.
+
+#### Phase 1 implementation notes (2026-12-23)
+
+**UI/editor files**
+- `src/components/editor/solid/SolidNoteEditor.tsx` — solid-page surface, title/tags/meta,
+  autosave + conflict banner, read mode, options menu, input picker, slash/mention trigger
+  detection, media insertion, export.
+- `src/components/editor/solid/extensions.ts` — editor Tiptap extensions (StarterKit
+  config, Flowr heading with collapse decorations, dashed list, image/video/media-grid,
+  refs, math, alignment, table/task list, list/table Tab handling).
+- `src/components/editor/solid/NodeViews.tsx` — React node views: heading with
+  hover collapse arrow (`ChevronRight`, rotates when expanded; click hides section blocks
+  until next heading same/higher level; view state only, never saved to Markdown), KaTeX
+  inline/block math (click to edit), reference pills, image/video/media-grid.
+- `src/components/editor/solid/EditorToolbar.tsx` — Flowr-owned floating selection toolbar
+  (not a Tiptap UI package): text style menu (Body, Title, Heading, Subheading, Mono),
+  bold/italic/underline/strike/inline code, text/highlight color palette, list menu
+  (bulleted/numbered/dashed/checklist), alignment menu, link popover (`Mod+K`), undo/redo,
+  more menu (quote, code block, divider, clear formatting). Anchored above/below selection
+  with viewport clamping; Flowr menu/tooltip tokens.
+- `src/components/editor/solid/EditorMenus.tsx` — Flowr slash menu (`/`), vault mention
+  menu (`[[`), table controls (+Row, +Column, more menu: delete row/column, toggle header
+  row, delete table).
+- `src/components/editor/NotePage.tsx` — default = solid page; legacy fallback flag
+  `localStorage['flowr.noteEditor'] = 'legacy'` (reopen/reload) renders old block editor;
+  live-verified both paths.
+- `src/app/globals.css` — solid-page typography/list/task/table/code/blockquote/media/
+  math/collapse styles using Flowr tokens (body sans 16px/1.65, serif headings, dashed
+  list style, custom checkbox, selected table cell, collapsed blocks hidden).
+
+**Data/save pipeline**
+- `NoteEntity.markdown?: string` added; `readNote` returns raw Markdown body; `createNote`
+  and `updateNote` accept `markdown` (preferred over blocks); metadata-only PATCH leaves
+  the body text untouched. `cleanBody` trims CRLF/trailing newlines in the API field only
+  (files still get normal frontmatter/body serialization).
+- `vaultSync` hydrates `markdown`, mirrors it when present, and exposes `recordNoteWrite`
+  after a direct raw-Markdown PATCH so the store/snapshot stay in step without duplicate
+  writes. Metadata diffs (title/tags/icon) still flush through the normal store mirror.
+- Solid editor saves debounced (~500ms) raw Markdown via `PATCH /api/vault/notes/:id`;
+  `docToEditorBlocks` derives legacy blocks for previews/PDF and store `content`; search
+  index updates from the saved markdown. Legacy `noteFormat`/`markdownBlocks` parsers now
+  skip Flowr-only marker comments so search/agent/brain outputs stay clean.
+- External file changes: clean editor reloads the incoming Markdown; dirty/unsaved editor
+  shows an inline “changed on disk” banner with a Reload note action instead of clobbering
+  typing. Collapse/other view-only transactions do not trigger a save (`lastDocMarkdown`
+  guard).
+- View-only fallback note: old editor fallback remains comparison-only and can still
+  degrade Flowr-only markers when saved from the old editor.
+
+**Live QA performed (desktop browser, Flowr-Test vault)**
+- Rich note with headings, bold/italic/underline/strike/code, colored span, link, inline
+  math, block math, mentions, dashed list, nested bullets, numbered list, checklist,
+  quote, table, code block, image, video rendered correctly and saved back to disk with
+  Flowr markers/colors/math intact.
+- Selection toolbar appeared for text selection; bold, link popover, color palette (red),
+  style menu, table insertion from slash menu, table controls, slash menu, `[[` mention
+  insertion + reference pill, heading collapse/expand (no disk rewrite on collapse), title
+  rename, tag add, read-mode toggle, media node views (image/media grid/video), and legacy
+  fallback flag all exercised live.
+
+**Known gaps / Phase 2 polish**
+- Table drag-reorder handles/edge resize UI (reference shows row/column drag handles) are
+  not built; add/delete/header menu and Tab navigation are in. Column-resize handle CSS
+  exists for Tiptap's resizable table behavior if enabled later.
+- Dashed list typed-markdown shortcut (`-- `) is not added; slash menu and toolbar create
+  it. Standard StarterKit shortcuts (`#`, `-`, `1.`, `>`, fences, bold/italic/code/strike/
+  underline) are active.
+- Collapsed hidden blocks are visually `display:none`; keyboard navigation into hidden
+  blocks and a collapsed-section affordance/count are Phase 2 edge work.
+- Conflict/reload path and save-error retry are implemented and code-inspected; not yet
+  exercised with a real external file write in the desktop session.
+- PDF/HTML exports use derived legacy blocks (good for standard content; Flowr-only
+  extras are approximated). Markdown export is exact current Markdown.
+- Toolbar is ~557px wide; it clamps to viewport edges on normal windows and may need a
+  compact/narrow variant for very narrow split columns.
+- Image/video captions are displayed but not editable in Phase 1; media insertion uses a
+  file picker (data URL) like the old editor; no drag-resize handles yet.
 
 ### Phase 2 — Note basics concrete
 
@@ -357,7 +434,7 @@ mixing into user undo; stale-target edits are rejected safely.
 ## Implementation status
 
 - [x] Phase 0 — inventory/codec/deps (2026-12-23)
-- [ ] Phase 1 — solid-page editor basics
+- [x] Phase 1 — solid-page editor basics (built + live-verified 2026-12-23)
 - [ ] Phase 2 — note basics concrete
 - [ ] Phase 3 — AI note tools
 - [ ] Phase 4 — interactive blocks / comments / later
