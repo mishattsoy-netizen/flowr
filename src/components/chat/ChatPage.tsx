@@ -1625,7 +1625,7 @@ export default function ChatPage() {
                   if (e.key === 'Enter') saveTitle()
                   if (e.key === 'Escape') setEditingTitle(false)
                 }}
-                className="h-8 w-[260px] rounded-[8px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
+                className="h-8 w-[260px] rounded-[8px] border border-[var(--brand-blue)] bg-transparent pl-3 pr-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
               />
             ) : (
               <Tooltip content="Click: chat history · Double-click: rename" delay={500} ignoreSuppression>
@@ -1640,7 +1640,7 @@ export default function ChatPage() {
                     setTitleDraft(activeConv.title)
                     setEditingTitle(true)
                   }}
-                  className="flex max-w-[300px] items-center gap-1 rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
+                  className="flex max-w-[300px] items-center gap-2 rounded-[8px] border border-[var(--bone-12)] pl-3 pr-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
                 >
                   <span className="truncate">{title}</span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
@@ -1654,7 +1654,7 @@ export default function ChatPage() {
                 data-chat-history-trigger
                 aria-expanded={historyOpen}
                 onClick={() => setHistoryOpen((o) => !o)}
-                className="flex items-center gap-1 rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
+                className="flex items-center gap-2 rounded-[8px] border border-[var(--bone-12)] pl-3 pr-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
               >
                 <span className="truncate max-w-[300px]">{title}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
