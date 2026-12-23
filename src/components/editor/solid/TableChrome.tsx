@@ -9,8 +9,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  GripHorizontal,
-  GripVertical,
   Plus,
   Table as TableIcon,
   Trash2,
@@ -27,6 +25,7 @@ interface CellRef {
 
 interface TableGeometry {
   cell: CellRef;
+  source: 'hover' | 'caret';
   tableRect: DOMRect;
   wrapperRect: DOMRect;
   rowRect: DOMRect;
@@ -145,6 +144,7 @@ function geometryFor(ref: CellRef): TableGeometry | null {
   const right = Math.min(colRect.right, wrapperRect.right - 1);
   return {
     cell: cellRef,
+    source: 'hover',
     tableRect,
     wrapperRect,
     rowRect,
@@ -413,15 +413,73 @@ function isNearChrome(x: number, y: number, geo: TableGeometry): boolean {
   );
 }
 
+/**
+ * Find the insertion slot under the pointer, even when the pointer is outside the table:
+ * above/left of the first row/column inserts before it, below/right of the last inserts after it.
+ */
+function computeDropTarget(
+  ev: { clientX: number; clientY: number },
+  table: HTMLTableElement,
+  kind: HandleKind,
+): { target: number; place: 'before' | 'after' } | null {
+  const rows = Array.from(table.rows);
+  if (!rows.length) return null;
+  if (kind === 'row') {
+    const rects = rows.map((row) => row.getBoundingClientRect());
+    const y = ev.clientY;
+    if (y <= rects[0].top) return { target: 0, place: 'before' };
+    if (y >= rects[rects.length - 1].bottom) {
+      return { target: rects.length - 1, place: 'after' };
+    }
+    for (let i = 0; i < rects.length; i++) {
+      const rect = rects[i];
+      if (y <= rect.bottom) {
+        return { target: i, place: y < rect.top + rect.height / 2 ? 'before' : 'after' };
+      }
+    }
+    return { target: rects.length - 1, place: 'after' };
+  }
+  const cells = Array.from(rows[0].cells);
+  if (!cells.length) return null;
+  const rects = cells.map((cell) => cell.getBoundingClientRect());
+  const x = ev.clientX;
+  if (x <= rects[0].left) return { target: 0, place: 'before' };
+  if (x >= rects[rects.length - 1].right) {
+    return { target: rects.length - 1, place: 'after' };
+  }
+  for (let i = 0; i < rects.length; i++) {
+    const rect = rects[i];
+    if (x <= rect.right) {
+      return { target: i, place: x < rect.left + rect.width / 2 ? 'before' : 'after' };
+    }
+  }
+  return { target: rects.length - 1, place: 'after' };
+}
+
+/** Three small vertical bars — compact Claude-style table grip. */
+function HandleGlyph() {
+  return (
+    <span className="flex items-center gap-[2px]" aria-hidden>
+      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
+      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
+      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
+    </span>
+  );
+}
+
 export function TableChrome({ editor }: { editor: Editor }) {
   const [geo, setGeo] = useState<TableGeometry | null>(null);
+  const [chromeVisible, setChromeVisible] = useState(false);
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [resizeStrip, setResizeStrip] = useState<ResizeStrip | null>(null);
+  const [resizing, setResizing] = useState(false);
 
   const geoRef = useRef<TableGeometry | null>(null);
   const hoverRef = useRef<CellRef | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const dragActiveRef = useRef(false);
   const resizeStripRef = useRef<ResizeStrip | null>(null);
   const resizeCandidateRef = useRef<{
     table: HTMLTableElement;
@@ -433,8 +491,25 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const resizeDragRef = useRef<ResizeDrag | null>(null);
 
   const setGeometry = useCallback((g: TableGeometry | null) => {
-    geoRef.current = g;
-    setGeo(g);
+    if (g) {
+      if (hideTimerRef.current != null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+      geoRef.current = g;
+      setGeo(g);
+      setChromeVisible(g.source === 'hover');
+      return;
+    }
+    geoRef.current = null;
+    setChromeVisible(false);
+    // Keep the last geometry mounted briefly so controls can fade out instead of snapping away.
+    if (hideTimerRef.current == null) {
+      hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = null;
+        if (!geoRef.current) setGeo(null);
+      }, 170);
+    }
   }, []);
 
   const refresh = useCallback(() => {
@@ -450,12 +525,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
       } else {
         hoverRef.current = null;
       }
-      if (hoverRef.current) g = geometryFor(hoverRef.current);
+      if (hoverRef.current) {
+        const hg = geometryFor(hoverRef.current);
+        if (hg) g = { ...hg, source: 'hover' };
+      }
       if (!g) hoverRef.current = null;
     }
     if (!g) {
       const active = activeCellRef(editor);
-      if (active) g = geometryFor(active);
+      if (active) {
+        const ag = geometryFor(active);
+        if (ag) g = { ...ag, source: 'caret' };
+      }
     }
     setGeometry(g);
     if (resizeStripRef.current) {
@@ -570,6 +651,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       };
       resizeStripRef.current = strip;
       setResizeStrip(strip);
+      setResizing(true);
       resizeDragRef.current = {
         table: tableEl,
         colIndex,
@@ -627,6 +709,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
         resizeDragRef.current = null;
+        setResizing(false);
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         setDragCursor(null);
@@ -664,7 +747,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
     };
 
     const onMove = (e: MouseEvent) => {
-      if (resizeDragRef.current) return;
+      if (resizeDragRef.current || dragActiveRef.current) return;
       const target = e.target as Element | null;
       if (!target) return;
       if (target.closest?.('[data-flowr-resize-strip]')) {
@@ -701,7 +784,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
     };
 
     const onDown = (e: MouseEvent) => {
-      if (e.button !== 0 || resizeDragRef.current) return;
+      if (e.button !== 0 || resizeDragRef.current || dragActiveRef.current) return;
       const target = e.target as Element | null;
       if (!target) return;
       if (target.closest?.('[data-flowr-resize-strip]')) return;
@@ -740,6 +823,10 @@ export function TableChrome({ editor }: { editor: Editor }) {
       editor.off('transaction', onScroll);
       editor.off('selectionUpdate', onScroll);
       if (resizeTimerRef.current != null) window.clearTimeout(resizeTimerRef.current);
+      if (hideTimerRef.current != null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       setDragCursor(null);
@@ -800,6 +887,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
         if (!moved) {
           moved = true;
           active = true;
+          dragActiveRef.current = true;
           setMenu(null);
           setDragging({ kind, from: index, target: index, place, x: ev.clientX, y: ev.clientY });
           document.body.style.cursor = kind === 'row' ? 'grabbing' : 'ew-resize';
@@ -808,26 +896,11 @@ export function TableChrome({ editor }: { editor: Editor }) {
         }
         lastX = ev.clientX;
         lastY = ev.clientY;
-        const el = document.elementFromPoint(ev.clientX, ev.clientY);
-        const ref = cellRefFromElement(el);
-        if (ref && ref.table === table) {
-          const idx = kind === 'row' ? ref.row : ref.col;
-          if (idx !== target) {
-            target = idx;
-            hoverRef.current = ref;
-            refresh();
-          }
-          const targetRect = table.rows[ref.row]?.cells[ref.col]?.getBoundingClientRect();
-          if (targetRect) {
-            place =
-              kind === 'row'
-                ? ev.clientY < targetRect.top + targetRect.height / 2
-                  ? 'before'
-                  : 'after'
-                : ev.clientX < targetRect.left + targetRect.width / 2
-                  ? 'before'
-                  : 'after';
-          }
+        // Track the pointer even outside the table (clamped to the first/last slot).
+        const drop = computeDropTarget(ev, table, kind);
+        if (drop) {
+          target = drop.target;
+          place = drop.place;
         }
         setDragging({ kind, from: index, target, place, x: lastX, y: lastY });
       };
@@ -835,6 +908,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       const onUp = () => {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        dragActiveRef.current = false;
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         setDragCursor(null);
@@ -953,82 +1027,162 @@ export function TableChrome({ editor }: { editor: Editor }) {
     wrapperRect.left < window.innerWidth;
   if (!visible) return null;
 
-  const isDraggingRow = dragging?.kind === 'row';
-  const isDraggingCol = dragging?.kind === 'col';
+  const tableEl = cell.table;
+  const focusedMenu = menu && menu.table === tableEl ? menu : null;
+  const isDragging = !!dragging;
+  const showHover = geo.source === 'hover' && !isDragging && !focusedMenu;
+  const showCaret = geo.source === 'caret' && !isDragging && !focusedMenu;
+
   const rowHighlightHeight = Math.min(
     Math.max(rowRect.height, 0),
     Math.max(0, wrapperRect.bottom - Math.max(rowRect.top, wrapperRect.top)),
   );
   const rowHighlightTop = Math.max(rowRect.top, wrapperRect.top);
 
+  const focusedRect = (() => {
+    if (!focusedMenu) return null;
+    const el =
+      focusedMenu.kind === 'row'
+        ? tableEl.rows[focusedMenu.index]
+        : tableEl.rows[0]?.cells[focusedMenu.index];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (focusedMenu.kind === 'row') {
+      const top = Math.max(r.top, wrapperRect.top + 1);
+      const bottom = Math.min(r.bottom, wrapperRect.bottom - 1);
+      return {
+        left: wrapperRect.left + 1,
+        top,
+        width: Math.max(0, wrapperRect.width - 2),
+        height: Math.max(0, bottom - top),
+      };
+    }
+    const left = Math.max(r.left, wrapperRect.left + 1);
+    const right = Math.min(r.right, wrapperRect.right - 1);
+    return {
+      left,
+      top: wrapperRect.top + 1,
+      width: Math.max(0, right - left),
+      height: Math.max(0, wrapperRect.height - 2),
+    };
+  })();
+
+  const dragDim = (() => {
+    if (!dragging) return null;
+    if (dragging.kind === 'row') {
+      const r = tableEl.rows[dragging.from]?.getBoundingClientRect();
+      if (!r) return null;
+      const top = Math.max(r.top, wrapperRect.top + 1);
+      const bottom = Math.min(r.bottom, wrapperRect.bottom - 1);
+      return {
+        left: wrapperRect.left + 1,
+        top,
+        width: Math.max(0, wrapperRect.width - 2),
+        height: Math.max(0, bottom - top),
+      };
+    }
+    const r = tableEl.rows[0]?.cells[dragging.from]?.getBoundingClientRect();
+    if (!r) return null;
+    const left = Math.max(r.left, wrapperRect.left + 1);
+    const right = Math.min(r.right, wrapperRect.right - 1);
+    return {
+      left,
+      top: wrapperRect.top + 1,
+      width: Math.max(0, right - left),
+      height: Math.max(0, wrapperRect.height - 2),
+    };
+  })();
+
   const colHandleLeft = clamp(
-    Math.min(Math.max(colRect.left + colRect.width / 2, wrapperRect.left + 24), wrapperRect.right - 24) -
-      24,
+    Math.min(Math.max(colRect.left + colRect.width / 2, wrapperRect.left + 20), wrapperRect.right - 20) -
+      18,
     4,
-    window.innerWidth - 52,
+    window.innerWidth - 40,
   );
-  const colHandleTop = Math.max(2, wrapperRect.top - 31);
-  const rowHandleLeft = Math.max(2, Math.max(18, wrapperRect.left - 18) - 18);
+  const colHandleTop = Math.max(2, wrapperRect.top - 21);
+  const rowHandleLeft = Math.max(2, wrapperRect.left - 29);
   const rowHandleTop = clamp(
-    rowRect.top + rowRect.height / 2 - 18,
+    rowRect.top + rowRect.height / 2 - 14,
     2,
-    window.innerHeight - 38,
+    window.innerHeight - 30,
   );
-  const dragLine =
-    dragging && dragging.target !== dragging.from
-      ? dragging.kind === 'row'
-        ? {
-            horizontal: true,
-            left: wrapperRect.left + 2,
-            top: (dragging.place === 'after' ? rowRect.bottom : rowRect.top) - 1,
-            width: Math.max(0, wrapperRect.width - 4),
-            height: 2,
-          }
-        : {
-            horizontal: false,
-            left: (dragging.place === 'after' ? colRect.right : colRect.left) - 1,
-            top: wrapperRect.top + 2,
-            width: 2,
-            height: Math.max(0, wrapperRect.height - 4),
-          }
-      : null;
-  const addColLeft = Math.min(wrapperRect.right + 6, window.innerWidth - 34);
-  const addColTop = clamp(wrapperRect.top + 6, 4, window.innerHeight - 34);
+
+  const dragLine = (() => {
+    if (!dragging) return null;
+    if (dragging.kind === 'row') {
+      const rowEl = tableEl.rows[dragging.target];
+      if (!rowEl) return null;
+      const r = rowEl.getBoundingClientRect();
+      const top = clamp(
+        (dragging.place === 'after' ? r.bottom : r.top) - 1,
+        wrapperRect.top,
+        Math.max(wrapperRect.top, wrapperRect.bottom - 2),
+      );
+      return {
+        horizontal: true,
+        left: wrapperRect.left + 1,
+        top,
+        width: Math.max(0, wrapperRect.width - 2),
+        height: 2,
+      };
+    }
+    const cellEl = tableEl.rows[0]?.cells[dragging.target];
+    if (!cellEl) return null;
+    const r = cellEl.getBoundingClientRect();
+    const left = clamp(
+      (dragging.place === 'after' ? r.right : r.left) - 1,
+      wrapperRect.left,
+      Math.max(wrapperRect.left, wrapperRect.right - 2),
+    );
+    return {
+      horizontal: false,
+      left,
+      top: wrapperRect.top + 1,
+      width: 2,
+      height: Math.max(0, wrapperRect.height - 2),
+    };
+  })();
+
+  const addColLeft = Math.min(wrapperRect.right + 4, window.innerWidth - 30);
+  const addColTop = clamp(wrapperRect.top + 5, 4, window.innerHeight - 30);
   const addRowLeft = Math.max(4, wrapperRect.left);
-  const addRowTop = Math.min(wrapperRect.bottom + 6, window.innerHeight - 34);
-  const addTextLeft = Math.min(addRowLeft + 34, window.innerWidth - 34);
+  const addRowTop = Math.min(wrapperRect.bottom + 5, window.innerHeight - 30);
+  const addTextLeft = Math.min(addRowLeft + 30, window.innerWidth - 30);
   const addTextTop = addRowTop;
 
   return createPortal(
-    <div data-flowr-table-chrome className="pointer-events-none fixed inset-0 z-[80]">
-      {/* Column highlight */}
-      {clippedColWidth > 0 ? (
+    <div
+      data-flowr-table-chrome
+      className="pointer-events-none fixed inset-0 z-[80]"
+    >
+      {/* Very light hover wash: neutral, no outlines. */}
+      {showHover && clippedColWidth > 0 ? (
         <div
-          className="pointer-events-none fixed rounded-[3px] transition-[background-color,box-shadow] duration-100"
+          className="pointer-events-none fixed transition-colors duration-100"
           style={{
             left: clippedColLeft,
             top: wrapperRect.top + 1,
             width: clippedColWidth,
             height: Math.max(0, wrapperRect.height - 2),
-            background: isDraggingCol ? 'rgba(77,163,255,0.06)' : 'rgba(77,163,255,0.035)',
+            background: 'rgba(255,255,255,0.022)',
           }}
         />
       ) : null}
-      {/* Row highlight */}
-      <div
-        className="pointer-events-none fixed rounded-[3px] transition-[background-color,box-shadow] duration-100"
-        style={{
-          left: wrapperRect.left + 1,
-          top: rowHighlightTop,
-          width: Math.max(0, wrapperRect.width - 2),
-          height: rowHighlightHeight,
-          background: isDraggingRow ? 'rgba(77,163,255,0.06)' : 'rgba(77,163,255,0.035)',
-        }}
-      />
-      {/* Active / hovered cell outline */}
-      {cellRect.right > wrapperRect.left && cellRect.left < wrapperRect.right ? (
+      {showHover ? (
         <div
-          className="pointer-events-none fixed rounded-[2px]"
+          className="pointer-events-none fixed transition-colors duration-100"
+          style={{
+            left: wrapperRect.left + 1,
+            top: rowHighlightTop,
+            width: Math.max(0, wrapperRect.width - 2),
+            height: rowHighlightHeight,
+            background: 'rgba(255,255,255,0.016)',
+          }}
+        />
+      ) : null}
+      {showHover && cellRect.right > wrapperRect.left && cellRect.left < wrapperRect.right ? (
+        <div
+          className="pointer-events-none fixed"
           style={{
             left: Math.max(cellRect.left, wrapperRect.left + 1),
             top: cellRect.top,
@@ -1036,21 +1190,74 @@ export function TableChrome({ editor }: { editor: Editor }) {
               Math.min(cellRect.right, wrapperRect.right - 1) -
               Math.max(cellRect.left, wrapperRect.left + 1),
             height: cellRect.height,
-            boxShadow: 'inset 0 0 0 1.5px rgba(77,163,255,0.55)',
+            background: 'rgba(255,255,255,0.025)',
           }}
         />
       ) : null}
 
-      {/* Solid column resize strip (single, spans the whole table height) */}
+      {/* Caret in a cell: just a soft mono wash, no border. */}
+      {showCaret && cellRect.right > wrapperRect.left && cellRect.left < wrapperRect.right ? (
+        <div
+          className="pointer-events-none fixed"
+          style={{
+            left: Math.max(cellRect.left, wrapperRect.left + 1),
+            top: cellRect.top,
+            width:
+              Math.min(cellRect.right, wrapperRect.right - 1) -
+              Math.max(cellRect.left, wrapperRect.left + 1),
+            height: cellRect.height,
+            background: 'rgba(255,255,255,0.035)',
+          }}
+        />
+      ) : null}
+
+      {/* Focused row/column (menu open): soft blue fill + 1px blue stroke only here. */}
+      {focusedRect ? (
+        <div
+          className="pointer-events-none fixed rounded-[2px]"
+          style={{
+            left: focusedRect.left,
+            top: focusedRect.top,
+            width: focusedRect.width,
+            height: focusedRect.height,
+            background: 'rgba(77,163,255,0.075)',
+            boxShadow: 'inset 0 0 0 1px rgba(77,163,255,0.55)',
+          }}
+        />
+      ) : null}
+
+      {/* Dragged row/column: dim the source, no blue highlight. */}
+      {dragDim ? (
+        <div
+          className="pointer-events-none fixed rounded-[2px]"
+          style={{
+            left: dragDim.left,
+            top: dragDim.top,
+            width: dragDim.width,
+            height: dragDim.height,
+            background: 'rgba(0,0,0,0.4)',
+          }}
+        />
+      ) : null}
+
+      {/* Controls fade in/out as a group; highlights and the caret wash live outside. */}
+      <div
+        data-flowr-table-controls
+        className="pointer-events-none fixed inset-0 transition-opacity duration-150 ease-out"
+        style={{ opacity: chromeVisible ? 1 : 0 }}
+        aria-hidden={!chromeVisible}
+      >
+      {/* Solid column resize strip (single, spans the whole table height); neutral until dragged. */}
       {resizeStrip ? (
         <div
           data-flowr-resize-strip
-          className="pointer-events-auto fixed z-[90] cursor-col-resize"
+          className="group/strip fixed z-[90] cursor-col-resize"
           style={{
             left: resizeStrip.left - 5,
             top: resizeStrip.top,
             width: 10,
             height: resizeStrip.height,
+            pointerEvents: chromeVisible ? 'auto' : 'none',
           }}
           onMouseDown={(e) => {
             e.preventDefault();
@@ -1058,14 +1265,25 @@ export function TableChrome({ editor }: { editor: Editor }) {
             beginResize(e.clientX, resizeStrip.table, resizeStrip.colIndex);
           }}
         >
-          <div className="pointer-events-none mx-auto h-full w-[3px] rounded-full bg-[#4DA3FF] shadow-[0_0_0_1px_rgba(0,0,0,0.25)]" />
+          <div
+            className={cn(
+              'pointer-events-none mx-auto h-full w-[2px] rounded-full transition-colors duration-150',
+              resizing
+                ? 'bg-[#4DA3FF]'
+                : 'bg-[var(--bone-30)] group-hover/strip:bg-[var(--bone-50)]',
+            )}
+          />
         </div>
       ) : null}
 
-      {/* Column handle above the column (large hit area, compact solid pill) */}
+      {/* Column handle above the column: compact Claude-style pill in a forgiving hit area. */}
       <div
-        className="pointer-events-auto fixed"
-        style={{ left: colHandleLeft, top: colHandleTop }}
+        className="fixed"
+        style={{
+          left: colHandleLeft,
+          top: colHandleTop,
+          pointerEvents: chromeVisible ? 'auto' : 'none',
+        }}
       >
         <Tooltip content="Click for column options · drag to move" delay={350} ignoreSuppression>
           <button
@@ -1078,19 +1296,23 @@ export function TableChrome({ editor }: { editor: Editor }) {
                 openMenu('col', cell.col, cell.table, e.currentTarget.getBoundingClientRect());
               }
             }}
-            className="group/handle flex h-9 w-12 cursor-grab items-center justify-center bg-transparent"
+            className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-[22px] w-8 items-center justify-center rounded-[6px] border border-[var(--bone-12)] bg-[#242423] text-[var(--bone-70)] shadow-[0_2px_8px_rgba(0,0,0,0.25)] transition-colors group-hover/handle:border-[var(--bone-30)] group-hover/handle:bg-[#2d2d2c] group-hover/handle:text-[var(--bone-100)]">
-              <GripHorizontal className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <span className="flex h-4 w-6 items-center justify-center rounded-[5px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+              <HandleGlyph />
             </span>
           </button>
         </Tooltip>
       </div>
 
-      {/* Row handle left of the row (large hit area, compact solid pill) */}
+      {/* Row handle left of the row */}
       <div
-        className="pointer-events-auto fixed"
-        style={{ left: rowHandleLeft, top: rowHandleTop }}
+        className="fixed"
+        style={{
+          left: rowHandleLeft,
+          top: rowHandleTop,
+          pointerEvents: chromeVisible ? 'auto' : 'none',
+        }}
       >
         <Tooltip content="Click for row options · drag to move" delay={350} ignoreSuppression>
           <button
@@ -1103,45 +1325,37 @@ export function TableChrome({ editor }: { editor: Editor }) {
                 openMenu('row', cell.row, cell.table, e.currentTarget.getBoundingClientRect());
               }
             }}
-            className="group/handle flex h-9 w-9 cursor-grab items-center justify-center bg-transparent"
+            className="group/handle flex h-7 w-8 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-12)] bg-[#242423] text-[var(--bone-70)] shadow-[0_2px_8px_rgba(0,0,0,0.25)] transition-colors group-hover/handle:border-[var(--bone-30)] group-hover/handle:bg-[#2d2d2c] group-hover/handle:text-[var(--bone-100)]">
-              <GripVertical className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <span className="flex h-4 w-6 items-center justify-center rounded-[5px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+              <HandleGlyph />
             </span>
           </button>
         </Tooltip>
       </div>
 
-      {/* Row / column insertion line between items while dragging */}
+      {/* Row / column insertion line while dragging — the only drop indicator, no end dots. */}
       {dragLine ? (
         <div
           data-flowr-table-drop-line
-          className="pointer-events-none fixed z-[140] rounded-full bg-[#4DA3FF] shadow-[0_0_0_1px_rgba(20,20,20,0.35),0_0_8px_rgba(77,163,255,0.55)]"
+          className="pointer-events-none fixed z-[140] rounded-full bg-[#4DA3FF] shadow-[0_0_0_1px_rgba(10,10,10,0.2)]"
           style={{
             left: dragLine.left,
             top: dragLine.top,
             width: dragLine.width,
             height: dragLine.height,
           }}
-        >
-          {dragLine.horizontal ? (
-            <>
-              <span className="absolute -left-[2px] -top-[3px] h-2 w-2 rounded-full bg-[#4DA3FF]" />
-              <span className="absolute -right-[2px] -top-[3px] h-2 w-2 rounded-full bg-[#4DA3FF]" />
-            </>
-          ) : (
-            <>
-              <span className="absolute -left-[3px] -top-[2px] h-2 w-2 rounded-full bg-[#4DA3FF]" />
-              <span className="absolute -left-[3px] -bottom-[2px] h-2 w-2 rounded-full bg-[#4DA3FF]" />
-            </>
-          )}
-        </div>
+        />
       ) : null}
 
       {/* Add column (right edge) */}
       <div
-        className="pointer-events-auto fixed"
-        style={{ left: addColLeft, top: addColTop }}
+        className="fixed"
+        style={{
+          left: addColLeft,
+          top: addColTop,
+          pointerEvents: chromeVisible ? 'auto' : 'none',
+        }}
       >
         <Tooltip content="Add column" delay={350} ignoreSuppression>
           <button
@@ -1149,17 +1363,21 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add column"
             onClick={addColumnAfterLast}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[#242423] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-45)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.2} />
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </Tooltip>
       </div>
 
       {/* Add row (below-left) */}
       <div
-        className="pointer-events-auto fixed"
-        style={{ left: addRowLeft, top: addRowTop }}
+        className="fixed"
+        style={{
+          left: addRowLeft,
+          top: addRowTop,
+          pointerEvents: chromeVisible ? 'auto' : 'none',
+        }}
       >
         <Tooltip content="Add row below table" delay={350} ignoreSuppression>
           <button
@@ -1167,17 +1385,21 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add row"
             onClick={addRowAfterLast}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[#242423] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-45)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.2} />
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </Tooltip>
       </div>
 
       {/* Add paragraph below table */}
       <div
-        className="pointer-events-auto fixed"
-        style={{ left: addTextLeft, top: addTextTop }}
+        className="fixed"
+        style={{
+          left: addTextLeft,
+          top: addTextTop,
+          pointerEvents: chromeVisible ? 'auto' : 'none',
+        }}
       >
         <Tooltip content="Add text paragraph below table" delay={350} ignoreSuppression>
           <button
@@ -1185,27 +1407,12 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add paragraph below table"
             onClick={addParagraphBelow}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[#242423] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-40)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
           >
-            <TypeIcon className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <TypeIcon className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </Tooltip>
       </div>
-
-      {/* Drag ghost label */}
-      {dragging ? (
-        <div
-          className="pointer-events-none fixed z-[145] flex items-center gap-1.5 rounded-[7px] border border-[var(--bone-12)] bg-[#242423] px-2 py-1 text-[11.5px] font-medium text-[var(--bone-90)] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
-          style={{ left: dragging.x + 12, top: dragging.y + 12 }}
-        >
-          {dragging.kind === 'row' ? (
-            <GripVertical className="h-3 w-3" strokeWidth={2.2} />
-          ) : (
-            <GripHorizontal className="h-3 w-3" strokeWidth={2.2} />
-          )}
-          {dragging.kind === 'row' ? `Row ${dragging.from + 1}` : `Column ${dragging.from + 1}`}
-        </div>
-      ) : null}
 
       {menu ? (
         <div className="pointer-events-auto">
@@ -1271,6 +1478,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
           </div>
         </div>
       ) : null}
+      </div>
     </div>,
     document.body,
   );

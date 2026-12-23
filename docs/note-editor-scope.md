@@ -234,6 +234,7 @@ we do not use `--force`/`--legacy-peer-deps`.
 | Dashed list | `<!-- flowr:list=dashed -->` … `<!-- /flowr:list=dashed -->` wrapping normal `- ` items |
 | Alignment | `<!-- flowr:align=left|center|right|justify -->` before the block |
 | Media width | `<!-- flowr:media width=1..4 -->` before image/video |
+| Table column widths | `<!-- flowr:table-widths=136,192,80 -->` before a pipe table; written from first-row cell `colwidth` attrs (min 80). Missing cell widths fall back to the average of known columns. |
 | Media grid | `<!-- flowr:media-grid width=1..4 -->` + image/video lines + `<!-- /flowr:media-grid -->` |
 | Video | `<video src="…" controls></video>` |
 | Math | `$x^2$` inline; `$$\n…\n$$` block |

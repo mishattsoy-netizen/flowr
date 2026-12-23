@@ -44,6 +44,36 @@ describe('note codec — canonical serialization', () => {
     expect(docToMarkdown(doc)).toBe(CANONICAL_NOTE_MARKDOWN);
   });
 
+  it('persists table column widths as a Flowr marker and reads them back', () => {
+    const md = [
+      '<!-- flowr:table-widths=130,220,90 -->',
+      '| Artist | Work | Year |',
+      '| --- | --- | --- |',
+      '| Caravaggio | The Calling | 1600 |',
+    ].join('\n');
+    const doc = markdownToDoc(md);
+    validateDoc(doc);
+    const table = doc.content?.find((node) => node.type === 'table');
+    expect(table?.content?.[0]?.content?.map((cell) => cell.attrs?.colwidth)).toEqual([
+      [130],
+      [220],
+      [90],
+    ]);
+    expect(table?.content?.[1]?.content?.map((cell) => cell.attrs?.colwidth)).toEqual([
+      [130],
+      [220],
+      [90],
+    ]);
+    expect(docToMarkdown(doc)).toBe(md);
+
+    // Editing a cell's colwidth attr updates the marker on serialization.
+    table!.content![0]!.content![1]!.attrs = { colwidth: [180] };
+    expect(docToMarkdown(doc)).toContain('<!-- flowr:table-widths=130,180,90 -->');
+
+    // A leading marker whose block gets no table is dropped, not emitted as text.
+    expect(docToMarkdown(markdownToDoc('<!-- flowr:table-widths=100,200 -->\n\nplain'))).toBe('plain');
+  });
+
   it('builds the expected Tiptap node and mark structures', () => {
     const doc = markdownToDoc(CANONICAL_NOTE_MARKDOWN);
     const nodes = collectNodes(doc);

@@ -657,6 +657,7 @@ interface RawEntry {
   latex?: string;
   // table
   rows?: NoteNode[][][];
+  tableWidths?: number[] | null;
   // media
   src?: string;
   alt?: string;
@@ -713,14 +714,20 @@ interface PendingState {
   align: Map<number, string>;
   width: Map<number, number>;
   dashed: Map<number, boolean>;
+  tableWidths: Map<number, number[]>;
 }
 
-function consumePending(state: PendingState, depth: number): Pick<RawEntry, 'textAlign' | 'mediaWidth'> {
+function consumePending(
+  state: PendingState,
+  depth: number,
+): Pick<RawEntry, 'textAlign' | 'mediaWidth' | 'tableWidths'> {
   const textAlign = state.align.get(depth);
   state.align.delete(depth);
   const mediaWidth = state.width.get(depth);
   state.width.delete(depth);
-  return { textAlign, mediaWidth };
+  const tableWidths = state.tableWidths.get(depth);
+  state.tableWidths.delete(depth);
+  return { textAlign, mediaWidth, tableWidths };
 }
 
 /**
@@ -732,7 +739,12 @@ export function markdownToDoc(md: string): NoteDoc {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const root: RawEntry[] = [];
   const stack: Array<{ entry: RawEntry; depth: number }> = [];
-  const pending: PendingState = { align: new Map(), width: new Map(), dashed: new Map() };
+  const pending: PendingState = {
+    align: new Map(),
+    width: new Map(),
+    dashed: new Map(),
+    tableWidths: new Map(),
+  };
 
   const attach = (entry: RawEntry, depth: number) => {
     while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
@@ -754,6 +766,7 @@ export function markdownToDoc(md: string): NoteDoc {
       // closed explicitly so blank lines between items are harmless.
       for (const d of [...pending.align.keys()]) if (d >= depth) pending.align.delete(d);
       for (const d of [...pending.width.keys()]) if (d >= depth) pending.width.delete(d);
+      for (const d of [...pending.tableWidths.keys()]) if (d >= depth) pending.tableWidths.delete(d);
       continue;
     }
 
@@ -761,6 +774,16 @@ export function markdownToDoc(md: string): NoteDoc {
     const alignMarker = /^<!-- flowr:align=(left|center|right|justify) -->$/.exec(trimmed);
     if (alignMarker) {
       pending.align.set(depth, alignMarker[1]);
+      continue;
+    }
+    const tableWidthsMarker = /^<!-- flowr:table-widths=(\d+(?:,\d+)*) -->$/.exec(trimmed);
+    if (tableWidthsMarker) {
+      const widths = tableWidthsMarker[1]
+        .split(',')
+        .map((value) => Math.max(80, Math.min(10000, Math.round(Number(value)))));
+      if (widths.length && widths.every((value) => Number.isFinite(value) && value > 0)) {
+        pending.tableWidths.set(depth, widths);
+      }
       continue;
     }
     const widthMarker = /^<!-- flowr:media width=([1-4]) -->$/.exec(trimmed);
@@ -932,6 +955,7 @@ export function markdownToDoc(md: string): NoteDoc {
             depth,
             rows: padded,
             textAlign: attrs.textAlign,
+            tableWidths: attrs.tableWidths,
             children: [],
           },
           depth,
@@ -1218,12 +1242,17 @@ function convertEntry(entry: RawEntry): NoteNode[] {
       ];
     case 'table': {
       const rows = entry.rows ?? [];
+      const widths = entry.tableWidths ?? null;
       const content: NoteNode[] = rows.map((row, rowIndex) => ({
         type: NOTE_NODE.tableRow,
-        content: row.map((cell) => ({
-          type: rowIndex === 0 ? NOTE_NODE.tableHeader : NOTE_NODE.tableCell,
-          content: [makeParagraph(cell)],
-        })),
+        content: row.map((cell, colIndex) => {
+          const width = widths?.[colIndex];
+          return {
+            type: rowIndex === 0 ? NOTE_NODE.tableHeader : NOTE_NODE.tableCell,
+            ...(typeof width === 'number' && width > 0 ? { attrs: { colwidth: [width] } } : {}),
+            content: [makeParagraph(cell)],
+          };
+        }),
       }));
       return [withAlign({ type: NOTE_NODE.table, content }, entry.textAlign)];
     }
@@ -1305,6 +1334,24 @@ function tableCellMarkdown(cell: NoteNode): string {
   const paragraph = cell.content?.[0];
   const inline = serializeInlineNodes(paragraph?.content ?? []);
   return inline.replace(/\|/g, '\\|');
+}
+
+/** Column widths persisted from the first table row's `colwidth` cell attrs. */
+function tableWidthsFromNode(node: NoteNode): number[] | null {
+  const firstRow = node.content?.[0];
+  const cells = firstRow?.content ?? [];
+  if (!cells.length) return null;
+  const widths = cells.map((cell) => {
+    const raw = cell.attrs?.colwidth;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return typeof value === 'number' && Number.isFinite(value) && value > 0
+      ? Math.max(80, Math.round(value))
+      : null;
+  });
+  const known = widths.filter((value): value is number => value !== null);
+  if (!known.length) return null;
+  const fallback = Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) || 160;
+  return widths.map((value) => value ?? fallback);
 }
 
 function listItemLines(item: NoteNode, kind: ListKind, marker: string, depth: number): string[] {
@@ -1427,8 +1474,13 @@ function serializeBlockNode(node: NoteNode, depth: number): string[] {
         ...Array(cols - cells.length).fill(''),
       ];
       const rowLine = (cells: string[]) => `${indent}| ${cells.join(' | ')} |`;
+      const widths = tableWidthsFromNode(node);
+      const widthLine = widths
+        ? [`${indent}<!-- flowr:table-widths=${widths.join(',')} -->`]
+        : [];
       return [
         ...alignLine,
+        ...widthLine,
         rowLine(padRow(rows[0])),
         `${indent}|${' --- |'.repeat(cols)}`,
         ...rows.slice(1).map((row) => rowLine(padRow(row))),
