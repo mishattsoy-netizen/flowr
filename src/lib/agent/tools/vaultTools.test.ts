@@ -52,6 +52,7 @@ describe('registerBuiltinTools', () => {
         'brain_link',
         'brain_remove_node',
         'brain_update_node',
+        'copy_asset',
         'create_content',
         'create_task',
         'delete_vault_items',
@@ -59,6 +60,7 @@ describe('registerBuiltinTools', () => {
         'list_chats',
         'list_content',
         'list_tasks',
+        'list_vault_assets',
         'media_transcribe',
         'read_attachment',
         'read_chat',
@@ -73,7 +75,7 @@ describe('registerBuiltinTools', () => {
         'view_attachment',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(26)
+    expect(builtinTools({ repo })).toHaveLength(28)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -93,6 +95,7 @@ describe('registerBuiltinTools', () => {
       'list_chats',
       'list_content',
       'list_tasks',
+      'list_vault_assets',
       'read_attachment',
       'read_chat',
       'read_content',
@@ -127,6 +130,22 @@ describe('content tools', () => {
     expect(raw).toContain('tags:')
     expect(raw).toContain('trading')
     expect(raw).toContain('I held my plan.')
+  })
+
+  it('create_content/update_content keep raw Markdown, LaTeX backslashes and Flowr markers', async () => {
+    const latex = '$$\nCR = \\frac{L_{\\text{lighter}} + 0.05}{L_{\\text{darker}} + 0.05}\n$$\n\nInline math $CR \\geq 4.5$ and highlight <span style="background-color:#FFF3B0">lit</span>.'
+    const created = await call('create_content', { title: 'Math note', content: latex })
+    const notePath = created.match(/at (\S+)\.$/m)![1]
+    let raw = await call('read_content', { path: notePath })
+    expect(raw).toContain('\\frac{L_{\\text{lighter}} + 0.05}')
+    expect(raw).toContain('$CR \\geq 4.5$')
+    expect(raw).toContain('<span style="background-color:#FFF3B0">lit</span>')
+    const marker = '<!-- flowr:list=dashed -->\n- one\n<!-- /flowr:list=dashed -->'
+    await call('update_content', { path: notePath, content: marker, mode: 'append' })
+    raw = await call('read_content', { path: notePath })
+    expect(raw).toContain('\\frac{L_{\\text{lighter}} + 0.05}')
+    expect(raw).toContain('<!-- flowr:list=dashed -->')
+    expect(raw).not.toContain('\\<!--')
   })
 
   it('list_content filters by kind and reports a missing folder', async () => {

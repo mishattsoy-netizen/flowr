@@ -128,6 +128,14 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Deleting files'
     case 'list_assets':
       return 'Looking through chat assets'
+    case 'list_vault_assets': {
+      const q = clip(str(a.query), 32)
+      return q ? `Checking vault assets for “${q}”` : 'Checking vault assets'
+    }
+    case 'copy_asset': {
+      const d = str(a.dest)
+      return d ? `Copying to ${fileName(d)}` : 'Copying an asset'
+    }
     case 'search_assets': {
       const q = clip(str(a.query), 32)
       return q ? `Searching chat assets for “${q}”` : 'Searching chat assets'
@@ -216,6 +224,10 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Deleted files'
     case 'list_assets':
       return 'Listed chat assets'
+    case 'list_vault_assets':
+      return 'Checked vault assets'
+    case 'copy_asset':
+      return 'Copied an asset into assets/'
     case 'search_assets':
       return 'Searched chat assets'
     case 'attach_asset':
@@ -284,6 +296,10 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.title) || str(a.label), 52)
     case 'brain_link':
       return clip(str(a.from) || str(a.source), 52)
+    case 'list_vault_assets':
+      return clip(str(a.query), 52)
+    case 'copy_asset':
+      return clip(str(a.dest), 52)
     case 'brain_remove_node':
       return clip(str(a.label), 52)
     default:

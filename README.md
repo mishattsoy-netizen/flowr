@@ -66,6 +66,7 @@ The detailed, slice-by-slice plan lives in [`docs/plan-v0.1.md`](docs/plan-v0.1.
 - Flowr-owned floating selection toolbar, slash menu, link/mention popovers, table controls, hover-collapsible heading sections, markdown autosave and reading mode.
 - Tags, title rename, pin/favorite, duplicate, Markdown/Text/HTML/JSON/PDF export.
 - More note-editor details and known Phase 2 gaps: [`docs/note-editor-scope.md`](docs/note-editor-scope.md).
+- **Supported note Markdown:** H1–H3 (`#`, `##`, `###`; H4–H6 render as subheadings), paragraphs, **bold**, *italic*, **bold and *italic* together**, ~~strikethrough~~, `inline code`, `<u>underline</u>` / `<s>strike</s>`, Flowr color spans, bullet/numbered/dashed/checklists, blockquotes, dividers, pipe tables, fenced code blocks (language label kept; editor shows plain monospace — no syntax highlighting), links, images, video, `$…$` / `$$…$$` math, and Flowr links. Not supported: `==highlight==`, subscript/superscript, footnotes, callout markers like `[!NOTE]`, raw HTML / `<details>`, separate H4–H6 styles.
 
 ### Chat & agent
 - Chat with streaming responses and tool-call steps, per-chat model choice, fallback models and retries.

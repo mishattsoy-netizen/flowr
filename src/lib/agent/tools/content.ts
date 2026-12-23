@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
 import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
-import { blocksToMarkdown, markdownToBlocks } from '@/lib/vault/noteFormat'
+import { blocksToMarkdown } from '@/lib/vault/noteFormat'
 import { randomUUID } from 'node:crypto'
 import { errorResult, safeVaultRel, str, strArray, num } from './util'
 
@@ -128,7 +128,8 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     },
     {
       name: 'create_content',
-      description: 'Create a new note (markdown) in the vault. Pass the body as markdown in `content`.',
+      description:
+        'Create a new note (Markdown) in the vault. Pass the body as raw Markdown in `content` — do not escape Markdown or LaTeX backslashes, and use only Flowr-supported syntax (H1–H3, bold/italic/strike, inline code, bullet/numbered/dashed/task lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math, flowr: links). Unsupported: ==highlight==, H~2~O subscript, x^2^ superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
       parameters: {
         type: 'object',
         required: ['title'],
@@ -142,13 +143,14 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
       async execute(args) {
         const title = str(args, 'title')
         if (!title) return errorResult('title is required.')
-        const content = str(args, 'content') ?? (typeof args.content === 'string' ? args.content : '')
+        const content = typeof args.content === 'string' ? args.content : ''
         const parentPath = str(args, 'parent_path')
         const entity = await repo.createNote({
           title,
           parentPath,
           tags: strArray(args, 'tags'),
-          blocks: content.trim() ? markdownToBlocks(content) : [],
+          // Keep raw Markdown: legacy blocks round-trips mangled LaTeX/escapes and Flowr extras.
+          markdown: content,
         })
         return `Created note "${entity.title}" at ${entity.path}.`
       },
@@ -156,7 +158,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_content',
       description:
-        'Change an existing note. Identify it by id or vault path. `mode` "replace" (default) overwrites the body with `content`; "append" adds `content` at the end.',
+        'Change an existing note. Identify it by id or vault path. `mode` "replace" (default) overwrites the raw Markdown body with `content`; "append" adds `content` at the end. Pass raw Markdown (do not escape Markdown/LaTeX); supported syntax is H1–H3, bold/italic/strike, inline code, lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math and flowr: links. Unsupported: ==highlight==, sub/superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
       parameters: {
         type: 'object',
         required: ['content'],
@@ -186,12 +188,17 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           noteId = doc.id
         }
         const cur = await repo.getEntity(noteId!)
-        if (!cur || !('blocks' in cur)) return errorResult(`Note not found: ${noteId}`)
+        if (!cur || !('markdown' in cur)) return errorResult(`Note not found: ${noteId}`)
 
-        const added = args.content.trim() ? markdownToBlocks(args.content) : []
-        const blocks = mode === 'append' ? [...cur.blocks, ...added] : added
+        const rawCurrent = cur.markdown ?? blocksToMarkdown(cur.blocks)
+        const incoming = typeof args.content === 'string' ? args.content : ''
+        const nextMarkdown =
+          mode === 'append'
+            ? [rawCurrent.replace(/\s+$/, ''), incoming].filter((part) => part.length > 0).join('\n\n')
+            : incoming
         const next = await repo.updateNote(noteId!, {
-          blocks,
+          // Raw Markdown keeps LaTeX backslashes and Flowr-only markers intact.
+          markdown: nextMarkdown,
           title: str(args, 'title'),
           tags: strArray(args, 'tags'),
         })

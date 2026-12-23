@@ -149,7 +149,7 @@ export function classifyKind(mime: string): AttachmentKind {
   return 'other';
 }
 
-function imageDimensions(buf: Buffer, mime: string): { width?: number; height?: number } {
+export function imageDimensions(buf: Buffer, mime: string): { width?: number; height?: number } {
   try {
     if (mime === 'image/png' && buf.length >= 24) {
       return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };

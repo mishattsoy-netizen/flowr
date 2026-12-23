@@ -203,6 +203,10 @@ export function hostToolStatus(toolName: string): string {
     case 'search_chats':
     case 'read_chat':
       return 'Checking past chats'
+    case 'list_vault_assets':
+      return 'Checking vault assets'
+    case 'copy_asset':
+      return 'Copying an asset'
     case 'run_command':
       return 'Running a command'
     case 'ask_user':

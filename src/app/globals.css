@@ -3291,3 +3291,19 @@ a:focus:not(:focus-visible),
   user-select: text;
 }
 
+/* Custom drag cursors for table row/column reorder + resize (data-URI SVG, high contrast on dark UI). */
+html.flowr-cursor-row-drag,
+html.flowr-cursor-row-drag * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2l4.5 5.5h-3.3v5.2h-2.4V7.5H9.5L14 2zm0 24l-4.5-5.5h3.3v-5.2h2.4v5.2h3.3L14 26z' fill='%23f0efe6' stroke='%23121212' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, grabbing !important;
+}
+
+html.flowr-cursor-col-drag,
+html.flowr-cursor-col-drag * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M2 14l5.5-4.5v3.3h5.2v2.4H7.5V19.5L2 14zm24 0l-5.5 4.5v-3.3h-5.2v-2.4h5.2V10.5L26 14z' fill='%23f0efe6' stroke='%23121212' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, ew-resize !important;
+}
+
+html.flowr-cursor-col-resize,
+html.flowr-cursor-col-resize * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 4v20M10 8l-4 6 4 6M18 8l4 6-4 6' fill='none' stroke='%23121212' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' opacity='.85'/%3E%3Cpath d='M14 4v20M10 8l-4 6 4 6M18 8l4 6-4 6' fill='none' stroke='%23f0efe6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, ew-resize !important;
+}
+
