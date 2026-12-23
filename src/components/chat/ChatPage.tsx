@@ -8,10 +8,12 @@ import {
   ArrowRight,
   ArrowUp,
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
   Search,
   Check,
   ChevronRight,
+  RotateCcw,
   Copy,
   Download,
   Eraser,
@@ -397,10 +399,17 @@ function CompressionPendingCard() {
 
 function MessageActions({ message }: { message: UiMessage }) {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
+  const retryVariant = useChatStore((s) => s.retryVariant)
+  const switchVariant = useChatStore((s) => s.switchVariant)
+  const chatBusy = useChatStore((s) => s.isStreaming || s.isCompressing)
+  // Retry (variant) is offered only on the latest assistant reply — older ones become branches (5k.7).
+  const isLastAssistant = useChatStore((s) => message.role === 'assistant' && s.messages[s.messages.length - 1]?.id === message.id)
   const [copied, setCopied] = useState(false)
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
   const now = useNowMinute()
   const isUser = message.role === 'user'
+  const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
+  const activeVariant = message.activeVariant ?? 0
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(message.content)
@@ -446,6 +455,44 @@ function MessageActions({ message }: { message: UiMessage }) {
       ) : null}
       {!isUser ? (
         <>
+          {variants ? (
+            <div className="mr-1 flex items-center gap-0.5">
+              <button
+                type="button"
+                aria-label="Previous reply variant"
+                disabled={activeVariant <= 0}
+                onClick={() => void switchVariant(message.turnIndex ?? -1, activeVariant - 1)}
+                className={cn(btn, 'w-6 disabled:pointer-events-none disabled:opacity-25')}
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+              </button>
+              <span className="min-w-[30px] select-none text-center text-[12px] tabular-nums text-[var(--bone-60)]">
+                {activeVariant + 1}/{variants.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Next reply variant"
+                disabled={activeVariant >= variants.length - 1}
+                onClick={() => void switchVariant(message.turnIndex ?? -1, activeVariant + 1)}
+                className={cn(btn, 'w-6 disabled:pointer-events-none disabled:opacity-25')}
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+          ) : null}
+          {isLastAssistant && message.content ? (
+            <Tooltip content={chatBusy ? 'Wait for the current reply to finish' : 'Retry — new variant'} delay={300}>
+              <button
+                type="button"
+                aria-label="Retry reply"
+                disabled={chatBusy}
+                onClick={() => void retryVariant()}
+                className={cn(btn, 'disabled:pointer-events-none disabled:opacity-30')}
+              >
+                <RotateCcw className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </Tooltip>
+          ) : null}
           <Tooltip content="Good response" delay={300}>
             <button
               type="button"

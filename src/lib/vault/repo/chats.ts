@@ -5,7 +5,7 @@ import { docFromFile } from '../index';
 import { fileExists, nowIso, readText, relBasename, relDirname, type RepoContext } from './util';
 import type { AppendTurnInput, ChatEntity, ChatSummary } from './types';
 
-import { CHAT_SUMMARY_MARKER, formatTurnMeta } from '@/lib/chat/transcript';
+import { CHAT_SUMMARY_MARKER, formatChatTurns, formatTurnMeta, parseChatTurns, type ReplyVariant, type TurnMeta } from '@/lib/chat/transcript';
 import { chatErrorPending, chatNeedsInput } from '@/lib/chat/pendingInput';
 import { cleanupOrphanAttachments } from '@/lib/vault/attachments';
 import { formatToolCardComment, isValidToolCardRecord, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards';
@@ -266,6 +266,62 @@ export function chatsOps(ctx: RepoContext) {
     return toSummary(next, target, body);
   }
 
+  /**
+   * Store the reply variants of an assistant turn (Slice 5k.6) and mirror the active one onto the turn
+   * itself (content, tool comments, meta fields). Used by variant retries and by variant switching.
+   */
+  async function setTurnVariants(
+    chatId: string,
+    turnIndex: number,
+    input: { variants: ReplyVariant[]; activeVariant: number },
+  ): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const hadMarker = body.includes(CHAT_SUMMARY_MARKER);
+    const turns = parseChatTurns(body);
+    const turn = turns[turnIndex];
+    if (!turn || turn.role !== 'assistant') throw new Error('assistant turn not found');
+    const variants = input.variants;
+    if (!variants.length) throw new Error('no variants');
+    const activeVariant = Math.max(0, Math.min(variants.length - 1, input.activeVariant));
+    const active = variants[activeVariant];
+    const oldMeta: TurnMeta = turn.meta ?? {};
+    const nextMeta: TurnMeta = {
+      ...(oldMeta.contextWindow !== undefined ? { contextWindow: oldMeta.contextWindow } : {}),
+      ...(oldMeta.compressed ? { compressed: oldMeta.compressed } : {}),
+      ...(oldMeta.errorDismissed ? { errorDismissed: true } : {}),
+      ...(typeof active.at === 'number' ? { at: active.at } : {}),
+      ...(active.reasoning ? { reasoning: active.reasoning } : {}),
+      ...(typeof active.durationMs === 'number' ? { durationMs: active.durationMs } : {}),
+      ...(active.tokens ? { tokens: active.tokens } : {}),
+      ...(active.model ? { model: active.model } : {}),
+      ...(typeof active.finalStatus === 'string' && active.finalStatus ? { finalStatus: active.finalStatus } : {}),
+      ...(active.stopped ? { stopped: true } : {}),
+      ...(active.error ? { error: active.error } : {}),
+      ...(Array.isArray(active.commentary) && active.commentary.length ? { commentary: active.commentary } : {}),
+      variants,
+      activeVariant,
+    };
+    const nextTurn = {
+      ...turn,
+      content: active.content,
+      tools: (active.toolLog ?? '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      meta: nextMeta,
+    };
+    const rebuilt = formatChatTurns(turns.map((t, i) => (i === turnIndex ? nextTurn : t)));
+    const nextBody = hadMarker ? `${CHAT_SUMMARY_MARKER}\n\n${rebuilt}` : rebuilt;
+    const next = { ...(data as Loose), updated: nowIso() };
+    const content = serializeMd(next, nextBody);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, nextBody);
+  }
+
   async function deleteChat(chatId: string): Promise<void> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
@@ -274,7 +330,7 @@ export function chatsOps(ctx: RepoContext) {
     await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
   }
 
-  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, renameChat, deleteChat };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, renameChat, deleteChat, setTurnVariants };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

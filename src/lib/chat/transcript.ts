@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@/lib/agent/models/types'
 import type { AgentErrorInfo } from '@/lib/agent/errors'
-import { parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
+import { formatToolCardComment, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
 import type { AttachmentMeta } from '@/lib/attachments/types'
 import { attachmentManifestBlock } from '@/lib/attachments/manifest'
 
@@ -54,6 +54,25 @@ export interface TurnMeta {
   commentary?: string[]
   /** One-line final process summary shown frozen above the finished reply. */
   finalStatus?: string
+  /** Alternate replies of an assistant turn (Slice 5k.6); the active one is mirrored into the turn. */
+  variants?: ReplyVariant[]
+  /** Index into `variants` of the reply currently shown on the turn. */
+  activeVariant?: number
+}
+
+/** One complete alternate reply of an assistant turn (content + tools + process state). */
+export interface ReplyVariant {
+  content: string
+  toolLog?: string
+  reasoning?: string
+  durationMs?: number
+  tokens?: { promptTokens: number; completionTokens: number }
+  model?: string
+  finalStatus?: string
+  stopped?: boolean
+  error?: AgentErrorInfo
+  commentary?: string[]
+  at?: number
 }
 
 export interface TranscriptTurn {
@@ -123,6 +142,38 @@ export function parseChatTurns(body: string): TranscriptTurn[] {
   }
   flush()
   return turns
+}
+
+/** The reply carried by a persisted assistant turn (base variant when the turn has no variants yet). */
+export function variantFromTurn(turn: TranscriptTurn): ReplyVariant {
+  const m = turn.meta
+  return {
+    content: turn.content,
+    ...(turn.tools.length ? { toolLog: turn.tools.join('\n') } : {}),
+    ...(m?.reasoning ? { reasoning: m.reasoning } : {}),
+    ...(typeof m?.durationMs === 'number' ? { durationMs: m.durationMs } : {}),
+    ...(m?.tokens ? { tokens: m.tokens } : {}),
+    ...(m?.model ? { model: m.model } : {}),
+    ...(typeof m?.finalStatus === 'string' && m.finalStatus ? { finalStatus: m.finalStatus } : {}),
+    ...(m?.stopped ? { stopped: true } : {}),
+    ...(m?.error ? { error: m.error } : {}),
+    ...(Array.isArray(m?.commentary) && m.commentary.length ? { commentary: m.commentary } : {}),
+    ...(typeof m?.at === 'number' ? { at: m.at } : {}),
+  }
+}
+
+/** Serialize turns back to a chat markdown body (inverse of `parseChatTurns`). */
+export function formatChatTurns(turns: TranscriptTurn[]): string {
+  return turns
+    .map((t) => {
+      const heading = t.role === 'user' ? '## User' : '## Flowr'
+      const parts: string[] = [`${heading}\n\n${t.content.trim()}`]
+      if (t.tools.length) parts.push(t.tools.map((l) => `<!-- tool: ${l.replace(/--+>/g, '→')} -->`).join('\n'))
+      if (t.cards?.length) parts.push(t.cards.map((c) => formatToolCardComment(c)).join('\n'))
+      if (t.meta) parts.push(`<!-- turn: ${formatTurnMeta(t.meta)} -->`)
+      return parts.join('\n\n')
+    })
+    .join('\n\n')
 }
 
 export const TOOL_DETAIL_MAX_CHARS = 1500

@@ -6,7 +6,7 @@ import { localClient } from '@/data/localClient'
 import type { EffortLevel } from '@/lib/agent/models/types'
 import { hydrateFromVault } from '@/data/vaultSync'
 import { pumpSse } from '@/lib/chat/sse'
-import { parseChatTurns, type TranscriptTurn } from '@/lib/chat/transcript'
+import { parseChatTurns, type ReplyVariant, type TranscriptTurn } from '@/lib/chat/transcript'
 import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
 import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/lib/agent/errors'
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
@@ -56,9 +56,30 @@ export interface UiSummary {
   tokensAfter?: number
 }
 
+/** One alternate reply of an assistant turn (Slice 5k.6) — everything a bubble renders. */
+export interface UiVariant {
+  content: string
+  tools: UiToolCall[]
+  reasoning?: string
+  durationMs?: number
+  tokens?: { promptTokens: number; completionTokens: number } | null
+  model?: string | null
+  finalStatus?: string | null
+  stopped?: boolean
+  error?: string | null
+  errorInfo?: AgentErrorInfo | null
+  commentary?: string
+  at?: number
+}
+
 export interface UiMessage {
   id: string
   role: 'user' | 'assistant'
+  /** Index of this message's turn in the transcript (variant target; persisted messages only). */
+  turnIndex?: number
+  /** Alternate replies of an assistant turn; the active one is mirrored on the message itself. */
+  variants?: UiVariant[]
+  activeVariant?: number
   content: string
   tools: UiToolCall[]
   status?: string | null
@@ -145,6 +166,10 @@ export interface SendOptions {
   mode?: 'normal' | 'continue' | 'retry'
   /** Don't add a new user bubble (Continue / Retry). */
   hideUser?: boolean
+  /** Slice 5k.6: retry as a variant of the last assistant turn (server stores it in the turn meta). */
+  variant?: boolean
+  /** Replace the last assistant bubble in place instead of appending a new one. */
+  replaceLastAssistant?: boolean
   /** Partial assistant text passed to a continue request after an interrupted restart. */
   partialText?: string
   /** Uploaded attachments for this user turn (Slice 5e). */
@@ -328,6 +353,10 @@ export interface ChatState {
   continueReply: () => Promise<void>
   /** Retry the last failed/interrupted user message (reuses it; no duplicate). */
   retryReply: () => Promise<void>
+  /** Retry the last completed reply as a new variant of the same bubble (Slice 5k.6). */
+  retryVariant: () => Promise<void>
+  /** Switch the active reply variant of a persisted assistant turn. */
+  switchVariant: (turnIndex: number, index: number) => Promise<void>
   /** Discard a recovered journal turn and its synthetic message. */
   discardRecovery: () => Promise<void>
   compress: () => Promise<void>
@@ -635,13 +664,83 @@ function toolFromLogLine(line: string, idx: number): UiToolCall {
   return { id: `md-${idx}`, name: m[1], args, state: m[3] === 'error' ? 'error' : 'ok', summary: undefined }
 }
 
+function variantTools(toolLog: string | undefined): UiToolCall[] {
+  return (toolLog ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l, i) => toolFromLogLine(l, i))
+}
+
+/** Server reply variants (turn meta) → client-renderable variants. */
+function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
+  return variants.map((v) => ({
+    content: v.content,
+    tools: variantTools(v.toolLog),
+    ...(v.reasoning ? { reasoning: v.reasoning } : {}),
+    ...(typeof v.durationMs === 'number' ? { durationMs: v.durationMs } : {}),
+    ...(v.tokens ? { tokens: v.tokens } : {}),
+    ...(v.model ? { model: v.model } : {}),
+    ...(typeof v.finalStatus === 'string' && v.finalStatus ? { finalStatus: v.finalStatus } : {}),
+    ...(v.stopped ? { stopped: true } : {}),
+    ...(v.error ? { error: v.error.message, errorInfo: v.error } : {}),
+    ...(Array.isArray(v.commentary) && v.commentary.length ? { commentary: v.commentary.join('\n\n') } : {}),
+    ...(typeof v.at === 'number' ? { at: v.at } : {}),
+  }))
+}
+
+/** The current bubble as a variant (base variant of a reply that has no alternates yet). */
+function variantFromMessage(m: UiMessage): UiVariant {
+  return {
+    content: m.content,
+    tools: m.tools,
+    ...(m.reasoning ? { reasoning: m.reasoning } : {}),
+    ...(typeof m.durationMs === 'number' ? { durationMs: m.durationMs } : {}),
+    ...(m.tokens ? { tokens: m.tokens } : {}),
+    ...(m.model ? { model: m.model } : {}),
+    ...(typeof m.finalStatus === 'string' && m.finalStatus ? { finalStatus: m.finalStatus } : {}),
+    ...(m.stopped ? { stopped: true } : {}),
+    ...(m.error ? { error: m.error } : {}),
+    ...(m.errorInfo ? { errorInfo: m.errorInfo } : {}),
+    ...(m.commentary ? { commentary: m.commentary } : {}),
+    ...(typeof m.at === 'number' ? { at: m.at } : {}),
+  }
+}
+
+/** Project variant `idx` of `m` onto the message (content, tools, process state). */
+function applyVariantToMessage(m: UiMessage, idx: number): UiMessage {
+  const v = m.variants?.[idx]
+  if (!v) return m
+  return {
+    ...m,
+    content: v.content,
+    tools: v.tools,
+    activeVariant: idx,
+    reasoning: v.reasoning,
+    durationMs: v.durationMs,
+    tokens: v.tokens ?? null,
+    model: v.model ?? null,
+    finalStatus: v.finalStatus ?? null,
+    stopped: v.stopped,
+    error: v.error ?? null,
+    errorInfo: v.errorInfo ?? null,
+    commentary: v.commentary,
+    at: v.at,
+  }
+}
+
 function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
   const id = turn.role === 'user' ? 'u' : 'a'
   const meta = turn.meta
   const parsed = turn.role === 'user' ? splitQuote(turn.content) : { content: turn.content }
-  return {
+  const metaVariants = Array.isArray(meta?.variants) && meta.variants.length ? meta.variants : null
+  const uiVariants = metaVariants ? uiVariantsFromMeta(metaVariants) : null
+  const activeIdx = uiVariants ? Math.max(0, Math.min(uiVariants.length - 1, typeof meta?.activeVariant === 'number' ? meta.activeVariant : uiVariants.length - 1)) : 0
+  const built: UiMessage = {
     id: `md-${id}-${idx}`,
     role: turn.role,
+    turnIndex: idx,
+    ...(uiVariants ? { variants: uiVariants, activeVariant: activeIdx } : {}),
     content: parsed.content,
     tools: turn.tools.map(toolFromLogLine),
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
@@ -659,6 +758,8 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(typeof meta?.finalStatus === 'string' && meta.finalStatus ? { finalStatus: meta.finalStatus } : {}),
     ...(turn.cards?.length ? { toolCards: turn.cards } : {}),
   }
+  // Variants are the source of truth for what the bubble shows — never trust the mirrored turn body alone.
+  return uiVariants ? applyVariantToMessage(built, activeIdx) : built
 }
 
 function summaryMessage(summary: UiSummary, counts?: { before: number; after: number }): UiMessage {
@@ -1258,8 +1359,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
         remote: false,
         modelSelection: s.modelSelection,
       })
+      const replaceLast = opts?.replaceLastAssistant === true && prev.length > 0 && prev[prev.length - 1].role === 'assistant'
       set({
-        messages: hideUser ? [...prev, assistant] : [...prev, userMsg, assistant],
+        messages: replaceLast ? [...prev.slice(0, -1), assistant] : hideUser ? [...prev, assistant] : [...prev, userMsg, assistant],
         isStreaming: true,
         replyTo: null,
         ...(clearRecovery ? { recovery: null } : {}),
@@ -1269,6 +1371,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       let currentChatId = s.mode === 'chat' ? s.activeChatId : null
       let streamErrored = false
       let doneSeen = false
+      let variantChatId: string | null = null
       let statusLocked = !!opts?.initialStatus
       let nonOkInfo: AgentErrorInfo | null = null
       const fallbackProvider = s.modelSelection?.provider
@@ -1285,6 +1388,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...(s.modelSelection?.model ? { model: s.modelSelection.model } : {}),
             ...(mode !== 'normal' ? { mode } : {}),
             ...(opts?.partialText ? { partialText: opts.partialText } : {}),
+            ...(opts?.variant ? { variant: true } : {}),
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}),
@@ -1567,6 +1671,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             case 'done': {
               doneSeen = true
               const chatId = typeof frame.chatId === 'string' && frame.chatId ? frame.chatId : null
+              if (opts?.variant && chatId) variantChatId = chatId
               if (s.mode !== 'temp' && chatId) {
                 currentChatId = chatId
                 const oldKey = sessionKey
@@ -1634,6 +1739,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
             }
           }
         })
+        if (variantChatId) {
+          // Variant retries persist the alternates in the turn meta — re-read so the bubble carries
+          // its variant list + active index (also covers a persisted error variant).
+          await reloadAfterRemoteTurn(variantChatId)
+        }
         if (!streamErrored && !doneSeen) {
           patchA((m) =>
             m.streaming
@@ -1835,6 +1945,58 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (lastUser >= 0) set({ messages: st.messages.slice(0, lastUser + 1), recovery: null })
       else set({ recovery: null })
       await get().send('', { mode: 'retry', hideUser: true })
+    },
+
+    retryVariant: async () => {
+      const st = get()
+      if (st.isStreaming || st.isCompressing) return
+      if (st.mode === 'temp') {
+        // Temp chats write nothing to disk — fall back to a plain retry.
+        await get().retryReply()
+        return
+      }
+      if (st.mode !== 'chat' || !st.activeChatId) return
+      const msgs = st.messages
+      const li = msgs.length - 1
+      const target = msgs[li]
+      if (!target || target.role !== 'assistant' || target.streaming || target.summary) return
+      // Keep the current reply as variant 0 (existing variants are preserved).
+      const base = target.variants?.length ? target.variants : [variantFromMessage(target)]
+      const activeIdx = target.variants?.length ? (target.activeVariant ?? 0) : 0
+      set({
+        recovery: null,
+        messages: msgs.map((m, i) => (i === li ? { ...m, variants: base, activeVariant: activeIdx } : m)),
+      })
+      await get().send('', { mode: 'retry', hideUser: true, variant: true, replaceLastAssistant: true })
+    },
+
+    switchVariant: async (turnIndex, index) => {
+      const st = get()
+      if (st.mode !== 'chat' || !st.activeChatId) return
+      const msg = st.messages.find((m) => m.role === 'assistant' && m.turnIndex === turnIndex)
+      if (!msg || !msg.variants || index < 0 || index >= msg.variants.length) return
+      const prevActive = msg.activeVariant ?? 0
+      if (prevActive === index) return
+      set((s) => ({
+        messages: s.messages.map((m) => (m.role === 'assistant' && m.turnIndex === turnIndex ? applyVariantToMessage(m, index) : m)),
+      }))
+      try {
+        const res = await fetch('/api/ai/chat/variant', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ chatId: st.activeChatId, turnIndex, activeVariant: index }),
+        })
+        if (!res.ok) throw new Error('variant switch failed')
+      } catch {
+        set((s) => ({
+          messages: s.messages.map((m) =>
+            m.role === 'assistant' && m.turnIndex === turnIndex
+              ? applyVariantToMessage({ ...m, activeVariant: prevActive }, prevActive)
+              : m,
+          ),
+          notice: { kind: 'error', text: 'Could not switch the reply variant.' },
+        }))
+      }
     },
 
     discardRecovery: async () => {

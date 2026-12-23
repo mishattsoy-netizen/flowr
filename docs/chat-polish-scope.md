@@ -1,6 +1,6 @@
 # Chat polish scope (v0.1)
 
-> Status: **paused after 5k.5** (2026-12-23) — 5k.1–5k.5 built; **5k.6 and 5k.7 rescheduled for later** (split v2 comes first).. Slice 5k.
+> Status: **in progress** (2026-12-23) — 5k.1–5k.6 built; **5k.7 (Edit → branch + branch chips) still rescheduled**.
 > Goal: make long chats navigable and let you act on messages without leaving the keyboard: prompt rail, jump keys, search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
 
 ## Decisions (locked with the user)
@@ -114,7 +114,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 3. **5k.3 Sticky prompt strip + scroll-to-bottom + new-message notice** — shared follow state.
 4. **5k.4 Search in chat** — header button (long chats), bar, blue highlights, count, keys.
 5. **5k.5 "New since you left" divider**.
-6. **5k.6 Retry variants** ⏸ **rescheduled for later** — variant endpoint, bubble arrows, streaming retry on the last reply.
+6. **5k.6 Retry variants** ✅ (2026-12-23) — `ReplyVariant` in turn meta (`variants[]` + `activeVariant`, the active one mirrored onto the turn), `POST /api/ai/chat/variant` switches + re-mirrors, `POST /api/ai/chat` with `{mode:'retry', variant:true}` re-runs and stores the new reply as a variant via `repo.setTurnVariants` (error turns stored as an error variant), `chatStore.retryVariant()` / `switchVariant(turnIndex, idx)`, Retry (RotateCcw) in the assistant action row (last reply only, disabled while busy), `‹ 1/2 ›` arrows on bubbles with >1 variant (optimistic switch, reverts + notice on failure). Older-message retry → branch stays in 5k.7.
 7. **5k.7 Edit → branch + branch chips** ⏸ **rescheduled for later** — branch endpoint, inline editor, header/sidebar markers.
 
 ## Verification

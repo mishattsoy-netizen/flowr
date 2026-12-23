@@ -22,6 +22,8 @@ import {
   formatToolLog,
   formatTurnMeta,
   parseChatTurns,
+  variantFromTurn,
+  type ReplyVariant,
   type TranscriptTurn,
 } from './transcripts'
 import { appendTurnEvent, discardTurnJournal, type JournalEventInput } from './turnJournal'
@@ -385,6 +387,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const hasRawAttachments = Array.isArray(body.attachments) && body.attachments.length > 0
     if (!prompt && !hasRawAttachments && mode === 'normal') return sseError('prompt is required.')
     const isTemp = body.isTempChat === true
+    // Slice 5k.6: retry of the last reply stores the new answer as a variant of the same assistant turn.
+    const variantRetry = body.variant === true && mode === 'retry'
     const requestedChatId = typeof body.chatId === 'string' && body.chatId.trim() ? body.chatId.trim() : null
     if (mode !== 'normal' && (!requestedChatId || isTemp)) {
       return sseError(`${mode} requires a saved chatId.`)
@@ -601,6 +605,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let history: ChatMessage[] = []
           let turnPrompt = prompt
           let memoryPrompt = prompt
+          // Variant retry target: the last assistant turn of the chat (+ its existing variant list).
+          let variantAssistantIndex = -1
+          let variantBaseVariants: ReplyVariant[] = []
           if (mode === 'retry' && chat) {
             const turns = parseChatTurns(chat.body)
             let lastUser = -1
@@ -609,6 +616,21 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             retryAttachments = turns[lastUser].meta?.attachments ?? []
             turnPrompt = turns[lastUser].content || prompt
             memoryPrompt = turnPrompt
+            if (variantRetry) {
+              let ai = -1
+              for (let i = turns.length - 1; i >= 0; i--) {
+                if (turns[i].role === 'assistant') {
+                  ai = i
+                  break
+                }
+              }
+              if (ai > lastUser) {
+                variantAssistantIndex = ai
+                variantBaseVariants = turns[ai].meta?.variants?.length
+                  ? turns[ai].meta!.variants!
+                  : [variantFromTurn(turns[ai])]
+              }
+            }
             const prior = turns.slice(0, lastUser)
             const covers = typeof chat.summary_covers === 'number' ? chat.summary_covers : 0
             history = buildChatHistoryFromTurns(
@@ -1300,20 +1322,38 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             // Persist the error card on the assistant turn so it survives a reload; retry reuses the last user turn.
             if (chatId && !isTemp) {
               try {
-                const saved = await repo.appendTurn(chatId, {
-                  role: 'assistant',
-                  content: '',
-                  toolLog: toolLines.length ? toolLines.join('\n') : undefined,
-                  meta: formatTurnMeta({
-                    at: Date.now(),
-                    durationMs: Date.now() - turnStartedAt,
+                let saved
+                if (variantRetry && variantAssistantIndex >= 0) {
+                  const errVariant: ReplyVariant = {
+                    content: '',
                     ...(reasoningFull ? { reasoning: reasoningFull } : {}),
+                    durationMs: Date.now() - turnStartedAt,
                     ...(usage ? { tokens: usage } : {}),
-                    contextWindow,
                     model: model.label,
                     error: info,
-                  }),
-                })
+                    at: Date.now(),
+                  }
+                  const merged = [...variantBaseVariants, errVariant]
+                  saved = await repo.setTurnVariants(chatId, variantAssistantIndex, {
+                    variants: merged,
+                    activeVariant: merged.length - 1,
+                  })
+                } else {
+                  saved = await repo.appendTurn(chatId, {
+                    role: 'assistant',
+                    content: '',
+                    toolLog: toolLines.length ? toolLines.join('\n') : undefined,
+                    meta: formatTurnMeta({
+                      at: Date.now(),
+                      durationMs: Date.now() - turnStartedAt,
+                      ...(reasoningFull ? { reasoning: reasoningFull } : {}),
+                      ...(usage ? { tokens: usage } : {}),
+                      contextWindow,
+                      model: model.label,
+                      error: info,
+                    }),
+                  })
+                }
                 chatPath = saved.path
                 if (journalVaultDir && journalChatId) discardTurnJournal(journalVaultDir, journalChatId)
               } catch {
@@ -1357,12 +1397,33 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 ...(finalStatus ? { finalStatus } : {}),
                 ...(stopped ? { stopped: true } : {}),
               })
-              const saved = await repo.appendTurn(chatId, {
-                role: 'assistant',
-                content: final,
-                toolLog: toolLines.length ? toolLines.join('\n') : undefined,
-                meta: turnMeta,
-              })
+              let saved
+              if (variantRetry && variantAssistantIndex >= 0) {
+                const newVariant: ReplyVariant = {
+                  content: final,
+                  ...(toolLines.length ? { toolLog: toolLines.join('\n') } : {}),
+                  ...(reasoningFull ? { reasoning: reasoningFull } : {}),
+                  durationMs,
+                  ...(usage ? { tokens: usage } : {}),
+                  model: model.label,
+                  ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
+                  ...(finalStatus ? { finalStatus } : {}),
+                  ...(stopped ? { stopped: true } : {}),
+                  at: Date.now(),
+                }
+                const merged = [...variantBaseVariants, newVariant]
+                saved = await repo.setTurnVariants(chatId, variantAssistantIndex, {
+                  variants: merged,
+                  activeVariant: merged.length - 1,
+                })
+              } else {
+                saved = await repo.appendTurn(chatId, {
+                  role: 'assistant',
+                  content: final,
+                  toolLog: toolLines.length ? toolLines.join('\n') : undefined,
+                  meta: turnMeta,
+                })
+              }
               chatPath = saved.path
             }
             writeJournal({
