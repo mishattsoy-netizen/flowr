@@ -615,11 +615,24 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 app.whenReady().then(() => {
-  // Browser-pane guest session: deny camera/mic/geolocation/notifications (user-only browsing v1).
+  // Browser-pane guest sessions: normal (persistent logins) and Safe browsing (in-memory, no saved logins).
+  // Both deny camera/mic/geolocation/notifications and present a plain Chrome User-Agent — Electron's
+  // default UA token makes Google & co. refuse sign-in inside embedded browsers.
   try {
     const { session } = require('electron');
-    const browserSession = session.fromPartition('persist:flowr-browser');
-    browserSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    const chromeVersion = process.versions.chrome || '140.0.0.0';
+    const platform =
+      process.platform === 'win32'
+        ? 'Windows NT 10.0; Win64; x64'
+        : process.platform === 'darwin'
+          ? 'Macintosh; Intel Mac OS X 10_15_7'
+          : 'X11; Linux x86_64';
+    const browserUA = `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
+    for (const part of ['persist:flowr-browser', 'flowr-browser-private']) {
+      const browserSession = session.fromPartition(part);
+      browserSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+      browserSession.setUserAgent(browserUA);
+    }
   } catch {
     /* older Electron or missing session API */
   }

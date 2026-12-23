@@ -332,6 +332,7 @@ describe('config and env', () => {
         tool_card_timeout_min: 3,
       },
       activity_island: true,
+      browser: { search_engine: 'duckduckgo' },
     });
   });
 

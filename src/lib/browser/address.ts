@@ -5,10 +5,23 @@
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?([/?#]|$)/i;
-const SEARCH = 'https://duckduckgo.com/?q=';
+/** Search engines offered in Settings → General (the address bar fallback for plain phrases). */
+export const SEARCH_ENGINES = {
+  duckduckgo: { label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+  google: { label: 'Google', url: 'https://www.google.com/search?q=' },
+  brave: { label: 'Brave Search', url: 'https://search.brave.com/search?q=' },
+  bing: { label: 'Bing', url: 'https://www.bing.com/search?q=' },
+  startpage: { label: 'Startpage', url: 'https://www.startpage.com/sp/search?query=' },
+} as const;
+
+export type SearchEngineId = keyof typeof SEARCH_ENGINES;
+
+export function isSearchEngine(value: unknown): value is SearchEngineId {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, value);
+}
 
 /** Turn whatever the user typed in the address bar into a navigable URL. */
-export function normalizeAddress(raw: string): string | null {
+export function normalizeAddress(raw: string, engine: SearchEngineId = 'duckduckgo'): string | null {
   const s = raw.trim();
   if (!s) return null;
   if (SCHEME.test(s)) return s;
@@ -16,7 +29,8 @@ export function normalizeAddress(raw: string): string | null {
   if (LOCAL.test(s)) return `http://${s}`;
   const host = s.split(/[/?#]/)[0];
   if (!/\s/.test(s) && host.includes('.') && !host.startsWith('.') && !host.endsWith('.')) return `https://${s}`;
-  return `${SEARCH}${encodeURIComponent(s)}`;
+  const base = (SEARCH_ENGINES[engine] ?? SEARCH_ENGINES.duckduckgo).url;
+  return `${base}${encodeURIComponent(s)}`;
 }
 
 /** Only http(s) pages are allowed inside the pane. */

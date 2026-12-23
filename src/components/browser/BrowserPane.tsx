@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, RotateCw, X, ExternalLink, Globe, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCw, X, ExternalLink, Globe, AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
-import { normalizeAddress, prettyUrl, isWebUrl } from '@/lib/browser/address';
+import { normalizeAddress, prettyUrl, isWebUrl, isSearchEngine, type SearchEngineId } from '@/lib/browser/address';
 
 /**
  * Browser pane (Slice 5l.6) — user-only webview, no agent control yet.
@@ -13,7 +13,11 @@ import { normalizeAddress, prettyUrl, isWebUrl } from '@/lib/browser/address';
  */
 
 const STORAGE_KEY = 'flowr.browser.url';
+const PRIVATE_KEY = 'flowr.browser.private';
 const DEFAULT_URL = 'https://duckduckgo.com/';
+/** Persistent session for normal browsing, in-memory session for Safe browsing (no saved logins). */
+const PARTITION_PERSISTENT = 'persist:flowr-browser';
+const PARTITION_PRIVATE = 'flowr-browser-private';
 
 /** Module-level memory so switching columns/entities keeps the page for this app run. */
 let rememberedUrl = '';
@@ -52,9 +56,37 @@ export function BrowserPane() {
   const [isElectron] = useState(
     () => typeof window !== 'undefined' && !!(window as unknown as { flowrDesktop?: unknown }).flowrDesktop,
   );
+  const [privateMode, setPrivateMode] = useState(() => {
+    try {
+      return window.localStorage.getItem(PRIVATE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [engine, setEngine] = useState<SearchEngineId>('duckduckgo');
+  const currentRef = useRef(start);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FlowrWebview | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Search engine choice comes from Settings → General (flowr.yaml ui.browser.search_engine).
+  useEffect(() => {
+    let alive = true;
+    void fetch('/api/local/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { ui?: { browser?: { search_engine?: unknown } } } | null) => {
+        const se = d?.ui?.browser?.search_engine;
+        if (alive && isSearchEngine(se)) setEngine(se);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    currentRef.current = current;
+  }, [current]);
 
   const syncHistory = useCallback(() => {
     const v = viewRef.current;
@@ -80,7 +112,7 @@ export function BrowserPane() {
 
   const navigate = useCallback(
     (raw: string) => {
-      const next = normalizeAddress(raw);
+      const next = normalizeAddress(raw, engine);
       if (!next || !isWebUrl(next)) return;
       setFailed(null);
       setLoading(true);
@@ -95,7 +127,7 @@ export function BrowserPane() {
         setCurrent(next);
       }
     },
-    [isElectron, remember],
+    [isElectron, remember, engine],
   );
 
   // Mount the webview (Electron only). Recreated only when the pane remounts.
@@ -106,9 +138,11 @@ export function BrowserPane() {
     if (viewRef.current) return;
 
     const v = document.createElement('webview') as FlowrWebview;
-    v.setAttribute('partition', 'persist:flowr-browser');
+    v.setAttribute('partition', privateMode ? PARTITION_PRIVATE : PARTITION_PERSISTENT);
     v.setAttribute('allowpopups', 'false');
-    v.src = start;
+    const target = currentRef.current || start;
+    setLoading(true);
+    v.src = target;
     v.style.width = '100%';
     v.style.height = '100%';
     v.style.border = '0';
@@ -133,7 +167,7 @@ export function BrowserPane() {
       const ev = e as Event & { errorCode?: number; errorDescription?: string; validatedURL?: string; isMainFrame?: boolean };
       // -3 = aborted (a new navigation superseded this one) — not an error worth showing.
       if (ev.isMainFrame === false || ev.errorCode === -3) return;
-      const url = ev.validatedURL || current;
+      const url = ev.validatedURL || currentRef.current;
       setLoading(false);
       setFailed({ code: ev.errorCode ?? 0, desc: ev.errorDescription || 'The page could not be loaded.', url });
     };
@@ -160,7 +194,7 @@ export function BrowserPane() {
       viewRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isElectron]);
+  }, [isElectron, privateMode]);
 
   const submit = () => {
     navigate(inputRef.current?.value ?? input);
@@ -191,7 +225,19 @@ export function BrowserPane() {
   };
 
   const openExternal = () => {
-    window.open(current, '_blank', 'noopener,noreferrer');
+    window.open(currentRef.current, '_blank', 'noopener,noreferrer');
+  };
+
+  const togglePrivate = () => {
+    setPrivateMode((v) => {
+      const next = !v;
+      try {
+        window.localStorage.setItem(PRIVATE_KEY, next ? '1' : '0');
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
   };
 
   const iconBtn =
@@ -237,9 +283,37 @@ export function BrowserPane() {
             aria-label="Address"
             spellCheck={false}
             autoComplete="off"
-            className="h-7 w-full rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-5)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors placeholder:text-[var(--bone-35)] focus:border-[var(--bone-25)]"
+            className="h-7 w-full rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-5)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors placeholder:text-[var(--bone-35)] focus:border-[var(--brand-blue)]"
           />
         </div>
+        <Tooltip
+          content={
+            !isElectron
+              ? 'Safe browsing needs the desktop app'
+              : privateMode
+                ? 'Safe browsing is on — no saved logins'
+                : 'Safe browsing — a private session with no saved logins'
+          }
+        >
+          <button
+            type="button"
+            aria-label="Safe browsing"
+            aria-pressed={privateMode}
+            disabled={!isElectron}
+            onClick={togglePrivate}
+            className={cn(
+              iconBtn,
+              privateMode &&
+                'bg-[color-mix(in_srgb,var(--brand-blue)_16%,transparent)] text-[var(--brand-blue)] hover:bg-[color-mix(in_srgb,var(--brand-blue)_24%,transparent)] hover:text-[var(--brand-blue)]',
+            )}
+          >
+            {privateMode ? (
+              <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+            ) : (
+              <Shield className="h-4 w-4" strokeWidth={2} />
+            )}
+          </button>
+        </Tooltip>
         <Tooltip content="Open in system browser">
           <button type="button" aria-label="Open in system browser" className={iconBtn} onClick={openExternal}>
             <ExternalLink className="h-4 w-4" strokeWidth={2} />

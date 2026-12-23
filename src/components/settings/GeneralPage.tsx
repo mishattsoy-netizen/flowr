@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient } from "@/data/localClient";
 import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select, TextInput } from "./kit";
+import { SEARCH_ENGINES, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 
 /** Settings → General: name, language, startup behaviour + saved chat card preferences. */
 
@@ -24,6 +25,31 @@ export function GeneralPage() {
   const chatSettings = useChatStore((s) => s.chatSettings);
   const setChatSettings = useChatStore((s) => s.setChatSettings);
   const [savingChat, setSavingChat] = useState(false);
+  const [searchEngine, setSearchEngine] = useState<SearchEngineId>("duckduckgo");
+
+  useEffect(() => {
+    let alive = true;
+    void localClient
+      .getConfig()
+      .then((cfg) => {
+        const se = cfg?.ui?.browser?.search_engine;
+        if (alive && isSearchEngine(se)) setSearchEngine(se);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const saveSearchEngine = async (value: string) => {
+    const next: SearchEngineId = isSearchEngine(value) ? value : "duckduckgo";
+    setSearchEngine(next);
+    try {
+      await localClient.patchConfig({ ui: { browser: { search_engine: next } } });
+    } catch {
+      /* the choice still applies for this session */
+    }
+  };
 
   const saveChat = async (patch: Partial<ChatDisplaySettings>) => {
     const next = { ...chatSettings, ...patch };
@@ -103,6 +129,22 @@ export function GeneralPage() {
           description="Ask before removing notes, canvases, groups or workspaces."
           checked={confirmDelete}
           onChange={setConfirmDelete}
+        />
+      </SettingsSection>
+
+      <SettingsSection label="Browser">
+        <SettingsRow
+          title="Search engine"
+          description="Where the browser column sends what you type when it isn't a web address, e.g. “prague weather”."
+          control={
+            <Select
+              ariaLabel="Search engine"
+              value={searchEngine}
+              onChange={(v) => void saveSearchEngine(v)}
+              options={Object.entries(SEARCH_ENGINES).map(([value, e]) => ({ value, label: e.label }))}
+              className="w-[190px]"
+            />
+          }
         />
       </SettingsSection>
 

@@ -359,6 +359,13 @@ export async function PUT(req: Request): Promise<Response> {
     if (isObject(body.ui) && typeof body.ui.activity_island === 'boolean') {
       patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), activity_island: body.ui.activity_island };
     }
+    if (isObject(body.ui) && isObject(body.ui.browser) && body.ui.browser.search_engine !== undefined) {
+      const se = body.ui.browser.search_engine;
+      if (typeof se !== 'string' || !['duckduckgo', 'google', 'brave', 'bing', 'startpage'].includes(se)) {
+        return fail(400, 'ui.browser.search_engine must be duckduckgo, google, brave, bing or startpage.');
+      }
+      patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), browser: { search_engine: se } };
+    }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
     const config = await svc.repo.updateConfig(patch, patch.model_capabilities !== undefined ? { replace: ['model_capabilities'] } : undefined);
     clearModelCapabilityCache();

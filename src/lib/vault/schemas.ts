@@ -215,10 +215,18 @@ export const FlowrConfig = z
           .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 }),
         /** Sidebar activity island (live runs, approvals, questions, errors). */
         activity_island: z.boolean().default(true),
+        /** Browser pane preferences (5l.6 follow-up). */
+        browser: z
+          .object({
+            /** Where the address bar sends plain phrases (no domain typed). */
+            search_engine: z.enum(['duckduckgo', 'google', 'brave', 'bing', 'startpage']).default('duckduckgo'),
+          })
+          .default({ search_engine: 'duckduckgo' }),
       })
       .default({
         chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 },
         activity_island: true,
+        browser: { search_engine: 'duckduckgo' },
       }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })

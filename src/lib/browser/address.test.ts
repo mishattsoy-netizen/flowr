@@ -18,6 +18,14 @@ describe('normalizeAddress', () => {
     expect(normalizeAddress('weather in prague')).toBe('https://duckduckgo.com/?q=weather%20in%20prague');
     expect(normalizeAddress('hello')).toBe('https://duckduckgo.com/?q=hello');
   });
+  it('uses the configured search engine', () => {
+    expect(normalizeAddress('prague weather', 'google')).toBe('https://www.google.com/search?q=prague%20weather');
+    expect(normalizeAddress('prague weather', 'brave')).toBe('https://search.brave.com/search?q=prague%20weather');
+    expect(normalizeAddress('prague weather', 'bing')).toBe('https://www.bing.com/search?q=prague%20weather');
+    expect(normalizeAddress('prague weather', 'startpage')).toBe('https://www.startpage.com/sp/search?query=prague%20weather');
+    // Real URLs and bare domains are unaffected by the engine choice.
+    expect(normalizeAddress('example.com', 'google')).toBe('https://example.com');
+  });
   it('returns null for empty input', () => {
     expect(normalizeAddress('   ')).toBeNull();
   });

@@ -86,6 +86,7 @@ export interface LocalConfigState {
       tool_card_timeout_min?: number
     }
     activity_island?: boolean
+    browser?: { search_engine?: string }
   };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   /** Model ids for cloud providers whose key is configured. */
@@ -149,7 +150,7 @@ export const localClient = {
     shell?: Partial<LocalConfigState['shell']>;
     personalization?: Partial<LocalConfigState['personalization']>;
     memory?: Partial<LocalConfigState['memory']>;
-    ui?: { chat?: Record<string, unknown>; activity_island?: boolean };
+    ui?: { chat?: Record<string, unknown>; activity_island?: boolean; browser?: { search_engine?: string } };
   }) =>
     api<{
       model: LocalConfigState['model'];
