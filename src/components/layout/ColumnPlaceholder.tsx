@@ -43,7 +43,7 @@ function ActionButton({
       onClick={onClick}
       title={disabled ? 'Soon' : undefined}
       className={cn(
-        'flex h-11 items-center gap-2.5 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-2.5 text-left text-[13px] font-medium tracking-wide transition-colors',
+        'flex h-11 items-center gap-2 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-2.5 text-left text-[13px] font-medium tracking-wide transition-colors',
         disabled
           ? 'cursor-default opacity-45'
           : 'text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
@@ -155,7 +155,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 }}
                 placeholder={askMode ? 'Ask Flowr anything…' : 'Search pages or ask Flowr…'}
                 aria-label="Search pages or ask Flowr"
-                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+                className="min-w-0 flex-1 bg-transparent pt-[1.5px] text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
               />
               {showSend ? (
                 <button
@@ -171,15 +171,29 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                   type="button"
                   aria-pressed={askActive}
                   aria-label="Toggle Ask"
+                  title="Ask Flowr"
                   onClick={() => setAskMode((v) => !v)}
                   className={cn(
-                    'flex h-8 shrink-0 items-center justify-center rounded-[6px] px-3 text-[12px] font-medium tracking-wide transition-colors',
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] transition-colors',
                     askActive
                       ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
-                      : 'text-[var(--bone-35)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]',
+                      : 'text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]',
                   )}
                 >
-                  Ask
+                  <span
+                    aria-hidden="true"
+                    className="block h-[17px] w-[17px] bg-current"
+                    style={{
+                      WebkitMaskImage: "url('/Main brand icons/Ai star.svg')",
+                      WebkitMaskSize: 'contain',
+                      WebkitMaskRepeat: 'no-repeat',
+                      WebkitMaskPosition: 'center',
+                      maskImage: "url('/Main brand icons/Ai star.svg')",
+                      maskSize: 'contain',
+                      maskRepeat: 'no-repeat',
+                      maskPosition: 'center',
+                    }}
+                  />
                 </button>
               )}
             </div>
