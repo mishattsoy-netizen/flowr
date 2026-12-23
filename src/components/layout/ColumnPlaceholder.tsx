@@ -1,43 +1,92 @@
 "use client";
 
+import { useState, useRef } from 'react';
+import { Search, FileText, Frame, Globe, Terminal, MousePointerClick, Sparkles, CornerLeftDown } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
-import { Search, FileText, Frame, ChevronRight, MessageCircle, Globe, Terminal } from 'lucide-react';
+import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { stripHtml } from '@/lib/utils';
-import { useState } from 'react';
+import { stripHtml, cn } from '@/lib/utils';
 
 interface ColumnPlaceholderProps {
   column: 'left' | 'right';
   onOpenEntity: (entityId: string) => void;
 }
 
-export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderProps) {
-  const entities = useStore(s => s.entities);
-  const recentEntityIds = useStore(s => s.recentEntityIds);
-  const addEntity = useStore(s => s.addEntity);
-  const leftColId = useStore(s => s.splitViewLeftId);
-  const rightColId = useStore(s => s.splitViewRightId);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isFocused, setIsFocused] = useState(false);
-  const otherId = column === 'left' ? rightColId : leftColId;
-  const otherEntity = entities.find(e => e.id === otherId);
-  const otherIsPage = !!otherEntity && (otherEntity.type === 'note' || otherEntity.type === 'canvas');
-  const chatLabel = otherIsPage ? 'Chat about this' : 'Chat';
+/** Per-action accent colours for the launcher icon chips. */
+const COLOR = {
+  note: '#7ea6ff',
+  canvas: '#b18cff',
+  interactive: '#ffc46b',
+  browser: '#64c9f5',
+  terminal: '#6fe3a8',
+} as const;
+
+function ActionButton({
+  icon: Icon,
+  label,
+  color,
+  onClick,
+  disabled,
+  span,
+}: {
+  icon: typeof FileText;
+  label: string;
+  color: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  span?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      title={disabled ? 'Soon' : undefined}
+      className={cn(
+        'flex h-11 items-center gap-2.5 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-2.5 text-left text-[13px] font-medium tracking-wide transition-colors',
+        disabled
+          ? 'cursor-default opacity-45'
+          : 'text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
+        span && 'col-span-2',
+      )}
+    >
+      <span
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+        style={{ backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
+      >
+        <Icon strokeWidth={2} className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {disabled ? (
+        <span className="pr-1 text-[10px] uppercase tracking-[0.08em] text-[var(--bone-35)]">Soon</span>
+      ) : null}
+    </button>
+  );
+}
+
+export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
+  const entities = useStore((s) => s.entities);
+  const recentEntityIds = useStore((s) => s.recentEntityIds);
+  const addEntity = useStore((s) => s.addEntity);
+  const [query, setQuery] = useState('');
+  const [aiForced, setAiForced] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const pages = entities.filter((e) => e.type === 'note' || e.type === 'canvas');
+  const q = query.trim();
+  const matches = q
+    ? pages
+        .filter((e) => stripHtml(e.title || '').toLowerCase().includes(q.toLowerCase()))
+        .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0))
+        .slice(0, 6)
+    : [];
+  // AI mode: forced by the chip, or auto-engaged when the query matches no page.
+  const aiActive = aiForced || (q.length > 0 && matches.length === 0);
 
   const recentEntities = recentEntityIds
-    .map(id => entities.find(e => e.id === id))
-    .filter((e): e is NonNullable<typeof e> => !!e)
-    .filter(e => e.type === 'note' || e.type === 'canvas')
-    .slice(0, 5);
-
-  const searchResults = searchQuery.trim()
-    ? entities
-      .filter(e => e.type === 'note' || e.type === 'canvas')
-      .filter(e => e.title.toLowerCase().includes(searchQuery.toLowerCase()))
-      .sort((a, b) => b.lastModified - a.lastModified)
-    : entities
-      .filter(e => e.type === 'note' || e.type === 'canvas')
-      .sort((a, b) => b.lastModified - a.lastModified);
+    .map((id) => entities.find((e) => e.id === id))
+    .filter((e): e is NonNullable<typeof e> => !!e && (e.type === 'note' || e.type === 'canvas'))
+    .slice(0, 4);
 
   const handleNewEntity = (type: 'note' | 'canvas') => {
     const newId = generateId();
@@ -51,135 +100,132 @@ export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderPro
     onOpenEntity(newId);
   };
 
+  const askAI = (text: string) => {
+    const st = useStore.getState();
+    useChatStore.getState().newChat();
+    if (st.splitViewActive) st.exitSplitView();
+    useStore.getState().setActiveEntityId('chat');
+    void useChatStore.getState().send(text);
+  };
+
+  const submit = () => {
+    if (!q) return;
+    if (aiActive) {
+      askAI(q);
+      return;
+    }
+    if (matches[0]) onOpenEntity(matches[0].id);
+  };
+
+  const iconFor = (entity: (typeof entities)[number]) =>
+    entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : FileText;
+
+  const rowCls =
+    'group flex w-full items-center gap-2.5 rounded-[8px] px-2 py-2 text-left text-[13px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]';
+  const labelCls = 'px-2 pb-1 pt-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]';
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 min-h-0 overflow-y-auto bg-[var(--app-background)] relative">
-      {/* Quick action buttons — Chat leads the launcher (the split's main tool) */}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        {otherId !== 'chat' ? (
-          <button
-            onClick={() => onOpenEntity('chat')}
-            className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-25)] hover:bg-[var(--hover-bg)] transition-colors"
-          >
-            <MessageCircle strokeWidth={2} className="w-5 h-5 opacity-70" />
-            {chatLabel}
-          </button>
-        ) : null}
-        <button
-          onClick={() => handleNewEntity('note')}
-          className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 text-sm font-semibold select-none"
-        >
-          <FileText strokeWidth={2} className="w-5 h-5 opacity-70" />
-          New Note
-        </button>
-        <button
-          onClick={() => handleNewEntity('canvas')}
-          className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-[var(--bone-10)] bg-[var(--sys-color)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--card-bg)] transition-all duration-200 text-sm font-semibold select-none"
-        >
-          <Frame strokeWidth={2} className="w-5 h-5 opacity-70" />
-          New Canvas
-        </button>
-      {/* Browser / Terminal — placeholders until their panes ship (5l.5/5l.6) */}
-        <div className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-dashed border-[var(--bone-10)] text-[var(--bone-35)] cursor-default" aria-disabled="true">
-          <Terminal strokeWidth={2} className="w-5 h-5 opacity-70" />
-          Terminal
-          <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
-        </div>
-        <div className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-dashed border-[var(--bone-10)] text-[var(--bone-35)] cursor-default" aria-disabled="true">
-          <Globe strokeWidth={2} className="w-5 h-5 opacity-70" />
-          Browser
-          <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
-        </div>
-        </div>
-
-      {/* Bento Widget Container */}
-      <div className="w-[420px] shrink-0 bg-panel widget-shadow border border-[var(--bone-6)] rounded-[var(--radius-big)] p-6 flex flex-col gap-6">
-        {/* Search bar */}
-        <div className="w-full relative">
-          <Search strokeWidth={2} className="absolute top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--bone-60)] pointer-events-none" style={{ left: 16 }} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            placeholder="Search"
-            className="w-full pr-4 h-11 rounded-[10px] bg-[var(--bone-3)] hover:bg-[var(--bone-5)] focus:bg-[var(--bone-5)] border border-[var(--bone-3)] hover:border-[var(--bone-10)] focus:border-[var(--brand-blue)] focus:hover:border-[var(--bone-10)] text-[var(--bone-100)] text-sm placeholder:text-[var(--bone-60)] outline-none transition-colors"
-            style={{ paddingLeft: 44 }}
-          />
-          {/* Search results dropdown */}
-          {isFocused && searchResults.length > 0 && (
-            <div
-              className="absolute top-full left-0 right-0 mt-2 z-[300] popup-glass-small overflow-hidden"
-              onMouseDown={(e) => e.preventDefault()}
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--app-background)] p-8">
+      <div className="flex w-full max-w-[420px] flex-col gap-5">
+        {/* Command / search / AI input */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex h-11 items-center gap-2.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] pl-3.5 pr-1.5 transition-colors focus-within:border-[var(--bone-30)]">
+            <Search strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-35)]" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (aiForced && e.target.value.trim() === '') setAiForced(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submit();
+                if (e.key === 'Escape') {
+                  setQuery('');
+                  setAiForced(false);
+                  inputRef.current?.blur();
+                }
+              }}
+              placeholder={aiForced ? 'Ask Flowr anything…' : 'Search pages or ask AI…'}
+              aria-label="Search pages or ask AI"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+            />
+            <button
+              type="button"
+              aria-pressed={aiActive}
+              aria-label="Toggle AI"
+              onClick={() => setAiForced((v) => !v)}
+              className={cn(
+                'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium tracking-wide transition-colors',
+                aiActive
+                  ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
+                  : 'text-[var(--bone-35)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]',
+              )}
             >
-              <div
-                className="p-1 flex flex-col gap-[2px] overflow-y-auto custom-scrollbar"
-                style={{ maxHeight: 300 }}
-              >
-                {searchResults.slice(0, 20).map(entity => {
-                  const Icon = entity.icon
-                    ? getEntityIcon(entity.icon)
-                    : entity.type === 'canvas' ? Frame : FileText;
-                  return (
-                    <button
-                      key={entity.id}
-                      onClick={() => {
-                        onOpenEntity(entity.id);
-                        setSearchQuery('');
-                        setIsFocused(false);
-                        (document.activeElement as HTMLElement)?.blur();
-                      }}
-                      className="popup-item justify-between py-2 shrink-0"
-                    >
-                      <div className="flex items-center gap-3 truncate">
-                        <Icon strokeWidth={2} className="w-5 h-5 shrink-0 opacity-70" />
-                        <span className="truncate font-medium">{stripHtml(entity.title)}</span>
-                      </div>
-                      <ChevronRight strokeWidth={2} className="w-5 h-5 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+              <Sparkles strokeWidth={2} className="h-3.5 w-3.5" />
+              AI
+            </button>
+          </div>
+          {aiActive && q ? (
+            <p className="px-2 text-[11.5px] text-[var(--bone-35)]">
+              ↵ Ask Flowr “{q.length > 42 ? `${q.slice(0, 42)}…` : q}” — opens chat
+            </p>
+          ) : null}
         </div>
 
-        {/* Recent entities */}
-        <div className="w-full flex flex-col gap-2">
-          <p className="text-[13px] font-medium text-[var(--bone-60)] ml-1 mb-1">Recent</p>
-          <div className="flex flex-col gap-1">
-            {recentEntities.map(entity => {
-              const Icon = entity.icon
-                ? getEntityIcon(entity.icon)
-                : entity.type === 'canvas' ? Frame : FileText;
+        {/* Action grid — 2 columns, coloured icons */}
+        <div className="grid grid-cols-2 gap-2">
+          <ActionButton icon={FileText} label="New note" color={COLOR.note} onClick={() => handleNewEntity('note')} />
+          <ActionButton icon={Frame} label="New canvas" color={COLOR.canvas} onClick={() => handleNewEntity('canvas')} />
+          <ActionButton icon={MousePointerClick} label="Interactive" color={COLOR.interactive} disabled />
+          <ActionButton icon={Globe} label="Browser" color={COLOR.browser} disabled />
+          <ActionButton icon={Terminal} label="Terminal" color={COLOR.terminal} disabled span />
+        </div>
+
+        {/* Pages / Recent — quiet full-width rows */}
+        {q && !aiActive && matches.length > 0 ? (
+          <div className="flex flex-col">
+            <div className={labelCls}>Pages</div>
+            {matches.map((entity) => {
+              const Icon = iconFor(entity);
               return (
                 <button
                   key={entity.id}
-                  onClick={() => onOpenEntity(entity.id)}
-                  className="group flex items-center justify-between w-full px-3 py-2.5 rounded-[10px] bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-colors"
+                  type="button"
+                  onClick={() => {
+                    onOpenEntity(entity.id);
+                    setQuery('');
+                  }}
+                  className={rowCls}
                 >
-                  <div className="flex items-center gap-3 truncate">
-                    <Icon strokeWidth={2} className="w-5 h-5 text-[var(--bone-100)] opacity-70 shrink-0" />
-                    <span className="truncate text-sm font-medium">{stripHtml(entity.title)}</span>
-                  </div>
-                  <ChevronRight strokeWidth={2} className="w-5 h-5 opacity-0 group-hover:opacity-60 text-[var(--bone-100)] transition-opacity shrink-0" />
+                  <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-60" />
+                  <span className="min-w-0 flex-1 truncate">{stripHtml(entity.title || 'Untitled')}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        ) : recentEntities.length > 0 ? (
+          <div className="flex flex-col">
+            <div className={labelCls}>Recent</div>
+            {recentEntities.map((entity) => {
+              const Icon = iconFor(entity);
+              return (
+                <button key={entity.id} type="button" onClick={() => onOpenEntity(entity.id)} className={rowCls}>
+                  <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-60" />
+                  <span className="min-w-0 flex-1 truncate">{stripHtml(entity.title || 'Untitled')}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {/* Drop hint */}
+        <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-[var(--bone-30)]">
+          <CornerLeftDown strokeWidth={2} className="h-3.5 w-3.5 shrink-0" />
+          or drag a page or file in from the sidebar
+        </p>
       </div>
-
-      <p className="text-xs text-[var(--bone-30)] text-center mt-2 max-w-[240px] leading-relaxed z-10">
-        Drag and drop any entity from the sidebar to open it here
-      </p>
-
-      {/* Logo at bottom */}
-      <img
-        src="/Main brand icons/Logo stamp.svg"
-        alt="Flowr Logo"
-        className="absolute bottom-8 w-12 h-12 opacity-5 select-none pointer-events-none"
-      />
     </div>
   );
 }
