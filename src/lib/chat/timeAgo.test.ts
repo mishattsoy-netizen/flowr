@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exactTime, timeAgo } from './timeAgo'
+import { exactTime, shortAgo, timeAgo } from './timeAgo'
 
 const NOW = new Date(2026, 11, 22, 23, 30, 0).getTime()
 const MIN = 60_000
@@ -32,5 +32,19 @@ describe('timeAgo', () => {
     const s = exactTime(NOW)
     expect(s).toMatch(/2026/)
     expect(s).toContain(':')
+  })
+})
+
+describe('shortAgo', () => {
+  const now = new Date(2026, 11, 23, 12, 0, 0).getTime()
+  it('formats compact units', () => {
+    expect(shortAgo(now - 20_000, now)).toBe('now')
+    expect(shortAgo(now - 5 * 60_000, now)).toBe('5m')
+    expect(shortAgo(now - 2 * 3600_000, now)).toBe('2h')
+    expect(shortAgo(now - 3 * 86_400_000, now)).toBe('3d')
+  })
+  it('falls back to a short date after a week', () => {
+    const old = new Date(2026, 10, 20, 9, 0, 0).getTime()
+    expect(shortAgo(old, now)).toMatch(/Nov/)
   })
 })

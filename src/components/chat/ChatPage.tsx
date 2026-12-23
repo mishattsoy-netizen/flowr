@@ -26,6 +26,7 @@ import {
   ListTodo,
   Lock,
   MessageCircle,
+  Plus,
   MessageCircleDashed,
   Minimize2,
   PenLine,
@@ -51,6 +52,7 @@ import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
+import { ChatHistoryPopup } from './ChatHistoryPopup'
 import { matchesShortcut } from '@/lib/shortcuts'
 import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
 import { isLongChat } from '@/lib/chat/search'
@@ -752,6 +754,7 @@ export default function ChatPage() {
   const [promptAboveViewport, setPromptAboveViewport] = useState(false)
   /** In-chat search (5k.4): header bar + blue CSS-highlight matches. */
   const [searchOpen, setSearchOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const stickyPromptTextRef = useRef<HTMLSpanElement>(null)
@@ -846,6 +849,7 @@ export default function ChatPage() {
   const closeSearch = useCallback(() => {
     setSearchOpen(false)
     setSearchQuery('')
+    setHistoryOpen(false)
   }, [])
   useEffect(() => {
     if (!searchOpen) return
@@ -1465,6 +1469,15 @@ export default function ChatPage() {
     }
   }
 
+  const startNewChat = () => {
+    setHistoryOpen(false)
+    useChatStore.getState().newChat()
+  }
+  const toggleTempChat = () => {
+    setHistoryOpen(false)
+    if (mode === 'temp') useChatStore.getState().newChat()
+    else startTempChat()
+  }
   const exportTranscript = () => {
     const lines: string[] = [`# ${title}`, '']
     for (const m of messages) {
@@ -1586,7 +1599,6 @@ export default function ChatPage() {
           Fullscreen: absolute transparent gradient overlay — the thread scrolls underneath and its
           text fades out at the top; the sticky "You asked" pill lives in the top zone above the
           lowered action row. Split: solid in-flow row. */}
-      {!empty ? (
       <div
         className={cn(
           floatingHeader
@@ -1600,7 +1612,7 @@ export default function ChatPage() {
           </div>
         ) : null}
         <div className={cn('flex w-full min-w-0 items-center justify-between gap-3', floatingHeader && 'pointer-events-auto')}>
-        <div className={cn('flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
+        <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
           {searchBar}
           {searchOpen ? null : canEditTitle ? (
             editingTitle ? (
@@ -1616,25 +1628,67 @@ export default function ChatPage() {
                 className="h-8 w-[260px] rounded-[8px] border border-[var(--brand-blue)] bg-transparent px-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
               />
             ) : (
-              <Tooltip content="Double-click to rename" delay={500} ignoreSuppression>
+              <Tooltip content="Click: chat history · Double-click: rename" delay={500} ignoreSuppression>
                 <button
                   type="button"
+                  data-chat-history-trigger
+                  aria-expanded={historyOpen}
+                  onClick={() => setHistoryOpen((o) => !o)}
                   onDoubleClick={() => {
                     if (!activeConv) return
+                    setHistoryOpen(false)
                     setTitleDraft(activeConv.title)
                     setEditingTitle(true)
                   }}
-                  className="max-w-[300px] truncate rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
+                  className="flex max-w-[300px] items-center gap-1 rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
                 >
-                  {title}
+                  <span className="truncate">{title}</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
                 </button>
               </Tooltip>
             )
           ) : (
-            <span className="rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)]">{title}</span>
+            <Tooltip content="Chat history" delay={500} ignoreSuppression>
+              <button
+                type="button"
+                data-chat-history-trigger
+                aria-expanded={historyOpen}
+                onClick={() => setHistoryOpen((o) => !o)}
+                className="flex items-center gap-1 rounded-[8px] border border-[var(--bone-12)] px-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
+              >
+                <span className="truncate max-w-[300px]">{title}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
+              </button>
+            </Tooltip>
           )}
+          {historyOpen ? <ChatHistoryPopup onClose={() => setHistoryOpen(false)} /> : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <Tooltip content="New chat">
+            <button
+              type="button"
+              aria-label="New chat"
+              onClick={startNewChat}
+              className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </Tooltip>
+          <Tooltip content={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}>
+            <button
+              type="button"
+              aria-label={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}
+              aria-pressed={mode === 'temp'}
+              onClick={toggleTempChat}
+              className={cn(
+                'flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors',
+                mode === 'temp' ? '' : 'text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100',
+              )}
+              style={mode === 'temp' ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
+            >
+              <MessageCircleDashed className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </Tooltip>
           {!empty && !searchOpen && isLongChat(messages) ? (
             <Tooltip content="Search in chat (Ctrl+F)">
               <button
@@ -1691,7 +1745,6 @@ export default function ChatPage() {
         </div>
         </div>
       </div>
-      ) : null}
 
       {/* Thread */}
       <div className="relative flex min-h-0 flex-1">
@@ -1729,7 +1782,7 @@ export default function ChatPage() {
         )}
       >
         {empty ? (
-          <div className="flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
+          <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
             <div className="flex w-full flex-col items-center">
               <div className="flex flex-col items-center px-7 text-center">
                 {mode === 'temp' ? (

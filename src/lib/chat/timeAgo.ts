@@ -36,3 +36,18 @@ export function exactTime(at: number): string {
     minute: '2-digit',
   })
 }
+
+/** Compact "time ago" for dense lists (chat history popup): now · 5m · 2h · 3d · Dec 21. */
+export function shortAgo(at: number, now: number = Date.now()): string {
+  const diff = Math.max(0, now - at)
+  const minutes = Math.floor(diff / 60_000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h`
+  const d = new Date(at)
+  const n = new Date(now)
+  const days = Math.round((startOfDay(n) - startOfDay(d)) / DAY_MS)
+  if (days < 7) return `${days}d`
+  return d.toLocaleDateString(undefined, d.getFullYear() === n.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
+}
