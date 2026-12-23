@@ -798,7 +798,7 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): visuals are the owner's top priority and this only depends on the skills runtime from 5m.
 
 ### Task 5q.1: Design systems runtime
-- [ ] `design/<slug>/` layout (`DESIGN.md` frontmatter + body, `tokens.json`, optional `tokens.css` / `preview.html` / `assets/`); `flowr.yaml design: { default: 'editorial', seeded: [] }`; `src/lib/design/store.ts` (list / read / save / validate; `source: agent | user | bundled`); tools `list_design_systems`, `read_design_system`, `save_design_system` (delete → confirmation payload); prompt `## Design systems` index (default marker) + Design rule in IDENTITY (5m.1a); labels; tool counts. Tests.
+- [ ] `design/<slug>/` layout (`DESIGN.md` frontmatter + body, `tokens.json`, optional `tokens.css` / `preview.html` / `assets/`); `flowr.yaml design: { default: 'editorial', seeded: [] }`; `src/lib/design/store.ts` (list / read / save / validate; `source: agent | user | bundled`); tools `list_design_systems`, `read_design_system`, `save_design_system` (create any slug; update agent-owned directly, user-owned via confirmation card, shipped → "save a copy under a new slug"; delete → confirmation payload); prompt `## Design systems` index (default marker) + Design rule in IDENTITY (5m.1a); labels; tool counts. Tests.
 
 ### Task 5q.2: Shipped design systems + seeding
 - [ ] `design/editorial` (default) and `design/flowr` (Flowr tokens) in the app library; seeding + `design.seeded` bookkeeping (same pattern as skills); migration for existing vaults. Tests.
