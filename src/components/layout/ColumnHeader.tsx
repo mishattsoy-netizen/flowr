@@ -8,6 +8,7 @@ import { X, Columns2, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCirc
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
+import { ColumnPickerPopup } from './ColumnPickerPopup';
 import { Portal } from '@/components/layout/Portal';
 import { create } from 'zustand';
 
@@ -108,6 +109,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const toggleSidebar = useStore(s => s.toggleSidebar);
 
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
+  const [columnPicker, setColumnPicker] = useState<{ x: number; y: number } | null>(null);
 
   const columnDragOver = useStore(s => s.columnDragOver);
   const isDragOver = columnDragOver === column;
@@ -294,20 +296,21 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
 
           {/* New Entity Button (next to active tab) — chat columns have their own chat header controls */}
           {entityId !== 'brain' && entityId !== 'chat' && (
-            <Tooltip content="New Entity">
+            <Tooltip content="Open in column">
               <button
+                aria-label="Open in column"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (newItemPopup) {
-                    setNewItemPopup(null);
+                  if (columnPicker) {
+                    setColumnPicker(null);
                     return;
                   }
                   const rect = e.currentTarget.getBoundingClientRect();
-                  setNewItemPopup({ x: rect.left, y: rect.bottom + 6 });
+                  setColumnPicker({ x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                 }}
                 className={cn(
                   "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-colors shrink-0 ml-[1px]",
-                  newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                  columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                 )}
               >
                 <Plus strokeWidth={2} className="w-4 h-4" />
@@ -379,20 +382,21 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
       ) : (
         <>
           {/* Empty column controls - Left side */}
-          <Tooltip content="New Entity">
+          <Tooltip content="Open in column">
             <button
+              aria-label="Open in column"
               onClick={(e) => {
                 e.stopPropagation();
-                if (newItemPopup) {
-                  setNewItemPopup(null);
+                if (columnPicker) {
+                  setColumnPicker(null);
                   return;
                 }
                 const rect = e.currentTarget.getBoundingClientRect();
-                setNewItemPopup({ x: rect.left, y: rect.bottom + 6 });
+                setColumnPicker({ x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
               }}
               className={cn(
                 "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-colors shrink-0 ml-[1px]",
-                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
               <Plus strokeWidth={2} className="w-4 h-4" />
@@ -476,6 +480,9 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
             ))}
           </div>
         </Portal>
+      )}
+      {columnPicker && (
+        <ColumnPickerPopup column={column} anchor={columnPicker} onClose={() => setColumnPicker(null)} />
       )}
     </div>
   );

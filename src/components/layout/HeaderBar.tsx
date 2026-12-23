@@ -12,6 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './Tooltip';
+import { ColumnPickerPopup } from './ColumnPickerPopup';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -466,6 +467,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const R_INACTIVE = 8;                    // selected top corners + unselected hover container
 
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
+  const [columnPicker, setColumnPicker] = useState<{ column: 'left' | 'right'; x: number; y: number } | null>(null);
 
   // â”€â”€â”€ Drag-to-reorder (push-aside model) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The array order is FIXED during drag. The dragged tab is translated to follow
@@ -997,15 +999,16 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
                     <Tooltip content="New Entity">
                       <button
+                        aria-label="Open in column"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (newItemPopup) { setNewItemPopup(null); return; }
+                          if (columnPicker) return void setColumnPicker(null);
                           const rect = e.currentTarget.getBoundingClientRect();
-                          const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                          setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
                           `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                          newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
                         <Plus className="w-4 h-4" />
@@ -1028,15 +1031,16 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
                     <Tooltip content="New Entity">
                       <button
+                        aria-label="Open in column"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (newItemPopup) { setNewItemPopup(null); return; }
+                          if (columnPicker) return void setColumnPicker(null);
                           const rect = e.currentTarget.getBoundingClientRect();
-                          const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(rect.left, window.innerWidth - popW - 12)), y: rect.bottom + 8 });
+                          setColumnPicker({ column: 'right', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
                           `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                          newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
                         <Plus className="w-4 h-4" />
@@ -1099,6 +1103,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {newItemPopup && (
         <NewTabPopup anchor={newItemPopup} onClose={() => setNewItemPopup(null)} />
+      )}
+      {columnPicker && (
+        <ColumnPickerPopup column={columnPicker.column} anchor={{ x: columnPicker.x, y: columnPicker.y }} onClose={() => setColumnPicker(null)} />
       )}
     </div>
   );

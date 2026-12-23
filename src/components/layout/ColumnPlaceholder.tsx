@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
-import { Search, FileText, Frame, ChevronRight, MessageCircle } from 'lucide-react';
+import { Search, FileText, Frame, ChevronRight, MessageCircle, Globe, Terminal } from 'lucide-react';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml } from '@/lib/utils';
 import { useState } from 'react';
@@ -78,7 +78,18 @@ export function ColumnPlaceholder({ column, onOpenEntity }: ColumnPlaceholderPro
           <Frame strokeWidth={2} className="w-5 h-5 opacity-70" />
           New Canvas
         </button>
-      </div>
+      {/* Browser / Terminal — placeholders until their panes ship (5l.5/5l.6) */}
+        <div className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-dashed border-[var(--bone-10)] text-[var(--bone-35)] cursor-default" aria-disabled="true">
+          <Terminal strokeWidth={2} className="w-5 h-5 opacity-70" />
+          Terminal
+          <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
+        </div>
+        <div className="flex items-center gap-2.5 px-5 h-11 rounded-full border border-dashed border-[var(--bone-10)] text-[var(--bone-35)] cursor-default" aria-disabled="true">
+          <Globe strokeWidth={2} className="w-5 h-5 opacity-70" />
+          Browser
+          <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
+        </div>
+        </div>
 
       {/* Bento Widget Container */}
       <div className="w-[420px] shrink-0 bg-panel widget-shadow border border-[var(--bone-6)] rounded-[var(--radius-big)] p-6 flex flex-col gap-6">
