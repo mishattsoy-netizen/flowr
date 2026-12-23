@@ -762,14 +762,14 @@ export interface ModelClient {
 Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task ends with tsc + vitest + eslint + a commit. Update tool-count assertions (`vaultTools.test.ts`, `chatRoute.test.ts`) in the same commit as any new tool.
 
 ### Task 5m.1: System prompt v2 + corrected vault guide
-- [ ] **5m.1a** `src/lib/agent/prompt.ts`: rewrite IDENTITY (act-vs-ask, plan rule, skills rule, memory rule, untrusted-content rule); rewrite the memory lines in TOOL_RULES (`save_memory` / `search_memories` / `forget_memory`, no `brain_add_node type "memory"`); new `## Skills` header ("call `skill_view(name)` first and follow it"); delete the dead `FORMAT_RULES` block. Tests in `prompt.test.ts`: section order, enabled-only skills, prefix byte-identical across turns with different date/memory/plan.
+- [ ] **5m.1a** `src/lib/agent/prompt.ts`: rewrite IDENTITY (act-vs-ask, plan rule, skills rule, memory rule, untrusted-content rule); rewrite the memory lines in TOOL_RULES (`create_memory` / `search_memories` / `delete_memory`, no `brain_add_node type "memory"`); new `## Skills` header ("call `read_skill(name)` first and follow it"); delete the dead `FORMAT_RULES` block. Tests in `prompt.test.ts`: section order, enabled-only skills, prefix byte-identical across turns with different date/memory/plan.
 - [ ] **5m.1b** Seeded `AGENTS.md` (`src/lib/vault/repo/init.ts`): memories live in `memories/<slug>.md`; `brain/<brain>/*.md` = canvas graph nodes only; skills line; plugin line. Migration: vault whose `AGENTS.md` matches the old seed hash gets the new text; anything else is left untouched. `repo.test.ts` expectations.
 - **Verify:** unit tests; live chat shows no stale "brain/" memory wording in the prompt. **Commit** `feat(agent): prompt v2 and corrected vault guide`.
 
-### Task 5m.2: Skills runtime — `skill_view` + enable/disable
+### Task 5m.2: Skills runtime — `read_skill` + enable/disable
 - [ ] **5m.2a** `src/lib/vault/schemas.ts`: `skills: { dirs, disabled: string[], seeded: string[] }` (+ `/api/local/config` wiring in all four places); `listSkills()` (`src/lib/vault/service.ts`) returns metadata `{name, description, dir, source, bundle, enabled, files}`; prompt uses enabled only. Fix exact-config tests (`repo.test.ts`).
-- [ ] **5m.2b** `src/lib/agent/tools/skills.ts`: `skill_view(name, file?)` — frontmatter + body + `Files:` list; linked file text (≤20k, path inside the skill dir); unknown/disabled → error text listing available skills. Register in `tools/index.ts` (always on, parallelSafe); labels in `toolLabels.ts` / `statusNarrator.ts`; `vaultTools.test.ts` / `chatRoute.test.ts` counts.
-- **Verify:** unit tests (body, linked file, disabled, unknown). **Commit** `feat(skills): skill_view tool and enable/disable config`.
+- [ ] **5m.2b** `src/lib/agent/tools/skills.ts`: `read_skill(name, file?)` — frontmatter + body + `Files:` list; linked file text (≤20k, path inside the skill dir); unknown/disabled → error text listing available skills. Register in `tools/index.ts` (always on, parallelSafe); labels in `toolLabels.ts` / `statusNarrator.ts`; `vaultTools.test.ts` / `chatRoute.test.ts` counts.
+- **Verify:** unit tests (body, linked file, disabled, unknown). **Commit** `feat(skills): read_skill tool and enable/disable config`.
 
 ### Task 5m.3: Skills library — core set + Flowr Coding bundle
 - [ ] **5m.3a** `src/lib/skills/library/**`: core `flowr-notes`, `deep-research` (moved from `seed/skills`), `study-plan`, `weekly-review`, `document-pdf`; coding bundle `coding-workflow`, `brainstorming`, `architecture`, `writing-plans`, `executing-plans`, `systematic-debugging`, `tdd`, `verification`, `code-review`, `simplify-code`, `git-commits`, `writing-skills` (adapted from obra/superpowers, mattpocock/skills, addyosmani/agent-skills — MIT; `NOTICE.md` with sources + licences). Flowr tools only in the text; universal wording (any learner / developer / professional). Design bundle (11) and `flowr-guide` / `flowr-doctor` land in Slice 5q.
@@ -781,8 +781,8 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - [ ] **5m.4b** `PluginsPage.tsx`: Skills tab = **Installed** cards (name, description, badge Core / Coding bundle / From library / Yours / By Flowr, Enabled toggle, Remove → Popup confirm) + **Library** groups (Add / Add bundle); search filters both; plugin-card design recipe, shared `Tooltip`. Connectors stays preview.
 - **Verify:** live in Electron — toggle, add, add bundle, remove; vault `skills/` folders match. **Commit** `feat(plugins): real Skills page`.
 
-### Task 5m.5: Agent-authored skills — `skill_manage`
-- [ ] **5m.5a** Tool `skill_manage` (create / update / write_file / delete): slug + description (≤300) + body (≤24k) + total (≤200 KB) limits; `source: agent`; only agent-owned skills can be changed or deleted (delete returns a confirmation payload); capability `skills`; not parallelSafe. Prompt rules (when to create; skills = procedures, memories = facts). Labels.
+### Task 5m.5: Agent-authored skills — `create_skill` / `update_skill` / `delete_skill`
+- [ ] **5m.5a** Tools `create_skill` / `update_skill` / `delete_skill` (CRUD, same verbs as the content tools; the optional `files` param writes extra files inside the skill folder): slug + description (≤300) + body (≤24k) + total (≤200 KB) limits; `source: agent`; only agent-owned skills can be changed or deleted (delete returns a confirmation payload); capability `skills`; not parallelSafe. Prompt rules (when to create; skills = procedures, memories = facts). Labels.
 - [ ] **5m.5b** `memoryReview.ts`: review prompt may emit `{op: 'skill', name, description, body}`; skill ops always go to the pending queue; approving creates the skill (`source: agent`). Pending UI copy.
 - **Verify:** unit tests + live — "remember how to do X" → skill created, in the next index, in Plugins → Skills as `By Flowr`; editing a user skill is refused. **Commit** `feat(skills): agent-authored skills`.
 
@@ -798,7 +798,7 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): visuals are the owner's top priority and this only depends on the skills runtime from 5m.
 
 ### Task 5q.1: Design systems runtime
-- [ ] `design/<slug>/` layout (`DESIGN.md` frontmatter + body, `tokens.json`, optional `tokens.css` / `preview.html` / `assets/`); `flowr.yaml design: { default: 'editorial', seeded: [] }`; `src/lib/design/store.ts` (list / read / save / validate; `source: agent | user | bundled`); tools `list_design_systems`, `read_design_system`, `save_design_system` (create any slug; update agent-owned directly, user-owned via confirmation card, shipped → "save a copy under a new slug"; delete → confirmation payload); prompt `## Design systems` index (default marker) + Design rule in IDENTITY (5m.1a); labels; tool counts. Tests.
+- [ ] `design/<slug>/` layout (`DESIGN.md` frontmatter + body, `tokens.json`, optional `tokens.css` / `preview.html` / `assets/`); `flowr.yaml design: { default: 'editorial', seeded: [] }`; `src/lib/design/store.ts` (list / read / save / validate; `source: agent | user | bundled`); tools `list_design_systems`, `read_design_system`, `create_design_system`, `update_design_system`, `delete_design_system` (create any slug; update agent-owned directly, user-owned via confirmation card, shipped → "save a copy under a new slug"; delete → confirmation payload); prompt `## Design systems` index (default marker) + Design rule in IDENTITY (5m.1a); labels; tool counts. Tests.
 
 ### Task 5q.2: Shipped design systems + seeding
 - [ ] `design/editorial` (default) and `design/flowr` (Flowr tokens) in the app library; seeding + `design.seeded` bookkeeping (same pattern as skills); migration for existing vaults. Tests.
@@ -820,7 +820,7 @@ Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): vi
 Scope: `docs/agent-internals-scope.md` §8.
 
 ### Task 5n.1: Memory tools for the model
-- [ ] `search_memories`, `save_memory`, `update_memory`, `forget_memory` (confirmation payload → delete card) in `src/lib/agent/tools/memory.ts`; reuse `scoreMemory` + review validation; priority ≤ `high` from the model; prompt rule + labels; deprecate `brain_add_node type "memory"` in the prompt (keep the option working). Tests + tool counts.
+- [ ] `search_memories`, `create_memory`, `update_memory`, `delete_memory` (confirmation payload → delete card) in `src/lib/agent/tools/memory.ts`; reuse `scoreMemory` + review validation; priority ≤ `high` from the model; prompt rule + labels; deprecate `brain_add_node type "memory"` in the prompt (keep the option working). Tests + tool counts.
 - **Commit** `feat(memory): model-facing memory tools`.
 
 ### Task 5n.2: Retrieval feedback
@@ -837,7 +837,7 @@ Scope: `docs/agent-internals-scope.md` §8.
 - [ ] Memory page: core memories shown first as the profile; pending `core` proposals in the pending UI (Approve / Edit / Discard). Verify live.
 
 ### Task 5n.6: Review runtime hardening (adapted from Hermes background review)
-- [ ] Asymmetric writes: with `ask_before=false` the review may `create`/append a normal memory; `update`/`merge`/`archive`/`forget` of an existing memory and every skill op always go to the pending queue. Per-vault memory write mutex (review worker vs live `save_memory`); memory `source.origin: 'review' | 'tool' | 'user'`. Tests.
+- [ ] Asymmetric writes: with `ask_before=false` the review may `create`/append a normal memory; `update`/`merge`/`archive`/`forget` of an existing memory and every skill op always go to the pending queue. Per-vault memory write mutex (review worker vs live `create_memory`); memory `source.origin: 'review' | 'tool' | 'user'`. Tests.
 - [ ] Idle deferral for automatic reviews: the vault worker holds jobs while a chat turn is running/queued; with a local chat provider it also waits for 15 s quiet + no active local generation (reuse `localModelState()`), max 30 min; a new user turn preempts the running review (job back to the queue, attempts not incremented). Tests.
 
 ---
@@ -904,7 +904,7 @@ Scope: `docs/agent-internals-scope.md` §11. Max preset only (`capability: 'dele
 
 ### Task 6.3: Skills loader + `/skill` commands
 
-> Runtime (`skill_view`, enable/disable, bundled library, agent-authored skills, Plugins → Skills page) landed in **Slice 5m**; this task keeps the `/skill` slash commands, frontmatter extras (`when_to_use`, `user-invocable`, `disable-model-invocation`, `argument-hint`) and the Settings → Skills panel.
+> Runtime (`read_skill`, enable/disable, bundled library, agent-authored skills, Plugins → Skills page) landed in **Slice 5m**; this task keeps the `/skill` slash commands, frontmatter extras (`when_to_use`, `user-invocable`, `disable-model-invocation`, `argument-hint`) and the Settings → Skills panel.
 
 **Files:** `src/lib/agent/skills.ts`, test; API `/api/vault/skills` (list/read).
 - Parse every `skills/*/SKILL.md` with gray-matter-equivalent frontmatter (`lib/vault/frontmatter.ts` + zod: `name`, `description` required, optional `when_to_use`, `allowed-tools`, `argument-hint`, `disable-model-invocation`, `user-invocable`); index `{name, description, dir}`; body loaded on demand.
@@ -1129,6 +1129,7 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
   - [x] Multi-file mixed-attachment regression live QA: one saved chat with md + image (twin) + DOCX + PDF → Gemini answered all four correctly; follow-up with no attachments (same chatId) recalled Lighthouse budget + exact markdown sentence from rebuilt history; QA chat/assets cleaned up afterward. Non-vision twin fallback remains unit-tested (`Image · sent as saved description`).
 
 ### Slice 5g — Interactive pages & inline chat widgets (spec captured)
+> Runs after Slice 5q (design): 5g.1 injects the default design system's `tokens.css`, and the authoring guidance lives in the design bundle (`design-web`, `design-dashboard`). 5g.3's `render_widget` tool and 5g.6's prompt-guard removal touch `tools/index.ts` / `prompt.ts` / the tool-count tests that Slice 5m changes — land them after 5m + 5q. Only 5g.1 (sandboxed renderer) + 5g.2 (message bridge) are conflict-free to build in parallel.
 - Spec: `docs/interactive-pages-scope.md` (from user `interactive-pages-spec.md`; not implemented yet).
 - [ ] **5g.1 Shared sandboxed renderer**: HTML/SVG iframe (`sandbox="allow-scripts"`, no same-origin), CSP/network restrictions, auto-resize, design-system CSS variable injection, streaming-safe script execution.
 - [ ] **5g.2 Message bridge**: `sendPrompt`, `openLink`, `vault.*` (pages), `page.storage.get/set/delete/list`, `bridgeVersion`, source/schema validation.
