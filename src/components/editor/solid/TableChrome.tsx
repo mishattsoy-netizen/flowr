@@ -456,18 +456,16 @@ function computeDropTarget(
   return { target: rects.length - 1, place: 'after' };
 }
 
-/** Three short bars — horizontal pill with vertical bars for columns, vertical pill with horizontal bars for rows. */
+/** Three dots — horizontal pill with a dot row for columns, vertical pill with a dot column for rows. */
 function HandleGlyph({ orientation }: { orientation: 'column' | 'row' }) {
-  const barClass =
-    orientation === 'column' ? 'h-[9px] w-[1.5px] rounded-[1px] bg-current' : 'h-[1.5px] w-[9px] rounded-[1px] bg-current';
   return (
     <span
-      className={cn('flex items-center', orientation === 'column' ? 'gap-[2px]' : 'flex-col gap-[2px]')}
+      className={cn('flex items-center', orientation === 'column' ? 'gap-[3px]' : 'flex-col gap-[3px]')}
       aria-hidden
     >
-      <span className={barClass} />
-      <span className={barClass} />
-      <span className={barClass} />
+      <span className="h-[3px] w-[3px] rounded-full bg-current" />
+      <span className="h-[3px] w-[3px] rounded-full bg-current" />
+      <span className="h-[3px] w-[3px] rounded-full bg-current" />
     </span>
   );
 }
@@ -1304,7 +1302,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-8)] bg-[#232322] text-[var(--bone-45)] transition-colors duration-150 group-hover/handle:border-[var(--bone-12)] group-hover/handle:bg-[#272726] group-hover/handle:text-[var(--bone-65)]">
               <HandleGlyph orientation="column" />
             </span>
           </button>
@@ -1333,7 +1331,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-8)] bg-[#232322] text-[var(--bone-45)] transition-colors duration-150 group-hover/handle:border-[var(--bone-12)] group-hover/handle:bg-[#272726] group-hover/handle:text-[var(--bone-65)]">
               <HandleGlyph orientation="row" />
             </span>
           </button>
