@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from 'react';
-import { Search, FileText, Frame, Globe, Terminal, MousePointerClick, Sparkles, CornerLeftDown } from 'lucide-react';
+import { Search, FileText, Frame, Globe, Terminal, MousePointerClick, ArrowUp, CornerLeftDown } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
@@ -69,7 +69,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
   const recentEntityIds = useStore((s) => s.recentEntityIds);
   const addEntity = useStore((s) => s.addEntity);
   const [query, setQuery] = useState('');
-  const [aiForced, setAiForced] = useState(false);
+  const [askMode, setAskMode] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const pages = entities.filter((e) => e.type === 'note' || e.type === 'canvas');
@@ -80,8 +80,13 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
         .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0))
         .slice(0, 6)
     : [];
-  // AI mode: forced by the chip, or auto-engaged when the query matches no page.
-  const aiActive = aiForced || (q.length > 0 && matches.length === 0);
+
+  // Ask mode: toggled by the Ask chip, or auto-engaged when the query matches no page.
+  const askActive = askMode || (q.length > 0 && matches.length === 0);
+  // With a non-empty query and ask active the control becomes the blue send button.
+  const showSend = askActive && q.length > 0;
+  // Match popup under the input only while searching normally (ask off).
+  const showPopup = !askActive && q.length > 0 && matches.length > 0;
 
   const recentEntities = recentEntityIds
     .map((id) => entities.find((e) => e.id === id))
@@ -110,11 +115,14 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
 
   const submit = () => {
     if (!q) return;
-    if (aiActive) {
+    if (showSend) {
       askAI(q);
       return;
     }
-    if (matches[0]) onOpenEntity(matches[0].id);
+    if (matches[0]) {
+      onOpenEntity(matches[0].id);
+      setQuery('');
+    }
   };
 
   const iconFor = (entity: (typeof entities)[number]) =>
@@ -127,50 +135,85 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--app-background)] p-8">
       <div className="flex w-full max-w-[420px] flex-col gap-5">
-        {/* Command / search / AI input */}
+        {/* Command input: search pages, or ask (morphing Ask chip → blue send) */}
         <div className="flex flex-col gap-1.5">
-          <div className="flex h-11 items-center gap-2.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] pl-3.5 pr-1.5 transition-colors focus-within:border-[var(--bone-30)]">
-            <Search strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-35)]" />
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (aiForced && e.target.value.trim() === '') setAiForced(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submit();
-                if (e.key === 'Escape') {
-                  setQuery('');
-                  setAiForced(false);
-                  inputRef.current?.blur();
-                }
-              }}
-              placeholder={aiForced ? 'Ask Flowr anything…' : 'Search pages or ask AI…'}
-              aria-label="Search pages or ask AI"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
-            />
-            <button
-              type="button"
-              aria-pressed={aiActive}
-              aria-label="Toggle AI"
-              onClick={() => setAiForced((v) => !v)}
-              className={cn(
-                'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium tracking-wide transition-colors',
-                aiActive
-                  ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
-                  : 'text-[var(--bone-35)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]',
+          <div className="relative">
+            <div className="flex h-11 items-center gap-2.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] pl-3.5 pr-1.5 transition-colors focus-within:border-[var(--bone-30)]">
+              <Search strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-35)]" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submit();
+                  if (e.key === 'Escape') {
+                    setQuery('');
+                    setAskMode(false);
+                    inputRef.current?.blur();
+                  }
+                }}
+                placeholder={askMode ? 'Ask Flowr anything…' : 'Search pages or ask Flowr…'}
+                aria-label="Search pages or ask Flowr"
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+              />
+              {showSend ? (
+                <button
+                  type="button"
+                  aria-label="Send message"
+                  onClick={() => askAI(q)}
+                  className="btn-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--brand-blue)] text-white hover:brightness-110"
+                >
+                  <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-pressed={askActive}
+                  aria-label="Toggle Ask"
+                  onClick={() => setAskMode((v) => !v)}
+                  className={cn(
+                    'flex h-8 shrink-0 items-center justify-center rounded-[6px] px-3 text-[12px] font-medium tracking-wide transition-colors',
+                    askActive
+                      ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
+                      : 'text-[var(--bone-35)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]',
+                  )}
+                >
+                  Ask
+                </button>
               )}
-            >
-              <Sparkles strokeWidth={2} className="h-3.5 w-3.5" />
-              AI
-            </button>
+            </div>
+            {/* Page matches popup — same width as the input, overlays the content below */}
+            {showPopup ? (
+              <div
+                role="listbox"
+                aria-label="Matching pages"
+                className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+              >
+                <div className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
+                  {matches.map((entity) => {
+                    const Icon = iconFor(entity);
+                    return (
+                      <button
+                        key={entity.id}
+                        type="button"
+                        onClick={() => {
+                          onOpenEntity(entity.id);
+                          setQuery('');
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+                      >
+                        <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-60" />
+                        <span className="min-w-0 flex-1 truncate">{stripHtml(entity.title || 'Untitled')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
-          {aiActive && q ? (
-            <p className="px-2 text-[11.5px] text-[var(--bone-35)]">
-              ↵ Ask Flowr “{q.length > 42 ? `${q.slice(0, 42)}…` : q}” — opens chat
-            </p>
+          {showSend ? (
+            <p className="px-2 text-[11.5px] text-[var(--bone-35)]">↵ Ask Flowr — opens chat</p>
           ) : null}
         </div>
 
@@ -183,29 +226,8 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
           <ActionButton icon={Terminal} label="Terminal" color={COLOR.terminal} disabled span />
         </div>
 
-        {/* Pages / Recent — quiet full-width rows */}
-        {q && !aiActive && matches.length > 0 ? (
-          <div className="flex flex-col">
-            <div className={labelCls}>Pages</div>
-            {matches.map((entity) => {
-              const Icon = iconFor(entity);
-              return (
-                <button
-                  key={entity.id}
-                  type="button"
-                  onClick={() => {
-                    onOpenEntity(entity.id);
-                    setQuery('');
-                  }}
-                  className={rowCls}
-                >
-                  <Icon strokeWidth={2} className="h-4 w-4 shrink-0 opacity-60" />
-                  <span className="min-w-0 flex-1 truncate">{stripHtml(entity.title || 'Untitled')}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : recentEntities.length > 0 ? (
+        {/* Recent — quiet full-width rows */}
+        {recentEntities.length > 0 ? (
           <div className="flex flex-col">
             <div className={labelCls}>Recent</div>
             {recentEntities.map((entity) => {
