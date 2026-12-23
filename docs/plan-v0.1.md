@@ -1036,8 +1036,8 @@ Locked accent swatches to the semantic palette; replaced all translucent colored
 - [x] **5k.3 Sticky prompt strip + scroll-to-bottom + new-message notice** ✅: pinned current-prompt bar while scrolled up; bottom-centre down button, pill `New reply ↓` / `N new messages ↓`, clears at bottom.
 - [x] **5k.4 Search in chat** ✅: header search button in long chats (`>= 6` messages or `>= 2500` chars) + `Mod+F`; input, count, ↑ ↓, close; blue highlight for all matches, stronger for current.
 - [x] **5k.5 "New since you left" divider** ✅: `flowr.chatSeen.<chatId>` in localStorage; divider above first message newer than last seen.
-- [~] **5k.6 Retry variants** — ⏸ **rescheduled for later (2026-12-23)**; chat polish paused after 5k.5, split v2 next: retry last assistant message → new variant in place (`‹ 2/3 ›`), `POST /api/ai/chat/variant`; older message → branch.
-- [~] **5k.7 Edit → branch + branch chips** — ⏸ **rescheduled for later (2026-12-23)**: inline editor, `POST /api/ai/chat/branch`, `branched_from` frontmatter, header chip + sidebar marker.
+- [x] **5k.6 Retry variants** ✅ (2026-12-23): variants in turn meta (`variants[]` + `activeVariant`, active mirrored into the turn body), `POST /api/ai/chat/variant` switch + re-mirror, retry of the last reply re-runs as a new variant (`{mode:'retry', variant:true}` + `repo.setTurnVariants`), bubble `‹ n/m ›` arrows + `Retry reply`; tests in `src/lib/chat/variants.test.ts`.
+- [x] **5k.7 Edit → branch + branch chips** ✅ (2026-12-23): inline `UserEditBubble` (mirror-grid content-sized editor) → `POST /api/ai/chat/branch` new chat with history up to the edited prompt, `branched_from` frontmatter, header `branch of <title>` chip + sidebar GitBranch marker, older replies `Retry as branch`.
 
 ### Slice 5l — Split v2 (chat as a pane, multi-tool columns) — in progress
 - Scope: `docs/split-v2-scope.md`. Goal: chat lives as a pane beside whatever you are doing; split = two tool slots (chat / page / terminal / browser / launcher) with lock, swap, per-column headers, chat history popup.
