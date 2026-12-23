@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { Tooltip } from './Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -412,7 +413,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
             {listItems.length === 0 ? (
               <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No matching pages</div>
             ) : (
-              <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{listItems.map(renderRow)}</div>
+              <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{listItems.map(renderRow)}</ScrollFade>
             )}
           </>
         ) : (

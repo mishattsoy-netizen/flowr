@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useStore } from '@/data/store';
 import { Toggle } from '@/components/ui/Toggle';
 import type { EditorBlock, BlockType } from '@/data/store';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 /* ────────────────────────────────────────────────── */
 /*  "Turn into" command list                          */
@@ -360,7 +361,7 @@ export function BlockOptionsMenu({
           )}
         </div>
         {/* Items list */}
-        <div className="flex flex-col gap-[1px] max-h-64 overflow-y-auto">
+        <ScrollFade className="flex flex-col gap-[1px] max-h-64 overflow-y-auto">
           {groupedTurnInto.length > 0 ? (
             groupedTurnInto.map(group => (
               <div key={group.category}>
@@ -398,7 +399,7 @@ export function BlockOptionsMenu({
               No blocks found for &ldquo;{turnIntoSearch}&rdquo;
             </p>
           )}
-        </div>
+        </ScrollFade>
       </div>
     );
   }

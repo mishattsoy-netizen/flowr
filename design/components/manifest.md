@@ -14,4 +14,5 @@ All saved UI spec files in this folder.
 | `default_slider.md` | Main navigation slider with 2px padding and sharp nested pills | 2026-07-16 |
 | `cancel_button.md` | Neutral cancel button pill for modals and popups | 2026-08-01 |
 | `action_button.md` | Solid primary (brand blue) and destructive (danger red) action buttons | 2026-08-01 |
+| `scroll_fade.md` | Scroll fades for popup lists (no hard cuts / dividers) | 2026-12-23 |
 | `default_action_popup.md` | Action popups, dialog layout, header icon circles, inputs, checkboxes | 2026-08-01 |

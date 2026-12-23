@@ -6,7 +6,8 @@ import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml, cn } from '@/lib/utils';
-import { Tooltip } from './Tooltip';
+import { Tooltip } from './Tooltip';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface ColumnPlaceholderProps {
   column: 'left' | 'right';
@@ -228,7 +229,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 aria-label="Matching pages"
                 className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
               >
-                <div ref={rowsRef} className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
+                <ScrollFade innerRef={rowsRef} className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
                   {matches.map((entity, idx) => {
                     const Icon = iconFor(entity);
                     return (
@@ -254,7 +255,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                       </button>
                     );
                   })}
-                </div>
+                </ScrollFade>
               </div>
             ) : null}
           </div>

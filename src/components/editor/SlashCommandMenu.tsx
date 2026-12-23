@@ -9,6 +9,7 @@ import {
   ListFilter, ImageIcon, Link
 } from 'lucide-react';
 import type { BlockType } from '@/data/store';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 export interface SlashCommand {
   id: string;
@@ -155,7 +156,7 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
       className="fixed z-[150] popup-glass-small w-[280px] max-h-[340px] flex flex-col overflow-hidden gap-[3px]"
       style={{ left: position.x, top: position.y }}
     >
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
+      <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">
         {groupedCommands.length === 0 && (
           <div className="px-3.5 py-4 text-center text-sm text-muted-foreground">No results</div>
         )}
@@ -187,7 +188,7 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
             })}
           </div>
         ))}
-      </div>
+      </ScrollFade>
     </div>
   );
 }

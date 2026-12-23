@@ -7,6 +7,7 @@ import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './Tooltip';
 import { ICON_MAP, type IconName } from '../../data/icons';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface IconPickerProps {
   entityId: string;
@@ -138,7 +139,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
       </div>
 
       {/* Icons */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden pr-1 -mr-1">
+      <ScrollFade className="flex-1 overflow-y-auto overflow-x-hidden pr-1 -mr-1">
         {filteredIcons ? (
           /* Search results - flat grid */
           filteredIcons.length > 0 ? (
@@ -197,7 +198,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
             ))}
           </div>
         )}
-      </div>
+      </ScrollFade>
     </div>
   );
 

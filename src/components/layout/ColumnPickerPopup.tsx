@@ -7,6 +7,7 @@ import { getEntityIcon } from '@/data/icons';
 import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
 import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip } from '@/components/ui/new-page-chip';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface ColumnPickerPopupProps {
   column: 'left' | 'right';
@@ -230,7 +231,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
               {searchRows.length === 0 ? (
                 <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No matching pages</div>
               ) : (
-                <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{searchRows.map(renderRow)}</div>
+                <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{searchRows.map(renderRow)}</ScrollFade>
               )}
             </>
           ) : (
@@ -238,7 +239,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
               {openRows.length > 0 ? (
                 <>
                   {sectionLabel('Open')}
-                  <div className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{openRows.map(renderRow)}</div>
+                  <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{openRows.map(renderRow)}</ScrollFade>
                 </>
               ) : null}
               <div className={cn(openKeys.size > 0 && 'mt-1.5')}>

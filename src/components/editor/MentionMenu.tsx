@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useStore } from '@/data/store';
 import { getEntityIconReact } from '../assistant/components/ChatMessage';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface MentionMenuProps {
   position: { x: number; y: number };
@@ -94,7 +95,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
       className="fixed z-[150] popup-glass-small w-[280px] max-h-[300px] flex flex-col overflow-hidden gap-[3px]"
       style={{ left: position.x, top: position.y }}
     >
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
+      <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">
         {items.length === 0 && (
           <div className="px-3.5 py-4 text-center text-sm text-muted-foreground">No matches</div>
         )}
@@ -110,7 +111,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
             <span className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground/40">{item.type}</span>
           </button>
         ))}
-      </div>
+      </ScrollFade>
     </div>
   );
 }

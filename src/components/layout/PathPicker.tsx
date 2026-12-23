@@ -4,6 +4,7 @@ import { useStore } from '@/data/store';
 import { Folder, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface PathPickerProps {
   selectedId: string | null;
@@ -107,12 +108,12 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
   };
 
   return (
-    <div className="w-full bg-[var(--bone-2)] border border-[var(--bone-6)] rounded-[var(--radius-medium)] max-h-60 overflow-y-auto scrollbar-none py-1 flex flex-col gap-[1px]">
+    <ScrollFade className="w-full bg-[var(--bone-2)] border border-[var(--bone-6)] rounded-[var(--radius-medium)] max-h-60 overflow-y-auto scrollbar-none py-1 flex flex-col gap-[1px]">
       {renderTree(null, 0)}
       {allContainers.length === 0 && (
         <div className="text-xs text-muted-foreground p-3 text-center">No available spaces</div>
       )}
-    </div>
+    </ScrollFade>
   );
 }
 

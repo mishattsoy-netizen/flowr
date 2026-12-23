@@ -6,6 +6,7 @@ import { useChatStore } from '@/data/chatStore';
 import { shortAgo } from '@/lib/chat/timeAgo';
 import { cn } from '@/lib/utils';
 import { useNowMinute } from './useNowMinute';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 /** How many recent chats the collapsed popup shows before "All chats…". */
 const MAX_COLLAPSED_ROWS = 5;
@@ -126,7 +127,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
           />
         </div>
       ) : null}
-      <div
+      <ScrollFade
         className={cn(
           'flex flex-col gap-[1px]',
           (expanded || query.trim().length > 0) && 'max-h-[min(60vh,420px)] overflow-y-auto flowr-menu-scroll',
@@ -161,7 +162,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
             );
           })
         )}
-      </div>
+      </ScrollFade>
       {conversations.length > MAX_COLLAPSED_ROWS ? (
         <div>
           <button

@@ -17,3 +17,4 @@
 - [ ] Keyboard reachable, focus visible
 - [ ] No layout shift on load; no horizontal scroll at narrow widths
 - [ ] Hover / active / selected states use the existing navigation state colors
+- [ ] Popup scroll lists use `ScrollFade` (fade at clipped edges, no hard cut / divider above footers or under search fields)

@@ -40,7 +40,8 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
-import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
+import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import {
   PASTE_TEXT_CHARS,
   PASTE_TEXT_LINES,
@@ -1073,7 +1074,7 @@ export function Composer(props: ComposerProps) {
                       className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
                     />
                   </div>
-                  <div className="max-h-[300px] overflow-y-auto">
+                  <ScrollFade className="max-h-[300px] overflow-y-auto">
                     {filteredSections.length === 0 ? (
                       <p className="px-2.5 py-2.5 text-[13px] leading-relaxed text-[var(--bone-60)]">
                         No models found. Check your providers in Settings → Providers.
@@ -1116,8 +1117,7 @@ export function Composer(props: ComposerProps) {
                         </div>
                       ))
                     )}
-                  </div>
-                  <div className="popup-divider" />
+                  </ScrollFade>
                   <div className="flex items-center">
                     <button type="button" className={ROW} onClick={() => void loadCfg(true)}>
                       <RefreshCw className={cn(ICON, refreshing && 'animate-spin')} strokeWidth={2} />

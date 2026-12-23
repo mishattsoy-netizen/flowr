@@ -15,6 +15,7 @@ import { Toggle } from '@/components/ui/Toggle';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { getEntityIcon } from '@/data/icons';
 import { format } from 'date-fns';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 // Columns a task can be moved to via the menu — "Done" (completed) is excluded
 // per spec; complete is its own action. Each carries its status colour (matching
@@ -734,7 +735,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'workspace' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
-            <div className="popup-glass-small flex flex-col gap-[2px] max-h-[240px] overflow-y-auto scrollbar-thin">
+            <ScrollFade className="popup-glass-small flex flex-col gap-[2px] max-h-[240px] overflow-y-auto scrollbar-thin">
               <button
                 onClick={() => actSub(() => {
                   targetIds.forEach(id => updateTask(id, { entityId: null }));
@@ -774,7 +775,7 @@ export function TaskContextMenu({
                   </button>
                 );
               })}
-            </div>
+            </ScrollFade>
           </div>
         )}
       </div>

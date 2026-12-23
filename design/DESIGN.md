@@ -122,6 +122,9 @@ High-density layouts cause SVG stroke crowding.
 - **Flattened Element Opacities:** Avoid translucent stroke colors like `currentColor` with `var(--bone-30)`. Overlapping SVG lines composite twice and create ugly seam lines.
 - **The Correct Way:** Set the SVG color to a solid, fully-opaque shade (like `var(--bone-100)`), and fade the entire element using CSS opacity (`opacity-30` or `opacity-60`). This flattens the vector layers first, then applies transparency.
 
+### C. Popups — scroll fades, not hard cuts
+Scrollable popup lists never end in a sharp cut or a divider line. The clipped edge fades (CSS mask, 18px) through `ScrollFade` (`src/components/ui/ScrollFade.tsx`): top fade only when scrolled, bottom fade only when more content is below, nothing when the list fits. No `border-b` under a popup search field and no `popup-divider` / `border-t` between a scrolling list and its footer ("All chats…", Refresh, "Show fewer") — the fade is the separation. Spec: `design/components/scroll_fade.md`.
+
 ---
 
 ## 4. Component Layout & Visual Specifications
