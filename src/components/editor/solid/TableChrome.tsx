@@ -456,13 +456,18 @@ function computeDropTarget(
   return { target: rects.length - 1, place: 'after' };
 }
 
-/** Three small vertical bars — compact Claude-style table grip. */
-function HandleGlyph() {
+/** Three short bars — horizontal pill with vertical bars for columns, vertical pill with horizontal bars for rows. */
+function HandleGlyph({ orientation }: { orientation: 'column' | 'row' }) {
+  const barClass =
+    orientation === 'column' ? 'h-[9px] w-[1.5px] rounded-[1px] bg-current' : 'h-[1.5px] w-[9px] rounded-[1px] bg-current';
   return (
-    <span className="flex items-center gap-[2px]" aria-hidden>
-      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
-      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
-      <span className="h-[9px] w-[1.5px] rounded-[1px] bg-current" />
+    <span
+      className={cn('flex items-center', orientation === 'column' ? 'gap-[2px]' : 'flex-col gap-[2px]')}
+      aria-hidden
+    >
+      <span className={barClass} />
+      <span className={barClass} />
+      <span className={barClass} />
     </span>
   );
 }
@@ -1099,12 +1104,12 @@ export function TableChrome({ editor }: { editor: Editor }) {
     4,
     window.innerWidth - 40,
   );
-  const colHandleTop = Math.max(2, wrapperRect.top - 21);
-  const rowHandleLeft = Math.max(2, wrapperRect.left - 29);
+  const colHandleTop = Math.max(2, wrapperRect.top - 26);
+  const rowHandleLeft = Math.max(2, wrapperRect.left - 26);
   const rowHandleTop = clamp(
-    rowRect.top + rowRect.height / 2 - 14,
+    rowRect.top + rowRect.height / 2 - 16,
     2,
-    window.innerHeight - 30,
+    window.innerHeight - 34,
   );
 
   const dragLine = (() => {
@@ -1298,8 +1303,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[5px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
-              <HandleGlyph />
+            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+              <HandleGlyph orientation="column" />
             </span>
           </button>
         </Tooltip>
@@ -1325,10 +1330,10 @@ export function TableChrome({ editor }: { editor: Editor }) {
                 openMenu('row', cell.row, cell.table, e.currentTarget.getBoundingClientRect());
               }
             }}
-            className="group/handle flex h-7 w-8 cursor-grab items-center justify-center bg-transparent"
+            className="group/handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[5px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
-              <HandleGlyph />
+            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors group-hover/handle:border-[var(--bone-20)] group-hover/handle:bg-[#2b2b2a] group-hover/handle:text-[var(--bone-95)]">
+              <HandleGlyph orientation="row" />
             </span>
           </button>
         </Tooltip>
