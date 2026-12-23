@@ -575,15 +575,7 @@ function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
     if (!el) return
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 260)}px`
   }, [])
-  const grow = () => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 260)}px`
-  }
   const save = async () => {
     if (busy) return
     const next = text.trim()
@@ -600,28 +592,35 @@ function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
     }
   }
   return (
-    <div className="flex w-full max-w-[82%] flex-col items-end gap-1.5">
-      <textarea
-        ref={ref}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          grow()
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            onDone()
-          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault()
-            void save()
-          }
-        }}
-        disabled={busy}
-        aria-label="Edit message"
-        rows={1}
-        className="w-full resize-none rounded-[18px] border border-[var(--bone-15)] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)] outline-none transition-colors scrollbar-thin focus:border-[var(--bone-30)]"
-      />
+    <div className="group flex flex-col items-end gap-1.5">
+      {/* Content-sized editor: an invisible mirror of the text sizes the box to the bubble's width/height. */}
+      <div className="inline-grid min-w-[140px] max-w-[82%]">
+        <span
+          aria-hidden="true"
+          className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words border border-transparent px-4 py-3 text-[15px] leading-[1.55]"
+        >
+          {text || ' '}
+        </span>
+        <textarea
+          ref={ref}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              onDone()
+            } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              void save()
+            }
+          }}
+          disabled={busy}
+          aria-label="Edit message"
+          rows={1}
+          cols={1}
+          className="col-start-1 row-start-1 h-full w-full resize-none overflow-hidden rounded-[18px] border border-[var(--bone-15)] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)] outline-none transition-colors focus:border-[var(--bone-30)]"
+        />
+      </div>
       <div className="flex items-center gap-2">
         <button
           type="button"
