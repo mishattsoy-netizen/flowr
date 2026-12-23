@@ -292,6 +292,8 @@ export interface ChatState {
   modelLabel: string | null
   chatSettings: ChatDisplaySettings
   modelSelection: ModelSelection | null
+  /** Model configured in flowr.yaml (null when none is set) — the default for new chats. */
+  defaultModelSelection: ModelSelection | null
   /** Per-chat live sessions keyed by chatId (or "new"/"temp" before a chat id exists). */
   sessions: Record<string, ChatSessionState>
   /** Active chat's recovered interrupted turn (from the durable journal), if any. */
@@ -556,6 +558,47 @@ export function modelSelectionFromChat(chat: {
   const match = Object.entries(PROVIDER_LABELS).find(([, name]) => name.toLowerCase() === prefix)
   if (!match || !modelId) return null
   return { provider: match[0], model: modelId, effort: null, thinking: null }
+}
+
+/** Most recently updated saved chat that recorded its model — the "last used" model for new chats. */
+export function lastUsedChatModel(
+  chats: ChatSummary[],
+): { selection: ModelSelection; label: string } | null {
+  const sorted = [...chats].sort(
+    (a, b) => (Date.parse(b.updated || b.created || '') || 0) - (Date.parse(a.updated || a.created || '') || 0),
+  )
+  for (const c of sorted) {
+    const selection = modelSelectionFromChat(c)
+    if (selection) return { selection, label: modelLabelFor(selection) }
+  }
+  return null
+}
+
+/** Model shown for a brand-new chat: configured default first, else the last used chat model, else none. */
+export function newChatModel(st: {
+  defaultModelSelection: ModelSelection | null
+  conversations: ChatSummary[]
+}): { modelSelection: ModelSelection | null; modelLabel: string } {
+  const def = st.defaultModelSelection && st.defaultModelSelection.model?.trim() ? st.defaultModelSelection : null
+  if (def) return { modelSelection: def, modelLabel: modelLabelFor(def) }
+  const last = lastUsedChatModel(st.conversations)
+  if (last) return { modelSelection: last.selection, modelLabel: last.label }
+  return { modelSelection: null, modelLabel: 'No model selected' }
+}
+
+/** Model shown when reopening a saved chat: its own last used model, else the new-chat fallback. */
+export function chatModelForOpen(
+  chat: { model?: string | null; model_provider?: string | null; model_id?: string | null },
+  lastTurnModel: string | null | undefined,
+  fallback: { modelSelection: ModelSelection | null; modelLabel: string },
+): { modelSelection: ModelSelection | null; modelLabel: string } {
+  const ownLabel =
+    (lastTurnModel && lastTurnModel.trim()) ||
+    (typeof chat.model === 'string' && chat.model.trim() ? chat.model.trim() : null)
+  const ownSel = modelSelectionFromChat(chat) ?? (ownLabel ? modelSelectionFromChat({ model: ownLabel }) : null)
+  if (ownSel) return { modelSelection: ownSel, modelLabel: modelLabelFor(ownSel) }
+  if (ownLabel) return { modelSelection: null, modelLabel: ownLabel }
+  return fallback
 }
 
 const TOOL_LINE_RE = /^(\S+)\s+(.*?)\s+→\s+(ok|error)$/
@@ -893,6 +936,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     modelLabel: null,
     chatSettings: DEFAULT_CHAT_SETTINGS,
     modelSelection: null,
+    defaultModelSelection: null,
     sessions: {},
     recovery: null,
     vaultAgentPreset: 'default',
@@ -965,14 +1009,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
     loadModelLabel: async () => {
       try {
         const cfg = await localClient.getConfig()
+        const hasModel = !!cfg.model.model?.trim()
+        const sel: ModelSelection = {
+          provider: cfg.model.provider,
+          model: cfg.model.model,
+          effort: cfg.model.effort ?? null,
+          thinking: typeof cfg.model.thinking === 'boolean' ? cfg.model.thinking : null,
+        }
+        const cur = get()
+        const onSavedChat = cur.mode === 'chat' && !!cur.activeChatId
         set({
-          modelLabel: modelLabelFor(cfg.model),
-          modelSelection: {
-            provider: cfg.model.provider,
-            model: cfg.model.model,
-            effort: cfg.model.effort ?? null,
-            thinking: typeof cfg.model.thinking === 'boolean' ? cfg.model.thinking : null,
-          },
+          defaultModelSelection: hasModel ? sel : null,
+          // A saved chat keeps its own model; only new/temp chats follow the config default.
+          ...(onSavedChat ? {} : (hasModel ? { modelSelection: sel, modelLabel: modelLabelFor(sel) } : { modelSelection: null, modelLabel: 'No model selected' })),
           chatSettings: chatSettingsFromConfig((cfg as unknown as { ui?: unknown }).ui),
           autoCompressAt:
             typeof cfg.agent?.auto_compress_at === 'number' ? cfg.agent.auto_compress_at : get().autoCompressAt,
@@ -1000,6 +1049,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         lastUsage: null,
         tempSummary: null,
         recovery: null,
+        ...newChatModel(st),
         agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
       })
     },
@@ -1029,6 +1079,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         tempSummary: null,
         recovery: null,
         sessions,
+        ...newChatModel(st),
         agentPreset: readStoredPreset(chatPresetStorageKey('temp', null)),
       })
     },
@@ -1053,7 +1104,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         backgroundMessages.delete(id)
         if (liveSess.remote && liveSess.isStreaming && !activePolls.has(id)) scheduleActivePoll(id)
         const conv = st.conversations.find((c) => c.id === id)
-        const liveSel = liveSess.modelSelection ?? (conv ? modelSelectionFromChat(conv) : null) ?? st.modelSelection
+        const liveFallback = newChatModel(st)
+        const liveSel = liveSess.modelSelection ?? (conv ? modelSelectionFromChat(conv) : null) ?? liveFallback.modelSelection
         set({
           mode: 'chat',
           activeChatId: id,
@@ -1062,7 +1114,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           notice: null,
           deletedChat: null,
           modelSelection: liveSel,
-          modelLabel: liveSel ? modelLabelFor(liveSel) : conv?.model ?? st.modelLabel,
+          modelLabel: liveSel ? modelLabelFor(liveSel) : conv?.model ?? liveFallback.modelLabel,
           lastUsage: liveSess.lastUsage ?? null,
           contextWindow: liveSess.contextWindow ?? null,
           tempSummary: null,
@@ -1083,17 +1135,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
         // Pick up anything the previous chat's live stream wrote while this one was loading.
         if (oldKey !== id && backgroundMessages.has(oldKey)) backgroundMessages.set(oldKey, cur.messages)
         const meter = offlineMeterFromChat(chat)
-        const chatSel = modelSelectionFromChat(chat)
+        const loadedMsgs = messagesFromChat(chat)
+        const lastTurnModel = [...loadedMsgs].reverse().find((m) => typeof m.model === 'string' && m.model.trim())?.model
+        const chatModel = chatModelForOpen(chat, lastTurnModel, newChatModel(cur))
         const nextSessions = { ...cur.sessions }
         if (nextSessions[id]) nextSessions[id] = { ...nextSessions[id], unread: false }
         set({
           mode: 'chat',
           activeChatId: id,
-          messages: messagesFromChat(chat),
+          messages: loadedMsgs,
           isStreaming: false,
           notice: null,
           deletedChat: null,
-          ...(chatSel ? { modelSelection: chatSel, modelLabel: modelLabelFor(chatSel) } : { modelLabel: chat.model ?? cur.modelLabel }),
+          ...chatModel,
           lastUsage: meter.lastUsage,
           contextWindow: meter.contextWindow,
           tempSummary: null,
@@ -1126,6 +1180,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                   lastUsage: null,
                   tempSummary: null,
                   recovery: null,
+                  ...newChatModel(st),
                   agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
                 }
               : {}),

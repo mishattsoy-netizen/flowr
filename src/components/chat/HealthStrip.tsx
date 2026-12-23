@@ -18,7 +18,6 @@ function fixActionId(fix: HealthFix): string | null {
 }
 
 function settingsTabFor(fix: HealthFix): 'models' | 'providers' | 'system' | null {
-  if (fix.id === 'open_models') return 'models'
   if (fix.id === 'open_providers') return 'providers'
   if (fix.id === 'open_system') return 'system'
   return null
@@ -92,6 +91,11 @@ export function HealthStrip() {
   const sessions = useChatStore((s) => s.sessions)
   const activeChatId = useChatStore((s) => s.activeChatId)
   const rootStreaming = useChatStore((s) => s.isStreaming)
+  // A chat can carry its own model (saved chat's last used model, or a new chat falling back to the
+  // last used one) even when flowr.yaml has no default — then the config "No model" error is moot.
+  const modelLabel = useChatStore((s) => s.modelLabel)
+  const modelSelection = useChatStore((s) => s.modelSelection)
+  const hasChatModel = !!(modelSelection?.model?.trim() || (modelLabel && modelLabel !== 'No model selected'))
   const liveChatIds = useMemo(() => {
     const ids = new Set(
       Object.values(sessions)
@@ -108,7 +112,7 @@ export function HealthStrip() {
   )
 
   const issues = useMemo(() => {
-    const raw = (report?.checks ?? []).filter((c) => c.status !== 'ok')
+    const raw = (report?.checks ?? []).filter((c) => c.status !== 'ok' && !(c.id === 'model' && hasChatModel))
     const out: HealthCheck[] = []
     for (const c of raw) {
       if (c.id === 'turns') {
@@ -122,7 +126,7 @@ export function HealthStrip() {
       }
     }
     return out
-  }, [report, interrupted])
+  }, [report, interrupted, hasChatModel])
   const signature = useMemo(
     () =>
       issues
@@ -131,8 +135,8 @@ export function HealthStrip() {
             ? `${c.id}:${c.status}:${interrupted.map((t) => `${t.chatId}:${t.turnId}`).join(',')}`
             : `${c.id}:${c.status}`,
         )
-        .join('|'),
-    [issues, interrupted],
+        .join('|') + `|model:${hasChatModel ? 'set' : 'none'}`,
+    [issues, interrupted, hasChatModel],
   )
   const contentRef = useRef<HTMLDivElement>(null)
   const [multiLine, setMultiLine] = useState(false)
@@ -187,6 +191,11 @@ export function HealthStrip() {
   }
 
   const runFix = async (check: HealthCheck, fix: HealthFix) => {
+    if (fix.id === 'open_models') {
+      // "Choose model" opens the composer's model picker popup (same event the error cards use).
+      window.dispatchEvent(new Event('flowr:open-model-picker'))
+      return
+    }
     const tab = settingsTabFor(fix)
     if (tab) {
       useStore.getState().openModal({ kind: 'settings', tab } as never)
@@ -213,45 +222,46 @@ export function HealthStrip() {
           className={cn('h-3.5 w-3.5 shrink-0', hasError ? 'text-danger' : 'text-amber-500', multiLine && 'mt-[5px]')}
           strokeWidth={2}
         />
-        <div ref={contentRef} className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <div ref={contentRef} className="flex min-h-6 min-w-0 flex-1 flex-col gap-1.5">
           {issues.map((c) => {
             const isTurns = c.id === 'turns'
+            const btnCls =
+              'flex h-6 shrink-0 items-center justify-center rounded-[6px] px-2 text-[12px] font-medium transition-colors disabled:opacity-50'
             return (
-              <span
-                key={c.id}
-                className={cn('inline-flex min-w-0 items-center gap-3', isTurns && 'flex-1 justify-between')}
-              >
-                <span className={cn('pt-px text-[var(--bone-70)]', isTurns && 'min-w-0 flex-1')}>{c.message}</span>
-                {isTurns && interrupted.length ? (
-                  <button
-                    type="button"
-                    onClick={() => openInterruptedChat(interrupted[0].chatId)}
-                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)]"
-                  >
-                    Open interrupted chat
-                  </button>
-                ) : null}
-                {c.fix ? (
-                  <button
-                    type="button"
-                    disabled={busy === c.id}
-                    onClick={() => void runFix(c, c.fix!)}
-                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-10)] px-2 text-[12px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
-                  >
-                    {busy === c.id ? 'Working…' : c.fix.label}
-                  </button>
-                ) : null}
-                {c.id === 'memory' && c.status !== 'ok' ? (
-                  <button
-                    type="button"
-                    disabled={busy === c.id}
-                    onClick={() => void runAction(c, 'clear_memory')}
-                    className="flex h-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-50"
-                  >
-                    Clear queue
-                  </button>
-                ) : null}
-              </span>
+              <div key={c.id} className="flex min-h-6 min-w-0 items-center gap-3">
+                <span className="min-w-0 flex-1 pt-px text-[var(--bone-70)]">{c.message}</span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {isTurns && interrupted.length ? (
+                    <button
+                      type="button"
+                      onClick={() => openInterruptedChat(interrupted[0].chatId)}
+                      className={cn(btnCls, 'bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]')}
+                    >
+                      Open interrupted chat
+                    </button>
+                  ) : null}
+                  {c.fix ? (
+                    <button
+                      type="button"
+                      disabled={busy === c.id}
+                      onClick={() => void runFix(c, c.fix!)}
+                      className={cn(btnCls, 'bg-[var(--bone-10)] text-[var(--bone-100)] hover:bg-[var(--bone-15)]')}
+                    >
+                      {busy === c.id ? 'Working…' : c.fix.label}
+                    </button>
+                  ) : null}
+                  {c.id === 'memory' && c.status !== 'ok' ? (
+                    <button
+                      type="button"
+                      disabled={busy === c.id}
+                      onClick={() => void runAction(c, 'clear_memory')}
+                      className={cn(btnCls, 'bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-50')}
+                    >
+                      Clear queue
+                    </button>
+                  ) : null}
+                </div>
+              </div>
             )
           })}
         </div>

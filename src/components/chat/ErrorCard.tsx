@@ -52,7 +52,7 @@ export function ErrorCard({
       useChatStore.getState().newChat()
       return
     }
-    if (action.id === 'switch_model') {
+    if (action.id === 'switch_model' || (action.id === 'open_models' && action.label === 'Choose model')) {
       window.dispatchEvent(new Event('flowr:open-model-picker'))
       return
     }
