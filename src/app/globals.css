@@ -2983,6 +2983,26 @@ a:focus:not(:focus-visible),
   list-style: disc;
 }
 
+.flowr-tiptap li ul {
+  list-style: circle;
+}
+
+.flowr-tiptap li li ul {
+  list-style: square;
+}
+
+.flowr-tiptap ol {
+  list-style: decimal;
+}
+
+.flowr-tiptap li ol {
+  list-style: lower-alpha;
+}
+
+.flowr-tiptap li li ol {
+  list-style: lower-roman;
+}
+
 .flowr-tiptap ul > li::marker {
   color: var(--bone-35);
 }
@@ -3007,6 +3027,14 @@ a:focus:not(:focus-visible),
   left: -14px;
   color: var(--bone-60);
   line-height: 1.65;
+}
+
+.flowr-tiptap ul[data-flowr-list='dashed'] li > ul[data-flowr-list='dashed'] > li::before {
+  content: '•';
+}
+
+.flowr-tiptap ul[data-flowr-list='dashed'] li li > ul[data-flowr-list='dashed'] > li::before {
+  content: '◦';
 }
 
 .flowr-tiptap ul[data-type='taskList'] {
@@ -3173,7 +3201,7 @@ a:focus:not(:focus-visible),
 }
 
 .flowr-divider-node.is-selected {
-  background: var(--bone-4);
+  background: var(--bone-5);
 }
 
 .flowr-divider-node.is-selected .flowr-divider-line {

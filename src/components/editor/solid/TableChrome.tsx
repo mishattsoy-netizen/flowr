@@ -1363,7 +1363,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--bone-6)] group-hover/handle:text-[var(--bone-70)]">
+            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]">
               <HandleGlyph orientation="column" />
             </span>
           </button>
@@ -1392,7 +1392,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--bone-6)] group-hover/handle:text-[var(--bone-70)]">
+            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]">
               <HandleGlyph orientation="row" />
             </span>
           </button>

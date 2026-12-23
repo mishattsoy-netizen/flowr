@@ -148,10 +148,21 @@ const FlowrKeepParagraphBelow = Extension.create({
 
 const FlowrShortcuts = Extension.create({
   name: 'flowrShortcuts',
+  priority: 1000,
   addKeyboardShortcuts() {
     const selectedDivider = () => {
       const sel = this.editor.state.selection;
       return sel instanceof NodeSelection && sel.node.type.name === 'horizontalRule';
+    };
+    const MAX_LIST_NESTING = 3;
+    const nestableLists = new Set(['bulletList', 'orderedList', 'dashedList']);
+    const listNestingDepth = () => {
+      const { $from } = this.editor.state.selection;
+      let depth = 0;
+      for (let d = 1; d <= $from.depth; d++) {
+        if (nestableLists.has($from.node(d).type.name)) depth++;
+      }
+      return depth;
     };
     return {
       'Mod-Alt-0': () => this.editor.chain().focus().setParagraph().run(),
@@ -165,12 +176,19 @@ const FlowrShortcuts = Extension.create({
         return this.editor.chain().focus().deleteSelection().run();
       },
       Tab: () => {
-        if (!this.editor.isActive('table')) return false;
-        return this.editor.commands.goToNextCell();
+        if (this.editor.isActive('table')) return this.editor.commands.goToNextCell();
+        const depth = listNestingDepth();
+        if (depth > 0) {
+          if (depth >= MAX_LIST_NESTING) return true;
+          return this.editor.commands.sinkListItem('listItem');
+        }
+        return false;
       },
       'Shift-Tab': () => {
-        if (!this.editor.isActive('table')) return false;
-        return this.editor.commands.goToPreviousCell();
+        if (this.editor.isActive('table')) return this.editor.commands.goToPreviousCell();
+        const depth = listNestingDepth();
+        if (depth > 0) return this.editor.commands.liftListItem('listItem');
+        return false;
       },
     };
   },

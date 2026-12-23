@@ -8,6 +8,8 @@ import {
   type NodeViewProps,
 } from '@tiptap/react';
 import { ChevronRight, FileText, ExternalLink, Trash2 } from 'lucide-react';
+import { NodeSelection } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { resolveMediaSrc } from '@/lib/note-editor/mediaSrc';
@@ -90,11 +92,7 @@ export function HeadingView(props: NodeViewProps) {
 }
 
 export function DividerView(props: NodeViewProps) {
-  const select = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const pos = props.getPos?.();
-    if (typeof pos === 'number') props.editor.commands.setNodeSelection(pos);
-  };
+  const lineRef = useRef<HTMLDivElement | null>(null);
   const remove = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -108,24 +106,116 @@ export function DividerView(props: NodeViewProps) {
     }
   };
   const selected = props.selected;
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const pos = props.getPos?.();
+    if (typeof pos !== 'number') return;
+    const editor = props.editor;
+    editor.commands.setNodeSelection(pos);
+
+    const draggedNode = editor.state.doc.nodeAt(pos);
+    if (!draggedNode) return;
+    if (!lineRef.current?.parentElement) return;
+    let active = false;
+    const startY = e.clientY;
+    const guide = document.createElement('div');
+    guide.style.cssText =
+      'position:fixed;height:2px;background:#4DA3FF;border-radius:999px;z-index:200;pointer-events:none;display:none;';
+    document.body.appendChild(guide);
+
+    const resolveDrop = (clientY: number) => {
+      const { doc } = editor.state;
+      const top: Array<{ node: ProseMirrorNode; offset: number }> = [];
+      doc.forEach((node, offset) => {
+        top.push({ node, offset });
+      });
+      const draggedIndex = top.findIndex((item) => item.offset === pos);
+      if (draggedIndex < 0) return null;
+      const skipSpacer =
+        top[draggedIndex + 1]?.node.type.name === 'paragraph' &&
+        top[draggedIndex + 1]?.node.content.size === 0;
+      const remaining = top
+        .filter((_, index) => index !== draggedIndex && !(skipSpacer && index === draggedIndex + 1))
+        .map((item) => {
+          const dom = editor.view.nodeDOM(item.offset);
+          const el = dom instanceof HTMLElement ? dom : (dom as Node | null)?.parentElement;
+          const r = el ? el.getBoundingClientRect() : null;
+          return { ...item, rect: r };
+        })
+        .filter((item) => item.rect);
+      const edRect = editor.view.dom.getBoundingClientRect();
+      let slot = remaining.length;
+      let lineY = remaining.length ? remaining[remaining.length - 1].rect!.bottom : edRect.top;
+      for (let k = 0; k < remaining.length; k++) {
+        const r = remaining[k].rect!;
+        if (clientY < r.top + r.height / 2) {
+          slot = k;
+          lineY = r.top;
+          break;
+        }
+      }
+      return { remaining, slot, lineY, edRect, draggedIndex };
+    };
+
+    const onMove = (ev: MouseEvent) => {
+      if (!active && Math.abs(ev.clientY - startY) < 4) return;
+      if (!active) {
+        active = true;
+        document.body.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
+        guide.style.display = 'block';
+      }
+      const drop = resolveDrop(ev.clientY);
+      if (!drop) return;
+      guide.style.left = `${drop.edRect.left}px`;
+      guide.style.width = `${drop.edRect.width}px`;
+      guide.style.top = `${drop.lineY - 1}px`;
+    };
+
+    const onUp = (ev: MouseEvent) => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      guide.remove();
+      if (!active) return;
+      const drop = resolveDrop(ev.clientY);
+      if (!drop || drop.slot === drop.draggedIndex) return;
+      const children: ProseMirrorNode[] = drop.remaining.map((item) => item.node);
+      children.splice(drop.slot, 0, draggedNode);
+      const { doc, tr } = editor.state;
+      const newDoc = doc.type.create(doc.attrs, children);
+      let newPos = 0;
+      for (let k = 0; k < drop.slot; k++) newPos += children[k].nodeSize;
+      tr.replaceWith(0, doc.content.size, newDoc);
+      tr.setSelection(NodeSelection.create(tr.doc, newPos));
+      editor.view.dispatch(tr.scrollIntoView());
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   return (
     <NodeViewWrapper
       as="div"
       className={cn('flowr-divider-node group/divider relative', selected && 'is-selected')}
       contentEditable={false}
-      onMouseDown={select}
+      onMouseDown={onMouseDown}
     >
       <div
         role="separator"
-        aria-label="Divider — click to select, Delete/Backspace to remove"
-        className="flowr-divider-hit -mx-2 -my-1 cursor-pointer select-none rounded-[6px] px-2 py-2"
+        aria-label="Divider — drag to move, click to select, Delete/Backspace to remove"
+        className="flowr-divider-hit -mx-2 -my-1 cursor-grab select-none rounded-[6px] px-2 py-2 active:cursor-grabbing"
       >
-        <div className="flowr-divider-line h-px w-full bg-[var(--bone-12)] transition-colors duration-100" />
+        <div ref={lineRef} className="flowr-divider-line h-px w-full bg-[var(--bone-12)] transition-colors duration-100" />
       </div>
       <span
         className={cn(
-          'flowr-divider-delete absolute right-1 top-1/2 flex -translate-y-1/2 items-center transition-opacity duration-100 group-hover/divider:opacity-100 group-focus-within/divider:opacity-100',
-          selected ? 'opacity-100' : 'opacity-0',
+          'flowr-divider-delete absolute right-full top-1/2 mr-2 flex -translate-y-1/2 items-center transition-opacity duration-100',
+          selected ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
         <Tooltip content="Delete divider" ignoreSuppression>
@@ -137,7 +227,7 @@ export function DividerView(props: NodeViewProps) {
               e.stopPropagation();
             }}
             onClick={remove}
-            className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
           >
             <Trash2 className="h-3 w-3" strokeWidth={2} />
           </button>
