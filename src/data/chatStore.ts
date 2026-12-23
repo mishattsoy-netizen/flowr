@@ -357,6 +357,8 @@ export interface ChatState {
   retryVariant: () => Promise<void>
   /** Switch the active reply variant of a persisted assistant turn. */
   switchVariant: (turnIndex: number, index: number) => Promise<void>
+  /** Branch the chat from a turn (edit a user message / retry an older reply) and auto-send it (Slice 5k.7). */
+  branchFromTurn: (turnIndex: number, replacementText?: string) => Promise<void>
   /** Discard a recovered journal turn and its synthetic message. */
   discardRecovery: () => Promise<void>
   compress: () => Promise<void>
@@ -1996,6 +1998,25 @@ export const useChatStore = create<ChatState>()((set, get) => {
           ),
           notice: { kind: 'error', text: 'Could not switch the reply variant.' },
         }))
+      }
+    },
+
+    branchFromTurn: async (turnIndex, replacementText) => {
+      const st = get()
+      if (st.mode !== 'chat' || !st.activeChatId) return
+      if (st.isStreaming || st.isCompressing || turnIndex < 0) return
+      try {
+        const res = await vaultClient.createBranch({
+          chatId: st.activeChatId,
+          turnIndex,
+          ...(replacementText !== undefined ? { replacementText } : {}),
+        })
+        await get().loadConversations()
+        await get().openChat(res.chatId)
+        // The branch chat already ends with the (edited) user turn; ask the server to answer it.
+        await get().send('', { mode: 'retry', hideUser: true })
+      } catch (e) {
+        set({ notice: { kind: 'error', text: e instanceof Error ? e.message : 'Could not create the branch.' } })
       }
     },
 

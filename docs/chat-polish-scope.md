@@ -1,6 +1,6 @@
 # Chat polish scope (v0.1)
 
-> Status: **in progress** (2026-12-23) — 5k.1–5k.6 built; **5k.7 (Edit → branch + branch chips) still rescheduled**.
+> Status: **done** (2026-12-23) — 5k.1–5k.7 all built.
 > Goal: make long chats navigable and let you act on messages without leaving the keyboard: prompt rail, jump keys, search, new-message notice, sticky prompt strip, scroll-to-bottom, "new since you left" divider, timestamps, retry variants, edit-as-branch, reply.
 
 ## Decisions (locked with the user)
@@ -115,7 +115,7 @@ One floating control at the bottom-centre of the thread, above the composer (`sr
 4. **5k.4 Search in chat** — header button (long chats), bar, blue highlights, count, keys.
 5. **5k.5 "New since you left" divider**.
 6. **5k.6 Retry variants** ✅ (2026-12-23) — `ReplyVariant` in turn meta (`variants[]` + `activeVariant`, the active one mirrored onto the turn), `POST /api/ai/chat/variant` switches + re-mirrors, `POST /api/ai/chat` with `{mode:'retry', variant:true}` re-runs and stores the new reply as a variant via `repo.setTurnVariants` (error turns stored as an error variant), `chatStore.retryVariant()` / `switchVariant(turnIndex, idx)`, Retry (RotateCcw) in the assistant action row (last reply only, disabled while busy), `‹ 1/2 ›` arrows on bubbles with >1 variant (optimistic switch, reverts + notice on failure). Older-message retry → branch stays in 5k.7.
-7. **5k.7 Edit → branch + branch chips** ⏸ **rescheduled for later** — branch endpoint, inline editor, header/sidebar markers.
+7. **5k.7 Edit → branch + branch chips** ✅ (2026-12-23) — `POST /api/ai/chat/branch {chatId, turnIndex, replacementText?}`: user turn → copy turns before it + append the (edited) prompt (title = edited text when cut 0, else original title); assistant turn (older reply retry) → copy turns before its user prompt + re-append that prompt; new chat copies model fields + `branched_from` frontmatter (`repo.createChat({ branchedFrom })`, mapped in `toSummary`/`ChatSummary`); original untouched. Client: `vaultClient.createBranch`, `chatStore.branchFromTurn(turnIndex, replacementText?)` (loadConversations → openChat(branch) → `send('', {mode:'retry', hideUser:true})` auto-sends the branch prompt), Pencil `Edit message` on user bubbles in saved chats → inline `UserEditBubble` textarea (auto-grow, `Cancel` / `Save & branch`, Ctrl/Cmd+Enter saves, Esc cancels); older assistant replies get `Retry as branch` (RotateCcw) next to the last reply's `Retry reply`; header chip `↳ branch of <title>` (`data-branch-chip`) opens the parent chat; sidebar chat rows show a small GitBranch icon for branch chats.
 
 ## Verification
 

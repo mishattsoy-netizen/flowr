@@ -159,6 +159,9 @@ export const vaultClient = {
   setChatFavorite: (id: string, favorite: boolean) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { favorite })),
   setChatModel: (id: string, model: { provider: string; model: string; label: string }) =>
     api<ChatEntity>(`/api/vault/chats/${enc(id)}`, json('PATCH', { model })),
+  /** Slice 5k.7: create a branch chat from a turn (user edit) or an older reply (retry branch). */
+  createBranch: (input: { chatId: string; turnIndex: number; replacementText?: string }) =>
+    api<{ chatId: string; title: string; prompt: string }>('/api/ai/chat/branch', json('POST', input)),
   deleteChat: (id: string) => api<{ ok: true }>(`/api/vault/chats/${enc(id)}`, { method: 'DELETE' }),
 
   // maintenance

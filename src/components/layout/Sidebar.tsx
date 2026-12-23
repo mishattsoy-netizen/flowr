@@ -12,7 +12,7 @@ import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { IconPicker } from './IconPicker';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -459,6 +459,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         is_favorite: c.favorite === true,
         needs_input: c.needs_input === true,
         error_pending: c.error_pending === true,
+        branched: !!c.branched_from,
       })),
     [rawChatConversations],
   );
@@ -1628,6 +1629,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                                             );
                                           })()}
                                           {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
+                                          {conv.branched ? (
+                                            <Tooltip content="Branch chat" delay={400}>
+                                              <GitBranch className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+                                            </Tooltip>
+                                          ) : null}
                                           <span className="truncate">{stripHtml(conv.title)}</span>
                                         </span>
                                       )}

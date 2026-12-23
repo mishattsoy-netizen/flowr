@@ -34,6 +34,9 @@ export function chatsOps(ctx: RepoContext) {
       model: str(data.model),
       ...(str(data.model_provider) ? { model_provider: str(data.model_provider) } : {}),
       ...(str(data.model_id) ? { model_id: str(data.model_id) } : {}),
+      ...(data.branched_from && typeof data.branched_from === 'object' && !Array.isArray(data.branched_from)
+        ? { branched_from: data.branched_from as { chatId: string; title: string; turnIndex: number } }
+        : {}),
       created: str(data.created) ?? '',
       updated: str(data.updated) ?? '',
       workspace: str(data.workspace),
@@ -91,7 +94,16 @@ export function chatsOps(ctx: RepoContext) {
     }
   }
 
-  async function createChat(input: { title?: string; model?: string; provider?: string; modelId?: string; workspace?: string } = {}): Promise<ChatEntity> {
+  async function createChat(
+    input: {
+      title?: string;
+      model?: string;
+      provider?: string;
+      modelId?: string;
+      workspace?: string;
+      branchedFrom?: { chatId: string; title: string; turnIndex: number };
+    } = {},
+  ): Promise<ChatEntity> {
     const title = input.title?.trim() || 'New chat';
     const now = nowIso();
     const rel = await uniqueChatPath(title, now.slice(0, 10));
@@ -102,6 +114,7 @@ export function chatsOps(ctx: RepoContext) {
       ...(input.provider ? { model_provider: input.provider } : {}),
       ...(input.modelId ? { model_id: input.modelId } : {}),
       ...(input.workspace ? { workspace: input.workspace } : {}),
+      ...(input.branchedFrom ? { branched_from: input.branchedFrom } : {}),
       created: now,
       updated: now,
     };

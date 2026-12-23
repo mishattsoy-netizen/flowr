@@ -8,11 +8,13 @@ import {
   ArrowRight,
   ArrowUp,
   ChevronDown,
+  GitBranch,
   ChevronLeft,
   ChevronUp,
   Search,
   Check,
   ChevronRight,
+  Pencil,
   RotateCcw,
   Copy,
   Download,
@@ -39,7 +41,7 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, stripHtml } from '@/lib/utils'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
@@ -397,10 +399,12 @@ function CompressionPendingCard() {
   )
 }
 
-function MessageActions({ message }: { message: UiMessage }) {
+function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () => void }) {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
   const retryVariant = useChatStore((s) => s.retryVariant)
   const switchVariant = useChatStore((s) => s.switchVariant)
+  const branchFromTurn = useChatStore((s) => s.branchFromTurn)
+  const canBranch = useChatStore((s) => s.mode === 'chat' && !!s.activeChatId && !s.isStreaming && !s.isCompressing)
   const chatBusy = useChatStore((s) => s.isStreaming || s.isCompressing)
   // Retry (variant) is offered only on the latest assistant reply — older ones become branches (5k.7).
   const isLastAssistant = useChatStore((s) => message.role === 'assistant' && s.messages[s.messages.length - 1]?.id === message.id)
@@ -453,6 +457,13 @@ function MessageActions({ message }: { message: UiMessage }) {
           </button>
         </Tooltip>
       ) : null}
+      {isUser && onEdit && canBranch && typeof message.turnIndex === 'number' ? (
+        <Tooltip content="Edit — branch chat" delay={300}>
+          <button type="button" aria-label="Edit message" className={btn} onClick={onEdit}>
+            <Pencil className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </Tooltip>
+      ) : null}
       {!isUser ? (
         <>
           {variants ? (
@@ -487,6 +498,19 @@ function MessageActions({ message }: { message: UiMessage }) {
                 aria-label="Retry reply"
                 disabled={chatBusy}
                 onClick={() => void retryVariant()}
+                className={cn(btn, 'disabled:pointer-events-none disabled:opacity-30')}
+              >
+                <RotateCcw className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </Tooltip>
+          ) : null}
+          {!isLastAssistant && message.content && typeof message.turnIndex === 'number' ? (
+            <Tooltip content={canBranch ? 'Retry — branch chat from here' : 'Wait for the current reply to finish'} delay={300}>
+              <button
+                type="button"
+                aria-label="Retry as branch"
+                disabled={!canBranch}
+                onClick={() => void branchFromTurn(message.turnIndex!)}
                 className={cn(btn, 'disabled:pointer-events-none disabled:opacity-30')}
               >
                 <RotateCcw className="h-4 w-4" strokeWidth={2} />
@@ -541,6 +565,85 @@ function AssistantMarkdown({ id, text, live, streaming }: { id: string; text: st
   return <ChatMarkdown text={shown} streaming={streaming || revealing} />
 }
 
+/** Inline editor for a user message: Save & branch creates a new chat with the edited prompt (5k.7). */
+function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
+  const [text, setText] = useState(m.content)
+  const [busy, setBusy] = useState(false)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 260)}px`
+  }, [])
+  const grow = () => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 260)}px`
+  }
+  const save = async () => {
+    if (busy) return
+    const next = text.trim()
+    if (!next || next === m.content.trim() || typeof m.turnIndex !== 'number') {
+      onDone()
+      return
+    }
+    setBusy(true)
+    try {
+      await useChatStore.getState().branchFromTurn(m.turnIndex, next)
+    } finally {
+      setBusy(false)
+      onDone()
+    }
+  }
+  return (
+    <div className="flex w-full max-w-[82%] flex-col items-end gap-1.5">
+      <textarea
+        ref={ref}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          grow()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onDone()
+          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault()
+            void save()
+          }
+        }}
+        disabled={busy}
+        aria-label="Edit message"
+        rows={1}
+        className="w-full resize-none rounded-[18px] border border-[var(--bone-15)] bg-[var(--surface-nested)] px-4 py-3 text-[15px] leading-[1.55] text-[var(--bone-100)] outline-none transition-colors scrollbar-thin focus:border-[var(--bone-30)]"
+      />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onDone}
+          disabled={busy}
+          className="flex h-7 items-center rounded-[8px] px-2.5 text-[12.5px] font-medium text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={busy || !text.trim()}
+          className="btn-pop flex h-7 items-center rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-40"
+        >
+          {busy ? 'Branching…' : 'Save & branch'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
 // collapse the browser selection before the user can click Reply.
 const MessageRow = memo(function MessageRow({
@@ -550,6 +653,9 @@ const MessageRow = memo(function MessageRow({
   isLatest,
   agentPreset,
   onPreviewAttachment,
+  editingId,
+  onStartEdit,
+  onEndEdit,
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
@@ -559,9 +665,13 @@ const MessageRow = memo(function MessageRow({
   isLatest: boolean
   agentPreset: AgentPresetId
   onPreviewAttachment: (att: AttachmentMeta) => void
+  editingId?: string | null
+  onStartEdit?: (id: string) => void
+  onEndEdit?: () => void
 }) {
   if (m.summary) return <SummaryChip summary={m.summary} compression={m.compression} />
   if (m.role === 'user') {
+    if (editingId === m.id && onEndEdit) return <UserEditBubble m={m} onDone={onEndEdit} />
     return (
       <div className="group flex flex-col items-end gap-1.5">
         {m.attachments?.length ? (
@@ -582,7 +692,9 @@ const MessageRow = memo(function MessageRow({
             {m.content}
           </div>
         ) : null}
-        {!m.streaming && (m.content || (m.attachments?.length ?? 0) > 0) ? <MessageActions message={m} /> : null}
+        {!m.streaming && (m.content || (m.attachments?.length ?? 0) > 0) ? (
+          <MessageActions message={m} onEdit={onStartEdit ? () => onStartEdit(m.id) : undefined} />
+        ) : null}
       </div>
     )
   }
@@ -1258,6 +1370,13 @@ export default function ChatPage() {
   }, [activeChatId, isStreaming, mode, messages.length, loadPendingMine, memoryReviewQueued])
 
   const activeConv = conversations.find((c) => c.id === activeChatId) ?? null
+  const branchedFrom = activeConv?.branched_from ?? null
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const startEdit = useCallback((id: string) => setEditingId(id), [])
+  const endEdit = useCallback(() => setEditingId(null), [])
+  useEffect(() => {
+    setEditingId(null)
+  }, [activeChatId])
   const title = mode === 'temp' ? 'Temporary Chat' : (activeConv?.title ?? 'New Chat')
   const canEditTitle = mode === 'chat' && !!activeConv
   const validation = useMemo(() => validateAttachments(attachments, capability), [attachments, capability])
@@ -1724,6 +1843,20 @@ export default function ChatPage() {
             </Tooltip>
           )}
           {historyOpen ? <ChatHistoryPopup onClose={() => setHistoryOpen(false)} /> : null}
+          {branchedFrom && !searchOpen ? (
+            <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>
+              <button
+                type="button"
+                aria-label="Open parent chat"
+                data-branch-chip
+                onClick={() => void useChatStore.getState().openChat(branchedFrom.chatId)}
+                className="flex h-7 max-w-[190px] shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+              >
+                <GitBranch className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                <span className="truncate">branch of {stripHtml(branchedFrom.title)}</span>
+              </button>
+            </Tooltip>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip content="New chat">
@@ -1897,6 +2030,9 @@ export default function ChatPage() {
                     isLatest={i === messages.length - 1}
                     agentPreset={effectiveAgentPreset}
                     onPreviewAttachment={openAttachmentPreview}
+                    editingId={editingId}
+                    onStartEdit={startEdit}
+                    onEndEdit={endEdit}
                   />
                 </div>
                 </Fragment>
