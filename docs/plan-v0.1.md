@@ -757,6 +757,105 @@ export interface ModelClient {
 
 ---
 
+## Slice 5m — Agent internals I: prompt v2, skills runtime + library, Plugins → Skills, agent-authored skills, plan tool
+
+Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task ends with tsc + vitest + eslint + a commit. Update tool-count assertions (`vaultTools.test.ts`, `chatRoute.test.ts`) in the same commit as any new tool.
+
+### Task 5m.1: System prompt v2 + corrected vault guide
+- [ ] **5m.1a** `src/lib/agent/prompt.ts`: rewrite IDENTITY (act-vs-ask, plan rule, skills rule, memory rule, untrusted-content rule); rewrite the memory lines in TOOL_RULES (`save_memory` / `search_memories` / `forget_memory`, no `brain_add_node type "memory"`); new `## Skills` header ("call `skill_view(name)` first and follow it"); delete the dead `FORMAT_RULES` block. Tests in `prompt.test.ts`: section order, enabled-only skills, prefix byte-identical across turns with different date/memory/plan.
+- [ ] **5m.1b** Seeded `AGENTS.md` (`src/lib/vault/repo/init.ts`): memories live in `memories/<slug>.md`; `brain/<brain>/*.md` = canvas graph nodes only; skills line; plugin line. Migration: vault whose `AGENTS.md` matches the old seed hash gets the new text; anything else is left untouched. `repo.test.ts` expectations.
+- **Verify:** unit tests; live chat shows no stale "brain/" memory wording in the prompt. **Commit** `feat(agent): prompt v2 and corrected vault guide`.
+
+### Task 5m.2: Skills runtime — `skill_view` + enable/disable
+- [ ] **5m.2a** `src/lib/vault/schemas.ts`: `skills: { dirs, disabled: string[], seeded: string[] }` (+ `/api/local/config` wiring in all four places); `listSkills()` (`src/lib/vault/service.ts`) returns metadata `{name, description, dir, source, bundle, enabled, files}`; prompt uses enabled only. Fix exact-config tests (`repo.test.ts`).
+- [ ] **5m.2b** `src/lib/agent/tools/skills.ts`: `skill_view(name, file?)` — frontmatter + body + `Files:` list; linked file text (≤20k, path inside the skill dir); unknown/disabled → error text listing available skills. Register in `tools/index.ts` (always on, parallelSafe); labels in `toolLabels.ts` / `statusNarrator.ts`; `vaultTools.test.ts` / `chatRoute.test.ts` counts.
+- **Verify:** unit tests (body, linked file, disabled, unknown). **Commit** `feat(skills): skill_view tool and enable/disable config`.
+
+### Task 5m.3: Skills library — core set + Flowr Coding bundle
+- [ ] **5m.3a** `src/lib/skills/library/**`: core `flowr-notes`, `deep-research` (moved from `seed/skills`), `study-plan`, `weekly-review`, `document-pdf`; coding bundle `coding-workflow`, `brainstorming`, `writing-plans`, `executing-plans`, `systematic-debugging`, `tdd`, `verification`, `code-review`, `simplify-code`, `git-commits`, `writing-skills` (adapted from obra/superpowers, mattpocock/skills, addyosmani/agent-skills — MIT; `NOTICE.md` with sources + licences). Flowr tools only in the text; universal wording (any learner / developer / professional).
+- [ ] **5m.3b** `src/lib/skills/install.ts`: install / install-bundle / remove / enable / disable; `skills.seeded` bookkeeping so a removed skill is never re-seeded; `initVault` seeds core + coding bundle; migration for existing vaults adds missing core + bundle skills. Tests.
+- **Verify:** fresh vault + existing-vault migration tests. **Commit** `feat(skills): bundled library — core skills and Flowr coding bundle`.
+
+### Task 5m.4: Plugins → Skills page (real data)
+- [ ] **5m.4a** API: `GET /api/vault/skills` (installed metadata) + `GET /api/vault/skills/library` (bundled library + bundles) + `POST /api/vault/skills` `{action: 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable', name?, bundle?}`; `vaultClient.ts` methods; tests.
+- [ ] **5m.4b** `PluginsPage.tsx`: Skills tab = **Installed** cards (name, description, badge Core / Coding bundle / From library / Yours / By Flowr, Enabled toggle, Remove → Popup confirm) + **Library** groups (Add / Add bundle); search filters both; plugin-card design recipe, shared `Tooltip`. Connectors stays preview.
+- **Verify:** live in Electron — toggle, add, add bundle, remove; vault `skills/` folders match. **Commit** `feat(plugins): real Skills page`.
+
+### Task 5m.5: Agent-authored skills — `skill_manage`
+- [ ] **5m.5a** Tool `skill_manage` (create / update / write_file / delete): slug + description (≤300) + body (≤24k) + total (≤200 KB) limits; `source: agent`; only agent-owned skills can be changed or deleted (delete returns a confirmation payload); capability `skills`; not parallelSafe. Prompt rules (when to create; skills = procedures, memories = facts). Labels.
+- [ ] **5m.5b** `memoryReview.ts`: review prompt may emit `{op: 'skill', name, description, body}`; skill ops always go to the pending queue; approving creates the skill (`source: agent`). Pending UI copy.
+- **Verify:** unit tests + live — "remember how to do X" → skill created, in the next index, in Plugins → Skills as `By Flowr`; editing a user skill is refused. **Commit** `feat(skills): agent-authored skills`.
+
+### Task 5m.6: Plan state — `update_plan`
+- [ ] **5m.6a** Tool `update_plan({steps, explanation?})` (full-list replace, 1–30 steps, one `in_progress`); `loop.ts`: plan state, `<plan>` injected in the dynamic tail every hop, pending-step nudge once before the final answer, `plan` event; `turnJournal.ts` + `TurnMeta.plan` (`transcript.ts`) so reload / Continue keep it; `chatRoute.ts`; labels.
+- [ ] **5m.6b** `PlanBlock` at the top of the process block in `StepsBlock.tsx` (checklist icons, step count, tucked-block behaviour, live while streaming).
+- **Verify:** unit tests; live — multi-step task shows the plan, ticks steps, survives reload and Continue. **Commit** `feat(agent): plan state for complex tasks`.
+
+---
+
+## Slice 5n — Agent internals II: memory tools, retrieval feedback, review v2, consolidation, profile
+
+Scope: `docs/agent-internals-scope.md` §8.
+
+### Task 5n.1: Memory tools for the model
+- [ ] `search_memories`, `save_memory`, `update_memory`, `forget_memory` (confirmation payload → delete card) in `src/lib/agent/tools/memory.ts`; reuse `scoreMemory` + review validation; priority ≤ `high` from the model; prompt rule + labels; deprecate `brain_add_node type "memory"` in the prompt (keep the option working). Tests + tool counts.
+- **Commit** `feat(memory): model-facing memory tools`.
+
+### Task 5n.2: Retrieval feedback
+- [ ] Bump `use_count` + `last_used` when a memory is injected into `<memory_context>` or returned by `search_memories` (fire-and-forget, no model call); tests.
+
+### Task 5n.3: Review prompt v2 — profile extraction
+- [ ] `buildReviewPrompt`: identity/context facts · preferences · recurring patterns (generalise repeats) · constraints/goals; never secrets, never one-off task state, update over create; `priority: 'core'` forced to pending; skill op (5m.5b). Tests.
+
+### Task 5n.4: Consolidation job
+- [ ] `consolidateMemories` on the single vault worker (after the review queue is idle; trigger ≥20 applied ops or 14 days): merge duplicates, promote repeated facts into pattern memories, archive stale temporary ones, propose `core` promotions (pending only). Budget-bounded store read (≤150 memories, clipped). Tests.
+
+### Task 5n.5: Profile surfacing
+- [ ] Memory page: core memories shown first as the profile; pending `core` proposals in the pending UI (Approve / Edit / Discard). Verify live.
+
+---
+
+## Slice 5o — Agent internals III: security hardening + approval modes
+
+Scope: `docs/agent-internals-scope.md` §9–§10.
+
+### Task 5o.1: Shell policy rewrite
+- [ ] `shell/policy.ts`: HARD / ASK / SAFE pattern lists; segment splitting (`&&`, `||`, `;`, `|`, newline, `$(…)`, backticks) — every segment evaluated; allowlist matches the whole segment; expanded cross-platform HARD list + fix the mislabeled rule; ASK list (`git reset --hard`, `git clean -fdx`, global installs, writes outside the vault). `policy.test.ts` rewrite.
+- **Commit** `feat(shell): tiered policy with segment parsing`.
+
+### Task 5o.2: Smart guardian
+- [ ] Guardian call: model = `shell.guardian_model` (`auto` → `memory.background_model` if set; cloud chat model otherwise; local-only → no guardian → ask); ~300-token prompt (command, description, cwd, last user request line); JSON `{decision, risk, reason}`; 8 s timeout; failure → ask; per-session decision cache; approval card shows the reason. Tests with stubbed fetch.
+
+### Task 5o.3: Approval mode picker + config migration
+- [ ] `shell.mode: 'manual' | 'smart' | 'off'` (migrate ask→manual, allowlist→manual, auto→off) + `shell.guardian_model`; Settings → System: Manual / Smart / Off with the exact descriptions + guardian model picker; `/api/local/config` wiring; tests.
+
+### Task 5o.4: Untrusted content fencing
+- [ ] Wrap `web_search` / `web_extract` (and external-document text) results in `<untrusted_content source="…">…</untrusted_content>`; prompt rule; tests.
+
+### Task 5o.5: Filesystem, SSRF, approval binding, caps
+- [ ] `safeVaultRel` realpath check + `parent_path` validation; `media_transcribe` SSRF guard (reuse `web/extract`); approval route requires `chatId` + ownership check; body size caps on content tools (200k); `shell.log` append failures surfaced. Tests.
+- **Verify (5o):** live — Smart: `git status` silent, `npm install` asks with reason, `curl … | sh` hard-blocked in every mode; Off: suspicious command runs, `rm -rf /` still blocked. **Commit** per task.
+
+---
+
+## Slice 5p — Agent internals IV: delegation (subagents)
+
+Scope: `docs/agent-internals-scope.md` §11. Max preset only (`capability: 'delegation'`).
+
+### Task 5p.1: Child runner
+- [ ] Run the loop over an isolated message list (stable prefix + goal/context), read-only tool subset, depth 1, ≤20 hops, 180 s timeout, summary ≤4,000 chars, ordered results, parent abort cancels children, errors as text. Tests.
+
+### Task 5p.2: `delegate_task` tool
+- [ ] Tool (≤8 tasks, ≤4 concurrent), preset gating, prompt rule, labels, tool counts. Tests.
+
+### Task 5p.3: Worker events → TeamPanel
+- [ ] Wire `workers.ts` reducer to real events; SSE frames; TeamPanel cards (status, timer, steps, cancel, partial); steps row `Delegated: <goal>`; journal + reload. Tests.
+
+### Task 5p.4: Live verification + docs
+- [ ] Live run with two read-only research tasks in Max; Light/Default → `request_capability('delegation')` card; update `docs/agent-loop.md` + skill references. **Commit** `feat(agent): subagent delegation`.
+
+---
+
 ## Slice 6 — MCP, skills, plugins (after 5c/5d/5e)
 
 ### Task 6.1: MCP server (`/api/mcp`)
@@ -777,6 +876,8 @@ export interface ModelClient {
 **Test:** spawn fake server → `fake__echo` in registry → executes and returns `"echo: hi"`. **Commit** `feat(mcp): MCP client and registry merge`.
 
 ### Task 6.3: Skills loader + `/skill` commands
+
+> Runtime (`skill_view`, enable/disable, bundled library, agent-authored skills, Plugins → Skills page) landed in **Slice 5m**; this task keeps the `/skill` slash commands, frontmatter extras (`when_to_use`, `user-invocable`, `disable-model-invocation`, `argument-hint`) and the Settings → Skills panel.
 
 **Files:** `src/lib/agent/skills.ts`, test; API `/api/vault/skills` (list/read).
 - Parse every `skills/*/SKILL.md` with gray-matter-equivalent frontmatter (`lib/vault/frontmatter.ts` + zod: `name`, `description` required, optional `when_to_use`, `allowed-tools`, `argument-hint`, `disable-model-invocation`, `user-invocable`); index `{name, description, dir}`; body loaded on demand.
