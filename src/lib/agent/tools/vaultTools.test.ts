@@ -148,6 +148,24 @@ describe('content tools', () => {
     expect(raw).not.toContain('\\<!--')
   })
 
+  it('strips pasted YAML frontmatter instead of duplicating it in the body', async () => {
+    const body = '---\nid: fake\ntitle: Fake\ntags:\n  - a\n---\n\n# Real body\n\nText.'
+    const created = await call('create_content', { title: 'Clean', content: body })
+    const notePath = created.match(/at (\S+)\.$/m)![1]
+    const raw = await call('read_content', { path: notePath })
+    expect(raw.match(/^id:/gm)?.length).toBe(1)
+    expect(raw.match(/^title:/gm)?.length).toBe(1)
+    expect(raw).toContain('# Real body')
+    const replaced = await call('update_content', {
+      path: notePath,
+      content: '---\ntitle: Fake again\n---\n\nUpdated **body** with $x^2$.',
+    })
+    expect(replaced).toContain('Updated note')
+    const after = await call('read_content', { path: notePath })
+    expect(after.match(/^title:/gm)?.length).toBe(1)
+    expect(after).toContain('Updated **body** with $x^2$.')
+  })
+
   it('list_content filters by kind and reports a missing folder', async () => {
     await call('create_content', { title: 'A', content: 'a' })
     // the vault has no subfolders yet → everything lives directly under notes/

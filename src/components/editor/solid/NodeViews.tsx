@@ -10,6 +10,7 @@ import {
 import { ChevronRight, FileText, ExternalLink, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
+import { resolveMediaSrc } from '@/lib/note-editor/mediaSrc';
 import { useStore } from '@/data/store';
 
 const attrStr = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -312,7 +313,7 @@ function mediaWidthPercent(raw: unknown): string | undefined {
 }
 
 export function ImageView(props: NodeViewProps) {
-  const src = attrStr(props.node.attrs.src);
+  const src = resolveMediaSrc(props.node.attrs.src);
   const alt = attrStr(props.node.attrs.alt);
   const align = attrStr(props.node.attrs.textAlign);
   const width = mediaWidthPercent(props.node.attrs.mediaWidth);
@@ -341,7 +342,7 @@ export function ImageView(props: NodeViewProps) {
 }
 
 export function VideoView(props: NodeViewProps) {
-  const src = attrStr(props.node.attrs.src);
+  const src = resolveMediaSrc(props.node.attrs.src);
   const width = mediaWidthPercent(props.node.attrs.mediaWidth);
   return (
     <NodeViewWrapper as="div" className="flowr-video-node my-3" contentEditable={false}>
@@ -357,7 +358,7 @@ export function VideoView(props: NodeViewProps) {
 }
 
 export function MediaItemView(props: NodeViewProps) {
-  const src = attrStr(props.node.attrs.src);
+  const src = resolveMediaSrc(props.node.attrs.src);
   const kind = attrStr(props.node.attrs.kind) || 'image';
   const caption = attrStr(props.node.attrs.caption);
   return (

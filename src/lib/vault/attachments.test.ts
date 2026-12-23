@@ -9,6 +9,7 @@ import {
   TEXT_DIR_REL,
   cleanupOrphanAttachments,
   cleanupTempAttachments,
+  isAllowedAttachmentPath,
   readAttachmentText,
   resolveAttachmentsForSend,
   storeAttachment,
@@ -21,6 +22,20 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true });
+});
+
+describe('isAllowedAttachmentPath', () => {
+  it('allows note assets under assets/** but blocks traversal, hidden files and non-asset vault folders', () => {
+    expect(isAllowedAttachmentPath('assets/showcase-figure.jpg')).toBe(true);
+    expect(isAllowedAttachmentPath('assets/media/abc123.png')).toBe(true);
+    expect(isAllowedAttachmentPath('assets/sub dir/figure 1.webp')).toBe(true);
+    expect(isAllowedAttachmentPath('assets/chat/0123456789abcdef.png')).toBe(true);
+    expect(isAllowedAttachmentPath('assets/.env')).toBe(false);
+    expect(isAllowedAttachmentPath('assets/../flowr.yaml')).toBe(false);
+    expect(isAllowedAttachmentPath('assets/sub/../../secret.png')).toBe(false);
+    expect(isAllowedAttachmentPath('notes/showcase.md')).toBe(false);
+    expect(isAllowedAttachmentPath('/assets/a.png')).toBe(false);
+  });
 });
 
 const PNG_1X1 = Buffer.from(

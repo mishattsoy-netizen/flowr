@@ -41,6 +41,17 @@ export function buildDeletePayload(items: ResolvedDeleteItem[], missing: string[
   })
 }
 
+function stripLeadingFrontmatter(markdown: string): string {
+  const match = markdown.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)
+  if (!match) return markdown
+  // Only strip blocks that look like Flowr YAML frontmatter, so a leading Markdown
+  // horizontal rule followed by text is not mistaken for metadata.
+  if (!/^(?:id|title|tags|created|updated|status|favorite|pinned|icon)\s*:/m.test(match[1])) {
+    return markdown
+  }
+  return markdown.slice(match[0].length).replace(/^\r?\n+/, '')
+}
+
 export function contentTools(repo: VaultRepo): ToolDef[] {
   return [
     {
@@ -129,7 +140,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'create_content',
       description:
-        'Create a new note (Markdown) in the vault. Pass the body as raw Markdown in `content` — do not escape Markdown or LaTeX backslashes, and use only Flowr-supported syntax (H1–H3, bold/italic/strike, inline code, bullet/numbered/dashed/task lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math, flowr: links). Unsupported: ==highlight==, H~2~O subscript, x^2^ superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
+        'Create a new note (Markdown) in the vault. Pass the body as raw Markdown in `content` — do not include YAML frontmatter (metadata is set via title/tags arguments), do not escape Markdown or LaTeX backslashes, and use only Flowr-supported syntax (H1–H3, bold/italic/strike, inline code, bullet/numbered/dashed/task lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math, flowr: links). Unsupported: ==highlight==, H~2~O subscript, x^2^ superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
       parameters: {
         type: 'object',
         required: ['title'],
@@ -150,7 +161,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           parentPath,
           tags: strArray(args, 'tags'),
           // Keep raw Markdown: legacy blocks round-trips mangled LaTeX/escapes and Flowr extras.
-          markdown: content,
+          markdown: stripLeadingFrontmatter(content),
         })
         return `Created note "${entity.title}" at ${entity.path}.`
       },
@@ -158,7 +169,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_content',
       description:
-        'Change an existing note. Identify it by id or vault path. `mode` "replace" (default) overwrites the raw Markdown body with `content`; "append" adds `content` at the end. Pass raw Markdown (do not escape Markdown/LaTeX); supported syntax is H1–H3, bold/italic/strike, inline code, lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math and flowr: links. Unsupported: ==highlight==, sub/superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
+        'Change an existing note. Identify it by id or vault path. `mode` "replace" (default) overwrites the raw Markdown body with `content`; "append" adds `content` at the end. Pass raw Markdown body only — do NOT include YAML frontmatter (Flowr manages metadata itself; a pasted frontmatter block is stripped automatically), do not escape Markdown/LaTeX; supported syntax is H1–H3, bold/italic/strike, inline code, lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math and flowr: links. Unsupported: ==highlight==, sub/superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
       parameters: {
         type: 'object',
         required: ['content'],
@@ -191,7 +202,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         if (!cur || !('markdown' in cur)) return errorResult(`Note not found: ${noteId}`)
 
         const rawCurrent = cur.markdown ?? blocksToMarkdown(cur.blocks)
-        const incoming = typeof args.content === 'string' ? args.content : ''
+        const incoming = stripLeadingFrontmatter(typeof args.content === 'string' ? args.content : '')
         const nextMarkdown =
           mode === 'append'
             ? [rawCurrent.replace(/\s+$/, ''), incoming].filter((part) => part.length > 0).join('\n\n')

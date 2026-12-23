@@ -20,6 +20,8 @@ export const CHAT_ASSETS_REL = 'assets/chat';
 export const MAX_PDF_PAGES = 25;
 
 const SAFE_ASSET_RE = /^assets\/chat\/[a-f0-9]{16}\.[a-z0-9]{1,8}$/;
+// Note/task/canvas assets live under assets/** (e.g. assets/showcase-figure.jpg, assets/media/<sha1>.png).
+const SAFE_NOTE_ASSET_RE = /^assets\/(?!chat\/)(?:[A-Za-z0-9][A-Za-z0-9 ._@()+\-]*\/)*[A-Za-z0-9][A-Za-z0-9 ._@()+\-]*\.[A-Za-z0-9]{1,10}$/;
 const SAFE_TEMP_RE = /^\.flowr\/cache\/attachments\/tmp\/[a-f0-9]{16}\.[a-z0-9]{1,8}$/;
 const SAFE_TEXT_RE = /^\.flowr\/cache\/attachments\/text\/[a-f0-9]{16}\.txt$/;
 const SAFE_ID_RE = /^[a-f0-9]{16}$/;
@@ -70,7 +72,7 @@ export function sanitizeAttachmentName(raw: string): string {
 }
 
 export function isAllowedAttachmentPath(relPath: string): boolean {
-  return SAFE_ASSET_RE.test(relPath) || SAFE_TEMP_RE.test(relPath);
+  return SAFE_ASSET_RE.test(relPath) || SAFE_NOTE_ASSET_RE.test(relPath) || SAFE_TEMP_RE.test(relPath);
 }
 
 export function isAllowedTextCachePath(relPath: string): boolean {
