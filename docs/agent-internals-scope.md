@@ -150,6 +150,29 @@ The agent creates and maintains skills for itself so recurring workflows don't l
 
 ## 8. Memory → profile (Slice 5n)
 
+### 8.0 Adapted from Hermes's background review (read 2026-12-23)
+
+Hermes's self-improvement loop, as read from the bundled source (`agent/background_review.py`, `review_idle_queue.py`, `review_signals.py`, `tools/memory_tool.py`, `agent/curator.py`, `agent/learn_prompt.py`):
+
+- **Two counters**: memory review every `memory.nudge_interval` user turns (default 10, only when the `memory` tool exists), skill review every `skills.creation_nudge_interval` tool iterations (default 10, only when `skill_manage` exists). Evaluated at turn finalization; skipped on interrupted / empty / vetoed turns, cron, delegated children. `/refine` runs the same review on demand.
+- **The reviewer is a fork of the agent**: its own conversation over a cloned snapshot of the parent's messages, the same runtime (or a routed aux model), a dispatch-side tool whitelist (`memory` + `skills` tools + `read_file`/`search_files`), max 16 iterations, an input-token budget, one review at a time per agent, cancelled within 2 s when a live turn starts. It writes by calling tools (not JSON); the harness summarises successful writes for the user.
+- **Idle deferral**: automatic reviews on the local llama-server wait in a per-session slot (newest snapshot wins, original enqueue time kept) until the process is quiet ≥ 15 s and the local model has no active request, or the item is older than 30 min; preempted reviews are re-queued up to 3 times.
+- **Asymmetric permissions**: an unattended review may `add` memory entries; `patch`/`remove`/batch deletes are staged for approval; skill delete is refused for pinned/builtin/bundled/locked skills.
+- **Prompt rules**: memory — two stores (`USER.md` who the user is vs `MEMORY.md` environment notes), only facts grounded in this conversation, no inferred traits, "Nothing to save." allowed; skills — "be ACTIVE", update a loaded skill → existing umbrella → add support files → new umbrella, read before write, never delete.
+- **Supporting pieces**: frozen memory snapshot at session start (prefix cache), `skills_index_delta` note when the skill index changes mid-session, `/learn [request]` prompt for authoring a skill, a curator job that ages skills (stale 14 d → archived 30 d), a derived read-only learning graph.
+
+**Flowr already has**: durable queue + single vault worker, background model, pending proposals, signal gate + saving slider, retry ≤ 3, activity log.
+**Flowr does not need**: the frozen snapshot (memories live in the dynamic tail — a write never touches the prefix) and the skills-index delta note (the system prompt is rebuilt every turn; a new skill is in the index next turn).
+
+**What 5n adopts**:
+1. **Two triggers** (5n.3) — keep the saving slider and the explicit-remember regex as an immediate trigger; add a memory counter (user turns since last memory review, default 10) and a **skill counter** (tool iterations since last skill review, default 10) so coding sessions get skill proposals; job carries `scope: 'memory' | 'skill' | 'both'`.
+2. **Grounded-only + routing** (5n.3) — profile facts (who the user is) vs working notes (environment, conventions, quirks) go to different groups; `core` only as a pending proposal; "nothing to save" is a valid answer.
+3. **Asymmetric writes** (5n.6) — with `ask_before=false` the review may `create` a normal memory; `update`/`merge`/`archive`/`forget` of an existing memory and every skill op always go to pending.
+4. **Idle deferral** (5n.6) — the vault worker holds automatic reviews while a chat turn is running/queued; with a local chat provider it also waits for 15 s quiet and no active local generation (reuse `localModelState()`), max 30 min; a new user turn preempts the review (job back to the queue).
+5. **Reviewer context** (5n.3) — top-3 candidate skills' full bodies and all memory titles in the review prompt (duplicates caught, real skill updates proposed).
+6. **Provenance + lock** (5n.6) — memory `source.origin: 'review' | 'tool' | 'user'`; per-vault memory write mutex (review worker vs live `save_memory`).
+7. **Not now** — a forked tool-using reviewer (Flowr's one-call JSON review with the extra context stays deterministic and testable; revisit if skill updates come out badly), the curator, `/learn` and `/reflect` (Slice 6.3).
+
 1. **Memory tools** (5n.1) — the model can use memory actively:
    - `search_memories({query?, group?, tag?, limit?})` (parallelSafe) — keyword scoring over the store (reuse `scoreMemory`), returns compact lines.
    - `save_memory({title, body, group?, tags?, priority?})` — priority ≤ `high` for the model (`core` only through pending); frontmatter `created_by: agent`.

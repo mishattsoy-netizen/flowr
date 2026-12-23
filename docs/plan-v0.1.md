@@ -804,14 +804,19 @@ Scope: `docs/agent-internals-scope.md` §8.
 ### Task 5n.2: Retrieval feedback
 - [ ] Bump `use_count` + `last_used` when a memory is injected into `<memory_context>` or returned by `search_memories` (fire-and-forget, no model call); tests.
 
-### Task 5n.3: Review prompt v2 — profile extraction
-- [ ] `buildReviewPrompt`: identity/context facts · preferences · recurring patterns (generalise repeats) · constraints/goals; never secrets, never one-off task state, update over create; `priority: 'core'` forced to pending; skill op (5m.5b). Tests.
+### Task 5n.3: Review prompt v2 — profile extraction + two triggers
+- [ ] `buildReviewPrompt`: identity/context facts · preferences · recurring patterns (generalise repeats) · constraints/goals; profile facts vs working notes routed to different groups; only facts grounded in the conversation ("nothing to save" valid); never secrets, never one-off task state, update over create; `priority: 'core'` forced to pending; skill op (5m.5b) with the top-3 candidate skills' full bodies + all memory titles in the prompt. Tests.
+- [ ] Two triggers (Hermes cadence): memory counter = user turns since the last memory review (default 10, `flowr.yaml memory.review_turns`); skill counter = tool iterations since the last skill review (default 10, `memory.skill_review_iters`) → job carries `scope: 'memory' | 'skill' | 'both'`; the explicit-remember regex still queues immediately; the saving slider keeps its meaning (off · low = explicit only · default = counters · often = shorter cadence). Tests.
 
 ### Task 5n.4: Consolidation job
 - [ ] `consolidateMemories` on the single vault worker (after the review queue is idle; trigger ≥20 applied ops or 14 days): merge duplicates, promote repeated facts into pattern memories, archive stale temporary ones, propose `core` promotions (pending only). Budget-bounded store read (≤150 memories, clipped). Tests.
 
 ### Task 5n.5: Profile surfacing
 - [ ] Memory page: core memories shown first as the profile; pending `core` proposals in the pending UI (Approve / Edit / Discard). Verify live.
+
+### Task 5n.6: Review runtime hardening (adapted from Hermes background review)
+- [ ] Asymmetric writes: with `ask_before=false` the review may `create`/append a normal memory; `update`/`merge`/`archive`/`forget` of an existing memory and every skill op always go to the pending queue. Per-vault memory write mutex (review worker vs live `save_memory`); memory `source.origin: 'review' | 'tool' | 'user'`. Tests.
+- [ ] Idle deferral for automatic reviews: the vault worker holds jobs while a chat turn is running/queued; with a local chat provider it also waits for 15 s quiet + no active local generation (reuse `localModelState()`), max 30 min; a new user turn preempts the running review (job back to the queue, attempts not incremented). Tests.
 
 ---
 
