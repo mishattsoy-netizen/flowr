@@ -72,22 +72,20 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
       className="pointer-events-auto absolute left-0 top-[calc(100%+6px)] z-40 w-[340px] overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
     >
       {showSearch ? (
-        <div className="border-b border-[var(--bone-10)] p-2">
-          <div className="flex items-center gap-2 rounded-[8px] bg-[var(--bone-6)] px-2.5 py-1.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-45)]" strokeWidth={2} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search chats…"
-              aria-label="Search chats"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-40)]"
-            />
-          </div>
+        <div className="flex items-center gap-2 border-b border-[var(--bone-10)] pl-3 pr-3.5 py-2.5">
+          <Search className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search chats…"
+            aria-label="Search chats"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+          />
         </div>
       ) : null}
       <div className={cn('p-1.5', expanded && 'max-h-[min(60vh,420px)] overflow-y-auto scrollbar-thin')}>
         {visible.length === 0 ? (
-          <div className="px-2.5 py-3 text-[12.5px] text-[var(--bone-45)]">No chats found</div>
+          <div className="px-2.5 py-3 text-[12.5px] text-[var(--bone-35)]">No chats found</div>
         ) : (
           visible.map((c) => {
             const dot = dotClass(c.id);
@@ -110,7 +108,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
                 <span className="flex shrink-0 items-center gap-1.5">
                   {dot ? <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dot)} aria-hidden="true" /> : null}
                   {Number.isFinite(ts) ? (
-                    <span className="text-[11px] tabular-nums text-[var(--bone-40)]" title={new Date(ts).toLocaleString()}>
+                    <span className="text-[11px] tabular-nums text-[var(--bone-35)]" title={new Date(ts).toLocaleString()}>
                       {shortAgo(ts, now)}
                     </span>
                   ) : null}
