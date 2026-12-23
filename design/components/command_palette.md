@@ -56,8 +56,11 @@ Go to home, Open settings. Mono chip = 28px `rounded-[6px]`, `bg var(--bone-6)`,
 `text var(--bone-60)`, icon `strokeWidth 2`.
 
 Tile: `h-11 rounded-[10px] border bone-10 bg bone-3 p-2` with the chip; instant hover/active (no
-transition, 0ms rule) → `border bone-30 bg bone-6`. Search results (pages, chats) use plain
-`bone-60` icons, no chip.
+transition, 0ms rule) → `border bone-30 bg bone-6`.
+
+**Result rows (compact):** page rows colour only the **icon glyph** — no chip background — using the
+reserved page colours: note `#7ea6ff`, canvas `#b18cff`, interactive `#ffc46b`. Folders, workspaces
+and chat sessions keep the neutral `bone-60` icon. (Applies to the Pages/Recent rows.)
 
 ## Sections
 

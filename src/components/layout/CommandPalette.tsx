@@ -51,6 +51,8 @@ interface Entry {
   color?: string;
   /** Action rows show an icon chip; page/chat results show a plain icon. */
   chip?: boolean;
+  /** Compact coloured icon (no chip) — page rows use the reserved page colours. */
+  iconColor?: string;
   run: () => void;
 }
 
@@ -274,6 +276,8 @@ export function CommandPalette() {
       key: e.id,
       label: stripHtml(e.title || 'Untitled'),
       Icon: entityIcon(e),
+      // Compact colour coding: icon tint only, no chip background. Reserved page colours.
+      ...(pageIconColor(e) ? { iconColor: pageIconColor(e) } : {}),
       run: () => {
         setActiveEntityId(e.id);
         close();
@@ -438,7 +442,11 @@ export function CommandPalette() {
         {e.chip ? (
           chip(e)
         ) : (
-          <e.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+          <e.Icon
+            strokeWidth={1.75}
+            className={cn('h-3.5 w-3.5 shrink-0', e.iconColor ? undefined : 'text-[var(--bone-60)]')}
+            style={e.iconColor ? { color: e.iconColor } : undefined}
+          />
         )}
         <span className="min-w-0 flex-1 truncate">{e.label}</span>
         {e.sub ? <span className="shrink-0 pl-2 text-[11.5px] text-[var(--bone-35)]">{e.sub}</span> : null}
@@ -554,6 +562,14 @@ export function CommandPalette() {
       </div>
     </div>
   );
+}
+
+/** Reserved page colours for compact row icons (note / canvas / interactive only). */
+function pageIconColor(e: Entity): string | undefined {
+  if (e.type === 'note') return ACTION_COLORS.note;
+  if (e.type === 'canvas') return ACTION_COLORS.canvas;
+  if ((e.type as string) === 'interactive') return '#ffc46b';
+  return undefined;
 }
 
 // Helper to get an entity's icon (custom icon, canvas frame, note file, folder…)
