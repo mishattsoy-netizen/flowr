@@ -53,6 +53,7 @@ interface ResizeDrag {
   startWidth: number;
   contentWidth: number;
   lastWidth: number;
+  lastStep: number;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
@@ -117,8 +118,8 @@ export function MediaChrome({ editor }: { editor: Editor }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dragActiveRef = useRef(false);
   const resizeDragRef = useRef<ResizeDrag | null>(null);
-  const guideRef = useRef<HTMLDivElement | null>(null);
-  const guideLabelRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef({ x: 0, y: 0 });
   const cornerRef = useRef<HTMLDivElement | null>(null);
 
   const refresh = useCallback(() => {
@@ -156,6 +157,9 @@ export function MediaChrome({ editor }: { editor: Editor }) {
       const { ref, mediaEl, rect } = geometry;
       editor.commands.setNodeSelection(ref.pos);
       const contentWidth = (editor.view.dom as HTMLElement).getBoundingClientRect().width || 1;
+      const startPercent = (rect.width / contentWidth) * 100;
+      const startStep = clamp(Math.round(startPercent / 25), 1, 4);
+      pointerRef.current = { x: e.clientX, y: e.clientY };
       resizeDragRef.current = {
         pos: ref.pos,
         node: ref.node,
@@ -164,47 +168,49 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         startWidth: rect.width,
         contentWidth,
         lastWidth: rect.width,
+        lastStep: startStep,
       };
       setResizing(true);
       document.body.style.cursor = 'nwse-resize';
       document.body.style.userSelect = 'none';
 
-      const positionGuide = (live: number, width: number) => {
+      const updateOverlay = (step: number, clientX: number, clientY: number) => {
         const drag = resizeDragRef.current;
         if (!drag) return;
         const liveRect = drag.mediaEl.getBoundingClientRect();
-        if (guideRef.current) {
-          guideRef.current.style.left = `${liveRect.right - 1}px`;
-          guideRef.current.style.top = `${liveRect.top}px`;
-          guideRef.current.style.height = `${liveRect.height}px`;
-        }
-        if (guideLabelRef.current) {
-          guideLabelRef.current.textContent = `${Math.round(live)}%`;
-          guideLabelRef.current.style.left = `${liveRect.right + 8}px`;
-          guideLabelRef.current.style.top = `${liveRect.top + 6}px`;
-        }
         if (cornerRef.current) {
-          cornerRef.current.style.left = `${liveRect.right - 22}px`;
-          cornerRef.current.style.top = `${liveRect.bottom - 22}px`;
+          cornerRef.current.style.left = `${liveRect.right - 24}px`;
+          cornerRef.current.style.top = `${liveRect.bottom - 24}px`;
         }
-        drag.lastWidth = width;
+        if (tooltipRef.current) {
+          tooltipRef.current.textContent = `${step * 25}%`;
+          const x = Math.min(clientX + 12, window.innerWidth - 58);
+          const y = Math.min(clientY + 16, window.innerHeight - 30);
+          tooltipRef.current.style.left = `${x}px`;
+          tooltipRef.current.style.top = `${y}px`;
+        }
+        drag.lastStep = step;
+        drag.lastWidth = ((step * 25) / 100) * drag.contentWidth;
       };
-      positionGuide((rect.width / contentWidth) * 100, rect.width);
+
+      const stepForX = (clientX: number) => {
+        const dragNow = resizeDragRef.current;
+        if (!dragNow) return startStep;
+        const raw = ((dragNow.startWidth + (clientX - dragNow.startX)) / dragNow.contentWidth) * 100;
+        return clamp(Math.round(raw / 25), 1, 4);
+      };
+      updateOverlay(startStep, e.clientX, e.clientY);
 
       const onMove = (ev: MouseEvent) => {
         const dragNow = resizeDragRef.current;
         if (!dragNow) return;
-        const dx = ev.clientX - dragNow.startX;
-        const raw = ((dragNow.startWidth + dx) / dragNow.contentWidth) * 100;
-        const clamped = clamp(raw, 10, 100);
-        const nearest = Math.round(clamped / 25) * 25;
-        const magnetic = Math.abs(clamped - nearest) <= 4 ? nearest : clamped;
-        const live = clamp(magnetic, 10, 100);
-        dragNow.mediaEl.style.width = `${live}%`;
-        positionGuide(live, (live / 100) * dragNow.contentWidth);
+        const step = stepForX(ev.clientX);
+        // Live preview snaps to the same persistent step as the drop, so release never jumps.
+        dragNow.mediaEl.style.width = `${step * 25}%`;
+        updateOverlay(step, ev.clientX, ev.clientY);
       };
 
-      const onUp = () => {
+      const onUp = (ev: MouseEvent) => {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
         const drag = resizeDragRef.current;
@@ -213,9 +219,13 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         document.body.style.userSelect = '';
         setResizing(false);
         if (!drag) return;
-        const percent = (drag.lastWidth / drag.contentWidth) * 100;
-        const step = clamp(Math.round(percent / 25), 1, 4);
-        drag.mediaEl.style.width = '';
+        const step = clamp(
+          Math.round((((drag.startWidth + (ev.clientX - drag.startX)) / drag.contentWidth) * 100) / 25),
+          1,
+          4,
+        );
+        // Keep the final inline width aligned with what React will render for the new attr.
+        drag.mediaEl.style.width = `${step * 25}%`;
         const node = editor.state.doc.nodeAt(drag.pos);
         if (node && node.type.name === drag.node.type.name) {
           const tr = editor.state.tr.setNodeMarkup(drag.pos, undefined, {
@@ -546,40 +556,38 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         />
       ) : null}
 
-      {/* Resize magnetic guide + percentage (updated directly via refs while dragging). */}
+      {/* Scale tooltip follows the cursor while resizing (app tooltip styling). */}
       {resizing ? (
-        <>
-          <div
-            ref={guideRef}
-            className="pointer-events-none fixed z-[150] w-[2px] bg-[#4DA3FF]"
-            style={{ left: rect.right - 1, top: rect.top, height: rect.height }}
-          />
-          <div
-            ref={guideLabelRef}
-            className="pointer-events-none fixed z-[150] rounded-[5px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--bone-70)]"
-            style={{ left: rect.right + 8, top: rect.top + 6 }}
-          >
-            {Math.round((rect.width / (editor.view.dom as HTMLElement).getBoundingClientRect().width) * 100)}%
-          </div>
-        </>
+        <div
+          ref={tooltipRef}
+          className="pointer-events-none fixed z-[9999] rounded-[var(--radius-small)] bg-neutral-950 px-2 py-1 text-[11px] font-medium text-neutral-300 shadow-xl"
+          style={{
+            left: Math.min(pointerRef.current.x + 12, window.innerWidth - 58),
+            top: Math.min(pointerRef.current.y + 16, window.innerHeight - 30),
+          }}
+        >
+          {Math.round((rect.width / ((editor.view.dom as HTMLElement).getBoundingClientRect().width || 1)) * 4) * 25}%
+        </div>
       ) : null}
 
-      {/* Drag grip (left side, outside the media). */}
-      <div
-        className="fixed"
-        style={{ left: gripLeft, top: gripTop, pointerEvents: 'auto' }}
-      >
-        <button
-          type="button"
-          aria-label="Drag media"
-          onMouseDown={(e) => beginDrag(e, geo)}
-          className="group/media-handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
+      {/* Drag grip (left side, outside the media). Hidden while resizing. */}
+      {!resizing ? (
+        <div
+          className="fixed"
+          style={{ left: gripLeft, top: gripTop, pointerEvents: 'auto' }}
         >
-          <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/media-handle:border-[var(--bone-15)] group-hover/media-handle:bg-[var(--surface-nested-hover)] group-hover/media-handle:text-[var(--bone-70)]">
-            <DragGlyph />
-          </span>
-        </button>
-      </div>
+          <button
+            type="button"
+            aria-label="Drag media"
+            onMouseDown={(e) => beginDrag(e, geo)}
+            className="group/media-handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
+          >
+            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/media-handle:border-[var(--bone-15)] group-hover/media-handle:bg-[var(--surface-nested-hover)] group-hover/media-handle:text-[var(--bone-70)]">
+              <DragGlyph />
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       {/* Resize corner handle at the bottom-right of single images/videos. */}
       {!isGrid ? (
@@ -591,8 +599,8 @@ export function MediaChrome({ editor }: { editor: Editor }) {
           aria-label="Resize media"
           className="group/media-resize fixed z-[95]"
           style={{
-            left: rect.right - 22,
-            top: rect.bottom - 22,
+            left: rect.right - 24,
+            top: rect.bottom - 24,
             width: 24,
             height: 24,
             pointerEvents: 'auto',
@@ -602,7 +610,7 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         >
           <span
             className={cn(
-              'pointer-events-none absolute bottom-[3px] right-[3px] h-[12px] w-[12px] rounded-br-[3px] transition-colors duration-150',
+              'pointer-events-none absolute bottom-0 right-0 h-[18px] w-[18px] transition-colors duration-150',
               resizing
                 ? 'text-[#4DA3FF]'
                 : 'text-[var(--bone-60)] group-hover/media-resize:text-[var(--bone-100)]',
@@ -613,6 +621,7 @@ export function MediaChrome({ editor }: { editor: Editor }) {
               borderRightStyle: 'solid',
               borderBottomStyle: 'solid',
               borderColor: 'currentColor',
+              borderBottomRightRadius: ref.kind === 'video' ? 12 : 10,
             }}
           />
         </div>
