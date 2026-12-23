@@ -145,7 +145,7 @@
       "icon": "icons/icon.png"
     }
   },
-  "license": "MIT",
+  "license": "CC-BY-NC-SA-4.0",
   "description": "Your second brain as a folder of files - notes, canvas, tasks and a visible memory graph, open to any AI agent",
   "author": "Mikhail Tsoy",
   "repository": {

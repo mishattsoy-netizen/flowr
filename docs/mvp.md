@@ -1,5 +1,8 @@
 # Flowr Local — MVP & Rebuild Spec
 
+> **License note (2026-12-23):** Flowr's project license changed from MIT to **CC BY-NC-SA 4.0** (source-available, non-commercial, attribution + share-alike). MIT references below are historical planning notes; the current license is in `LICENSE` and `README.md`.
+
+
 **Date:** 2026-12-19
 **Status:** Draft for review — supersedes the storage/architecture parts of `docs/superpowers/specs/2026-12-19-flowr-local-design.md` and `docs/superpowers/plans/2026-12-19-flowr-local.md`
 **Last cloud state (restore point):** private `mishattsoy-netizen/flowr-app`, tag `restore-point-pre-local` (`a5ba7935`)
