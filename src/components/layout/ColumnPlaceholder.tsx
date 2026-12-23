@@ -6,6 +6,7 @@ import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml, cn } from '@/lib/utils';
+import { Tooltip } from './Tooltip';
 
 interface ColumnPlaceholderProps {
   column: 'left' | 'right';
@@ -167,11 +168,11 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                   <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
                 </button>
               ) : (
+                <Tooltip content="Ask Flowr">
                 <button
                   type="button"
                   aria-pressed={askActive}
                   aria-label="Toggle Ask"
-                  title="Ask Flowr"
                   onClick={() => setAskMode((v) => !v)}
                   className={cn(
                     'flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] transition-colors',
@@ -195,6 +196,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                     }}
                   />
                 </button>
+                </Tooltip>
               )}
             </div>
             {/* Page matches popup — same width as the input, overlays the content below */}
