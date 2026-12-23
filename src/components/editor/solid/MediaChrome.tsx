@@ -45,13 +45,6 @@ interface DragState {
   pair: PairTarget | null;
 }
 
-interface ResizeGuide {
-  x: number;
-  top: number;
-  height: number;
-  percent: number;
-}
-
 interface ResizeDrag {
   pos: number;
   node: ProseMirrorNode;
@@ -117,7 +110,6 @@ function DragGlyph() {
 export function MediaChrome({ editor }: { editor: Editor }) {
   const [geo, setGeo] = useState<MediaGeometry | null>(null);
   const [dragging, setDragging] = useState<DragState | null>(null);
-  const [resizeGuide, setResizeGuide] = useState<ResizeGuide | null>(null);
   const [resizing, setResizing] = useState(false);
 
   const geoRef = useRef<MediaGeometry | null>(null);
@@ -125,6 +117,9 @@ export function MediaChrome({ editor }: { editor: Editor }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dragActiveRef = useRef(false);
   const resizeDragRef = useRef<ResizeDrag | null>(null);
+  const guideRef = useRef<HTMLDivElement | null>(null);
+  const guideLabelRef = useRef<HTMLDivElement | null>(null);
+  const cornerRef = useRef<HTMLDivElement | null>(null);
 
   const refresh = useCallback(() => {
     if (!editor.isEditable) {
@@ -171,33 +166,42 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         lastWidth: rect.width,
       };
       setResizing(true);
-      setResizeGuide({
-        x: rect.right - 1,
-        top: rect.top,
-        height: rect.height,
-        percent: Math.round((rect.width / contentWidth) * 100),
-      });
-      document.body.style.cursor = 'col-resize';
+      document.body.style.cursor = 'nwse-resize';
       document.body.style.userSelect = 'none';
 
-      const onMove = (ev: MouseEvent) => {
+      const positionGuide = (live: number, width: number) => {
         const drag = resizeDragRef.current;
         if (!drag) return;
-        const dx = ev.clientX - drag.startX;
-        const raw = ((drag.startWidth + dx) / drag.contentWidth) * 100;
+        const liveRect = drag.mediaEl.getBoundingClientRect();
+        if (guideRef.current) {
+          guideRef.current.style.left = `${liveRect.right - 1}px`;
+          guideRef.current.style.top = `${liveRect.top}px`;
+          guideRef.current.style.height = `${liveRect.height}px`;
+        }
+        if (guideLabelRef.current) {
+          guideLabelRef.current.textContent = `${Math.round(live)}%`;
+          guideLabelRef.current.style.left = `${liveRect.right + 8}px`;
+          guideLabelRef.current.style.top = `${liveRect.top + 6}px`;
+        }
+        if (cornerRef.current) {
+          cornerRef.current.style.left = `${liveRect.right - 22}px`;
+          cornerRef.current.style.top = `${liveRect.bottom - 22}px`;
+        }
+        drag.lastWidth = width;
+      };
+      positionGuide((rect.width / contentWidth) * 100, rect.width);
+
+      const onMove = (ev: MouseEvent) => {
+        const dragNow = resizeDragRef.current;
+        if (!dragNow) return;
+        const dx = ev.clientX - dragNow.startX;
+        const raw = ((dragNow.startWidth + dx) / dragNow.contentWidth) * 100;
         const clamped = clamp(raw, 10, 100);
         const nearest = Math.round(clamped / 25) * 25;
         const magnetic = Math.abs(clamped - nearest) <= 4 ? nearest : clamped;
         const live = clamp(magnetic, 10, 100);
-        drag.mediaEl.style.width = `${live}%`;
-        drag.lastWidth = (live / 100) * drag.contentWidth;
-        const liveRect = drag.mediaEl.getBoundingClientRect();
-        setResizeGuide({
-          x: liveRect.right - 1,
-          top: liveRect.top,
-          height: liveRect.height,
-          percent: Math.round(live),
-        });
+        dragNow.mediaEl.style.width = `${live}%`;
+        positionGuide(live, (live / 100) * dragNow.contentWidth);
       };
 
       const onUp = () => {
@@ -208,7 +212,6 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         setResizing(false);
-        setResizeGuide(null);
         if (!drag) return;
         const percent = (drag.lastWidth / drag.contentWidth) * 100;
         const step = clamp(Math.round(percent / 25), 1, 4);
@@ -543,23 +546,20 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         />
       ) : null}
 
-      {/* Resize magnetic guide + percentage. */}
-      {resizeGuide ? (
+      {/* Resize magnetic guide + percentage (updated directly via refs while dragging). */}
+      {resizing ? (
         <>
           <div
-            className="pointer-events-none fixed z-[150] rounded-full bg-[#4DA3FF]"
-            style={{
-              left: resizeGuide.x,
-              top: resizeGuide.top,
-              width: 2,
-              height: resizeGuide.height,
-            }}
+            ref={guideRef}
+            className="pointer-events-none fixed z-[150] w-[2px] bg-[#4DA3FF]"
+            style={{ left: rect.right - 1, top: rect.top, height: rect.height }}
           />
           <div
+            ref={guideLabelRef}
             className="pointer-events-none fixed z-[150] rounded-[5px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--bone-70)]"
-            style={{ left: resizeGuide.x + 8, top: resizeGuide.top + 6 }}
+            style={{ left: rect.right + 8, top: rect.top + 6 }}
           >
-            {resizeGuide.percent}%
+            {Math.round((rect.width / (editor.view.dom as HTMLElement).getBoundingClientRect().width) * 100)}%
           </div>
         </>
       ) : null}
@@ -581,27 +581,39 @@ export function MediaChrome({ editor }: { editor: Editor }) {
         </button>
       </div>
 
-      {/* Resize strip on the right edge (single image/video only). */}
+      {/* Resize corner handle at the bottom-right of single images/videos. */}
       {!isGrid ? (
         <div
-          data-flowr-media-resize-strip
-          className="group/media-strip fixed z-[90] cursor-col-resize"
+          ref={cornerRef}
+          data-flowr-media-resize-handle
+          role="button"
+          tabIndex={-1}
+          aria-label="Resize media"
+          className="group/media-resize fixed z-[95]"
           style={{
-            left: rect.right - 5,
-            top: rect.top,
-            width: 10,
-            height: rect.height,
+            left: rect.right - 22,
+            top: rect.bottom - 22,
+            width: 24,
+            height: 24,
             pointerEvents: 'auto',
+            cursor: 'nwse-resize',
           }}
           onMouseDown={(e) => beginResize(e, geo)}
         >
-          <div
+          <span
             className={cn(
-              'pointer-events-none mx-auto h-full w-[2px] rounded-full transition-colors duration-150',
+              'pointer-events-none absolute bottom-[3px] right-[3px] h-[12px] w-[12px] rounded-br-[3px] transition-colors duration-150',
               resizing
-                ? 'bg-[#4DA3FF]'
-                : 'bg-[var(--bone-30)] group-hover/media-strip:bg-[var(--bone-60)]',
+                ? 'text-[#4DA3FF]'
+                : 'text-[var(--bone-60)] group-hover/media-resize:text-[var(--bone-100)]',
             )}
+            style={{
+              borderRightWidth: 3,
+              borderBottomWidth: 3,
+              borderRightStyle: 'solid',
+              borderBottomStyle: 'solid',
+              borderColor: 'currentColor',
+            }}
           />
         </div>
       ) : null}
