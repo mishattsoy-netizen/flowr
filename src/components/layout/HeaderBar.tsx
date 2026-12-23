@@ -344,27 +344,44 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
   const sectionLabel = (text: string) => (
     <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-45)]">{text}</div>
   );
-  const renderRow = (item: Item, index: number) => (
-    <button
-      key={item.key}
-      type="button"
-      onMouseEnter={() => setActiveIndex(index)}
-      onClick={item.run}
-      className={rowCls(index === activeIndex)}
-    >
-      {item.color ? (
-        <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
-          style={{ backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`, color: item.color }}
+  const renderRow = (item: Item, index: number) => {
+    const active = index === activeIndex;
+    if (item.color) {
+      // Chip rows: uniform 8px inset around the chip (same gaps to every button edge), launcher style.
+      return (
+        <button
+          key={item.key}
+          type="button"
+          onMouseEnter={() => setActiveIndex(index)}
+          onClick={item.run}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-[8px] p-2 text-left text-[13px] font-medium tracking-wide transition-colors',
+            active ? 'bg-[var(--hover-bg)] text-[var(--bone-100)]' : 'text-[var(--bone-90)] hover:bg-[var(--hover-bg)]',
+          )}
         >
-          <item.Icon strokeWidth={2} className="h-4 w-4" />
-        </span>
-      ) : (
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
+            style={{ backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`, color: item.color }}
+          >
+            <item.Icon strokeWidth={2} className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        key={item.key}
+        type="button"
+        onMouseEnter={() => setActiveIndex(index)}
+        onClick={item.run}
+        className={rowCls(active)}
+      >
         <item.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
-      )}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-    </button>
-  );
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      </button>
+    );
+  };
 
   return (
     <Portal>

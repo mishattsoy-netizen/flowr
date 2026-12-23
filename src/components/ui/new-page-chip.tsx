@@ -40,7 +40,7 @@ export function NewPageKindRow({
     return (
       <div
         aria-disabled="true"
-        className="flex w-full cursor-default items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] font-medium tracking-wide text-[var(--bone-35)]"
+        className="flex w-full cursor-default items-center gap-2.5 rounded-[8px] p-2 text-left text-[13px] font-medium tracking-wide text-[var(--bone-35)]"
       >
         <PageTypeChip color={kind.color} icon={kind.Icon} />
         <span className="min-w-0 flex-1 truncate">{kind.label}</span>
@@ -52,7 +52,7 @@ export function NewPageKindRow({
     <button
       type="button"
       onClick={() => onPick(kind.type as 'note' | 'canvas')}
-      className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] font-medium tracking-wide text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
+      className="flex w-full items-center gap-2.5 rounded-[8px] p-2 text-left text-[13px] font-medium tracking-wide text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
     >
       <PageTypeChip color={kind.color} icon={kind.Icon} />
       <span className="min-w-0 flex-1 truncate">{kind.label}</span>
