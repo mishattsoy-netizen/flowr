@@ -27,7 +27,7 @@
 
 | State | Trigger | Body | Right slot |
 |---|---|---|---|
-| **Default** | empty query | Section **Actions** — 2-col grid of tiles: New note (blue), New canvas (violet), New chat (mono), New task (rose), Memory (mono), Settings (mono) · divider · Section **Recent** — up to 3 recent pages (plain rows) | star |
+| **Default** | empty query | Section **Actions** — 2-col grid of tiles, **all coloured** (no mono main actions), in order: New note (blue), New canvas (violet), New task (orange), New chat (green), Memory (pink), Settings (slate) · divider · Section **Recent** — up to 3 recent pages (plain rows) | star |
 | **Matches** | query, ≥1 page or chat matches | Section **Pages** — up to 10 matching pages (rows, entity icon, title) · divider · Section **Chats** — up to 6 chat sessions matching title (MessageCircle icon; opens the chat in the Chat view, exits split) | star |
 | **Nothing found → Ask** | query, 0 page **and** chat matches | No notice text · Section **Recommended** — the same 6 action tiles · hint `↵ Ask Flowr — opens chat` | **blue send** |
 | **Ask toggled** | star clicked | empty query: default body · with query: only the `↵ Ask Flowr — opens chat` hint | **blue send** when text |
@@ -44,12 +44,15 @@
 |---|---|---|
 | Create note / New note | FileText | `#7ea6ff` (reserved for Note) |
 | Create canvas / New canvas | Frame | `#b18cff` (reserved for Canvas) |
-| Create task / New task | ListTodo | `#f26b9a` (rose) |
+| Create task / New task | ListTodo | `#fb923c` (orange) |
+| New chat tile | MessageCircle | `#22c55e` (green) |
+| Memory tile | LibraryBig | `#f78fa7` (pink) |
+| Settings tile | Settings2 | `#9aa7b8` (slate) |
 | Create vault (`/vault`, aliases `/workspace`, `/space`) | FolderPlus | `#a3e635` (lime) |
 
-**Mono chips** — default views/pages and navigation commands are neutral, never coloured:
-New chat, Go to chat, Temporary chat, Open tasks, Open memory, Open plugins, Go to home,
-Open settings, Settings tile, Memory tile. Mono chip = 28px `rounded-[6px]`, `bg var(--bone-6)`,
+Every main action tile is coloured (never mono). **Mono chips** are only for navigation commands
+that open default views/pages: Open tasks, Go to chat, Temporary chat, Open memory, Open plugins,
+Go to home, Open settings. Mono chip = 28px `rounded-[6px]`, `bg var(--bone-6)`,
 `text var(--bone-60)`, icon `strokeWidth 2`.
 
 Tile: `h-11 rounded-[10px] border bone-10 bg bone-3 p-2` with the chip; instant hover/active (no

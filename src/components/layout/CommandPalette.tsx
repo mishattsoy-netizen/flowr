@@ -33,7 +33,10 @@ type IconType = typeof Search;
 const ACTION_COLORS = {
   note: '#7ea6ff',
   canvas: '#b18cff',
-  task: '#f26b9a',
+  task: '#fb923c',
+  chat: '#22c55e',
+  memory: '#f78fa7',
+  settings: '#9aa7b8',
   vault: '#a3e635',
 } as const;
 
@@ -156,18 +159,6 @@ export function CommandPalette() {
       { key: 'new-note', label: 'New note', color: ACTION_COLORS.note, Icon: FileText as IconType, run: () => createPage('note') },
       { key: 'new-canvas', label: 'New canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, run: () => createPage('canvas') },
       {
-        key: 'new-chat',
-        label: 'New chat',
-        Icon: MessageCircle as IconType,
-        run: () => {
-          close();
-          const st = useStore.getState();
-          useChatStore.getState().newChat();
-          if (st.splitViewActive) st.exitSplitView();
-          useStore.getState().setActiveEntityId('chat');
-        },
-      },
-      {
         key: 'new-task',
         label: 'New task',
         color: ACTION_COLORS.task,
@@ -178,8 +169,22 @@ export function CommandPalette() {
         },
       },
       {
+        key: 'new-chat',
+        label: 'New chat',
+        color: ACTION_COLORS.chat,
+        Icon: MessageCircle as IconType,
+        run: () => {
+          close();
+          const st = useStore.getState();
+          useChatStore.getState().newChat();
+          if (st.splitViewActive) st.exitSplitView();
+          useStore.getState().setActiveEntityId('chat');
+        },
+      },
+      {
         key: 'memory',
         label: 'Memory',
+        color: ACTION_COLORS.memory,
         Icon: LibraryBig as IconType,
         run: () => {
           setActiveEntityId('brain');
@@ -189,6 +194,7 @@ export function CommandPalette() {
       {
         key: 'settings',
         label: 'Settings',
+        color: ACTION_COLORS.settings,
         Icon: Settings2 as IconType,
         run: () => {
           openModal({ kind: 'settings' });
