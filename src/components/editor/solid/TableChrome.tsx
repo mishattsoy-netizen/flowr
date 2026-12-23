@@ -1274,7 +1274,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
               'pointer-events-none mx-auto h-full w-[2px] rounded-full transition-colors duration-150',
               resizing
                 ? 'bg-[#4DA3FF]'
-                : 'bg-[var(--bone-30)] group-hover/strip:bg-[var(--bone-50)]',
+                : 'bg-[var(--bone-30)] group-hover/strip:bg-[var(--bone-60)]',
             )}
           />
         </div>
@@ -1302,7 +1302,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-8)] bg-[#232322] text-[var(--bone-45)] transition-colors duration-150 group-hover/handle:border-[var(--bone-12)] group-hover/handle:bg-[#272726] group-hover/handle:text-[var(--bone-65)]">
+            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--bone-6)] group-hover/handle:text-[var(--bone-70)]">
               <HandleGlyph orientation="column" />
             </span>
           </button>
@@ -1331,7 +1331,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-8)] bg-[#232322] text-[var(--bone-45)] transition-colors duration-150 group-hover/handle:border-[var(--bone-12)] group-hover/handle:bg-[#272726] group-hover/handle:text-[var(--bone-65)]">
+            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[#242423] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--bone-6)] group-hover/handle:text-[var(--bone-70)]">
               <HandleGlyph orientation="row" />
             </span>
           </button>
@@ -1367,7 +1367,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add column"
             onClick={addColumnAfterLast}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-45)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-30)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -1389,7 +1389,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add row"
             onClick={addRowAfterLast}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-45)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-30)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -1411,7 +1411,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
             aria-label="Add paragraph below table"
             onClick={addParagraphBelow}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-40)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)]"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--bone-30)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-70)]"
           >
             <TypeIcon className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
