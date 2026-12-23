@@ -1,4 +1,5 @@
 "use client";
+import { applyWheelScroll } from '@/lib/scroll';
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -301,7 +302,7 @@ function ColorPanel({ editor, onClose }: { editor: Editor; onClose: () => void }
         ))}
       </div>
       <div className="flowr-menu-divider" />
-      <div className="flex max-h-[276px] flex-col overflow-y-auto flowr-menu-scroll py-0.5">
+      <div className="flex max-h-[276px] flex-col overflow-y-auto flowr-menu-scroll py-0.5" onWheel={applyWheelScroll}>
         {palette.map((c) => {
           const selected = (activeColor ?? null) === c.value;
           return (

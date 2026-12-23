@@ -77,6 +77,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [askMode, setAskMode] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  // Only keyboard navigation scrolls the list — hover/wheel must never yank the scroll position.
+  const navByKeyRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -352,6 +354,8 @@ export function CommandPalette() {
 
   useEffect(() => {
     setActiveIdx(0);
+    navByKeyRef.current = false;
+    listRef.current?.scrollTo({ top: 0 });
   }, [query, askMode]);
 
   useEffect(() => {
@@ -359,6 +363,8 @@ export function CommandPalette() {
   }, [entries.length, activeIdx]);
 
   useEffect(() => {
+    if (!navByKeyRef.current) return;
+    navByKeyRef.current = false;
     const el = listRef.current?.querySelector(`[data-index="${activeIdx}"]`);
     el?.scrollIntoView({ block: 'nearest' });
   }, [activeIdx]);
@@ -376,10 +382,16 @@ export function CommandPalette() {
     (e: React.KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (entries.length) setActiveIdx((i) => (i + 1) % entries.length);
+        if (entries.length) {
+          navByKeyRef.current = true;
+          setActiveIdx((i) => (i + 1) % entries.length);
+        }
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (entries.length) setActiveIdx((i) => (i - 1 + entries.length) % entries.length);
+        if (entries.length) {
+          navByKeyRef.current = true;
+          setActiveIdx((i) => (i - 1 + entries.length) % entries.length);
+        }
       } else if (e.key === 'Enter') {
         e.preventDefault();
         submit();

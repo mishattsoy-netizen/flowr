@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode, type Ref } from 'react';
 import { cn } from '@/lib/utils';
+import { applyWheelScroll } from '@/lib/scroll';
 
 /**
  * Design system — scroll fade (2026-12-23).
@@ -19,6 +20,7 @@ export function ScrollFade({
   className,
   fadeSize = FADE_PX,
   onScroll,
+  onWheel,
   style,
   innerRef,
   ...rest
@@ -27,6 +29,7 @@ export function ScrollFade({
   className?: string;
   fadeSize?: number;
   onScroll?: React.UIEventHandler<HTMLDivElement>;
+  onWheel?: React.WheelEventHandler<HTMLDivElement>;
   /** Optional ref to the scroll element itself (e.g. for scrollIntoView on the active row). */
   innerRef?: Ref<HTMLDivElement>;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className' | 'onScroll'>) {
@@ -81,6 +84,10 @@ export function ScrollFade({
       onScroll={(e) => {
         update();
         onScroll?.(e);
+      }}
+      onWheel={(e) => {
+        applyWheelScroll(e);
+        onWheel?.(e);
       }}
       className={cn(className)}
       style={{ ...style, ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null) }}

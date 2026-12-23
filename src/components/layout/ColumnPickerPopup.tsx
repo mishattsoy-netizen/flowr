@@ -39,7 +39,9 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
   const leftId = useStore((s) => s.splitViewLeftId);
   const rightId = useStore((s) => s.splitViewRightId);
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0)
+  // Keyboard navigation scrolls the list; hover never does (avoids scroll jank/teleport).
+  const navByKeyRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const otherId = column === 'left' ? rightId : leftId;
@@ -139,17 +141,25 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
   });
 
   useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [q]);
+
+  useEffect(() => {
+    if (!navByKeyRef.current) return;
+    navByKeyRef.current = false;
     const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIndex}"]`);
     if (el) el.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex, q]);
+  }, [activeIndex]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!listItems.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      navByKeyRef.current = true;
       setActiveIndex((i) => (i + 1) % listItems.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      navByKeyRef.current = true;
       setActiveIndex((i) => (i - 1 + listItems.length) % listItems.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();

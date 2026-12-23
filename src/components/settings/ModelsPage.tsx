@@ -22,6 +22,8 @@ import {
 import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { ModelCapabilityIcons } from "@/components/models/ModelCapabilityIcons";
+import { ModelPickerSelect } from "./ModelPickerMenu";
+import { normalizeLanguageInput } from "@/lib/media/language";
 import type { ModelCapabilities } from "@/lib/attachments/types";
 import { MEDIA_TOOL_DOWNLOAD_MB, WHISPER_MODEL_BYTES, WHISPER_MODEL_LABELS } from "@/lib/media/modelSizes";
 
@@ -141,6 +143,7 @@ export function ModelsPage() {
   const autoPersisted = useRef(0.9);
 
   const [capModel, setCapModel] = useState<string>("");
+  const [langError, setLangError] = useState<string | null>(null);
   const [detectedCaps, setDetectedCaps] = useState<ModelCapabilities | null>(null);
   const [capsLoading, setCapsLoading] = useState(false);
   const [mediaStatus, setMediaStatus] = useState<MediaToolsStatus | null>(null);
@@ -575,13 +578,6 @@ export function ModelsPage() {
     else delete next[capModel];
     void persistCapabilities(next, prev);
   };
-  const fallbackSelectOptions = (slotIndex: number) =>
-    groupModelOptions(
-      chatOptions
-        .filter((o) => o.key !== defaultKey && !fallbacks.some((f, i) => i !== slotIndex && f === o.key))
-        .map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
-      [{ value: "", label: "Choose a model…" }],
-    );
   const canAddFallback =
     fallbacks.length < 3 && chatOptions.some((o) => o.key !== defaultKey && !fallbacks.includes(o.key));
 
@@ -659,15 +655,16 @@ export function ModelsPage() {
           }
           control={
             options.length > 0 ? (
-              <Select
+              <ModelPickerSelect
+                cfg={cfg}
                 ariaLabel="Default model"
                 value={defaultKey}
                 onChange={(v) => void saveDefault(v)}
                 disabled={busy !== null}
-                options={groupModelOptions(
-                  chatOptions.map((o) => ({ key: o.key, provider: o.provider, label: o.label })),
-                  [{ value: "", label: "No default model" }],
-                )}
+                allowNone
+                noneLabel="No default model"
+                onRefresh={() => void load()}
+                refreshing={loading}
                 className="w-[300px]"
               />
             ) : undefined
@@ -684,12 +681,14 @@ export function ModelsPage() {
           {fallbacks.map((fbKey, i) => (
             <div key={`${fbKey}-${i}`} className="flex items-center gap-1 rounded-[12px] bg-[var(--bone-6)] p-1 pl-3">
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium leading-none text-[var(--bone-100)]">Fallback {i + 1}</span>
-              <Select
-                tone="raised"
+              <ModelPickerSelect
+                cfg={cfg}
                 ariaLabel={`Fallback ${i + 1} model`}
                 value={optionByKey(fbKey) ? fbKey : ""}
                 onChange={(v) => setFallbackAt(i, v)}
-                options={fallbackSelectOptions(i)}
+                allowNone
+                noneLabel="Choose a model…"
+                placeholder="Choose a model…"
                 className="w-[236px]"
               />
               <button type="button" aria-label={`Move fallback ${i + 1} up`} className={ICON_BTN} disabled={i === 0} onClick={() => moveFallback(i, -1)}>
@@ -975,21 +974,35 @@ export function ModelsPage() {
           <div className="overflow-hidden">
         <SettingsRow
           title="Spoken language"
-          description="Optional language hint for local transcription (en, cs, ru…). Leave empty to auto-detect; captions still use the original-language track."
+          description={
+            langError ? (
+              <span className="text-red-400">{langError}</span>
+            ) : (
+              "Optional language hint for transcription (en, cs, ru… or a language name). Leave empty to auto-detect; captions still use the original-language track. Typing on a Russian keyboard layout is understood too."
+            )
+          }
           control={
             <TextInput
               key={`media-lang-${cfg.media?.language ?? ""}`}
               aria-label="Spoken language"
               placeholder="Auto"
               defaultValue={cfg.media?.language ?? ""}
+              onChange={() => {
+                if (langError) setLangError(null)
+              }}
               onBlur={(e) => {
-                const v = e.currentTarget.value.trim().toLowerCase()
-                if (v !== (cfg.media?.language ?? "")) void saveMedia({ language: v === "auto" ? "" : v })
+                const normalized = normalizeLanguageInput(e.currentTarget.value)
+                if (normalized === null) {
+                  setLangError("Not a language code — use e.g. en, cs, ru or a name like “czech”.")
+                  return
+                }
+                e.currentTarget.value = normalized
+                if (normalized !== (cfg.media?.language ?? "")) void saveMedia({ language: normalized })
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur()
               }}
-              className="w-[120px]"
+              className={cn("w-[120px]", langError && "ring-1 ring-red-500/70")}
             />
           }
         />

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal } from "react-dom";
+import { applyWheelScroll } from "@/lib/scroll";
 import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -562,7 +563,7 @@ export function Select({
               className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
+              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto" onWheel={applyWheelScroll}>
                 {options.map((o, i) => {
                   if (o.header) {
                     return (
@@ -672,7 +673,7 @@ export function RowMenu({
               className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
+              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto" onWheel={applyWheelScroll}>
                 {items.map((it) => (
                   <button
                     key={it.label}

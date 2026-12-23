@@ -1,4 +1,5 @@
 import { getVault, type VaultService } from '@/lib/vault/service';
+import { normalizeLanguageInput } from '@/lib/media/language'
 import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http';
 import { listCloudModels, probeLocalProvider, type LocalProbeResult } from '@/lib/local/providers';
 import { readEnv } from '@/lib/vault/env';
@@ -318,11 +319,11 @@ export async function PUT(req: Request): Promise<Response> {
       }
       if (body.media.language !== undefined) {
         if (typeof body.media.language !== 'string') return fail(400, 'media.language must be a string.');
-        const lang = body.media.language.trim().toLowerCase();
-        if (lang && lang !== 'auto' && !/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/.test(lang)) {
-          return fail(400, 'media.language must be empty, "auto", or a language code like "en" or "cs".');
+        const lang = normalizeLanguageInput(body.media.language);
+        if (lang === null) {
+          return fail(400, 'media.language must be empty, "auto", or a language code/name like "en", "cs" or "czech".');
         }
-        next.language = lang === 'auto' ? '' : lang;
+        next.language = lang;
       }
       if (body.media.max_duration_min !== undefined) {
         if (typeof body.media.max_duration_min !== 'number' || !Number.isFinite(body.media.max_duration_min)) {
