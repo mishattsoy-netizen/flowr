@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
+import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -312,16 +313,19 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
     ? pages.filter(e => stripHtml(e.title || "").toLowerCase().includes(q)).sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0)).slice(0, 8)
     : [];
 
-  type Item = { key: string; label: string; Icon: React.ComponentType<{ strokeWidth?: number; className?: string }>; run: () => void };
+  type Item = { key: string; label: string; Icon: React.ComponentType<{ strokeWidth?: number; className?: string }>; run: () => void; color?: string };
   const pageIcon = (e: (typeof entities)[number]) => (e.icon ? getEntityIcon(e.icon) : e.type === "canvas" ? Frame : File);
   const recentItems: Item[] = q ? [] : recents.map(e => ({ key: `r-${e.id}`, label: stripHtml(e.title || "Untitled"), Icon: pageIcon(e), run: () => openPage(e.id) }));
   const resultItems: Item[] = q ? results.map(e => ({ key: `s-${e.id}`, label: stripHtml(e.title || "Untitled"), Icon: pageIcon(e), run: () => openPage(e.id) })) : [];
   const newItems: Item[] = q
     ? []
-    : [
-        { key: "new-note", label: "Note", Icon: File, run: () => createPage("note") },
-        { key: "new-canvas", label: "Canvas", Icon: Frame, run: () => createPage("canvas") },
-      ];
+    : NEW_PAGE_KINDS.filter(k => !k.soon).map(k => ({
+        key: `new-${k.type}`,
+        label: k.label,
+        Icon: k.Icon,
+        color: k.color,
+        run: () => createPage(k.type as "note" | "canvas"),
+      }));
   const listItems: Item[] = q ? resultItems : [...recentItems, ...newItems];
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -348,7 +352,16 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
       onClick={item.run}
       className={rowCls(index === activeIndex)}
     >
-      <item.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+      {item.color ? (
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
+          style={{ backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`, color: item.color }}
+        >
+          <item.Icon strokeWidth={2} className="h-4 w-4" />
+        </span>
+      ) : (
+        <item.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+      )}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
     </button>
   );
@@ -396,6 +409,9 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
             <div className="mt-1.5">
               {sectionLabel("New")}
               <div className="flex flex-col gap-[1px]">{newItems.map((item, i) => renderRow(item, recentItems.length + i))}</div>
+              {NEW_PAGE_KINDS.filter(k => k.soon).map(k => (
+                <NewPageKindRow key={k.type} kind={k} />
+              ))}
             </div>
           </>
         )}

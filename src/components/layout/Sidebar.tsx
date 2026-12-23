@@ -21,6 +21,7 @@ import { isDesktop } from '@/lib/env';
 import { useDeferredLoading } from '@/hooks/use-deferred-loading';
 import { TreeItem, AfterFolderSpacer } from './TreeItem';
 import { ScrollArea } from './ScrollArea';
+import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { Tooltip } from './Tooltip';
 import { SidebarUtilityLinks } from './SidebarUtilityLinks';
 import { ActivityIsland } from './ActivityIsland';
@@ -2319,34 +2320,28 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
       )}
       {newPagePopupPos && (
         <div
-          className="fixed z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
+          className="fixed z-[300] popup-glass-small min-w-[196px] flex flex-col gap-0.5 p-1.5"
           style={{ left: newPagePopupPos.x, top: newPagePopupPos.y }}
           onMouseEnter={keepNewPagePopup}
           onMouseLeave={scheduleCloseNewPagePopup}
         >
-            {[
-              { type: 'note' as const, label: 'Note', icon: FileText },
-              { type: 'canvas' as const, label: 'Canvas', icon: Frame },
-            ].map(opt => (
-              <button
-                key={opt.type}
-                onClick={() => {
+            {NEW_PAGE_KINDS.map(kind => (
+              <NewPageKindRow
+                key={kind.type}
+                kind={kind}
+                onPick={(type) => {
                   const newId = generateId();
                   addEntity({
                     id: newId,
-                    title: `Untitled ${opt.label}`,
-                    type: opt.type,
+                    title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+                    type,
                     parentId: null,
                     lastModified: Date.now()
                   });
                   setActiveEntityId(newId);
                   setNewPagePopupPos(null);
                 }}
-                className="popup-item group w-full flex items-center gap-2 px-3 text-sm transition-none"
-              >
-                <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                <span className="flex-1 text-left tracking-wide">{opt.label}</span>
-              </button>
+              />
             ))}
         </div>
       )}

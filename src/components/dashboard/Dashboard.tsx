@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Plus, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SearchFieldButton } from '@/components/ui/search-field';
+import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { useStore, Entity, EditorBlock, generateId } from '@/data/store';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
@@ -423,31 +424,25 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             {showPlusPopup && (
               <div
                 ref={plusPopupRef}
-                className="absolute right-0 mt-2 z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
+                className="absolute right-0 mt-2 z-[300] popup-glass-small min-w-[196px] flex flex-col gap-0.5 p-1.5"
               >
-                {[
-                  { type: 'note' as const, label: 'Note', icon: FileText },
-                  { type: 'canvas' as const, label: 'Canvas', icon: Frame },
-                ].map(opt => (
-                  <button
-                    key={opt.type}
-                    onClick={() => {
+                {NEW_PAGE_KINDS.map(kind => (
+                  <NewPageKindRow
+                    key={kind.type}
+                    kind={kind}
+                    onPick={(type) => {
                       const newId = generateId();
                       addEntity({
                         id: newId,
-                        title: `Untitled ${opt.label}`,
-                        type: opt.type,
+                        title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+                        type,
                         parentId: null,
                         lastModified: Date.now(),
                       });
                       setActiveEntityId(newId);
                       setShowPlusPopup(false);
                     }}
-                    className="popup-item group w-full flex items-center gap-2 px-3.5 text-[15px] transition-none"
-                  >
-                    <opt.icon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                    <span className="flex-1 text-left font-medium tracking-wide">{opt.label}</span>
-                  </button>
+                  />
                 ))}
               </div>
             )}
@@ -559,7 +554,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     </div>
 
                     {/* Card Title */}
-                    <h3 className="font-display font-medium text-[17px] text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
+                    <h3 className="font-sans font-medium text-[17px] text-[var(--bone-100)] line-clamp-1 shrink-0 mb-2.5">
                       {entity.title || 'Untitled'}
                     </h3>
 
