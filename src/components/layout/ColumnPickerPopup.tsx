@@ -16,7 +16,7 @@ interface ColumnPickerPopupProps {
 const POPUP_W = 280;
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--bone-35)]">{children}</div>;
+  return <div className="px-2.5 pb-1 pt-2 text-[11.5px] font-medium text-[var(--bone-35)]">{children}</div>;
 }
 
 /**
@@ -167,12 +167,12 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
               <div className={soonRow} aria-disabled="true">
                 <Globe strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
                 <span className="flex-1">Browser</span>
-                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
+                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[11px]">Soon</span>
               </div>
               <div className={soonRow} aria-disabled="true">
                 <Terminal strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />
                 <span className="flex-1">Terminal</span>
-                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Soon</span>
+                <span className="rounded-[5px] border border-[var(--bone-10)] px-1.5 py-0.5 text-[11px]">Soon</span>
               </div>
               <button type="button" onClick={() => place(null)} className={row}>
                 <LayoutGrid strokeWidth={2} className="h-4 w-4 shrink-0 opacity-70" />

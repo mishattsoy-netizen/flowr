@@ -58,7 +58,7 @@ function ActionButton({
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {disabled ? (
-        <span className="pr-1 text-[10px] uppercase tracking-[0.08em] text-[var(--bone-35)]">Soon</span>
+        <span className="pr-1 text-[11px] text-[var(--bone-35)]">Soon</span>
       ) : null}
     </button>
   );
@@ -130,7 +130,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
 
   const rowCls =
     'group flex w-full items-center gap-2.5 rounded-[8px] px-2 py-2 text-left text-[13px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]';
-  const labelCls = 'px-2 pb-1 pt-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]';
+  const labelCls = 'px-2 pb-1 pt-1 text-[11.5px] font-medium text-[var(--bone-35)]';
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--app-background)] p-8">
