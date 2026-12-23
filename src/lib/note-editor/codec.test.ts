@@ -74,6 +74,24 @@ describe('note codec — canonical serialization', () => {
     expect(docToMarkdown(markdownToDoc('<!-- flowr:table-widths=100,200 -->\n\nplain'))).toBe('plain');
   });
 
+  it('persists table border style as a Flowr marker and keeps alignment', () => {
+    const md = [
+      '<!-- flowr:align=center -->',
+      '<!-- flowr:table-border=horizontal -->',
+      '| A | B |',
+      '| --- | --- |',
+      '| 1 | 2 |',
+    ].join('\n');
+    const doc = markdownToDoc(md);
+    validateDoc(doc);
+    const table = doc.content?.find((node) => node.type === 'table');
+    expect(table?.attrs?.tableBorder).toBe('horizontal');
+    expect(table?.attrs?.textAlign).toBe('center');
+    expect(docToMarkdown(doc)).toBe(md);
+    table!.attrs = { ...(table!.attrs ?? {}), tableBorder: 'none' };
+    expect(docToMarkdown(doc)).toContain('<!-- flowr:table-border=none -->');
+  });
+
   it('builds the expected Tiptap node and mark structures', () => {
     const doc = markdownToDoc(CANONICAL_NOTE_MARKDOWN);
     const nodes = collectNodes(doc);

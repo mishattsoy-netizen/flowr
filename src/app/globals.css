@@ -3052,22 +3052,26 @@ a:focus:not(:focus-visible),
 .flowr-tiptap ul[data-type='taskList'] > li > label {
   flex-shrink: 0;
   margin-top: 4px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   user-select: none;
 }
 
 .flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox'] {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   margin: 0;
-  border: 1.5px solid var(--bone-30);
-  border-radius: 4px;
+  border: 1.7px solid var(--bone-30);
+  border-radius: 5px;
   background: transparent;
   cursor: pointer;
-  display: inline-grid;
-  place-content: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 
@@ -3082,11 +3086,11 @@ a:focus:not(:focus-visible),
 
 .flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox']:checked::after {
   content: '';
-  width: 7px;
-  height: 4px;
-  border-left: 1.6px solid #fff;
-  border-bottom: 1.6px solid #fff;
-  transform: rotate(-45deg) translateY(-0.5px);
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
 }
 
 .flowr-tiptap ul[data-type='taskList'] > li > div {
@@ -3158,6 +3162,36 @@ a:focus:not(:focus-visible),
 .flowr-tiptap tr:last-child > th,
 .flowr-tiptap tr:last-child > td {
   border-bottom: 0;
+}
+
+.flowr-tiptap table[data-table-border='horizontal'] th,
+.flowr-tiptap table[data-table-border='horizontal'] td {
+  border-right: 0 !important;
+}
+
+.flowr-tiptap table[data-table-border='none'] th,
+.flowr-tiptap table[data-table-border='none'] td {
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+}
+
+.flowr-tiptap .tableWrapper:has(table[data-table-border='none']) {
+  border-color: transparent;
+}
+
+.flowr-tiptap table[data-align='center'] th,
+.flowr-tiptap table[data-align='center'] td {
+  text-align: center;
+}
+
+.flowr-tiptap table[data-align='right'] th,
+.flowr-tiptap table[data-align='right'] td {
+  text-align: right;
+}
+
+.flowr-tiptap table[data-align='left'] th,
+.flowr-tiptap table[data-align='left'] td {
+  text-align: left;
 }
 
 .flowr-tiptap th {

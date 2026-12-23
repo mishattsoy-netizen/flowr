@@ -508,16 +508,42 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     };
     editor.on('selectionUpdate', onSelection);
     editor.on('transaction', onSelection);
-    window.addEventListener('resize', onSelection);
+    const hideToolbarForLayout = () => {
+      const bar = document.querySelector('.flowr-editor-toolbar') as HTMLElement | null;
+      if (bar) bar.style.visibility = 'hidden';
+      if (toolbarScrollTimerRef.current) clearTimeout(toolbarScrollTimerRef.current);
+      toolbarScrollTimerRef.current = setTimeout(() => {
+        toolbarScrollTimerRef.current = null;
+        updateToolbar();
+        window.setTimeout(() => {
+          const nextBar = document.querySelector('.flowr-editor-toolbar') as HTMLElement | null;
+          if (nextBar) nextBar.style.visibility = '';
+        }, 0);
+      }, 120);
+    };
+    window.addEventListener('resize', hideToolbarForLayout);
+    let ro: ResizeObserver | null = null;
+    let lastWidth = noteScroller?.clientWidth ?? 0;
+    if (noteScroller && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        const w = noteScroller.clientWidth;
+        if (w !== lastWidth) {
+          lastWidth = w;
+          hideToolbarForLayout();
+        }
+      });
+      ro.observe(noteScroller);
+    }
     document.addEventListener('scroll', hideToolbarForScroll, true);
     return () => {
       editor.off('selectionUpdate', onSelection);
       editor.off('transaction', onSelection);
-      window.removeEventListener('resize', onSelection);
+      window.removeEventListener('resize', hideToolbarForLayout);
+      ro?.disconnect();
       document.removeEventListener('scroll', hideToolbarForScroll, true);
       if (toolbarScrollTimerRef.current) clearTimeout(toolbarScrollTimerRef.current);
     };
-  }, [editor, updateToolbar]);
+  }, [editor, updateToolbar, noteScroller]);
 
   // Slash (`/`) and mention (`[[`) trigger detection.
   useEffect(() => {
@@ -846,11 +872,16 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         const editorEl = ed.view.dom as HTMLElement;
         const rect = editorEl.getBoundingClientRect();
         if (!rect.width && !rect.height) return;
-        // Left/right blank margins of the note page: deselect.
-        if (e.clientX < rect.left || e.clientX > rect.right) {
-          e.preventDefault();
+        const clearEditorSelection = () => {
+          const tr = ed.state.tr.setSelection(TextSelection.atStart(ed.state.doc));
+          ed.view.dispatch(tr);
           ed.commands.blur();
           window.getSelection()?.removeAllRanges();
+        };
+        // Left/right/above blank areas of the note page: clear text + node selection.
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top) {
+          e.preventDefault();
+          clearEditorSelection();
           return;
         }
         // Below the last block: put the caret at the end so typing starts immediately.

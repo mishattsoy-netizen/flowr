@@ -658,6 +658,7 @@ interface RawEntry {
   // table
   rows?: NoteNode[][][];
   tableWidths?: number[] | null;
+  tableBorder?: string | null;
   // media
   src?: string;
   alt?: string;
@@ -715,19 +716,22 @@ interface PendingState {
   width: Map<number, number>;
   dashed: Map<number, boolean>;
   tableWidths: Map<number, number[]>;
+  tableBorder: Map<number, string>;
 }
 
 function consumePending(
   state: PendingState,
   depth: number,
-): Pick<RawEntry, 'textAlign' | 'mediaWidth' | 'tableWidths'> {
+): Pick<RawEntry, 'textAlign' | 'mediaWidth' | 'tableWidths' | 'tableBorder'> {
   const textAlign = state.align.get(depth);
   state.align.delete(depth);
   const mediaWidth = state.width.get(depth);
   state.width.delete(depth);
   const tableWidths = state.tableWidths.get(depth);
   state.tableWidths.delete(depth);
-  return { textAlign, mediaWidth, tableWidths };
+  const tableBorder = state.tableBorder.get(depth);
+  state.tableBorder.delete(depth);
+  return { textAlign, mediaWidth, tableWidths, tableBorder };
 }
 
 /**
@@ -744,6 +748,7 @@ export function markdownToDoc(md: string): NoteDoc {
     width: new Map(),
     dashed: new Map(),
     tableWidths: new Map(),
+    tableBorder: new Map(),
   };
 
   const attach = (entry: RawEntry, depth: number) => {
@@ -767,6 +772,7 @@ export function markdownToDoc(md: string): NoteDoc {
       for (const d of [...pending.align.keys()]) if (d >= depth) pending.align.delete(d);
       for (const d of [...pending.width.keys()]) if (d >= depth) pending.width.delete(d);
       for (const d of [...pending.tableWidths.keys()]) if (d >= depth) pending.tableWidths.delete(d);
+      for (const d of [...pending.tableBorder.keys()]) if (d >= depth) pending.tableBorder.delete(d);
       continue;
     }
 
@@ -784,6 +790,11 @@ export function markdownToDoc(md: string): NoteDoc {
       if (widths.length && widths.every((value) => Number.isFinite(value) && value > 0)) {
         pending.tableWidths.set(depth, widths);
       }
+      continue;
+    }
+    const tableBorderMarker = /^<!-- flowr:table-border=(horizontal|none) -->$/.exec(trimmed);
+    if (tableBorderMarker) {
+      pending.tableBorder.set(depth, tableBorderMarker[1]);
       continue;
     }
     const widthMarker = /^<!-- flowr:media width=([1-4]) -->$/.exec(trimmed);
@@ -956,6 +967,7 @@ export function markdownToDoc(md: string): NoteDoc {
             rows: padded,
             textAlign: attrs.textAlign,
             tableWidths: attrs.tableWidths,
+            tableBorder: attrs.tableBorder,
             children: [],
           },
           depth,
@@ -1254,7 +1266,16 @@ function convertEntry(entry: RawEntry): NoteNode[] {
           };
         }),
       }));
-      return [withAlign({ type: NOTE_NODE.table, content }, entry.textAlign)];
+      return [
+        withAlign(
+          {
+            type: NOTE_NODE.table,
+            ...(entry.tableBorder ? { attrs: { tableBorder: entry.tableBorder } } : {}),
+            content,
+          },
+          entry.textAlign,
+        ),
+      ];
     }
     case 'image': {
       const attrs: Record<string, unknown> = {
@@ -1478,8 +1499,14 @@ function serializeBlockNode(node: NoteNode, depth: number): string[] {
       const widthLine = widths
         ? [`${indent}<!-- flowr:table-widths=${widths.join(',')} -->`]
         : [];
+      const borderAttr = attrString(node.attrs?.tableBorder);
+      const borderLine =
+        borderAttr === 'horizontal' || borderAttr === 'none'
+          ? [`${indent}<!-- flowr:table-border=${borderAttr} -->`]
+          : [];
       return [
         ...alignLine,
+        ...borderLine,
         ...widthLine,
         rowLine(padRow(rows[0])),
         `${indent}|${' --- |'.repeat(cols)}`,

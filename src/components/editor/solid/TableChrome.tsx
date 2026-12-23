@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
+  ChevronRight,
   Plus,
   Table as TableIcon,
   Trash2,
@@ -56,6 +58,13 @@ interface MenuState {
   colCount: number;
   canUp: boolean;
   canDown: boolean;
+}
+
+interface TableSettingsState {
+  table: HTMLTableElement;
+  x: number;
+  y: number;
+  sub: 'align' | 'borders' | null;
 }
 
 interface ResizeStrip {
@@ -504,6 +513,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const [chromeVisible, setChromeVisible] = useState(false);
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [settingsMenu, setSettingsMenu] = useState<TableSettingsState | null>(null);
+  const [cornerHot, setCornerHot] = useState(false);
   const [resizeStrip, setResizeStrip] = useState<ResizeStrip | null>(null);
   const [resizing, setResizing] = useState(false);
 
@@ -511,6 +522,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hoverRef = useRef<CellRef | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const settingsMenuRef = useRef<HTMLDivElement>(null);
+  const cornerHotRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
   const dragActiveRef = useRef(false);
   const resizeStripRef = useRef<ResizeStrip | null>(null);
@@ -594,6 +607,30 @@ export function TableChrome({ editor }: { editor: Editor }) {
       }
     }
   }, [editor, setGeometry]);
+
+  const setCornerHotState = useCallback((next: boolean) => {
+    if (cornerHotRef.current === next) return;
+    cornerHotRef.current = next;
+    setCornerHot(next);
+  }, []);
+
+  const updateCornerHot = useCallback(
+    (table: HTMLTableElement, x: number, y: number) => {
+      const wrapper = wrapperFor(table);
+      if (!wrapper) {
+        setCornerHotState(false);
+        return;
+      }
+      const r = wrapper.getBoundingClientRect();
+      const hot =
+        x <= r.left + 96 &&
+        y <= r.top + 64 &&
+        x >= r.left - CHROME_MARGIN.left &&
+        y >= r.top - CHROME_MARGIN.top;
+      setCornerHotState(hot);
+    },
+    [setCornerHotState],
+  );
 
   const clearResizeHint = useCallback(() => {
     if (resizeTimerRef.current != null) {
@@ -794,6 +831,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       if (target instanceof Node && dom.contains(target)) {
         const ref = cellRefFromElement(target);
         if (ref && dom.contains(ref.table)) {
+          updateCornerHot(ref.table, e.clientX, e.clientY);
           const prev = hoverRef.current;
           if (!prev || prev.table !== ref.table || prev.row !== ref.row || prev.col !== ref.col) {
             hoverRef.current = ref;
@@ -809,6 +847,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       // before the user has hovered a cell directly.
       const near = nearestCellRefNear(dom, e.clientX, e.clientY);
       if (near) {
+        updateCornerHot(near.table, e.clientX, e.clientY);
         const prev = hoverRef.current;
         if (!prev || prev.table !== near.table || prev.row !== near.row || prev.col !== near.col) {
           hoverRef.current = near;
@@ -818,10 +857,12 @@ export function TableChrome({ editor }: { editor: Editor }) {
         return;
       }
       if (geoRef.current && isNearChrome(e.clientX, e.clientY, geoRef.current)) {
+        updateCornerHot(geoRef.current.cell.table, e.clientX, e.clientY);
         clearResizeHint();
         return;
       }
       clearResizeHint();
+      setCornerHotState(false);
       if (hoverRef.current) {
         hoverRef.current = null;
         refresh();
@@ -876,6 +917,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
     };
     const observer = new MutationObserver(scheduleFades);
     observer.observe(dom, { childList: true, subtree: true });
+    // Table wrappers move when the window / split pane changes width: keep hover highlight,
+    // handles and resize strip aligned with the live cell rects.
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (resizeDragRef.current || dragActiveRef.current) return;
+            refresh();
+            updateTableFades();
+          })
+        : null;
+    resizeObserver?.observe(dom);
+    if (dom.parentElement) resizeObserver?.observe(dom.parentElement);
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mousedown', onDown, true);
     document.addEventListener('scroll', hideWhileScrolling, true);
@@ -886,6 +939,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
     updateTableFades();
     return () => {
       observer.disconnect();
+      resizeObserver?.disconnect();
       if (raf) cancelAnimationFrame(raf);
       if (scrollIdleTimer != null) window.clearTimeout(scrollIdleTimer);
       document.removeEventListener('mousemove', onMove);
@@ -903,7 +957,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
       document.body.style.userSelect = '';
       setDragCursor(null);
     };
-  }, [beginResize, clearResizeHint, editor, refresh, scheduleResizeStrip, updateTableFades]);
+  }, [beginResize, clearResizeHint, editor, refresh, scheduleResizeStrip, setCornerHotState, updateCornerHot, updateTableFades]);
 
   useEffect(() => {
     if (!menu) return;
@@ -1073,6 +1127,53 @@ export function TableChrome({ editor }: { editor: Editor }) {
     });
   }, [editor, geo, refresh]);
 
+  const applyTableSetting = useCallback(
+    (table: HTMLTableElement, patch: { textAlign?: string | null; tableBorder?: string | null }) => {
+      const info = tableInfo(editor, table);
+      if (!info) return;
+      const hover = hoverRef.current;
+      const tr = editor.state.tr.setNodeMarkup(info.pos, undefined, {
+        ...info.node.attrs,
+        ...patch,
+      });
+      editor.view.dispatch(tr);
+      const rebind = () => {
+        // setNodeMarkup replaces the table DOM node; rebind hover + open settings to the new one.
+        const nextTable = editor.view.dom.querySelectorAll('table')[info.index] as
+          | HTMLTableElement
+          | undefined;
+        if (nextTable) {
+          hoverRef.current = {
+            table: nextTable,
+            row: clamp(hover?.row ?? 0, 0, nextTable.rows.length - 1),
+            col: clamp(hover?.col ?? 0, 0, (nextTable.rows[0]?.cells.length ?? 1) - 1),
+          };
+          setSettingsMenu((prev) => (prev ? { ...prev, table: nextTable } : prev));
+        }
+        refresh();
+        updateTableFades();
+      };
+      window.setTimeout(rebind, 0);
+    },
+    [editor, refresh, updateTableFades],
+  );
+
+  const openTableSettings = useCallback(
+    (table: HTMLTableElement, button: DOMRect) => {
+      clearResizeHint();
+      setSettingsMenu((prev) => {
+        if (prev && prev.table === table) return null;
+        const width = 196;
+        const height = 158;
+        const x = clamp(button.left, 8, Math.max(8, window.innerWidth - width - 8));
+        let y = button.bottom + 6;
+        if (y + height > window.innerHeight - 8) y = Math.max(8, button.top - height - 6);
+        return { table, x, y, sub: null };
+      });
+    },
+    [clearResizeHint],
+  );
+
   if (!geo) return null;
 
   const {
@@ -1213,6 +1314,24 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const addRowLeft = Math.max(4, wrapperRect.left);
   const addRowTop = Math.min(wrapperRect.bottom + 5, window.innerHeight - 30);
 
+  // Whole-table settings handle: sits a few px left of the top-left row drag handle.
+  const topRowRect = tableEl.rows[0]?.getBoundingClientRect() ?? wrapperRect;
+  const topRowHandleTop = clamp(topRowRect.top + topRowRect.height / 2 - 16, 2, window.innerHeight - 34);
+  const settingsButtonLeft = Math.max(2, rowHandleLeft - 25);
+  const settingsButtonTop = topRowHandleTop + 2;
+  const settingsOpenForTable = settingsMenu?.table === tableEl;
+  const showSettingsButton = (cornerHot || settingsOpenForTable) && !isDragging;
+
+  const settingsTable = settingsMenu?.table ?? null;
+  const settingsWrapper = settingsTable ? wrapperFor(settingsTable) : null;
+  const settingsRect = settingsWrapper?.getBoundingClientRect() ?? null;
+  const settingsAlign = settingsTable
+    ? (settingsTable.getAttribute('data-align') || 'left').toLowerCase()
+    : 'left';
+  const settingsBorder = settingsTable
+    ? settingsTable.getAttribute('data-table-border') || 'grid'
+    : 'grid';
+
   return createPortal(
     <div
       data-flowr-table-chrome
@@ -1305,6 +1424,21 @@ export function TableChrome({ editor }: { editor: Editor }) {
         />
       ) : null}
 
+      {/* Whole-table selection border while the table settings menu is open. */}
+      {settingsRect ? (
+        <div
+          data-flowr-table-settings-border
+          className="pointer-events-none fixed z-[75]"
+          style={{
+            left: settingsRect.left + 1,
+            top: settingsRect.top + 1,
+            width: Math.max(0, settingsRect.width - 2),
+            height: Math.max(0, settingsRect.height - 2),
+            boxShadow: 'inset 0 0 0 1px #4DA3FF',
+          }}
+        />
+      ) : null}
+
       {/* Controls fade in/out as a group; highlights and the caret wash live outside. */}
       <div
         data-flowr-table-controls
@@ -1369,6 +1503,53 @@ export function TableChrome({ editor }: { editor: Editor }) {
           </button>
         </Tooltip>
       </div>
+
+      {/* Whole-table settings button: 6 dots, sits left of the top-left row handle. */}
+      {showSettingsButton ? (
+        <div
+          className="fixed"
+          style={{
+            left: settingsButtonLeft,
+            top: settingsButtonTop,
+            pointerEvents: 'auto',
+          }}
+        >
+          <Tooltip content="Table settings" delay={350} ignoreSuppression>
+            <button
+              type="button"
+              aria-label="Table settings"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpenForTable}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openTableSettings(tableEl, e.currentTarget.getBoundingClientRect());
+              }}
+              className={cn(
+                'flex h-7 w-5 items-center justify-center rounded-[6px] transition-colors duration-150',
+                settingsOpenForTable
+                  ? ''
+                  : 'bg-transparent text-[var(--bone-30)] opacity-55 hover:bg-[var(--bone-6)] hover:text-[var(--bone-80)] hover:opacity-100',
+              )}
+              style={
+                settingsOpenForTable
+                  ? { background: 'rgba(77,163,255,0.16)', color: '#4DA3FF' }
+                  : undefined
+              }
+            >
+              <span className="grid grid-cols-2 gap-x-[3px] gap-y-[2px]" aria-hidden>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <span key={i} className="h-[3px] w-[3px] rounded-full bg-current" />
+                ))}
+              </span>
+            </button>
+          </Tooltip>
+        </div>
+      ) : null}
 
       {/* Row handle left of the row */}
       <div
@@ -1522,6 +1703,149 @@ export function TableChrome({ editor }: { editor: Editor }) {
         </div>
       ) : null}
       </div>
+
+      {/* Table settings menu: alignment + borders + delete. */}
+      {settingsMenu
+        ? (() => {
+            const table = settingsMenu.table;
+            const menuWidth = 196;
+            const subWidth = 168;
+            const subY = clamp(
+              settingsMenu.y + (settingsMenu.sub === 'align' ? 30 : 62),
+              8,
+              Math.max(8, window.innerHeight - 132),
+            );
+            const subX = clamp(
+              settingsMenu.x + menuWidth + 4,
+              8,
+              Math.max(8, window.innerWidth - subWidth - 8),
+            );
+            return (
+              <div className="pointer-events-auto">
+                <div
+                  className="fixed inset-0 z-[110]"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setSettingsMenu(null);
+                  }}
+                />
+                <div
+                  ref={settingsMenuRef}
+                  role="menu"
+                  aria-label="Table settings"
+                  className="flowr-menu fixed z-[130] w-[196px]"
+                  style={{ left: settingsMenu.x, top: settingsMenu.y }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                >
+                  <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-[var(--bone-60)]">
+                    Table settings
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flowr-menu-item"
+                    onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'align' } : prev))}
+                    onClick={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'align' } : prev))}
+                  >
+                    <span className="flex-1">Align table</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flowr-menu-item"
+                    onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'borders' } : prev))}
+                    onClick={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'borders' } : prev))}
+                  >
+                    <span className="flex-1">Borders</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
+                  </button>
+                  <div className="flowr-menu-divider" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flowr-menu-item-danger"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      selectTableCell(editor, table, 0, 0);
+                      editor.chain().focus().deleteTable().run();
+                      setSettingsMenu(null);
+                      hoverRef.current = null;
+                      setCornerHotState(false);
+                      requestAnimationFrame(refresh);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span className="flex-1">Delete table</span>
+                  </button>
+                </div>
+                {settingsMenu.sub ? (
+                  <div
+                    role="menu"
+                    aria-label={settingsMenu.sub === 'align' ? 'Table alignment' : 'Table borders'}
+                    className="flowr-menu fixed z-[131] w-[168px]"
+                    style={{ left: subX, top: subY }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {settingsMenu.sub === 'align'
+                      ? (
+                          [
+                            ['left', 'Left'],
+                            ['center', 'Center'],
+                            ['right', 'Right'],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={settingsAlign === value}
+                            className="flowr-menu-item"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() =>
+                              applyTableSetting(table, {
+                                textAlign: value === 'left' ? null : value,
+                              })
+                            }
+                          >
+                            <span className="flex-1">{label}</span>
+                            {settingsAlign === value ? (
+                              <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                            ) : null}
+                          </button>
+                        ))
+                      : (
+                          [
+                            ['grid', 'All borders'],
+                            ['horizontal', 'Horizontal only'],
+                            ['none', 'No borders'],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={settingsBorder === value}
+                            className="flowr-menu-item"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() =>
+                              applyTableSetting(table, {
+                                tableBorder: value === 'grid' ? null : value,
+                              })
+                            }
+                          >
+                            <span className="flex-1">{label}</span>
+                            {settingsBorder === value ? (
+                              <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                            ) : null}
+                          </button>
+                        ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })()
+        : null}
     </div>,
     document.body,
   );

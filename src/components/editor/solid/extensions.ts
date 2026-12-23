@@ -42,6 +42,25 @@ const ALIGN_TYPES = [
   'blockMath',
 ];
 
+const FlowrTableStyle = Extension.create({
+  name: 'flowrTableStyle',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['table'],
+        attributes: {
+          tableBorder: {
+            default: null,
+            parseHTML: (element: HTMLElement) => element.getAttribute('data-table-border') ?? null,
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.tableBorder ? { 'data-table-border': attributes.tableBorder } : {},
+          },
+        },
+      },
+    ];
+  },
+});
+
 const FlowrAlign = Extension.create({
   name: 'flowrAlign',
   addGlobalAttributes() {
@@ -469,6 +488,7 @@ export function buildSolidExtensions(): Extensions {
       trailingNode: false,
       dropcursor: { color: '#4DA3FF', width: 2 },
     }),
+    FlowrTableStyle,
     FlowrAlign,
     FlowrHeading,
     FlowrShortcuts,
