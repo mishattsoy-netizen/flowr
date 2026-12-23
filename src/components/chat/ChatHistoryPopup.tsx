@@ -111,7 +111,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
     >
       {showSearch ? (
         <div className="relative mb-1">
-          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-50)]" />
+          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]" />
           <input
             ref={inputRef}
             autoFocus
@@ -123,7 +123,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
             onKeyDown={onKeyDown}
             placeholder="Search chats…"
             aria-label="Search chats"
-            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
+            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none transition-colors focus:border-[var(--brand-blue)]"
           />
         </div>
       ) : null}
@@ -134,7 +134,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
         )}
       >
         {visible.length === 0 ? (
-          <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No chats found</div>
+          <div className="px-2 py-2 text-[12.5px] text-[var(--bone-35)]">No chats found</div>
         ) : (
           visible.map((c, i) => {
             const dot = dotClass(c.id);
@@ -153,7 +153,7 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
                 <span className="flex shrink-0 items-center gap-1.5">
                   {dot ? <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dot)} aria-hidden="true" /> : null}
                   {Number.isFinite(ts) ? (
-                    <span className="text-[11px] tabular-nums text-[var(--bone-45)]" title={new Date(ts).toLocaleString()}>
+                    <span className="text-[11px] tabular-nums text-[var(--bone-35)]" title={new Date(ts).toLocaleString()}>
                       {shortAgo(ts, now)}
                     </span>
                   ) : null}

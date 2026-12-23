@@ -158,7 +158,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
   };
 
   const sectionLabel = (text: string) => (
-    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-45)]">{text}</div>
+    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{text}</div>
   );
 
   const renderRow = (row: Row) => {
@@ -211,7 +211,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
       >
         {/* Search field — focused on open, same box as the fullscreen "+" popup */}
         <div className="relative mb-1">
-          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-50)]" />
+          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]" />
           <input
             ref={inputRef}
             autoFocus
@@ -220,7 +220,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
             onKeyDown={onKeyDown}
             placeholder="Open in this column…"
             aria-label="Open in column"
-            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-45)] outline-none transition-colors focus:border-[var(--brand-blue)]"
+            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none transition-colors focus:border-[var(--brand-blue)]"
           />
         </div>
 
@@ -229,7 +229,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
             <>
               {sectionLabel('Pages')}
               {searchRows.length === 0 ? (
-                <div className="px-2 py-2 text-[12.5px] text-[var(--bone-45)]">No matching pages</div>
+                <div className="px-2 py-2 text-[12.5px] text-[var(--bone-35)]">No matching pages</div>
               ) : (
                 <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{searchRows.map(renderRow)}</ScrollFade>
               )}
@@ -240,6 +240,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
                 <>
                   {sectionLabel('Open')}
                   <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{openRows.map(renderRow)}</ScrollFade>
+                  <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />
                 </>
               ) : null}
               <div className={cn(openKeys.size > 0 && 'mt-1.5')}>
@@ -254,6 +255,7 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
                   {toolTailRows.map(renderRow)}
                 </div>
               </div>
+              <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />
               <div className="mt-1.5">
                 {sectionLabel('New')}
                 <div className="flex flex-col gap-[1px]">{newRows.map(renderRow)}</div>

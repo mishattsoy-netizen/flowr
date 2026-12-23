@@ -1080,9 +1080,10 @@ export function Composer(props: ComposerProps) {
                         No models found. Check your providers in Settings → Providers.
                       </p>
                     ) : (
-                      filteredSections.map((sec) => (
+                      filteredSections.map((sec, secIdx) => (
                         <div key={sec.key}>
-                          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium leading-none text-[var(--bone-60)] first:pt-1">
+                          {secIdx > 0 && <div className="mx-2 my-1 h-px bg-[var(--bone-6)]" />}
+                          <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">
                             {sec.label}
                           </div>
                           {sec.options.map((o) => {

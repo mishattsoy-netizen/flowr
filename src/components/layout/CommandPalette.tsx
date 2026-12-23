@@ -2,403 +2,493 @@
 
 import { useStore, generateId } from '@/data/store';
 import type { Entity, EntityType } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { PageTypeChip } from '@/components/ui/new-page-chip';
+import { ScrollFade } from '@/components/ui/ScrollFade';
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
-  Search, FileText, Frame, Layers, Folder, ArrowRight,
-  CornerDownLeft, ArrowUp, ArrowDown, X, Plus, ListTodo, Command,
-  Hash, Clock
+  Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
+  MessageCircle, Settings2, LibraryBig, Home,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, stripHtml } from '@/lib/utils';
 
-interface CommandDef {
-  id: string;
+/**
+ * Command palette (Ctrl+K) — Flowr's Spotlight:
+ *  - empty query: recommended action tiles (coloured chips, launcher style) + recent pages
+ *  - query: page matches; when nothing matches the palette turns into "Ask Flowr":
+ *    recommended actions stay visible and the AI star toggle becomes the blue send button
+ *    (same technique as the launcher command bar)
+ *  - "/" prefix: commands (coloured chips + shortcut)
+ * The card grows/shrinks smoothly (height transition on measured content), no footer chrome.
+ */
+
+type IconType = typeof Search;
+
+const ACTION_COLORS = {
+  note: '#7ea6ff',
+  canvas: '#b18cff',
+  chat: '#6fe3a8',
+  task: '#ffc46b',
+  memory: '#f78fa7',
+  settings: '#9aa7b8',
+  space: '#64c9f5',
+  home: '#6fe3a8',
+} as const;
+
+interface Entry {
+  key: string;
+  idx: number;
   label: string;
-  description: string;
-  icon: React.ReactNode;
-  shortcut?: string;
-  action: () => void;
+  sub?: string;
+  Icon: IconType;
+  /** Set for coloured-chip rows/tiles (actions, commands); plain icons for pages. */
+  color?: string;
+  run: () => void;
+}
+
+interface Section {
+  key: string;
+  label: string;
+  kind: 'tiles' | 'rows';
+  entries: Omit<Entry, 'idx'>[];
 }
 
 export function CommandPalette() {
-  const isOpen = useStore(s => s.isCommandPaletteOpen);
-  const setOpen = useStore(s => s.setCommandPaletteOpen);
-  const entities = useStore(s => s.entities);
-  const setActiveEntityId = useStore(s => s.setActiveEntityId);
-  const openModal = useStore(s => s.openModal);
-  const openTaskPanel = useStore(s => s.openTaskPanel);
-  const addEntity = useStore(s => s.addEntity);
+  const isOpen = useStore((s) => s.isCommandPaletteOpen);
+  const setOpen = useStore((s) => s.setCommandPaletteOpen);
+  const entities = useStore((s) => s.entities);
+  const recentEntityIds = useStore((s) => s.recentEntityIds);
+  const setActiveEntityId = useStore((s) => s.setActiveEntityId);
+  const openModal = useStore((s) => s.openModal);
+  const openTaskPanel = useStore((s) => s.openTaskPanel);
+  const addEntity = useStore((s) => s.addEntity);
 
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [shouldRender, setShouldRender] = useState(isOpen);
-  const [isClosing, setIsClosing] = useState(false);
+  const [askMode, setAskMode] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [contentH, setContentH] = useState<number | null>(null);
 
-  // Sync rendering state with isOpen to support exit animations
-  useEffect(() => {
-    setShouldRender(isOpen);
-  }, [isOpen]);
-
-  const updateScrollFade = useCallback((target: HTMLDivElement | null) => {
-    if (!target) return;
-    const scrollTop = target.scrollTop;
-    const scrollHeight = target.scrollHeight;
-    const clientHeight = target.clientHeight;
-    
-    if (scrollHeight <= clientHeight) {
-      target.style.setProperty('--scroll-top-offset', '0px');
-      target.style.setProperty('--scroll-bottom-offset', '0px');
-      return;
-    }
-    
-    const topOffset = Math.min(scrollTop, 20);
-    const bottomOffset = Math.min(scrollHeight - clientHeight - scrollTop, 20);
-    
-    target.style.setProperty('--scroll-top-offset', `${topOffset}px`);
-    target.style.setProperty('--scroll-bottom-offset', `${bottomOffset}px`);
-  }, []);
-
-  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    updateScrollFade(e.currentTarget);
-  };
-
-  // --- COMMANDS ---
   const close = useCallback(() => setOpen(false), [setOpen]);
 
-  // Reset state when opening
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setActiveIndex(0);
-      setTimeout(() => {
-        inputRef.current?.focus();
-        updateScrollFade(listRef.current);
-      }, 50);
-    }
-  }, [isOpen, updateScrollFade]);
-
-  // Close on Escape (handled via keyDown on input, but also globally)
+  // Reset state when opening.
   useEffect(() => {
     if (!isOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-      }
+    setQuery('');
+    setAskMode(false);
+    setActiveIdx(0);
+    const t = window.setTimeout(() => inputRef.current?.focus(), 30);
+    return () => window.clearTimeout(t);
+  }, [isOpen]);
+
+  // Smooth grow/shrink: track the measured content height and let CSS transition it.
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setContentH(null);
+      return;
+    }
+    const el = contentRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.offsetHeight;
+      setContentH((prev) => (prev === h ? prev : h));
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, setOpen]);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isOpen]);
 
-  // Detect mode
-  const isCommandMode = query.startsWith('/');
-  const isSearchMode = !isCommandMode && query.trim().length > 0;
+  const q = query.trim();
+  const qLower = q.toLowerCase();
+  const isCommandMode = !askMode && query.startsWith('/');
+  const askAI = useCallback(
+    (text: string) => {
+      close();
+      const st = useStore.getState();
+      useChatStore.getState().newChat();
+      if (st.splitViewActive) st.exitSplitView();
+      useStore.getState().setActiveEntityId('chat');
+      void useChatStore.getState().send(text);
+    },
+    [close],
+  );
 
-  const allCommands: CommandDef[] = useMemo(() => [
-    {
-      id: 'note-create',
-      label: 'Create Note',
-      description: 'Create a new unsorted note',
-      icon: <FileText strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/note',
-      action: () => {
-        const id = generateId();
-        addEntity({ id, title: 'Untitled Note', type: 'note' as EntityType, parentId: null, lastModified: Date.now() });
-        setActiveEntityId(id);
-        close();
-      }
+  // ── Actions (default tiles, coloured like the launcher) ──────────────────
+  const createPage = useCallback(
+    (type: 'note' | 'canvas') => {
+      const id = generateId();
+      addEntity({
+        id,
+        title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+        type: type as EntityType,
+        parentId: null,
+        lastModified: Date.now(),
+      });
+      setActiveEntityId(id);
+      close();
     },
-    {
-      id: 'canvas-create',
-      label: 'Create Canvas',
-      description: 'Create a new drawing canvas',
-      icon: <Frame strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/canvas',
-      action: () => {
-        const id = generateId();
-        addEntity({ id, title: 'Untitled Canvas', type: 'canvas' as EntityType, parentId: null, lastModified: Date.now() });
-        setActiveEntityId(id);
-        close();
-      }
-    },
-    {
-      id: 'workspace-create',
-      label: 'Create Space',
-      description: 'Open workspace creation dialog',
-      icon: <Folder strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/workspace',
-      action: () => { openModal({ kind: 'newVault' }); close(); }
-    },
-    {
-      id: 'task-open',
-      label: 'Create Task',
-      description: 'Open task creation window',
-      icon: <ListTodo strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/task',
-      action: () => { openTaskPanel(generateId()); close(); }
-    },
-    {
-      id: 'settings',
-      label: 'Open Settings',
-      description: 'Open application settings',
-      icon: <Command strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/settings',
-      action: () => { openModal({ kind: 'settings' }); close(); }
-    },
-    {
-      id: 'dashboard',
-      label: 'Go to Dashboard',
-      description: 'Navigate to the dashboard',
-      icon: <Layers strokeWidth={2} className="w-4 h-4" />,
-      shortcut: '/dashboard',
-      action: () => { setActiveEntityId('dashboard'); close(); }
-    },
-  ], [addEntity, setActiveEntityId, openModal, openTaskPanel, close]);
+    [addEntity, setActiveEntityId, close],
+  );
 
+  const recommended = useMemo(
+    () => [
+      { key: 'new-note', label: 'New note', color: ACTION_COLORS.note, Icon: FileText as IconType, run: () => createPage('note') },
+      { key: 'new-canvas', label: 'New canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, run: () => createPage('canvas') },
+      {
+        key: 'new-chat',
+        label: 'New chat',
+        color: ACTION_COLORS.chat,
+        Icon: MessageCircle as IconType,
+        run: () => {
+          close();
+          const st = useStore.getState();
+          useChatStore.getState().newChat();
+          if (st.splitViewActive) st.exitSplitView();
+          useStore.getState().setActiveEntityId('chat');
+        },
+      },
+      {
+        key: 'new-task',
+        label: 'New task',
+        color: ACTION_COLORS.task,
+        Icon: ListTodo as IconType,
+        run: () => {
+          openTaskPanel(generateId());
+          close();
+        },
+      },
+      {
+        key: 'memory',
+        label: 'Memory',
+        color: ACTION_COLORS.memory,
+        Icon: LibraryBig as IconType,
+        run: () => {
+          setActiveEntityId('brain');
+          close();
+        },
+      },
+      {
+        key: 'settings',
+        label: 'Settings',
+        color: ACTION_COLORS.settings,
+        Icon: Settings2 as IconType,
+        run: () => {
+          openModal({ kind: 'settings' });
+          close();
+        },
+      },
+    ],
+    [createPage, close, openTaskPanel, setActiveEntityId, openModal],
+  );
+
+  // ── Commands ("/…") ───────────────────────────────────────────────────────
+  const commands = useMemo(
+    () => [
+      { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note, Icon: FileText as IconType, shortcut: '/note', run: () => createPage('note') },
+      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, shortcut: '/canvas', run: () => createPage('canvas') },
+      { id: 'workspace-create', label: 'Create space', description: 'Workspace setup dialog', color: ACTION_COLORS.space, Icon: Folder as IconType, shortcut: '/workspace', run: () => { openModal({ kind: 'newVault' }); close(); } },
+      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task, Icon: ListTodo as IconType, shortcut: '/task', run: () => { openTaskPanel(generateId()); close(); } },
+      { id: 'settings', label: 'Open settings', description: 'Application settings', color: ACTION_COLORS.settings, Icon: Settings2 as IconType, shortcut: '/settings', run: () => { openModal({ kind: 'settings' }); close(); } },
+      { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: ACTION_COLORS.home, Icon: Home as IconType, shortcut: '/dashboard', run: () => { setActiveEntityId('dashboard'); close(); } },
+    ],
+    [createPage, close, openModal, openTaskPanel, setActiveEntityId],
+  );
   const filteredCommands = useMemo(() => {
     if (!isCommandMode) return [];
     const term = query.slice(1).toLowerCase().trim();
-    if (!term) return allCommands;
-    return allCommands.filter(c =>
-      c.id.includes(term) || c.label.toLowerCase().includes(term)
-    );
-  }, [query, isCommandMode, allCommands]);
+    if (!term) return commands;
+    return commands.filter((c) => c.id.includes(term) || c.label.toLowerCase().includes(term));
+  }, [isCommandMode, query, commands]);
 
-  // --- SEARCH RESULTS ---
-  const searchResults = useMemo(() => {
-    if (!isSearchMode) return [];
-    const lowerQ = query.toLowerCase().trim();
+  // ── Page matches ──────────────────────────────────────────────────────────
+  const matches = useMemo(() => {
+    if (!q || isCommandMode) return [];
     return entities
-      .filter(e =>
-        e.title.toLowerCase().includes(lowerQ) ||
-        (e.tags ?? []).some(tag => tag.toLowerCase().includes(lowerQ))
-      )
-      .slice(0, 12);
-  }, [query, isSearchMode, entities]);
+      .filter((e) => stripHtml(e.title || '').toLowerCase().includes(qLower) || (e.tags ?? []).some((t) => t.toLowerCase().includes(qLower)))
+      .slice(0, 10);
+  }, [q, qLower, isCommandMode, entities]);
 
-
-
-  // --- ITEMS LIST (unified for keyboard nav) ---
-  const items = useMemo(() => {
-    if (isCommandMode) {
-      return filteredCommands.map(c => ({
-        id: c.id,
-        label: c.label,
-        description: c.description,
-        icon: c.icon,
-        shortcut: c.shortcut,
-        action: c.action,
-        type: 'command' as const,
-      }));
-    }
-    if (isSearchMode) {
-      return searchResults.map(e => ({
-        id: e.id,
-        label: e.title,
-        description: e.tags?.join(', ') || '',
-        icon: getEntityTypeIcon(e.type, e),
-        action: () => { setActiveEntityId(e.id); close(); },
-        type: 'entity' as const,
-        entityType: e.type,
-        tags: e.tags,
-      }));
-    }
-    // Default: all commands
-    return allCommands.map(c => ({
-        id: c.id,
-        label: c.label,
-        description: c.description,
-        icon: c.icon,
-        shortcut: c.shortcut,
-        action: c.action,
-        type: 'command' as const,
-    }));
-  }, [isCommandMode, isSearchMode, filteredCommands, searchResults, allCommands, setActiveEntityId, close]);
-
-  // Clamp activeIndex when items change
-  useEffect(() => {
-    if (activeIndex >= items.length && items.length > 0) {
-      setActiveIndex(items.length - 1);
-    }
-    // Update scroll fade when results change
-    requestAnimationFrame(() => {
-      updateScrollFade(listRef.current);
-    });
-  }, [items.length, activeIndex, updateScrollFade]);
-
-  // Scroll active item into view
-  useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-index="${activeIndex}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex]);
-
-  // Keyboard navigation
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setActiveIndex(i => Math.min(i + 1, items.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex(i => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (items[activeIndex]) {
-        items[activeIndex].action();
+  const recentPages = useMemo(() => {
+    const out: Entity[] = [];
+    const seen = new Set<string>();
+    for (const id of recentEntityIds) {
+      const e = entities.find((x) => x.id === id && (x.type === 'note' || x.type === 'canvas'));
+      if (e && !seen.has(e.id)) {
+        seen.add(e.id);
+        out.push(e);
       }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setOpen(false);
+      if (out.length === 3) break;
     }
-  }, [items, activeIndex, setOpen]);
+    return out;
+  }, [recentEntityIds, entities]);
 
-  if (!shouldRender) return null;
+  const noMatchAsk = !isCommandMode && q.length > 0 && matches.length === 0;
+  const askActive = !isCommandMode && (askMode || noMatchAsk);
+  const showSend = askActive && q.length > 0;
 
-  const sectionLabel = isCommandMode
-    ? 'Commands'
-    : isSearchMode
-      ? 'Results'
-      : 'Actions & Commands';
+  // ── Sections for the current state ────────────────────────────────────────
+  const sections: Section[] = useMemo(() => {
+    const tiles: Omit<Entry, 'idx'>[] = recommended.map((a) => ({ key: a.key, label: a.label, Icon: a.Icon, color: a.color, run: a.run }));
+    const pageEntry = (e: Entity): Omit<Entry, 'idx'> => ({
+      key: e.id,
+      label: stripHtml(e.title || 'Untitled'),
+      Icon: entityIcon(e),
+      run: () => {
+        setActiveEntityId(e.id);
+        close();
+      },
+    });
+    const out: Section[] = [];
+    if (showSend && !noMatchAsk) {
+      // Explicit Ask toggle with text: only the send hint is shown (matches the launcher behaviour).
+      return out;
+    }
+    if (isCommandMode) {
+      if (filteredCommands.length > 0) {
+        out.push({
+          key: 'commands',
+          label: 'Commands',
+          kind: 'rows',
+          entries: filteredCommands.map((c) => ({ key: c.id, label: c.label, sub: c.shortcut, Icon: c.Icon, color: c.color, run: c.run })),
+        });
+      } else {
+        out.push({ key: 'actions', label: 'Recommended', kind: 'tiles', entries: tiles });
+      }
+      return out;
+    }
+    if (q.length > 0) {
+      if (matches.length > 0) {
+        out.push({ key: 'pages', label: 'Pages', kind: 'rows', entries: matches.map(pageEntry) });
+      } else {
+        // Nothing found → the AI fallback: recommended actions stay available.
+        out.push({ key: 'actions', label: 'Recommended', kind: 'tiles', entries: tiles });
+      }
+      return out;
+    }
+    // Default state: recommended actions + recent pages.
+    out.push({ key: 'actions', label: 'Actions', kind: 'tiles', entries: tiles });
+    if (recentPages.length > 0) {
+      out.push({ key: 'recent', label: 'Recent', kind: 'rows', entries: recentPages.map(pageEntry) });
+    }
+    return out;
+  }, [recommended, filteredCommands, matches, recentPages, showSend, noMatchAsk, isCommandMode, q.length, setActiveEntityId, close]);
+
+  // Assign flat indices in render order for arrow-key navigation.
+  const entries: Entry[] = useMemo(() => {
+    const flat: Entry[] = [];
+    for (const sec of sections) {
+      for (const e of sec.entries) {
+        const withIdx = { ...e, idx: flat.length };
+        flat.push(withIdx);
+      }
+    }
+    return flat;
+  }, [sections]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, askMode]);
+
+  useEffect(() => {
+    if (activeIdx >= entries.length && entries.length > 0) setActiveIdx(entries.length - 1);
+  }, [entries.length, activeIdx]);
+
+  useEffect(() => {
+    const el = listRef.current?.querySelector(`[data-index="${activeIdx}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx]);
+
+  const submit = useCallback(() => {
+    if (showSend) {
+      if (q) askAI(q);
+      return;
+    }
+    const target = entries[Math.min(activeIdx, entries.length - 1)];
+    target?.run();
+  }, [showSend, q, askAI, entries, activeIdx]);
+
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (entries.length) setActiveIdx((i) => (i + 1) % entries.length);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (entries.length) setActiveIdx((i) => (i - 1 + entries.length) % entries.length);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    },
+    [entries.length, submit, close],
+  );
+
+  if (!isOpen) return null;
+
+  const sectionLabel = (text: string) => (
+    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{text}</div>
+  );
+
+  const renderTile = (e: Entry) => {
+    const active = e.idx === activeIdx;
+    return (
+      <button
+        key={e.key}
+        type="button"
+        data-index={e.idx}
+        onMouseEnter={() => setActiveIdx(e.idx)}
+        onClick={e.run}
+        className={cn(
+          'flex h-11 items-center gap-2 rounded-[10px] border p-2 text-left text-[13px] font-medium tracking-wide transition-colors',
+          active
+            ? 'border-[var(--bone-30)] bg-[var(--bone-6)] text-[var(--bone-100)]'
+            : 'border-[var(--bone-10)] bg-[var(--bone-3)] text-[var(--bone-90)] hover:border-[var(--bone-30)] hover:bg-[var(--bone-6)]',
+        )}
+      >
+        <PageTypeChip color={e.color ?? ACTION_COLORS.note} icon={e.Icon} />
+        <span className="min-w-0 flex-1 truncate">{e.label}</span>
+      </button>
+    );
+  };
+
+  const renderRow = (e: Entry) => {
+    const active = e.idx === activeIdx;
+    return (
+      <button
+        key={e.key}
+        type="button"
+        data-index={e.idx}
+        onMouseEnter={() => setActiveIdx(e.idx)}
+        onClick={e.run}
+        className={cn('flowr-menu-item', active && 'bg-[var(--hover-bg)]')}
+      >
+        {e.color ? (
+          <PageTypeChip color={e.color} icon={e.Icon} />
+        ) : (
+          <e.Icon strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" />
+        )}
+        <span className="min-w-0 flex-1 truncate">{e.label}</span>
+        {e.sub ? <span className="shrink-0 pl-2 text-[11.5px] text-[var(--bone-35)]">{e.sub}</span> : null}
+      </button>
+    );
+  };
+
+  // Flatten sections with global indices for rendering.
+  let cursor = 0;
+  const indexedSections = sections.map((sec) => ({
+    ...sec,
+    entries: sec.entries.map((e) => ({ ...e, idx: cursor++ })),
+  }));
 
   return (
-    <div 
-      className={cn(
-        "fixed inset-0 z-[300] flex items-start justify-center pt-[15vh]",
-        isClosing && "pointer-events-none"
-      )} 
-      onClick={() => setOpen(false)}
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
-
-      {/* Palette */}
-      <div
-        className="relative w-full max-w-[640px] bg-[var(--color-panel)] border border-[var(--bone-12)] rounded-[var(--radius-big)] overflow-hidden shadow-2xl"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Search Input */}
-        <div className="flex items-center px-5 py-4 border-b border-[var(--bone-6)]">
-          <div className="w-5 h-5 shrink-0 flex items-center justify-center mr-3">
-            {isCommandMode ? (
-              <Command strokeWidth={2} className="w-4.5 h-4.5 text-accent" />
-            ) : (
-              <Search strokeWidth={2} className="w-4.5 h-4.5 text-[var(--bone-30)]" />
-            )}
-          </div>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={e => { setQuery(e.target.value); setActiveIndex(0); }}
-            onKeyDown={handleKeyDown}
-            placeholder="Search pages, tags, or type / for commands..."
-            className="flex-1 bg-transparent outline-none text-foreground text-[15px] placeholder:text-[var(--bone-30)] caret-accent"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          {query && (
-            <button
-              onClick={() => { setQuery(''); setActiveIndex(0); inputRef.current?.focus(); }}
-              className="p-1 rounded-[var(--radius-small)] text-[var(--bone-30)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] ml-2"
-            >
-              <X strokeWidth={2} className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Results */}
-        <div 
-          ref={listRef} 
-          onScroll={onScroll}
-          className="max-h-[480px] overflow-y-auto scrollbar-none py-2 px-2 flex flex-col gap-[3px]"
+    <div className="fixed inset-0 z-[300] flex items-start justify-center pt-[14vh]" onClick={close}>
+      <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" />
+      <div className="relative w-full max-w-[560px] px-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="overflow-hidden rounded-[14px] border border-[var(--bone-12)] bg-[var(--app-panel)] shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+          style={{
+            height: contentH != null ? contentH : undefined,
+            transition: contentH != null ? 'height 180ms cubic-bezier(0.2, 0.8, 0.2, 1)' : undefined,
+          }}
         >
-          {/* Section label */}
-          {items.length > 0 && (
-            <div className="px-3 pt-1 pb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--bone-30)]">
-                {sectionLabel}
-              </span>
-            </div>
-          )}
-
-          {items.length === 0 && query.trim() && (
-            <div className="px-4 py-8 text-center">
-              <p className="text-sm text-[var(--bone-30)]">No results found</p>
-              <p className="text-xs text-[var(--bone-30)] mt-1 opacity-60">
-                Try a different search or type <span className="text-accent font-mono">/</span> for commands
-              </p>
-            </div>
-          )}
-
-          {items.map((item, idx) => (
-            <button
-              key={item.id}
-              data-index={idx}
-              onClick={item.action}
-              onMouseEnter={() => setActiveIndex(idx)}
-              className={cn(
-                "w-full flex items-center gap-2 px-2 py-1.5 rounded-[var(--radius-8)] text-left group",
-                activeIndex === idx
-                  ? "bg-[var(--bone-15)] text-[var(--bone-100)]"
-                  : "text-[var(--bone-70)] hover:bg-[var(--bone-15)] hover:text-[var(--bone-100)]"
+          <div ref={contentRef} className="flex flex-col">
+            {/* Search / Ask input with the star toggle ↔ blue send morph */}
+            <div className="flex items-center gap-2.5 px-3.5 py-3">
+              {isCommandMode ? (
+                <CommandIcon strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-50)]" />
+              ) : (
+                <Search strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-35)]" />
               )}
-            >
-              <div className={cn(
-                "w-6 h-6 flex items-center justify-center shrink-0",
-                activeIndex === idx ? "text-[var(--bone-100)]" : "text-[var(--bone-70)]"
-              )}>
-                {item.icon}
-              </div>
-              <div className="flex-1 min-w-0 flex items-center gap-2 text-fade">
-                <p className="text-[13px] font-medium tracking-wide shrink-0">{item.label}</p>
-                {item.description && (
-                  <p className="text-[11px] text-[var(--bone-30)] opacity-80">{item.description}</p>
-                )}
-              </div>
-              {'tags' in item && (item as any).tags?.length > 0 && (
-                <div className="flex items-center gap-1 shrink-0 ml-2">
-                  {((item as any).tags as string[]).slice(0, 2).map((tag: string) => (
-                    <span key={tag} className="px-1.5 py-0.5 rounded-full bg-[var(--app-dark)] text-[9px] font-bold text-[var(--bone-30)] uppercase tracking-wider">
-                      <Hash strokeWidth={2} className="w-2 h-2 inline mr-0.5 -mt-px" />{tag}
-                    </span>
-                  ))}
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder={askMode ? 'Ask Flowr anything…' : 'Search pages or ask Flowr…'}
+                aria-label="Search pages or ask Flowr"
+                className="min-w-0 flex-1 bg-transparent text-[14.5px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {showSend ? (
+                <button
+                  type="button"
+                  aria-label="Send message"
+                  onClick={() => q && askAI(q)}
+                  className="btn-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--brand-blue)] text-white hover:brightness-110"
+                >
+                  <ArrowUpIcon className="h-4 w-4" strokeWidth={2.4} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-pressed={askActive}
+                  aria-label="Toggle Ask"
+                  title="Ask Flowr"
+                  onClick={() => {
+                    setAskMode((v) => !v);
+                    inputRef.current?.focus();
+                  }}
+                  className={cn(
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] transition-colors',
+                    askActive
+                      ? 'bg-[color-mix(in_srgb,var(--brand-blue)_22%,transparent)] text-[var(--brand-blue)]'
+                      : 'text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="block h-[17px] w-[17px] bg-current"
+                    style={{
+                      WebkitMaskImage: "url('/Main brand icons/Ai star.svg')",
+                      WebkitMaskSize: 'contain',
+                      WebkitMaskRepeat: 'no-repeat',
+                      WebkitMaskPosition: 'center',
+                      maskImage: "url('/Main brand icons/Ai star.svg')",
+                      maskSize: 'contain',
+                      maskRepeat: 'no-repeat',
+                      maskPosition: 'center',
+                    }}
+                  />
+                </button>
+              )}
+            </div>
+
+            {/* Body */}
+            <ScrollFade innerRef={listRef} className="flex max-h-[min(54vh,420px)] flex-col gap-1 overflow-y-auto px-1.5 pb-1.5">
+              {noMatchAsk && (
+                <div className="px-2 pb-0.5 pt-1 text-[12.5px] text-[var(--bone-35)]">
+                  No pages match “{q}”
                 </div>
               )}
-              {'entityType' in item && (
-                <span className="text-[10px] font-bold text-[var(--bone-30)] uppercase tracking-wider shrink-0 ml-2">
-                  {(item as any).entityType}
-                </span>
-              )}
-              {((item as any).shortcut) && (
-                <div className="flex items-center gap-0.5 shrink-0 ml-2">
-                  <span className="px-1.5 py-0.5 rounded-[var(--radius-small)] bg-[var(--app-dark)] text-[10px] font-mono text-[var(--bone-30)] group-hover:text-[var(--bone-70)]">
-                    {(item as any).shortcut}
-                  </span>
+              {isCommandMode && filteredCommands.length === 0 && (
+                <div className="px-2 pb-0.5 pt-1 text-[12.5px] text-[var(--bone-35)]">
+                  No matching commands
                 </div>
               )}
-            </button>
-          ))}
-
-
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end px-5 py-3 border-t border-[var(--bone-6)] bg-[var(--bone-3)]">
-          <div className="flex items-center gap-4 text-[10px] text-[var(--bone-30)] font-medium tracking-wide">
-            <span className="flex items-center gap-1">
-              <ArrowUp strokeWidth={2} className="w-2.5 h-2.5" />
-              <ArrowDown strokeWidth={2} className="w-2.5 h-2.5" />
-              Navigate
-            </span>
-            <span className="flex items-center gap-1">
-              <CornerDownLeft strokeWidth={2} className="w-2.5 h-2.5" />
-              Open
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1 py-0.5 rounded bg-[var(--app-dark)] text-[9px] font-bold">ESC</kbd>
-              Close
-            </span>
+              {indexedSections.map((sec, i) => (
+                <div key={sec.key}>
+                  {sectionLabel(sec.label)}
+                  {sec.kind === 'tiles' ? (
+                    <div className="grid grid-cols-2 gap-1.5 px-0.5">{sec.entries.map(renderTile)}</div>
+                  ) : (
+                    <div className="flex flex-col gap-[1px]">{sec.entries.map(renderRow)}</div>
+                  )}
+                  {i < indexedSections.length - 1 && <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />}
+                </div>
+              ))}
+              {showSend && (
+                <p className="px-2 pb-0.5 pt-1.5 text-[11.5px] text-[var(--bone-35)]">↵ Ask Flowr — opens chat</p>
+              )}
+            </ScrollFade>
           </div>
         </div>
       </div>
@@ -406,17 +496,20 @@ export function CommandPalette() {
   );
 }
 
-// Helper to get entity icon
-function getEntityTypeIcon(type: EntityType, entity?: Entity) {
-  const cls = "w-4 h-4";
-  if ((type === 'folder' || type === 'workspace') && entity?.icon) {
-    const CustomIcon = getEntityIcon(entity.icon);
-    return <CustomIcon strokeWidth={2} className={cls} />;
-  }
+// Helper to get an entity's icon (custom icon, canvas frame, note file, folder…)
+function entityIcon(typeOrEntity: EntityType | Entity, entity?: Entity): IconType {
+  const e = typeof typeOrEntity === 'string' ? entity : typeOrEntity;
+  const type = typeof typeOrEntity === 'string' ? typeOrEntity : typeOrEntity.type;
+  if ((type === 'folder' || type === 'workspace') && e?.icon) return getEntityIcon(e.icon) as unknown as IconType;
   switch (type) {
-    case 'canvas': return <Frame strokeWidth={2} className={cls} />;
-    case 'note': return <FileText strokeWidth={2} className={cls} />;
-    case 'workspace': return <Folder strokeWidth={2} className={cls} />;
-    default: return <Frame strokeWidth={2} className={cls} />;
+    case 'canvas':
+      return Frame as unknown as IconType;
+    case 'workspace':
+      return Folder as unknown as IconType;
+    case 'folder':
+      return Folder as unknown as IconType;
+    case 'note':
+    default:
+      return FileText as unknown as IconType;
   }
 }
