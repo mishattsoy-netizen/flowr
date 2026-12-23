@@ -46,6 +46,7 @@ import {
   type SlashMenuState,
 } from './EditorMenus';
 import { TableChrome } from './TableChrome';
+import { MediaChrome } from './MediaChrome';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 
 interface SolidNoteEditorProps {
@@ -601,11 +602,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             .focus()
             .insertContent({
               type: 'image',
-              attrs: { src, alt: file.name.replace(/\.[^.]+$/, ''), title: null },
+              attrs: { src, alt: file.name.replace(/\.[^.]+$/, ''), title: null, mediaWidth: 2 },
             })
             .run();
         } else {
-          ed.chain().focus().insertContent({ type: 'video', attrs: { src } }).run();
+          ed.chain().focus().insertContent({ type: 'video', attrs: { src, mediaWidth: 2 } }).run();
         }
       };
       reader.readAsDataURL(file);
@@ -1062,6 +1063,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       ) : null}
 
       {editor ? <TableChrome editor={editor} /> : null}
+      {editor ? <MediaChrome editor={editor} /> : null}
 
       {slashMenu ? (
         <SlashMenu

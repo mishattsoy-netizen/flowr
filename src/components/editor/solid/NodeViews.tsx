@@ -398,8 +398,21 @@ export function FlowrRefView(props: NodeViewProps) {
 
 function mediaWidthPercent(raw: unknown): string | undefined {
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0 || n >= 4) return undefined;
+  // Default media size is half the note width so two items can sit side by side.
+  if (!Number.isFinite(n) || n <= 0) return '50%';
+  if (n >= 4) return '100%';
   return `${Math.round((n / 4) * 100)}%`;
+}
+
+function openMediaViewer(srcRaw: unknown, kind: 'image' | 'video', caption: string) {
+  const src = attrStr(srcRaw);
+  if (!src) return;
+  useStore.getState().openModal({
+    kind: 'mediaViewer',
+    url: resolveMediaSrc(src),
+    mediaType: kind,
+    title: caption || undefined,
+  });
 }
 
 export function ImageView(props: NodeViewProps) {
@@ -407,12 +420,24 @@ export function ImageView(props: NodeViewProps) {
   const alt = attrStr(props.node.attrs.alt);
   const align = attrStr(props.node.attrs.textAlign);
   const width = mediaWidthPercent(props.node.attrs.mediaWidth);
+  const select = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = props.getPos?.();
+    if (typeof pos === 'number') props.editor.commands.setNodeSelection(pos);
+  };
   return (
     <NodeViewWrapper
       as="div"
-      className="flowr-image-node my-3 flex flex-col gap-1.5"
+      className={cn('flowr-image-node my-3 flex flex-col gap-1.5', props.selected && 'is-selected')}
       style={{ alignItems: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start' }}
       contentEditable={false}
+      onClick={select}
+      onDoubleClick={(e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMediaViewer(props.node.attrs.src, 'image', alt);
+      }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -434,8 +459,24 @@ export function ImageView(props: NodeViewProps) {
 export function VideoView(props: NodeViewProps) {
   const src = resolveMediaSrc(props.node.attrs.src);
   const width = mediaWidthPercent(props.node.attrs.mediaWidth);
+  const select = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = props.getPos?.();
+    if (typeof pos === 'number') props.editor.commands.setNodeSelection(pos);
+  };
   return (
-    <NodeViewWrapper as="div" className="flowr-video-node my-3" contentEditable={false}>
+    <NodeViewWrapper
+      as="div"
+      className={cn('flowr-video-node my-3', props.selected && 'is-selected')}
+      contentEditable={false}
+      onClick={select}
+      onDoubleClick={(e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMediaViewer(props.node.attrs.src, 'video', '');
+      }}
+    >
       <video
         src={src}
         controls
@@ -452,7 +493,16 @@ export function MediaItemView(props: NodeViewProps) {
   const kind = attrStr(props.node.attrs.kind) || 'image';
   const caption = attrStr(props.node.attrs.caption);
   return (
-    <NodeViewWrapper as="figure" className="flowr-media-item m-0 min-w-0" contentEditable={false}>
+    <NodeViewWrapper
+      as="figure"
+      className="flowr-media-item m-0 min-w-0"
+      contentEditable={false}
+      onDoubleClick={(e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMediaViewer(props.node.attrs.src, kind === 'video' ? 'video' : 'image', caption);
+      }}
+    >
       {kind === 'video' ? (
         <video src={src} controls preload="metadata" className="h-full w-full rounded-[10px] bg-black/40 object-cover" />
       ) : (
@@ -476,7 +526,17 @@ export function MediaGridView(props: NodeViewProps) {
       ? attrWidth
       : Math.min(4, Math.max(1, childCount));
   return (
-    <NodeViewWrapper as="div" className="flowr-media-grid-node my-3" contentEditable={false}>
+    <NodeViewWrapper
+      as="div"
+      className={cn('flowr-media-grid-node my-3', props.selected && 'is-selected')}
+      contentEditable={false}
+      onClick={(e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const pos = props.getPos?.();
+        if (typeof pos === 'number') props.editor.commands.setNodeSelection(pos);
+      }}
+    >
       <NodeViewContent
         as="div"
         className="flowr-media-grid grid gap-2"

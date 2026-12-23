@@ -3279,6 +3279,18 @@ a:focus:not(:focus-visible),
 .flowr-image-node img,
 .flowr-video-node video {
   max-height: 70vh;
+  cursor: pointer;
+}
+
+.flowr-image-node.is-selected img,
+.flowr-video-node.is-selected video {
+  outline: 1px solid var(--brand-blue);
+  outline-offset: 3px;
+}
+
+.flowr-media-grid-node.is-selected .flowr-media-grid {
+  outline: 1px solid var(--brand-blue);
+  outline-offset: 3px;
 }
 
 .flowr-video-node video {

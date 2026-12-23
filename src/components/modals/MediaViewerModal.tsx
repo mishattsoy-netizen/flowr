@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { X, Copy, Check, Download, FileText } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -86,10 +86,10 @@ export function MediaViewerModal() {
       if (e.deltaY < 0) {
         newScale = Math.min(scale + zoomFactor, 3.5);
       } else {
-        newScale = Math.max(scale - zoomFactor, 1);
+        newScale = Math.max(scale - zoomFactor, 0.5);
       }
       
-      if (newScale === 1) {
+      if (newScale <= 1) {
         setOffset({ x: 0, y: 0 });
       }
       setScale(newScale);
@@ -291,6 +291,14 @@ export function MediaViewerModal() {
                 setDragStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
               }}
             />
+          ) : mediaType === 'video' ? (
+            <video
+              src={url}
+              controls
+              autoPlay
+              className="rounded-xl shadow-2xl max-h-[80vh] max-w-[90vw] bg-black"
+              onClick={(e) => e.stopPropagation()}
+            />
           ) : (
             <div className="bg-white/5 border border-[var(--bone-12)] p-12 rounded-[2.5rem] flex flex-col items-center gap-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}>
@@ -311,6 +319,40 @@ export function MediaViewerModal() {
           )}
         </div>
       </div>
+
+      {/* Zoom controls for images */}
+      {mediaType === 'image' ? (
+        <div
+          className="absolute bottom-6 right-6 z-[1010] flex items-center gap-1 rounded-[10px] border border-[var(--bone-12)] bg-[var(--sys-color)] p-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => {
+              setScale((prev) => {
+                const next = Math.max(0.5, prev - 0.25);
+                if (next <= 1) setOffset({ x: 0, y: 0 });
+                return next;
+              });
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="min-w-[46px] text-center text-[12px] tabular-nums text-[var(--bone-70)]">
+            {Math.round(scale * 100)}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => setScale((prev) => Math.min(3.5, prev + 0.25))}
+            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
 
       {/* Side Description Drawer */}
       <div 
