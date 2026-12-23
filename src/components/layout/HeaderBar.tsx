@@ -220,20 +220,17 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
  * focus immediately, the 3 most recently opened/edited pages, and the New list.
  * Arrow keys move the highlight, Enter runs it, Escape closes.
  */
-/** Split v2 column controls (5l.2): per-column back/forward history, swap and the radio lock.
- *  Same size/style as the other column-header buttons and only shown while the column header is hovered. */
+/** Per-column control (5l.2): the radio lock, hover-revealed. Swap/back/forward live elsewhere
+ *  (swap is a single global split control; chat columns lock from the chat pane's own header). */
 function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; isDesktopEnv: boolean }) {
-  const hist = useStore(s => s.columnHistory[column]);
   const colId = useStore(s => (column === 'left' ? s.splitViewLeftId : s.splitViewRightId));
   const locked = useStore(s => s.splitViewLocked === column);
-  const columnBack = useStore(s => s.columnBack);
-  const columnForward = useStore(s => s.columnForward);
-  const swapColumns = useStore(s => s.swapColumns);
   const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
+  if (!colId || colId === 'chat') return null;
   const btn = cn(
     'flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 cursor-pointer transition-opacity',
     isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7',
-    'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25 disabled:pointer-events-none',
+    'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
   );
   return (
     <div
@@ -242,26 +239,10 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
         locked ? 'opacity-100' : 'opacity-0 group-hover/split-header:opacity-100 focus-within:opacity-100',
       )}
     >
-      <Tooltip content="Back">
-        <button aria-label={`${column} column back`} disabled={hist.idx <= 0} onClick={() => columnBack(column)} className={btn}>
-          <ChevronLeft strokeWidth={2} className="w-4 h-4" />
-        </button>
-      </Tooltip>
-      <Tooltip content="Forward">
-        <button aria-label={`${column} column forward`} disabled={hist.idx >= hist.stack.length - 1} onClick={() => columnForward(column)} className={btn}>
-          <ChevronRight strokeWidth={2} className="w-4 h-4" />
-        </button>
-      </Tooltip>
-      <Tooltip content="Swap columns">
-        <button aria-label="Swap columns" onClick={() => swapColumns()} className={btn}>
-          <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
-        </button>
-      </Tooltip>
       <Tooltip content={locked ? 'Unlock column' : 'Lock column'}>
         <button
           aria-label={locked ? 'Unlock column' : 'Lock column'}
           aria-pressed={locked}
-          disabled={!colId}
           onClick={() => setSplitViewLocked(column)}
           className={cn(btn, locked && 'opacity-100')}
           style={locked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
@@ -442,6 +423,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const isTempChat = useChatStore(s => s.mode === 'temp');
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleSplitView = useStore(s => s.toggleSplitView);
+  const swapColumns = useStore(s => s.swapColumns);
   const selectedSidebarIds = useStore(s => s.selectedSidebarIds);
   const splitViewActive = useStore(s => s.splitViewActive);
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
@@ -1076,6 +1058,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             <Tooltip content="Reset ratio">
               <button onClick={() => setSplitViewPosition(50)} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
                 <RotateCcw strokeWidth={2} className="w-4 h-4" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Swap columns">
+              <button onClick={swapColumns} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
+                <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
               </button>
             </Tooltip>
           </div>
