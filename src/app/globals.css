@@ -3380,8 +3380,20 @@ html.flowr-cursor-col-drag * {
 }
 
 html.flowr-cursor-col-resize,
-html.flowr-cursor-col-resize * {
+html.flowr-cursor-col-resize *,
+html.flowr-pane-resizing,
+html.flowr-pane-resizing * {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 4v20M10 8l-4 6 4 6M18 8l4 6-4 6' fill='none' stroke='%23121212' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' opacity='.85'/%3E%3Cpath d='M14 4v20M10 8l-4 6 4 6M18 8l4 6-4 6' fill='none' stroke='%23f0efe6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 14 14, ew-resize !important;
+}
+
+/* While resizing sidebars / split panes / table columns (or dragging table handles), block every
+   hover/pointer target in the app and keep the resize/drag cursor everywhere. Window-level
+   mousemove/mouseup listeners keep driving the drag; no button, row or control can hover or click. */
+html.flowr-pane-resizing body *,
+html.flowr-cursor-col-resize body *,
+html.flowr-cursor-row-drag body *,
+html.flowr-cursor-col-drag body * {
+  pointer-events: none !important;
 }
 
 
