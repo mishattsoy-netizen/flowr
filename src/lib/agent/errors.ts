@@ -8,6 +8,7 @@ export type AgentErrorCode =
   | 'missing_api_key'
   | 'invalid_api_key'
   | 'model_not_found'
+  | 'model_no_endpoints'
   | 'local_server_down'
   | 'model_not_loaded'
   | 'rate_limited'
@@ -136,6 +137,23 @@ export function classifyAgentError(input: AgentErrorInput): AgentErrorInfo {
     }
   }
 
+  // Provider lists the model in its public catalogue (so it shows in the picker), but no endpoint
+  // serves it for this request — most commonly because the model has no tool-capable endpoints.
+  const noToolEndpoint = /no endpoints? found.*tool|support tool use|does not support tool use|tools? (?:are )?not supported/i.test(msg)
+  if (noToolEndpoint || /no endpoints? found|no provider (?:found|available)|provider routing/i.test(msg)) {
+    const modelLabel = input.model ? `“${input.model}”` : 'This model'
+    return {
+      ...base,
+      code: 'model_no_endpoints',
+      title: noToolEndpoint ? 'This model can’t use tools' : 'No active endpoint for this model',
+      message: noToolEndpoint
+        ? `${pName} lists ${modelLabel} in its catalogue, but none of its endpoints support tool use — Flowr needs tool support to run its agent.`
+        : `${pName} lists ${modelLabel} in its catalogue, but no endpoint is currently serving it for this request.`,
+      hint: 'Models in the picker come from the provider’s public catalogue, so a listed model can still be unavailable once selected. Pick a model that supports tools.',
+      actions: [action('open_models', 'Choose model', 'primary')],
+    }
+  }
+
   if (
     status === 404 ||
     /model.*(not found|does not exist|unavailable)|no such model|unknown model|model_not_found|no model is selected|select a model|choose one in settings/i.test(msg)
@@ -145,7 +163,9 @@ export function classifyAgentError(input: AgentErrorInput): AgentErrorInfo {
       code: 'model_not_found',
       title: 'Model not found',
       message: input.model ? `${pName} can’t find “${input.model}”.` : 'The selected model is not available from this provider.',
-      hint: local ? 'Download/pull the model or pick another one.' : 'Check the model name or pick another model.',
+      hint: local
+        ? 'Download/pull the model or pick another one.'
+        : 'Models in the picker come from the provider’s catalogue, which can include entries with no active endpoint. Pick another model.',
       actions: [action('open_models', local ? 'Check local server' : 'Choose model', 'primary'), action('retry', 'Retry')],
     }
   }

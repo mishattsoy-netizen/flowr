@@ -37,6 +37,27 @@ describe('agent error taxonomy', () => {
     expect(timeout.actions[0].id).toBe('retry')
   })
 
+  it('explains a catalogue model with no tool-capable endpoints instead of “model not found”', () => {
+    const info = classifyAgentError({
+      message:
+        'Model "google/lyria-4" was not found (HTTP 404). HTTP 404: No endpoints found that support tool use. Try disabling "list_content".',
+      provider: 'openrouter',
+      model: 'google/lyria-4',
+      status: 404,
+    })
+    expect(info.code).toBe('model_no_endpoints')
+    expect(info.title).toBe('This model can’t use tools')
+    expect(info.message).toContain('google/lyria-4')
+    expect(info.message).toContain('catalogue')
+    expect(info.message).toContain('tool use')
+    expect(info.hint).toContain('picker')
+    expect(info.actions.map((a) => a.id)).toEqual(['open_models'])
+    expect(info.actions[0].label).toBe('Choose model')
+    const plain = classifyAgentError({ message: 'model not found', provider: 'openrouter', model: 'x/y', status: 404 })
+    expect(plain.code).toBe('model_not_found')
+    expect(plain.hint).toContain('catalogue')
+  })
+
   it('maps 5xx and network drops without losing retry', () => {
     const server = classifyAgentError({ message: 'Internal server error', status: 500, provider: 'gemini' })
     expect(server.code).toBe('provider_error')

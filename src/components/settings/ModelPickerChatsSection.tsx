@@ -408,14 +408,14 @@ export function ModelPickerChatsSection({
         <Tooltip content={priceTip} delay={250} ignoreSuppression>
           <div
             className={cn(
-              "w-[132px] shrink-0 pt-0.5 text-right text-[12px] font-medium leading-snug tabular-nums",
+              "flex h-8 w-[132px] shrink-0 items-center justify-end text-right text-[12px] font-medium leading-none tabular-nums",
               pricing ? "text-[var(--bone-70)]" : "text-[var(--bone-35)]",
             )}
           >
             {priceLabel}
           </div>
         </Tooltip>
-        <div className="flex w-[82px] shrink-0 items-center justify-end gap-3 pt-0.5">
+        <div className="flex h-8 w-[82px] shrink-0 items-center justify-end gap-3">
           <Tooltip content={fav ? "Favourite" : "Add to favourites"} delay={200} ignoreSuppression>
             <button
               type="button"
@@ -441,7 +441,7 @@ export function ModelPickerChatsSection({
             aria-checked={shown}
             aria-label={`Show ${o.label} in the chat picker`}
             onClick={() => togglePickerPref("hidden_models", o.key)}
-            className={cn("shrink-0 rounded-full", FOCUS_RING)}
+            className={cn("flex h-8 shrink-0 items-center rounded-full", FOCUS_RING)}
           >
             <Switch checked={shown} />
           </button>
