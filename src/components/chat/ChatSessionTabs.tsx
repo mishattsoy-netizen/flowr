@@ -311,7 +311,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               key={tab.key}
               style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
               className={cn(
-                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 pr-[5px] transition-colors',
+                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 pr-[4px] transition-colors',
                 tab.active
                   ? 'border border-[var(--bone-10)] bg-sidebar'
                   : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',

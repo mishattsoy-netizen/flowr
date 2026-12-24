@@ -154,7 +154,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
               : "border border-[var(--bone-10)] bg-sidebar"
           )}
         />
-        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 5 }}>
+        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
           {Icon && (
             <Icon
               strokeWidth={2}
@@ -990,7 +990,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       />
 
                       {/* ——— Content ——— */}
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 5 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
                         {Icon && (
                           <Icon
                             strokeWidth={2}

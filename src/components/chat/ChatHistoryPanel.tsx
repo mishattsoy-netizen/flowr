@@ -150,7 +150,7 @@ export function ChatHistoryPanel() {
                         ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                         : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                     )}
-                    style={{ paddingLeft: '10px', paddingRight: '5px' }}
+                    style={{ paddingLeft: '10px', paddingRight: '4px' }}
                     onClick={() => loadConversation(conv.id)}
                   >
                     {editingId === conv.id ? (

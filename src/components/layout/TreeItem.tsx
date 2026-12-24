@@ -1076,7 +1076,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[15px]",
           )}
-          style={{ paddingLeft: `${10 + depth * 20}px`, paddingRight: '5px', ...rowStyle }}
+          style={{ paddingLeft: `${10 + depth * 20}px`, paddingRight: '4px', ...rowStyle }}
         >
           <div className={cn(
             "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",

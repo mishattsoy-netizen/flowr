@@ -268,7 +268,7 @@ function TrackerWorkspaceItem({
             : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
           "text-[15px]"
         )}
-        style={{ paddingLeft: '10px', paddingRight: '5px' }}
+        style={{ paddingLeft: '10px', paddingRight: '4px' }}
       >
         {/* Icon & Hover Chevron Overlay */}
         <div className="relative flex items-center justify-center w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100">
@@ -362,7 +362,7 @@ function TrackerWorkspaceItem({
                         : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                       "text-[15px]"
                     )}
-                    style={{ paddingLeft: '26px', paddingRight: '5px' }}
+                    style={{ paddingLeft: '26px', paddingRight: '4px' }}
                   >
                     <div className={cn(
                       "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
@@ -1843,7 +1843,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                           : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                                         "text-[15px]"
                                       )}
-                                      style={{ paddingLeft: '10px', paddingRight: '5px' }}
+                                      style={{ paddingLeft: '10px', paddingRight: '4px' }}
                                     >
                                       <div className={cn(
                                         "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",

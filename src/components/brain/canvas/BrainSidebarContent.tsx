@@ -401,7 +401,7 @@ export function BrainSidebarContent() {
                     ? "!bg-[var(--bone-10)] text-[var(--bone-100)] font-normal"
                     : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
                 )}
-                style={{ paddingLeft: '8px', paddingRight: '5px', userSelect: 'none' }}
+                style={{ paddingLeft: '8px', paddingRight: '4px', userSelect: 'none' }}
               >
                 <div
                   className={cn(
@@ -542,7 +542,7 @@ export function BrainSidebarContent() {
                             "border border-transparent text-[14px] cursor-pointer outline-none focus:outline-none focus-visible:outline-none",
                             "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
                           )}
-                          style={{ paddingLeft: '26px', paddingRight: '5px', userSelect: 'none' }}
+                          style={{ paddingLeft: '26px', paddingRight: '4px', userSelect: 'none' }}
                         >
                           <div className="w-[14px] shrink-0 flex items-center justify-center text-[var(--bone-100)] opacity-70 group-hover:opacity-100">
                             <Icon strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
