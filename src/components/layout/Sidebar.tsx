@@ -12,7 +12,7 @@ import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { IconPicker } from './IconPicker';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -57,7 +57,7 @@ function DroppableZone({ id, children, className }: { id: string, children: Reac
   return <div ref={ref} className={className}>{children}</div>;
 }
 
-function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolean, onClick: () => void }) {
+function SidebarMainTab({ tab, isActive, onClick, iconOnly = false }: { tab: any, isActive: boolean, onClick: () => void, iconOnly?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -68,22 +68,67 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
     });
   }, [tab.id]);
 
-  return (
+  const btn = (
     <button
       ref={ref}
       data-tour-id={`nav-${tab.id}`}
       onClick={onClick}
+      aria-label={tab.label}
       className={cn(
-        "relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-[8px] transition-colors duration-300 font-semibold text-[13px] tracking-wide",
+        "relative z-10 flex-1 flex items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide",
+        iconOnly ? "gap-0" : "gap-1.5",
         isActive
           ? "text-[var(--bone-100)]"
           : "text-[var(--bone-60)] hover:text-[var(--bone-100)]"
       )}
     >
-      <tab.icon className="w-[18px] h-[18px]" strokeWidth={2} />
-      <span>{tab.label}</span>
+      <tab.icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+      <span
+        className="sidebar-tab-label inline-block overflow-hidden whitespace-nowrap"
+        style={{ maxWidth: iconOnly ? 0 : 72, opacity: iconOnly ? 0 : 1 }}
+      >
+        {tab.label}
+      </span>
     </button>
   );
+  return iconOnly ? <Tooltip content={tab.label} delay={400}>{btn}</Tooltip> : btn;
+}
+
+/** Compact-strip icon button — 40×40 square, same style everywhere in the rail. */
+function RailButton({
+  label,
+  icon: Icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: React.ComponentType<{ strokeWidth?: number; className?: string }>;
+  active?: boolean;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <Tooltip content={label} delay={300}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        onClick={onClick}
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-transparent transition-colors duration-150",
+          active
+            ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+            : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+        )}
+      >
+        <Icon strokeWidth={2} className="h-[18px] w-[18px]" />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Rail section divider — same width as the rail buttons (40px). */
+function RailDivider() {
+  return <div className="my-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-8)]" aria-hidden="true" />;
 }
 
 function TrackerWorkspaceItem({
@@ -445,7 +490,41 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   const sidebarInitial = sidebarDisplayName.charAt(0).toUpperCase();
   const sidebarAvatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || '';
 
-  const effectiveCollapsed = forceFull ? false : isSidebarCollapsed;
+  // Smooth collapse: when collapsing, keep the expanded content during most of the width
+  // animation and swap to the compact strip at the end; expanding swaps immediately.
+  const [renderCollapsed, setRenderCollapsed] = useState(isSidebarCollapsed);
+  useEffect(() => {
+    if (forceFull || !isSidebarCollapsed) {
+      setRenderCollapsed(false);
+      return;
+    }
+    const t = window.setTimeout(() => setRenderCollapsed(true), 110);
+    return () => window.clearTimeout(t);
+  }, [isSidebarCollapsed, forceFull]);
+  const effectiveCollapsed = forceFull ? false : renderCollapsed;
+
+  // Expanded tabs: drop the labels (icon-only) when the strip gets too narrow; hysteresis
+  // prevents toggling/twitching while dragging near the threshold. The observer is attached
+  // through a callback ref so it re-binds whenever the strip mounts (skeleton → real row).
+  const tabsRowRO = useRef<ResizeObserver | null>(null);
+  const chatNavRef = useRef(chatNavVisible);
+  chatNavRef.current = chatNavVisible;
+  const [iconOnlyTabs, setIconOnlyTabs] = useState(false);
+  const setTabsRowRef = useCallback((el: HTMLDivElement | null) => {
+    tabsRowRO.current?.disconnect();
+    tabsRowRO.current = null;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      const collapseAt = chatNavRef.current ? 212 : 156;
+      const expandAt = chatNavRef.current ? 228 : 172;
+      setIconOnlyTabs((cur) => (cur ? w < expandAt : w < collapseAt));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    tabsRowRO.current = ro;
+  }, []);
   // Chat slice now lives in the vault-backed chat store (task 5.9); keep the same
   // view-model field names below so the existing list/actions JSX stays unchanged.
   const rawChatConversations = useChatStore(state => state.conversations);
@@ -1170,67 +1249,67 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
       <div className="flex-1 flex flex-col overflow-hidden min-h-0">
 
         {effectiveCollapsed ? (
-          <div className="flex flex-col items-center gap-[1px] w-full px-[10px] mt-2 mb-0.5 flex-none">
-            <Tooltip content="Dashboard">
-              <button
-                aria-label="Home"
-                aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'dashboard') ? 'page' : undefined}
-                onClick={() => {
-                  setActiveEntityId('dashboard');
-                  clearSelectedSidebarIds();
-                }}
-                className={cn(
-                  "sidebar-item-row p-2 rounded-[var(--radius-8)] w-10 h-10 flex items-center justify-center border ",
-                  ((storeHydrated ? activeEntityId : inferredEntityId) === 'dashboard')
-                    ? "bg-[var(--bone-10)] text-[var(--bone-100)] border-transparent"
-                    : "bg-transparent text-[var(--bone-70)] border-transparent hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <Home strokeWidth={2} className="w-[18px] h-[18px]" />
-              </button>
-            </Tooltip>
-            <Tooltip content="Tasks">
-              <button
-                aria-label="Tasks"
-                aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'tracker') ? 'page' : undefined}
-                onClick={() => {
-                  setActiveEntityId('tracker');
-                  clearSelectedSidebarIds();
-                }}
-                className={cn(
-                  "sidebar-item-row p-2 rounded-[var(--radius-8)] w-10 h-10 flex items-center justify-center border ",
-                  ((storeHydrated ? activeEntityId : inferredEntityId) === 'tracker')
-                    ? "bg-[var(--bone-10)] text-[var(--bone-100)] border-transparent"
-                    : "bg-transparent text-[var(--bone-70)] border-transparent hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-                )}
-              >
-                <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
-              </button>
-            </Tooltip>
-            {chatNavVisible && (
-              <Tooltip content="Chat">
-                <button
-                  aria-label="Chat"
-                  aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'chat') ? 'page' : undefined}
-                  onClick={() => {
-                    setActiveEntityId('chat');
-                    clearSelectedSidebarIds();
-                  }}
-                  className={cn(
-                    "sidebar-item-row p-2 rounded-[var(--radius-8)] w-10 h-10 flex items-center justify-center border ",
-                    ((storeHydrated ? activeEntityId : inferredEntityId) === 'chat')
-                      ? "bg-[var(--bone-10)] text-[var(--bone-100)] border-transparent"
-                      : "bg-transparent text-[var(--bone-70)] border-transparent hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+          <div className="flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
+            {(() => {
+              const eff = storeHydrated ? activeEntityId : inferredEntityId;
+              const onChat = eff === 'chat' || eff === 'brain';
+              const onTracker = eff === 'tracker';
+              return (
+                <>
+                  {/* 1. Main tabs */}
+                  <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard'); clearSelectedSidebarIds(); }} />
+                  <RailButton label="Tasks" icon={ListTodo} active={onTracker} onClick={() => { setActiveEntityId('tracker'); clearSelectedSidebarIds(); }} />
+                  {chatNavVisible && (
+                    <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat'); clearSelectedSidebarIds(); }} />
                   )}
-                >
-                  <MessageCircle strokeWidth={2} className="w-[18px] h-[18px]" />
-                </button>
-              </Tooltip>
-            )}
+                  <RailDivider />
+                  {/* 2. Main actions of the selected tab */}
+                  {onChat ? (
+                    <>
+                      <RailButton label="New chat" icon={Plus} onClick={() => { clearSelectedSidebarIds(); startNewChat(); }} />
+                      <RailButton label="Temp chat" icon={MessageCircleDashed} onClick={() => { clearSelectedSidebarIds(); startTempChat(); }} />
+                      <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { setActiveEntityId('brain'); clearSelectedSidebarIds(); }} />
+                    </>
+                  ) : onTracker ? (
+                    <>
+                      <RailButton
+                        label="New task"
+                        icon={CheckSquare}
+                        onClick={() => openTaskPanel(generateId(), {
+                          entityId: trackerFilterEntityIds[0] || undefined,
+                          tag: trackerFilterTags.length === 1 ? trackerFilterTags[0] : undefined,
+                        })}
+                      />
+                      <RailButton
+                        label="All tasks"
+                        icon={ListTodo}
+                        active={trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0}
+                        onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); setActiveEntityId('tracker'); clearSelectedSidebarIds(); }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <RailButton
+                        label="New page"
+                        icon={Pen}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setNewPagePopupPos({ x: rect.right + 8, y: Math.min(rect.top, window.innerHeight - 160) });
+                        }}
+                      />
+                      <RailButton label="Dashboard" icon={LayoutDashboard} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard'); clearSelectedSidebarIds(); }} />
+                    </>
+                  )}
+                  <RailDivider />
+                  {/* 3. Expand sidebar */}
+                  <RailButton label="Expand sidebar" icon={PanelLeftOpen} onClick={() => toggleSidebar()} />
+                </>
+              );
+            })()}
           </div>
         ) : (
           <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
-            <div className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]">
+            <div ref={setTabsRowRef} className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]">
               {/* Sliding Pill */}
               {(() => {
                 const mainTabs = chatNavVisible
@@ -1267,14 +1346,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                   return (
                     <>
                       <div
-                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
+                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)]"
                         style={{
                           width: `calc((100% - 6px) * 2 / ${numTabs})`,
                           left: `calc(3px + (${tabsArray[0]} * (100% - 6px) / ${numTabs}))`,
                         }}
                       />
                       <div
-                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
+                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)]"
                         style={{
                           width: `calc((100% - 6px) / ${numTabs})`,
                           left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
@@ -1289,7 +1368,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       {tabsArray.length > 1 && tabsArray.map(tabIndex => (
                         <div
                           key={`bg-${tabIndex}`}
-                          className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)] transition-all duration-300 ease-out"
+                          className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)]"
                           style={{
                             width: `calc((100% - 6px) / ${numTabs})`,
                             left: `calc(3px + (${tabIndex} * (100% - 6px) / ${numTabs}))`,
@@ -1297,7 +1376,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                         />
                       ))}
                       <div
-                        className="absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)] transition-all duration-300 ease-out"
+                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)]"
                         style={{
                           width: `calc((100% - 6px) / ${numTabs})`,
                           left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
@@ -1334,6 +1413,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                     key={tab.id}
                     tab={tab}
                     isActive={isActive}
+                    iconOnly={iconOnlyTabs}
                     onClick={() => {
                       setActiveEntityId(tab.id as any);
                       clearSelectedSidebarIds();
@@ -2179,7 +2259,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         className={cn(
           "select-none transition-all duration-200 flex items-center mt-auto",
           effectiveCollapsed
-            ? "border-t border-[var(--bone-6)] flex-col items-center py-4 h-auto gap-4 px-0 w-full cursor-pointer"
+            ? "hidden"
             : "mx-[10px] mb-3 rounded-[9px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[3px] pr-[3px] py-[3px] gap-[3px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
           (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
         )}
@@ -2245,6 +2325,28 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         </div>
       </div>
       </div>
+
+      {effectiveCollapsed && (
+        <div className="flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
+          <RailButton
+            label="Switch vault"
+            icon={ChevronsUpDown}
+            onClick={(e) => {
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              openContextMenu(null, rect.left, rect.top, 'spaces');
+            }}
+          />
+          <RailButton
+            label="Settings"
+            icon={Settings2}
+            onClick={() => {
+              openModal({ kind: 'settings' });
+              clearSelectedSidebarIds();
+            }}
+          />
+        </div>
+      )}
 
       {chatMenuOpenId && (
         <>

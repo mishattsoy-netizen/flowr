@@ -380,7 +380,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             style={isMobile ? undefined : {
               width: 'var(--sidebar-w, 280px)',
               maxWidth: currentSidebarCollapsed ? `${SIDEBAR_COMPACT_W}px` : 'var(--sidebar-w, 280px)',
-              transition: isResizingLeft ? 'none' : 'width 180ms ease, max-width 180ms ease',
+              transition: isResizingLeft ? 'none' : 'width 200ms cubic-bezier(.2,.75,.25,1), max-width 200ms cubic-bezier(.2,.75,.25,1)',
             }}
           >
             <div className={cn(

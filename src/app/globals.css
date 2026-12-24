@@ -3393,4 +3393,17 @@ html.flowr-cursor-col-resize * {
 
 [data-flowr-table-controls] {
   animation: flowr-chrome-in 150ms ease-out;
+}
+
+/* Sidebar main tabs: sliding pill + label collapse transitions.
+   Disabled while the sidebar is resized by its handle so the layout follows the cursor exactly. */
+.sidebar-tab-pill {
+  transition: left 200ms cubic-bezier(.2, .7, .2, 1), width 200ms cubic-bezier(.2, .7, .2, 1);
+}
+.sidebar-tab-label {
+  transition: max-width 160ms ease, opacity 120ms ease;
+}
+.resizing-active .sidebar-tab-pill,
+.resizing-active .sidebar-tab-label {
+  transition: none !important;
 }

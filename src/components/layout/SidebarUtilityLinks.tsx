@@ -37,29 +37,31 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
 
   if (collapsed) {
     return (
-      <div className="mt-auto flex w-full flex-col items-center gap-[2px] border-t border-[var(--bone-6)] px-[10px] pb-1 pt-2">
-        <Tooltip content={`Search (${searchHint})`} delay={400}>
+      <div className="mt-auto flex w-full flex-col items-center gap-1 px-3 pt-1">
+        <div className="mb-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-8)]" aria-hidden="true" />
+        <Tooltip content={`Search (${searchHint})`} delay={300}>
           <button
             type="button"
             aria-label="Search"
             onClick={() => toggleCommandPalette()}
-            className="sidebar-item-row flex h-11 w-11 items-center justify-center rounded-[var(--radius-8)] border border-transparent text-[var(--bone-70)] transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            className="sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[10px] border border-transparent text-[var(--bone-70)] transition-colors duration-150 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
           >
             <Search strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
         </Tooltip>
-        <Tooltip content="Plugins" delay={400}>
-        <button
-          type="button"
-          aria-label="Plugins"
-          onClick={() => setActiveEntityId("plugins")}
-          className={cn(
-            "sidebar-item-row flex h-11 w-11 items-center justify-center rounded-[var(--radius-8)] border border-transparent transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]",
-            pluginsActive ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
-          )}
-        >
-          <Plug strokeWidth={2} className="w-[18px] h-[18px]" />
-        </button>
+        <Tooltip content="Plugins" delay={300}>
+          <button
+            type="button"
+            aria-label="Plugins"
+            aria-current={pluginsActive ? "page" : undefined}
+            onClick={() => setActiveEntityId("plugins")}
+            className={cn(
+              "sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[10px] border border-transparent transition-colors duration-150 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+              pluginsActive ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
+            )}
+          >
+            <Plug strokeWidth={2} className="w-[18px] h-[18px]" />
+          </button>
         </Tooltip>
       </div>
     );
