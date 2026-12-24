@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
-import { FOCUS_TAB_ID, type PaneTab, type PaneTarget } from '@/lib/pane/tabs'
+import { FOCUS_TAB_ID, activeTarget as paneActiveTarget, type PaneTab, type PaneTarget } from '@/lib/pane/tabs'
 import { isDesktop } from '@/lib/env'
 import { EntityPageRenderer } from '@/components/EntityPageRenderer'
 import { BrowserPane } from '@/components/browser/BrowserPane'
@@ -57,8 +57,17 @@ export function RightPane() {
       justOpenedRef.current = true
       if (pane.hasContent()) {
         // Toggle split on: restore the pane's own active tab (ignore the toggle's default right id).
+        // Cross-pane rule: if the restored active entity is what the left column shows, pick another tab.
+        const target = paneActiveTarget(pane.tabs, pane.activeId, pane.focus)
+        if (target && target.kind === 'entity' && target.entityId === main.splitViewLeftId) {
+          const alt = pane.tabs.find(
+            (t) => t.id !== pane.activeId && !(t.target.kind === 'entity' && t.target.entityId === main.splitViewLeftId),
+          )
+          if (alt) pane.activate(alt.id)
+          else if (pane.focus) pane.activate(FOCUS_TAB_ID)
+        }
         const desired = pane.desiredEntityId()
-        if (main.splitViewRightId !== desired) useStore.setState({ splitViewRightId: desired })
+        if (useStore.getState().splitViewRightId !== desired) useStore.setState({ splitViewRightId: desired })
       } else if (main.splitViewRightId) {
         // First split: adopt the chat-first default right column as a normal tab.
         if (main.splitViewRightId === main.splitViewLeftId) {
@@ -70,14 +79,16 @@ export function RightPane() {
       return
     }
     // External changes to splitViewRightId (context menu, column picker, sidebar drops) → open a tab.
+    // Read the latest value from the store (not the render closure) so effect re-runs never act on stale state.
+    const currentRight = useStore.getState().splitViewRightId
     const desired = pane.desiredEntityId()
-    if (rightId && rightId !== desired) {
-      if (rightId === main.splitViewLeftId) {
+    if (currentRight && currentRight !== desired) {
+      if (currentRight === useStore.getState().splitViewLeftId) {
         // Cross-pane rule: the entity already lives in the left column — never two editors of one note.
         useStore.setState({ splitViewRightId: desired })
         return
       }
-      pane.openEntity(rightId, { keep: true })
+      pane.openEntity(currentRight, { keep: true })
     }
   }, [splitActive, rightId])
 

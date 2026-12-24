@@ -26,12 +26,12 @@ import { cn } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { paneEntityTitle, usePaneStore } from '@/data/paneStore'
 import { pageIconColor } from '@/lib/entityColors'
+import { estimateTabWidth, planStrip } from '@/lib/tabSizing'
 import { FadingText } from '@/components/layout/FadingText'
 import {
   FOCUS_TAB_ID,
   orderedStripTabs,
   targetTitle,
-  visibleStripTabs,
   type PaneTab,
   type PaneTarget,
 } from '@/lib/pane/tabs'
@@ -40,7 +40,6 @@ import { Tooltip } from '@/components/layout/Tooltip'
 /** Pseudo entities that have no entity header controls. */
 const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins'])
 
-type Tier = 'wide' | 'medium' | 'narrow'
 interface MenuState {
   kind: 'overflow' | 'more'
   x: number
@@ -58,6 +57,10 @@ const FOCUS_BTN =
   'flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
 
 const TAB_TEXT_STYLE: React.CSSProperties = { fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }
+
+/** Flex sizing: active chip keeps its natural width (shrinks last), inactive chips share evenly. */
+const ACTIVE_FLEX: React.CSSProperties = { flex: '0 1 auto', minWidth: 96 }
+const INACTIVE_FLEX: React.CSSProperties = { flex: '1 1 0%', minWidth: 0, maxWidth: 190 }
 
 function iconFor(t: PaneTarget): LucideIcon {
   switch (t.kind) {
@@ -77,7 +80,7 @@ function labelFor(t: PaneTarget): string {
 }
 
 /** Page options (⋯) + read/edit toggle for the active entity tab, inside the tab next to ×. */
-function PaneEntityControls({ entityId, compact }: { entityId: string; compact?: boolean }) {
+function PaneEntityControls({ entityId }: { entityId: string }) {
   const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; type?: string }>
   const readModeStates = useStore((s) => s.readModeStates)
   const setReadMode = useStore((s) => s.setReadMode)
@@ -91,7 +94,7 @@ function PaneEntityControls({ entityId, compact }: { entityId: string; compact?:
   const isOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab'
   return (
     <>
-      {isNote && !compact ? (
+      {isNote ? (
         <Tooltip content={isRead ? 'Switch to Edit mode' : 'Switch to Read mode'} delay={400} position="bottom">
           <button
             type="button"
@@ -125,21 +128,15 @@ function PaneEntityControls({ entityId, compact }: { entityId: string; compact?:
 }
 
 /**
- * Right-pane tab strip (5m.7a3). One component for the desktop header's right half
+ * Right-pane tab strip (5m.7a4). One component for the desktop header's right half
  * (`variant="header"`) and the in-column strip on web/mobile (`variant="inline"`).
  *
- * Visuals match the main header tabs: floating rounded chips (8px radius), active tab drawn with
- * the same 1px stroke + panel fill as other windows, page icons tinted by type (note/canvas/
- * interactive), fading titles, 14px stroke-2.5 close button, active-tab controls (pencil + ⋯)
- * sitting inside the tab next to ×.
- *
- * Width tiers (container measured with ResizeObserver):
- *  - wide:   all tabs with titles + in-tab controls
- *  - medium: inactive tabs collapse to 30px icon chips; active keeps its title + controls
- *  - narrow: active tab only (+ ⋯ inside it) + minimal chevron overflow
- * The chevron opens the tab list; the pane menu holds Options…, read/edit mode, Open in main
- * column, Open in pane…, Lock column, Reset ratio, Swap columns, Keep as tab, Close this tab.
- * Menus render in a body portal so clipped headers never cut them.
+ * Layout: [ clipping tab row (flex-1, min-w-0, overflow hidden) ] [ chevron ] [ ⋯ ]
+ * The chevron and ⋯ are always visible and pinned at the strip's right edge (next to the header's
+ * split-exit toggle). Tabs shrink instead of hiding:
+ *  - the active tab keeps its full title (up to 250px, longer titles fade out);
+ *  - inactive tabs share the remaining space equally (same shrunk width, grow up to 190px);
+ *  - when even the minimum width (88px) no longer fits, extra tabs move into the chevron menu.
  */
 export function PaneTabStrip({
   variant,
@@ -154,20 +151,23 @@ export function PaneTabStrip({
   const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; title?: string; type?: string }>
   const locked = useStore((s) => s.splitViewLocked === 'right')
   const readModeStates = useStore((s) => s.readModeStates)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+  const clipRef = useRef<HTMLDivElement>(null)
+  const [clipW, setClipW] = useState(0)
   const [menu, setMenu] = useState<MenuState | null>(null)
 
   useEffect(() => {
-    const el = rootRef.current
+    const el = clipRef.current
     if (!el) return
-    setWidth(el.getBoundingClientRect().width)
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? 0
-      setWidth((prev) => (Math.abs(prev - w) > 4 ? w : prev))
-    })
+    const measure = (w: number) => setClipW((prev) => (Math.abs(prev - w) > 1 ? w : prev))
+    measure(el.getBoundingClientRect().width)
+    const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0))
     ro.observe(el)
-    return () => ro.disconnect()
+    const onWinResize = () => measure(el.getBoundingClientRect().width)
+    window.addEventListener('resize', onWinResize)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', onWinResize)
+    }
   }, [])
 
   useEffect(() => {
@@ -188,27 +188,10 @@ export function PaneTabStrip({
     }
   }, [menu])
 
-  const tier: Tier = width >= 360 ? 'wide' : width >= 220 ? 'medium' : 'narrow'
-
   const ordered = useMemo(() => orderedStripTabs(tabs), [tabs])
-  const activeTab = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
-  const { visible, hidden } = useMemo(() => {
-    if (tier === 'narrow') {
-      const vis = activeTab ? [activeTab] : []
-      return { visible: vis, hidden: ordered.filter((t) => !vis.some((v) => v.id === t.id)) }
-    }
-    return visibleStripTabs(ordered, activeId === FOCUS_TAB_ID ? null : activeId, tier === 'wide' ? 4 : 3)
-  }, [ordered, activeTab, activeId, tier])
-
   const activeFocus = activeId === FOCUS_TAB_ID
-  const focusHidden = !!focus && tier === 'narrow' && !activeFocus
-  const overflowCount = hidden.length + (focusHidden ? 1 : 0)
-
-  const activeTarget: PaneTarget | null = activeFocus ? (focus?.target ?? null) : (activeTab?.target ?? null)
-  const activeEntityId = activeTarget?.kind === 'entity' ? activeTarget.entityId : null
-  const activeEntity = activeEntityId ? entities.find((e) => e.id === activeEntityId) : undefined
-  const isNote = activeEntity?.type === 'note'
-  const isReadMode = activeEntityId ? !!readModeStates[activeEntityId] : false
+  const activeTab = activeFocus ? null : (tabs.find((t) => t.id === activeId) ?? null)
+  const focusAsInactive = !!focus && !activeFocus
 
   const tabTitle = (tab: PaneTab): string =>
     tab.target.kind === 'entity'
@@ -217,6 +200,34 @@ export function PaneTabStrip({
 
   const colorFor = (t: PaneTarget): string | undefined =>
     t.kind === 'entity' ? pageIconColor(entities.find((e) => e.id === t.entityId)) : undefined
+
+  const controlsFor = (t: PaneTarget): number => {
+    if (t.kind !== 'entity' || NO_ENTITY_CONTROLS.has(t.entityId)) return 0
+    const ent = entities.find((e) => e.id === t.entityId)
+    if (!ent) return 0
+    return ent.type === 'note' ? 2 : 1
+  }
+
+  const activeWidthEst = activeFocus && focus
+    ? estimateTabWidth(labelFor(focus.target).length, {
+        controls: 1 + (focus.history.length > 1 ? 2 : 0),
+        close: false,
+        max: 270,
+      })
+    : activeTab
+      ? estimateTabWidth(tabTitle(activeTab).length, { controls: controlsFor(activeTab.target), close: true, max: 250 })
+      : null
+
+  const inactiveTabs = ordered.filter((t) => t.id !== activeId)
+  const inactiveCount = inactiveTabs.length + (focusAsInactive ? 1 : 0)
+  const plan = planStrip({ containerWidth: clipW, activeWidth: activeWidthEst, inactiveMin: 88, inactiveCount, gap: 4 })
+
+  const showFocusInactive = focusAsInactive && plan.showInactive > 0
+  const shownInactive = inactiveTabs.slice(0, Math.max(0, plan.showInactive - (showFocusInactive ? 1 : 0)))
+  const visibleTabs = ordered.filter((t) => t.id === activeId || shownInactive.some((s) => s.id === t.id))
+  const hiddenTabs = ordered.filter((t) => !visibleTabs.some((v) => v.id === t.id))
+  const focusHidden = focusAsInactive && !showFocusInactive
+  const hiddenCount = hiddenTabs.length + (focusHidden ? 1 : 0)
 
   const openMenu = (kind: MenuState['kind'], e: React.MouseEvent) => {
     e.stopPropagation()
@@ -238,48 +249,24 @@ export function PaneTabStrip({
     useStore.setState({ splitViewLocked: st.splitViewLocked === 'right' ? null : 'right' })
   }
 
-  const renderTab = (tab: PaneTab, compact: boolean) => {
+  const renderTab = (tab: PaneTab) => {
     const active = tab.id === activeId
     const Icon = iconFor(tab.target)
     const title = tabTitle(tab)
     const color = colorFor(tab.target)
-    if (compact && !active) {
-      return (
-        <Tooltip key={tab.id} content={title} delay={400} position="bottom">
-          <button
-            type="button"
-            aria-label={title}
-            onClick={() => usePaneStore.getState().activate(tab.id)}
-            onAuxClick={(e) => {
-              if (e.button === 1) {
-                e.preventDefault()
-                usePaneStore.getState().closeTab(tab.id)
-              }
-            }}
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] [-webkit-app-region:no-drag]"
-          >
-            <Icon
-              className={cn('h-[15px] w-[15px]', color ? undefined : 'text-[var(--bone-60)]')}
-              strokeWidth={2}
-              style={color ? { color } : undefined}
-            />
-          </button>
-        </Tooltip>
-      )
-    }
     return (
       <div
         key={tab.id}
+        style={active ? ACTIVE_FLEX : INACTIVE_FLEX}
         className={cn(
-          'group flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'max-w-[250px] border border-[var(--bone-10)] bg-[var(--app-background)]'
-            : 'max-w-[230px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            ? 'pr-1 border border-[var(--bone-10)] bg-[var(--app-background)]'
+            : 'pr-2 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button
           type="button"
-          data-close="false"
           onClick={() => usePaneStore.getState().activate(tab.id)}
           onAuxClick={(e) => {
             if (e.button === 1) {
@@ -300,20 +287,31 @@ export function PaneTabStrip({
             style={TAB_TEXT_STYLE}
           />
         </button>
-        {active && tab.target.kind === 'entity' ? (
-          <PaneEntityControls entityId={tab.target.entityId} compact={tier === 'narrow'} />
-        ) : null}
-        <button
-          type="button"
-          aria-label={`Close ${title}`}
-          onClick={() => usePaneStore.getState().closeTab(tab.id)}
-          className={cn(
-            CTRL_BTN,
-            active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-60 hover:!opacity-100',
-          )}
-        >
-          <X strokeWidth={2.5} className="w-3.5 h-3.5" />
-        </button>
+        {active ? (
+          <>
+            {tab.target.kind === 'entity' ? <PaneEntityControls entityId={tab.target.entityId} /> : null}
+            <button
+              type="button"
+              aria-label={`Close ${title}`}
+              onClick={() => usePaneStore.getState().closeTab(tab.id)}
+              className={cn(CTRL_BTN, 'opacity-60 hover:opacity-100')}
+            >
+              <X strokeWidth={2.5} className="w-3.5 h-3.5" />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Close ${title}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              usePaneStore.getState().closeTab(tab.id)
+            }}
+            className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-[6px] bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-0 transition-opacity hover:opacity-100 group-hover:opacity-70"
+          >
+            <X strokeWidth={2.5} className="w-3 h-3" />
+          </button>
+        )}
       </div>
     )
   }
@@ -328,11 +326,12 @@ export function PaneTabStrip({
     return (
       <div
         key="focus"
+        style={active ? { ...ACTIVE_FLEX, minWidth: 120 } : INACTIVE_FLEX}
         className={cn(
           'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'max-w-[270px] border border-[var(--bone-10)] bg-[var(--app-background)] text-[var(--bone-100)]'
-            : 'max-w-[210px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            ? 'border border-[var(--bone-10)] bg-[var(--app-background)] text-[var(--bone-100)]'
+            : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         {hasHistory ? (
@@ -359,7 +358,7 @@ export function PaneTabStrip({
           />
           <FadingText
             text={title}
-            className={cn('flex-1 min-w-0 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+            className={cn('flex-1 min-w-0 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)]')}
             style={TAB_TEXT_STYLE}
           />
         </button>
@@ -395,6 +394,12 @@ export function PaneTabStrip({
       </div>
     )
   }
+
+  const activeTarget: PaneTarget | null = activeFocus ? (focus?.target ?? null) : (activeTab?.target ?? null)
+  const activeEntityId = activeTarget?.kind === 'entity' ? activeTarget.entityId : null
+  const activeEntity = activeEntityId ? entities.find((e) => e.id === activeEntityId) : undefined
+  const isNote = activeEntity?.type === 'note'
+  const isReadMode = activeEntityId ? !!readModeStates[activeEntityId] : false
 
   const menuRow = (key: string, Icon: LucideIcon, label: string, onClick: () => void, opts?: { danger?: boolean; disabled?: boolean }) => (
     <button
@@ -521,31 +526,36 @@ export function PaneTabStrip({
 
   return (
     <div
-      ref={rootRef}
       className={cn(
         'flex min-w-0 items-center gap-1 [-webkit-app-region:no-drag]',
-        variant === 'header' ? 'h-full flex-1' : 'h-10 shrink-0 border-b border-[var(--bone-6)] px-2',
+        variant === 'header' ? 'h-full flex-1 overflow-hidden' : 'h-10 shrink-0 border-b border-[var(--bone-6)] px-2',
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-        {visible.map((tab) => renderTab(tab, tier === 'medium'))}
-        {focus && (tier !== 'narrow' || activeFocus) ? renderFocus() : null}
-        {overflowCount > 0 ? (
-          <Tooltip content="More tabs" delay={400} position="bottom">
-            <button
-              type="button"
-              aria-label="More tabs"
-              onClick={(e) => openMenu('overflow', e)}
-              className={cn(
-                BAR_BTN,
-                menu?.kind === 'overflow' ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
-              )}
-            >
-              <ChevronDown className="w-4 h-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
-        ) : null}
+      <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
+        {visibleTabs.map(renderTab)}
+        {focus && (!focusAsInactive || showFocusInactive) ? renderFocus() : null}
       </div>
+
+      <Tooltip content="More tabs" delay={400} position="bottom">
+        <button
+          type="button"
+          aria-label="More tabs"
+          onClick={(e) => {
+            if (hiddenCount <= 0) return
+            openMenu('overflow', e)
+          }}
+          className={cn(
+            BAR_BTN,
+            hiddenCount <= 0
+              ? 'opacity-30'
+              : menu?.kind === 'overflow'
+                ? 'bg-[var(--bone-10)] opacity-100'
+                : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
+          )}
+        >
+          <ChevronDown className="w-4 h-4" strokeWidth={2} />
+        </button>
+      </Tooltip>
 
       <Tooltip content="Pane options" delay={400} position="bottom">
         <button

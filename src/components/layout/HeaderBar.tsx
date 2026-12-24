@@ -5,10 +5,11 @@ import { useChatStore } from '@/data/chatStore';
 import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
+import { estimateTabWidth, planStrip } from '@/lib/tabSizing';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
-  ListTodo, Menu, X, ChevronRight, ChevronLeft, Plus, PanelLeft, Columns2,
+  ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2,
   File, FileText, Frame, Folder, Search, Plug,
   MoreHorizontal, BookOpen, Pencil, Lock
 } from 'lucide-react';
@@ -22,7 +23,8 @@ import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
-import React, { memo, useState, useRef, useLayoutEffect, useEffect } from 'react';
+import React, { memo, useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 
 // â”€â”€â”€ Concave corner SVG â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function ConcaveCorner({ side, r = 12, isDragOver }: { side: 'left' | 'right'; r?: number; isDragOver?: boolean }) {
@@ -446,6 +448,45 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const { isReady: hasHydrated } = useAppReady();
 
+  // ── Tab strip sizing (5m.7a4): measured clipping row + overflow menu ──
+  const [mainClipW, setMainClipW] = useState(0);
+  const clipRO = useRef<ResizeObserver | null>(null);
+  const clipElRef = useRef<HTMLDivElement | null>(null);
+  const setClipRow = useCallback((el: HTMLDivElement | null) => {
+    clipElRef.current = el;
+    clipRO.current?.disconnect();
+    clipRO.current = null;
+    if (!el) return;
+    const measure = (w: number) => setMainClipW(prev => (Math.abs(prev - w) > 1 ? w : prev));
+    measure(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
+    ro.observe(el);
+    clipRO.current = ro;
+  }, []);
+  useEffect(() => {
+    const onWinResize = () => {
+      const el = clipElRef.current;
+      if (!el) return;
+      const w = el.getBoundingClientRect().width;
+      setMainClipW(prev => (Math.abs(prev - w) > 1 ? w : prev));
+    };
+    window.addEventListener('resize', onWinResize);
+    return () => window.removeEventListener('resize', onWinResize);
+  }, []);
+  const [mainMenu, setMainMenu] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!mainMenu) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('[data-main-menu]')) return;
+      setMainMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMainMenu(null); };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey); };
+  }, [mainMenu]);
+
 
   const isDesktopEnv = isDesktop();
   const isMac = typeof window !== 'undefined' && window.navigator.userAgent.indexOf('Mac') !== -1;
@@ -758,6 +799,21 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const safeRightPadding = getSafeRightPadding();
 
+  // Main tab sizing: active keeps its title (cap 280), inactive share space evenly, extras → chevron
+  const mainActiveInStrip = activeTabId && visibleTabIds.includes(activeTabId) ? activeTabId : null;
+  const mainInactiveIds = visibleTabIds.filter(id => id !== mainActiveInStrip);
+  const mainActiveEst = (() => {
+    if (!mainActiveInStrip) return null;
+    const meta = getTabMeta(mainActiveInStrip);
+    const ent = entities.find(e => e.id === mainActiveInStrip);
+    const controls = ent ? (ent.type === 'note' ? 2 : 1) : 0;
+    return estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: visibleTabIds.length > 1, max: 280 });
+  })();
+  const mainPlan = planStrip({ containerWidth: mainClipW, activeWidth: mainActiveEst, inactiveMin: 88, inactiveCount: mainInactiveIds.length, gap: M });
+  const mainShownInactive = mainInactiveIds.slice(0, mainPlan.showInactive);
+  const mainVisibleTabIds = visibleTabIds.filter(id => id === mainActiveInStrip || mainShownInactive.includes(id));
+  const mainHiddenTabIds = visibleTabIds.filter(id => !mainVisibleTabIds.includes(id));
+
   if (!isTabsHeaderVisible && !isDesktopEnv) return null;
 
   return (
@@ -812,140 +868,168 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       ———————————————————————————————————————————————————————————————————————————————————————————————————— */}
       <div
         ref={tabsRef}
-        className="hidden md:flex flex-1 items-end min-w-0 z-10 relative"
+        className="hidden md:flex flex-1 items-center min-w-0 z-10 relative"
         style={{ height: BAR_H, gap: M, paddingLeft: splitViewActive ? 0 : (!isDesktopEnv && isSidebarCollapsed ? 7 : (isDesktopEnv ? 30 : 20)), paddingRight: splitViewActive ? 0 : (safeRightPadding ?? 8), overflow: 'clip', overflowClipMargin: '2px' }}
       >
-        {!hasHydrated && !splitViewActive && (
-          <div className="flex gap-[6px] items-end h-full">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="flex items-center gap-[5px] h-[calc(100%-6px)] px-3 rounded-t-[8px]" style={{ backgroundColor: 'var(--bone-5)' }}>
-                <Skeleton className="w-3.5 h-3.5 rounded-sm bg-[var(--bone-10)]" />
-                <Skeleton className="w-20 h-3 rounded-sm bg-[var(--bone-10)]" />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {hasHydrated && !splitViewActive && visibleTabIds.map((tabId, idx) => {
-          const isActive = activeTabId === tabId;
-          const activeIdx = visibleTabIds.indexOf(activeTabId || '');
-          const isLeftAdjacent = idx === activeIdx - 1;
-          const isRightAdjacent = idx === activeIdx + 1;
-          const isDragged = drag?.id === tabId;
-          const isReleased = release?.id === tabId;
-          const { title, Icon } = getTabMeta(tabId);
-          const path = getPath(tabId);
-          if (!title) return null;
-
-          // Per-tab motion — all transform-based (no flex reflow during drag), so all of it
-          // can be transitioned. Static tabs slide aside via pushShift; the dragged tab
-          // tracks the pointer with no transition (instant glue); the released tab settles
-          // into its slot through a one-shot FLIP.
-          let transform: string | undefined = undefined;
-          let transition = 'none';
-          let zIndex = isActive ? 20 : 10;
-          if (isReleased) {
-            transform = `translateX(${release!.dx}px)`;
-            transition = releasePlay ? 'transform 160ms cubic-bezier(0.2, 0, 0, 1)' : 'none';
-            zIndex = 40;
-          } else if (isDragged) {
-            transform = `translateX(${dragOffsetX}px)`;
-            transition = 'none'; // pointer follows instantly
-            zIndex = 40;     // stays on top of the tabs it pushes aside
-          } else if (drag) {
-            const s = pushShift(idx, drag.origIndex, drag.targetIndex, drag.width);
-            transform = s ? `translateX(${s}px)` : undefined;
-            transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)'; // pushed tabs slide
-          }
-
-          return (
-            <Tooltip key={tabId} content={stripHtml(title || '')} position="bottom">
-              <div
-                data-tab-id={tabId}
-                onMouseDown={e => onTabMouseDown(e, tabId)}
-                className="relative flex-shrink min-w-0 max-w-[280px] [-webkit-app-region:no-drag] cursor-pointer select-none group"
-                style={{
-                  height: BAR_H,
-                  zIndex,
-                  transform,
-                  transition
-                }}
-              >
-                {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
-                <div
-                  className={cn(
-                    "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
-                    isActive
-                      ? "border border-[var(--bone-10)] bg-[var(--app-background)]"
-                      : "group-hover:bg-[var(--hover-bg)]"
-                  )}
-                />
-
-                {/* ——— Content ——— */}
-                <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
-                  {Icon && (() => {
-                    const iconColor = pageIconColor(entities.find(e => e.id === tabId));
-                    return (
-                      <Icon
-                        strokeWidth={2}
-                        style={{ width: 15, height: 15, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
-                        className={iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
-                      />
-                    );
-                  })()}
-
-                  <FadingText
-                    text={stripHtml(title || '')}
-                    className={cn(
-                      "flex-1 min-w-0 font-medium",
-                      isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
-                    )}
-                    style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
-                  />
-
-                  {isActive && <TabEntityControls entityId={tabId} />}
-
-                  {visibleTabIds.length > 1 && (
-                    <button
-                      data-close="true"
-                      onMouseDown={e => e.stopPropagation()}
-                      onClick={e => { e.stopPropagation(); removeTab(tabId); }}
-                      aria-label={`Close ${stripHtml(title || '')}`}
-                      className={cn(
-                        "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
-                        isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-60 hover:!opacity-100"
-                      )}
-                    >
-                      <X strokeWidth={2.5} className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </Tooltip>
-          );
-        })}
-
-        {/* + New Tab — extra margin on top of the row's 6px gap brings the total
-            tab-to-button gap to the button's own centered top/bottom margin
-            ((BAR_H - buttonSize) / 2 = 9px desktop, 7px web), so the gap matches
-            the button's own vertical inset and the shapes read as aligned. */}
         {!splitViewActive && (
-          <div className="flex items-center justify-center shrink-0" style={{ height: BAR_H }}>
-            <button
-              aria-label="New tab"
-              onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
-              className={cn(
-                "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0 [-webkit-app-region:no-drag]",
-                newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+          <>
+            <div ref={setClipRow} className="flex flex-1 min-w-0 items-center h-full overflow-hidden" style={{ gap: M }}>
+              {!hasHydrated && (
+                <div className="flex gap-[6px] items-center h-full">
+                  {[1, 2, 3].map(i => (
+                    <div key={i} className="flex items-center gap-[5px] h-[30px] px-3 rounded-[8px]" style={{ backgroundColor: 'var(--bone-5)' }}>
+                      <Skeleton className="w-3.5 h-3.5 rounded-sm bg-[var(--bone-10)]" />
+                      <Skeleton className="w-20 h-3 rounded-sm bg-[var(--bone-10)]" />
+                    </div>
+                  ))}
+                </div>
               )}
-            >
-              <Plus strokeWidth={2} className="w-4 h-4" />
-            </button>
-          </div>
+
+              {hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
+                const isActive = activeTabId === tabId;
+                const isDragged = drag?.id === tabId;
+                const isReleased = release?.id === tabId;
+                const { title, Icon } = getTabMeta(tabId);
+                if (!title) return null;
+                const showClose = visibleTabIds.length > 1;
+                const iconColor = pageIconColor(entities.find(e => e.id === tabId));
+
+                // Per-tab motion — all transform-based (no flex reflow during drag), so all of it
+                // can be transitioned. Static tabs slide aside via pushShift; the dragged tab
+                // tracks the pointer with no transition; the released tab settles through FLIP.
+                let transform: string | undefined = undefined;
+                let transition = 'none';
+                let zIndex = isActive ? 20 : 10;
+                if (isReleased) {
+                  transform = `translateX(${release!.dx}px)`;
+                  transition = releasePlay ? 'transform 160ms cubic-bezier(0.2, 0, 0, 1)' : 'none';
+                  zIndex = 40;
+                } else if (isDragged) {
+                  transform = `translateX(${dragOffsetX}px)`;
+                  transition = 'none';
+                  zIndex = 40;
+                } else if (drag) {
+                  const s = pushShift(idx, drag.origIndex, drag.targetIndex, drag.width);
+                  transform = s ? `translateX(${s}px)` : undefined;
+                  transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)';
+                }
+
+                return (
+                  <Tooltip key={tabId} content={stripHtml(title || '')} position="bottom">
+                    <div
+                      data-tab-id={tabId}
+                      onMouseDown={e => onTabMouseDown(e, tabId)}
+                      className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
+                      style={{
+                        height: BAR_H,
+                        zIndex,
+                        transform,
+                        transition,
+                        ...(isActive
+                          ? { flex: '0 1 auto', minWidth: 96, maxWidth: 280 }
+                          : { flex: '1 1 0%', minWidth: 0, maxWidth: 200 }),
+                      }}
+                    >
+                      {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
+                      <div
+                        className={cn(
+                          "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
+                          isActive
+                            ? "border border-[var(--bone-10)] bg-[var(--app-background)]"
+                            : "group-hover:bg-[var(--hover-bg)]"
+                        )}
+                      />
+
+                      {/* ——— Content ——— */}
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: isActive ? 4 : 8 }}>
+                        {Icon && (
+                          <Icon
+                            strokeWidth={2}
+                            style={{ width: 15, height: 15, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
+                            className={iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
+                          />
+                        )}
+
+                        <FadingText
+                          text={stripHtml(title || '')}
+                          className={cn(
+                            "flex-1 min-w-0 font-medium",
+                            isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
+                          )}
+                          style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
+                        />
+
+                        {isActive && <TabEntityControls entityId={tabId} />}
+
+                        {isActive && showClose && (
+                          <button
+                            data-close="true"
+                            onMouseDown={e => e.stopPropagation()}
+                            onClick={e => { e.stopPropagation(); removeTab(tabId); }}
+                            aria-label={`Close ${stripHtml(title || '')}`}
+                            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100"
+                          >
+                            <X strokeWidth={2.5} className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {!isActive && showClose && (
+                        <button
+                          data-close="true"
+                          onMouseDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); removeTab(tabId); }}
+                          aria-label={`Close ${stripHtml(title || '')}`}
+                          className="absolute right-1 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-[6px] bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-0 transition-opacity group-hover:opacity-70 hover:!opacity-100"
+                        >
+                          <X strokeWidth={2.5} className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </Tooltip>
+                );
+              })}
+            </div>
+
+            {/* Right cluster: overflow chevron (always visible) + new tab */}
+            <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6 }}>
+              <Tooltip content="More tabs">
+                <button
+                  type="button"
+                  aria-label="More tabs"
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (mainHiddenTabIds.length === 0) return;
+                    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    const w = 260;
+                    setMainMenu(m => (m ? null : { x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)), y: r.bottom + 6 }));
+                  }}
+                  className={cn(
+                    "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                    mainHiddenTabIds.length === 0
+                      ? "opacity-30"
+                      : mainMenu ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                  )}
+                >
+                  <ChevronDown strokeWidth={2} className="w-4 h-4" />
+                </button>
+              </Tooltip>
+              <button
+                aria-label="New tab"
+                onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
+                className={cn(
+                  "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                  newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                )}
+              >
+                <Plus strokeWidth={2} className="w-4 h-4" />
+              </button>
+            </div>
+          </>
         )}
 
         {splitViewActive && (
-          <div className="flex flex-1 h-full relative" style={{ gap: '8px' }}>
+          <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: '8px' }}>
             {/* Mirrors SplitViewLayout: content area = 100vw - px-2(16) - sidebar - gap(8) - [right panel + gap(8)]; left column = pos% - 4px */}
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc( (100vw - ${(leftWidth || 0) + 24 + (rightWidth ? rightWidth + 8 : 0)}px) * ${splitViewPosition / 100} - 4px )`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               <div className="flex items-end h-full min-w-0 gap-[6px]">
@@ -974,7 +1058,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
-            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 60 : 42) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
+            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 52 : 34) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
               <PaneTabStrip
                 variant="header"
                 onOpenColumnPicker={(x, y) => setColumnPicker({ column: 'right', x, y })}
@@ -1016,6 +1100,33 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {isDesktopEnv && (
         <div className="flex shrink-0 items-center justify-end" style={{ width: isMac ? (rightWidth || 0) : Math.max(rightWidth || 0, 140) }}>
         </div>
+      )}
+
+      {mainMenu && typeof document !== 'undefined' && createPortal(
+        <div
+          data-main-menu
+          className="fixed z-[9999] rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] [-webkit-app-region:no-drag]"
+          style={{ left: mainMenu.x, top: mainMenu.y, width: 260, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
+          onMouseDown={e => e.stopPropagation()}
+        >
+          {mainHiddenTabIds.map(id => {
+            const meta = getTabMeta(id);
+            const Icon = meta.Icon;
+            const color = pageIconColor(entities.find(e => e.id === id));
+            return (
+              <div key={id} className="flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[12.5px] text-[var(--bone-70)] hover:bg-[var(--bone-6)]">
+                <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
+                  {Icon && <Icon strokeWidth={2} className={cn("h-3.5 w-3.5 shrink-0", color ? undefined : "text-[var(--bone-35)]")} style={color ? { color } : undefined} />}
+                  <span className="truncate">{stripHtml(meta.title || '')}</span>
+                </button>
+                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]">
+                  <X className="h-3 w-3" strokeWidth={2.5} />
+                </button>
+              </div>
+            );
+          })}
+        </div>,
+        document.body
       )}
 
       {newItemPopup && (
