@@ -311,7 +311,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               key={tab.key}
               style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
               className={cn(
-                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 pr-1 transition-colors',
+                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 pr-[5px] transition-colors',
                 tab.active
                   ? 'border border-[var(--bone-10)] bg-sidebar'
                   : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -330,7 +330,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               >
                 <Icon
                   className={cn('block shrink-0', tab.kind === 'chat' ? undefined : tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
-                  style={{ width: 15, height: 15, ...(tab.kind === 'chat' ? { color: CHAT_ICON_COLOR } : {}) }}
+                  style={{ width: 18, height: 18, ...(tab.kind === 'chat' ? { color: CHAT_ICON_COLOR } : {}) }}
                   strokeWidth={2}
                 />
                 {tab.dot ? (
@@ -340,7 +340,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                 ) : null}
                 <FadingText
                   text={tab.title}
-                  className={cn('min-w-0 flex-1 font-medium', tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+                  className={cn('min-w-0 flex-1 font-normal', tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
                   style={TAB_TEXT_STYLE}
                 />
                 {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}

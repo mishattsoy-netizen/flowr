@@ -154,7 +154,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
               : "border border-[var(--bone-10)] bg-sidebar"
           )}
         />
-        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 5 }}>
           {Icon && (
             <Icon
               strokeWidth={2}
@@ -164,7 +164,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
           )}
           <FadingText
             text={stripHtml(title || '')}
-            className="flex-1 min-w-0 font-medium text-[var(--bone-100)]"
+            className="flex-1 min-w-0 font-normal text-[var(--bone-100)]"
             style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
           />
           <TabEntityControls entityId={tabId} />
@@ -990,11 +990,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       />
 
                       {/* ——— Content ——— */}
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 5 }}>
                         {Icon && (
                           <Icon
                             strokeWidth={2}
-                            style={{ width: 15, height: 15, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
+                            style={{ width: 18, height: 18, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
                             className={cn('block', iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"))}
                           />
                         )}
@@ -1002,7 +1002,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         <FadingText
                           text={stripHtml(title || '')}
                           className={cn(
-                            "flex-1 min-w-0 font-medium",
+                            "flex-1 min-w-0 font-normal",
                             isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
                           )}
                           style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}

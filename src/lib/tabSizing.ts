@@ -12,8 +12,8 @@
  */
 
 export const TAB_FONT_PX = 7.4 // ~ avg char width at 13.5px font-medium
-export const TAB_SIDE_PAD = 14 // paddingLeft 10 + paddingRight 4
-export const TAB_ICON_W = 15
+export const TAB_SIDE_PAD = 15 // paddingLeft 10 + paddingRight 5 (uniform 5px inset around 22px buttons in a 32px chip)
+export const TAB_ICON_W = 18 // matches sidebar row icons
 export const TAB_GAP = 6
 export const TAB_CTRL_W = 22 // in-tab square button (options / close)
 export const TAB_MAX_ACTIVE = 280
@@ -26,7 +26,7 @@ export function estimateTabWidth(
 ): number {
   const { controls = 0, close = true, max = TAB_MAX_INACTIVE } = opts
   const buttons = controls + (close ? 1 : 0)
-  const chrome = TAB_SIDE_PAD + TAB_ICON_W + TAB_GAP + buttons * TAB_CTRL_W
+  const chrome = TAB_SIDE_PAD + TAB_ICON_W + TAB_GAP + buttons * TAB_CTRL_W + Math.max(0, buttons - 1) * 4
   const raw = chrome + Math.max(0, titleLen) * TAB_FONT_PX
   return Math.min(max, Math.ceil(raw))
 }

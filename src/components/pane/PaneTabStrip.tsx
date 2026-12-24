@@ -367,7 +367,7 @@ export function PaneTabStrip({
           'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
-            : 'pr-1 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            : 'pr-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button
@@ -383,12 +383,12 @@ export function PaneTabStrip({
         >
           <Icon
             className={cn('block shrink-0', color ? undefined : active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
-            style={{ width: 15, height: 15, ...(color ? { color } : {}) }}
+            style={{ width: 18, height: 18, ...(color ? { color } : {}) }}
             strokeWidth={2}
           />
           <FadingText
             text={title}
-            className={cn('min-w-0 flex-1 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+            className={cn('min-w-0 flex-1 font-normal', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
             style={TAB_TEXT_STYLE}
           />
         </button>
@@ -420,7 +420,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
+          'flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-1 pr-[5px] transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -444,12 +444,12 @@ export function PaneTabStrip({
         >
           <Icon
             className={cn('block shrink-0', color ? undefined : active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
-            style={{ width: 15, height: 15, ...(color ? { color } : {}) }}
+            style={{ width: 18, height: 18, ...(color ? { color } : {}) }}
             strokeWidth={2}
           />
           <FadingText
             text={title}
-            className={cn('min-w-0 flex-1 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)]')}
+            className={cn('min-w-0 flex-1 font-normal', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)]')}
             style={TAB_TEXT_STYLE}
           />
         </button>
