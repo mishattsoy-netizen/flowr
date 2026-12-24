@@ -483,3 +483,4 @@ Flowr's original code is now source-available under Creative Commons Attribution
 - **Scrollbar flush, 5px (2026-12-24)**: thumb wrapper `right-0 w-[5px]` — no horizontal offset from the sidebar edge.
 - **Scrollbar hit zone widened left (2026-12-24)**: ScrollArea track hover/drag zone `w-4` → `w-5` (20px, extends 15px left of the 5px thumb).
 - **Scrollbar hit zone back to 16px + whole zone drags (2026-12-24)**: track `w-5`→`w-4`; the track now uses `onThumbMouseDown` too, so grabbing anywhere in the 16px zone (not just the 5px thumb) drags the scroll — matching the grab cursor (thumb's own mousedown stops propagation, no double).
+- **Sidebar scrollbar drag highlight (2026-12-24)**: `ScrollArea` tracks a `dragging` state; the thumb brightens `var(--bone-30)` → `var(--bone-60)` (100ms transition) while dragged from the thumb or the track zone.

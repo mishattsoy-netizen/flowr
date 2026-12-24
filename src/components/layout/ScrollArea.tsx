@@ -16,6 +16,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
   const thumbRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [visible, setVisible] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const isDragging = useRef(false);
   const isHoveringTrack = useRef(false);
   const dragStartY = useRef(0);
@@ -67,6 +68,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
     e.preventDefault();
     e.stopPropagation();
     isDragging.current = true;
+    setDragging(true);
     dragStartY.current = e.clientY;
     dragStartScroll.current = scrollRef.current?.scrollTop ?? 0;
     show();
@@ -81,6 +83,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
     };
     const onUp = () => {
       isDragging.current = false;
+      setDragging(false);
       if (!isHoveringTrack.current) {
         hide();
       }
@@ -122,7 +125,10 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
             ref={thumbRef}
             onMouseDown={onThumbMouseDown}
             className="absolute w-full rounded-full cursor-grab active:cursor-grabbing pointer-events-auto"
-            style={{ background: 'rgba(233,233,226,0.2)' }}
+            style={{
+              background: dragging ? 'var(--bone-60)' : 'var(--bone-30)',
+              transition: 'background-color 100ms ease-out',
+            }}
           />
         </div>
       </div>
