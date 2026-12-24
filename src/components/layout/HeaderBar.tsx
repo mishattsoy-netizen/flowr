@@ -3,6 +3,8 @@
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { PaneTabStrip, PaneOptionsButton } from '@/components/pane/PaneTabStrip';
+import { ChatSessionTabs, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
+import { usePaneStore } from '@/data/paneStore';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing';
@@ -434,6 +436,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const { isReady: hasHydrated } = useAppReady();
 
   // ── Tab strip sizing (5m.7a4): measured clipping row + overflow menu ──
+  const chatSessionTabs = useChatSessionTabs();
+  const splitViewRightId = useStore(s => s.splitViewRightId);
+  const paneTabCount = usePaneStore(s => s.tabs.length);
+  const paneHasFocus = usePaneStore(s => !!s.focus);
+  const rightIsChatSurface = splitViewActive && splitViewRightId === 'chat' && paneTabCount === 0 && !paneHasFocus;
   const [mainClipW, setMainClipW] = useState(0);
   const clipRO = useRef<ResizeObserver | null>(null);
   const clipElRef = useRef<HTMLDivElement | null>(null);
@@ -1047,6 +1054,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className="hidden md:flex absolute z-20 items-stretch h-full" style={{ left: (leftWidth || 0) + 16, right: 16, top: 0 }}>
           <div className="flex items-stretch h-full w-full min-w-0" style={{ gap: 8 }}>
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - 4px)`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? 30 : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+              {splitViewLeftId === 'chat' ? (
+                <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
+              ) : (
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
@@ -1072,12 +1082,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 )}
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
+              )}
             </div>
             <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
-              <PaneTabStrip
-                variant="header"
-                onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
-              />
+              {rightIsChatSurface ? (
+                <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
+              ) : (
+                <PaneTabStrip
+                  variant="header"
+                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
+                />
+              )}
             </div>
           </div>
         </div>

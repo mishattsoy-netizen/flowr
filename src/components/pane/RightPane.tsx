@@ -101,6 +101,7 @@ export function RightPane() {
 
   const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
+  const surfaceId = !activeTarget && rightId && isPaneSurfaceId(rightId) ? rightId : null
 
   const handleDrop = (e: React.DragEvent) => {
     if (!e.dataTransfer?.files?.length) return
@@ -131,13 +132,13 @@ export function RightPane() {
       }}
       onDrop={handleDrop}
     >
-      {!desktop ? <PaneTabStrip variant="inline" /> : null}
+      {!desktop && !surfaceId ? <PaneTabStrip variant="inline" /> : null}
 
       {/* ── Content ── */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {!activeTarget && rightId && isPaneSurfaceId(rightId) ? (
+        {surfaceId ? (
           <div className="flex min-h-0 flex-1">
-            <EntityPageRenderer entityId={rightId} />
+            <EntityPageRenderer entityId={surfaceId} />
           </div>
         ) : !activeTarget ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">

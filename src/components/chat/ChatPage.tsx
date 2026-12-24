@@ -56,6 +56,7 @@ import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
+import { isDesktop } from '@/lib/env'
 import { ChatSessionTabs, useChatSessionTabs } from './ChatSessionTabs'
 import { ChatHistoryPopup } from './ChatHistoryPopup'
 import { matchesShortcut } from '@/lib/shortcuts'
@@ -1493,6 +1494,8 @@ export default function ChatPage() {
   const chatSplitLocked = chatSplitColumn !== null && splitViewLocked === chatSplitColumn
   /** Fullscreen chat: the header floats over the thread as a transparent gradient (text fades under it). */
   const floatingHeader = !splitViewActive
+  /** Session tabs render inside this chat header row (single mode / web); desktop split uses the app header halves. */
+  const sessionTabsInline = sessionTabs.visible && (!splitViewActive || !isDesktop())
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -1778,7 +1781,6 @@ export default function ChatPage() {
           </div>
         </div>
       ) : null}
-      {sessionTabs.visible ? <ChatSessionTabs tabs={sessionTabs.tabs} /> : null}
       {/* Header: title + actions (hidden on the empty landing screen).
           Fullscreen: absolute transparent gradient overlay — the thread scrolls underneath and its
           text fades out at the top; the sticky "You asked" pill lives in the top zone above the
@@ -1786,7 +1788,7 @@ export default function ChatPage() {
       <div
         className={cn(
           floatingHeader
-            ? `pointer-events-none absolute inset-x-0 ${sessionTabs.visible ? 'top-10' : 'top-0'} z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] py-3 pl-3 pr-2.5`
+            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] py-3 pl-3 pr-2.5'
             : 'flex h-14 shrink-0 items-center justify-between gap-3 pl-3 pr-2.5',
         )}
       >
@@ -1796,9 +1798,11 @@ export default function ChatPage() {
           </div>
         ) : null}
         <div className={cn('flex w-full min-w-0 items-center justify-between gap-3', floatingHeader && 'pointer-events-auto')}>
-        <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
+        <div className={cn('relative flex min-w-0 items-center gap-2', (searchOpen || sessionTabsInline) && 'flex-1')}>
           {searchBar}
-          {searchOpen ? null : canEditTitle ? (
+          {sessionTabsInline && !searchOpen && !editingTitle ? (
+            <ChatSessionTabs tabs={sessionTabs.tabs} alwaysShow />
+          ) : searchOpen ? null : canEditTitle ? (
             editingTitle ? (
               <input
                 ref={titleInputRef}
@@ -1862,16 +1866,18 @@ export default function ChatPage() {
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Tooltip content="New chat">
-            <button
-              type="button"
-              aria-label="New chat"
-              onClick={startNewChat}
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
+          {!sessionTabsInline && (
+            <Tooltip content="New chat">
+              <button
+                type="button"
+                aria-label="New chat"
+                onClick={startNewChat}
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </Tooltip>
+          )}
           <Tooltip content={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}>
             <button
               type="button"

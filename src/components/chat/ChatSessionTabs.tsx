@@ -165,7 +165,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
 }
 
 /** Chat session tab strip (rendered at the top of the chat surface when ≥2 sessions are open). */
-export function ChatSessionTabs({ tabs }: { tabs: SessionTab[] }) {
+export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab[]; alwaysShow?: boolean }) {
   const clipRef = useRef<HTMLDivElement>(null)
   const [clipW, setClipW] = useState(0)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -297,8 +297,10 @@ export function ChatSessionTabs({ tabs }: { tabs: SessionTab[] }) {
         )
       : null
 
+  if (!alwaysShow && tabs.length < 2) return null
+
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[var(--bone-6)] pl-2 pr-2">
+    <div className="flex h-full min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag]">
       <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {shown.map((key) => {
           const tab = tabs.find((t) => t.key === key)
