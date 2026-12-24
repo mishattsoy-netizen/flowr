@@ -781,6 +781,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   // a user interaction, which can't happen before mount, so they don't need
   // this.
   const effectiveHeaderEntityId = resolvedEntityId ?? activeEntityId;
+  const isChatMainView = !splitViewActive && effectiveHeaderEntityId === 'chat';
   const isDashboard = effectiveHeaderEntityId === 'dashboard' || !effectiveHeaderEntityId;
 
   const getPath = (id: string | null): any[] => {
@@ -925,7 +926,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         {!splitViewActive && (
           <>
             <div ref={setClipRow} className="flex flex-1 min-w-0 items-center h-full overflow-hidden" style={{ gap: M }}>
-              {!hasHydrated && (
+              {isChatMainView && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
+              {!isChatMainView && !hasHydrated && (
                 <div className="flex gap-[6px] items-center h-full">
                   {[1, 2, 3].map(i => (
                     <div key={i} className="flex items-center gap-[5px] h-[30px] px-3 rounded-[8px]" style={{ backgroundColor: 'var(--bone-5)' }}>
@@ -936,7 +938,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 </div>
               )}
 
-              {hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
+              {!isChatMainView && hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
                 const isActive = activeTabId === tabId;
                 const isDragged = drag?.id === tabId;
                 const isReleased = release?.id === tabId;
@@ -1043,7 +1045,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 );
               })}
 {/* Right cluster: overflow chevron (always visible) + new tab */}
-            <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6 }}>
+            <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6, display: isChatMainView ? 'none' : undefined }}>
               {mainHiddenTabIds.length > 0 && (
                 <Tooltip content="More tabs">
                   <button
@@ -1085,6 +1087,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: 0 }}>
             {/* Proportional halves of the header's tab area (matches the split ratio; the split-controls cluster is reserved via the right half's padding). */}
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+              {splitViewLeftId === 'chat' && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
@@ -1111,7 +1114,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
-            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: 8, overflow: 'clip', overflowClipMargin: '2px' }} />
+            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: 8, overflow: 'clip', overflowClipMargin: '2px' }}>
+              {rightIsChatSurface && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
+            </div>
           </div>
         )}
       </div>
