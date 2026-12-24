@@ -576,8 +576,8 @@ html[data-interface-size="big"] {
 /* Sidebar item rows active scale and styles are defined in the consolidated block below */
 
 @utility btn-sidebar-utility {
-  /* 24px inside 32px rows (4px inset): radius 3px + 4px = row radius 7px, concentric with row corners. */
-  @apply w-[24px] h-[24px] flex items-center justify-center rounded-[3px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
+  /* 24px inside 32px rows (4px inset); softer 6px corners on option/+ buttons across sidebar rows. */
+  @apply w-[24px] h-[24px] flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
 }
 
 @utility popup-glass-big {

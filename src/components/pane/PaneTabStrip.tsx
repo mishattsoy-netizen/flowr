@@ -366,8 +366,8 @@ export function PaneTabStrip({
         className={cn(
           'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
-            : 'pr-1 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            ? 'pr-[3px] border border-[var(--bone-10)] bg-sidebar'
+            : 'pr-[3px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button
@@ -420,7 +420,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
+          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-[3px] transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',

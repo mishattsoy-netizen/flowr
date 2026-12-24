@@ -11,6 +11,7 @@ import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar'
 import { SkillViewer } from './SkillViewer'
 import { FileViewer } from './FileViewer'
 import { PaneTabStrip } from './PaneTabStrip'
+import { ColumnPlaceholder } from '@/components/layout/ColumnPlaceholder'
 
 function desktopPathForFile(file: File): string {
   try {
@@ -141,12 +142,13 @@ export function RightPane() {
             <EntityPageRenderer entityId={surfaceId} />
           </div>
         ) : !activeTarget ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">
-            <p className="text-[13.5px] text-[var(--bone-60)]">Nothing open here yet</p>
-            <p className="max-w-[300px] text-[12.5px] leading-relaxed text-[var(--bone-35)]">
-              Click a note, skill or file pill in chat, open something from the sidebar, or drop a file here.
-            </p>
-          </div>
+          <ColumnPlaceholder
+            column="right"
+            onOpenEntity={(id) => {
+              if (isPaneSurfaceId(id)) useStore.setState({ splitViewRightId: id })
+              else usePaneStore.getState().openEntity(id, { keep: true })
+            }}
+          />
         ) : activeTarget.kind === 'entity' ? (
           activeTarget.entityId === 'chat' || activeTarget.entityId === 'browser' ? (
             <div className="flex min-h-0 flex-1">

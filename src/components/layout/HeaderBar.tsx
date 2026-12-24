@@ -148,13 +148,13 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
       >
         <div
           className={cn(
-            "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
+            "absolute inset-x-0 top-[7px] bottom-[7px] rounded-[8px] transition-colors pointer-events-none",
             isDragOver
               ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
               : "border border-[var(--bone-10)] bg-sidebar"
           )}
         />
-        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 3 }}>
           {Icon && (
             <Icon
               strokeWidth={2}
@@ -434,6 +434,50 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const [storeHydrated, setStoreHydrated] = useState(false);
 
   const { isReady: hasHydrated } = useAppReady();
+
+  // Live sidebar width (tracks CSS-var resizing while dragging) + measured nav right edge + window width
+  const [winW, setWinW] = useState<number>(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
+  const [liveW, setLiveW] = useState<number>(leftWidth || 0);
+  const [navRight, setNavRight] = useState(0);
+  const navRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = document.querySelector('.sidebar-root') as HTMLElement | null;
+    const update = () => {
+      const w = el ? el.getBoundingClientRect().width : 0;
+      if (w > 0) setLiveW(w);
+      else if (leftWidth) setLiveW(leftWidth);
+    };
+    update();
+    let ro: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    const onWin = () => {
+      update();
+      setWinW(window.innerWidth);
+      const r = navRef.current?.getBoundingClientRect();
+      if (r) setNavRight(r.right);
+    };
+    window.addEventListener('resize', onWin);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onWin);
+    };
+  }, [leftWidth]);
+  useEffect(() => {
+    const measure = () => {
+      const r = navRef.current?.getBoundingClientRect();
+      if (r) setNavRight(r.right);
+    };
+    measure();
+    let ro: ResizeObserver | null = null;
+    if (navRef.current && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure);
+      ro.observe(navRef.current);
+    }
+    return () => ro?.disconnect();
+  }, [liveW, winW, hasHydrated, isSidebarCollapsed]);
 
   // ── Tab strip sizing (5m.7a4): measured clipping row + overflow menu ──
   const chatSessionTabs = useChatSessionTabs();
@@ -792,6 +836,15 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const safeRightPadding = getSafeRightPadding();
 
+  // Desktop split header geometry (matches SplitViewLayout columns pixel-for-pixel; follows live sidebar width)
+  const splitContentLeft = Math.max(0, liveW) + 16;
+  const splitContentW = Math.max(0, winW - Math.max(0, liveW) - 32);
+  const splitPosClamped = Math.max(33.33, Math.min(66.67, splitViewPosition));
+  const splitLeftColW = Math.max(0, (splitContentW * splitPosClamped) / 100 - 4);
+  const splitRightColW = Math.max(0, splitContentW - splitLeftColW - 8);
+  const splitLeftNavTrim = Math.min(Math.max(0, navRight - splitContentLeft), Math.max(0, splitLeftColW - 60));
+  const splitLeftHeadW = Math.max(0, splitLeftColW - splitLeftNavTrim);
+
   // Main tab sizing: smart widths (active keeps its name, short inactive never shrink, long ones
   // share a fade cap, tabs shrink to one character before moving into the overflow chevron).
   const mainHasClose = visibleTabIds.length > 1;
@@ -845,7 +898,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {/* Desktop nav */}
       {isDesktopEnv && (
-        <div className={`flex items-center gap-1 shrink-0 z-10 ${isMac && !isFullscreen ? 'pl-[72px]' : 'pl-[12px]'}`} style={{ width: isSidebarCollapsed ? undefined : leftWidth }}>
+        <div ref={navRef} className={`flex items-center gap-1 shrink-0 z-10 ${isMac && !isFullscreen ? 'pl-[72px]' : 'pl-[12px]'}`} style={{ width: isSidebarCollapsed ? undefined : (liveW || leftWidth) }}>
           <Tooltip content="Go Back">   <button onClick={goBack} className={btnCls(true)}><ArrowLeft strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
           <Tooltip content="Go Forward"><button onClick={goForward} className={btnCls(true)}><ArrowRight strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
           <Tooltip content="Refresh">    <button onClick={() => window.location.reload()} className={btnCls(true)}><RotateCw strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
@@ -929,7 +982,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                       <div
                         className={cn(
-                          "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
+                          "absolute inset-x-0 top-[7px] bottom-[7px] rounded-[8px] transition-colors pointer-events-none",
                           isActive
                             ? "border border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
@@ -937,7 +990,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       />
 
                       {/* ——— Content ——— */}
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 3 }}>
                         {Icon && (
                           <Icon
                             strokeWidth={2}
@@ -1051,12 +1104,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {/* Desktop split header: aligned pixel-exact above its own column (same x and width as SplitViewLayout columns) */}
       {splitViewActive && isDesktopEnv && (
-        <div className="hidden md:flex absolute z-20 items-stretch h-full" style={{ left: (leftWidth || 0) + 16, right: 16, top: 0 }}>
-          <div className="flex items-stretch h-full w-full min-w-0" style={{ gap: 8 }}>
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - 4px)`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? 30 : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
-              {splitViewLeftId === 'chat' ? (
-                <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
-              ) : (
+        <div className="hidden md:flex absolute z-20 items-stretch h-full pointer-events-none" style={{ left: splitContentLeft, width: splitContentW, top: 0 }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: splitLeftNavTrim, width: splitLeftHeadW, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? 30 : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+            {splitViewLeftId === 'chat' ? (
+              <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
+            ) : (
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
@@ -1082,25 +1134,24 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 )}
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
-              )}
-            </div>
-            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
-              {rightIsChatSurface ? (
-                <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
-              ) : (
-                <PaneTabStrip
-                  variant="header"
-                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
-                />
-              )}
-            </div>
+            )}
+          </div>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
+            {rightIsChatSurface ? (
+              <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
+            ) : (
+              <PaneTabStrip
+                variant="header"
+                onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
+              />
+            )}
           </div>
         </div>
       )}
 
       {/* Split View Toggle */}
       {splitViewActive ? (
-        <div className={cn("flex items-center gap-1 shrink-0 z-10 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
+        <div className={cn("flex items-center gap-1 shrink-0 z-40 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
           <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
