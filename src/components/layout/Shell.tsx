@@ -20,7 +20,6 @@ import { SplitViewLayout } from './SplitViewLayout';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
-import { AIAssistant } from '../assistant/AIAssistant';
 import { TaskInspectorPanel } from '../tracker/TaskInspectorPanel';
 import { CommandPalette } from './CommandPalette';
 import { matchesShortcut } from '@/lib/shortcuts';
@@ -78,11 +77,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const historyIndex = useStore(state => state.historyIndex);
   const goBack = useStore(state => state.goBack);
   const goForward = useStore(state => state.goForward);
-  const isAIAssistantOpen = useStore(state => state.isAIAssistantOpen);
-  const isAIAssistantExtended = useStore(state => state.isAIAssistantExtended);
   const isTaskPanelOpen = useStore(state => state.isTaskPanelOpen);
   const toggleCommandPalette = useStore(state => state.toggleCommandPalette);
-  const toggleAIAssistant = useStore(state => state.toggleAIAssistant);
   const isInternalNavRef = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
   const [storeHydrated, setStoreHydrated] = useState(false);
@@ -387,14 +383,12 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
   const currentAiSidebarWidth = hasHydrated ? Math.min(aiSidebarWidth, 500) : 400;
   const isTaskPanelVisible = !isMobile && isTaskPanelOpen && !splitViewActive;
-  const isAiPanelMounted = hasHydrated && isAIAssistantExtended && activeEntityId !== 'chat' && !splitViewActive;
-  const isAiPanelOpen = isAiPanelMounted && isAIAssistantOpen;
   // Task panel and AI panel share the same width ΓÇö no jump when switching
   const currentRightPanelWidth = currentAiSidebarWidth;
   const currentSidebarCollapsed = isSidebarCollapsed;
 
   const leftWidth = currentSidebarCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(sidebarWidth);
-  const rightWidth = (isTaskPanelVisible || isAiPanelOpen) ? currentRightPanelWidth : 0;
+  const rightWidth = isTaskPanelVisible ? currentRightPanelWidth : 0;
 
   // Keep panel content visible for the full duration of the slide-out animation.
   // Without this, visibility:hidden fires instantly on close while max-width is still animating.
@@ -409,18 +403,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
     }
     return () => { if (taskPanelCloseTimer.current) clearTimeout(taskPanelCloseTimer.current); };
   }, [isTaskPanelVisible]);
-
-  const [isAiPanelContentVisible, setIsAiPanelContentVisible] = useState(false);
-  const aiPanelCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (isAiPanelOpen) {
-      if (aiPanelCloseTimer.current) clearTimeout(aiPanelCloseTimer.current);
-      setIsAiPanelContentVisible(true);
-    } else {
-      aiPanelCloseTimer.current = setTimeout(() => setIsAiPanelContentVisible(false), 310);
-    }
-    return () => { if (aiPanelCloseTimer.current) clearTimeout(aiPanelCloseTimer.current); };
-  }, [isAiPanelOpen]);
 
   return (
     <TooltipOverlayProvider>
@@ -550,16 +532,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
               )}
             </div>
 
-            {/* Right AI Sidebar Backdrop */}
-            {isMobile && (isAiPanelOpen) && (
-              <div
-                className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden cursor-pointer"
-                onClick={() => useStore.getState().setAIAssistantOpen(false)}
-              />
-            )}
-
             {/* Right Resizer Handle */}
-            {!isMobile && (isTaskPanelVisible || isAiPanelOpen) && (
+            {!isMobile && isTaskPanelVisible && (
               <div
                 onMouseDown={() => {
                   isResizingRightRef.current = true;
@@ -599,28 +573,23 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             <div
               className={cn(
                 isMobile
-                  ? ((isAIAssistantOpen || isTaskPanelVisible) ? "fixed inset-y-0 right-0 z-50 w-[85vw] max-w-[400px] flex flex-col bg-sidebar" : "hidden")
+                  ? (isTaskPanelVisible ? "fixed inset-y-0 right-0 z-50 w-[85vw] max-w-[400px] flex flex-col bg-sidebar" : "hidden")
                   : "h-full shrink-0 overflow-hidden"
               )}
               style={!isMobile ? {
-                width: (isTaskPanelVisible || isAiPanelOpen) ? `${currentRightPanelWidth}px` : '0px',
+                width: isTaskPanelVisible ? `${currentRightPanelWidth}px` : '0px',
                 transition: (isResizingRight || isResizingLeft) ? 'none' : 'width 300ms cubic-bezier(0.4, 0, 0.2, 1)',
               } : undefined}
             >
               <div className={cn(
                 "h-full",
-                !isDesktop() && (isAiPanelOpen || isTaskPanelVisible) && "bg-sidebar border-l border-[var(--bone-10)]",
+                !isDesktop() && isTaskPanelVisible && "bg-sidebar border-l border-[var(--bone-10)]",
                 isDesktop() && "bg-sidebar border border-[var(--bone-10)] rounded-2xl shadow-sm overflow-hidden"
               )} style={{ width: `${currentRightPanelWidth}px` }}>
                 <div className="relative h-full w-full">
                   <div className="absolute inset-0" style={{ visibility: isTaskPanelContentVisible ? 'visible' : 'hidden' }}>
                     <TaskInspectorPanel />
                   </div>
-                  {isAiPanelMounted && (
-                    <div className="absolute inset-0" style={{ visibility: isAiPanelContentVisible && !isTaskPanelVisible ? 'visible' : 'hidden' }}>
-                      <AIAssistant forceVisible={isAiPanelContentVisible && !isTaskPanelVisible} />
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -641,24 +610,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <SummaryPreviewModal key="summary-preview" />
         <CommandPalette key="command-palette" />
 
-        {/* Floating assistant button */}
-        {!isAiPanelOpen && !isTaskPanelVisible && activeEntityId !== 'chat' && (
-          <div className="fixed bottom-6 right-6 z-[900]">
-            <Tooltip content="Open Flowr AI" position="left" delay={200}>
-              <button
-                onClick={() => toggleAIAssistant()}
-                className="w-[52px] h-[52px] rounded-full flex items-center justify-center bg-[var(--app-dark)] border border-[var(--bone-12)] shadow-[0_6px_24px_rgba(0,0,0,0.35)] hover:bg-[var(--bone-8)] hover:border-[var(--bone-30)] hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer group"
-                aria-label="Open Flowr AI"
-              >
-                <img
-                  src="/Main brand icons/Ai star.svg"
-                  alt="Flowr AI"
-                  className="w-6 h-6 object-contain transition-transform duration-200 group-hover:scale-110"
-                />
-              </button>
-            </Tooltip>
-          </div>
-        )}
 
 
 
