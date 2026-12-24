@@ -6,6 +6,14 @@ import { persist } from 'zustand/middleware';
 import { generateGroupId } from '@/lib/groupUtils';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { nextZIndex, byZIndexAscending } from '@/lib/canvas/zOrder';
+import {
+  buildHeaderOrder,
+  chatKeysFromHeaderOrder,
+  docIdsFromHeaderOrder,
+  isMainPageId,
+  moveHeaderKey,
+} from '@/lib/headerTabs';
+import { useChatTabsStore } from './chatTabsStore';
 
 // Re-export all types so all consumers import paths remain valid
 export type {
@@ -291,6 +299,7 @@ export const useStore = create<AppState>()(
       favoriteIds: ['cv1', 'n1'],
       collapsedIds: [],
       openTabIds: ['dashboard'],
+      headerTabOrder: [],
       activeTabId: 'dashboard',
       deletedPages: {},
       modal: null,
@@ -2650,6 +2659,38 @@ export const useStore = create<AppState>()(
         set({ openTabIds: ids });
         get().syncUIStateToCloud();
       },
+      reorderHeaderTab: (fromKey, toKey) => {
+        const state = get();
+        if (!fromKey || !toKey || fromKey === toKey) return;
+        const docIds = state.openTabIds.filter(id => !isMainPageId(id));
+        const openChatIds = useChatTabsStore.getState().openIds;
+        // Draft/temporary chat tabs ('new' / 'temp') are not in openIds but are draggable in the
+        // header, so include them in the base order as known chat keys.
+        const chatIds = Array.from(new Set([...openChatIds, 'new', 'temp']));
+        // Build the live display order (stored preference + open tabs missing from it) so a drag
+        // works even on a fresh store where headerTabOrder has not been populated yet.
+        const base = buildHeaderOrder(state.headerTabOrder, docIds, chatIds);
+        const nextOrder = moveHeaderKey(base, fromKey, toKey);
+        if (nextOrder === base) return;
+
+        // Keep the two source stores aligned with the unified relative order so split columns
+        // (chat column -> chatTabsStore.openIds, workspace column -> openTabIds) match.
+        const nextDocIds = docIdsFromHeaderOrder(nextOrder, docIds);
+        let nextOpenTabIds = state.openTabIds;
+        if (nextDocIds.length === docIds.length && nextDocIds.some((id, i) => id !== docIds[i])) {
+          nextOpenTabIds = [...state.openTabIds];
+          let k = 0;
+          for (let i = 0; i < nextOpenTabIds.length; i++) {
+            if (!isMainPageId(nextOpenTabIds[i])) nextOpenTabIds[i] = nextDocIds[k++];
+          }
+        }
+        const nextChatIds = chatKeysFromHeaderOrder(nextOrder, openChatIds);
+        if (nextChatIds.some((id, i) => id !== openChatIds[i])) {
+          useChatTabsStore.getState().setOrder(nextChatIds);
+        }
+        set({ headerTabOrder: nextOrder, openTabIds: nextOpenTabIds });
+        get().syncUIStateToCloud();
+      },
 
       setNavigationState: (id, history, index) => {
         set({ activeEntityId: id, navigationHistory: history, historyIndex: index });
@@ -4077,6 +4118,7 @@ export const useStore = create<AppState>()(
         activeEntityId: state.activeEntityId === 'brain' ? 'dashboard' : state.activeEntityId,
         activeTabId: state.activeTabId === 'brain' ? 'dashboard' : state.activeTabId,
         openTabIds: state.openTabIds.filter(id => id !== 'brain'),
+        headerTabOrder: state.headerTabOrder,
 
         favoriteIds: state.favoriteIds,
         collapsedIds: state.collapsedIds,

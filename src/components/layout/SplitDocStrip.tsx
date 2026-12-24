@@ -1,0 +1,351 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronDown, MoreVertical, X } from 'lucide-react'
+import { cn, stripHtml } from '@/lib/utils'
+import { useStore } from '@/data/store'
+import { pageIconColor } from '@/lib/entityColors'
+import { resolveEntityTabIcon } from '@/lib/tabIcons'
+import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
+import { FadingText } from '@/components/layout/FadingText'
+import { Tooltip } from '@/components/layout/Tooltip'
+import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
+import { docHeaderKey, isMainPageId } from '@/lib/headerTabs'
+
+const BAR_BTN =
+  'flex items-center justify-center w-8 h-8 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+const CTRL_BTN =
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+const TAB_TEXT_STYLE: React.CSSProperties = {
+  fontSize: 15,
+  lineHeight: 1,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  position: 'relative',
+  top: 0.5,
+}
+const GAP = 6
+const OPTIONS_HIDDEN = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins'])
+
+/**
+ * Document tab strip for a split-mode workspace column. Shows every open document tab (same
+ * sizing / chip markup / options / close / overflow logic as the fullscreen document tabs),
+ * derived from `openTabIds`. Main pages (incl. the generic "Chat" tab) never appear here.
+ */
+export function SplitDocStrip({
+  activeId,
+  onActivate,
+  barH = 44,
+  reserveControls = 40,
+}: {
+  activeId: string | null
+  onActivate: (id: string) => void
+  barH?: number
+  reserveControls?: number
+}) {
+  const openTabIds = useStore((s) => s.openTabIds)
+  const entities = useStore((s) => s.entities)
+  const deletedPages = useStore((s) => s.deletedPages)
+  const openContextMenu = useStore((s) => s.openContextMenu)
+  const contextMenu = useStore((s) => s.contextMenu)
+  const removeTab = useStore((s) => s.removeTab)
+
+  const clipRef = useRef<HTMLDivElement>(null)
+  const [clipW, setClipW] = useState(0)
+  const [resizing, setResizing] = useState(false)
+  const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const markResizing = () => {
+    setResizing(true)
+    if (resizeTimer.current) clearTimeout(resizeTimer.current)
+    resizeTimer.current = setTimeout(() => setResizing(false), 140)
+  }
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const el = clipRef.current
+    if (!el) return
+    const measure = (w: number) =>
+      setClipW((prev) => {
+        if (Math.abs(prev - w) > 1) {
+          markResizing()
+          return w
+        }
+        return prev
+      })
+    measure(el.getBoundingClientRect().width)
+    const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0))
+    ro.observe(el)
+    const onWinResize = () => measure(el.getBoundingClientRect().width)
+    window.addEventListener('resize', onWinResize)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', onWinResize)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && t.closest('[data-doc-strip-menu]')) return
+      setMenu(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null)
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  // Open document tabs only — main pages (Home, generic Chat, Tasks, …) stay in the sidebar.
+  const docIds = useMemo(() => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const id of openTabIds) {
+      if (!id || isMainPageId(id) || seen.has(id)) continue
+      seen.add(id)
+      out.push(id)
+    }
+    return out
+  }, [openTabIds])
+
+  const metaFor = (id: string) => {
+    const entity = entities.find((e) => e.id === id)
+    let title = entity?.title
+    const deleted = deletedPages[id]
+    if (!entity && deleted) title = deleted.title
+    const Icon = entity
+      ? resolveEntityTabIcon(id, entity)
+      : deleted
+        ? resolveEntityTabIcon(id, { type: deleted.type })
+        : resolveEntityTabIcon(id)
+    return { title, Icon, entity }
+  }
+
+  const showClose = docIds.length > 1
+  const items: TabLayoutItem[] = docIds.map((id) => {
+    const { title, entity } = metaFor(id)
+    const isActive = activeId === id
+    const controls = isActive && entity ? 1 : 0
+    return {
+      key: id,
+      active: isActive,
+      natural: estimateTabWidth(stripHtml(title || '').length, {
+        controls,
+        close: showClose,
+        max: isActive ? 280 : 200,
+      }),
+      min: minTabWidth({ controls, close: showClose }),
+    }
+  })
+  const layout = layoutTabs(Math.max(0, clipW - reserveControls), items, GAP)
+  const shown = layout.visible
+  const hiddenIds = layout.hidden
+
+  const { onMouseDown: onTabMouseDown, wasDragged } = useTabReorderDrag({
+    containerRef: clipRef,
+    selector: '[data-doc-tab]',
+    attr: 'data-doc-tab',
+    reorder: (from, to) => useStore.getState().reorderHeaderTab(docHeaderKey(from), docHeaderKey(to)),
+  })
+
+  const renderOptions = (id: string, active: boolean) => {
+    if (!active || OPTIONS_HIDDEN.has(id)) return null
+    if (!entities.find((e) => e.id === id)) return null
+    const isOpen = contextMenu?.entityId === id && contextMenu?.source === 'tab'
+    return (
+      <Tooltip content="Options" delay={400} position="bottom">
+        <button
+          type="button"
+          aria-label="Tab options"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            const r = e.currentTarget.getBoundingClientRect()
+            openContextMenu(id, r.left, r.bottom + 6, 'tab')
+          }}
+          className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
+        >
+          <MoreVertical className="block w-[17px] h-[17px]" strokeWidth={2} />
+        </button>
+      </Tooltip>
+    )
+  }
+
+  const menuEl =
+    menu && typeof document !== 'undefined' && hiddenIds.length > 0
+      ? createPortal(
+          <div
+            data-doc-strip-menu
+            role="menu"
+            className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
+            style={{ left: menu.x, top: menu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {hiddenIds.map((id) => {
+              const { title, Icon } = metaFor(id)
+              const color = pageIconColor(entities.find((e) => e.id === id))
+              const active = activeId === id
+              return (
+                <div key={id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-selected={active}
+                    className="flowr-menu-item min-w-0 flex-1"
+                    onClick={() => {
+                      onActivate(id)
+                      setMenu(null)
+                    }}
+                  >
+                    {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
+                    <span className="min-w-0 flex-1 truncate">{stripHtml(title || '')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Close ${stripHtml(title || '')}`}
+                    onClick={() => removeTab(id)}
+                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                  >
+                    <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>,
+          document.body,
+        )
+      : null
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 h-full [-webkit-app-region:no-drag]">
+      <div ref={clipRef} className="flex min-w-0 flex-1 items-center h-full overflow-hidden" style={{ gap: GAP }}>
+        {shown.map((id) => {
+          const tab = docIds.includes(id) ? id : null
+          if (!tab) return null
+          const { title, Icon, entity } = metaFor(tab)
+          if (!title) return null
+          const active = activeId === tab
+          const color = pageIconColor(entity)
+          const width = layout.widths[tab] ?? 0
+          const hasOptions = active && !OPTIONS_HIDDEN.has(tab) && !!entity
+          return (
+            <Tooltip key={tab} content={stripHtml(title || '')} position="bottom">
+              <div
+                data-doc-tab={tab}
+                onMouseDown={(e) => onTabMouseDown(e, tab)}
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest('[data-close], button[aria-label="Tab options"]')) return
+                  if (wasDragged()) return
+                  onActivate(tab)
+                }}
+                className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
+                style={{
+                  height: barH,
+                  zIndex: active ? 20 : 10,
+                  flex: '0 0 auto',
+                  maxWidth: width,
+                  transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1)',
+                }}
+              >
+                <div
+                  className={cn(
+                    'absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none',
+                    active ? 'border-[var(--bone-10)] bg-sidebar' : 'group-hover:bg-[var(--hover-bg)]',
+                  )}
+                />
+                <div
+                  className="relative z-10 w-full h-full flex items-center gap-[6px]"
+                  style={{ paddingLeft: 10, paddingRight: 5 }}
+                >
+                  {Icon && (
+                    <Icon
+                      strokeWidth={2}
+                      style={{ width: 18, height: 18, flexShrink: 0, ...(color ? { color } : {}) }}
+                      className={cn(
+                        'block',
+                        color
+                          ? undefined
+                          : active
+                            ? 'text-[var(--bone-100)] opacity-90'
+                            : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]',
+                      )}
+                    />
+                  )}
+                  <FadingText
+                    text={stripHtml(title || '')}
+                    className={cn(
+                      'flex-1 min-w-0 font-normal',
+                      active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]',
+                    )}
+                    style={TAB_TEXT_STYLE}
+                  />
+                  <div className="flex items-center gap-1 shrink-0">
+                    <div
+                      className="flex items-center justify-center overflow-hidden shrink-0 transition-[width,opacity] duration-200 ease-out"
+                      style={{ width: hasOptions ? 22 : 0, opacity: hasOptions ? 1 : 0 }}
+                    >
+                      {hasOptions ? renderOptions(tab, active) : null}
+                    </div>
+                    {showClose && (
+                      <button
+                        type="button"
+                        data-close="true"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          removeTab(tab)
+                        }}
+                        aria-label={`Close ${stripHtml(title || '')}`}
+                        className={cn(
+                          'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]',
+                          active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100',
+                        )}
+                      >
+                        <X strokeWidth={2.5} className="block w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </Tooltip>
+          )
+        })}
+
+        {hiddenIds.length > 0 ? (
+          <Tooltip content="More tabs" delay={400} position="bottom">
+            <button
+              type="button"
+              aria-label="More tabs"
+              onClick={(e) => {
+                e.stopPropagation()
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                const w = 260
+                setMenu((m) =>
+                  m
+                    ? null
+                    : {
+                        x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)),
+                        y: r.bottom + 6,
+                      },
+                )
+              }}
+              className={cn(
+                BAR_BTN,
+                menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
+              )}
+            >
+              <ChevronDown className="block w-[18px] h-[18px]" strokeWidth={2} />
+            </button>
+          </Tooltip>
+        ) : null}
+      </div>
+      {menuEl}
+    </div>
+  )
+}

@@ -13,6 +13,7 @@ import { FadingText } from '@/components/layout/FadingText'
 import { Tooltip } from '@/components/layout/Tooltip'
 import type { ChatSummary } from '@/lib/vault/repo/types'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
+import { chatHeaderKey } from '@/lib/headerTabs'
 
 export interface SessionDot {
   cls: string
@@ -280,7 +281,8 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     attr: 'data-session-tab',
     reorder: (from, to) => {
       if (from === 'new' || from === 'temp') return
-      useChatTabsStore.getState().reorder(from, to)
+      // Chat columns keep their own order via openIds, synced with the unified header order.
+      useStore.getState().reorderHeaderTab(chatHeaderKey(from), chatHeaderKey(to))
     },
   })
 

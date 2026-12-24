@@ -18,6 +18,8 @@ interface ChatTabsStore {
   remove: (id: string) => void
   /** Reorder open session tabs (drag in the header). */
   reorder: (fromId: string, toId: string) => void
+  /** Replace the session tab order (kept in sync with the unified fullscreen order). */
+  setOrder: (ids: string[]) => void
   prune: (existing: Set<string>) => void
 }
 
@@ -67,6 +69,16 @@ export const useChatTabsStore = create<ChatTabsStore>()((set, get) => ({
     const next = [...cur]
     next.splice(a, 1)
     next.splice(b, 0, fromId)
+    set({ openIds: next })
+    persist(next)
+  },
+
+  setOrder: (ids) => {
+    const cur = get().openIds
+    const known = new Set(cur)
+    const next = ids.filter((id) => known.has(id))
+    for (const id of cur) if (!next.includes(id)) next.push(id)
+    if (next.length === cur.length && next.every((id, i) => id === cur[i])) return
     set({ openIds: next })
     persist(next)
   },

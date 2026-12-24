@@ -2,7 +2,6 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
-import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
 import { ChatSessionTabs, activateSessionTab, closeSessionTab, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
 import { usePaneStore } from '@/data/paneStore';
 import { FadingText } from './FadingText';
@@ -28,8 +27,9 @@ import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
 import React, { memo, useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useChatTabsStore } from '@/data/chatTabsStore'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
+import { buildHeaderOrder, chatHeaderKey, docHeaderKey, parseHeaderKey } from '@/lib/headerTabs'
+import { SplitDocStrip } from './SplitDocStrip'
 
 // â”€â”€â”€ Concave corner SVG â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function ConcaveCorner({ side, r = 12, isDragOver }: { side: 'left' | 'right'; r?: number; isDragOver?: boolean }) {
@@ -418,11 +418,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const openContextMenu = useStore(s => s.openContextMenu);
   const isTabsHeaderVisible = useStore(s => s.isTabsHeaderVisible);
   const openTabIds = useStore(s => s.openTabIds);
+  const headerTabOrder = useStore(s => s.headerTabOrder);
   const activeTabId = useStore(s => s.activeTabId);
   const setActiveTab = useStore(s => s.setActiveTab);
   const removeTab = useStore(s => s.removeTab);
   const addEntity = useStore(s => s.addEntity);
-  const setOpenTabs = useStore(s => s.setOpenTabs);
   const isTempChat = useChatStore(s => s.mode === 'temp');
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleSplitView = useStore(s => s.toggleSplitView);
@@ -499,9 +499,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const clipElRef = useRef<HTMLDivElement | null>(null);
   const chatChipDrag = useTabReorderDrag({
     containerRef: clipElRef,
-    selector: '[data-session-tab]',
-    attr: 'data-session-tab',
-    reorder: (from, to) => useChatTabsStore.getState().reorder(from, to),
+    // Fullscreen header chips (chats AND documents) share data-header-tab so a chat can be
+    // dragged across a document and vice versa; both drag paths commit via reorderHeaderTab.
+    selector: '[data-header-tab]',
+    attr: 'data-header-tab',
+    reorder: (from, to) => useStore.getState().reorderHeaderTab(from, to),
   });
   const setClipRow = useCallback((el: HTMLDivElement | null) => {
     clipElRef.current = el;
@@ -623,12 +625,15 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
     const container = tabsRef.current;
     if (!container) return;
-    const order = useStore.getState().openTabIds.filter(id => !isMainPageTab(id));
-    const origIndex = order.indexOf(tabId);
-    if (origIndex === -1) return;
+    const key = docHeaderKey(tabId);
 
-    const els = Array.from(container.querySelectorAll('[data-tab-id]:not([data-tab-id^="chat:"])')) as HTMLElement[];
-    const draggedEl = els.find(el => el.getAttribute('data-tab-id') === tabId);
+    // All fullscreen chips (documents + chats share data-header-tab) take part in hit-testing so
+    // a document can cross a chat tab in the unified order.
+    const els = Array.from(container.querySelectorAll('[data-header-tab]')) as HTMLElement[];
+    const keys = els.map(el => el.getAttribute('data-header-tab') || '');
+    const origIndex = keys.indexOf(key);
+    if (origIndex < 0) return;
+    const draggedEl = els[origIndex];
     if (!draggedEl) return;
 
     const naturalLefts = els.map(el => el.offsetLeft);
@@ -642,7 +647,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     });
 
     dragInfoRef.current = {
-      id: tabId, origIndex, targetIndex: origIndex,
+      id: key, origIndex, targetIndex: origIndex,
       width: draggedEl.offsetWidth, grabOffset, containerLeft,
       containerWidth: container.offsetWidth,
       naturalLefts, screenCenters,
@@ -714,26 +719,18 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       const targetIndex = di ? di.targetIndex : origIndex;
       const naturalLeftD = di ? di.naturalLefts[origIndex] : 0;
       releasePendingRef.current = {
-        id: tabId,
+        id: di?.id ?? key,
         naturalLeft: naturalLeftD,
         latestOffset: latestOffsetRef.current,
       };
 
-      // commit the reorder exactly once, on release
+      // commit the reorder exactly once, on release — unified order (docs + chats mixed)
       if (targetIndex !== origIndex) {
-        const cur = useStore.getState().openTabIds;
-        // Reorder only the visible tabs; hidden main-page ids keep their slots in the array.
-        const visible = cur.filter(id => !isMainPageTab(id));
-        visible.splice(origIndex, 1);
-        visible.splice(targetIndex, 0, tabId);
-        const next = [...cur];
-        let k = 0;
-        for (let i = 0; i < next.length; i++) {
-          if (!isMainPageTab(next[i])) next[i] = visible[k++];
-        }
-        setOpenTabs(next); // openTabIds change triggers the release-FLIP layout effect
+        const fromKey = keys[origIndex];
+        const toKey = keys[targetIndex];
+        if (fromKey && toKey) useStore.getState().reorderHeaderTab(fromKey, toKey);
       } else {
-        setReleaseTick(x => x + 1); // no reorder â€” just settle the dragged tab back
+        setReleaseTick(x => x + 1); // no reorder — just settle the dragged tab back
       }
       setDrag(null);
       setDragOffsetX(0);
@@ -752,7 +749,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     releasePendingRef.current = null;
 
     const container = tabsRef.current;
-    const el = container?.querySelector(`[data-tab-id="${pending.id}"]`) as HTMLElement | null;
+    const el = container?.querySelector(`[data-header-tab="${pending.id}"]`) as HTMLElement | null;
     if (!el) return;
 
     const visualLeft = pending.naturalLeft + pending.latestOffset; // where it was under the pointer
@@ -771,7 +768,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     handle.outer = requestAnimationFrame(() => {
       handle.inner = requestAnimationFrame(() => {
         if (handle.cancelled) return;
-        // PLAY: turn the transition on and animate dx â†’ 0 into the slot.
+        // PLAY: turn the transition on and animate dx → 0 into the slot.
         setRelease({ id: pending.id, dx: 0 });
         setReleasePlay(true);
       });
@@ -785,7 +782,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       if (handle.inner != null) cancelAnimationFrame(handle.inner);
       if (releaseTimerRef.current) { clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
     };
-  }, [openTabIds, releaseTick]);
+  }, [openTabIds, headerTabOrder, releaseTick]);
 
   // â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Prefer the hydration-safe resolved id (from Shell) over the raw store
@@ -861,30 +858,40 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const splitLeftNavTrim = Math.min(Math.max(0, navRight - splitContentLeft), Math.max(0, splitLeftColW - 60));
   const splitLeftHeadW = Math.max(0, splitLeftColW - splitLeftNavTrim);
 
-  // Main tab sizing: smart widths (active keeps its name, short inactive never shrink, long ones
-  // share a fade cap, tabs shrink to one character before moving into the overflow chevron).
-  const CHAT_TAB_PREFIX = 'chat:';
+  // Unified strip: chat session tabs and document tabs share one persisted order
+  // (`headerTabOrder` keys `doc:<id>` / `chat:<key>`); unknown open keys append docs then chats.
   const mainHasClose = visibleTabIds.length > 1;
-  const mainDocItems: TabLayoutItem[] = visibleTabIds.map(id => {
+  const chatTabByKey = new Map(chatSessionTabs.tabs.map(ct => [chatHeaderKey(ct.key), ct]));
+  const docItemFor = (id: string): TabLayoutItem => {
     const meta = getTabMeta(id);
     const ent = entities.find(e => e.id === id);
     const isActive = activeTabId === id;
     const controls = isActive && ent ? 1 : 0;
     return {
-      key: id,
+      key: docHeaderKey(id),
       active: isActive,
       natural: estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: mainHasClose, max: isActive ? 280 : 200 }),
       min: minTabWidth({ controls, close: mainHasClose }),
     };
-  });
-  // Unified strip: chat session tabs and document tabs share the single fullscreen header row.
-  const chatHeaderItems: TabLayoutItem[] = chatSessionTabs.tabs.map(ct => ({
-    key: CHAT_TAB_PREFIX + ct.key,
+  };
+  const chatItemFor = (ct: typeof chatSessionTabs.tabs[number]): TabLayoutItem => ({
+    key: chatHeaderKey(ct.key),
     active: isChatMainView && ct.active,
     natural: estimateTabWidth(ct.title.length, { controls: 0, close: true, max: isChatMainView && ct.active ? 240 : 190 }),
     min: minTabWidth({ close: true }),
-  }));
-  const mainItems: TabLayoutItem[] = [...chatHeaderItems, ...mainDocItems];
+  });
+  const unifiedHeaderKeys = buildHeaderOrder(headerTabOrder, visibleTabIds, chatSessionTabs.tabs.map(ct => ct.key));
+  const mainItems: TabLayoutItem[] = [];
+  for (const fullKey of unifiedHeaderKeys) {
+    const parsed = parseHeaderKey(fullKey);
+    if (!parsed) continue;
+    if (parsed.kind === 'chat') {
+      const ct = chatTabByKey.get(fullKey);
+      if (ct) mainItems.push(chatItemFor(ct));
+    } else if (visibleTabIds.includes(parsed.id)) {
+      mainItems.push(docItemFor(parsed.id));
+    }
+  }
   const MAIN_CTRLS_W = 78; // overflow chevron + new tab + gaps, rendered inline after the last tab
   const mainLayout = layoutTabs(Math.max(0, mainClipW - MAIN_CTRLS_W), mainItems, M);
   const mainVisibleTabIds = mainLayout.visible;
@@ -961,19 +968,21 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 </div>
               )}
 
-              {hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
-                if (tabId.startsWith(CHAT_TAB_PREFIX)) {
-                  const ckey = tabId.slice(CHAT_TAB_PREFIX.length);
-                  const ct = chatSessionTabs.tabs.find(t => t.key === ckey);
+              {hasHydrated && mainVisibleTabIds.map((fullKey, idx) => {
+                const parsedKey = parseHeaderKey(fullKey);
+                if (!parsedKey) return null;
+                if (parsedKey.kind === 'chat') {
+                  const ct = chatTabByKey.get(fullKey);
                   if (!ct) return null;
-                  const cw = mainLayout.widths[tabId] ?? 0;
+                  const cw = mainLayout.widths[fullKey] ?? 0;
                   const cactive = isChatMainView && ct.active;
                   return (
                     <div
-                      key={tabId}
-                      data-tab-id={tabId}
+                      key={fullKey}
+                      data-tab-id={fullKey}
                       data-session-tab={ct.key}
-                      onMouseDown={(e) => chatChipDrag.onMouseDown(e, ct.key)}
+                      data-header-tab={fullKey}
+                      onMouseDown={(e) => chatChipDrag.onMouseDown(e, fullKey)}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('[data-close]')) return;
                         if (chatChipDrag.wasDragged()) return;
@@ -985,7 +994,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         zIndex: cactive ? 20 : 10,
                         flex: '0 0 auto',
                         maxWidth: cw,
-                        ...chatChipDrag.styleFor(ct.key, mainVisibleTabIds.filter(x => x.startsWith(CHAT_TAB_PREFIX)).indexOf(tabId)),
+                        ...chatChipDrag.styleFor(ct.key, idx),
                       }}
                     >
                       <div className={cn(
@@ -1018,9 +1027,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     </div>
                   );
                 }
+                const tabId = parsedKey.id;
                 const isActive = activeTabId === tabId;
                 const isDragged = drag?.id === tabId;
-                const isReleased = release?.id === tabId;
+                const isReleased = release?.id === fullKey;
                 const { title, Icon } = getTabMeta(tabId);
                 if (!title) return null;
                 const showClose = visibleTabIds.length > 1;
@@ -1048,9 +1058,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 }
 
                 return (
-                  <Tooltip key={tabId} content={stripHtml(title || '')} position="bottom">
+                  <Tooltip key={fullKey} content={stripHtml(title || '')} position="bottom">
                     <div
                       data-tab-id={tabId}
+                      data-header-tab={fullKey}
                       onMouseDown={e => onTabMouseDown(e, tabId)}
                       className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
                       style={{
@@ -1059,7 +1070,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         transform,
                         transition,
                         flex: '0 0 auto',
-                        maxWidth: mainLayout.widths[tabId] ?? 0,
+                        maxWidth: mainLayout.widths[fullKey] ?? 0,
                       }}
                     >
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
@@ -1168,7 +1179,14 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               {splitViewLeftId === 'chat' && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
               <div className="flex items-end h-full min-w-0 gap-[6px]">
-                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                {splitViewLeftId && splitViewLeftId !== 'chat' && isMainPageTab(splitViewLeftId) && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                {splitViewLeftId !== 'chat' && (
+                  <SplitDocStrip
+                    activeId={splitViewLeftId}
+                    barH={isDesktopEnv ? 44 : 40}
+                    onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
+                  />
+                )}
                 {splitViewLeftId !== 'chat' && (
                   <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
                     <Tooltip content="Open in column">
@@ -1206,8 +1224,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             {splitViewLeftId === 'chat' ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
-              <div className="flex items-end h-full min-w-0 gap-[6px]">
-                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+              <div className="flex items-end h-full min-w-0 gap-[6px] flex-1">
+                {splitViewLeftId && isMainPageTab(splitViewLeftId) && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                <SplitDocStrip
+                  activeId={splitViewLeftId}
+                  barH={BAR_H}
+                  onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
+                />
                 {splitViewLeftId !== 'chat' && (
                   <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
                     <Tooltip content="Open in column">
@@ -1236,9 +1259,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             {rightIsChatSurface ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
-              <PaneTabStrip
-                variant="header"
-                onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
+              <SplitDocStrip
+                activeId={splitViewRightId}
+                barH={BAR_H}
+                onActivate={(id) => useStore.getState().setColumnEntity('right', id)}
               />
             )}
           </div>
@@ -1288,8 +1312,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           onMouseDown={e => e.stopPropagation()}
         >
           {mainHiddenTabIds.map(id => {
-            if (id.startsWith(CHAT_TAB_PREFIX)) {
-              const ct = chatSessionTabs.tabs.find(t => t.key === id.slice(CHAT_TAB_PREFIX.length));
+            const parsedHidden = parseHeaderKey(id);
+            if (!parsedHidden) return null;
+            if (parsedHidden.kind === 'chat') {
+              const ct = chatTabByKey.get(id);
               if (!ct) return null;
               return (
                 <div key={id} className="flex items-center gap-1">
@@ -1300,16 +1326,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 </div>
               );
             }
-            const meta = getTabMeta(id);
+            const docId = parsedHidden.id;
+            const meta = getTabMeta(docId);
             const Icon = meta.Icon;
-            const color = pageIconColor(entities.find(e => e.id === id));
+            const color = pageIconColor(entities.find(e => e.id === docId));
             return (
               <div key={id} className="flex items-center gap-1">
-                <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
+                <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { setActiveTab(docId); setMainMenu(null); }}>
                   {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
                   <span className="min-w-0 flex-1 truncate">{stripHtml(meta.title || '')}</span>
                 </button>
-                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]">
+                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(docId)} className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]">
                   <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
               </div>

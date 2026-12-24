@@ -492,6 +492,8 @@ export interface AppState {
   syncCursors: Record<'entities' | 'tasks' | 'spaces', number>;
 
   openTabIds: string[];
+  /** Unified fullscreen header tab order (mixed documents + chat sessions): `doc:<id>` / `chat:<key>`. */
+  headerTabOrder: string[];
   activeTabId: string | null;
   /** Open pages whose files vanished from disk — kept so the view can show a deleted notice. */
   deletedPages: Record<string, DeletedPageInfo>;
@@ -722,6 +724,8 @@ export interface AppState {
   removeTab: (id: string) => void;
   setActiveTab: (id: string | null) => void;
   setOpenTabs: (ids: string[]) => void;
+  /** Reorder the unified fullscreen header tabs (documents + chat sessions mixed). */
+  reorderHeaderTab: (fromKey: string, toKey: string) => void;
   setNavigationState: (id: string | null, history: string[], index: number) => void;
   goBack: () => void;
   goForward: () => void;
