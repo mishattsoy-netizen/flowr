@@ -777,8 +777,8 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - **Verify:** fresh vault + existing-vault migration tests. **Commit** `feat(skills): bundled library — core skills and Flowr coding bundle`.
 
 ### Task 5m.4: Plugins → Skills page (real data)
-- [ ] **5m.4a** API: `GET /api/vault/skills` (installed metadata) + `GET /api/vault/skills/library` (bundled library + bundles) + `POST /api/vault/skills` `{action: 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable', name?, bundle?}`; `vaultClient.ts` methods; tests.
-- [ ] **5m.4b** `PluginsPage.tsx`: Skills tab = **Installed** cards (name, description, badge Core / Coding bundle / From library / Yours / By Flowr, Enabled toggle, Remove → Popup confirm) + **Library** groups (Add / Add bundle); search filters both; plugin-card design recipe, shared `Tooltip`. Connectors stays preview.
+- [x] **5m.4a** API: `GET /api/vault/skills` (installed metadata) + `GET /api/vault/skills/library` (bundled library + bundles) + `POST /api/vault/skills` `{action: 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable', name?, bundle?}`; `vaultClient.ts` methods; tests.
+- [x] **5m.4b** `PluginsPage.tsx`: Skills tab = **Installed** cards (name, description, badge Core / Coding bundle / From library / Yours / By Flowr, Enabled toggle, Remove → Popup confirm) + **Library** groups (Add / Add bundle); search filters both; plugin-card design recipe, shared `Tooltip`. Connectors stays preview.
 - **Verify:** live in Electron — toggle, add, add bundle, remove; vault `skills/` folders match. **Commit** `feat(plugins): real Skills page`.
 
 ### Task 5m.5: Agent-authored skills — `create_skill` / `update_skill` / `delete_skill`

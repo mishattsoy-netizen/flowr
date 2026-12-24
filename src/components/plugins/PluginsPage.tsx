@@ -1,21 +1,38 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, FileText, Globe, Link2, Plug, Plus, Sun, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookOpen,
+  ChevronRight,
+  Code,
+  Plug,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
 import { SearchField } from "@/components/ui/search-field";
+import { Toggle } from "@/components/ui/Toggle";
+import { Tooltip } from "@/components/layout/Tooltip";
 import { BrandIcon } from "./BrandIcon";
-import { PLUGIN_CATALOG, type PluginCatalogItem, type PluginKind } from "./pluginCatalog";
+import { PLUGIN_CATALOG, type PluginCatalogItem } from "./pluginCatalog";
+import {
+  vaultClient,
+  type LibraryBundleInfo,
+  type LibrarySkillInfo,
+  type LocalSkillInfo,
+  type SkillAction,
+} from "@/data/vaultClient";
 
 /**
- * Plugins page — a full main view (sidebar stays visible). Browse connectors
- * like GitHub, Gmail or Telegram (official brand marks) and skills (line icons)
- * that add abilities to Flowr. Catalog data is static preview for now.
+ * Plugins page — a full main view (sidebar stays visible).
+ * Skills are real: installed skills live in the vault's skills/ folder (enable/disable,
+ * add from the bundled library, remove); connectors are still a preview catalog.
  */
 
-type Filter = "all" | PluginKind;
+type Filter = "all" | "connector" | "skill";
 
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "all", label: "All" },
@@ -23,7 +40,7 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "skill", label: "Skills" },
 ];
 
-const KIND_LABEL: Record<PluginKind, string> = { connector: "Connector", skill: "Skill" };
+const CONNECTORS = PLUGIN_CATALOG.filter((it) => it.kind === "connector");
 
 /** Items of the blue "+" menu in the Plugins toolbar. */
 const ACTION_ICONS: Record<string, typeof Plus> = { create: Plus, upload: Upload, connector: Plug };
@@ -48,6 +65,17 @@ const ADD_ACTIONS: Array<{ id: string; label: string; title: string; description
     description: "Custom connectors — your own APIs and MCP servers — arrive in a later update.",
   },
 ];
+
+const BUNDLE_LABEL: Record<string, string> = { core: "Core skills", coding: "Flowr Coding bundle" };
+const BUNDLE_BADGE: Record<string, string> = { core: "Core", coding: "Coding bundle" };
+const BUNDLE_ICON: Record<string, typeof BookOpen> = { core: BookOpen, coding: Code };
+
+/** Add-button recipe shared by connector, skill and bundle actions. */
+const ADD_BUTTON =
+  "inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)] " +
+  "transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] " +
+  "hover:bg-[var(--bone-15)] disabled:pointer-events-none disabled:opacity-50";
 
 function AddPluginMenu({ onAction }: { onAction: (a: { title: string; description: string }) => void }) {
   const [open, setOpen] = useState(false);
@@ -86,10 +114,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-90")} strokeWidth={2} />
       </button>
       {open ? (
-        <div
-          role="menu"
-          className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]"
-        >
+        <div role="menu" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
           {ADD_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id] ?? Plus;
             return (
@@ -114,57 +139,148 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
   );
 }
 
-const SKILL_ICONS: Record<string, typeof Globe> = {
-  globe: Globe,
-  sun: Sun,
-  notes: FileText,
-  link: Link2,
-};
+function titleFromSlug(slug: string): string {
+  if (slug.toLowerCase() === "tdd") return "TDD";
+  const s = slug.replace(/[-_]+/g, " ").trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : slug;
+}
 
-function PluginIcon({ item }: { item: PluginCatalogItem }) {
+function skillBadge(s: { source?: string; bundle?: string | null }): string {
+  if (s.source === "agent") return "By Flowr";
+  if (s.source === "user") return "Yours";
+  if (s.bundle === "coding") return "Coding bundle";
+  if (s.bundle === "core") return "Core";
+  return "From library";
+}
+
+function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]"
-    >
-      {item.kind === "connector" ? (
-        <BrandIcon id={item.icon} className="h-[22px] w-[22px]" />
-      ) : (
-        (() => {
-          const Icon = SKILL_ICONS[item.icon] ?? Plug;
-          return <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />;
-        })()
-      )}
+    <span className="inline-flex h-[18px] shrink-0 items-center whitespace-nowrap rounded-[5px] bg-[var(--bone-6)] px-1.5 text-[10.5px] font-medium uppercase leading-none tracking-[0.04em] text-[var(--bone-60)]">
+      {children}
     </span>
   );
 }
 
-function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
+function matchesQuery(q: string, ...parts: Array<string | null | undefined>): boolean {
+  if (!q) return true;
+  return parts.filter(Boolean).join(" ").toLowerCase().includes(q);
+}
+
+function ConnectorCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
   return (
     <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
       <div className="flex items-start gap-3">
-        <PluginIcon item={item} />
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
+          <BrandIcon id={item.icon} className="h-[22px] w-[22px]" />
+        </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</div>
           <div className="mt-0.5 truncate text-[11.5px] leading-none text-[var(--bone-35)]">
-            {KIND_LABEL[item.kind]} · by {item.author}
+            Connector · by {item.author}
           </div>
         </div>
       </div>
       <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
       <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          onClick={() => onAction(item)}
+        <button type="button" onClick={() => onAction(item)} className={ADD_BUTTON}>
+          <Plug className="h-3.5 w-3.5" strokeWidth={2} />
+          Connect
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InstalledSkillCard({
+  skill,
+  busy,
+  onToggle,
+  onRemove,
+}: {
+  skill: LocalSkillInfo;
+  busy: boolean;
+  onToggle: (skill: LocalSkillInfo, enabled: boolean) => void;
+  onRemove: (skill: LocalSkillInfo) => void;
+}) {
+  const enabled = skill.enabled !== false;
+  const Icon = BUNDLE_ICON[skill.bundle ?? ""] ?? BookOpen;
+  return (
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
           className={cn(
-            "inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)]",
-            "transition-[background-color,color,filter,box-shadow,opacity] duration-150 ease-out",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]",
-            "hover:bg-[var(--bone-15)]",
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] transition-opacity duration-150",
+            !enabled && "opacity-50",
           )}
         >
-          {item.kind === "connector" ? <Plug className="h-3.5 w-3.5" strokeWidth={2} /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}
-          {item.kind === "connector" ? "Connect" : "Add"}
+          <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />
+        </span>
+        <div className={cn("min-w-0 flex-1 pt-0.5 transition-opacity duration-150", !enabled && "opacity-55")}>
+          <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5">
+            <Badge>{skillBadge(skill)}</Badge>
+            <span className="truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{skill.name}</span>
+            {!enabled ? <span className="shrink-0 text-[11px] leading-none text-[var(--bone-35)]">· hidden</span> : null}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Tooltip content={enabled ? "Shown to the agent — click to hide" : "Hidden from the agent — click to show"}>
+            <span className="inline-flex">
+              <Toggle size="sm" checked={enabled} disabled={busy} onChange={(v) => onToggle(skill, v)} />
+            </span>
+          </Tooltip>
+          <Tooltip content="Remove skill">
+            <button
+              type="button"
+              aria-label={`Remove ${skill.name}`}
+              disabled={busy}
+              onClick={() => onRemove(skill)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50"
+            >
+              <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+      <p className={cn("mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)] transition-opacity duration-150", !enabled && "opacity-60")}>
+        {skill.description || "No description — the agent only sees the name."}
+      </p>
+    </div>
+  );
+}
+
+function LibrarySkillCard({
+  skill,
+  busy,
+  pending,
+  onAdd,
+}: {
+  skill: LibrarySkillInfo;
+  busy: boolean;
+  pending: boolean;
+  onAdd: () => void;
+}) {
+  const Icon = BUNDLE_ICON[skill.bundle] ?? BookOpen;
+  return (
+    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
+          <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5">
+            <Badge>{BUNDLE_BADGE[skill.bundle] ?? "From library"}</Badge>
+            <span className="truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{skill.name}</span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{skill.description}</p>
+      <div className="mt-4 flex justify-end">
+        <button type="button" disabled={busy} onClick={onAdd} className={ADD_BUTTON}>
+          <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+          {pending ? "Adding…" : "Add"}
         </button>
       </div>
     </div>
@@ -174,20 +290,112 @@ function PluginCard({ item, onAction }: { item: PluginCatalogItem; onAction: (it
 export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [soon, setSoon] = useState<PluginCatalogItem | null>(null);
   const [actionPopup, setActionPopup] = useState<{ title: string; description: string } | null>(null);
+  const [connectorSoon, setConnectorSoon] = useState<PluginCatalogItem | null>(null);
 
-  const items = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return PLUGIN_CATALOG.filter((it) => {
-      if (filter !== "all" && it.kind !== filter) return false;
-      if (!q) return true;
-      return `${it.name} ${it.description} ${it.author}`.toLowerCase().includes(q);
-    });
-  }, [filter, query]);
+  const [installed, setInstalled] = useState<LocalSkillInfo[] | null>(null);
+  const [bundles, setBundles] = useState<LibraryBundleInfo[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<LocalSkillInfo | null>(null);
 
-  const connectors = items.filter((i) => i.kind === "connector");
-  const skills = items.filter((i) => i.kind === "skill");
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [a, b] = await Promise.all([vaultClient.listSkills(), vaultClient.skillLibrary()]);
+        if (!alive) return;
+        setInstalled(a.skills);
+        setBundles(b.bundles);
+        setLoadError(null);
+      } catch (e) {
+        if (!alive) return;
+        setLoadError(e instanceof Error ? e.message : "Couldn't load skills.");
+        setInstalled([]);
+        setBundles([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const run = useCallback(async (key: string, body: { action: SkillAction; name?: string; bundle?: string }) => {
+    setBusy(key);
+    setActionError(null);
+    try {
+      const res = await vaultClient.skillAction(body);
+      setInstalled(res.skills);
+      return true;
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Something went wrong.");
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const q = query.trim().toLowerCase();
+
+  const installedNames = useMemo(
+    () =>
+      new Set(
+        (installed ?? []).flatMap((s) => [s.name.toLowerCase(), (s.dir ?? "").toLowerCase()].filter((x) => x.length > 0)),
+      ),
+    [installed],
+  );
+
+  const shownInstalled = useMemo(
+    () =>
+      (installed ?? []).filter((s) =>
+        matchesQuery(q, s.name, titleFromSlug(s.name), s.description, s.bundle, s.source),
+      ),
+    [installed, q],
+  );
+
+  const shownBundles = useMemo(
+    () =>
+      (bundles ?? [])
+        .map((b) => ({
+          ...b,
+          available: b.skills.filter(
+            (s) => !installedNames.has(s.name.toLowerCase()) && matchesQuery(q, s.name, titleFromSlug(s.name), s.description),
+          ),
+        }))
+        .filter((b) => b.available.length > 0),
+    [bundles, installedNames, q],
+  );
+
+  const shownConnectors = useMemo(
+    () => CONNECTORS.filter((it) => matchesQuery(q, it.name, it.description, it.author)),
+    [q],
+  );
+
+  const showSkills = filter !== "connector";
+  const showConnectors = filter !== "skill";
+  const skillsLoading = showSkills && installed === null;
+  const skillsReady = showSkills && installed !== null;
+  const emptySearch =
+    q.length > 0 &&
+    !(showConnectors && shownConnectors.length > 0) &&
+    !(showSkills && (shownInstalled.length > 0 || shownBundles.length > 0 || skillsLoading));
+
+  const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
+
+  const toggleSkill = useCallback(
+    (skill: LocalSkillInfo, enabled: boolean) => {
+      void run(`skill:${skill.name}`, { action: enabled ? "enable" : "disable", name: skill.name });
+    },
+    [run],
+  );
+
+  const confirmRemove = useCallback(async () => {
+    if (!removing) return;
+    const target = removing;
+    const done = await run(`skill:${target.name}`, { action: "remove", name: target.name });
+    if (done) setRemoving(null);
+  }, [removing, run]);
 
   return (
     <div className="flowr-settings-scroll h-full overflow-y-auto">
@@ -196,7 +404,7 @@ export function PluginsPage() {
         <header>
           <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
           <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-            Connect your apps and accounts, or add skills that give Flowr new abilities.
+            Skills that give Flowr new abilities, and connectors to your apps and accounts.
           </p>
         </header>
 
@@ -206,7 +414,7 @@ export function PluginsPage() {
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search plugins…"
+            placeholder="Search skills and connectors…"
             aria-label="Search plugins"
             className="min-w-0 flex-1"
           />
@@ -214,62 +422,123 @@ export function PluginsPage() {
           <AddPluginMenu onAction={setActionPopup} />
         </div>
 
-        {/* Your plugins */}
-        <section className="mt-8">
-          <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Your plugins</div>
-          <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
-              <Plug className="h-4 w-4" strokeWidth={2} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">Nothing installed yet</div>
-              <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-                Connectors and skills you add will be listed here. Installed skills and plugins already live in your vault&apos;s{" "}
-                <span className="font-mono text-[11.5px]">skills</span> and <span className="font-mono text-[11.5px]">plugins</span> folders.
+        {actionError ? (
+          <div role="alert" className="danger-soft mt-4 inline-flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[12px]">
+            {actionError}
+          </div>
+        ) : null}
+
+        {emptySearch ? (
+          <div className="mt-8 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-10 text-center">
+            <div className="text-[14px] text-[var(--bone-90)]">Nothing matches “{query.trim()}”</div>
+            <div className="mt-1 text-[12.5px] text-[var(--bone-60)]">Try another word, or switch the filter back to All.</div>
+          </div>
+        ) : null}
+
+        {/* Installed skills */}
+        {showSkills ? (
+          <section className="mt-8">
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Installed skills</div>
+              <div className="text-[12px] text-[var(--bone-35)]">
+                {installed ? `${enabledCount} of ${installed.length} shown to the agent` : ""}
               </div>
             </div>
-          </div>
-        </section>
+            {installed === null ? (
+              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading skills…</div>
+            ) : loadError ? (
+              <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-4 text-[12.5px] text-[var(--bone-60)]">
+                Couldn&apos;t load skills: {loadError}
+              </div>
+            ) : shownInstalled.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {shownInstalled.map((skill) => (
+                  <InstalledSkillCard
+                    key={skill.dir || skill.name}
+                    skill={skill}
+                    busy={busy !== null}
+                    onToggle={toggleSkill}
+                    onRemove={setRemoving}
+                  />
+                ))}
+              </div>
+            ) : q ? (
+              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">No installed skills match “{query.trim()}”.</div>
+            ) : (
+              <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+                  <BookOpen className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">No skills installed yet</div>
+                  <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
+                    Add one from the library below, or drop a folder with a{" "}
+                    <span className="font-mono text-[11.5px]">SKILL.md</span> into your vault&apos;s{" "}
+                    <span className="font-mono text-[11.5px]">skills</span> folder.
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        ) : null}
 
-        {/* Connectors */}
-        {connectors.length > 0 ? (
+        {/* Library bundles with skills that are not installed yet */}
+        {showSkills && skillsReady && shownBundles.length > 0 ? (
+          <section className="mt-8">
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Library</div>
+              <div className="text-[12px] text-[var(--bone-35)]">Skills that ship with Flowr — add the ones you want</div>
+            </div>
+            <div className="space-y-6">
+              {shownBundles.map((b) => {
+                const key = `bundle:${b.bundle}`;
+                return (
+                  <div key={b.bundle}>
+                    <div className="mb-2 flex items-center justify-between px-4">
+                      <div className="text-[13px] font-medium text-[var(--bone-70)]">
+                        {BUNDLE_LABEL[b.bundle] ?? b.bundle} · {b.available.length} not installed
+                      </div>
+                      <button type="button" disabled={busy !== null} onClick={() => void run(key, { action: "add_bundle", bundle: b.bundle })} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
+                        <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                        {busy === key ? "Adding…" : "Add all"}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      {b.available.map((skill) => (
+                        <LibrarySkillCard
+                          key={skill.dir}
+                          skill={skill}
+                          busy={busy !== null}
+                          pending={busy === `skill:${skill.name}`}
+                          onAdd={() => void run(`skill:${skill.name}`, { action: "add", name: skill.name })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Connectors (preview) */}
+        {showConnectors && shownConnectors.length > 0 ? (
           <section className="mt-8">
             <div className="mb-2 flex items-baseline justify-between px-4">
               <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
               <div className="text-[12px] text-[var(--bone-35)]">Messaging, email, code and calendars</div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {connectors.map((item) => (
-                <PluginCard key={item.id} item={item} onAction={setSoon} />
+              {shownConnectors.map((item) => (
+                <ConnectorCard key={item.id} item={item} onAction={setConnectorSoon} />
               ))}
             </div>
           </section>
-        ) : null}
-
-        {/* Skills */}
-        {skills.length > 0 ? (
-          <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular skills</div>
-              <div className="text-[12px] text-[var(--bone-35)]">Ready-made ways the AI can help</div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {skills.map((item) => (
-                <PluginCard key={item.id} item={item} onAction={setSoon} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {items.length === 0 ? (
-          <div className="mt-8 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-10 text-center">
-            <div className="text-[14px] text-[var(--bone-90)]">No plugins match “{query.trim()}”</div>
-            <div className="mt-1 text-[12.5px] text-[var(--bone-60)]">Try another word, or switch the filter back to All.</div>
-          </div>
         ) : null}
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
-          This is a preview of Flowr&apos;s plugin library — connectors and skills arrive in a later build.
+          Skills are plain files in your vault&apos;s <span className="font-mono text-[11px]">skills</span> folder — the agent
+          reads them on demand. Connectors are a preview and arrive in a later build.
         </p>
       </div>
 
@@ -288,21 +557,43 @@ export function PluginsPage() {
         />
       ) : null}
 
-      {soon ? (
+      {connectorSoon ? (
         <Popup
           icon={<Plug strokeWidth={1.75} />}
-          title={soon.kind === "connector" ? "Connectors are coming soon" : "Skills are coming soon"}
-          description={
-            soon.kind === "connector"
-              ? `${soon.name} is a preview of Flowr's plugin library. Connecting accounts like ${soon.name} will arrive in a later update.`
-              : `${soon.name} is a preview of Flowr's skill library. One-click skills will arrive in a later update.`
-          }
+          title="Connectors are coming soon"
+          description={`${connectorSoon.name} is a preview of Flowr's connector library. Connecting accounts like ${connectorSoon.name} will arrive in a later update.`}
           actions={
-            <PopupButton variant="primary" onClick={() => setSoon(null)}>
+            <PopupButton variant="primary" onClick={() => setConnectorSoon(null)}>
               Got it
             </PopupButton>
           }
-          onClose={() => setSoon(null)}
+          onClose={() => setConnectorSoon(null)}
+          width={440}
+        />
+      ) : null}
+
+      {removing ? (
+        <Popup
+          tone="danger"
+          icon={<Trash2 strokeWidth={1.75} />}
+          title={`Remove “${titleFromSlug(removing.name)}”?`}
+          description={
+            <>
+              This deletes <span className="font-mono text-[12px]">skills/{removing.dir || removing.name}</span> from your
+              vault. You can add the skill back from the library later.
+            </>
+          }
+          actions={
+            <>
+              <PopupButton onClick={() => setRemoving(null)} disabled={busy !== null}>
+                Cancel
+              </PopupButton>
+              <PopupButton variant="danger" onClick={() => void confirmRemove()} disabled={busy !== null}>
+                {busy ? "Removing…" : "Remove"}
+              </PopupButton>
+            </>
+          }
+          onClose={() => setRemoving(null)}
           width={440}
         />
       ) : null}

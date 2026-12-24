@@ -37,6 +37,29 @@ export interface LocalSkillInfo {
   files?: string[];
 }
 
+/** A skill shipped with the app in the bundled library (GET /api/vault/skills/library). */
+export interface LibrarySkillInfo {
+  name: string;
+  description: string;
+  bundle: string;
+  version: string;
+  dir: string;
+}
+
+export interface LibraryBundleInfo {
+  bundle: string;
+  skills: LibrarySkillInfo[];
+}
+
+export type SkillAction = 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable';
+
+export interface SkillActionResponse {
+  ok: boolean;
+  installed?: string[];
+  message?: string;
+  skills: LocalSkillInfo[];
+}
+
 export interface VaultBootstrap {
   vault: VaultInfo;
   config: FlowrConfig | null;
@@ -169,6 +192,12 @@ export const vaultClient = {
   createBranch: (input: { chatId: string; turnIndex: number; replacementText?: string }) =>
     api<{ chatId: string; title: string; prompt: string }>('/api/ai/chat/branch', json('POST', input)),
   deleteChat: (id: string) => api<{ ok: true }>(`/api/vault/chats/${enc(id)}`, { method: 'DELETE' }),
+
+  // skills (Plugins → Skills)
+  listSkills: () => api<{ skills: LocalSkillInfo[] }>('/api/vault/skills'),
+  skillLibrary: () => api<{ bundles: LibraryBundleInfo[]; skills: LibrarySkillInfo[] }>('/api/vault/skills/library'),
+  skillAction: (body: { action: SkillAction; name?: string; bundle?: string }) =>
+    api<SkillActionResponse>('/api/vault/skills', json('POST', body)),
 
   // maintenance
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),
