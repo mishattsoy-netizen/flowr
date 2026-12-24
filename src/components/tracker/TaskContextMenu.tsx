@@ -822,7 +822,7 @@ export function TaskContextMenu({
                   }
                 }}
               />
-              <div className="max-h-[180px] overflow-y-auto scrollbar-thin flex flex-col gap-[1px]">
+              <ScrollFade className="max-h-[180px] overflow-y-auto flowr-menu-scroll flex flex-col gap-[1px]">
                 {tagInput.trim() && !allTaskTags.includes(tagInput.trim()) && (
                   <button
                     onClick={() => {
@@ -871,7 +871,7 @@ export function TaskContextMenu({
                     {commonTag === t && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0 ml-2" />}
                   </button>
                 ))}
-              </div>
+              </ScrollFade>
             </div>
           </div>
         )}

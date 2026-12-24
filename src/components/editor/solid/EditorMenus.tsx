@@ -1,5 +1,5 @@
 "use client";
-import { applyWheelScroll } from '@/lib/scroll';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -162,7 +162,7 @@ export function SlashMenu({
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <div className="max-h-[300px] overflow-y-auto flowr-menu-scroll" onWheel={applyWheelScroll}>
+      <ScrollFade className="max-h-[300px] overflow-y-auto flowr-menu-scroll">
         {filtered.length === 0 ? (
           <div className="px-3 py-4 text-center text-[12.5px] text-[var(--bone-60)]">
             No matching blocks
@@ -199,7 +199,7 @@ export function SlashMenu({
             );
           })
         )}
-      </div>
+      </ScrollFade>
     </div>
   );
 }
@@ -296,7 +296,7 @@ export function NewMentionMenu({
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <div className="max-h-[280px] overflow-y-auto flowr-menu-scroll" onWheel={applyWheelScroll}>
+      <ScrollFade className="max-h-[280px] overflow-y-auto flowr-menu-scroll">
         {items.length === 0 ? (
           <div className="px-3 py-4 text-center text-[12.5px] text-[var(--bone-60)]">
             No matches
@@ -329,7 +329,7 @@ export function NewMentionMenu({
             </button>
           ))
         )}
-      </div>
+      </ScrollFade>
     </div>
   );
 }

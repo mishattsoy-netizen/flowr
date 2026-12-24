@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { useStore } from '@/data/store';
 import { getEntityIcon } from '@/data/icons';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface Props {
   onAddEntity: (refId: string, type: 'entity' | 'workspace') => void;
@@ -74,7 +75,7 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
           </Tooltip>
         )}
       </div>
-      <div className="flex flex-col gap-[1px] max-h-48 overflow-y-auto">
+      <ScrollFade className="flex flex-col gap-[1px] max-h-48 overflow-y-auto -mr-2 pr-2">
         {candidates.map(e => {
           const Icon = e.type === 'workspace' ? getEntityIcon(e.icon) : FileText;
           return (
@@ -92,7 +93,7 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
         {candidates.length === 0 && (
           <p className="text-[11px] text-[var(--bone-30)] text-center py-3">No matches</p>
         )}
-      </div>
+      </ScrollFade>
     </div>
   );
 }

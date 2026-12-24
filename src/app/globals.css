@@ -2061,19 +2061,36 @@ a:focus:not(:focus-visible),
   background-clip: padding-box;
 }
 
-/* Floating menu / select list scrollbar — thin, stays inside the rounded card */
-.flowr-menu-scroll::-webkit-scrollbar {
+/* Floating menu / select list scrollbar — same 4px track as the command palette, flush with the
+   card's right edge (the scroll layer extends into the menu's right padding, while its content
+   padding keeps rows aligned). */
+.flowr-menu-scroll::-webkit-scrollbar,
+[data-flowr-scrollfade]::-webkit-scrollbar {
   width: 4px;
+  height: 4px;
 }
-.flowr-menu-scroll::-webkit-scrollbar-track {
+.flowr-menu-scroll::-webkit-scrollbar-track,
+[data-flowr-scrollfade]::-webkit-scrollbar-track {
   background: transparent;
 }
-.flowr-menu-scroll::-webkit-scrollbar-thumb {
+.flowr-menu-scroll::-webkit-scrollbar-thumb,
+[data-flowr-scrollfade]::-webkit-scrollbar-thumb {
   background: var(--bone-15);
+  border: 0;
   border-radius: 9999px;
 }
-.flowr-menu-scroll::-webkit-scrollbar-thumb:hover {
+.flowr-menu-scroll::-webkit-scrollbar-thumb:hover,
+[data-flowr-scrollfade]::-webkit-scrollbar-thumb:hover {
   background: var(--bone-30);
+}
+/* Kill the right-hand gap in menu popups: the scroll area runs to the inside of the 1px border. */
+.flowr-menu .flowr-menu-scroll,
+.flowr-menu [data-flowr-scrollfade],
+.popup-glass-small .flowr-menu-scroll,
+.popup-glass-small [data-flowr-scrollfade] {
+  margin-right: calc(-1 * var(--menu-pad));
+  padding-right: var(--menu-pad);
+  scrollbar-gutter: auto;
 }
 
 /* Chat status text: a highlight sweeps across the text (mask overlay, never paints a box) */

@@ -80,6 +80,7 @@ export function ScrollFade({
   return (
     <div
       ref={setRef}
+      data-flowr-scrollfade=""
       {...rest}
       onScroll={(e) => {
         update();

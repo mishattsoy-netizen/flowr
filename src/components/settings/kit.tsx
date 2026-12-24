@@ -4,7 +4,7 @@ import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { applyWheelScroll } from "@/lib/scroll";
+import { ScrollFade } from "@/components/ui/ScrollFade";
 import { Check, ChevronRight, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -564,7 +564,7 @@ export function Select({
               className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto" onWheel={applyWheelScroll}>
+              <ScrollFade role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {options.map((o, i) => {
                   if (o.header) {
                     return (
@@ -600,7 +600,7 @@ export function Select({
                     </button>
                   );
                 })}
-              </div>
+              </ScrollFade>
             </div>,
             document.body,
           )
@@ -674,7 +674,7 @@ export function RowMenu({
               className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
             >
-              <div role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto" onWheel={applyWheelScroll}>
+              <ScrollFade role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {items.map((it) => (
                   <button
                     key={it.label}
@@ -691,7 +691,7 @@ export function RowMenu({
                     {it.label}
                   </button>
                 ))}
-              </div>
+              </ScrollFade>
             </div>,
             document.body,
           )

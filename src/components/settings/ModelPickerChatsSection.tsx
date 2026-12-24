@@ -8,6 +8,7 @@ import type { AIProviderId, LocalConfigState } from "@/data/localClient";
 import { ModelCapabilityIcons } from "@/components/models/ModelCapabilityIcons";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { SearchField } from "@/components/ui/search-field";
+import { ScrollFade } from "@/components/ui/ScrollFade";
 import {
   FOCUS_RING,
   SettingsSection,
@@ -651,7 +652,7 @@ export function ModelPickerChatsSection({
               role="dialog"
               aria-label="Filter models"
             >
-              <div className="flowr-menu-scroll min-h-0 overflow-y-auto" style={{ maxHeight: Math.max(120, popPos.maxHeight - 2) }}>
+              <ScrollFade className="flowr-menu-scroll min-h-0 overflow-y-auto" style={{ maxHeight: Math.max(120, popPos.maxHeight - 2) }}>
                 <FilterHeading>Providers</FilterHeading>
                 {providersPresent.map((id) => (
                   <FilterChoice
@@ -735,7 +736,7 @@ export function ModelPickerChatsSection({
                     Reset filters
                   </button>
                 </div>
-              </div>
+              </ScrollFade>
             </div>,
             document.body,
           )
@@ -750,7 +751,7 @@ export function ModelPickerChatsSection({
               role="menu"
               aria-label="Sort models"
             >
-              <div className="flowr-menu-scroll min-h-0 overflow-y-auto">
+              <ScrollFade className="flowr-menu-scroll min-h-0 overflow-y-auto">
                 {MODEL_SORT_OPTIONS.map((opt, i) => (
                   <Fragment key={opt.value}>
                     {i > 0 && MODEL_SORT_OPTIONS[i - 1].group !== opt.group ? <PopoverDivider /> : null}
@@ -778,7 +779,7 @@ export function ModelPickerChatsSection({
                     </button>
                   </Fragment>
                 ))}
-              </div>
+              </ScrollFade>
             </div>,
             document.body,
           )

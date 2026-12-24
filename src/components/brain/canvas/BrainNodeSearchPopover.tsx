@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect, useCallback, type ReactNode } fro
 import { Search, FileText, Folder, Brain, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import type { NodeDisplayInfo } from './BrainNodeCard';
 
 export interface BrainSearchItem {
@@ -155,9 +156,9 @@ export function BrainNodeSearchPopover({ nodes, onSelect, onClose }: Props) {
           </Tooltip>
         )}
       </div>
-      <div
-        ref={listRef}
-        className="flex flex-col gap-[1px] max-h-56 overflow-y-auto"
+      <ScrollFade
+        innerRef={listRef}
+        className="flex flex-col gap-[1px] max-h-56 overflow-y-auto -mr-2 pr-2"
         // Track pointer over rows even if enter is missed (e.g. after scroll).
         onPointerMove={e => {
           const row = (e.target as HTMLElement).closest<HTMLElement>('[data-idx]');
@@ -209,7 +210,7 @@ export function BrainNodeSearchPopover({ nodes, onSelect, onClose }: Props) {
             {nodes.length === 0 ? 'No nodes in this brain' : 'No matches'}
           </p>
         )}
-      </div>
+      </ScrollFade>
       <p className="text-[10px] text-[var(--bone-30)] px-1 pt-1.5">
         ↑↓ navigate · Enter select · Esc close
       </p>
