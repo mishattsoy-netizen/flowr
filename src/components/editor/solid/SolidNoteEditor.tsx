@@ -545,6 +545,32 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     };
   }, [editor, updateToolbar, noteScroller]);
 
+  // Undo/redo must also work when focus sits on a drag handle, the settings handle or a note blank area
+  // (ProseMirror only receives Mod-Z while its contenteditable is focused). When focus is inside the
+  // editor/inputs/menus, let those handle the shortcut natively.
+  useEffect(() => {
+    if (!editor) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest?.(
+          'input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"], .flowr-menu',
+        )
+      ) {
+        return;
+      }
+      if (!editor.isEditable) return;
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) editor.commands.redo();
+      else editor.commands.undo();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [editor]);
+
   // Slash (`/`) and mention (`[[`) trigger detection.
   useEffect(() => {
     if (!editor) return;
