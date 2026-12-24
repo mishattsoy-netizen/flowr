@@ -949,11 +949,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 // can be transitioned. Static tabs slide aside via pushShift; the dragged tab
                 // tracks the pointer with no transition; the released tab settles through FLIP.
                 let transform: string | undefined = undefined;
-                let transition = 'none';
+                const WIDTH_T = 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease';
+                let transition = WIDTH_T;
                 let zIndex = isActive ? 20 : 10;
                 if (isReleased) {
                   transform = `translateX(${release!.dx}px)`;
-                  transition = releasePlay ? 'transform 160ms cubic-bezier(0.2, 0, 0, 1)' : 'none';
+                  transition = releasePlay ? `transform 160ms cubic-bezier(0.2, 0, 0, 1), ${WIDTH_T}` : 'none';
                   zIndex = 40;
                 } else if (isDragged) {
                   transform = `translateX(${dragOffsetX}px)`;
