@@ -196,7 +196,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
   if (!colId || colId === 'chat') return null;
   const btn = cn(
-    'flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
+    'flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
     'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
   );
   void isDesktopEnv;
@@ -215,7 +215,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
           className={cn(btn, locked && 'opacity-100')}
           style={locked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
         >
-          <Lock strokeWidth={2} className="w-4 h-4" fill={locked ? 'currentColor' : 'none'} />
+          <Lock strokeWidth={2} className="w-[18px] h-[18px]" fill={locked ? 'currentColor' : 'none'} />
         </button>
       </Tooltip>
     </div>
@@ -822,7 +822,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   };
 
   const btnCls = (ok: boolean) =>
-    `flex items-center justify-center w-[22px] h-[22px] rounded-[5px] [-webkit-app-region:no-drag] ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-[opacity,background-color]' : 'text-border opacity-30 cursor-default'}`;
+    `flex items-center justify-center w-8 h-8 rounded-[8px] [-webkit-app-region:no-drag] ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-[opacity,background-color]' : 'text-border opacity-30 cursor-default'}`;
   const getSafeRightPadding = () => {
     if (!isDesktopEnv) return undefined;
     const isMacGap = isMac || isFullscreen;
@@ -883,15 +883,15 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className="flex items-center gap-1 shrink-0 z-10">
           <button
             onClick={toggleSidebar}
-            className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
-            <PanelLeft strokeWidth={2} className="w-4 h-4" />
+            <PanelLeft strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
           <button
             onClick={toggleCommandPalette}
-            className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
-            <Search strokeWidth={2} className="w-4 h-4" />
+            <Search strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
         </div>
       )}
@@ -899,11 +899,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Desktop nav */}
       {isDesktopEnv && (
         <div ref={navRef} className={`flex items-center gap-1 shrink-0 z-10 ${isMac && !isFullscreen ? 'pl-[72px]' : 'pl-[12px]'}`} style={{ width: isSidebarCollapsed ? undefined : (liveW || leftWidth) }}>
-          <Tooltip content="Go Back">   <button onClick={goBack} className={btnCls(true)}><ArrowLeft strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
-          <Tooltip content="Go Forward"><button onClick={goForward} className={btnCls(true)}><ArrowRight strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
-          <Tooltip content="Refresh">    <button onClick={() => window.location.reload()} className={btnCls(true)}><RotateCw strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
-          <Tooltip content="Search">     <button onClick={toggleCommandPalette} className={btnCls(true)}><Search strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
-          <Tooltip content="Toggle Sidebar"><button onClick={toggleSidebar} className={btnCls(true)}><PanelLeft strokeWidth={2} className="w-4 h-4" /></button></Tooltip>
+          <Tooltip content="Go Back">   <button onClick={goBack} className={btnCls(true)}><ArrowLeft strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
+          <Tooltip content="Go Forward"><button onClick={goForward} className={btnCls(true)}><ArrowRight strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
+          <Tooltip content="Refresh">    <button onClick={() => window.location.reload()} className={btnCls(true)}><RotateCw strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
+          <Tooltip content="Search">     <button onClick={toggleCommandPalette} className={btnCls(true)}><Search strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
+          <Tooltip content="Toggle Sidebar"><button onClick={toggleSidebar} className={btnCls(true)}><PanelLeft strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
         </div>
       )}
 
@@ -1046,11 +1046,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       setMainMenu(m => (m ? null : { x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)), y: r.bottom + 6 }));
                     }}
                     className={cn(
-                      "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                      "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
                       mainMenu ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                     )}
                   >
-                    <ChevronDown strokeWidth={2} className="block w-4 h-4" />
+                    <ChevronDown strokeWidth={2} className="block w-[18px] h-[18px]" />
                   </button>
                 </Tooltip>
               )}
@@ -1058,11 +1058,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 aria-label="New tab"
                 onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
                 className={cn(
-                  "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                  "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
                   newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                 )}
               >
-                <Plus strokeWidth={2} className="w-4 h-4" />
+                <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
               </button>
             </div>
           </>
@@ -1086,11 +1086,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
-                          "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color]",
+                          "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
                           columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
-                        <Plus strokeWidth={2} className="w-4 h-4" />
+                        <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
                       </button>
                     </Tooltip>
                   </div>
@@ -1124,11 +1124,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
-                          "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color]",
+                          "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
                           columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
-                        <Plus strokeWidth={2} className="block w-4 h-4" />
+                        <Plus strokeWidth={2} className="block w-[18px] h-[18px]" />
                       </button>
                     </Tooltip>
                   </div>
@@ -1155,8 +1155,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className={cn("flex items-center gap-1 shrink-0 z-40 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
           <PaneOptionsButton />
           <Tooltip content="Exit split view">
-            <button onClick={toggleSplitView} className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
-              <Columns2 strokeWidth={2} className="block w-4 h-4" />
+            <button onClick={toggleSplitView} className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
+              <Columns2 strokeWidth={2} className="block w-[18px] h-[18px]" />
             </button>
           </Tooltip>
         </div>
@@ -1169,11 +1169,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             <button
               onClick={e => { e.stopPropagation(); toggleSplitView(); }}
               className={cn(
-                `flex items-center justify-center text-[var(--bone-100)] rounded-[5px] shrink-0 transition-opacity ${isDesktopEnv ? 'w-[22px] h-[22px]' : 'w-[22px] h-[22px]'}`,
+                `flex items-center justify-center text-[var(--bone-100)] rounded-[8px] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
                 "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
-              <Columns2 strokeWidth={2} className="w-4 h-4" />
+              <Columns2 strokeWidth={2} className="w-[18px] h-[18px]" />
             </button>
           </Tooltip>
         </div>

@@ -40,7 +40,7 @@ const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'pl
 
 /** Header button look (shared with HeaderBar): 28px box, 8px radius, soft hover. */
 export const BAR_BTN =
-  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-8 h-8 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
   'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
@@ -207,7 +207,7 @@ export function PaneOptionsButton() {
           onClick={openMenu}
           className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <MoreVertical className="block w-[17px] h-[17px]" strokeWidth={2} />
+          <MoreVertical className="block w-[18px] h-[18px]" strokeWidth={2} />
         </button>
       </Tooltip>
       {menuEl}
@@ -577,7 +577,7 @@ export function PaneTabStrip({
             onClick={openOverflow}
             className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
           >
-            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
+            <ChevronDown className="block w-[18px] h-[18px]" strokeWidth={2} />
           </button>
         </Tooltip>
       ) : null}
@@ -589,7 +589,7 @@ export function PaneTabStrip({
           onClick={openNew}
           className={cn(BAR_BTN, picker ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <Plus className="block w-4 h-4" strokeWidth={2} />
+          <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
         </button>
       </Tooltip>
 

@@ -29,7 +29,7 @@ export interface SessionTab {
 const CHAT_ICON_COLOR = '#22c55e'
 
 const BAR_BTN =
-  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-8 h-8 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 const CTRL_BTN =
   'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
 const TAB_TEXT_STYLE: React.CSSProperties = {
@@ -372,7 +372,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             onClick={openMenu}
             className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
           >
-            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
+            <ChevronDown className="block w-[18px] h-[18px]" strokeWidth={2} />
           </button>
         </Tooltip>
       ) : null}
@@ -384,7 +384,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           onClick={() => useChatStore.getState().newChat()}
           className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <Plus className="block w-4 h-4" strokeWidth={2} />
+          <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
         </button>
       </Tooltip>
 
