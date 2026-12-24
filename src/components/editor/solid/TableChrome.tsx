@@ -1455,7 +1455,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const rowHandleActive = !!menu && menu.table === tableEl && menu.kind === 'row' && menu.index === cell.row;
   const activeHandleStyle = {
     borderColor: 'rgba(77,163,255,0.55)',
-    backgroundColor: 'rgba(77,163,255,0.075)',
+    backgroundColor: 'color-mix(in srgb, #4DA3FF 20%, var(--app-background))',
     color: '#4DA3FF',
   } as const;
 
@@ -1693,11 +1693,14 @@ export function TableChrome({ editor }: { editor: Editor }) {
                 'flex h-7 w-5 items-center justify-center rounded-[6px] transition-colors duration-150',
                 settingsOpenForTable
                   ? ''
-                  : 'bg-transparent text-[var(--bone-30)] opacity-55 hover:bg-[var(--bone-6)] hover:text-[var(--bone-80)] hover:opacity-100',
+                  : 'bg-[var(--surface-nested)] text-[var(--bone-40)] hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-90)]',
               )}
               style={
                 settingsOpenForTable
-                  ? { background: 'rgba(77,163,255,0.16)', color: '#4DA3FF' }
+                  ? {
+                      background: 'color-mix(in srgb, #4DA3FF 20%, var(--app-background))',
+                      color: '#4DA3FF',
+                    }
                   : undefined
               }
             >
