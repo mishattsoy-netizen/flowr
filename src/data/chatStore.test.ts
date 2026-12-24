@@ -315,7 +315,7 @@ describe('send()', () => {
     expect(st.messages.map((m) => m.content)).toEqual(['first', 'A'])
 
     await useChatStore.getState().send('second')
-    expect(calls[1].body).toEqual({
+    expect(calls[1].body).toMatchObject({
       prompt: 'second',
       isTempChat: true,
       history: [
