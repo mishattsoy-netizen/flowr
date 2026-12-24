@@ -3468,7 +3468,9 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 1px;
+  /* The gutter is 8px: even line widths (2px hover / 4px drag) keep the line pixel-symmetric
+     between the two cards (a 1px/3px odd-width line snapped 0.5px toward the right card). */
+  width: 2px;
   border-radius: 9999px;
   background-color: var(--bone-30);
   opacity: 0;
@@ -3476,12 +3478,12 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   will-change: width, background-color, opacity;
 }
 .flowr-resizer-line[data-state="hover"] {
-  width: 1px;
+  width: 2px;
   background-color: var(--bone-30);
   opacity: 1;
 }
 .flowr-resizer-line[data-state="drag"] {
-  width: 3px;
+  width: 4px;
   background-color: var(--brand-blue);
   opacity: 1;
 }
