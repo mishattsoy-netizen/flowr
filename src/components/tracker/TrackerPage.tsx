@@ -1,8 +1,8 @@
 "use client";
 
-import { useStore, AppTask } from '@/data/store';
+import { useStore, AppTask, generateId } from '@/data/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { preventUnhandled } from '@atlaskit/pragmatic-drag-and-drop/prevent-unhandled';
 import { KanbanColumn } from './KanbanColumn';
@@ -113,6 +113,9 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const activeSpaceId = useStore(s => s.activeSpaceId);
   const trackerFilterTags = useStore(s => s.trackerFilterTags);
   const trackerFilterEntityIds = useStore(s => s.trackerFilterEntityIds);
+  const setTrackerFilterEntityIds = useStore(s => s.setTrackerFilterEntityIds);
+  const clearTrackerFilterEntityIds = useStore(s => s.clearTrackerFilterEntityIds);
+  const openTaskPanel = useStore(s => s.openTaskPanel);
   const spaces = useStore(s => s.spaces);
   const allTasks = useStore(s => s.tasks);
   const tasks = useMemo(() => {
@@ -640,6 +643,8 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     };
   }, [drag]);
 
+  const workspaceFilters = (spaces || []).filter((s: any) => s && s.type === 'workspace');
+
   return (
     <div
       ref={boardRef}
@@ -654,6 +659,43 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         }
       }}
     >
+      {/* Kanban header: folder/workspace filter + New task */}
+      <div className="flex items-center justify-between gap-3 px-6 pb-3 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
+          <span className="text-[15px] font-medium text-[var(--bone-100)] mr-1">Tasks</span>
+          <button
+            type="button"
+            onClick={() => clearTrackerFilterEntityIds()}
+            className={`h-7 px-2.5 rounded-[8px] text-[13px] transition-colors ${trackerFilterEntityIds.length === 0 ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
+          >
+            All
+          </button>
+          {workspaceFilters.map((ws: any) => {
+            const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id;
+            return (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => {
+                  if (active) clearTrackerFilterEntityIds();
+                  else setTrackerFilterEntityIds([ws.id]);
+                }}
+                className={`h-7 px-2.5 rounded-[8px] text-[13px] whitespace-nowrap transition-colors ${active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
+              >
+                {ws.title}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => openTaskPanel(generateId(), { entityId: trackerFilterEntityIds[0] && trackerFilterEntityIds[0] !== '__unsorted__' ? trackerFilterEntityIds[0] : undefined })}
+          className="h-8 px-3 rounded-[8px] bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] text-[13px] font-medium text-[var(--bone-100)] flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Plus className="w-4 h-4" strokeWidth={2} />
+          New task
+        </button>
+      </div>
       <div className="flex-1 overflow-x-auto min-h-0 pb-0">
         <div className="flex gap-3 h-full min-w-max">
             <div className="w-4 shrink-0" />
