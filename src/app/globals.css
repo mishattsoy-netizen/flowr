@@ -3459,6 +3459,33 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   transition: opacity 200ms ease, transform 220ms cubic-bezier(.2, .75, .25, 1);
 }
 
+/* Shared resize handle line: sidebar (left/right) and split-view divider.
+   idle = hidden; hover = thin dimmed line; drag = slightly thicker blue line. */
+.flowr-resizer-line {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  border-radius: 9999px;
+  background-color: var(--bone-30);
+  opacity: 0;
+  transition: width 160ms ease, background-color 160ms ease, opacity 160ms ease;
+  will-change: width, background-color, opacity;
+}
+.flowr-resizer-line[data-state="hover"] {
+  width: 1px;
+  background-color: var(--bone-30);
+  opacity: 1;
+}
+.flowr-resizer-line[data-state="drag"] {
+  width: 3px;
+  background-color: var(--brand-blue);
+  opacity: 1;
+}
+
 /* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {
   /* Only the active-tab slide is animated; pill width is a pure % of the strip so it can never

@@ -519,13 +519,10 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   (isLeftHovered || isResizingLeft) && "cursor-col-resize"
                 )}
               >
-                <div className={cn(
-                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full transition-[opacity,background-color,width] duration-150",
-                  isResizingLeft
-                    ? "w-[3px] bg-[var(--bone-30)] opacity-100"
-                    : "w-[2px] bg-[var(--bone-30)]",
-                  !isResizingLeft && (isLeftHovered ? "opacity-100" : "opacity-0")
-                )} />
+                <div
+                  className="flowr-resizer-line"
+                  data-state={isResizingLeft ? "drag" : isLeftHovered ? "hover" : "idle"}
+                />
               </div>
             )}
           </div>
@@ -572,7 +569,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   document.body.style.userSelect = 'none';
                 }}
                 onPointerEnter={() => {
-                  rightHoverTimer.current = setTimeout(() => setIsRightHovered(true), 150);
+                  rightHoverTimer.current = setTimeout(() => setIsRightHovered(true), 380);
                 }}
                 onPointerLeave={() => {
                   if (rightHoverTimer.current) clearTimeout(rightHoverTimer.current);
@@ -587,12 +584,10 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   pointerEvents: 'auto'
                 }}
               >
-                <div className={cn(
-                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full",
-                  isResizingRight 
-                    ? "w-[3px] bg-[var(--card-bg)] opacity-100" 
-                    : "w-[1px] opacity-0"
-                )} />
+                <div
+                  className="flowr-resizer-line"
+                  data-state={isResizingRight ? "drag" : isRightHovered ? "hover" : "idle"}
+                />
               </div>
             )}
 

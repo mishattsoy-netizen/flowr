@@ -208,7 +208,7 @@ export function SplitViewLayout() {
       <div
         onMouseDown={handleMouseDown}
         onPointerEnter={() => {
-          dividerHoverTimer.current = setTimeout(() => setIsDividerHovered(true), 150);
+          dividerHoverTimer.current = setTimeout(() => setIsDividerHovered(true), 380);
         }}
         onPointerLeave={() => {
           if (dividerHoverTimer.current) clearTimeout(dividerHoverTimer.current);
@@ -224,14 +224,8 @@ export function SplitViewLayout() {
         style={!isDesktopEnv ? { left: `calc(${clampedPosition}% - 3px)` } : undefined}
       >
         <div
-          className={cn(
-            "h-full rounded-full",
-            isResizing 
-              ? "w-[3px] bg-[var(--card-bg)] opacity-100"
-              : isDesktopEnv 
-                ? "w-[1px] opacity-0"
-                : "w-[1px] bg-[var(--bone-12)] opacity-100"
-          )}
+          className="flowr-resizer-line"
+          data-state={isResizing ? "drag" : isDividerHovered || !isDesktopEnv ? "hover" : "idle"}
         />
       </div>
 
