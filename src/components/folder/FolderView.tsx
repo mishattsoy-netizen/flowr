@@ -3,7 +3,7 @@
 import { Entity, useStore, generateId, EditorBlock } from '@/data/store';
 import { getEntityIcon } from '@/data/icons';
 import { useState, useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
-import { Plus, Folder, FileText, Frame, Pencil, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Plus, Folder, FileText, Frame, Pencil, ChevronLeft, ChevronRight, ChevronDown, MoreVertical } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
@@ -661,7 +661,7 @@ export function FolderView({ entity, isLoading }: FolderViewProps) {
                                   contextMenu?.entityId === item.id && "opacity-100 text-foreground bg-[var(--sidebar-hover)]"
                                 )}
                               >
-                                <MoreHorizontal className="w-[18px] h-[18px] text-[var(--bone-70)]" />
+                                <MoreVertical className="w-[18px] h-[18px] text-[var(--bone-70)]" />
                               </button>
                             </div>
                           </div>

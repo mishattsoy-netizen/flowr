@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { ChevronDown, Plus, Check, MoreHorizontal, Star, Edit2, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Check, MoreVertical, Star, Edit2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect } from 'react';
 
@@ -63,7 +63,7 @@ export function SpaceSwitcher() {
                   }}
                   className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-[var(--bone-10)]"
                 >
-                  <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
+                  <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
                 </button>
                 {ws.id === activeSpaceId && (
                   <Check strokeWidth={2} className="w-3.5 h-3.5 text-accent shrink-0" />

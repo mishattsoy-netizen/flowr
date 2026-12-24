@@ -6,7 +6,7 @@ import { OverlayScrollbar } from './OverlayScrollbar';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { Plus, MoreHorizontal, Trash2, ArrowUpDown, Check } from 'lucide-react';
+import { Plus, MoreVertical, Trash2, ArrowUpDown, Check } from 'lucide-react';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { shouldShowEmptyState } from './dragLogic';
 import { Tooltip } from '@/components/layout/Tooltip';

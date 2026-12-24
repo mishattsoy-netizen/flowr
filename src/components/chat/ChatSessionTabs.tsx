@@ -357,7 +357,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                   tab.active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100',
                 )}
               >
-                <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+                <X strokeWidth={2.5} className="block w-4 h-4" />
               </button>
             </div>
           )

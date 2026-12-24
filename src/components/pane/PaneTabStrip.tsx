@@ -10,7 +10,7 @@ import {
   File as FileIcon,
   Globe,
   Lock,
-  MoreHorizontal,
+  MoreVertical,
   Pin,
   Plus,
   RotateCcw,
@@ -82,7 +82,7 @@ function PaneEntityControls({ entityId }: { entityId: string }) {
         }}
         className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
       >
-        <MoreHorizontal className="block w-[15px] h-[15px]" strokeWidth={2} />
+        <MoreVertical className="block w-[17px] h-[17px]" strokeWidth={2} />
       </button>
     </Tooltip>
   )
@@ -172,7 +172,7 @@ export function PaneOptionsButton() {
           >
             {canEntityOptions && activeEntityId ? (
               <>
-                {item('options', MoreHorizontal, 'Options…', () => useStore.getState().openContextMenu(activeEntityId, menu.x, menu.y + 24, 'tab'))}
+                {item('options', MoreVertical, 'Options…', () => useStore.getState().openContextMenu(activeEntityId, menu.x, menu.y + 24, 'tab'))}
               </>
             ) : null}
             {item('lock', Lock, locked ? 'Unlock column' : 'Lock column', toggleRightLock)}
@@ -207,7 +207,7 @@ export function PaneOptionsButton() {
           onClick={openMenu}
           className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <MoreHorizontal className="block w-[15px] h-[15px]" strokeWidth={2} />
+          <MoreVertical className="block w-[17px] h-[17px]" strokeWidth={2} />
         </button>
       </Tooltip>
       {menuEl}
@@ -401,7 +401,7 @@ export function PaneTabStrip({
           }}
           className={cn(CTRL_BTN, active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100')}
         >
-          <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+          <X strokeWidth={2.5} className="block w-4 h-4" />
         </button>
       </div>
     )
@@ -433,7 +433,7 @@ export function PaneTabStrip({
             onClick={() => usePaneStore.getState().focusBack()}
             className={FOCUS_BTN}
           >
-            <ArrowLeft className="block w-3.5 h-3.5" strokeWidth={2} />
+            <ArrowLeft className="block w-4 h-4" strokeWidth={2} />
           </button>
         ) : null}
         <button
@@ -460,7 +460,7 @@ export function PaneTabStrip({
             onClick={() => usePaneStore.getState().focusForward()}
             className={FOCUS_BTN}
           >
-            <ArrowRight className="block w-3.5 h-3.5" strokeWidth={2} />
+            <ArrowRight className="block w-4 h-4" strokeWidth={2} />
           </button>
         ) : null}
         <Tooltip content="Keep as a tab" delay={400} position="bottom">
@@ -470,7 +470,7 @@ export function PaneTabStrip({
             onClick={() => usePaneStore.getState().pinFocus()}
             className={FOCUS_BTN}
           >
-            <Pin className="block w-3.5 h-3.5" strokeWidth={2} />
+            <Pin className="block w-4 h-4" strokeWidth={2} />
           </button>
         </Tooltip>
         <button
@@ -479,7 +479,7 @@ export function PaneTabStrip({
           onClick={() => usePaneStore.getState().closeTab(FOCUS_TAB_ID)}
           className={cn(FOCUS_BTN, 'opacity-60 hover:opacity-100')}
         >
-          <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+          <X strokeWidth={2.5} className="block w-4 h-4" />
         </button>
       </div>
     )

@@ -19,7 +19,7 @@ import {
   Link2,
   List,
   Minus,
-  MoreHorizontal,
+  MoreVertical,
   Quote,
   Redo2,
   SeparatorHorizontal,
@@ -636,7 +636,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
             openMenu('more', e);
           }}
         >
-          <MoreHorizontal className="h-4 w-4" strokeWidth={2.2} />
+          <MoreVertical className="h-4 w-4" strokeWidth={2.2} />
         </ToolButton>
       </div>
 

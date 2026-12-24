@@ -13,7 +13,7 @@ import {
   Flag,
   Folder,
   Link2,
-  MoreHorizontal,
+  MoreVertical,
   Tag,
   X,
 } from 'lucide-react';
@@ -384,7 +384,7 @@ export function DetailsMode({
             className="w-7 h-7 flex items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-35 hover:opacity-100 hover:bg-[var(--hover-bg)] border-none outline-none"
             aria-label="More"
           >
-            <MoreHorizontal className="w-4 h-4" strokeWidth={2} />
+            <MoreVertical className="w-4 h-4" strokeWidth={2} />
           </button>
         </Tooltip>
         <Tooltip content="Close">

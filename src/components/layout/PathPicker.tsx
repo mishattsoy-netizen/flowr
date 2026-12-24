@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { Folder, MoreHorizontal } from 'lucide-react';
+import { Folder, MoreVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { ScrollFade } from '@/components/ui/ScrollFade';
@@ -83,7 +83,7 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
                   }}
                   className="w-6 h-6 flex items-center justify-center rounded-[var(--radius-small)] opacity-0 group-hover:opacity-100 hover:bg-hover text-muted-foreground hover:text-foreground shrink-0"
                 >
-                  <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+                  <MoreVertical strokeWidth={2} className="w-3.5 h-3.5" />
                 </button>
               </div>
               {hasChildren && (

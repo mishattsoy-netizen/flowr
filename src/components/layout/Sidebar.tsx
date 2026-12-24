@@ -12,7 +12,7 @@ import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { IconPicker } from './IconPicker';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreHorizontal, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeft, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -268,7 +268,7 @@ function TrackerWorkspaceItem({
             : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
           "text-[15px]"
         )}
-        style={{ paddingLeft: '10px', paddingRight: '4px' }}
+        style={{ paddingLeft: '10px', paddingRight: '3px' }}
       >
         {/* Icon & Hover Chevron Overlay */}
         <div className="relative flex items-center justify-center w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100">
@@ -362,7 +362,7 @@ function TrackerWorkspaceItem({
                         : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                       "text-[15px]"
                     )}
-                    style={{ paddingLeft: '26px', paddingRight: '4px' }}
+                    style={{ paddingLeft: '26px', paddingRight: '3px' }}
                   >
                     <div className={cn(
                       "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
@@ -1679,7 +1679,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         </span>
                                       )}
                                       <div className={cn(
-                                        "sidebar-actions flex items-center gap-1 shrink-0",
+                                        "sidebar-actions flex items-center gap-[2px] shrink-0",
                                         chatMenuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                                       )}>
                                         <button
@@ -1694,7 +1694,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                             chatMenuOpenId === conv.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                                           )}
                                         >
-                                          <MoreHorizontal strokeWidth={2} className="w-[18px] h-[18px]" />
+                                          <MoreVertical strokeWidth={2} className="w-[18px] h-[18px]" />
                                         </button>
                                       </div>
                                     </div>
@@ -1843,7 +1843,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                           : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                                         "text-[15px]"
                                       )}
-                                      style={{ paddingLeft: '10px', paddingRight: '4px' }}
+                                      style={{ paddingLeft: '10px', paddingRight: '3px' }}
                                     >
                                       <div className={cn(
                                         "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",

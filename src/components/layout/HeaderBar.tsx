@@ -14,7 +14,7 @@ import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2,
   File, FileText, Frame, Folder, Search, Plug,
-  MoreHorizontal, BookOpen, Pencil, Lock
+  MoreVertical, BookOpen, Pencil, Lock
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
@@ -101,7 +101,7 @@ const TabEntityControls = ({ entityId }: { entityId: string; compact?: boolean }
           isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-60 hover:opacity-100"
         )}
       >
-        <MoreHorizontal className="block w-[15px] h-[15px]" strokeWidth={2} />
+        <MoreVertical className="block w-[17px] h-[17px]" strokeWidth={2} />
       </button>
     </Tooltip>
   );
@@ -175,7 +175,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             aria-label={`Close ${stripHtml(title || '')}`}
             className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
           >
-            <X strokeWidth={2.5} className="w-3.5 h-3.5" />
+            <X strokeWidth={2.5} className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -928,7 +928,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <div className="flex gap-[6px] items-center h-full">
                   {[1, 2, 3].map(i => (
                     <div key={i} className="flex items-center gap-[5px] h-[30px] px-3 rounded-[8px]" style={{ backgroundColor: 'var(--bone-5)' }}>
-                      <Skeleton className="w-3.5 h-3.5 rounded-sm bg-[var(--bone-10)]" />
+                      <Skeleton className="w-4 h-4 rounded-sm bg-[var(--bone-10)]" />
                       <Skeleton className="w-20 h-3 rounded-sm bg-[var(--bone-10)]" />
                     </div>
                   ))}
@@ -1021,7 +1021,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                                 isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
                               )}
                             >
-                              <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+                              <X strokeWidth={2.5} className="block w-4 h-4" />
                             </button>
                           )}
                         </div>

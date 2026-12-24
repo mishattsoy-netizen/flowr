@@ -3,7 +3,7 @@
 import { Entity, EntityType, useStore, generateId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
-import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreHorizontal, StarOff, Tag } from 'lucide-react';
+import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreVertical, StarOff, Tag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -1076,7 +1076,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[15px]",
           )}
-          style={{ paddingLeft: `${10 + depth * 20}px`, paddingRight: '4px', ...rowStyle }}
+          style={{ paddingLeft: `${10 + depth * 20}px`, paddingRight: '3px', ...rowStyle }}
         >
           <div className={cn(
             "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
@@ -1115,7 +1115,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           )}
 
           <div className={cn(
-            "sidebar-actions flex items-center gap-1 shrink-0",
+            "sidebar-actions flex items-center gap-[2px] shrink-0",
             contextMenu?.entityId === entity.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           )}>
             {(entity.type === 'workspace' || entity.type === 'folder') && (
@@ -1136,7 +1136,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 contextMenu?.entityId === entity.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
               )}
             >
-              <MoreHorizontal strokeWidth={2} className="w-[18px] h-[18px]" />
+              <MoreVertical strokeWidth={2} className="w-[18px] h-[18px]" />
             </button>
           </div>
 

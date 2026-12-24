@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { ChevronLeft, Trash2, Pencil, MoreHorizontal, MessageCircleDashed, Pen, Brain } from 'lucide-react';
+import { ChevronLeft, Trash2, Pencil, MoreVertical, MessageCircleDashed, Pen, Brain } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { BrainPanel } from '@/components/brain/BrainPanel';
 import { cn } from '@/lib/utils';
@@ -150,7 +150,7 @@ export function ChatHistoryPanel() {
                         ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                         : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                     )}
-                    style={{ paddingLeft: '10px', paddingRight: '4px' }}
+                    style={{ paddingLeft: '10px', paddingRight: '3px' }}
                     onClick={() => loadConversation(conv.id)}
                   >
                     {editingId === conv.id ? (
@@ -170,7 +170,7 @@ export function ChatHistoryPanel() {
                       <span className="flex-1 text-[13px] font-medium truncate leading-snug" style={{ color: 'inherit' }}>{conv.title}</span>
                     )}
                     <div className={cn(
-                      "sidebar-actions flex items-center gap-1 shrink-0",
+                      "sidebar-actions flex items-center gap-[2px] shrink-0",
                       menuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                     )}>
                       <button
@@ -185,7 +185,7 @@ export function ChatHistoryPanel() {
                           menuOpenId === conv.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                         )}
                       >
-                        <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+                        <MoreVertical strokeWidth={2} className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>

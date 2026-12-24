@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '@/data/store';
 import { cn } from '@/lib/utils';
 import {
-  Brain, ChevronDown, FileText, Frame, Zap, ChevronRight, Plus, MoreHorizontal,
+  Brain, ChevronDown, FileText, Frame, Zap, ChevronRight, Plus, MoreVertical,
   Edit2, Copy, Columns2, Trash2, Palette, type LucideIcon,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -401,7 +401,7 @@ export function BrainSidebarContent() {
                     ? "!bg-[var(--bone-10)] text-[var(--bone-100)] font-normal"
                     : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
                 )}
-                style={{ paddingLeft: '8px', paddingRight: '4px', userSelect: 'none' }}
+                style={{ paddingLeft: '8px', paddingRight: '3px', userSelect: 'none' }}
               >
                 <div
                   className={cn(
@@ -459,7 +459,7 @@ export function BrainSidebarContent() {
 
                 <div
                   className={cn(
-                    "sidebar-actions flex items-center gap-1 shrink-0",
+                    "sidebar-actions flex items-center gap-[2px] shrink-0",
                     (menu?.kind.type === 'brain' && menu.kind.brainId === brain.id) || iconPicker?.brainId === brain.id
                       ? "opacity-100"
                       : "opacity-0 group-hover:opacity-100"
@@ -491,7 +491,7 @@ export function BrainSidebarContent() {
                       menu?.kind.type === 'brain' && menu.kind.brainId === brain.id && "!bg-[var(--app-dark)] !text-[var(--bone-100)] !opacity-100"
                     )}
                   >
-                    <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+                    <MoreVertical strokeWidth={2} className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -542,7 +542,7 @@ export function BrainSidebarContent() {
                             "border border-transparent text-[14px] cursor-pointer outline-none focus:outline-none focus-visible:outline-none",
                             "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--app-dark)]"
                           )}
-                          style={{ paddingLeft: '26px', paddingRight: '4px', userSelect: 'none' }}
+                          style={{ paddingLeft: '26px', paddingRight: '3px', userSelect: 'none' }}
                         >
                           <div className="w-[14px] shrink-0 flex items-center justify-center text-[var(--bone-100)] opacity-70 group-hover:opacity-100">
                             <Icon strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
@@ -569,7 +569,7 @@ export function BrainSidebarContent() {
 
                           <div
                             className={cn(
-                              "sidebar-actions flex items-center gap-1 shrink-0",
+                              "sidebar-actions flex items-center gap-[2px] shrink-0",
                               menu?.kind.type === 'node' && menu.kind.node.id === node.id
                                 ? "opacity-100"
                                 : "opacity-0 group-hover:opacity-100"
@@ -587,7 +587,7 @@ export function BrainSidebarContent() {
                                 menu?.kind.type === 'node' && menu.kind.node.id === node.id && "!bg-[var(--app-dark)] !text-[var(--bone-100)] !opacity-100"
                               )}
                             >
-                              <MoreHorizontal strokeWidth={2} className="w-3.5 h-3.5" />
+                              <MoreVertical strokeWidth={2} className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>

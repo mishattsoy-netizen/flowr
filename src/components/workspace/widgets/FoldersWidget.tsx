@@ -1,7 +1,7 @@
 "use client";
 
 import { Entity, useStore } from '@/data/store';
-import { Folder, MoreHorizontal } from 'lucide-react';
+import { Folder, MoreVertical } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { cn } from '@/lib/utils';
@@ -92,7 +92,7 @@ export function FoldersWidget({ entity: propEntity, contextId }: WidgetPropsWith
                             : "opacity-0 group-hover/item:opacity-100 text-[var(--bone-30)] group-hover/item:text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)]"
                         )}
                       >
-                        <MoreHorizontal strokeWidth={2} className="w-4 h-4" />
+                        <MoreVertical strokeWidth={2} className="w-4 h-4" />
                       </button>
                     </Tooltip>
                   )}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Columns2, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreHorizontal, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
+import { X, Columns2, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -200,7 +200,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                     isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                   )}
                 >
-                  <MoreHorizontal className="w-4 h-4" />
+                  <MoreVertical className="w-4 h-4" />
                 </button>
               </Tooltip>
 

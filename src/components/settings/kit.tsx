@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal } from "react-dom";
+
 import { applyWheelScroll } from "@/lib/scroll";
-import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -664,7 +665,7 @@ export function RowMenu({
           open && "bg-[var(--bone-10)] text-[var(--bone-100)]",
         )}
       >
-        <MoreHorizontal className="h-4 w-4" strokeWidth={2} />
+        <MoreVertical className="h-4 w-4" strokeWidth={2} />
       </button>
       {open && pos
         ? createPortal(

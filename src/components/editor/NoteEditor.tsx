@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { X, Plus, Pencil, MoreHorizontal, BookOpen, Star, Link, Copy, Trash2, Download, ChevronRight, FileText, FileCode, Image as ImageIcon, FileJson, Globe, Type } from 'lucide-react';
+import { X, Plus, Pencil, MoreVertical, BookOpen, Star, Link, Copy, Trash2, Download, ChevronRight, FileText, FileCode, Image as ImageIcon, FileJson, Globe, Type } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Entity, EditorBlock, BlockType, BlockStyle, generateId, useStore } from '@/data/store';
 import { SelectionToolbar } from './SelectionToolbar';
@@ -2556,7 +2556,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
               }}
               className="flex items-center justify-center w-8 h-8 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] border border-transparent transition-all cursor-pointer"
             >
-              <MoreHorizontal className="w-4 h-4" />
+              <MoreVertical className="w-4 h-4" />
             </button>
           </Tooltip>
         </div>

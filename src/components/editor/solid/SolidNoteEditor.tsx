@@ -18,7 +18,7 @@ import {
   FileText,
   Globe,
   Link,
-  MoreHorizontal,
+  MoreVertical,
   Pencil,
   Plus,
   Star,
@@ -959,7 +959,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-medium)] border border-transparent text-[var(--bone-100)] opacity-70 transition-all hover:bg-[var(--hover-bg)] hover:opacity-100"
               aria-label="More options"
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <MoreVertical className="h-4 w-4" />
             </button>
           </Tooltip>
         </div>
