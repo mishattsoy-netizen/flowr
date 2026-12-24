@@ -72,11 +72,9 @@ describe('bundled skills library', () => {
       for (const banned of ['Claude', 'Hermes', 'Cursor', 'brain_add_node']) {
         expect(raw, `${s.name} mentions ${banned}`).not.toContain(banned)
       }
-      if (s.bundle === 'coding') {
-        // bundled coding skills must meet the same structural bar create_skill enforces
-        const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '')
-        expect(checkSkillStructure(body), `${s.name} structure`).toEqual([])
-      }
+      // every bundled skill (core + coding) must meet the same structural bar create_skill enforces
+      const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '')
+      expect(checkSkillStructure(body), `${s.name} structure`).toEqual([])
     }
   })
 
