@@ -1374,6 +1374,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     tab={tab}
                     isActive={isActive}
                     onClick={() => {
+                      if (splitViewActive) {
+                        const chatOnRight = splitViewRightId === 'chat' || splitViewRightId === 'brain';
+                        const chatCol: 'left' | 'right' = chatOnRight ? 'right' : (sidebarSplitLeftId === 'chat' || sidebarSplitLeftId === 'brain' ? 'left' : 'right');
+                        useStore.getState().setSplitActiveColumn(tab.id === 'chat' ? chatCol : (chatCol === 'right' ? 'left' : 'right'));
+                        clearSelectedSidebarIds();
+                        return;
+                      }
                       setActiveEntityId(tab.id as any);
                       clearSelectedSidebarIds();
                     }}

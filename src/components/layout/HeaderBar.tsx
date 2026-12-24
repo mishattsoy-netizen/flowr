@@ -28,6 +28,8 @@ import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
 import React, { memo, useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatTabsStore } from '@/data/chatTabsStore'
+import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 
 // â”€â”€â”€ Concave corner SVG â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function ConcaveCorner({ side, r = 12, isDragOver }: { side: 'left' | 'right'; r?: number; isDragOver?: boolean }) {
@@ -495,6 +497,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   }, []);
   const clipRO = useRef<ResizeObserver | null>(null);
   const clipElRef = useRef<HTMLDivElement | null>(null);
+  const chatChipDrag = useTabReorderDrag({
+    containerRef: clipElRef,
+    selector: '[data-session-tab]',
+    attr: 'data-session-tab',
+    reorder: (from, to) => useChatTabsStore.getState().reorder(from, to),
+  });
   const setClipRow = useCallback((el: HTMLDivElement | null) => {
     clipElRef.current = el;
     clipRO.current?.disconnect();
@@ -964,12 +972,21 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     <div
                       key={tabId}
                       data-tab-id={tabId}
+                      data-session-tab={ct.key}
+                      onMouseDown={(e) => chatChipDrag.onMouseDown(e, ct.key)}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('[data-close]')) return;
+                        if (chatChipDrag.wasDragged()) return;
                         if (!cactive) activateSessionTab(ct);
                       }}
                       className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
-                      style={{ height: BAR_H, zIndex: cactive ? 20 : 10, flex: '0 0 auto', maxWidth: cw }}
+                      style={{
+                        height: BAR_H,
+                        zIndex: cactive ? 20 : 10,
+                        flex: '0 0 auto',
+                        maxWidth: cw,
+                        ...chatChipDrag.styleFor(ct.key, mainVisibleTabIds.filter(x => x.startsWith(CHAT_TAB_PREFIX)).indexOf(tabId)),
+                      }}
                     >
                       <div className={cn(
                         "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none",
