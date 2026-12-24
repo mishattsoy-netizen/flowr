@@ -3,12 +3,14 @@
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
+import { FadingText } from './FadingText';
+import { pageIconColor } from '@/lib/entityColors';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, Plus, PanelLeft, Columns2,
-  File, Frame, Folder, Search, Plug,
-  MoreVertical, BookOpen, Pencil, Lock
+  File, FileText, Frame, Folder, Search, Plug,
+  MoreHorizontal, BookOpen, Pencil, Lock
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
@@ -68,57 +70,55 @@ function ConcaveCorner({ side, r = 12, isDragOver }: { side: 'left' | 'right'; r
 
 
 
-const EntityHeaderControls = ({ entityId }: { entityId: string | null }) => {
-  const isReadMode = useStore(s => !!s.readModeStates[entityId || '']);
+/** In-tab page controls (active tab / split column tab): read-edit toggle for notes, \u22ef options. */
+const TabEntityControls = ({ entityId, compact }: { entityId: string; compact?: boolean }) => {
+  const isReadMode = useStore(s => !!s.readModeStates[entityId]);
   const setReadMode = useStore(s => s.setReadMode);
   const entities = useStore(s => s.entities);
   const openContextMenu = useStore(s => s.openContextMenu);
   const contextMenu = useStore(s => s.contextMenu);
 
-  const isDesktopEnv = isDesktop();
-
-  if (!entityId || entityId === 'dashboard' || entityId === 'chat' || entityId === 'tracker' || entityId === 'plugins') return null;
-
-  const isNote = entities.find(e => e.id === entityId)?.type === 'note';
+  if (!entityId || ['dashboard', 'chat', 'tracker', 'brain', 'plugins'].includes(entityId)) return null;
+  const ent = entities.find(e => e.id === entityId);
+  if (!ent) return null;
+  const isNote = ent.type === 'note';
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
 
-  const btnClasses = `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`;
+  const ctrlBtn = "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]";
 
   return (
-    <div className="flex items-center gap-1 h-full shrink-0 [-webkit-app-region:no-drag]">
+    <>
+      {isNote && !compact && (
+        <Tooltip content={isReadMode ? "Switch to Edit mode" : "Switch to Read mode"}>
+          <button
+            onMouseDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
+            aria-label={isReadMode ? "Switch to edit mode" : "Switch to read mode"}
+            className={cn(ctrlBtn, "opacity-60 hover:opacity-100")}
+          >
+            {isReadMode ? <BookOpen className="w-4 h-4" strokeWidth={2} /> : <Pencil className="w-4 h-4" strokeWidth={2} />}
+          </button>
+        </Tooltip>
+      )}
       <Tooltip content="Options">
         <button
+          onMouseDown={e => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
             openContextMenu(entityId, rect.left, rect.bottom + 6, 'tab');
           }}
-          className={cn(
-            btnClasses,
-            isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-          )}
+          aria-label="Tab options"
+          className={cn(ctrlBtn, isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-60 hover:opacity-100")}
         >
-          <MoreVertical className="w-4 h-4" />
+          <MoreHorizontal className="w-4 h-4" strokeWidth={2} />
         </button>
       </Tooltip>
-      {isNote && (
-        <Tooltip content={isReadMode ? "Switch to Edit mode" : "Switch to Read mode"}>
-          <button
-            onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
-            className={cn(
-              btnClasses,
-              "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-            )}
-          >
-            {isReadMode ? <BookOpen className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
-          </button>
-        </Tooltip>
-      )}
-    </div>
+    </>
   );
 };
 
-const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDragOver }: any) => {
+const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
   const entities = useStore(s => s.entities);
   const deletedPages = useStore(s => s.deletedPages);
   const chatConversations = useStore(s => s.chatConversations);
@@ -127,91 +127,66 @@ const StaticTabPill = ({ tabId, isDesktopEnv, R_INACTIVE, R_ACTIVE, BAR_H, isDra
   const removeTab = useStore(s => s.removeTab);
 
   const getTabMeta = (id: string) => {
-    if (id === 'dashboard') return { title: 'Home', Icon: Home };
+    if (id === 'dashboard') return { title: 'Home', Icon: Home, entity: undefined as any };
     if (id === 'chat') {
       const ac = chatConversations.find(c => c.id === activeChatId);
-      return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle };
+      return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle, entity: undefined as any };
     }
-    if (id === 'tracker') return { title: 'Tasks', Icon: ListTodo };
-    if (id === 'plugins') return { title: 'Plugins', Icon: Plug };
+    if (id === 'tracker') return { title: 'Tasks', Icon: ListTodo, entity: undefined as any };
+    if (id === 'plugins') return { title: 'Plugins', Icon: Plug, entity: undefined as any };
     const entity = entities.find(e => e.id === id);
     if (entity) {
-      const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File;
-      return { title: entity.title, Icon };
+      const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : entity.type === 'note' ? FileText : File;
+      return { title: entity.title, Icon, entity };
     }
     const deleted = deletedPages[id];
     if (deleted) {
       const Icon = deleted.type === 'canvas' ? Frame : deleted.type === 'folder' ? Folder : File;
-      return { title: deleted.title, Icon };
+      return { title: deleted.title, Icon, entity: undefined as any };
     }
-    return { title: null, Icon: null };
+    return { title: null, Icon: null, entity: undefined as any };
   };
 
-  const { title, Icon } = getTabMeta(tabId);
+  const { title, Icon, entity } = getTabMeta(tabId);
   if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker' && tabId !== 'plugins') return null;
+  const color = pageIconColor(entity);
 
   return (
     <Tooltip content={stripHtml(title || '')} position="bottom">
       <div
-        className="relative flex-shrink min-w-0 max-w-[250px] [-webkit-app-region:no-drag] select-none"
+        className="relative flex-shrink min-w-0 max-w-[280px] [-webkit-app-region:no-drag] select-none group"
         style={{ height: BAR_H, zIndex: 20 }}
       >
         <div
-          className={`absolute inset-x-0 top-[6px] ${isDesktopEnv ? 'bottom-[-1px]' : 'bottom-0'}`}
-        >
-          {/* Tab Background */}
-          <div
-            className={cn("absolute inset-0 bg-[var(--app-background)]")}
-            style={{ borderRadius: `${R_INACTIVE}px ${R_INACTIVE}px 0 0` }}
-          />
-          {isDragOver && (
-            <div 
-              className="absolute inset-0 bg-[var(--bone-5)] pointer-events-none"
-              style={{ borderRadius: `${R_INACTIVE}px ${R_INACTIVE}px 0 0` }}
+          className={cn(
+            "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
+            isDragOver
+              ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
+              : "border border-[var(--bone-10)] bg-[var(--app-background)]"
+          )}
+        />
+        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+          {Icon && (
+            <Icon
+              strokeWidth={2}
+              style={{ width: 15, height: 15, flexShrink: 0, ...(color ? { color } : {}) }}
+              className={color ? undefined : "text-[var(--bone-100)] opacity-90"}
             />
           )}
-          {/* Tab Border (masked to stop exactly at curve tangent) */}
-          <div
-            className="absolute inset-0 border-t border-l border-r border-[var(--bone-10)] pointer-events-none"
-            style={{
-              borderRadius: `${R_INACTIVE}px ${R_INACTIVE}px 0 0`,
-              WebkitMaskImage: `linear-gradient(to bottom, black calc(100% - ${R_ACTIVE + 1}px), transparent calc(100% - ${R_ACTIVE + 1}px))`,
-              maskImage: `linear-gradient(to bottom, black calc(100% - ${R_ACTIVE + 1}px), transparent calc(100% - ${R_ACTIVE + 1}px))`
-            }}
-          />
-          <ConcaveCorner side="left" r={R_ACTIVE} isDragOver={isDragOver} />
-          <ConcaveCorner side="right" r={R_ACTIVE} isDragOver={isDragOver} />
-        </div>
-        <div
-          className="relative z-10 w-full h-full flex items-center gap-[5px]"
-          style={{ paddingLeft: 12, paddingRight: isDesktopEnv ? 38 : 32 }}
-        >
-          {Icon && <Icon strokeWidth={2} style={{ width: 14, height: 14, flexShrink: 0 }} className="text-[var(--bone-100)] opacity-90" />}
-          <span
+          <FadingText
+            text={stripHtml(title || '')}
             className="flex-1 min-w-0 font-medium text-[var(--bone-100)]"
-            style={{ fontSize: 13, lineHeight: 1, overflow: 'hidden', whiteSpace: 'nowrap' }}
-            ref={(el) => {
-              if (!el) return;
-              if (el.scrollWidth > el.clientWidth) {
-                el.style.maskImage = 'linear-gradient(to right, black calc(100% - 16px), transparent 100%)';
-                el.style.webkitMaskImage = 'linear-gradient(to right, black calc(100% - 16px), transparent 100%)';
-              } else {
-                el.style.maskImage = '';
-                el.style.webkitMaskImage = '';
-              }
-            }}
-          >
-            {stripHtml(title || '')}
-          </span>
+            style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
+          />
+          <TabEntityControls entityId={tabId} />
           <button
+            data-close="true"
+            onMouseDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
-            className={cn(
-              "absolute top-1/2 -translate-y-1/2 hover:bg-[var(--hover-bg)] rounded-[4px] flex items-center justify-center shrink-0 opacity-50 hover:opacity-100",
-              isDesktopEnv ? "right-[12px]" : "right-1.5"
-            )}
-            style={{ width: 18, height: 18 }}
+            aria-label={`Close ${stripHtml(title || '')}`}
+            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
           >
-            <X strokeWidth={2.5} className="w-3 h-3" />
+            <X strokeWidth={2.5} className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -232,10 +207,10 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
   if (!colId || colId === 'chat') return null;
   const btn = cn(
-    'flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 cursor-pointer transition-opacity',
-    isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7',
+    'flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
     'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
   );
+  void isDesktopEnv;
   return (
     <div
       className={cn(
@@ -494,7 +469,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   }, [isMac]);
 
   // â”€â”€â”€ Sizing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const BAR_H = isDesktopEnv ? 50 : 42; // fixed header height
+  const BAR_H = isDesktopEnv ? 44 : 40; // fixed header height
   const M = 6;                    // uniform tab spacing: hover container top/bottom margins + strip gap (px)
   const R_ACTIVE = 12;                  // concave bridge under selected tab
   const R_INACTIVE = 8;                    // selected top corners + unselected hover container
@@ -769,7 +744,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   };
 
   const btnCls = (ok: boolean) =>
-    `flex items-center justify-center rounded-[var(--radius-medium)] [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'} ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-opacity' : 'text-border opacity-30 cursor-default'}`;
+    `flex items-center justify-center w-7 h-7 rounded-[8px] [-webkit-app-region:no-drag] ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-[opacity,background-color]' : 'text-border opacity-30 cursor-default'}`;
   const getSafeRightPadding = () => {
     if (!isDesktopEnv) return undefined;
     const isMacGap = isMac || isFullscreen;
@@ -802,13 +777,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className="flex items-center gap-1 shrink-0 z-10">
           <button
             onClick={toggleSidebar}
-            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <PanelLeft strokeWidth={2} className="w-4 h-4" />
           </button>
           <button
             onClick={toggleCommandPalette}
-            className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 transition-opacity opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <Search strokeWidth={2} className="w-4 h-4" />
           </button>
@@ -888,7 +863,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               <div
                 data-tab-id={tabId}
                 onMouseDown={e => onTabMouseDown(e, tabId)}
-                className="relative flex-shrink min-w-0 max-w-[250px] [-webkit-app-region:no-drag] cursor-pointer select-none group"
+                className="relative flex-shrink min-w-0 max-w-[280px] [-webkit-app-region:no-drag] cursor-pointer select-none group"
                 style={{
                   height: BAR_H,
                   zIndex,
@@ -896,98 +871,52 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   transition
                 }}
               >
-                {/* ——— Visual tab background (swaps per state; content layer never moves) ——— */}
-                {isActive ? (
-                  <div
-                    className={`absolute inset-x-0 top-[6px] ${isDesktopEnv ? 'bottom-[-1px]' : 'bottom-0'}`}
-                  >
-                    <div
-                      className="absolute inset-0 bg-[var(--app-background)]"
-                      style={{ borderRadius: `${R_INACTIVE}px ${R_INACTIVE}px 0 0` }}
-                    />
-                    <div
-                      className="absolute inset-0 border-t border-l border-r pointer-events-none"
-                      style={{
-                        borderColor: 'color-mix(in srgb, var(--bone-100) 10%, var(--app-background))',
-                        borderRadius: `${R_INACTIVE}px ${R_INACTIVE}px 0 0`,
-                        WebkitMaskImage: `linear-gradient(to bottom, black calc(100% - ${R_ACTIVE + 1}px), transparent calc(100% - ${R_ACTIVE + 1}px))`,
-                        maskImage: `linear-gradient(to bottom, black calc(100% - ${R_ACTIVE + 1}px), transparent calc(100% - ${R_ACTIVE + 1}px))`
-                      }}
-                    />
-                    <ConcaveCorner side="left" r={R_ACTIVE} />
-                    <ConcaveCorner side="right" r={R_ACTIVE} />
-                  </div>
-                ) : (
-                  <>
-                    <div
-                      className="absolute inset-x-0 top-[6px] bottom-[6px] group-hover:bg-[var(--hover-bg)] group-hover:backdrop-blur-sm"
-                      style={{ borderRadius: R_INACTIVE }}
-                    />
-                    {!isDesktopEnv && (
-                      <div
-                        className="absolute bottom-0 inset-x-0 h-[1px] pointer-events-none"
-                        style={{
-                          backgroundColor: 'color-mix(in srgb, var(--bone-100) 10%, var(--app-background))',
-                          maskImage: isLeftAdjacent ? `linear-gradient(to right, black calc(100% - ${R_ACTIVE - 1}px), transparent calc(100% - ${R_ACTIVE - 1}px))` :
-                            isRightAdjacent ? `linear-gradient(to right, transparent ${R_ACTIVE - 1}px, black ${R_ACTIVE - 1}px)` : 'none',
-                          WebkitMaskImage: isLeftAdjacent ? `linear-gradient(to right, black calc(100% - ${R_ACTIVE - 1}px), transparent calc(100% - ${R_ACTIVE - 1}px))` :
-                            isRightAdjacent ? `linear-gradient(to right, transparent ${R_ACTIVE - 1}px, black ${R_ACTIVE - 1}px)` : 'none'
-                        }}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* ——— Content container (Vertically centered inside BAR_H across all tabs) ——— */}
+                {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                 <div
-                  className="relative z-10 w-full h-full flex items-center gap-[5px]"
-                  style={{
-                    paddingLeft: 12,
-                    paddingRight: visibleTabIds.length > 1 ? 32 : 14
-                  }}
-                >
-                  {Icon && (
-                    <Icon strokeWidth={2} style={{ width: 14, height: 14, flexShrink: 0 }}
-                      className={cn("text-[var(--bone-100)]", isActive ? "opacity-90" : "opacity-50")}
-                    />
+                  className={cn(
+                    "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
+                    isActive
+                      ? "border border-[var(--bone-10)] bg-[var(--app-background)]"
+                      : "group-hover:bg-[var(--hover-bg)]"
                   )}
+                />
 
-                  <span
+                {/* ——— Content ——— */}
+                <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+                  {Icon && (() => {
+                    const iconColor = pageIconColor(entities.find(e => e.id === tabId));
+                    return (
+                      <Icon
+                        strokeWidth={2}
+                        style={{ width: 15, height: 15, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
+                        className={iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
+                      />
+                    );
+                  })()}
+
+                  <FadingText
+                    text={stripHtml(title || '')}
                     className={cn(
                       "flex-1 min-w-0 font-medium",
-                      isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)]"
+                      isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
                     )}
-                    style={{
-                      fontSize: 13, lineHeight: 1, overflow: 'hidden', whiteSpace: 'nowrap',
-                    }}
-                    ref={(el) => {
-                      if (!el) return;
-                      if (el.scrollWidth > el.clientWidth) {
-                        el.style.maskImage = 'linear-gradient(to right, black calc(100% - 16px), transparent 100%)';
-                        el.style.webkitMaskImage = 'linear-gradient(to right, black calc(100% - 16px), transparent 100%)';
-                      } else {
-                        el.style.maskImage = '';
-                        el.style.webkitMaskImage = '';
-                      }
-                    }}
-                  >
-                    {stripHtml(title || '')}
-                  </span>
+                    style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
+                  />
+
+                  {isActive && <TabEntityControls entityId={tabId} />}
 
                   {visibleTabIds.length > 1 && (
                     <button
                       data-close="true"
                       onMouseDown={e => e.stopPropagation()}
                       onClick={e => { e.stopPropagation(); removeTab(tabId); }}
+                      aria-label={`Close ${stripHtml(title || '')}`}
                       className={cn(
-                        "absolute right-1.5 top-1/2 -translate-y-1/2 hover:bg-[var(--hover-bg)] rounded-[4px] flex items-center justify-center shrink-0",
-                        isActive
-                          ? "opacity-50 hover:opacity-100"
-                          : "opacity-0 group-hover:opacity-60 hover:!opacity-100"
+                        "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                        isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-60 hover:!opacity-100"
                       )}
-                      style={{ width: 18, height: 18 }}
                     >
-                      <X strokeWidth={2.5} className="w-3 h-3" />
+                      <X strokeWidth={2.5} className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
@@ -1001,14 +930,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             ((BAR_H - buttonSize) / 2 = 9px desktop, 7px web), so the gap matches
             the button's own vertical inset and the shapes read as aligned. */}
         {!splitViewActive && (
-          <div
-            className={cn("flex items-center justify-center shrink-0", isDesktopEnv ? "ml-[3px]" : "ml-[1px]")}
-            style={{ height: BAR_H }}
-          >
+          <div className="flex items-center justify-center shrink-0" style={{ height: BAR_H }}>
             <button
+              aria-label="New tab"
               onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
               className={cn(
-                `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] transition-opacity shrink-0 [-webkit-app-region:no-drag] ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
+                "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0 [-webkit-app-region:no-drag]",
                 newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >
@@ -1022,15 +949,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             {/* Mirrors SplitViewLayout: content area = 100vw - px-2(16) - sidebar - gap(8) - [right panel + gap(8)]; left column = pos% - 4px */}
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc( (100vw - ${(leftWidth || 0) + 24 + (rightWidth ? rightWidth + 8 : 0)}px) * ${splitViewPosition / 100} - 4px )`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               <div className="flex items-end h-full min-w-0 gap-[6px]">
-                {splitViewLeftId && !['dashboard', 'chat', 'tracker', 'brain'].includes(splitViewLeftId) && (
-                  <div className="h-full flex items-center mr-[3px]">
-                    <EntityHeaderControls entityId={splitViewLeftId} />
-                  </div>
-                )}
-                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
-                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
-                    <Tooltip content="New Entity">
+                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
+                    <Tooltip content="Open in column">
                       <button
                         aria-label="Open in column"
                         onClick={(e) => {
@@ -1040,11 +962,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
-                          `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
+                          "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
                           columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
-                        <Plus className="w-4 h-4" />
+                        <Plus strokeWidth={2} className="w-4 h-4" />
                       </button>
                     </Tooltip>
                   </div>
@@ -1066,7 +988,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {splitViewActive ? (
         <div className={cn("flex items-center gap-1 shrink-0 z-10 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
           <Tooltip content="Exit split view">
-            <button onClick={toggleSplitView} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
+            <button onClick={toggleSplitView} className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
               <Columns2 strokeWidth={2} className="w-4 h-4" />
             </button>
           </Tooltip>

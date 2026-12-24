@@ -13,6 +13,7 @@ import {
   Globe,
   Lock,
   Maximize2,
+  MoreHorizontal,
   MoreVertical,
   Pencil,
   Pin,
@@ -24,6 +25,8 @@ import {
 import { cn } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { paneEntityTitle, usePaneStore } from '@/data/paneStore'
+import { pageIconColor } from '@/lib/entityColors'
+import { FadingText } from '@/components/layout/FadingText'
 import {
   FOCUS_TAB_ID,
   orderedStripTabs,
@@ -45,6 +48,17 @@ interface MenuState {
   width: number
 }
 
+/** Header button look (shared with HeaderBar): 28px box, 8px radius, soft hover. */
+const BAR_BTN =
+  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+/** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
+const CTRL_BTN =
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+const FOCUS_BTN =
+  'flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
+
+const TAB_TEXT_STYLE: React.CSSProperties = { fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }
+
 function iconFor(t: PaneTarget): LucideIcon {
   switch (t.kind) {
     case 'preview':
@@ -62,17 +76,70 @@ function labelFor(t: PaneTarget): string {
   return targetTitle(t, t.kind === 'entity' ? paneEntityTitle(t.entityId) : null)
 }
 
+/** Page options (⋯) + read/edit toggle for the active entity tab, inside the tab next to ×. */
+function PaneEntityControls({ entityId, compact }: { entityId: string; compact?: boolean }) {
+  const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; type?: string }>
+  const readModeStates = useStore((s) => s.readModeStates)
+  const setReadMode = useStore((s) => s.setReadMode)
+  const openContextMenu = useStore((s) => s.openContextMenu)
+  const contextMenu = useStore((s) => s.contextMenu)
+  if (NO_ENTITY_CONTROLS.has(entityId)) return null
+  const ent = entities.find((e) => e.id === entityId)
+  if (!ent) return null
+  const isNote = ent.type === 'note'
+  const isRead = !!readModeStates[entityId]
+  const isOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab'
+  return (
+    <>
+      {isNote && !compact ? (
+        <Tooltip content={isRead ? 'Switch to Edit mode' : 'Switch to Read mode'} delay={400} position="bottom">
+          <button
+            type="button"
+            aria-label={isRead ? 'Switch to edit mode' : 'Switch to read mode'}
+            onClick={(e) => {
+              e.stopPropagation()
+              setReadMode(entityId, !isRead)
+            }}
+            className={cn(CTRL_BTN, 'opacity-60 hover:opacity-100')}
+          >
+            {isRead ? <BookOpen className="w-4 h-4" strokeWidth={2} /> : <Pencil className="w-4 h-4" strokeWidth={2} />}
+          </button>
+        </Tooltip>
+      ) : null}
+      <Tooltip content="Options" delay={400} position="bottom">
+        <button
+          type="button"
+          aria-label="Tab options"
+          onClick={(e) => {
+            e.stopPropagation()
+            const r = e.currentTarget.getBoundingClientRect()
+            openContextMenu(entityId, r.left, r.bottom + 6, 'tab')
+          }}
+          className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
+        >
+          <MoreHorizontal className="w-4 h-4" strokeWidth={2} />
+        </button>
+      </Tooltip>
+    </>
+  )
+}
+
 /**
- * Right-pane tab strip (5m.7a, header-integrated). One component for the desktop header's right
- * half (`variant="header"`) and the in-column strip on web/mobile (`variant="inline"`).
+ * Right-pane tab strip (5m.7a3). One component for the desktop header's right half
+ * (`variant="header"`) and the in-column strip on web/mobile (`variant="inline"`).
  *
- * Three width tiers (container measured with ResizeObserver):
- *  - wide:   all tabs with titles + inline active-entity controls (⋮ options, ✏ read mode)
- *  - medium: inactive tabs collapse to icon-only chips; active keeps its title; entity controls in ⋯
- *  - narrow: active tab only + «»N overflow + ⋯ menu (everything else one click away)
- * `»N` lists every tab (title + close); `⋯` holds active-tab controls, open-in-pane / main-column,
- * lock, reset ratio, swap columns, close tab. Menus render in a body portal so clipped headers and
- * overflow-hidden columns never cut them.
+ * Visuals match the main header tabs: floating rounded chips (8px radius), active tab drawn with
+ * the same 1px stroke + panel fill as other windows, page icons tinted by type (note/canvas/
+ * interactive), fading titles, 14px stroke-2.5 close button, active-tab controls (pencil + ⋯)
+ * sitting inside the tab next to ×.
+ *
+ * Width tiers (container measured with ResizeObserver):
+ *  - wide:   all tabs with titles + in-tab controls
+ *  - medium: inactive tabs collapse to 30px icon chips; active keeps its title + controls
+ *  - narrow: active tab only (+ ⋯ inside it) + minimal chevron overflow
+ * The chevron opens the tab list; the pane menu holds Options…, read/edit mode, Open in main
+ * column, Open in pane…, Lock column, Reset ratio, Swap columns, Keep as tab, Close this tab.
+ * Menus render in a body portal so clipped headers never cut them.
  */
 export function PaneTabStrip({
   variant,
@@ -142,12 +209,14 @@ export function PaneTabStrip({
   const activeEntity = activeEntityId ? entities.find((e) => e.id === activeEntityId) : undefined
   const isNote = activeEntity?.type === 'note'
   const isReadMode = activeEntityId ? !!readModeStates[activeEntityId] : false
-  const showEntityControls = tier === 'wide' && !!activeEntityId && !NO_ENTITY_CONTROLS.has(activeEntityId!)
 
   const tabTitle = (tab: PaneTab): string =>
     tab.target.kind === 'entity'
       ? entities.find((e) => e.id === (tab.target as { entityId: string }).entityId)?.title || paneEntityTitle((tab.target as { entityId: string }).entityId)
       : labelFor(tab.target)
+
+  const colorFor = (t: PaneTarget): string | undefined =>
+    t.kind === 'entity' ? pageIconColor(entities.find((e) => e.id === t.entityId)) : undefined
 
   const openMenu = (kind: MenuState['kind'], e: React.MouseEvent) => {
     e.stopPropagation()
@@ -173,6 +242,7 @@ export function PaneTabStrip({
     const active = tab.id === activeId
     const Icon = iconFor(tab.target)
     const title = tabTitle(tab)
+    const color = colorFor(tab.target)
     if (compact && !active) {
       return (
         <Tooltip key={tab.id} content={title} delay={400} position="bottom">
@@ -186,9 +256,13 @@ export function PaneTabStrip({
                 usePaneStore.getState().closeTab(tab.id)
               }
             }}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)] [-webkit-app-region:no-drag]"
+            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] [-webkit-app-region:no-drag]"
           >
-            <Icon className="h-3.5 w-3.5 text-[var(--bone-35)]" strokeWidth={2} />
+            <Icon
+              className={cn('h-[15px] w-[15px]', color ? undefined : 'text-[var(--bone-60)]')}
+              strokeWidth={2}
+              style={color ? { color } : undefined}
+            />
           </button>
         </Tooltip>
       )
@@ -197,31 +271,48 @@ export function PaneTabStrip({
       <div
         key={tab.id}
         className={cn(
-          'group flex h-7 min-w-0 items-center rounded-[7px] pl-2 pr-1 text-[12px] transition-colors [-webkit-app-region:no-drag]',
+          'group flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'max-w-[170px] bg-[var(--bone-10)] text-[var(--bone-100)]'
-            : 'max-w-[150px] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)]',
+            ? 'max-w-[250px] border border-[var(--bone-10)] bg-[var(--app-background)]'
+            : 'max-w-[230px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button
           type="button"
+          data-close="false"
           onClick={() => usePaneStore.getState().activate(tab.id)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-          title={title}
+          onAuxClick={(e) => {
+            if (e.button === 1) {
+              e.preventDefault()
+              usePaneStore.getState().closeTab(tab.id)
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-[6px] text-left"
         >
-          <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-          <span className="truncate">{title}</span>
+          <Icon
+            className={cn('h-[15px] w-[15px] shrink-0', color ? undefined : active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+            strokeWidth={2}
+            style={color ? { color } : undefined}
+          />
+          <FadingText
+            text={title}
+            className={cn('flex-1 min-w-0 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+            style={TAB_TEXT_STYLE}
+          />
         </button>
+        {active && tab.target.kind === 'entity' ? (
+          <PaneEntityControls entityId={tab.target.entityId} compact={tier === 'narrow'} />
+        ) : null}
         <button
           type="button"
           aria-label={`Close ${title}`}
           onClick={() => usePaneStore.getState().closeTab(tab.id)}
           className={cn(
-            'ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]',
-            active ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100',
+            CTRL_BTN,
+            active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-60 hover:!opacity-100',
           )}
         >
-          <X className="h-3 w-3" strokeWidth={2} />
+          <X strokeWidth={2.5} className="w-3.5 h-3.5" />
         </button>
       </div>
     )
@@ -232,15 +323,16 @@ export function PaneTabStrip({
     const active = activeFocus
     const Icon = iconFor(focus.target)
     const title = labelFor(focus.target)
+    const color = colorFor(focus.target)
     const hasHistory = active && focus.history.length > 1
     return (
       <div
         key="focus"
         className={cn(
-          'flex h-7 min-w-0 items-center gap-0.5 rounded-[7px] pl-1.5 pr-1 text-[12px] transition-colors [-webkit-app-region:no-drag]',
+          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'max-w-[220px] bg-[var(--bone-10)] text-[var(--bone-100)]'
-            : 'max-w-[160px] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)]',
+            ? 'max-w-[270px] border border-[var(--bone-10)] bg-[var(--app-background)] text-[var(--bone-100)]'
+            : 'max-w-[210px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         {hasHistory ? (
@@ -249,19 +341,27 @@ export function PaneTabStrip({
             aria-label="Back"
             disabled={focus.index <= 0}
             onClick={() => usePaneStore.getState().focusBack()}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-10)] disabled:opacity-30"
+            className={FOCUS_BTN}
           >
-            <ArrowLeft className="h-3 w-3" strokeWidth={2} />
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         ) : null}
         <button
           type="button"
           onClick={() => usePaneStore.getState().activate(FOCUS_TAB_ID)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-[6px] pl-1.5 text-left"
           title={title}
         >
-          <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-          <span className="truncate">{title}</span>
+          <Icon
+            className={cn('h-[15px] w-[15px] shrink-0', color ? undefined : active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
+            strokeWidth={2}
+            style={color ? { color } : undefined}
+          />
+          <FadingText
+            text={title}
+            className={cn('flex-1 min-w-0 font-medium', active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+            style={TAB_TEXT_STYLE}
+          />
         </button>
         {hasHistory ? (
           <button
@@ -269,9 +369,9 @@ export function PaneTabStrip({
             aria-label="Forward"
             disabled={focus.index >= focus.history.length - 1}
             onClick={() => usePaneStore.getState().focusForward()}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-10)] disabled:opacity-30"
+            className={FOCUS_BTN}
           >
-            <ArrowRight className="h-3 w-3" strokeWidth={2} />
+            <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         ) : null}
         <Tooltip content="Keep as a tab" delay={400} position="bottom">
@@ -279,34 +379,31 @@ export function PaneTabStrip({
             type="button"
             aria-label="Keep as a tab"
             onClick={() => usePaneStore.getState().pinFocus()}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
+            className={FOCUS_BTN}
           >
-            <Pin className="h-3 w-3" strokeWidth={2} />
+            <Pin className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         </Tooltip>
         <button
           type="button"
           aria-label="Close focus tab"
           onClick={() => usePaneStore.getState().closeTab(FOCUS_TAB_ID)}
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
+          className={cn(FOCUS_BTN, 'opacity-60 hover:opacity-100')}
         >
-          <X className="h-3 w-3" strokeWidth={2} />
+          <X strokeWidth={2.5} className="w-3.5 h-3.5" />
         </button>
       </div>
     )
   }
 
-  const btnCls =
-    'flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] [-webkit-app-region:no-drag]'
-
-  const menuRow = (key: string, Icon: LucideIcon, label: string, onClick: () => void, opts?: { closeOnClick?: boolean; danger?: boolean; disabled?: boolean }) => (
+  const menuRow = (key: string, Icon: LucideIcon, label: string, onClick: () => void, opts?: { danger?: boolean; disabled?: boolean }) => (
     <button
       key={key}
       type="button"
       disabled={opts?.disabled}
       onClick={(e) => {
         e.stopPropagation()
-        if (opts?.closeOnClick !== false) setMenu(null)
+        setMenu(null)
         onClick()
       }}
       className={cn(
@@ -333,6 +430,7 @@ export function PaneTabStrip({
                 {ordered.map((tab) => {
                   const Icon = iconFor(tab.target)
                   const title = tabTitle(tab)
+                  const color = colorFor(tab.target)
                   const active = tab.id === activeId
                   return (
                     <div
@@ -350,7 +448,11 @@ export function PaneTabStrip({
                           setMenu(null)
                         }}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+                        <Icon
+                          className={cn('h-3.5 w-3.5 shrink-0', color ? undefined : 'text-[var(--bone-35)]')}
+                          strokeWidth={2}
+                          style={color ? { color } : undefined}
+                        />
                         <span className="truncate">{title}</span>
                       </button>
                       <button
@@ -359,7 +461,7 @@ export function PaneTabStrip({
                         onClick={() => usePaneStore.getState().closeTab(tab.id)}
                         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
                       >
-                        <X className="h-3 w-3" strokeWidth={2} />
+                        <X className="h-3 w-3" strokeWidth={2.5} />
                       </button>
                     </div>
                   )
@@ -374,7 +476,7 @@ export function PaneTabStrip({
               <>
                 {activeEntityId && !NO_ENTITY_CONTROLS.has(activeEntityId) ? (
                   <>
-                    {menuRow('options', MoreVertical, 'Options…', () => openEntityOptions(activeEntityId, menu.x, menu.y))}
+                    {menuRow('options', MoreHorizontal, 'Options…', () => openEntityOptions(activeEntityId, menu.x, menu.y))}
                     {isNote
                       ? menuRow(
                           'readmode',
@@ -393,9 +495,7 @@ export function PaneTabStrip({
                     st.setActiveEntityId(activeEntityId)
                   })
                 ) : null}
-                {onOpenColumnPicker
-                  ? menuRow('pick', FileText, 'Open in pane…', () => onOpenColumnPicker(menu.x, menu.y))
-                  : null}
+                {onOpenColumnPicker ? menuRow('pick', FileText, 'Open in pane…', () => onOpenColumnPicker(menu.x, menu.y)) : null}
                 {activeEntityId || onOpenColumnPicker ? <div className="my-1 h-px bg-[var(--bone-6)]" /> : null}
                 {menuRow('lock', Lock, locked ? 'Unlock column' : 'Lock column', toggleRightLock)}
                 {menuRow('reset', RotateCcw, 'Reset ratio', () => useStore.getState().setSplitViewPosition(50))}
@@ -424,60 +524,41 @@ export function PaneTabStrip({
       ref={rootRef}
       className={cn(
         'flex min-w-0 items-center gap-1 [-webkit-app-region:no-drag]',
-        variant === 'header' ? 'h-full flex-1' : 'h-9 shrink-0 border-b border-[var(--bone-6)] px-2',
+        variant === 'header' ? 'h-full flex-1' : 'h-10 shrink-0 border-b border-[var(--bone-6)] px-2',
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {visible.map((tab) => renderTab(tab, tier === 'medium'))}
-        {overflowCount > 0 ? (
-          <button
-            type="button"
-            aria-label="More tabs"
-            onClick={(e) => openMenu('overflow', e)}
-            className="flex h-7 shrink-0 items-center gap-0.5 rounded-[7px] px-1.5 text-[12px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] [-webkit-app-region:no-drag]"
-            title="More tabs"
-          >
-            »{overflowCount}
-            <ChevronDown className="h-3 w-3" strokeWidth={2} />
-          </button>
-        ) : null}
         {focus && (tier !== 'narrow' || activeFocus) ? renderFocus() : null}
-      </div>
-
-      {showEntityControls && activeEntityId ? (
-        <>
-          <Tooltip content="Options" delay={400} position="bottom">
+        {overflowCount > 0 ? (
+          <Tooltip content="More tabs" delay={400} position="bottom">
             <button
               type="button"
-              aria-label="Tab options"
-              onClick={(e) => {
-                e.stopPropagation()
-                const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                openEntityOptions(activeEntityId, r.left, r.bottom)
-              }}
-              className={btnCls}
+              aria-label="More tabs"
+              onClick={(e) => openMenu('overflow', e)}
+              className={cn(
+                BAR_BTN,
+                menu?.kind === 'overflow' ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
+              )}
             >
-              <MoreVertical className="h-4 w-4" strokeWidth={2} />
+              <ChevronDown className="w-4 h-4" strokeWidth={2} />
             </button>
           </Tooltip>
-          {isNote ? (
-            <Tooltip content={isReadMode ? 'Switch to Edit mode' : 'Switch to Read mode'} delay={400} position="bottom">
-              <button
-                type="button"
-                aria-label={isReadMode ? 'Switch to edit mode' : 'Switch to read mode'}
-                onClick={() => useStore.getState().setReadMode(activeEntityId, !isReadMode)}
-                className={btnCls}
-              >
-                {isReadMode ? <BookOpen className="h-4 w-4" strokeWidth={2} /> : <Pencil className="h-4 w-4" strokeWidth={2} />}
-              </button>
-            </Tooltip>
-          ) : null}
-        </>
-      ) : null}
+        ) : null}
+      </div>
 
       <Tooltip content="Pane options" delay={400} position="bottom">
-        <button type="button" aria-label="Pane options" aria-expanded={menu?.kind === 'more'} onClick={(e) => openMenu('more', e)} className={btnCls}>
-          <MoreVertical className="h-4 w-4" strokeWidth={2} />
+        <button
+          type="button"
+          aria-label="Pane options"
+          aria-expanded={menu?.kind === 'more'}
+          onClick={(e) => openMenu('more', e)}
+          className={cn(
+            BAR_BTN,
+            menu?.kind === 'more' ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
+          )}
+        >
+          <MoreVertical className="w-4 h-4" strokeWidth={2} />
         </button>
       </Tooltip>
 
