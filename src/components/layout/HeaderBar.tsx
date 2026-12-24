@@ -1008,22 +1008,23 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
                         />
 
-                        {isActive && <TabEntityControls entityId={tabId} />}
-
-                        {showClose && (
-                          <button
-                            data-close="true"
-                            onMouseDown={e => e.stopPropagation()}
-                            onClick={e => { e.stopPropagation(); removeTab(tabId); }}
-                            aria-label={`Close ${stripHtml(title || '')}`}
-                            className={cn(
-                              "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
-                              isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
-                            )}
-                          >
-                            <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isActive && <TabEntityControls entityId={tabId} />}
+                          {showClose && (
+                            <button
+                              data-close="true"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={e => { e.stopPropagation(); removeTab(tabId); }}
+                              aria-label={`Close ${stripHtml(title || '')}`}
+                              className={cn(
+                                "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                                isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
+                              )}
+                            >
+                              <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Tooltip>
