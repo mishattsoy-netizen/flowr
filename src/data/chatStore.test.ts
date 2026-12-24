@@ -861,6 +861,7 @@ describe('reliability: error cards, continue/retry, recovery and background sess
       status: null,
       error: null,
       usage: null,
+      plan: null,
       startedAt: 1,
       updatedAt: 2,
       aborted: false,

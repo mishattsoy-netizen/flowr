@@ -92,6 +92,28 @@ describe('turn journal', () => {
     expect(rec!.text).not.toContain('I am listing')
   })
 
+  it('reconstruct keeps the last plan event of the turn', () => {
+    const rec = reconstructTurn('k_plan', [
+      { type: 'start', at: 1, turnId: 't1', prompt: 'do the thing' },
+      { type: 'plan', at: 2, steps: [{ step: 'Read', status: 'in_progress' }, { step: 'Fix', status: 'pending' }], explanation: 'Goal' },
+      { type: 'plan', at: 3, steps: [{ step: 'Read', status: 'done' }, { step: 'Fix', status: 'in_progress' }] },
+    ])
+    expect(rec!.plan).toEqual({
+      steps: [
+        { step: 'Read', status: 'done' },
+        { step: 'Fix', status: 'in_progress' },
+      ],
+    })
+  })
+
+  it('reconstruct leaves plan null when the turn never called update_plan', () => {
+    const rec = reconstructTurn('k_noplan', [
+      { type: 'start', at: 1, turnId: 't1', prompt: 'hi' },
+      { type: 'done', at: 2, final: 'hello', steps: 1 },
+    ])
+    expect(rec!.plan).toBeNull()
+  })
+
   it('discard removes the dirty journal from disk', () => {
     const vault = tmpVault()
     appendTurnEvent(vault, 'k_drop', { type: 'start', at: 1, turnId: 't', prompt: 'x' })

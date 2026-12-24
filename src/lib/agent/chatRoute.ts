@@ -27,6 +27,7 @@ import {
   type TranscriptTurn,
 } from './transcripts'
 import { appendTurnEvent, discardTurnJournal, type JournalEventInput } from './turnJournal'
+import type { PlanState } from './plan'
 import {
   getTurnSessionRegistry,
   SessionBusyError,
@@ -883,6 +884,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let errored: string | null = null
           let erroredInfo: AgentErrorInfo | null = null
           let usage: { promptTokens: number; completionTokens: number } | null = null
+          let planState: PlanState | null = null
           let usageIn = 0
           let usageOut = 0
           let usageRequests = 0
@@ -1272,6 +1274,13 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   ...(ev.detail ? { detail: ev.detail } : {}),
                 })
                 break
+              case 'plan': {
+                planState = { steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) }
+                // The plan lives outside the text bubble: replay it verbatim when a hop retried after an error.
+                send({ type: 'plan', steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) })
+                writeJournal({ type: 'plan', steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) })
+                break
+              }
               case 'usage': {
                 const promptTokens = Math.max(0, Number(ev.promptTokens) || 0)
                 const completionTokens = Math.max(0, Number(ev.completionTokens) || 0)
@@ -1395,6 +1404,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 model: model.label,
                 ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
                 ...(finalStatus ? { finalStatus } : {}),
+                ...(planState ? { plan: planState } : {}),
                 ...(stopped ? { stopped: true } : {}),
               })
               let saved
@@ -1408,6 +1418,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   model: model.label,
                   ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
                   ...(finalStatus ? { finalStatus } : {}),
+                  ...(planState ? { plan: planState } : {}),
                   ...(stopped ? { stopped: true } : {}),
                   at: Date.now(),
                 }

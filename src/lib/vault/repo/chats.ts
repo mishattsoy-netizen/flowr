@@ -314,6 +314,7 @@ export function chatsOps(ctx: RepoContext) {
       ...(active.stopped ? { stopped: true } : {}),
       ...(active.error ? { error: active.error } : {}),
       ...(Array.isArray(active.commentary) && active.commentary.length ? { commentary: active.commentary } : {}),
+      ...(active.plan ? { plan: active.plan } : {}),
       variants,
       activeVariant,
     };

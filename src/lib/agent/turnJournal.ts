@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { ApprovalDecision } from './engine'
+import type { PlanState, PlanStep } from './plan'
 
 /**
  * Durable turn journal (Slice 5d.1).
@@ -19,6 +20,7 @@ export type JournalEvent =
   | { type: 'thinking'; at: number; delta: string }
   | { type: 'tool_call'; at: number; id: string; name: string; args: unknown }
   | { type: 'tool_result'; at: number; id: string; name: string; ok: boolean; summary: string; detail?: string }
+  | { type: 'plan'; at: number; steps: PlanStep[]; explanation?: string }
   | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string }
   | { type: 'approval_resolved'; at: number; id: string; decision: ApprovalDecision }
   | { type: 'usage'; at: number; promptTokens: number; completionTokens: number }
@@ -58,6 +60,8 @@ export interface RecoveredTurn {
   status: string | null
   error: string | null
   usage: { promptTokens: number; completionTokens: number } | null
+  /** Last plan emitted by update_plan in this turn (if any). */
+  plan: PlanState | null
   startedAt: number
   updatedAt: number
   aborted: boolean
@@ -130,6 +134,7 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
   let status: string | null = null
   let error: string | null = null
   let usage: { promptTokens: number; completionTokens: number } | null = null
+  let plan: PlanState | null = null
   let aborted = false
   let done = false
   let steps = 0
@@ -196,6 +201,11 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
         if (cur) approvals.set(ev.id, { ...cur, decision: ev.decision })
         break
       }
+      case 'plan':
+        if (Array.isArray(ev.steps) && ev.steps.length) {
+          plan = { steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) }
+        }
+        break
       case 'usage':
         usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
         break
@@ -231,6 +241,7 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
     status,
     error,
     usage,
+    plan,
     startedAt,
     updatedAt,
     aborted,

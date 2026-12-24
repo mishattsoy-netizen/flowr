@@ -728,6 +728,7 @@ const MessageRow = memo(function MessageRow({
       {showProcess ? (
         <StepsBlock
           reasoning={settings.showThinking ? m.reasoning : undefined}
+          plan={m.plan ?? null}
           tools={m.tools}
           streaming={!!m.streaming}
           status={m.status}

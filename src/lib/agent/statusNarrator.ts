@@ -219,6 +219,8 @@ export function hostToolStatus(toolName: string): string {
       return 'Running a command'
     case 'ask_user':
       return 'Asking you a question'
+    case 'update_plan':
+      return 'Updating the plan'
     case 'request_capability':
       return 'Checking available tools'
     default:

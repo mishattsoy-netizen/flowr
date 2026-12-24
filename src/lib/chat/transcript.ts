@@ -3,6 +3,7 @@ import type { AgentErrorInfo } from '@/lib/agent/errors'
 import { formatToolCardComment, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
 import type { AttachmentMeta } from '@/lib/attachments/types'
 import { attachmentManifestBlock } from '@/lib/attachments/manifest'
+import { formatPlanForContinue, type PlanState } from '@/lib/agent/plan'
 
 /**
  * Markdown chat transcripts (docs/agent-loop.md §7 / §7b).
@@ -58,6 +59,8 @@ export interface TurnMeta {
   variants?: ReplyVariant[]
   /** Index into `variants` of the reply currently shown on the turn. */
   activeVariant?: number
+  /** Task plan recorded by update_plan during this reply (Slice 5m.6) — kept for reload and Continue. */
+  plan?: PlanState
 }
 
 /** One complete alternate reply of an assistant turn (content + tools + process state). */
@@ -73,6 +76,8 @@ export interface ReplyVariant {
   error?: AgentErrorInfo
   commentary?: string[]
   at?: number
+  /** Task plan recorded by update_plan during this reply variant (Slice 5m.6). */
+  plan?: PlanState
 }
 
 export interface TranscriptTurn {
@@ -159,6 +164,7 @@ export function variantFromTurn(turn: TranscriptTurn): ReplyVariant {
     ...(m?.error ? { error: m.error } : {}),
     ...(Array.isArray(m?.commentary) && m.commentary.length ? { commentary: m.commentary } : {}),
     ...(typeof m?.at === 'number' ? { at: m.at } : {}),
+    ...(m?.plan ? { plan: m.plan } : {}),
   }
 }
 
@@ -301,16 +307,27 @@ export function buildContinueHistory(
   summary?: string | null,
   summaryCovers?: number | null,
 ): ChatMessage[] {
-  const annotated = turns.map((t) => {
-    if (t.role !== 'assistant' || !t.meta?.stopped || !t.tools.length) return t
-    const done = t.tools.map(continueToolSummary).join('; ')
-    const text = t.content.trim()
-    return {
-      ...t,
-      content: text
-        ? `${text}\n\n[Reply stopped before it finished. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`
-        : `[Reply stopped before any answer text. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`,
+  // The most recent plan in the conversation rides along so Continue resumes with it.
+  let planIdx = -1
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].role === 'assistant' && turns[i].meta?.plan?.steps?.length) {
+      planIdx = i
+      break
     }
+  }
+  const annotated = turns.map((t, i) => {
+    const plan = i === planIdx ? t.meta?.plan : null
+    const stoppedWithTools = t.role === 'assistant' && t.meta?.stopped && !!t.tools.length
+    if (!plan && !stoppedWithTools) return t
+    let content = t.content.trim()
+    if (stoppedWithTools) {
+      const done = t.tools.map(continueToolSummary).join('; ')
+      content = content
+        ? `${content}\n\n[Reply stopped before it finished. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`
+        : `[Reply stopped before any answer text. Tool calls already executed in this attempt — do not repeat successful side effects: ${done}]`
+    }
+    if (plan) content = content ? `${content}\n\n${formatPlanForContinue(plan)}` : formatPlanForContinue(plan)
+    return { ...t, content }
   })
   return buildChatHistoryFromTurns(annotated, limit, summary, summaryCovers)
 }

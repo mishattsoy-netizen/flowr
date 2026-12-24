@@ -4,13 +4,18 @@ import { Tooltip } from '@/components/layout/Tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Brain,
+  CheckCircle2,
   ChevronRight,
+  Circle,
+  CircleDot,
   FileText,
   Globe,
   Lightbulb,
+  ListChecks,
   ListTodo,
   MessageCircleQuestion,
   MessageSquare,
+  MinusCircle,
   Terminal,
   Trash2,
   Wrench,
@@ -18,6 +23,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
+import { planCounts, type PlanState, type PlanStepStatus } from '@/lib/agent/plan'
 import {
   brainPillsFor,
   parseChatResults,
@@ -46,7 +52,95 @@ const KIND_ICON: Record<ToolKind, LucideIcon> = {
   delete: Trash2,
   chat: MessageSquare,
   question: MessageCircleQuestion,
+  plan: ListChecks,
   other: Wrench,
+}
+
+const PLAN_STATUS_ICON: Record<PlanStepStatus, LucideIcon> = {
+  done: CheckCircle2,
+  in_progress: CircleDot,
+  pending: Circle,
+  skipped: MinusCircle,
+}
+
+const PLAN_STATUS_ICON_CLASS: Record<PlanStepStatus, string> = {
+  done: 'text-[var(--bone-35)]',
+  in_progress: 'text-[var(--brand-blue)]',
+  pending: 'text-[var(--bone-35)] opacity-45',
+  skipped: 'text-[var(--bone-35)] opacity-55',
+}
+
+const PLAN_STATUS_TEXT_CLASS: Record<PlanStepStatus, string> = {
+  done: 'text-[var(--bone-60)]',
+  in_progress: 'font-medium text-[var(--bone-90)]',
+  pending: 'text-[var(--bone-70)]',
+  skipped: 'text-[var(--bone-35)] line-through',
+}
+
+/**
+ * Plan checklist above the process steps (Slice 5m.6). Expanded while the reply is streaming and
+ * tucked into a one-line summary ("Plan · 2/5 [· current step]") once it settles — click to reopen.
+ */
+export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: boolean }) {
+  const [open, setOpen] = useState(!!streaming)
+  const touched = useRef(false)
+  const wasStreaming = useRef(!!streaming)
+  useEffect(() => {
+    if (wasStreaming.current && !streaming && !touched.current) setOpen(false)
+    wasStreaming.current = !!streaming
+  }, [streaming])
+
+  if (!plan.steps.length) return null
+  const counts = planCounts(plan)
+  const active = plan.steps.find((s) => s.status === 'in_progress')
+  const allFinished = counts.finished >= counts.total
+  const summary = allFinished
+    ? `Plan · ${counts.total} step${counts.total === 1 ? '' : 's'} done`
+    : `Plan · ${counts.finished}/${counts.total}`
+
+  return (
+    <div className="mb-0.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          touched.current = true
+          setOpen((v) => !v)
+        }}
+        className="flex min-h-7 w-fit max-w-full items-center gap-1.5 py-0.5 text-left text-[13.5px] leading-5 text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+      >
+        <ListChecks className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+        <span className="shrink-0 font-medium text-[var(--bone-70)]">{summary}</span>
+        {!open && active ? (
+          <span className="min-w-0 truncate text-[13px] text-[var(--bone-60)]">· {active.step}</span>
+        ) : null}
+        <Arrow open={open} className="h-3.5 w-3.5" />
+      </button>
+      <Collapse open={open}>
+        <div className="pb-1.5 pl-[3px] pt-0.5">
+          <ol className="space-y-[5px]">
+            {plan.steps.map((s, i) => {
+              const Icon = PLAN_STATUS_ICON[s.status] ?? Circle
+              return (
+                <li key={i} className="flex items-start gap-2">
+                  <Icon
+                    className={cn('mt-[2.5px] h-[15px] w-[15px] shrink-0', PLAN_STATUS_ICON_CLASS[s.status])}
+                    strokeWidth={2}
+                  />
+                  <span className={cn('min-w-0 break-words text-[13.5px] leading-[1.45]', PLAN_STATUS_TEXT_CLASS[s.status])}>
+                    {s.step}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+          {plan.explanation ? (
+            <p className="mt-1 pl-[23px] text-[12.5px] leading-[1.45] text-[var(--bone-35)]">{plan.explanation}</p>
+          ) : null}
+        </div>
+      </Collapse>
+    </div>
+  )
 }
 
 /** Shimmer status text — a highlight sweeps across the text (mask overlay, never a box). */
@@ -638,6 +732,8 @@ function ReasoningStep({ text, first }: { text: string; first: boolean }) {
 
 interface StepsBlockProps {
   reasoning?: string
+  /** Task plan recorded by update_plan (Slice 5m.6) — rendered above the process steps. */
+  plan?: PlanState | null
   tools: UiToolCall[]
   streaming?: boolean
   /** Live status label from the server while streaming (falls back to tool state). */
@@ -662,6 +758,7 @@ interface StepsBlockProps {
  */
 export function StepsBlock({
   reasoning,
+  plan,
   tools,
   streaming,
   status,
@@ -716,7 +813,7 @@ export function StepsBlock({
   // (streaming) or the row is settled, the disclosure arrow is consistently available.
   const arrowVisible = canOpen && (!streaming || !!liveStatus.trim())
   // Live rows appear even without tools/reasoning (waiting loader → status → frozen final summary).
-  if (!streaming && !hasDetails && !finalStatus) return null
+  if (!streaming && !hasDetails && !finalStatus && !plan) return null
 
   const hasDuration = typeof durationMs === 'number' && durationMs > 0
   const fallbackLabel = hasDuration ? `Worked for ${formatDuration(durationMs!)}` : `${total} ${total === 1 ? 'step' : 'steps'}`
@@ -724,6 +821,7 @@ export function StepsBlock({
 
   return (
     <div className="flex flex-col">
+      {plan && plan.steps.length ? <PlanBlock plan={plan} streaming={streaming} /> : null}
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}

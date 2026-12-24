@@ -174,6 +174,8 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Checking agent capabilities'
     case 'ask_user':
       return 'Asking you a question'
+    case 'update_plan':
+      return 'Updating the plan'
     case 'run_command': {
       const d = clip(str(a.description).replace(/[.!?]+$/, ''), 56)
       if (d) return d
@@ -204,6 +206,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Checked agent capabilities'
     case 'ask_user':
       return 'Asked you questions'
+    case 'update_plan':
+      return 'Updated the plan'
     case 'run_command':
       return 'Ran a command'
     case 'search_content':
@@ -308,6 +312,12 @@ export function toolArgHint(name: string, args?: unknown): string {
     }
     case 'run_command':
       return clip(str(a.description) || str(a.command), 64)
+    case 'update_plan': {
+      const steps = Array.isArray(a.steps) ? a.steps : []
+      if (!steps.length) return 'plan'
+      const c = steps.filter((s) => s && typeof s === 'object' && (s as Record<string, unknown>).status === 'done').length
+      return `${c}/${steps.length} done`
+    }
     case 'ask_user': {
       const qs = Array.isArray(a.questions) ? a.questions : []
       const title = str(a.title)
@@ -393,10 +403,11 @@ export function parseShellResult(detail: string | null | undefined): ShellResult
 }
 
 /** Tool kinds drive the step icon. */
-export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'chat' | 'question' | 'other'
+export type ToolKind = 'web' | 'note' | 'task' | 'brain' | 'command' | 'delete' | 'chat' | 'question' | 'plan' | 'other'
 export function toolKind(name: string): ToolKind {
   if (name.startsWith('delete')) return 'delete'
   if (name === 'ask_user') return 'question'
+  if (name === 'update_plan') return 'plan'
   if (name === 'media_transcribe') return 'web'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'

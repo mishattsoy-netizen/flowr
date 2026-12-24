@@ -770,3 +770,116 @@ describe('built-in loop — context management', () => {
   })
 
 })
+
+describe('built-in loop — plan state (5m.6)', () => {
+  const planTool = { name: 'update_plan', execute: async () => 'Plan updated' }
+
+  it('emits plan events and injects <plan> into the system prompt on the next hop', async () => {
+    const { client, snapshots } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            explanation: 'Fix the parser test',
+            steps: [
+              { step: 'Read the test', status: 'done' },
+              { step: 'Fix the parser', status: 'in_progress' },
+              { step: 'Run the tests', status: 'pending' },
+            ],
+          }),
+        ],
+      },
+      {
+        toolCalls: [
+          call('c2', 'update_plan', {
+            steps: [
+              { step: 'Read the test', status: 'done' },
+              { step: 'Fix the parser', status: 'done' },
+              { step: 'Run the tests', status: 'done' },
+            ],
+          }),
+        ],
+      },
+      { deltas: ['All fixed'] },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'fix the parser' })
+    const plans = events.filter((e): e is Extract<AgentEvent, { type: 'plan' }> => e.type === 'plan')
+    expect(plans).toHaveLength(2)
+    expect(plans[0]).toEqual({
+      type: 'plan',
+      explanation: 'Fix the parser test',
+      steps: [
+        { step: 'Read the test', status: 'done' },
+        { step: 'Fix the parser', status: 'in_progress' },
+        { step: 'Run the tests', status: 'pending' },
+      ],
+    })
+    // Hop 1 has no plan yet; hop 2 sees the open plan; hop 3 sees the finished one.
+    expect(snapshots[0][0].content).not.toContain('<plan>')
+    expect(snapshots[1][0].content).toContain('<plan>')
+    expect(snapshots[1][0].content).toContain('2. [in progress] Fix the parser')
+    expect(snapshots[1][0].content).toContain('Goal: Fix the parser test')
+    expect(snapshots[2][0].content).toContain('3/3 done')
+    expect(snapshots[2][0].content).toContain('All steps are finished')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'All fixed', steps: 3 })
+  })
+
+  it('nudges once when the model answers with open plan steps, then accepts the answer', async () => {
+    const { client, snapshots, calls } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            steps: [
+              { step: 'Step one', status: 'in_progress' },
+              { step: 'Step two', status: 'pending' },
+            ],
+          }),
+        ],
+      },
+      { text: 'Done early' },
+      { text: 'Final answer' },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'go' })
+    expect(calls).toHaveLength(3)
+    expect(snapshots[2][0].content).toContain('Your plan is not finished yet: 1. Step one (in progress); 2. Step two (pending).')
+    expect(events.filter((e) => e.type === 'done')).toEqual([{ type: 'done', text: 'Final answer', steps: 3 }])
+  })
+
+  it('does not nudge when every step is done or skipped', async () => {
+    const { client, calls } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            steps: [
+              { step: 'Do it', status: 'done' },
+              { step: 'Not needed', status: 'skipped' },
+            ],
+          }),
+        ],
+      },
+      { text: 'Finished' },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'go' })
+    expect(calls).toHaveLength(2)
+    expect(events.filter((e) => e.type === 'done')).toEqual([{ type: 'done', text: 'Finished', steps: 2 }])
+  })
+
+  it('ignores an update_plan call whose arguments are invalid', async () => {
+    const { client, snapshots } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            steps: [
+              { step: 'a', status: 'in_progress' },
+              { step: 'b', status: 'in_progress' },
+            ],
+          }),
+        ],
+      },
+      { text: 'ok' },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'go' })
+    expect(events.some((e) => e.type === 'plan')).toBe(false)
+    expect(snapshots[1][0].content).not.toContain('<plan>')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 2 })
+  })
+})

@@ -6,6 +6,13 @@ import { toolStatusLabel } from './toolLabels'
 import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
 import {
+  describeOpenPlanSteps,
+  formatPlanForPrompt,
+  normalizePlanInput,
+  planIsComplete,
+  type PlanState,
+} from './plan'
+import {
   compressionSplitIndex,
   estimateTokens,
   isOverCompressThreshold,
@@ -220,11 +227,19 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     const baseSystem = await deps.systemPrompt(turn)
     let summaryText: string | null = null
     let nudgeText: string | null = null
+    let plan: PlanState | null = null
     const composeSystem = (): string => {
       let s = baseSystem
       if (summaryText) s += `\n\n<conversation_summary>\n${summaryText}\n</conversation_summary>`
+      if (plan) s += `\n\n${formatPlanForPrompt(plan)}`
       if (nudgeText) s += `\n\n${nudgeText}`
       return s
+    }
+    /** Keep messages[0] (the system message) in sync with the dynamic tail (summary / plan / nudge). */
+    const syncSystemMessage = (): void => {
+      if (messages[0]?.role !== 'system') return
+      const next = composeSystem()
+      if (messages[0].content !== next) messages[0] = { role: 'system', content: next }
     }
 
     const toolDefs = deps.tools.list()
@@ -247,6 +262,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
     let steps = 0
     let lastText = ''
     let nudged = false
+    let planNudged = false
     let halted: string | null = null
     let aborted = false
     // Once delete_vault_items / ask_user returns a payload for the user, the turn MUST stop and wait.
@@ -590,6 +606,19 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         }
         emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(text) })
         messages.push({ role: 'tool', tool_call_id: item.call.id, name: item.call.name, content: text })
+        // update_plan: keep the plan state for the next hop and let the UI render it live.
+        if (ok && item.call.name === 'update_plan' && item.exec) {
+          const parsed = normalizePlanInput(item.exec.args)
+          if (parsed.ok) {
+            plan = parsed.plan
+            nudgeText = null
+            emit({
+              type: 'plan',
+              steps: parsed.plan.steps,
+              ...(parsed.plan.explanation ? { explanation: parsed.plan.explanation } : {}),
+            })
+          }
+        }
       }
 
       let i = 0
@@ -673,6 +702,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       const isFinalCall = maxHops > 0 && hop >= maxHops - 1
+      syncSystemMessage()
       if (hop > 0 || (turn.history?.length ?? 0) > 0) await prepareContext()
       if (signal?.aborted) {
         aborted = true
@@ -705,6 +735,15 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         return id === c.id ? c : { ...c, id }
       })
       if (!toolCalls.length) {
+        // Pending-step nudge (once): the model tries to answer while its plan still has open steps.
+        // Never on the forced final hop (tools are off there; a nudge would waste the answer).
+        if (!planNudged && !isFinalCall && plan && !planIsComplete(plan) && text.trim()) {
+          planNudged = true
+          lastText = ''
+          nudgeText = `Your plan is not finished yet: ${describeOpenPlanSteps(plan)}. Continue working with tools, or update the plan with update_plan (full list) — mark finished steps done and drop steps that no longer apply as skipped. Give the final answer only once every step is done or skipped.`
+          messages = [{ role: 'system', content: composeSystem() }, ...messages.slice(1)]
+          continue
+        }
         // Phantom-action guard: models sometimes announce "queued for deletion — please confirm below"
         // without ever calling delete_vault_items. Nudge once so the confirmation card actually appears.
         const phantomDelete =

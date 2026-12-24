@@ -12,6 +12,7 @@ import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/l
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
+import type { PlanState, PlanStep } from '@/lib/agent/plan'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -70,6 +71,8 @@ export interface UiVariant {
   errorInfo?: AgentErrorInfo | null
   commentary?: string
   at?: number
+  /** Task plan recorded by update_plan during this reply variant (Slice 5m.6). */
+  plan?: PlanState
 }
 
 export interface UiMessage {
@@ -93,6 +96,8 @@ export interface UiMessage {
   contextCompressed?: { tokensBefore: number; tokensAfter: number }
   /** Streamed reasoning text (5.9b), shown in the collapsible Thinking block. */
   reasoning?: string
+  /** Task plan recorded by update_plan during this reply (Slice 5m.6) — shown above the process steps. */
+  plan?: PlanState
   /** Live-only pre-tool narration / activity draft (never persisted in the final answer). */
   narration?: string
   /** Hop that produced the current narration, so consecutive narrations never merge. */
@@ -688,6 +693,7 @@ function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
     ...(v.error ? { error: v.error.message, errorInfo: v.error } : {}),
     ...(Array.isArray(v.commentary) && v.commentary.length ? { commentary: v.commentary.join('\n\n') } : {}),
     ...(typeof v.at === 'number' ? { at: v.at } : {}),
+    ...(v.plan ? { plan: v.plan } : {}),
   }))
 }
 
@@ -706,6 +712,7 @@ function variantFromMessage(m: UiMessage): UiVariant {
     ...(m.errorInfo ? { errorInfo: m.errorInfo } : {}),
     ...(m.commentary ? { commentary: m.commentary } : {}),
     ...(typeof m.at === 'number' ? { at: m.at } : {}),
+    ...(m.plan ? { plan: m.plan } : {}),
   }
 }
 
@@ -728,6 +735,7 @@ function applyVariantToMessage(m: UiMessage, idx: number): UiMessage {
     errorInfo: v.errorInfo ?? null,
     commentary: v.commentary,
     at: v.at,
+    plan: v.plan,
   }
 }
 
@@ -747,6 +755,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     tools: turn.tools.map(toolFromLogLine),
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
+    ...(meta?.plan ? { plan: meta.plan } : {}),
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(typeof meta?.at === 'number' ? { at: meta.at } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
@@ -1653,6 +1662,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 approvals: (m.approvals ?? []).map((a) => (a.id === id ? { ...a, decision: choice, sending: false } : a)),
               }))
               updateSession(sessionKey, { waitingApproval: countPendingApprovals(sessionKey) > 0 })
+              break
+            }
+            case 'plan': {
+              const steps = Array.isArray(frame.steps) ? (frame.steps as PlanStep[]) : []
+              if (!steps.length) break
+              const plan: PlanState = {
+                steps,
+                ...(typeof frame.explanation === 'string' && frame.explanation ? { explanation: frame.explanation } : {}),
+              }
+              patchA((m) => ({ ...m, plan }))
               break
             }
             case 'usage': {
