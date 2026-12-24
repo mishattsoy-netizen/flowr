@@ -34,6 +34,7 @@ import {
   type PaneTarget,
 } from '@/lib/pane/tabs'
 import { Tooltip } from '@/components/layout/Tooltip'
+import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 
 /** Pseudo entities that have no entity header controls. */
 const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins'])
@@ -358,35 +359,13 @@ export function PaneTabStrip({
     else setPicker((p) => (p ? null : { x, y }))
   }
 
-  const dragRef = useRef<{ id: string; startX: number; moved: boolean; target?: string } | null>(null)
-  const startReorderDrag = (e: React.MouseEvent, id: string) => {
-    if (e.button !== 0) return
-    if ((e.target as HTMLElement).closest('button[aria-label^="Close"], button[aria-label="Tab options"]')) return
-    e.preventDefault()
-    dragRef.current = { id, startX: e.clientX, moved: false }
-    const onMove = (ev: MouseEvent) => {
-      const d = dragRef.current
-      if (!d) return
-      if (!d.moved && Math.abs(ev.clientX - d.startX) < 4) return
-      d.moved = true
-      const els = Array.from(document.querySelectorAll('[data-pane-tab]')) as HTMLElement[]
-      const over = els.find((el) => {
-        const r = el.getBoundingClientRect()
-        return ev.clientX >= r.left && ev.clientX <= r.right
-      })
-      const targetId = over?.getAttribute('data-pane-tab')
-      if (targetId) d.target = targetId
-    }
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-      const d = dragRef.current
-      if (d?.moved && d.target && d.target !== d.id) usePaneStore.getState().reorderTab(d.id, d.target)
-      setTimeout(() => { dragRef.current = null }, 0)
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-  }
+  const { onMouseDown: onTabMouseDown, styleFor: tabDragStyle, wasDragged } = useTabReorderDrag({
+    containerRef: clipRef,
+    selector: '[data-pane-tab]',
+    attr: 'data-pane-tab',
+    reorder: (from, to) => usePaneStore.getState().reorderTab(from, to),
+  })
+
   const renderTab = (tab: PaneTab) => {
     const active = tab.id === activeId
     const Icon = tabIcon(tab.target)
@@ -397,12 +376,19 @@ export function PaneTabStrip({
       <div
         key={tab.id}
         data-pane-tab={tab.id}
+        onMouseDown={(e) => onTabMouseDown(e, tab.id)}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
-          if (dragRef.current?.moved) return
+          if (wasDragged()) return
           usePaneStore.getState().activate(tab.id)
         }}
-        style={{ maxWidth: width, flex: '0 0 auto', cursor: 'pointer', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
+        style={{
+          maxWidth: width,
+          flex: '0 0 auto',
+          cursor: 'pointer',
+          transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+          ...tabDragStyle(tab.id, shownKeys.indexOf(tab.id)),
+        }}
         className={cn(
           'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
@@ -413,7 +399,7 @@ export function PaneTabStrip({
         <button
           type="button"
           onClick={() => {
-            if (dragRef.current?.moved) return
+            if (wasDragged()) return
             usePaneStore.getState().activate(tab.id)
           }}
           onAuxClick={(e) => {

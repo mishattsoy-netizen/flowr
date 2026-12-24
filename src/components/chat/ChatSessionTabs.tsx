@@ -12,6 +12,7 @@ import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@
 import { FadingText } from '@/components/layout/FadingText'
 import { Tooltip } from '@/components/layout/Tooltip'
 import type { ChatSummary } from '@/lib/vault/repo/types'
+import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 
 export interface SessionDot {
   cls: string
@@ -273,35 +274,15 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
   const activate = activateSessionTab
   const close = closeSessionTab
 
-  const dragRef = useRef<{ key: string; startX: number; moved: boolean; target?: string } | null>(null)
-  const startReorderDrag = (e: React.MouseEvent, key: string, kind: SessionTab['kind']) => {
-    if (e.button !== 0 || kind !== 'chat') return
-    if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
-    e.preventDefault()
-    dragRef.current = { key, startX: e.clientX, moved: false }
-    const onMove = (ev: MouseEvent) => {
-      const d = dragRef.current
-      if (!d) return
-      if (!d.moved && Math.abs(ev.clientX - d.startX) < 4) return
-      d.moved = true
-      const els = Array.from(document.querySelectorAll('[data-session-tab]')) as HTMLElement[]
-      const over = els.find((el) => {
-        const r = el.getBoundingClientRect()
-        return ev.clientX >= r.left && ev.clientX <= r.right
-      })
-      const targetKey = over?.getAttribute('data-session-tab')
-      if (targetKey && targetKey !== 'new' && targetKey !== 'temp') d.target = targetKey
-    }
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-      const d = dragRef.current
-      if (d?.moved && d.target && d.target !== d.key) useChatTabsStore.getState().reorder(d.key, d.target)
-      setTimeout(() => { dragRef.current = null }, 0)
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-  }
+  const { onMouseDown: onTabMouseDown, styleFor: tabDragStyle, wasDragged } = useTabReorderDrag({
+    containerRef: clipRef,
+    selector: '[data-session-tab]',
+    attr: 'data-session-tab',
+    reorder: (from, to) => {
+      if (from === 'new' || from === 'temp') return
+      useChatTabsStore.getState().reorder(from, to)
+    },
+  })
 
   const iconFor = (tab: SessionTab): LucideIcon => (tab.kind === 'temp' ? MessageCircleDashed : entityTypeIcon('chat'))
 
@@ -369,12 +350,19 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             <div
               key={tab.key}
               data-session-tab={tab.key}
+              onMouseDown={(e) => { if (tab.kind === 'chat') onTabMouseDown(e, tab.key) }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
-                if (dragRef.current?.moved) return
+                if (wasDragged()) return
                 activate(tab)
               }}
-              style={{ maxWidth: layout.widths[tab.key] ?? 0, flex: '0 0 auto', cursor: 'pointer', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
+              style={{
+                maxWidth: layout.widths[tab.key] ?? 0,
+                flex: '0 0 auto',
+                cursor: 'pointer',
+                transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                ...tabDragStyle(tab.key, shown.indexOf(tab.key)),
+              }}
               className={cn(
                 'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 pr-[4px] transition-colors',
                 tab.active
@@ -385,7 +373,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               <button
                 type="button"
                 onClick={() => {
-                  if (dragRef.current?.moved) return
+                  if (wasDragged()) return
                   activate(tab)
                 }}
                 onAuxClick={(e) => {
