@@ -80,7 +80,7 @@ export function listLibrary(root: string = libraryRoot()): LibrarySkill[] {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Library skills grouped by bundle (core, coding, …). */
+/** Library skills grouped by bundle (core first, then coding, then any others alphabetically). */
 export function listLibraryBundles(root: string = libraryRoot()): { bundle: string; skills: LibrarySkill[] }[] {
   const groups = new Map<string, LibrarySkill[]>();
   for (const s of listLibrary(root)) {
@@ -88,7 +88,10 @@ export function listLibraryBundles(root: string = libraryRoot()): { bundle: stri
     list.push(s);
     groups.set(s.bundle, list);
   }
-  return [...groups.entries()].map(([bundle, skills]) => ({ bundle, skills }));
+  const order = (b: string) => (b === 'core' ? 0 : b === 'coding' ? 1 : 2);
+  return [...groups.entries()]
+    .map(([bundle, skills]) => ({ bundle, skills }))
+    .sort((a, b) => order(a.bundle) - order(b.bundle) || a.bundle.localeCompare(b.bundle));
 }
 
 function copyDir(src: string, dest: string): void {

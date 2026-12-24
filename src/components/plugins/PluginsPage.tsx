@@ -70,6 +70,20 @@ const BUNDLE_LABEL: Record<string, string> = { core: "Core skills", coding: "Flo
 const BUNDLE_BADGE: Record<string, string> = { core: "Core", coding: "Coding bundle" };
 const BUNDLE_ICON: Record<string, typeof BookOpen> = { core: BookOpen, coding: Code };
 
+interface SkillGroup {
+  key: string;
+  label: string;
+  installed: LocalSkillInfo[];
+  available: LibrarySkillInfo[];
+}
+
+function bundleLabel(bundle: string): string {
+  const known = BUNDLE_LABEL[bundle];
+  if (known) return known;
+  const s = bundle.replace(/[-_]+/g, " ").trim();
+  return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)} skills` : "Skills";
+}
+
 /** Add-button recipe shared by connector, skill and bundle actions. */
 const ADD_BUTTON =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bone-10)] px-3.5 text-[12.5px] font-medium leading-none text-[var(--bone-100)] " +
@@ -263,7 +277,7 @@ function LibrarySkillCard({
 }) {
   const Icon = BUNDLE_ICON[skill.bundle] ?? BookOpen;
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
+    <div className="flex flex-col rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-20)] hover:bg-[var(--hover-bg)]">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
           <Icon className="h-[19px] w-[19px] text-[var(--bone-90)]" strokeWidth={1.75} />
@@ -338,7 +352,7 @@ export function PluginsPage() {
 
   const q = query.trim().toLowerCase();
 
-  const installedNames = useMemo(
+  const installedKeys = useMemo(
     () =>
       new Set(
         (installed ?? []).flatMap((s) => [s.name.toLowerCase(), (s.dir ?? "").toLowerCase()].filter((x) => x.length > 0)),
@@ -346,26 +360,38 @@ export function PluginsPage() {
     [installed],
   );
 
-  const shownInstalled = useMemo(
-    () =>
-      (installed ?? []).filter((s) =>
-        matchesQuery(q, s.name, titleFromSlug(s.name), s.description, s.bundle, s.source),
-      ),
-    [installed, q],
-  );
-
-  const shownBundles = useMemo(
-    () =>
-      (bundles ?? [])
-        .map((b) => ({
-          ...b,
-          available: b.skills.filter(
-            (s) => !installedNames.has(s.name.toLowerCase()) && matchesQuery(q, s.name, titleFromSlug(s.name), s.description),
-          ),
-        }))
-        .filter((b) => b.available.length > 0),
-    [bundles, installedNames, q],
-  );
+  /**
+   * Skills grouped by bundle: every library bundle (installed cards first, then the
+   * skills of that bundle that are not in the vault yet), plus a "Your skills" group
+   * for installed skills that belong to no library bundle (user / agent-created).
+   */
+  const groups = useMemo<SkillGroup[]>(() => {
+    const list = installed ?? [];
+    const lib = bundles ?? [];
+    const used = new Set<string>();
+    const out: SkillGroup[] = [];
+    for (const b of lib) {
+      const bInstalled = list.filter((s) => {
+        const inBundle = (s.bundle ?? "") === b.bundle;
+        const inLibrary = b.skills.some((x) => x.name.toLowerCase() === s.name.toLowerCase());
+        if (!inBundle && !inLibrary) return false;
+        used.add(s.dir || s.name);
+        return matchesQuery(q, s.name, titleFromSlug(s.name), s.description, s.bundle, s.source);
+      });
+      const available = b.skills.filter(
+        (s) => !installedKeys.has(s.name.toLowerCase()) && matchesQuery(q, s.name, titleFromSlug(s.name), s.description),
+      );
+      if (bInstalled.length > 0 || available.length > 0) {
+        out.push({ key: b.bundle, label: bundleLabel(b.bundle), installed: bInstalled, available });
+      }
+    }
+    const rest = list.filter(
+      (s) =>
+        !used.has(s.dir || s.name) && matchesQuery(q, s.name, titleFromSlug(s.name), s.description, s.bundle, s.source),
+    );
+    if (rest.length > 0) out.push({ key: "other", label: "Your skills", installed: rest, available: [] });
+    return out;
+  }, [installed, bundles, installedKeys, q]);
 
   const shownConnectors = useMemo(
     () => CONNECTORS.filter((it) => matchesQuery(q, it.name, it.description, it.author)),
@@ -375,11 +401,10 @@ export function PluginsPage() {
   const showSkills = filter !== "connector";
   const showConnectors = filter !== "skill";
   const skillsLoading = showSkills && installed === null;
-  const skillsReady = showSkills && installed !== null;
   const emptySearch =
     q.length > 0 &&
     !(showConnectors && shownConnectors.length > 0) &&
-    !(showSkills && (shownInstalled.length > 0 || shownBundles.length > 0 || skillsLoading));
+    !(showSkills && (groups.length > 0 || skillsLoading));
 
   const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
 
@@ -435,90 +460,94 @@ export function PluginsPage() {
           </div>
         ) : null}
 
-        {/* Installed skills */}
+        {/* Skills — one section per bundle: installed cards first, then addable library cards */}
         {showSkills ? (
-          <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Installed skills</div>
-              <div className="text-[12px] text-[var(--bone-35)]">
-                {installed ? `${enabledCount} of ${installed.length} shown to the agent` : ""}
-              </div>
-            </div>
-            {installed === null ? (
+          installed === null ? (
+            <section className="mt-8">
+              <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
               <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading skills…</div>
-            ) : loadError ? (
+            </section>
+          ) : loadError ? (
+            <section className="mt-8">
               <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-4 text-[12.5px] text-[var(--bone-60)]">
                 Couldn&apos;t load skills: {loadError}
               </div>
-            ) : shownInstalled.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3">
-                {shownInstalled.map((skill) => (
-                  <InstalledSkillCard
-                    key={skill.dir || skill.name}
-                    skill={skill}
-                    busy={busy !== null}
-                    onToggle={toggleSkill}
-                    onRemove={setRemoving}
-                  />
-                ))}
+            </section>
+          ) : groups.length > 0 ? (
+            <>
+              <div className="mb-3 mt-8 flex items-baseline justify-between px-4">
+                <div className="text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
+                <div className="text-[12px] text-[var(--bone-35)]">
+                  {enabledCount} of {(installed ?? []).length} shown to the agent
+                </div>
               </div>
-            ) : q ? (
-              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">No installed skills match “{query.trim()}”.</div>
-            ) : (
+              <div className="space-y-7">
+                {groups.map((g) => {
+                  const addKey = `bundle:${g.key}`;
+                  const missing = g.available.length;
+                  return (
+                    <section key={g.key}>
+                      <div className="mb-2 flex items-center justify-between px-4">
+                        <div className="flex items-baseline gap-2">
+                          <div className="text-[14px] font-semibold text-[var(--bone-90)]">{g.label}</div>
+                          <div className="text-[12px] text-[var(--bone-35)]">
+                            {g.installed.length} installed{missing > 0 ? ` · ${missing} available` : ""}
+                          </div>
+                        </div>
+                        {missing > 0 ? (
+                          <button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => void run(addKey, { action: "add_bundle", bundle: g.key })}
+                            className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                            {busy === addKey ? "Adding…" : missing === 1 ? "Add remaining" : `Add all (${missing})`}
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        {g.installed.map((skill) => (
+                          <InstalledSkillCard
+                            key={skill.dir || skill.name}
+                            skill={skill}
+                            busy={busy !== null}
+                            onToggle={toggleSkill}
+                            onRemove={setRemoving}
+                          />
+                        ))}
+                        {g.available.map((skill) => (
+                          <LibrarySkillCard
+                            key={skill.dir}
+                            skill={skill}
+                            busy={busy !== null}
+                            pending={busy === `skill:${skill.name}`}
+                            onAdd={() => void run(`skill:${skill.name}`, { action: "add", name: skill.name })}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            </>
+          ) : !q ? (
+            <section className="mt-8">
+              <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
               <div className="flex items-center gap-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
                   <BookOpen className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">No skills installed yet</div>
+                  <div className="text-[14px] font-medium leading-snug text-[var(--bone-100)]">No skills found</div>
                   <div className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--bone-60)]">
-                    Add one from the library below, or drop a folder with a{" "}
-                    <span className="font-mono text-[11.5px]">SKILL.md</span> into your vault&apos;s{" "}
+                    Drop a folder with a <span className="font-mono text-[11.5px]">SKILL.md</span> into your vault&apos;s{" "}
                     <span className="font-mono text-[11.5px]">skills</span> folder.
                   </div>
                 </div>
               </div>
-            )}
-          </section>
-        ) : null}
-
-        {/* Library bundles with skills that are not installed yet */}
-        {showSkills && skillsReady && shownBundles.length > 0 ? (
-          <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Library</div>
-              <div className="text-[12px] text-[var(--bone-35)]">Skills that ship with Flowr — add the ones you want</div>
-            </div>
-            <div className="space-y-6">
-              {shownBundles.map((b) => {
-                const key = `bundle:${b.bundle}`;
-                return (
-                  <div key={b.bundle}>
-                    <div className="mb-2 flex items-center justify-between px-4">
-                      <div className="text-[13px] font-medium text-[var(--bone-70)]">
-                        {BUNDLE_LABEL[b.bundle] ?? b.bundle} · {b.available.length} not installed
-                      </div>
-                      <button type="button" disabled={busy !== null} onClick={() => void run(key, { action: "add_bundle", bundle: b.bundle })} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
-                        <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                        {busy === key ? "Adding…" : "Add all"}
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      {b.available.map((skill) => (
-                        <LibrarySkillCard
-                          key={skill.dir}
-                          skill={skill}
-                          busy={busy !== null}
-                          pending={busy === `skill:${skill.name}`}
-                          onAdd={() => void run(`skill:${skill.name}`, { action: "add", name: skill.name })}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+            </section>
+          ) : null
         ) : null}
 
         {/* Connectors (preview) */}
@@ -537,8 +566,10 @@ export function PluginsPage() {
         ) : null}
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
-          Skills are plain files in your vault&apos;s <span className="font-mono text-[11px]">skills</span> folder — the agent
-          reads them on demand. Connectors are a preview and arrive in a later build.
+          Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
+          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Solid cards are
+          installed; dashed cards are in Flowr&apos;s library and can be added. Connectors are a preview and arrive in a
+          later build.
         </p>
       </div>
 
