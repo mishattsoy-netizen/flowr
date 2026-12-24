@@ -459,7 +459,7 @@ export function BrainSidebarContent() {
 
                 <div
                   className={cn(
-                    "sidebar-actions flex items-center gap-[1px] shrink-0",
+                    "sidebar-actions flex items-center gap-1 shrink-0",
                     (menu?.kind.type === 'brain' && menu.kind.brainId === brain.id) || iconPicker?.brainId === brain.id
                       ? "opacity-100"
                       : "opacity-0 group-hover:opacity-100"
@@ -569,7 +569,7 @@ export function BrainSidebarContent() {
 
                           <div
                             className={cn(
-                              "sidebar-actions flex items-center gap-[1px] shrink-0",
+                              "sidebar-actions flex items-center gap-1 shrink-0",
                               menu?.kind.type === 'node' && menu.kind.node.id === node.id
                                 ? "opacity-100"
                                 : "opacity-0 group-hover:opacity-100"

@@ -170,7 +170,7 @@ export function ChatHistoryPanel() {
                       <span className="flex-1 text-[13px] font-medium truncate leading-snug" style={{ color: 'inherit' }}>{conv.title}</span>
                     )}
                     <div className={cn(
-                      "sidebar-actions flex items-center gap-[1px] shrink-0",
+                      "sidebar-actions flex items-center gap-1 shrink-0",
                       menuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                     )}>
                       <button
