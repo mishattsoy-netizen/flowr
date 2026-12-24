@@ -203,7 +203,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   return (
     <div
       className={cn(
-        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-[3px] transition-opacity',
+        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-[2px] transition-opacity',
         locked ? 'opacity-100' : 'opacity-0 group-hover/split-header:opacity-100 focus-within:opacity-100',
       )}
     >
@@ -1197,7 +1197,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             const Icon = meta.Icon;
             const color = pageIconColor(entities.find(e => e.id === id));
             return (
-              <div key={id} className="flex items-center gap-[3px]">
+              <div key={id} className="flex items-center gap-[2px]">
                 <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
                   {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
                   <span className="min-w-0 flex-1 truncate">{stripHtml(meta.title || '')}</span>
