@@ -77,9 +77,20 @@ const PLAN_STATUS_TEXT_CLASS: Record<PlanStepStatus, string> = {
   skipped: 'text-[var(--bone-35)] line-through',
 }
 
+/** Chip label for the plan (matches the "Questions answered · 1 answer" compact chip family). */
+export function planChipLabel(plan: PlanState): string {
+  const counts = planCounts(plan)
+  if (counts.finished >= counts.total) {
+    const steps = `${counts.total} step${counts.total === 1 ? '' : 's'}`
+    return `Plan completed · ${steps}${counts.skipped ? ` · ${counts.skipped} skipped` : ''}`
+  }
+  return `Plan · ${counts.finished} of ${counts.total} steps`
+}
+
 /**
- * Plan checklist above the process steps (Slice 5m.6). Expanded while the reply is streaming and
- * tucked into a one-line summary ("Plan · 2/5 [· current step]") once it settles — click to reopen.
+ * Plan checklist (Slice 5m.6) — same compact-chip vocabulary as "Questions answered": a
+ * `chip-compact` summary that expands into a card with the checklist (and the explanation line).
+ * Expanded while the reply streams; tucked to the chip alone once it settles — click to reopen.
  */
 export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: boolean }) {
   const [open, setOpen] = useState(!!streaming)
@@ -92,38 +103,39 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
 
   if (!plan.steps.length) return null
   const counts = planCounts(plan)
-  const active = plan.steps.find((s) => s.status === 'in_progress')
   const allFinished = counts.finished >= counts.total
-  const summary = allFinished
-    ? `Plan · ${counts.total} step${counts.total === 1 ? '' : 's'} done`
-    : `Plan · ${counts.finished}/${counts.total}`
+  const label = planChipLabel(plan)
+  const Icon = allFinished ? CheckCircle2 : ListChecks
+  const toggle = () => {
+    touched.current = true
+    setOpen((v) => !v)
+  }
 
   return (
-    <div className="mb-0.5">
+    <div className="mb-1.5 flex max-w-full flex-col items-start gap-1.5">
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => {
-          touched.current = true
-          setOpen((v) => !v)
-        }}
-        className="flex min-h-7 w-fit max-w-full items-center gap-1.5 py-0.5 text-left text-[13.5px] leading-5 text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+        onClick={toggle}
+        className="chip-compact chip-compact-interactive pr-2.5"
       >
-        <ListChecks className="h-4 w-4 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-        <span className="shrink-0 font-medium text-[var(--bone-70)]">{summary}</span>
-        {!open && active ? (
-          <span className="min-w-0 truncate text-[13px] text-[var(--bone-60)]">· {active.step}</span>
-        ) : null}
-        <Arrow open={open} className="h-3.5 w-3.5" />
+        <span className="chip-compact-icon">
+          <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+        </span>
+        <span className="chip-compact-label">{label}</span>
+        <ChevronRight
+          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform', open && 'rotate-90')}
+          strokeWidth={2}
+        />
       </button>
-      <Collapse open={open}>
-        <div className="pb-1.5 pl-[3px] pt-0.5">
+      {open ? (
+        <div className="w-full max-w-[480px] rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] px-3 py-2.5">
           <ol className="space-y-[5px]">
             {plan.steps.map((s, i) => {
-              const Icon = PLAN_STATUS_ICON[s.status] ?? Circle
+              const StepIcon = PLAN_STATUS_ICON[s.status] ?? Circle
               return (
                 <li key={i} className="flex items-start gap-2">
-                  <Icon
+                  <StepIcon
                     className={cn('mt-[2.5px] h-[15px] w-[15px] shrink-0', PLAN_STATUS_ICON_CLASS[s.status])}
                     strokeWidth={2}
                   />
@@ -135,10 +147,10 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
             })}
           </ol>
           {plan.explanation ? (
-            <p className="mt-1 pl-[23px] text-[12.5px] leading-[1.45] text-[var(--bone-35)]">{plan.explanation}</p>
+            <p className="mt-1.5 pl-[23px] text-[12.5px] leading-[1.45] text-[var(--bone-35)]">{plan.explanation}</p>
           ) : null}
         </div>
-      </Collapse>
+      ) : null}
     </div>
   )
 }
