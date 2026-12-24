@@ -46,9 +46,9 @@ export const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
-  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
 const FOCUS_BTN =
-  'flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
 
 /** Title span: one line, hidden overflow (mask applied by FadingText), tiny optical top offset. */
 const TAB_TEXT_STYLE: React.CSSProperties = {
@@ -395,7 +395,7 @@ export function PaneTabStrip({
         key={tab.id}
         style={{ width, flex: '0 0 auto' }}
         className={cn(
-          'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
             : 'pr-1 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -451,7 +451,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
+          'flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -627,7 +627,7 @@ export function PaneTabStrip({
 
       {menuEl}
       {picker ? (
-        <ColumnPickerPopup column="right" anchor={{ x: picker.x, y: picker.y }} onClose={() => setPicker(null)} />
+        <ColumnPickerPopup column="right" anchor={{ x: picker.x, y: picker.y }} contentOnly onClose={() => setPicker(null)} />
       ) : null}
     </div>
   )

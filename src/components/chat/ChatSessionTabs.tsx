@@ -31,7 +31,7 @@ const CHAT_ICON_COLOR = '#22c55e'
 const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 const CTRL_BTN =
-  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
+  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
 const TAB_TEXT_STYLE: React.CSSProperties = {
   fontSize: 13.5,
   lineHeight: 1,
@@ -298,7 +298,7 @@ export function ChatSessionTabs({ tabs }: { tabs: SessionTab[] }) {
       : null
 
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[var(--bone-6)] pl-2 pr-2">
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--bone-6)] pl-2 pr-2">
       <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {shown.map((key) => {
           const tab = tabs.find((t) => t.key === key)
@@ -309,7 +309,7 @@ export function ChatSessionTabs({ tabs }: { tabs: SessionTab[] }) {
               key={tab.key}
               style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
               className={cn(
-                'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors',
+                'group relative flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors',
                 tab.active
                   ? 'border border-[var(--bone-10)] bg-sidebar'
                   : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',

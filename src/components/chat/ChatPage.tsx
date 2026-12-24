@@ -1867,7 +1867,7 @@ export default function ChatPage() {
               type="button"
               aria-label="New chat"
               onClick={startNewChat}
-              className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -1879,7 +1879,7 @@ export default function ChatPage() {
               aria-pressed={mode === 'temp'}
               onClick={toggleTempChat}
               className={cn(
-                'flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors',
+                'flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors',
                 mode === 'temp' ? '' : 'text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100',
               )}
               style={mode === 'temp' ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
@@ -1893,7 +1893,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label="Search in chat"
                 onClick={openSearch}
-                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Search className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -1905,7 +1905,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label="Clear chat"
                 onClick={() => startTempChat()}
-                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Eraser className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -1917,7 +1917,7 @@ export default function ChatPage() {
                 type="button"
                 aria-label="Export transcript"
                 onClick={exportTranscript}
-                className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -1931,7 +1931,7 @@ export default function ChatPage() {
                 aria-pressed={chatSplitLocked}
                 onClick={() => setSplitViewLocked(chatSplitColumn)}
                 className={cn(
-                  'flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors',
+                  'flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors',
                   chatSplitLocked ? '' : 'text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100',
                 )}
                 style={chatSplitLocked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}

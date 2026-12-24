@@ -363,7 +363,7 @@ async function createWindow() {
     titleBarOverlay: {
       color: 'rgba(0,0,0,0)',
       symbolColor: '#636363',
-      height: 50
+      height: 44
     },
     icon: path.join(__dirname, '../icons/icon.png'),
     show: true,
@@ -446,7 +446,7 @@ async function createWindow() {
     titleBarOverlay: {
       color: 'rgba(0,0,0,0)',
       symbolColor: '#636363', // A nice subtle color for the window controls
-      height: 50 // Matches the 50px of the HeaderBar
+      height: 44 // Matches the 44px HeaderBar
     },
     icon: path.join(__dirname, '../icons/icon.png'),
     show: false, // Hide until ready

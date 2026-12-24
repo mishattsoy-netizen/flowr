@@ -26,6 +26,12 @@ import {
 
 const STORAGE_KEY = 'flowr.rightPane.v1'
 
+/** Main surfaces that are never pane document tabs (they render as column surfaces instead). */
+const SURFACE_ENTITY_IDS = new Set(['chat', 'tracker', 'dashboard', 'plugins', 'browser', 'brain'])
+export function isPaneSurfaceId(id: string | null | undefined): boolean {
+  return !!id && SURFACE_ENTITY_IDS.has(id)
+}
+
 const PSEUDO_TITLES: Record<string, string> = {
   chat: 'Chat',
   browser: 'Browser',
@@ -136,7 +142,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
             const id = typeof it.id === 'string' && it.id ? it.id : ''
             if (!id || seen.has(id) || id === FOCUS_TAB_ID) continue
             if (tabs.some((t) => targetKey(t.target) === targetKey(it.target as PaneTarget))) continue
-            if (it.target.kind === 'entity' && !entityExists(it.target.entityId)) continue
+            if (it.target.kind === 'entity' && (isPaneSurfaceId(it.target.entityId) || !entityExists(it.target.entityId))) continue
             const title = typeof it.title === 'string' && it.title ? it.title : titleForTarget(it.target)
             seen.add(id)
             tabs.push({ id, target: it.target, title, ...(it.pinned ? { pinned: true } : {}) })
@@ -169,6 +175,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
 
   openTarget: (target, opts) => {
     get().hydrate()
+    if (target.kind === 'entity' && isPaneSurfaceId(target.entityId)) return
     if (target.kind === 'entity' && entityIsMain(target.entityId)) return
     const keep = opts?.keep === true || target.kind === 'preview'
     const s = get()

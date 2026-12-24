@@ -87,7 +87,7 @@ const TabEntityControls = ({ entityId, compact }: { entityId: string; compact?: 
   const isNote = ent.type === 'note';
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
 
-  const ctrlBtn = "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]";
+  const ctrlBtn = "flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]";
 
   return (
     <>
@@ -187,7 +187,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             onMouseDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
             aria-label={`Close ${stripHtml(title || '')}`}
-            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
+            className="flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
           >
             <X strokeWidth={2.5} className="w-3.5 h-3.5" />
           </button>
@@ -517,7 +517,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const R_INACTIVE = 8;                    // selected top corners + unselected hover container
 
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
-  const [columnPicker, setColumnPicker] = useState<{ column: 'left' | 'right'; x: number; y: number } | null>(null);
+  const [columnPicker, setColumnPicker] = useState<{ column: 'left' | 'right'; x: number; y: number; contentOnly?: boolean } | null>(null);
 
   // â”€â”€â”€ Drag-to-reorder (push-aside model) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The array order is FIXED during drag. The dragged tab is translated to follow
@@ -973,7 +973,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
                             aria-label={`Close ${stripHtml(title || '')}`}
                             className={cn(
-                              "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                              "flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
                               isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
                             )}
                           >
@@ -1057,7 +1057,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               {isDesktopEnv ? (
                 <PaneTabStrip
                   variant="header"
-                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y })}
+                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
                 />
               ) : null}
             </div>
@@ -1132,7 +1132,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <NewTabPopup anchor={newItemPopup} onClose={() => setNewItemPopup(null)} />
       )}
       {columnPicker && (
-        <ColumnPickerPopup column={columnPicker.column} anchor={{ x: columnPicker.x, y: columnPicker.y }} onClose={() => setColumnPicker(null)} />
+        <ColumnPickerPopup column={columnPicker.column} anchor={{ x: columnPicker.x, y: columnPicker.y }} contentOnly={columnPicker.contentOnly} onClose={() => setColumnPicker(null)} />
       )}
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@/data/store'
-import { usePaneStore } from '@/data/paneStore'
+import { isPaneSurfaceId, usePaneStore } from '@/data/paneStore'
 import { FOCUS_TAB_ID, activeTarget as paneActiveTarget, type PaneTab, type PaneTarget } from '@/lib/pane/tabs'
 import { isDesktop } from '@/lib/env'
 import { EntityPageRenderer } from '@/components/EntityPageRenderer'
@@ -69,8 +69,10 @@ export function RightPane() {
         const desired = pane.desiredEntityId()
         if (useStore.getState().splitViewRightId !== desired) useStore.setState({ splitViewRightId: desired })
       } else if (main.splitViewRightId) {
-        // First split: adopt the chat-first default right column as a normal tab.
-        if (main.splitViewRightId === main.splitViewLeftId) {
+        // First split: a main surface (chat/browser/tasks…) stays the column content, not a tab.
+        if (isPaneSurfaceId(main.splitViewRightId)) {
+          // keep splitViewRightId as the surface id
+        } else if (main.splitViewRightId === main.splitViewLeftId) {
           useStore.setState({ splitViewRightId: null })
         } else {
           pane.openEntity(main.splitViewRightId, { keep: true })
@@ -83,6 +85,11 @@ export function RightPane() {
     const currentRight = useStore.getState().splitViewRightId
     const desired = pane.desiredEntityId()
     if (currentRight && currentRight !== desired) {
+      if (isPaneSurfaceId(currentRight)) {
+        // Surface columns (chat, browser…) are not pane tabs; bounce back to tabs when the pane holds docs.
+        if (pane.hasContent()) useStore.setState({ splitViewRightId: desired })
+        return
+      }
       if (currentRight === useStore.getState().splitViewLeftId) {
         // Cross-pane rule: the entity already lives in the left column — never two editors of one note.
         useStore.setState({ splitViewRightId: desired })
@@ -128,7 +135,11 @@ export function RightPane() {
 
       {/* ── Content ── */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {!activeTarget ? (
+        {!activeTarget && rightId && isPaneSurfaceId(rightId) ? (
+          <div className="flex min-h-0 flex-1">
+            <EntityPageRenderer entityId={rightId} />
+          </div>
+        ) : !activeTarget ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">
             <p className="text-[13.5px] text-[var(--bone-60)]">Nothing open here yet</p>
             <p className="max-w-[300px] text-[12.5px] leading-relaxed text-[var(--bone-35)]">

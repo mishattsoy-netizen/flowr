@@ -13,6 +13,8 @@ interface ColumnPickerPopupProps {
   column: 'left' | 'right';
   anchor: { x: number; y: number };
   onClose: () => void;
+  /** Pane strips only take content pages (notes, canvases, folders) — no Chat / Browser / Launcher rows. */
+  contentOnly?: boolean;
 }
 
 const POPUP_W = 248;
@@ -33,7 +35,7 @@ interface Row {
  * coloured chip rows for new pages. Picks what fills this column: open tabs, tools
  * (Chat, Browser, Launcher; Terminal soon) or a new Note/Canvas.
  */
-export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopupProps) {
+export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: ColumnPickerPopupProps) {
   const entities = useStore((s) => s.entities);
   const openTabIds = useStore((s) => s.openTabIds);
   const leftId = useStore((s) => s.splitViewLeftId);
@@ -114,13 +116,13 @@ export function ColumnPickerPopup({ column, anchor, onClose }: ColumnPickerPopup
     ? []
     : openItems.map((e) => ({ key: `o-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }));
   const openKeys = new Set(openRows.map((r) => r.key));
-  const toolLeadRows: Row[] = q
+  const toolLeadRows: Row[] = q || contentOnly
     ? []
     : [
         ...(otherId !== 'chat' ? [{ key: 't-chat', label: 'Chat', Icon: MessageCircle, run: () => place('chat') }] : []),
         ...(otherId !== 'browser' ? [{ key: 't-browser', label: 'Browser', Icon: Globe, run: () => place('browser') }] : []),
       ];
-  const toolTailRows: Row[] = q ? [] : [{ key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) }];
+  const toolTailRows: Row[] = q || contentOnly ? [] : [{ key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) }];
   const newRows: Row[] = q
     ? []
     : NEW_PAGE_KINDS.filter((k) => !k.soon).map((k) => ({
