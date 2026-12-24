@@ -958,7 +958,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 // can be transitioned. Static tabs slide aside via pushShift; the dragged tab
                 // tracks the pointer with no transition; the released tab settles through FLIP.
                 let transform: string | undefined = undefined;
-                const WIDTH_T = 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease';
+                const WIDTH_T = 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease';
                 let transition = clipResizing ? 'none' : WIDTH_T;
                 let zIndex = isActive ? 20 : 10;
                 if (isReleased) {
@@ -987,7 +987,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         transform,
                         transition,
                         flex: '0 0 auto',
-                        width: mainLayout.widths[tabId] ?? 0,
+                        maxWidth: mainLayout.widths[tabId] ?? 0,
                       }}
                     >
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}

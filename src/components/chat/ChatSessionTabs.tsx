@@ -331,7 +331,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           return (
             <div
               key={tab.key}
-              style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto', transition: resizing ? 'none' : 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
+              style={{ maxWidth: layout.widths[tab.key] ?? 0, flex: '0 0 auto', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
               className={cn(
                 'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 pr-[4px] transition-colors',
                 tab.active
@@ -358,7 +358,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               >
                 {tab.dot ? (
                   <Tooltip content={tab.dot.label} delay={400} position="bottom">
-                    <span aria-label={tab.dot.label} className={cn('block h-[9px] w-[9px] shrink-0 rounded-full', tab.dot.cls)} />
+                    <span aria-label={tab.dot.label} className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', tab.dot.cls)} />
                   </Tooltip>
                 ) : (
                   <Icon
