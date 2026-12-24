@@ -95,6 +95,18 @@ function toolStatusCore(name: string, args?: unknown): string {
       const s = clip(str(a.name), 32)
       return s ? `Reading skill “${s}”` : 'Reading a skill'
     }
+    case 'create_skill': {
+      const s = clip(str(a.name), 32)
+      return s ? `Creating skill “${s}”` : 'Creating a skill'
+    }
+    case 'update_skill': {
+      const s = clip(str(a.name), 32)
+      return s ? `Updating skill “${s}”` : 'Updating a skill'
+    }
+    case 'delete_skill': {
+      const s = clip(str(a.name), 32)
+      return s ? `Preparing to remove skill “${s}”` : 'Preparing skill removal'
+    }
     case 'create_content': {
       const t = clip(str(a.title), 32)
       return t ? `Writing “${t}”` : 'Writing a note'
@@ -200,6 +212,12 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Read a note'
     case 'read_skill':
       return 'Read a skill'
+    case 'create_skill':
+      return 'Created a skill'
+    case 'update_skill':
+      return 'Updated a skill'
+    case 'delete_skill':
+      return 'Requested skill removal'
     case 'create_content':
       return 'Wrote a note'
     case 'update_content':
@@ -268,6 +286,10 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.path), 52)
     case 'read_skill':
       return clip(str(a.name), 52)
+    case 'create_skill':
+    case 'update_skill':
+    case 'delete_skill':
+      return clip(str(a.name), 52)
     case 'create_content':
       return clip(str(a.title), 52)
     case 'create_task':
@@ -328,6 +350,8 @@ export function showsRawData(name: string): boolean {
     'brain_remove_node',
     'read_content',
     'read_skill',
+    'create_skill',
+    'update_skill',
     'list_content',
     'search_content',
     'list_tasks',

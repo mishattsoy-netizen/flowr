@@ -782,7 +782,7 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - **Verify:** live in Electron — toggle, add, add bundle, remove; vault `skills/` folders match. **Commit** `feat(plugins): real Skills page`.
 
 ### Task 5m.5: Agent-authored skills — `create_skill` / `update_skill` / `delete_skill`
-- [ ] **5m.5a** Tools `create_skill` / `update_skill` / `delete_skill` (CRUD, same verbs as the content tools; the optional `files` param writes extra files inside the skill folder): slug + description (≤300) + body (≤24k) + total (≤200 KB) limits; `source: agent`; only agent-owned skills can be changed or deleted (delete returns a confirmation payload); capability `skills`; not parallelSafe. Prompt rules (when to create; skills = procedures, memories = facts). Labels.
+- [x] **5m.5a** Tools `create_skill` / `update_skill` / `delete_skill` (CRUD, same verbs as the content tools; the optional `files` param writes extra files inside the skill folder): slug + description (≤300) + body (≤24k) + total (≤200 KB) limits; `source: agent`; only agent-owned skills can be changed or deleted (delete returns a confirmation payload); capability `skills`; not parallelSafe. Prompt rules (when to create; skills = procedures, memories = facts). Labels.
 - [ ] **5m.5b** `memoryReview.ts`: review prompt may emit `{op: 'skill', name, description, body}`; skill ops always go to the pending queue; approving creates the skill (`source: agent`). Pending UI copy.
 - **Verify:** unit tests + live — "remember how to do X" → skill created, in the next index, in Plugins → Skills as `By Flowr`; editing a user skill is refused. **Commit** `feat(skills): agent-authored skills`.
 

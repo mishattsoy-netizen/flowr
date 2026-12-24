@@ -46,7 +46,7 @@ export function turnNeedsInput(turn: TranscriptTurn): boolean {
   for (const line of turn.tools) {
     const tool = parseToolLine(line);
     tools.push(tool);
-    if (!pendingDelete && (tool.name === 'delete_vault_items' || tool.name === 'brain_remove_node')) {
+    if (!pendingDelete && (tool.name === 'delete_vault_items' || tool.name === 'brain_remove_node' || tool.name === 'delete_skill')) {
       pendingDelete = deleteRequestId(tool.detail);
     }
   }

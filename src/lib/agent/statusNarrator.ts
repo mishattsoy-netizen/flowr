@@ -181,6 +181,12 @@ export function hostToolStatus(toolName: string): string {
       return 'Reading a note'
     case 'read_skill':
       return 'Reading a skill'
+    case 'create_skill':
+      return 'Creating a skill'
+    case 'update_skill':
+      return 'Updating a skill'
+    case 'delete_skill':
+      return 'Preparing to remove a skill'
     case 'create_content':
       return 'Creating a note'
     case 'update_content':
@@ -253,6 +259,9 @@ export function toolNarration(toolNames: string[]): string | null {
   if (web > 0) parts.push('Searched the web')
   const skills = c('read_skill')
   if (skills > 0) parts.push(skills === 1 ? 'Consulted a skill' : `Consulted ${skills} skills`)
+  const newSkills = c('create_skill')
+  if (newSkills > 0) parts.push(newSkills === 1 ? 'Created a skill' : `Created ${newSkills} skills`)
+  if (c('update_skill') > 0) parts.push('Updated a skill')
   const memories = c('brain_context')
   if (memories > 0) parts.push(memories === 1 ? 'Recalled a memory' : `Recalled ${memories} memories`)
   const reads = c('read_content')
@@ -272,7 +281,7 @@ export function toolNarration(toolNames: string[]): string | null {
   const chats = c('list_chats') + c('search_chats') + c('read_chat')
   if (chats > 0) parts.push('Checked past chats')
   if (c('run_command') > 0) parts.push('Ran a command')
-  if (c('delete_vault_items') > 0) parts.push('Removed items')
+  if (c('delete_vault_items') + c('delete_skill') > 0) parts.push('Removed items')
   if (!parts.length) return null
   const picked = parts.slice(0, 2)
   if (picked.length === 2) picked[1] = picked[1].charAt(0).toLowerCase() + picked[1].slice(1)

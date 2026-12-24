@@ -23,7 +23,7 @@ function pathBase(p: string): string {
 const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
 
 interface ResolvedDeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill'
   id: string
   title: string
   path?: string

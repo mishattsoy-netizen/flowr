@@ -39,6 +39,13 @@ describe('chat needs-input detection', () => {
     expect(chatNeedsInput(resolved.body)).toBe(false);
   });
 
+  it('detects an unresolved delete_skill confirmation payload the same way', () => {
+    const payload = { confirmation: 'delete', id: 'del_9', at: 1, items: [{ kind: 'skill', id: 'x', title: 'x' }] };
+    const pending = turnWithTool('delete_skill', payload);
+    expect(turnNeedsInput(pending.turn)).toBe(true);
+    expect(chatNeedsInput(pending.body)).toBe(true);
+  });
+
   it('detects an unanswered questionnaire and clears after the answer card is saved', () => {
     const payload = {
       kind: 'ask_user',

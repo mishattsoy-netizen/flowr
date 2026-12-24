@@ -80,7 +80,12 @@ function gatedRules(tools: Set<string>): string[] {
   const rules: string[] = []
   if (tools.has('read_skill')) {
     rules.push(
-      '- Skills: when a task matches a skill in the Skills list, call read_skill(name) first and follow it. Do not read skills that do not match. Procedures the user will repeat become skills (create_skill / update_skill); facts and preferences become memories — never the reverse.',
+      '- Skills: when a task matches a skill in the Skills list, call read_skill(name) first and follow it. Do not read skills that do not match. Procedures the user will repeat become skills (create_skill / update_skill / delete_skill); facts and preferences become memories — never the reverse.',
+    )
+  }
+  if (tools.has('create_skill')) {
+    rules.push(
+      '- Skills authoring: when a multi-step workflow was worked out and is likely to repeat, or the user says "remember how to do this", save it with create_skill — read the writing-skills skill first for the shape (kebab-case name, description starting with "Use when …" under 300 characters, short steps with rules and pitfalls). Procedures belong in skills; facts and preferences belong in memories. Never create a skill for a one-off task. update_skill changes only skills Flowr created (source: agent) — for any other skill tell the user to edit it in Plugins → Skills. delete_skill only prepares a confirmation card for agent-created skills; never delete skill files with run_command.',
     )
   }
   if (tools.has('update_plan')) {

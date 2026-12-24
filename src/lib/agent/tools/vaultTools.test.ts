@@ -54,7 +54,9 @@ describe('registerBuiltinTools', () => {
         'brain_update_node',
         'copy_asset',
         'create_content',
+        'create_skill',
         'create_task',
+        'delete_skill',
         'delete_vault_items',
         'list_assets',
         'list_chats',
@@ -72,11 +74,12 @@ describe('registerBuiltinTools', () => {
         'search_chats',
         'search_content',
         'update_content',
+        'update_skill',
         'update_tasks',
         'view_attachment',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(29)
+    expect(builtinTools({ repo })).toHaveLength(32)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
