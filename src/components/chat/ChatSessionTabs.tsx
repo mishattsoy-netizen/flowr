@@ -268,7 +268,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             {tabs.map((tab) => {
               const Icon = iconFor(tab)
               return (
-                <div key={tab.key} className="flex items-center gap-1">
+                <div key={tab.key} className="flex items-center gap-[3px]">
                   <button
                     type="button"
                     role="menuitem"
@@ -311,7 +311,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               key={tab.key}
               style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
               className={cn(
-                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 pr-1 transition-colors',
+                'group relative flex h-8 min-w-0 items-center gap-[3px] rounded-[8px] pl-2.5 pr-1 transition-colors',
                 tab.active
                   ? 'border border-[var(--bone-10)] bg-sidebar'
                   : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
