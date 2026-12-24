@@ -162,7 +162,9 @@ describe('/api/local/config', () => {
   it('PUT skills round-trips disabled/seeded lists; invalid values are rejected', async () => {
     await initVault(vaultDir);
     const g0 = await body(await configRoute.GET());
-    expect(g0.skills).toEqual({ dirs: ['skills'], disabled: [], seeded: [] });
+    expect(g0.skills.dirs).toEqual(['skills']);
+    expect(g0.skills.disabled).toEqual([]);
+    expect(g0.skills.seeded).toContain('deep-research');
     const put = await body(
       await configRoute.PUT(req('PUT', { skills: { disabled: ['  gamma ', 'gamma'], seeded: ['alpha'] } })),
     );

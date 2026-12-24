@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
+import { listSkills } from '@/lib/vault/skills'
+import {
+  DEFAULT_SEED_BUNDLES,
+  installBundle,
+  installSkill,
+  libraryRoot,
+  listLibrary,
+  listLibraryBundles,
+  removeSkill,
+  seedBundledSkills,
+  setSkillEnabled,
+} from './install'
+
+const CORE = ['deep-research', 'document-pdf', 'flowr-notes', 'study-plan', 'weekly-review']
+const CODING = [
+  'architecture',
+  'brainstorming',
+  'code-review',
+  'coding-workflow',
+  'executing-plans',
+  'git-commits',
+  'simplify-code',
+  'systematic-debugging',
+  'tdd',
+  'verification',
+  'writing-plans',
+  'writing-skills',
+]
+const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b))
+
+let vaultDir: string
+let repo: VaultRepo
+
+beforeEach(async () => {
+  vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-library-'))
+  await initVault(vaultDir)
+  repo = createRepo(vaultDir, { debounceMs: 5 })
+})
+
+afterEach(async () => {
+  await repo.close()
+  await fs.rm(vaultDir, { recursive: true, force: true })
+})
+
+describe('bundled skills library', () => {
+  it('ships the core and coding bundles with valid frontmatter', async () => {
+    const lib = listLibrary()
+    expect(lib.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING]))
+    const bundles = listLibraryBundles()
+    expect(bundles.find((b) => b.bundle === 'core')?.skills.map((s) => s.name)).toEqual(sorted(CORE))
+    expect(bundles.find((b) => b.bundle === 'coding')?.skills.map((s) => s.name)).toEqual(sorted(CODING))
+    for (const s of lib) {
+      expect(s.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+      expect(s.dir).toBe(s.name)
+      expect(s.description.startsWith('Use when')).toBe(true)
+      expect(s.description.length).toBeLessThanOrEqual(300)
+      expect(s.description).not.toContain(':')
+      const raw = await fs.readFile(path.join(libraryRoot(), s.dir, 'SKILL.md'), 'utf8')
+      expect(raw).toMatch(/^---\nname: /)
+      expect(raw).toContain('source: bundled')
+      expect(raw.length).toBeGreaterThan(600)
+      for (const banned of ['Claude', 'Hermes', 'Cursor', 'subagent', 'brain_add_node']) {
+        expect(raw, `${s.name} mentions ${banned}`).not.toContain(banned)
+      }
+    }
+  })
+
+  it('initVault seeds every default-bundle skill into skills/ and records them in flowr.yaml', async () => {
+    const installed = listSkills(vaultDir)
+    expect(installed.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING]))
+    expect(installed.every((s) => s.enabled && s.source === 'bundled')).toBe(true)
+    const cfg = await repo.getConfig()
+    expect(sorted(cfg.skills.seeded)).toEqual(sorted([...CORE, ...CODING]))
+    expect(DEFAULT_SEED_BUNDLES).toEqual(['core', 'coding'])
+  })
+
+  it('re-seeding is idempotent and never overwrites a user-edited skill or re-adds a removed one', async () => {
+    const edited = path.join(vaultDir, 'skills', 'flowr-notes', 'SKILL.md')
+    await fs.writeFile(edited, 'my own notes skill\n', 'utf8')
+    expect(seedBundledSkills(vaultDir)).toEqual([])
+    expect(await fs.readFile(edited, 'utf8')).toBe('my own notes skill\n')
+
+    const removed = await removeSkill(repo, 'tdd')
+    expect(removed.ok).toBe(true)
+    expect(listSkills(vaultDir).some((s) => s.name === 'tdd')).toBe(false)
+    expect(seedBundledSkills(vaultDir)).toEqual([])
+    expect(listSkills(vaultDir).some((s) => s.name === 'tdd')).toBe(false)
+  })
+
+  it('installSkill / installBundle add missing library skills back; unknown names fail cleanly', async () => {
+    await removeSkill(repo, 'tdd')
+    const one = await installSkill(repo, 'tdd')
+    expect(one.ok).toBe(true)
+    expect(one.installed).toEqual(['tdd'])
+    expect(listSkills(vaultDir).some((s) => s.name === 'tdd')).toBe(true)
+    expect((await installSkill(repo, 'nope')).ok).toBe(false)
+
+    const dir = path.join(vaultDir, 'skills')
+    for (const s of CODING) await fs.rm(path.join(dir, s), { recursive: true, force: true })
+    const bundle = await installBundle(repo, 'coding')
+    expect(bundle.ok).toBe(true)
+    expect(sorted(bundle.installed ?? [])).toEqual(sorted(CODING))
+    expect((await installBundle(repo, 'nope')).ok).toBe(false)
+  })
+
+  it('setSkillEnabled hides a skill from the prompt list without removing it', async () => {
+    await setSkillEnabled(repo, 'deep-research', false)
+    expect(listSkills(vaultDir).find((s) => s.name === 'deep-research')?.enabled).toBe(false)
+    expect((await repo.getConfig()).skills.disabled).toEqual(['deep-research'])
+    await setSkillEnabled(repo, 'deep-research', true)
+    expect((await repo.getConfig()).skills.disabled).toEqual([])
+  })
+})

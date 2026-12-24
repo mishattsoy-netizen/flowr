@@ -9,6 +9,7 @@ import { resumeMemoryReviewQueue } from '@/lib/agent/memoryReview';
 import { readEnv as readVaultEnv } from './env';
 import { cleanupOrphanAttachments, cleanupTempAttachments } from './attachments';
 import type { VaultEvent } from './watch';
+import { seedBundledSkills } from '@/lib/skills/install';
 
 /**
  * Process-wide vault singleton for the Next server (one writer process owns
@@ -164,6 +165,11 @@ export async function getVault(): Promise<VaultService | null> {
       await migrateAgentsGuide(dir);
     } catch (err) {
       console.error('[vault] AGENTS.md guide migration failed:', err instanceof Error ? err.message : err);
+    }
+    try {
+      seedBundledSkills(dir);
+    } catch (err) {
+      console.error('[skills] seeding failed:', err instanceof Error ? err.message : err);
     }
     if (service.repo.docCount() === 0) {
       try {
