@@ -54,6 +54,7 @@ import { readAttachmentBytes, readAttachmentText, resolveAttachmentsForSend } fr
 import { attachmentManifestBlock, attachmentTwinBlock } from '@/lib/attachments/manifest';
 import { renderPdfPageImages } from '@/lib/attachments/pdfPages';
 import { ensureImageTwins } from './imageTwin';
+import { describeViewRow, type ViewContext } from './viewContext'
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -380,6 +381,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
 
   return async function POST(req: Request): Promise<Response> {
     const body = await readJsonObject(req)
+    const viewContext = (body && typeof body.view === 'object' && body.view ? (body.view as ViewContext) : null)
     if (!body) return jsonError('Request body must be a JSON object.')
     const mode: 'normal' | 'continue' | 'retry' =
       body.mode === 'continue' ? 'continue' : body.mode === 'retry' ? 'retry' : 'normal'
@@ -584,7 +586,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           })
           const registry = new ToolRegistry()
           registerBuiltinTools(registry, { repo, web: { config: webToolsConfig(vaultDir, cfg), env }, preset: agentPreset })
-          const systemPrompt = await collectSystemPrompt({
+          const systemPromptBase = await collectSystemPrompt({
             vaultDir,
             repo,
             vaultName: cfg.vault.name,
@@ -595,6 +597,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             skills: listEnabledSkills(vaultDir),
             toolNames: registry.names(),
           })
+          const viewRow = describeViewRow(viewContext)
+          const systemPrompt = viewRow ? `${systemPromptBase}\n\n${viewRow}` : systemPromptBase
 
           // Chat + history. Normal turns append the user message AFTER history is built;
           // continue/retry reuse the existing last user turn and never duplicate it.

@@ -13,6 +13,7 @@ import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
+import { currentViewContext } from '@/data/viewContext'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -1398,6 +1399,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           signal: ctrl.signal,
           body: JSON.stringify({
             prompt: promptForModel,
+            ...(currentViewContext() ? { view: currentViewContext() } : {}),
             ...(s.modelSelection?.provider ? { provider: s.modelSelection.provider } : {}),
             ...(s.modelSelection?.model ? { model: s.modelSelection.model } : {}),
             ...(mode !== 'normal' ? { mode } : {}),

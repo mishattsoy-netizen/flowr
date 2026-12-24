@@ -21,6 +21,11 @@ const PARTITION_PRIVATE = 'flowr-browser-private';
 
 /** Module-level memory so switching columns/entities keeps the page for this app run. */
 let rememberedUrl = '';
+
+/** Last URL shown in the embedded browser (used for the chat's view-context row). */
+export function getBrowserUrl(): string {
+  return rememberedUrl || 'about:blank';
+}
 /** The Electron webview tag is not in the JSX typings; this is the slice of its API we use. */
 type FlowrWebview = HTMLElement & {
   src?: string;
