@@ -38,6 +38,8 @@ const SIDEBAR_COMPACT_W = 64;
 const clampSidebarWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w));
 /** Width where the expanded layer is fully transparent and the compact rail fully visible. */
 const SIDEBAR_MORPH_ZERO = SIDEBAR_COMPACT_W + (SIDEBAR_MIN - SIDEBAR_COMPACT_W) / 2; // 132
+/** The card border eats 2px: the aside's real layout width is --sidebar-w − 2. */
+const SIDEBAR_BORDER = 2;
 /**
  * Write the drag/morph CSS variables: width, frozen expanded width (so the expanded layout never
  * reflows while collapsing) and the cross-fade opacities of the two layers.
@@ -45,7 +47,7 @@ const SIDEBAR_MORPH_ZERO = SIDEBAR_COMPACT_W + (SIDEBAR_MIN - SIDEBAR_COMPACT_W)
 function writeSidebarCssVars(w: number) {
   const root = document.documentElement;
   root.style.setProperty('--sidebar-w', `${w}px`);
-  root.style.setProperty('--sb-frozen-w', `${Math.max(SIDEBAR_MIN, w)}px`);
+  root.style.setProperty('--sb-frozen-w', `${Math.max(SIDEBAR_MIN, w) - SIDEBAR_BORDER}px`);
   const t = Math.min(1, Math.max(0, (w - SIDEBAR_MORPH_ZERO) / (SIDEBAR_MIN - SIDEBAR_MORPH_ZERO)));
   root.style.setProperty('--sb-expanded-opacity', t.toFixed(3));
   root.style.setProperty('--sb-compact-opacity', (1 - t).toFixed(3));
@@ -287,6 +289,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
     const st = useStore.getState();
     const targetW = targetCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(st.sidebarWidth);
     const settle = () => {
+      if (!targetCollapsed) root.style.setProperty('--sb-frozen-w', `${targetW - SIDEBAR_BORDER}px`);
       root.style.setProperty('--sidebar-w', `${targetW}px`);
       root.style.setProperty('--sb-expanded-opacity', targetCollapsed ? '0' : '1');
       root.style.setProperty('--sb-compact-opacity', targetCollapsed ? '1' : '0');
@@ -351,6 +354,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         // (html.sidebar-settling rule) while the morph overlay stays mounted, then we hand over
         // to the normal expanded/compact render.
         const root = document.documentElement;
+        if (!targetCollapsed) root.style.setProperty('--sb-frozen-w', `${targetW - SIDEBAR_BORDER}px`);
         root.style.setProperty('--sidebar-w', `${targetW}px`);
         root.style.setProperty('--sb-expanded-opacity', targetCollapsed ? '0' : '1');
         root.style.setProperty('--sb-compact-opacity', targetCollapsed ? '1' : '0');

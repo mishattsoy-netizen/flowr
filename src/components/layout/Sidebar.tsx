@@ -1170,7 +1170,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   // Compact rail pieces — shared by the normal compact mode and the drag morph overlay so the
   // crossfade lands on exactly the same layout.
   const compactTopRail = (
-          <div className="sidebar-fade-in flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
+          <div className="flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
             {(() => {
               const eff = storeHydrated ? activeEntityId : inferredEntityId;
               const onChat = eff === 'chat' || eff === 'brain';
@@ -1230,7 +1230,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           </div>
   );
   const compactBottomRail = (
-        <div className="sidebar-fade-in flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
+        <div className="flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
           <RailButton
             label="Switch vault"
             icon={ChevronsUpDown}
@@ -1300,7 +1300,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       <div className="sidebar-expanded-chunk sidebar-expanded-main flex-1 flex flex-col overflow-hidden min-h-0">
 
         {effectiveCollapsed ? compactTopRail : (
-          <div className={cn("sidebar-fade-in px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
+          <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
             <div
             className={cn(
               "relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]",
@@ -1404,7 +1404,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             // Compact strip: navigation lives in the icon column above; no lists or pinned rows here.
             <div className="flex-1 min-h-0" />
           ) : (
-            <div className="sidebar-fade-in flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
               {((activeEntityId === 'chat' || activeEntityId === 'brain') && !splitViewActive) ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
