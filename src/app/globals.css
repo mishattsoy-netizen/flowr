@@ -3393,21 +3393,25 @@ html.flowr-cursor-col-resize * {
 
 [data-flowr-table-controls] {
   animation: flowr-chrome-in 150ms ease-out;
-}
+}
 
-/* Sidebar main tabs: sliding pill + label collapse transitions.
-   Disabled while the sidebar is resized by its handle so the layout follows the cursor exactly. */
+/* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {
-  transition: left 200ms cubic-bezier(.2, .7, .2, 1), width 200ms cubic-bezier(.2, .7, .2, 1);
+  /* Only the active-tab slide is animated; pill width is a pure % of the strip so it can never
+     lag behind the tabs while the sidebar is resized or collapsed. */
+  transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
 }
-.sidebar-tab-pill,
-.sidebar-tab-label {
-  /* labels follow the strip width per frame via --tab-label-max */
-  transition: none;
-}
-/* Keep the sliding pill snappy while the sidebar is resized by its handle. */
 .resizing-active .sidebar-tab-pill {
   transition: none !important;
+}
+/* Expanded main tabs: clean icon-only switch when the labels no longer fit (no squeezing). */
+.sidebar-tabs-3 { container-type: inline-size; container-name: sidebar-tabs-3; }
+.sidebar-tabs-2 { container-type: inline-size; container-name: sidebar-tabs-2; }
+@container sidebar-tabs-3 (max-width: 186px) {
+  .sidebar-tab-label { display: none; }
+}
+@container sidebar-tabs-2 (max-width: 128px) {
+  .sidebar-tab-label { display: none; }
 }
 /* Compact rail / expanded content fade in when a mode switch swaps the DOM. */
 @keyframes sidebar-fade-in {

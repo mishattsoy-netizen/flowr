@@ -75,27 +75,16 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
       onClick={onClick}
       aria-label={tab.label}
       className={cn(
-        "relative z-10 flex-1 flex items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide gap-0",
+        "sidebar-tab-btn relative z-10 flex-1 flex flex-nowrap items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide whitespace-nowrap",
         isActive
           ? "text-[var(--bone-100)]"
           : "text-[var(--bone-60)] hover:text-[var(--bone-100)]"
       )}
     >
       <tab.icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
-      {/* Pure-CSS responsive label: the label width is a continuous function of --sidebar-w and
-          --tab-count, so it shrinks to 0 (icons only) before the tabs run out of room — no
-          breakpoint, no JS, no re-render while dragging. */}
-      <span
-        className="sidebar-tab-label inline-block overflow-hidden whitespace-nowrap"
-        style={{
-          maxWidth:
-            "clamp(0px, calc((calc((var(--sidebar-w, 280px) - 28px) / var(--tab-count, 3)) - 58px) * 11.4), 40px)",
-          marginLeft:
-            "clamp(0px, calc((calc((var(--sidebar-w, 280px) - 28px) / var(--tab-count, 3)) - 58px) * 0.8), 6px)",
-        }}
-      >
-        {tab.label}
-      </span>
+      {/* The label is shown in full or hidden entirely (container query in globals.css switches the
+          strip to icon-only when the labels stop fitting) — never squeezed or wrapped. */}
+      <span className="sidebar-tab-label ml-1.5 inline-block whitespace-nowrap">{tab.label}</span>
     </button>
   );
 }
@@ -500,11 +489,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   // animation and swap to the compact strip at the end; expanding swaps immediately.
   const [renderCollapsed, setRenderCollapsed] = useState(isSidebarCollapsed);
   useEffect(() => {
-    if (forceFull || !isSidebarCollapsed) {
+    if (forceFull) {
       setRenderCollapsed(false);
       return;
     }
-    const t = window.setTimeout(() => setRenderCollapsed(true), 110);
+    if (isSidebarCollapsed) {
+      // Collapsing: swap to the compact rail immediately so the width animation shrinks around
+      // a stable rail instead of squeezing the expanded content.
+      setRenderCollapsed(true);
+      return;
+    }
+    // Expanding: keep the rail during the width growth, then swap to the expanded content.
+    const t = window.setTimeout(() => setRenderCollapsed(false), 120);
     return () => window.clearTimeout(t);
   }, [isSidebarCollapsed, forceFull]);
   const effectiveCollapsed = forceFull ? false : renderCollapsed;
@@ -1290,12 +1286,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             })()}
           </div>
         ) : (
-          <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
+          <div className={cn("sidebar-fade-in px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
             <div
-            style={{ "--tab-count": chatNavVisible ? 3 : 2 } as React.CSSProperties}
-            className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]"
+            className={cn(
+              "relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]",
+              chatNavVisible ? "sidebar-tabs-3" : "sidebar-tabs-2"
+            )}
           >
-              {/* Sliding Pill */}
+              {/* Sliding Pill — width is a pure % of the strip (no transition), the active pill
+                  slides with transform only, so resizing never lags/shrinks the highlight. */}
               {(() => {
                 const mainTabs = chatNavVisible
                   ? [
@@ -1308,69 +1307,42 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                       { id: 'tracker', label: 'Tasks', icon: ListTodo },
                     ];
                 const numTabs = mainTabs.length;
-
                 const getTabForId = (id: string | null) => {
                   if (id === 'tracker') return 1;
                   if (chatNavVisible && (id === 'chat' || id === 'brain')) return 2;
                   return 0;
                 };
-
                 const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
-                const activeTabs = new Set<number>();
-
+                const activeSet = new Set<number>();
                 if (splitViewActive) {
-                  if (splitViewLeftId) activeTabs.add(getTabForId(splitViewLeftId));
-                  if (splitViewRightId) activeTabs.add(getTabForId(splitViewRightId));
+                  if (splitViewLeftId) activeSet.add(getTabForId(splitViewLeftId));
+                  if (splitViewRightId) activeSet.add(getTabForId(splitViewRightId));
                 } else {
-                  activeTabs.add(getTabForId(effectiveEntityId));
+                  activeSet.add(getTabForId(effectiveEntityId));
                 }
-
-                const tabsArray = Array.from(activeTabs).sort();
-
-                if (tabsArray.length === 2 && tabsArray[1] - tabsArray[0] === 1) {
-                  return (
-                    <>
-                      <div
-                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)]"
-                        style={{
-                          width: `calc((100% - 6px) * 2 / ${numTabs})`,
-                          left: `calc(3px + (${tabsArray[0]} * (100% - 6px) / ${numTabs}))`,
-                        }}
-                      />
-                      <div
-                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)]"
-                        style={{
-                          width: `calc((100% - 6px) / ${numTabs})`,
-                          left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
-                          boxShadow: 'var(--slider-pill-shadow)'
-                        }}
-                      />
-                    </>
-                  );
-                } else {
-                  return (
-                    <>
-                      {tabsArray.length > 1 && tabsArray.map(tabIndex => (
+                const primaryIdx = getTabForId(effectiveEntityId);
+                const pillW = `calc((100% - 6px) / ${numTabs})`;
+                return (
+                  <>
+                    {Array.from(activeSet)
+                      .filter((idx) => idx !== primaryIdx)
+                      .map((idx) => (
                         <div
-                          key={`bg-${tabIndex}`}
-                          className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--bone-6)]"
-                          style={{
-                            width: `calc((100% - 6px) / ${numTabs})`,
-                            left: `calc(3px + (${tabIndex} * (100% - 6px) / ${numTabs}))`,
-                          }}
+                          key={`bg-${idx}`}
+                          className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] rounded-[8px] bg-[var(--bone-6)]"
+                          style={{ width: pillW, transform: `translateX(${idx * 100}%)` }}
                         />
                       ))}
-                      <div
-                        className="sidebar-tab-pill absolute top-[3px] bottom-[3px] rounded-[8px] bg-[var(--slider-pill)]"
-                        style={{
-                          width: `calc((100% - 6px) / ${numTabs})`,
-                          left: `calc(3px + (${getTabForId(effectiveEntityId)} * (100% - 6px) / ${numTabs}))`,
-                          boxShadow: 'var(--slider-pill-shadow)'
-                        }}
-                      />
-                    </>
-                  );
-                }
+                    <div
+                      className="sidebar-tab-pill pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] rounded-[8px] bg-[var(--slider-pill)]"
+                      style={{
+                        width: pillW,
+                        transform: `translateX(${primaryIdx * 100}%)`,
+                        boxShadow: 'var(--slider-pill-shadow)',
+                      }}
+                    />
+                  </>
+                );
               })()}
               {(chatNavVisible ? [
                 { id: 'dashboard', label: 'Home', icon: Home },
@@ -1418,7 +1390,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             // Compact strip: navigation lives in the icon column above; no lists or pinned rows here.
             <div className="flex-1 min-h-0" />
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="sidebar-fade-in flex-1 min-h-0 flex flex-col overflow-hidden">
               {((activeEntityId === 'chat' || activeEntityId === 'brain') && !splitViewActive) ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
