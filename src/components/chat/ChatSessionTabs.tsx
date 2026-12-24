@@ -164,6 +164,54 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
   return { visible: tabs.length >= 2, tabs }
 }
 
+/** Activate a chat session tab (switch chat / new draft / temp chat). */
+export function activateSessionTab(tab: SessionTab): void {
+  const store = useChatStore.getState()
+  if (tab.kind === 'chat') {
+    if (!tab.active) void store.openChat(tab.key)
+  } else if (tab.kind === 'temp') {
+    if (store.mode !== 'temp') store.startTempChat()
+  } else if (tab.kind === 'new') {
+    if (store.mode !== 'new') store.newChat()
+  }
+}
+
+/** Leaving the chat surface when the last session tab closes: exit split, else go to a document/Home. */
+function leaveChatView(): void {
+  const m = useStore.getState() as unknown as { splitViewActive?: boolean; toggleSplitView?: () => void; openTabIds?: string[]; setActiveEntityId?: (id: string) => void }
+  if (m.splitViewActive && typeof m.toggleSplitView === 'function') {
+    m.toggleSplitView()
+    return
+  }
+  const next = (m.openTabIds ?? []).slice(-1)[0]
+  if (typeof m.setActiveEntityId === 'function') m.setActiveEntityId(next || 'dashboard')
+}
+
+/** Close a chat session tab; closing the last remaining session leaves the chat view. */
+export function closeSessionTab(tab: SessionTab): void {
+  const store = useChatStore.getState()
+  if (tab.kind === 'chat') {
+    useChatTabsStore.getState().remove(tab.key)
+    if (tab.active) {
+      const remaining = useChatTabsStore.getState().openIds
+      if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+      else leaveChatView()
+    }
+  } else if (tab.kind === 'temp') {
+    if (store.mode === 'temp') {
+      const remaining = useChatTabsStore.getState().openIds
+      if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+      else leaveChatView()
+    }
+  } else if (tab.kind === 'new') {
+    if (store.mode === 'new') {
+      const remaining = useChatTabsStore.getState().openIds
+      if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+      else leaveChatView()
+    }
+  }
+}
+
 /** Chat session tab strip (rendered at the top of the chat surface when ≥2 sessions are open). */
 export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab[]; alwaysShow?: boolean }) {
   const clipRef = useRef<HTMLDivElement>(null)
@@ -220,51 +268,8 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
   const shown = layout.visible
   const hiddenCount = layout.hidden.length
 
-  const activate = (tab: SessionTab) => {
-    const store = useChatStore.getState()
-    if (tab.kind === 'chat') {
-      if (!tab.active) void store.openChat(tab.key)
-    } else if (tab.kind === 'temp') {
-      if (store.mode !== 'temp') store.startTempChat()
-    } else if (tab.kind === 'new') {
-      if (store.mode !== 'new') store.newChat()
-    }
-  }
-
-  /** No chat tabs left: drop the chat view and go back to the fullscreen workspace/profile view. */
-  const leaveChatView = () => {
-    const m = useStore.getState() as unknown as { splitViewActive?: boolean; toggleSplitView?: () => void; openTabIds?: string[]; setActiveEntityId?: (id: string) => void }
-    if (m.splitViewActive && typeof m.toggleSplitView === 'function') {
-      m.toggleSplitView()
-      return
-    }
-    const next = (m.openTabIds ?? []).slice(-1)[0]
-    if (typeof m.setActiveEntityId === 'function') m.setActiveEntityId(next || 'dashboard')
-  }
-
-  const close = (tab: SessionTab) => {
-    const store = useChatStore.getState()
-    if (tab.kind === 'chat') {
-      useChatTabsStore.getState().remove(tab.key)
-      if (tab.active) {
-        const remaining = useChatTabsStore.getState().openIds
-        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
-        else leaveChatView()
-      }
-    } else if (tab.kind === 'temp') {
-      if (store.mode === 'temp') {
-        const remaining = useChatTabsStore.getState().openIds
-        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
-        else leaveChatView()
-      }
-    } else if (tab.kind === 'new') {
-      if (store.mode === 'new') {
-        const remaining = useChatTabsStore.getState().openIds
-        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
-        else leaveChatView()
-      }
-    }
-  }
+  const activate = activateSessionTab
+  const close = closeSessionTab
 
   const dragRef = useRef<{ key: string; startX: number; moved: boolean } | null>(null)
   const startReorderDrag = (e: React.MouseEvent, key: string, kind: SessionTab['kind']) => {

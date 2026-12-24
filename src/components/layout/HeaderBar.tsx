@@ -3,7 +3,7 @@
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
-import { ChatSessionTabs, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
+import { ChatSessionTabs, activateSessionTab, closeSessionTab, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
 import { usePaneStore } from '@/data/paneStore';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
@@ -855,8 +855,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   // Main tab sizing: smart widths (active keeps its name, short inactive never shrink, long ones
   // share a fade cap, tabs shrink to one character before moving into the overflow chevron).
+  const CHAT_TAB_PREFIX = 'chat:';
   const mainHasClose = visibleTabIds.length > 1;
-  const mainItems: TabLayoutItem[] = visibleTabIds.map(id => {
+  const mainDocItems: TabLayoutItem[] = visibleTabIds.map(id => {
     const meta = getTabMeta(id);
     const ent = entities.find(e => e.id === id);
     const isActive = activeTabId === id;
@@ -868,6 +869,14 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       min: minTabWidth({ controls, close: mainHasClose }),
     };
   });
+  // Unified strip: chat session tabs and document tabs share the single fullscreen header row.
+  const chatHeaderItems: TabLayoutItem[] = chatSessionTabs.tabs.map(ct => ({
+    key: CHAT_TAB_PREFIX + ct.key,
+    active: isChatMainView && ct.active,
+    natural: estimateTabWidth(ct.title.length, { controls: 0, close: true, max: isChatMainView && ct.active ? 240 : 190 }),
+    min: minTabWidth({ close: true }),
+  }));
+  const mainItems: TabLayoutItem[] = [...chatHeaderItems, ...mainDocItems];
   const MAIN_CTRLS_W = 78; // overflow chevron + new tab + gaps, rendered inline after the last tab
   const mainLayout = layoutTabs(Math.max(0, mainClipW - MAIN_CTRLS_W), mainItems, M);
   const mainVisibleTabIds = mainLayout.visible;
@@ -933,8 +942,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         {!splitViewActive && (
           <>
             <div ref={setClipRow} className="flex flex-1 min-w-0 items-center h-full overflow-hidden" style={{ gap: M }}>
-              {isChatMainView && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
-              {!isChatMainView && !hasHydrated && (
+              {!hasHydrated && (
                 <div className="flex gap-[6px] items-center h-full">
                   {[1, 2, 3].map(i => (
                     <div key={i} className="flex items-center gap-[5px] h-[30px] px-3 rounded-[8px]" style={{ backgroundColor: 'var(--bone-5)' }}>
@@ -945,7 +953,54 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 </div>
               )}
 
-              {!isChatMainView && hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
+              {hasHydrated && mainVisibleTabIds.map((tabId, idx) => {
+                if (tabId.startsWith(CHAT_TAB_PREFIX)) {
+                  const ckey = tabId.slice(CHAT_TAB_PREFIX.length);
+                  const ct = chatSessionTabs.tabs.find(t => t.key === ckey);
+                  if (!ct) return null;
+                  const cw = mainLayout.widths[tabId] ?? 0;
+                  const cactive = isChatMainView && ct.active;
+                  return (
+                    <div
+                      key={tabId}
+                      data-tab-id={tabId}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('[data-close]')) return;
+                        if (!cactive) activateSessionTab(ct);
+                      }}
+                      className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
+                      style={{ height: BAR_H, zIndex: cactive ? 20 : 10, flex: '0 0 auto', maxWidth: cw }}
+                    >
+                      <div className={cn(
+                        "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none",
+                        cactive ? "border-[var(--bone-10)] bg-sidebar" : "group-hover:bg-[var(--hover-bg)]"
+                      )} />
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+                        {ct.dot ? (
+                          <span className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', ct.dot.cls)} />
+                        ) : (
+                          <MessageCircle strokeWidth={2} className={cn('block shrink-0', cactive ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')} style={{ width: 18, height: 18 }} />
+                        )}
+                        <FadingText
+                          text={ct.title}
+                          className={cn("flex-1 min-w-0 font-normal", cactive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
+                          style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
+                        />
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            data-close="true"
+                            onMouseDown={e => e.stopPropagation()}
+                            onClick={e => { e.stopPropagation(); closeSessionTab(ct); }}
+                            aria-label={`Close ${ct.title}`}
+                            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] opacity-60 hover:opacity-100"
+                          >
+                            <X strokeWidth={2.5} className="block w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
                 const isActive = activeTabId === tabId;
                 const isDragged = drag?.id === tabId;
                 const isReleased = release?.id === tabId;
@@ -1052,7 +1107,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 );
               })}
 {/* Right cluster: overflow chevron (always visible) + new tab */}
-            <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6, display: isChatMainView ? 'none' : undefined }}>
+            <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6 }}>
               {mainHiddenTabIds.length > 0 && (
                 <Tooltip content="More tabs">
                   <button
@@ -1216,6 +1271,18 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           onMouseDown={e => e.stopPropagation()}
         >
           {mainHiddenTabIds.map(id => {
+            if (id.startsWith(CHAT_TAB_PREFIX)) {
+              const ct = chatSessionTabs.tabs.find(t => t.key === id.slice(CHAT_TAB_PREFIX.length));
+              if (!ct) return null;
+              return (
+                <div key={id} className="flex items-center gap-1">
+                  <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { activateSessionTab(ct); setMainMenu(null); }}>
+                    {ct.dot ? <span className={cn('h-[6px] w-[6px] shrink-0 rounded-full', ct.dot.cls)} /> : <MessageCircle strokeWidth={2} className="shrink-0" />}
+                    <span className="min-w-0 flex-1 truncate">{ct.title}</span>
+                  </button>
+                </div>
+              );
+            }
             const meta = getTabMeta(id);
             const Icon = meta.Icon;
             const color = pageIconColor(entities.find(e => e.id === id));
