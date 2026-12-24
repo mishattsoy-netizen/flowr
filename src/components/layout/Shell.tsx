@@ -515,7 +515,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   setIsLeftHovered(false);
                 }}
                 className={cn(
-                  "group/resizer hidden md:block w-2.5 h-full absolute -right-[5px] top-0 z-50",
+                  "group/resizer hidden md:block w-2.5 h-full absolute -right-[9px] top-0 z-50",
                   (isLeftHovered || isResizingLeft) && "cursor-col-resize"
                 )}
               >
