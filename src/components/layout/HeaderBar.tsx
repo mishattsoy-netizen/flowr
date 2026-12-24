@@ -196,7 +196,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
   if (!colId || colId === 'chat') return null;
   const btn = cn(
-    'flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
+    'flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
     'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
   );
   void isDesktopEnv;
@@ -326,7 +326,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
           )}
         >
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px]"
+            className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px]"
             style={{ backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`, color: item.color }}
           >
             <item.Icon strokeWidth={2} className="h-4 w-4" />
@@ -822,7 +822,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   };
 
   const btnCls = (ok: boolean) =>
-    `flex items-center justify-center w-7 h-7 rounded-[8px] [-webkit-app-region:no-drag] ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-[opacity,background-color]' : 'text-border opacity-30 cursor-default'}`;
+    `flex items-center justify-center w-[22px] h-[22px] rounded-[5px] [-webkit-app-region:no-drag] ${ok ? 'text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] cursor-pointer transition-[opacity,background-color]' : 'text-border opacity-30 cursor-default'}`;
   const getSafeRightPadding = () => {
     if (!isDesktopEnv) return undefined;
     const isMacGap = isMac || isFullscreen;
@@ -883,13 +883,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className="flex items-center gap-1 shrink-0 z-10">
           <button
             onClick={toggleSidebar}
-            className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <PanelLeft strokeWidth={2} className="w-4 h-4" />
           </button>
           <button
             onClick={toggleCommandPalette}
-            className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
+            className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
             <Search strokeWidth={2} className="w-4 h-4" />
           </button>
@@ -1046,7 +1046,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       setMainMenu(m => (m ? null : { x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)), y: r.bottom + 6 }));
                     }}
                     className={cn(
-                      "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                      "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
                       mainMenu ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                     )}
                   >
@@ -1058,7 +1058,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 aria-label="New tab"
                 onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
                 className={cn(
-                  "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                  "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
                   newItemPopup ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                 )}
               >
@@ -1086,7 +1086,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
-                          "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
+                          "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color]",
                           columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
@@ -1124,7 +1124,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
                         }}
                         className={cn(
-                          "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
+                          "flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color]",
                           columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
                         )}
                       >
@@ -1155,7 +1155,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div className={cn("flex items-center gap-1 shrink-0 z-40 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
           <PaneOptionsButton />
           <Tooltip content="Exit split view">
-            <button onClick={toggleSplitView} className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
+            <button onClick={toggleSplitView} className="flex items-center justify-center w-[22px] h-[22px] rounded-[5px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
               <Columns2 strokeWidth={2} className="block w-4 h-4" />
             </button>
           </Tooltip>
@@ -1169,7 +1169,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             <button
               onClick={e => { e.stopPropagation(); toggleSplitView(); }}
               className={cn(
-                `flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
+                `flex items-center justify-center text-[var(--bone-100)] rounded-[5px] shrink-0 transition-opacity ${isDesktopEnv ? 'w-[22px] h-[22px]' : 'w-[22px] h-[22px]'}`,
                 "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
               )}
             >

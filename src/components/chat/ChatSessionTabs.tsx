@@ -29,7 +29,7 @@ export interface SessionTab {
 const CHAT_ICON_COLOR = '#22c55e'
 
 const BAR_BTN =
-  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 const CTRL_BTN =
   'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
 const TAB_TEXT_STYLE: React.CSSProperties = {

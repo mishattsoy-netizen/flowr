@@ -40,7 +40,7 @@ const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'pl
 
 /** Header button look (shared with HeaderBar): 28px box, 8px radius, soft hover. */
 export const BAR_BTN =
-  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
   'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
