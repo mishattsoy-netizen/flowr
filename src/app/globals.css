@@ -3494,3 +3494,13 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* Electron marks mouse-clicked buttons as :focus-visible when the window gains focus, which flashes the
+   white UA ring on tabs, chips and header buttons. Suppress it for all button-like chrome; inputs and
+   editable text keep their own focus styles. */
+button:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible,
+summary:focus-visible {
+  outline: none !important;
+}
