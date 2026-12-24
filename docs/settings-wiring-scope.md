@@ -48,7 +48,8 @@ Dead keys in `flowr.yaml` today: `web.extract_timeout`, `agent.max_hops`, `agent
 
 ## Phase A — foundation (no user-visible change)
 
-### Task A.1: Config sections for the new settings + shared save hook
+### Task A.1: Config sections for the new settings + shared save hook ✅ done (`d8a69d8`)
+*(The `useConfigSection` hook was deferred to B.1 — it is written with its first real page consumer.)*
 **Schema** (`schemas.ts`): add
 - `profile: { name: '' }`
 - `ui.startup: { view: 'last' }` (`'last' | 'home'`)
