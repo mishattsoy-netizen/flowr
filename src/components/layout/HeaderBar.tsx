@@ -619,7 +619,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     const origIndex = order.indexOf(tabId);
     if (origIndex === -1) return;
 
-    const els = Array.from(container.querySelectorAll('[data-tab-id]')) as HTMLElement[];
+    const els = Array.from(container.querySelectorAll('[data-tab-id]:not([data-tab-id^="chat:"])')) as HTMLElement[];
     const draggedEl = els.find(el => el.getAttribute('data-tab-id') === tabId);
     if (!draggedEl) return;
 

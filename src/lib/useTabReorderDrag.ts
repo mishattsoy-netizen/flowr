@@ -49,25 +49,37 @@ export function useTabReorderDrag(opts: {
     draggedRef.current = false
     setRelease(null)
 
+    const strip = container.getBoundingClientRect()
+    const minDx = strip.left - rects[orig].left
+    const maxDx = strip.right - rects[orig].right
+    let rafId = 0
+    const flush = () => {
+      rafId = 0
+      setDrag({ key, orig, target, dx, width })
+    }
     const onMove = (ev: MouseEvent) => {
-      dx = ev.clientX - startX
-      if (!moved && Math.abs(dx) < 4) return
+      const rawDx = ev.clientX - startX
+      if (!moved && Math.abs(rawDx) < 4) return
       moved = true
       draggedRef.current = true
+      // keep the dragged chip inside the strip (never slides under the header edges)
+      dx = Math.max(minDx, Math.min(maxDx, rawDx))
+      const px = startX + dx
       let t = orig
       for (let i = 0; i < rects.length; i++) {
         if (i === orig) continue
         const c = rects[i].left + rects[i].width / 2
-        if (i < orig && ev.clientX < c) t = Math.min(t, i)
-        if (i > orig && ev.clientX > c) t = Math.max(t, i)
+        if (i < orig && px < c) t = Math.min(t, i)
+        if (i > orig && px > c) t = Math.max(t, i)
       }
       target = t
-      setDrag({ key, orig, target, dx, width })
+      if (!rafId) rafId = requestAnimationFrame(flush)
     }
 
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0 }
       if (!moved || target === orig) {
         setDrag(null)
         draggedRef.current = false
