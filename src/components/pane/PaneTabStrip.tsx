@@ -6,14 +6,12 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
-  BookOpen,
   ChevronDown,
   File as FileIcon,
   Globe,
   Lock,
   MoreHorizontal,
   MoreVertical,
-  Pencil,
   Pin,
   Plus,
   RotateCcw,
@@ -46,9 +44,9 @@ export const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
-  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
 const FOCUS_BTN =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
+  'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
 
 /** Title span: one line, hidden overflow (mask applied by FadingText), tiny optical top offset. */
 const TAB_TEXT_STYLE: React.CSSProperties = {
@@ -67,48 +65,27 @@ function labelFor(t: PaneTarget): string {
 /** Page options (⋯) + read/edit toggle for the active entity tab, inside the tab next to ×. */
 function PaneEntityControls({ entityId }: { entityId: string }) {
   const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; type?: string }>
-  const readModeStates = useStore((s) => s.readModeStates)
-  const setReadMode = useStore((s) => s.setReadMode)
   const openContextMenu = useStore((s) => s.openContextMenu)
   const contextMenu = useStore((s) => s.contextMenu)
   if (NO_ENTITY_CONTROLS.has(entityId)) return null
   const ent = entities.find((e) => e.id === entityId)
   if (!ent) return null
-  const isNote = ent.type === 'note'
-  const isRead = !!readModeStates[entityId]
   const isOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab'
   return (
-    <>
-      {isNote ? (
-        <Tooltip content={isRead ? 'Switch to Edit mode' : 'Switch to Read mode'} delay={400} position="bottom">
-          <button
-            type="button"
-            aria-label={isRead ? 'Switch to edit mode' : 'Switch to read mode'}
-            onClick={(e) => {
-              e.stopPropagation()
-              setReadMode(entityId, !isRead)
-            }}
-            className={cn(CTRL_BTN, 'opacity-60 hover:opacity-100')}
-          >
-            {isRead ? <BookOpen className="block w-4 h-4" strokeWidth={2} /> : <Pencil className="block w-4 h-4" strokeWidth={2} />}
-          </button>
-        </Tooltip>
-      ) : null}
-      <Tooltip content="Options" delay={400} position="bottom">
-        <button
-          type="button"
-          aria-label="Tab options"
-          onClick={(e) => {
-            e.stopPropagation()
-            const r = e.currentTarget.getBoundingClientRect()
-            openContextMenu(entityId, r.left, r.bottom + 6, 'tab')
-          }}
-          className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
-        >
-          <MoreHorizontal className="block w-4 h-4" strokeWidth={2} />
-        </button>
-      </Tooltip>
-    </>
+    <Tooltip content="Options" delay={400} position="bottom">
+      <button
+        type="button"
+        aria-label="Tab options"
+        onClick={(e) => {
+          e.stopPropagation()
+          const r = e.currentTarget.getBoundingClientRect()
+          openContextMenu(entityId, r.left, r.bottom + 6, 'tab')
+        }}
+        className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
+      >
+        <MoreHorizontal className="block w-4 h-4" strokeWidth={2} />
+      </button>
+    </Tooltip>
   )
 }
 
@@ -122,7 +99,6 @@ export function PaneOptionsButton() {
   const focus = usePaneStore((s) => s.focus)
   const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; title?: string; type?: string }>
   const locked = useStore((s) => s.splitViewLocked === 'right')
-  const readModeStates = useStore((s) => s.readModeStates)
   const btnRef = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
@@ -149,8 +125,6 @@ export function PaneOptionsButton() {
   const activeTarget: PaneTarget | null = activeFocus ? (focus?.target ?? null) : (activeTab?.target ?? null)
   const activeEntityId = activeTarget?.kind === 'entity' ? activeTarget.entityId : null
   const activeEntity = activeEntityId ? entities.find((e) => e.id === activeEntityId) : undefined
-  const isNote = activeEntity?.type === 'note'
-  const isReadMode = activeEntityId ? !!readModeStates[activeEntityId] : false
   const canEntityOptions = !!activeEntityId && !NO_ENTITY_CONTROLS.has(activeEntityId!) && !!activeEntity
 
   const openMenu = (e: React.MouseEvent) => {
@@ -200,11 +174,6 @@ export function PaneOptionsButton() {
             {canEntityOptions && activeEntityId ? (
               <>
                 {item('options', MoreHorizontal, 'Options…', () => useStore.getState().openContextMenu(activeEntityId, menu.x, menu.y + 24, 'tab'))}
-                {isNote
-                  ? item('readmode', isReadMode ? BookOpen : Pencil, isReadMode ? 'Switch to edit mode' : 'Switch to read mode', () =>
-                      useStore.getState().setReadMode(activeEntityId, !isReadMode),
-                    )
-                  : null}
               </>
             ) : null}
             {item('lock', Lock, locked ? 'Unlock column' : 'Lock column', toggleRightLock)}
@@ -333,7 +302,7 @@ export function PaneTabStrip({
     if (t.kind !== 'entity' || NO_ENTITY_CONTROLS.has(t.entityId)) return 0
     const ent = entities.find((e) => e.id === t.entityId)
     if (!ent) return 0
-    return ent.type === 'note' ? 2 : 1
+    return 1
   }
 
   const focusTitle = focus ? labelFor(focus.target) : ''
@@ -395,7 +364,7 @@ export function PaneTabStrip({
         key={tab.id}
         style={{ width, flex: '0 0 auto' }}
         className={cn(
-          'group relative flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
             : 'pr-1 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -451,7 +420,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
+          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',

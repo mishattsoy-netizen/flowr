@@ -74,9 +74,7 @@ function ConcaveCorner({ side, r = 12, isDragOver }: { side: 'left' | 'right'; r
 
 
 /** In-tab page controls (active tab / split column tab): read-edit toggle for notes, \u22ef options. */
-const TabEntityControls = ({ entityId, compact }: { entityId: string; compact?: boolean }) => {
-  const isReadMode = useStore(s => !!s.readModeStates[entityId]);
-  const setReadMode = useStore(s => s.setReadMode);
+const TabEntityControls = ({ entityId }: { entityId: string; compact?: boolean }) => {
   const entities = useStore(s => s.entities);
   const openContextMenu = useStore(s => s.openContextMenu);
   const contextMenu = useStore(s => s.contextMenu);
@@ -84,40 +82,26 @@ const TabEntityControls = ({ entityId, compact }: { entityId: string; compact?: 
   if (!entityId || ['dashboard', 'chat', 'tracker', 'brain', 'plugins'].includes(entityId)) return null;
   const ent = entities.find(e => e.id === entityId);
   if (!ent) return null;
-  const isNote = ent.type === 'note';
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
 
-  const ctrlBtn = "flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]";
-
   return (
-    <>
-      {isNote && !compact && (
-        <Tooltip content={isReadMode ? "Switch to Edit mode" : "Switch to Read mode"}>
-          <button
-            onMouseDown={e => e.stopPropagation()}
-            onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
-            aria-label={isReadMode ? "Switch to edit mode" : "Switch to read mode"}
-            className={cn(ctrlBtn, "opacity-60 hover:opacity-100")}
-          >
-            {isReadMode ? <BookOpen className="w-4 h-4" strokeWidth={2} /> : <Pencil className="w-4 h-4" strokeWidth={2} />}
-          </button>
-        </Tooltip>
-      )}
-      <Tooltip content="Options">
-        <button
-          onMouseDown={e => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            const rect = e.currentTarget.getBoundingClientRect();
-            openContextMenu(entityId, rect.left, rect.bottom + 6, 'tab');
-          }}
-          aria-label="Tab options"
-          className={cn(ctrlBtn, isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-60 hover:opacity-100")}
-        >
-          <MoreHorizontal className="w-4 h-4" strokeWidth={2} />
-        </button>
-      </Tooltip>
-    </>
+    <Tooltip content="Options">
+      <button
+        onMouseDown={e => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          openContextMenu(entityId, rect.left, rect.bottom + 6, 'tab');
+        }}
+        aria-label="Tab options"
+        className={cn(
+          "flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]",
+          isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-60 hover:opacity-100"
+        )}
+      >
+        <MoreHorizontal className="block w-4 h-4" strokeWidth={2} />
+      </button>
+    </Tooltip>
   );
 };
 
@@ -187,7 +171,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             onMouseDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
             aria-label={`Close ${stripHtml(title || '')}`}
-            className="flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
+            className="flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
           >
             <X strokeWidth={2.5} className="w-3.5 h-3.5" />
           </button>
@@ -808,7 +792,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     const meta = getTabMeta(id);
     const ent = entities.find(e => e.id === id);
     const isActive = activeTabId === id;
-    const controls = isActive && ent ? (ent.type === 'note' ? 2 : 1) : 0;
+    const controls = isActive && ent ? 1 : 0;
     return {
       key: id,
       active: isActive,
@@ -973,7 +957,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
                             aria-label={`Close ${stripHtml(title || '')}`}
                             className={cn(
-                              "flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                              "flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
                               isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
                             )}
                           >
@@ -1023,10 +1007,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           </>
         )}
 
-        {splitViewActive && (
-          <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: '8px', display: 'grid', gridTemplateColumns: `${splitViewPosition}fr ${100 - splitViewPosition}fr` }}>
+        {splitViewActive && !isDesktopEnv && (
+          <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: 0 }}>
             {/* Proportional halves of the header's tab area (matches the split ratio; the split-controls cluster is reserved via the right half's padding). */}
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
@@ -1053,17 +1037,51 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 84 : 68) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
-              {isDesktopEnv ? (
-                <PaneTabStrip
-                  variant="header"
-                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
-                />
-              ) : null}
-            </div>
+            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: 8, overflow: 'clip', overflowClipMargin: '2px' }} />
           </div>
         )}
       </div>
+
+      {/* Desktop split header: aligned pixel-exact above its own column (same x and width as SplitViewLayout columns) */}
+      {splitViewActive && isDesktopEnv && (
+        <div className="hidden md:flex absolute z-20 items-stretch h-full" style={{ left: (leftWidth || 0) + 16, right: 16, top: 0 }}>
+          <div className="flex items-stretch h-full w-full min-w-0" style={{ gap: 8 }}>
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - 4px)`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? 30 : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+              <div className="flex items-end h-full min-w-0 gap-[6px]">
+                {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
+                {splitViewLeftId !== 'chat' && (
+                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
+                    <Tooltip content="Open in column">
+                      <button
+                        aria-label="Open in column"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (columnPicker) return void setColumnPicker(null);
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
+                        }}
+                        className={cn(
+                          "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
+                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                        )}
+                      >
+                        <Plus strokeWidth={2} className="block w-4 h-4" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                )}
+                <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
+              </div>
+            </div>
+            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
+              <PaneTabStrip
+                variant="header"
+                onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Split View Toggle */}
       {splitViewActive ? (
