@@ -985,8 +985,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
       const cols = table.rows[clamp(index, 0, rows - 1)]?.cells.length ?? 1;
       const { canUp, canDown } = tableBlockBounds(editor, table);
       const width = 226;
-      const height = 360;
-      const x = clamp(rect.left - 8, 8, Math.max(8, window.innerWidth - width - 8));
+      // Header (~22px) + 5 items × 30px + divider (~9px) + delete item 30px + gaps/padding.
+      const height = 246;
+      const x = clamp(rect.left + rect.width / 2 - width / 2, 8, Math.max(8, window.innerWidth - width - 8));
       let y = rect.bottom + 8;
       if (y + height > window.innerHeight - 8) y = Math.max(8, rect.top - height - 8);
       setMenu({ kind, index, table, x, y, rowCount: rows, colCount: cols, canUp, canDown });
@@ -1450,6 +1451,13 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const settingsBorder = settingsTable
     ? settingsTable.getAttribute('data-table-border') || 'grid'
     : 'grid';
+  const colHandleActive = !!menu && menu.table === tableEl && menu.kind === 'col' && menu.index === cell.col;
+  const rowHandleActive = !!menu && menu.table === tableEl && menu.kind === 'row' && menu.index === cell.row;
+  const activeHandleStyle = {
+    borderColor: 'rgba(77,163,255,0.55)',
+    backgroundColor: 'rgba(77,163,255,0.075)',
+    color: '#4DA3FF',
+  } as const;
 
   return createPortal(
     <div
@@ -1647,7 +1655,11 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-7 w-9 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]">
+            <span
+              data-active={colHandleActive ? 'true' : undefined}
+              className="flex h-4 w-6 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]"
+              style={colHandleActive ? activeHandleStyle : undefined}
+            >
               <HandleGlyph orientation="column" />
             </span>
           </button>
@@ -1721,7 +1733,11 @@ export function TableChrome({ editor }: { editor: Editor }) {
             }}
             className="group/handle flex h-8 w-7 cursor-grab items-center justify-center bg-transparent"
           >
-            <span className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]">
+            <span
+              data-active={rowHandleActive ? 'true' : undefined}
+              className="flex h-6 w-4 items-center justify-center rounded-[6px] border border-[var(--bone-10)] bg-[var(--surface-nested)] text-[var(--bone-60)] transition-colors duration-150 group-hover/handle:border-[var(--bone-15)] group-hover/handle:bg-[var(--surface-nested-hover)] group-hover/handle:text-[var(--bone-70)]"
+              style={rowHandleActive ? activeHandleStyle : undefined}
+            >
               <HandleGlyph orientation="row" />
             </span>
           </button>
