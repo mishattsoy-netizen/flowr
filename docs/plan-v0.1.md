@@ -796,6 +796,22 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 
 ---
 
+### Task 5m.7: Files, viewer & pills — see `docs/code-mode-scope.md` §1, §2, §4, §5
+- [ ] **5m.7a** Viewer registry in the split pane: `skill` view, read-only markdown, PDF, sandboxed HTML, image/audio/video, read-only text/code (2 MB cap, Open in VS Code / default app), `diff` (git HEAD or pre-edit snapshot); tab rules — Preview singleton, normal tabs (cap 6, LRU, dirty/pinned protected, dedupe, cross-pane note rule), one Focus tab reused by pills/`open_in_split` (+ Keep), overflow `»N` menu, context menu, per-vault persistence, split off/on + fullscreen keep state.
+- [ ] **5m.7b** Drop-in files: drag a file in → opens in the pane (vault or PC path; external → "Save a copy to vault").
+- [ ] **5m.7c** Tools (capability `app`): `open_in_split` / `close_split` / `set_split`; `read_file` / `write_file` / `edit_file` / `list_files` with allowed roots (vault + home, `files.roots`), write-outside-vault = approval card; `run_command` workdir allowed in roots + `background: true` + `list_processes` + `stop_process`; labels, prompt rules, tests.
+- [ ] **5m.7d** Pills: `flowr:skill/<slug>`, `flowr:file/<path>` (icon by extension), chat pill click opens the split (Ctrl/⌘ = main); write tools return a ready pill; prompt rule to cite answers as pills; fix `document-pdf` + coding-bundle file wording to use the file tools.
+
+### Task 5m.8: Code mode — see `docs/code-mode-scope.md` §3, §4
+- [ ] **5m.8a** Chat ↔ Code skin toggle (preference): technical process lines (Write/Edit/Run + diffstat, monospace path, expandable output, "Updated plan N items", time + tokens); final answer stays readable Markdown.
+- [ ] **5m.8b** Right-column dock (Code mode only): `Terminal / Activity` (agent command stream; later interactive xterm) + `Plan & Tasks` (5m.6 plan + background jobs + delegated children), collapsible/resizable/remembered, collapsed summary line.
+- [ ] **5m.8c** Step lines open `diff` tabs; Preview = browser tab on the dev server (`open_in_split { kind: 'url' }`).
+- [ ] **5m.8d** Session-scoped approval override: composer picker "this chat" mode sent per chat request (`approvalMode`), resets on restart/chat switch, "(this chat)" hint, Settings stays default. Same value in Chat and Code modes.
+
+### Task 5m.9: Import-to-note — see `docs/code-mode-scope.md` §6
+- [ ] **5m.9a** Tool `convert_markdown({ content, from: 'obsidian' | 'html' | 'plain' })` → `{ markdown, changes[] }` (wikilinks→flowr links when the target exists, embeds→assets, callouts→blockquotes, ==x==→colour span, frontmatter→title/tags, dataview removed, H4–H6, ~sub~/^sup~, footnotes). Tests.
+- [ ] **5m.9b** Core skill `import-to-note` (Obsidian/other .md, .txt, articles via `web_extract`, .html, PDF text layer, images/screenshots via vision or say vision is needed, scanned PDF → say OCR not available); writes a clean note in `notes/` via `create_content`; NOTICE/plan note; tests.
+
 ## Slice 5q — Design systems, design bundle, Flowr guide & doctor
 
 Scope: `docs/agent-internals-scope.md` §5A. Runs right after 5m (before 5n): visuals are the owner's top priority and this only depends on the skills runtime from 5m.
