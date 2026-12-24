@@ -494,7 +494,7 @@ export function ModelPickerChatsSection({
                 FOCUS_RING,
               )}
             >
-              Turn all off
+              Hide all
             </button>
             <button
               type="button"
@@ -506,7 +506,7 @@ export function ModelPickerChatsSection({
                 FOCUS_RING,
               )}
             >
-              Turn all on
+              Show all
             </button>
           </div>
         ) : undefined
