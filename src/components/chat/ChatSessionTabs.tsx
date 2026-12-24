@@ -31,7 +31,7 @@ const CHAT_ICON_COLOR = '#22c55e'
 const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 const CTRL_BTN =
-  'flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
 const TAB_TEXT_STYLE: React.CSSProperties = {
   fontSize: 15,
   lineHeight: 1,
@@ -285,7 +285,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                     type="button"
                     aria-label={`Close ${tab.title}`}
                     onClick={() => close(tab)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                   </button>
@@ -372,7 +372,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             onClick={openMenu}
             className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
           >
-            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
+            <ChevronDown className="block w-[15px] h-[15px]" strokeWidth={2} />
           </button>
         </Tooltip>
       ) : null}
@@ -384,7 +384,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           onClick={() => useChatStore.getState().newChat()}
           className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <Plus className="block w-4 h-4" strokeWidth={2} />
+          <Plus className="block w-[15px] h-[15px]" strokeWidth={2} />
         </button>
       </Tooltip>
 

@@ -44,9 +44,9 @@ export const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
-  'flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
 const FOCUS_BTN =
-  'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
+  'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
 
 /** Title span: one line, hidden overflow (mask applied by FadingText), tiny optical top offset. */
 const TAB_TEXT_STYLE: React.CSSProperties = {
@@ -83,7 +83,7 @@ function PaneEntityControls({ entityId }: { entityId: string }) {
         }}
         className={cn(CTRL_BTN, isOpen ? 'opacity-100 bg-[var(--bone-10)]' : 'opacity-60 hover:opacity-100')}
       >
-        <MoreHorizontal className="block w-4 h-4" strokeWidth={2} />
+        <MoreHorizontal className="block w-[15px] h-[15px]" strokeWidth={2} />
       </button>
     </Tooltip>
   )
@@ -208,7 +208,7 @@ export function PaneOptionsButton() {
           onClick={openMenu}
           className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <MoreVertical className="block w-4 h-4" strokeWidth={2} />
+          <MoreVertical className="block w-[15px] h-[15px]" strokeWidth={2} />
         </button>
       </Tooltip>
       {menuEl}
@@ -520,7 +520,7 @@ export function PaneTabStrip({
                     type="button"
                     aria-label={`Close ${title}`}
                     onClick={() => usePaneStore.getState().closeTab(tab.id)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                   </button>
@@ -578,7 +578,7 @@ export function PaneTabStrip({
             onClick={openOverflow}
             className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
           >
-            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
+            <ChevronDown className="block w-[15px] h-[15px]" strokeWidth={2} />
           </button>
         </Tooltip>
       ) : null}
@@ -590,7 +590,7 @@ export function PaneTabStrip({
           onClick={openNew}
           className={cn(BAR_BTN, picker ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <Plus className="block w-4 h-4" strokeWidth={2} />
+          <Plus className="block w-[15px] h-[15px]" strokeWidth={2} />
         </button>
       </Tooltip>
 
