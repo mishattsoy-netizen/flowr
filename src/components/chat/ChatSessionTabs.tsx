@@ -167,6 +167,8 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
 /** Activate a chat session tab (switch chat / new draft / temp chat). */
 export function activateSessionTab(tab: SessionTab): void {
   const store = useChatStore.getState()
+  const main = useStore.getState() as unknown as { activeEntityId?: string | null; setActiveEntityId?: (id: string) => void }
+  if (main.activeEntityId !== 'chat' && typeof main.setActiveEntityId === 'function') main.setActiveEntityId('chat')
   if (tab.kind === 'chat') {
     if (!tab.active) void store.openChat(tab.key)
   } else if (tab.kind === 'temp') {
@@ -271,7 +273,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
   const activate = activateSessionTab
   const close = closeSessionTab
 
-  const dragRef = useRef<{ key: string; startX: number; moved: boolean } | null>(null)
+  const dragRef = useRef<{ key: string; startX: number; moved: boolean; target?: string } | null>(null)
   const startReorderDrag = (e: React.MouseEvent, key: string, kind: SessionTab['kind']) => {
     if (e.button !== 0 || kind !== 'chat') return
     if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
@@ -288,13 +290,13 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
         return ev.clientX >= r.left && ev.clientX <= r.right
       })
       const targetKey = over?.getAttribute('data-session-tab')
-      if (targetKey && targetKey !== d.key && targetKey !== 'new' && targetKey !== 'temp') {
-        useChatTabsStore.getState().reorder(d.key, targetKey)
-      }
+      if (targetKey && targetKey !== 'new' && targetKey !== 'temp') d.target = targetKey
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      const d = dragRef.current
+      if (d?.moved && d.target && d.target !== d.key) useChatTabsStore.getState().reorder(d.key, d.target)
       setTimeout(() => { dragRef.current = null }, 0)
     }
     window.addEventListener('mousemove', onMove)

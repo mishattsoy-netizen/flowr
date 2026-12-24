@@ -358,7 +358,7 @@ export function PaneTabStrip({
     else setPicker((p) => (p ? null : { x, y }))
   }
 
-  const dragRef = useRef<{ id: string; startX: number; moved: boolean } | null>(null)
+  const dragRef = useRef<{ id: string; startX: number; moved: boolean; target?: string } | null>(null)
   const startReorderDrag = (e: React.MouseEvent, id: string) => {
     if (e.button !== 0) return
     if ((e.target as HTMLElement).closest('button[aria-label^="Close"], button[aria-label="Tab options"]')) return
@@ -375,11 +375,13 @@ export function PaneTabStrip({
         return ev.clientX >= r.left && ev.clientX <= r.right
       })
       const targetId = over?.getAttribute('data-pane-tab')
-      if (targetId && targetId !== d.id) usePaneStore.getState().reorderTab(d.id, targetId)
+      if (targetId) d.target = targetId
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      const d = dragRef.current
+      if (d?.moved && d.target && d.target !== d.id) usePaneStore.getState().reorderTab(d.id, d.target)
       setTimeout(() => { dragRef.current = null }, 0)
     }
     window.addEventListener('mousemove', onMove)
