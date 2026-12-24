@@ -1125,12 +1125,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   return (
     <aside
       ref={sidebarRef}
-      onMouseEnter={() => {
-        if (!isSidebarPinned && effectiveCollapsed) toggleSidebar();
-      }}
-      onMouseLeave={() => {
-        if (!isSidebarPinned && !effectiveCollapsed) toggleSidebar();
-      }}
       className={cn(
         "sidebar-root h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-normal",
         activeDragId && "is-dragging"
@@ -1179,6 +1173,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           <div className="flex flex-col items-center gap-[1px] w-full px-[10px] mt-2 mb-0.5 flex-none">
             <Tooltip content="Dashboard">
               <button
+                aria-label="Home"
+                aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'dashboard') ? 'page' : undefined}
                 onClick={() => {
                   setActiveEntityId('dashboard');
                   clearSelectedSidebarIds();
@@ -1195,6 +1191,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
             </Tooltip>
             <Tooltip content="Tasks">
               <button
+                aria-label="Tasks"
+                aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'tracker') ? 'page' : undefined}
                 onClick={() => {
                   setActiveEntityId('tracker');
                   clearSelectedSidebarIds();
@@ -1209,9 +1207,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                 <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
               </button>
             </Tooltip>
-            {!chatNavVisible && (
+            {chatNavVisible && (
               <Tooltip content="Chat">
                 <button
+                  aria-label="Chat"
+                  aria-current={((storeHydrated ? activeEntityId : inferredEntityId) === 'chat') ? 'page' : undefined}
                   onClick={() => {
                     setActiveEntityId('chat');
                     clearSelectedSidebarIds();
@@ -1351,22 +1351,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
               ? <ChatHistorySkeleton />
               : <SidebarSkeleton collapsed={effectiveCollapsed} inferredEntityId={inferredEntityId} />
           ) : effectiveCollapsed ? (
-            <div
-              className="flex-1 min-h-0 overflow-y-auto px-[10px] pb-1 flex flex-col items-center gap-[1px] w-full scrollbar-none"
-              style={{
-                maskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 16px), transparent)',
-                WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 16px), transparent)'
-              }}
-            >
-              <Tooltip content="Pinned items">
-                <button
-                  onClick={toggleSidebar}
-                  className="sidebar-item-row p-2 rounded-[var(--radius-8)] text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] w-10 h-10 flex items-center justify-center border border-transparent group"
-                >
-                  <Star strokeWidth={2} className="w-[18px] h-[18px]" />
-                </button>
-              </Tooltip>
-            </div>
+            // Compact strip: navigation lives in the icon column above; no lists or pinned rows here.
+            <div className="flex-1 min-h-0" />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
               {((activeEntityId === 'chat' || activeEntityId === 'brain') && !splitViewActive) ? (

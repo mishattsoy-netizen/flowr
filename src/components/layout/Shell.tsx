@@ -31,6 +31,16 @@ import { SmoothScroll } from './SmoothScroll';
 import { TooltipOverlayProvider } from './TooltipOverlayContext';
 import { Tooltip } from './Tooltip';
 
+// Left sidebar sizing: expanded mode is resizable; compact mode is a fixed icon strip.
+const SIDEBAR_MIN = 200;
+const SIDEBAR_MAX = 460;
+const SIDEBAR_COMPACT_W = 64;
+/** Dragging the expanded sidebar narrower than this snaps it into the compact strip. */
+const SIDEBAR_COLLAPSE_BELOW = 140;
+/** Dragging the compact strip wider than this expands it back to a full sidebar. */
+const SIDEBAR_EXPAND_ABOVE = 110;
+const clampSidebarWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w));
+
 export function Shell({ children, initialEntityId }: { children: React.ReactNode, initialEntityId?: string }) {
   const theme = useStore(state => state.theme);
   const interfaceSize = useStore(state => state.interfaceSize);
@@ -124,6 +134,10 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           // Command palette (default Ctrl+Space on Windows/Linux, ⌘+Space on macOS — editable in Settings → Shortcuts).
           e.preventDefault();
           toggleCommandPalette();
+        } else if (matchesShortcut(e, 'toggleSidebar')) {
+          // Expanded ↔ compact sidebar (default Mod+\ — editable in Settings → Shortcuts).
+          e.preventDefault();
+          toggleSidebar();
         }
       };
     window.addEventListener('keydown', handleNavigationShortcuts);
@@ -206,9 +220,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
     let w: number;
     if (hasHydrated) {
-      // On desktop (Electron), collapsed sidebar shows icon-only strip (64px or 0).
-      // On web, max-width handles the collapse animation, so always use sidebarWidth.
-      w = (isDesktop() && isSidebarCollapsed) ? (isTabsHeaderVisible ? 0 : 64) : sidebarWidth;
+      // Expanded = resizable width; compact = fixed icon strip (64px) on every platform.
+      w = isSidebarCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(sidebarWidth);
     } else {
       // Fallback: read localStorage directly when script didn't set it
       try {
@@ -224,11 +237,10 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
       } catch { w = 280; }
     }
     document.documentElement.style.setProperty('--sidebar-w', w + 'px');
-  }, [isSidebarCollapsed, isTabsHeaderVisible, sidebarWidth, hasHydrated]);
+  }, [isSidebarCollapsed, sidebarWidth, hasHydrated]);
 
   const isResizingLeftRef = useRef(false);
   const isResizingRightRef = useRef(false);
-  const rafRef = useRef<number | null>(null);
   const [isResizingLeft, setIsResizingLeft] = useState(false);
   const [isResizingRight, setIsResizingRight] = useState(false);
   const [isLeftHovered, setIsLeftHovered] = useState(false);
@@ -236,41 +248,35 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const leftHoverTimer = useRef<NodeJS.Timeout | null>(null);
   const rightHoverTimer = useRef<NodeJS.Timeout | null>(null);
 
-  // Hot-edge detection: expand unpinned collapsed sidebar when mouse approaches left edge
-  const edgeTriggeredRef = useRef(false);
-  useEffect(() => {
-    const handleEdgeMove = (e: MouseEvent) => {
-      const atEdge = e.clientX <= 8;
-      if (atEdge && isSidebarCollapsed && !isSidebarPinned && !edgeTriggeredRef.current) {
-        edgeTriggeredRef.current = true;
-        toggleSidebar();
-      } else if (!atEdge) {
-        edgeTriggeredRef.current = false;
-      }
-    };
-    document.addEventListener('mousemove', handleEdgeMove);
-    return () => document.removeEventListener('mousemove', handleEdgeMove);
-  }, [isSidebarCollapsed, isSidebarPinned, toggleSidebar]);
-
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizingLeftRef.current && !isResizingRightRef.current) return;
-      if (rafRef.current) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        if (isResizingLeftRef.current) {
-          setSidebarWidth(Math.min(Math.max(e.clientX, 250), 320));
+      // Update directly (no rAF gate): React/zustand coalesce updates, and rAF is paused
+      // in hidden/occluded windows, which would freeze resizing.
+      if (isResizingLeftRef.current) {
+        // Sidebar starts after the 8px shell gutter; width follows the cursor.
+        const desired = e.clientX - 8;
+        const st = useStore.getState();
+        if (st.isSidebarCollapsed) {
+          // Drag the compact strip out to expand; below the threshold it stays a strip.
+          if (desired >= SIDEBAR_EXPAND_ABOVE) {
+            useStore.setState({ isSidebarCollapsed: false });
+            setSidebarWidth(clampSidebarWidth(Math.max(desired, SIDEBAR_MIN)));
+          }
+        } else if (desired < SIDEBAR_COLLAPSE_BELOW) {
+          // Dragging the expanded sidebar in snaps it into the compact icon strip.
+          useStore.setState({ isSidebarCollapsed: true });
+        } else {
+          setSidebarWidth(clampSidebarWidth(desired));
         }
-        if (isResizingRightRef.current) {
-          // Both panels share the same width, so always write to aiSidebarWidth
-          setAiSidebarWidth(Math.min(Math.max(window.innerWidth - e.clientX, 400), 500));
-        }
-      });
+      }
+      if (isResizingRightRef.current) {
+        // Both panels share the same width, so always write to aiSidebarWidth
+        setAiSidebarWidth(Math.min(Math.max(window.innerWidth - e.clientX, 400), 500));
+      }
     };
 
     const stopResize = () => {
       if (!isResizingLeftRef.current && !isResizingRightRef.current) return;
-      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
       isResizingLeftRef.current = false;
       isResizingRightRef.current = false;
       setIsResizingLeft(false);
@@ -302,7 +308,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const currentRightPanelWidth = currentAiSidebarWidth;
   const currentSidebarCollapsed = isSidebarCollapsed;
 
-  const leftWidth = currentSidebarCollapsed ? (isTabsHeaderVisible ? 0 : 64) : sidebarWidth;
+  const leftWidth = currentSidebarCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(sidebarWidth);
   const rightWidth = (isTaskPanelVisible || isAiPanelOpen) ? currentRightPanelWidth : 0;
 
   // Keep panel content visible for the full duration of the slide-out animation.
@@ -373,8 +379,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             )}
             style={isMobile ? undefined : {
               width: 'var(--sidebar-w, 280px)',
-              maxWidth: currentSidebarCollapsed ? (isTabsHeaderVisible ? '0px' : '64px') : 'var(--sidebar-w, 280px)',
-              transition: isResizingLeft ? 'none' : 'none',
+              maxWidth: currentSidebarCollapsed ? `${SIDEBAR_COMPACT_W}px` : 'var(--sidebar-w, 280px)',
+              transition: isResizingLeft ? 'none' : 'width 180ms ease, max-width 180ms ease',
             }}
           >
             <div className={cn(
@@ -383,37 +389,44 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             )}>
               <div className="h-full">
                 <ErrorBoundary label="sidebar" resetKey={activeEntityId ?? 'dashboard'}>
-                  <Sidebar forceFull={currentSidebarCollapsed && isTabsHeaderVisible} initialEntityId={initialEntityId} />
+                  <Sidebar initialEntityId={initialEntityId} />
                 </ErrorBoundary>
               </div>
             </div>
 
-            {/* Left Resizer Handle */}
-            {!isSidebarCollapsed && (
+            {/* Left Resizer Handle — drag to resize; drag in to snap into the compact strip, drag out to expand */}
+            {!isMobile && (
               <div
-                onMouseDown={() => {
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize sidebar"
+                aria-valuenow={leftWidth}
+                aria-valuemin={SIDEBAR_MIN}
+                aria-valuemax={SIDEBAR_MAX}
+                onMouseDown={(e) => {
+                  e.preventDefault();
                   isResizingLeftRef.current = true;
                   setIsResizingLeft(true);
                   document.body.style.cursor = 'col-resize';
                   document.body.style.userSelect = 'none';
                 }}
                 onPointerEnter={() => {
-                  leftHoverTimer.current = setTimeout(() => setIsLeftHovered(true), 150);
+                  leftHoverTimer.current = setTimeout(() => setIsLeftHovered(true), 120);
                 }}
                 onPointerLeave={() => {
                   if (leftHoverTimer.current) clearTimeout(leftHoverTimer.current);
                   setIsLeftHovered(false);
                 }}
                 className={cn(
-                  "hidden md:block w-2 h-full absolute -right-1 top-0 z-50 transition-colors duration-200",
+                  "group/resizer hidden md:block w-2.5 h-full absolute -right-[5px] top-0 z-50",
                   (isLeftHovered || isResizingLeft) && "cursor-col-resize"
                 )}
               >
                 <div className={cn(
-                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full",
-                  isResizingLeft 
-                    ? "w-[3px] bg-[var(--card-bg)] opacity-100" 
-                    : "w-[1px] opacity-0"
+                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full transition-colors duration-150",
+                  isResizingLeft
+                    ? "w-[3px] bg-[var(--bone-30)]"
+                    : "w-[2px] bg-[var(--bone-30)] opacity-0 group-hover/resizer:opacity-100"
                 )} />
               </div>
             )}
