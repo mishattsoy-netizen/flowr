@@ -148,24 +148,24 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
       >
         <div
           className={cn(
-            "absolute inset-x-0 top-[7px] bottom-[7px] rounded-[8px] transition-colors pointer-events-none",
+            "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
             isDragOver
               ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
               : "border border-[var(--bone-10)] bg-sidebar"
           )}
         />
-        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 3 }}>
+        <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
           {Icon && (
             <Icon
               strokeWidth={2}
-              style={{ width: 15, height: 15, flexShrink: 0, ...(color ? { color } : {}) }}
+              style={{ width: 16, height: 16, flexShrink: 0, ...(color ? { color } : {}) }}
               className={color ? "block" : "block text-[var(--bone-100)] opacity-90"}
             />
           )}
           <FadingText
             text={stripHtml(title || '')}
             className="flex-1 min-w-0 font-medium text-[var(--bone-100)]"
-            style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
+            style={{ fontSize: 14.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
           />
           <TabEntityControls entityId={tabId} />
           <button
@@ -982,7 +982,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                       <div
                         className={cn(
-                          "absolute inset-x-0 top-[7px] bottom-[7px] rounded-[8px] transition-colors pointer-events-none",
+                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
                           isActive
                             ? "border border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
@@ -990,7 +990,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       />
 
                       {/* ——— Content ——— */}
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 3 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
                         {Icon && (
                           <Icon
                             strokeWidth={2}
@@ -1005,7 +1005,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                             "flex-1 min-w-0 font-medium",
                             isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
                           )}
-                          style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
+                          style={{ fontSize: 14.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
                         />
 
                         {isActive && <TabEntityControls entityId={tabId} />}

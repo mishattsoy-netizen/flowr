@@ -50,7 +50,7 @@ const FOCUS_BTN =
 
 /** Title span: one line, hidden overflow (mask applied by FadingText), tiny optical top offset. */
 const TAB_TEXT_STYLE: React.CSSProperties = {
-  fontSize: 13.5,
+  fontSize: 14.5,
   lineHeight: 1,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -364,10 +364,10 @@ export function PaneTabStrip({
         key={tab.id}
         style={{ width, flex: '0 0 auto' }}
         className={cn(
-          'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'pr-[3px] border border-[var(--bone-10)] bg-sidebar'
-            : 'pr-[3px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
+            : 'pr-1 text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button
@@ -420,7 +420,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-[3px] transition-colors [-webkit-app-region:no-drag]',
+          'flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-1 pr-1 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',

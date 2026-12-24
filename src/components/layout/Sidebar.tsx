@@ -75,7 +75,7 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
       onClick={onClick}
       aria-label={tab.label}
       className={cn(
-        "sidebar-tab-btn relative z-10 flex-1 flex flex-nowrap items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide whitespace-nowrap",
+        "sidebar-tab-btn relative z-10 flex-1 flex flex-nowrap items-center justify-center py-[5px] rounded-[8px] transition-colors duration-150 font-semibold text-[14px] tracking-wide whitespace-nowrap",
         isActive
           ? "text-[var(--bone-100)]"
           : "text-[var(--bone-60)] hover:text-[var(--bone-100)]"

@@ -33,7 +33,7 @@ const BAR_BTN =
 const CTRL_BTN =
   'flex items-center justify-center w-6 h-6 shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
 const TAB_TEXT_STYLE: React.CSSProperties = {
-  fontSize: 13.5,
+  fontSize: 14.5,
   lineHeight: 1,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -311,7 +311,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               key={tab.key}
               style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
               className={cn(
-                'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-[3px] transition-colors',
+                'group relative flex h-8 min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors',
                 tab.active
                   ? 'border border-[var(--bone-10)] bg-sidebar'
                   : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
