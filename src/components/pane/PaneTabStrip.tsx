@@ -11,7 +11,6 @@ import {
   Globe,
   Lock,
   MoreHorizontal,
-  MoreVertical,
   Pin,
   Plus,
   RotateCcw,
@@ -208,7 +207,7 @@ export function PaneOptionsButton() {
           onClick={openMenu}
           className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <MoreVertical className="block w-[15px] h-[15px]" strokeWidth={2} />
+          <MoreHorizontal className="block w-[15px] h-[15px]" strokeWidth={2} />
         </button>
       </Tooltip>
       {menuEl}
