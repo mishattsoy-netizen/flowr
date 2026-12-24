@@ -1198,7 +1198,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       <RailButton label="Temp chat" icon={MessageCircleDashed} onClick={() => { clearSelectedSidebarIds(); startTempChat(); }} />
                       <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { setActiveEntityId('brain'); clearSelectedSidebarIds(); }} />
                     </>
-                  ) : onTracker ? (
+                  ) : onTracker && false ? (
                     <>
                       <RailButton
                         label="New task"
@@ -1713,7 +1713,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   </ScrollArea>
                 )}
                 </div>
-              ) : activeEntityId === 'tracker' ? (
+              ) : activeEntityId === '__never_tracker_sidebar__' ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     <button
