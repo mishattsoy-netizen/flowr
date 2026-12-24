@@ -3400,10 +3400,20 @@ html.flowr-cursor-col-resize * {
 .sidebar-tab-pill {
   transition: left 200ms cubic-bezier(.2, .7, .2, 1), width 200ms cubic-bezier(.2, .7, .2, 1);
 }
+.sidebar-tab-pill,
 .sidebar-tab-label {
-  transition: max-width 160ms ease, opacity 120ms ease;
+  /* labels follow the strip width per frame via --tab-label-max */
+  transition: none;
 }
-.resizing-active .sidebar-tab-pill,
-.resizing-active .sidebar-tab-label {
+/* Keep the sliding pill snappy while the sidebar is resized by its handle. */
+.resizing-active .sidebar-tab-pill {
   transition: none !important;
+}
+/* Compact rail / expanded content fade in when a mode switch swaps the DOM. */
+@keyframes sidebar-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sidebar-fade-in {
+  animation: sidebar-fade-in 140ms ease both;
 }

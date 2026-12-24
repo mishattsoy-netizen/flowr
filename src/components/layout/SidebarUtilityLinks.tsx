@@ -37,8 +37,8 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
 
   if (collapsed) {
     return (
-      <div className="mt-auto flex w-full flex-col items-center gap-1 px-3 pt-1">
-        <div className="mb-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-8)]" aria-hidden="true" />
+      <div className="sidebar-fade-in mt-auto flex w-full flex-col items-center gap-1 px-3 pt-1">
+        <div className="mb-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-15)]" aria-hidden="true" />
         <Tooltip content={`Search (${searchHint})`} delay={300}>
           <button
             type="button"

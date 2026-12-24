@@ -247,6 +247,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const [isRightHovered, setIsRightHovered] = useState(false);
   const leftHoverTimer = useRef<NodeJS.Timeout | null>(null);
   const rightHoverTimer = useRef<NodeJS.Timeout | null>(null);
+  /** Width being dragged (committed to the store on mouseup — not per mousemove). */
+  const pendingLeftWidthRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -260,13 +262,20 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           // Drag the compact strip out to expand; below the threshold it stays a strip.
           if (desired >= SIDEBAR_EXPAND_ABOVE) {
             useStore.setState({ isSidebarCollapsed: false });
-            setSidebarWidth(clampSidebarWidth(Math.max(desired, SIDEBAR_MIN)));
+            const w = clampSidebarWidth(Math.max(desired, SIDEBAR_MIN));
+            pendingLeftWidthRef.current = w;
+            setSidebarWidth(w);
           }
         } else if (desired < SIDEBAR_COLLAPSE_BELOW) {
           // Dragging the expanded sidebar in snaps it into the compact icon strip.
+          pendingLeftWidthRef.current = null;
           useStore.setState({ isSidebarCollapsed: true });
         } else {
-          setSidebarWidth(clampSidebarWidth(desired));
+          const w = clampSidebarWidth(desired);
+          pendingLeftWidthRef.current = w;
+          // Follow the cursor directly: updating the CSS variable avoids a React render per
+          // mousemove (the store commits once on mouseup), which keeps the drag smooth.
+          document.documentElement.style.setProperty('--sidebar-w', w + 'px');
         }
       }
       if (isResizingRightRef.current) {
@@ -277,6 +286,11 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
     const stopResize = () => {
       if (!isResizingLeftRef.current && !isResizingRightRef.current) return;
+      if (isResizingLeftRef.current && pendingLeftWidthRef.current != null) {
+        // Commit the dragged width once, on release.
+        setSidebarWidth(pendingLeftWidthRef.current);
+        pendingLeftWidthRef.current = null;
+      }
       isResizingLeftRef.current = false;
       isResizingRightRef.current = false;
       setIsResizingLeft(false);

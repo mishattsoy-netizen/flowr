@@ -57,7 +57,7 @@ function DroppableZone({ id, children, className }: { id: string, children: Reac
   return <div ref={ref} className={className}>{children}</div>;
 }
 
-function SidebarMainTab({ tab, isActive, onClick, iconOnly = false }: { tab: any, isActive: boolean, onClick: () => void, iconOnly?: boolean }) {
+function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolean, onClick: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -68,30 +68,36 @@ function SidebarMainTab({ tab, isActive, onClick, iconOnly = false }: { tab: any
     });
   }, [tab.id]);
 
-  const btn = (
+  return (
     <button
       ref={ref}
       data-tour-id={`nav-${tab.id}`}
       onClick={onClick}
       aria-label={tab.label}
       className={cn(
-        "relative z-10 flex-1 flex items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide",
-        iconOnly ? "gap-0" : "gap-1.5",
+        "relative z-10 flex-1 flex items-center justify-center py-2 rounded-[8px] transition-colors duration-150 font-semibold text-[13px] tracking-wide gap-0",
         isActive
           ? "text-[var(--bone-100)]"
           : "text-[var(--bone-60)] hover:text-[var(--bone-100)]"
       )}
     >
       <tab.icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+      {/* Pure-CSS responsive label: the label width is a continuous function of --sidebar-w and
+          --tab-count, so it shrinks to 0 (icons only) before the tabs run out of room — no
+          breakpoint, no JS, no re-render while dragging. */}
       <span
         className="sidebar-tab-label inline-block overflow-hidden whitespace-nowrap"
-        style={{ maxWidth: iconOnly ? 0 : 72, opacity: iconOnly ? 0 : 1 }}
+        style={{
+          maxWidth:
+            "clamp(0px, calc((calc((var(--sidebar-w, 280px) - 28px) / var(--tab-count, 3)) - 58px) * 11.4), 40px)",
+          marginLeft:
+            "clamp(0px, calc((calc((var(--sidebar-w, 280px) - 28px) / var(--tab-count, 3)) - 58px) * 0.8), 6px)",
+        }}
       >
         {tab.label}
       </span>
     </button>
   );
-  return iconOnly ? <Tooltip content={tab.label} delay={400}>{btn}</Tooltip> : btn;
 }
 
 /** Compact-strip icon button — 40×40 square, same style everywhere in the rail. */
@@ -128,7 +134,7 @@ function RailButton({
 
 /** Rail section divider — same width as the rail buttons (40px). */
 function RailDivider() {
-  return <div className="my-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-8)]" aria-hidden="true" />;
+  return <div className="my-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-15)]" aria-hidden="true" />;
 }
 
 function TrackerWorkspaceItem({
@@ -503,30 +509,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
   }, [isSidebarCollapsed, forceFull]);
   const effectiveCollapsed = forceFull ? false : renderCollapsed;
 
-  // Expanded tabs: drop the labels (icon-only) when the strip gets too narrow; hysteresis
-  // prevents toggling/twitching while dragging near the threshold. The observer is attached
-  // through a callback ref so it re-binds whenever the strip mounts (skeleton → real row).
-  const tabsRowRO = useRef<ResizeObserver | null>(null);
-  const chatNavRef = useRef(chatNavVisible);
-  chatNavRef.current = chatNavVisible;
-  const [iconOnlyTabs, setIconOnlyTabs] = useState(false);
-  const setTabsRowRef = useCallback((el: HTMLDivElement | null) => {
-    tabsRowRO.current?.disconnect();
-    tabsRowRO.current = null;
-    if (!el) return;
-    const update = () => {
-      const w = el.getBoundingClientRect().width;
-      const collapseAt = chatNavRef.current ? 212 : 156;
-      const expandAt = chatNavRef.current ? 228 : 172;
-      setIconOnlyTabs((cur) => (cur ? w < expandAt : w < collapseAt));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    tabsRowRO.current = ro;
-  }, []);
-  // Chat slice now lives in the vault-backed chat store (task 5.9); keep the same
-  // view-model field names below so the existing list/actions JSX stays unchanged.
   const rawChatConversations = useChatStore(state => state.conversations);
   const chatConversations = React.useMemo(
     () =>
@@ -1249,7 +1231,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
       <div className="flex-1 flex flex-col overflow-hidden min-h-0">
 
         {effectiveCollapsed ? (
-          <div className="flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
+          <div className="sidebar-fade-in flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
             {(() => {
               const eff = storeHydrated ? activeEntityId : inferredEntityId;
               const onChat = eff === 'chat' || eff === 'brain';
@@ -1309,7 +1291,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           </div>
         ) : (
           <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
-            <div ref={setTabsRowRef} className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]">
+            <div
+            style={{ "--tab-count": chatNavVisible ? 3 : 2 } as React.CSSProperties}
+            className="relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]"
+          >
               {/* Sliding Pill */}
               {(() => {
                 const mainTabs = chatNavVisible
@@ -1413,7 +1398,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
                     key={tab.id}
                     tab={tab}
                     isActive={isActive}
-                    iconOnly={iconOnlyTabs}
                     onClick={() => {
                       setActiveEntityId(tab.id as any);
                       clearSelectedSidebarIds();
@@ -2327,7 +2311,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
       </div>
 
       {effectiveCollapsed && (
-        <div className="flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
+        <div className="sidebar-fade-in flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
           <RailButton
             label="Switch vault"
             icon={ChevronsUpDown}
