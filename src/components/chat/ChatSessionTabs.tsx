@@ -27,7 +27,6 @@ export interface SessionTab {
   branched?: boolean
 }
 
-const CHAT_ICON_COLOR = '#22c55e'
 
 const BAR_BTN =
   'flex items-center justify-center w-8 h-8 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
@@ -301,7 +300,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                       setMenu(null)
                     }}
                   >
-                    <Icon strokeWidth={2} style={tab.kind === 'chat' ? { color: CHAT_ICON_COLOR, opacity: 1 } : undefined} />
+                    <Icon strokeWidth={2} className={tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)]'} />
                     <span className="min-w-0 flex-1 truncate">{tab.title}</span>
                   </button>
                   <button
@@ -357,16 +356,17 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                 }}
                 className="flex min-w-0 flex-1 items-center gap-[6px] text-left"
               >
-                <Icon
-                  className={cn('block shrink-0', tab.kind === 'chat' ? undefined : tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
-                  style={{ width: 18, height: 18, ...(tab.kind === 'chat' ? { color: CHAT_ICON_COLOR } : {}) }}
-                  strokeWidth={2}
-                />
                 {tab.dot ? (
                   <Tooltip content={tab.dot.label} delay={400} position="bottom">
-                    <span aria-label={tab.dot.label} className={cn('mx-0.5 h-[6px] w-[6px] shrink-0 rounded-full', tab.dot.cls)} />
+                    <span aria-label={tab.dot.label} className={cn('block h-[9px] w-[9px] shrink-0 rounded-full', tab.dot.cls)} />
                   </Tooltip>
-                ) : null}
+                ) : (
+                  <Icon
+                    className={cn('block shrink-0', tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
+                    style={{ width: 18, height: 18 }}
+                    strokeWidth={2}
+                  />
+                )}
                 <FadingText
                   text={tab.title}
                   className={cn('min-w-0 flex-1 font-normal', tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
