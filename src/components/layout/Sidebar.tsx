@@ -1330,26 +1330,16 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   return 0;
                 };
                 const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
-                const activeSet = new Set<number>();
+                // Exactly one pill: mirror the tab render logic (main/left column wins, chat only as fallback).
+                let primaryIdx = getTabForId(effectiveEntityId);
                 if (splitViewActive) {
-                  if (splitViewLeftId) activeSet.add(getTabForId(splitViewLeftId));
-                  if (splitViewRightId) activeSet.add(getTabForId(splitViewRightId));
-                } else {
-                  activeSet.add(getTabForId(effectiveEntityId));
+                  const leftTab = splitViewLeftId === null ? null : getTabForId(splitViewLeftId);
+                  const rightTab = splitViewRightId === null ? null : getTabForId(splitViewRightId);
+                  primaryIdx = leftTab !== null && !(leftTab === 1 && rightTab !== null && rightTab !== 1) ? leftTab : (rightTab ?? leftTab ?? 0);
                 }
-                const primaryIdx = getTabForId(effectiveEntityId);
                 const pillW = `calc((100% - 6px) / ${numTabs})`;
                 return (
                   <>
-                    {Array.from(activeSet)
-                      .filter((idx) => idx !== primaryIdx)
-                      .map((idx) => (
-                        <div
-                          key={`bg-${idx}`}
-                          className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] rounded-[8px] bg-[var(--bone-6)]"
-                          style={{ width: pillW, transform: `translateX(${idx * 100}%)` }}
-                        />
-                      ))}
                     <div
                       className="sidebar-tab-pill pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] rounded-[8px] bg-[var(--slider-pill)]"
                       style={{

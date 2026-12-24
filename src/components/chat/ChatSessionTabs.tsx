@@ -6,6 +6,7 @@ import { ChevronDown, GitBranch, MessageCircle, MessageCircleDashed, Plus, X, ty
 import { cn, stripHtml } from '@/lib/utils'
 import { useChatStore, type ChatSessionState } from '@/data/chatStore'
 import { useChatTabsStore } from '@/data/chatTabsStore'
+import { useStore } from '@/data/store'
 import { entityTypeIcon } from '@/lib/tabIcons'
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
 import { FadingText } from '@/components/layout/FadingText'
@@ -224,6 +225,17 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     }
   }
 
+  /** No chat tabs left: drop the chat view and go back to the fullscreen workspace/profile view. */
+  const leaveChatView = () => {
+    const m = useStore.getState() as unknown as { splitViewActive?: boolean; toggleSplitView?: () => void; openTabIds?: string[]; setActiveEntityId?: (id: string) => void }
+    if (m.splitViewActive && typeof m.toggleSplitView === 'function') {
+      m.toggleSplitView()
+      return
+    }
+    const next = (m.openTabIds ?? []).slice(-1)[0]
+    if (typeof m.setActiveEntityId === 'function') m.setActiveEntityId(next || 'dashboard')
+  }
+
   const close = (tab: SessionTab) => {
     const store = useChatStore.getState()
     if (tab.kind === 'chat') {
@@ -231,15 +243,19 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
       if (tab.active) {
         const remaining = useChatTabsStore.getState().openIds
         if (remaining.length) void store.openChat(remaining[remaining.length - 1])
-        else store.newChat()
+        else leaveChatView()
       }
     } else if (tab.kind === 'temp') {
-      if (store.mode === 'temp') store.newChat()
+      if (store.mode === 'temp') {
+        const remaining = useChatTabsStore.getState().openIds
+        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+        else leaveChatView()
+      }
     } else if (tab.kind === 'new') {
       if (store.mode === 'new') {
         const remaining = useChatTabsStore.getState().openIds
         if (remaining.length) void store.openChat(remaining[remaining.length - 1])
-        else store.newChat()
+        else leaveChatView()
       }
     }
   }

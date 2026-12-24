@@ -2,7 +2,7 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
-import { PaneTabStrip, PaneOptionsButton } from '@/components/pane/PaneTabStrip';
+import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
 import { ChatSessionTabs, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
 import { usePaneStore } from '@/data/paneStore';
 import { FadingText } from './FadingText';
@@ -1086,7 +1086,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         {splitViewActive && !isDesktopEnv && (
           <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: 0 }}>
             {/* Proportional halves of the header's tab area (matches the split ratio; the split-controls cluster is reserved via the right half's padding). */}
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               {splitViewLeftId === 'chat' && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
@@ -1111,7 +1111,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     </Tooltip>
                   </div>
                 )}
-                <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
             <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: 8, overflow: 'clip', overflowClipMargin: '2px' }}>
@@ -1124,7 +1123,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Desktop split header: aligned pixel-exact above its own column (same x and width as SplitViewLayout columns) */}
       {splitViewActive && isDesktopEnv && (
         <div className="hidden md:flex absolute z-20 items-stretch h-full pointer-events-none" style={{ left: splitContentLeft, width: splitContentW, top: 0 }}>
-          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: splitLeftNavTrim, width: splitLeftHeadW, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? 30 : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: splitLeftNavTrim, width: splitLeftHeadW, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px' }}>
             {splitViewLeftId === 'chat' ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
@@ -1151,11 +1150,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     </Tooltip>
                   </div>
                 )}
-                <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             )}
           </div>
-          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 164, overflow: 'clip', overflowClipMargin: '2px' }}>
             {rightIsChatSurface ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
@@ -1171,7 +1169,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Split View Toggle */}
       {splitViewActive ? (
         <div className={cn("flex items-center gap-1 shrink-0 z-40 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
-          <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
               <Columns2 strokeWidth={2} className="block w-[18px] h-[18px]" />
