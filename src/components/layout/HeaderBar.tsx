@@ -158,14 +158,14 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
           {Icon && (
             <Icon
               strokeWidth={2}
-              style={{ width: 16, height: 16, flexShrink: 0, ...(color ? { color } : {}) }}
+              style={{ width: 18, height: 18, flexShrink: 0, ...(color ? { color } : {}) }}
               className={color ? "block" : "block text-[var(--bone-100)] opacity-90"}
             />
           )}
           <FadingText
             text={stripHtml(title || '')}
             className="flex-1 min-w-0 font-medium text-[var(--bone-100)]"
-            style={{ fontSize: 14.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
+            style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
           />
           <TabEntityControls entityId={tabId} />
           <button
@@ -203,7 +203,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   return (
     <div
       className={cn(
-        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-0.5 transition-opacity',
+        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-1 transition-opacity',
         locked ? 'opacity-100' : 'opacity-0 group-hover/split-header:opacity-100 focus-within:opacity-100',
       )}
     >
@@ -1005,7 +1005,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                             "flex-1 min-w-0 font-medium",
                             isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
                           )}
-                          style={{ fontSize: 14.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
+                          style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
                         />
 
                         {isActive && <TabEntityControls entityId={tabId} />}
@@ -1197,7 +1197,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             const Icon = meta.Icon;
             const color = pageIconColor(entities.find(e => e.id === id));
             return (
-              <div key={id} className="flex items-center gap-0.5">
+              <div key={id} className="flex items-center gap-1">
                 <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
                   {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
                   <span className="min-w-0 flex-1 truncate">{stripHtml(meta.title || '')}</span>
