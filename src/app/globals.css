@@ -3395,6 +3395,12 @@ html.flowr-cursor-col-resize * {
   animation: flowr-chrome-in 150ms ease-out;
 }
 
+/* Sidebar drag morph: cross-fade between the frozen expanded layer and the compact rail. */
+aside.sidebar-resizing { width: var(--sb-frozen-w, 280px) !important; }
+aside.sidebar-resizing .sidebar-expanded-chunk { opacity: var(--sb-expanded-opacity, 1); }
+aside.sidebar-resizing .sidebar-fade-in { animation: none !important; }
+.sidebar-morph-compact { opacity: var(--sb-compact-opacity, 0); }
+
 /* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {
   /* Only the active-tab slide is animated; pill width is a pure % of the strip so it can never

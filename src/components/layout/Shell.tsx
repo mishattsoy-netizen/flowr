@@ -35,11 +35,21 @@ import { Tooltip } from './Tooltip';
 const SIDEBAR_MIN = 200;
 const SIDEBAR_MAX = 460;
 const SIDEBAR_COMPACT_W = 64;
-/** Dragging the expanded sidebar narrower than this snaps it into the compact strip. */
-const SIDEBAR_COLLAPSE_BELOW = 140;
-/** Dragging the compact strip wider than this expands it back to a full sidebar. */
-const SIDEBAR_EXPAND_ABOVE = 110;
 const clampSidebarWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w));
+/** Width where the expanded layer is fully transparent and the compact rail fully visible. */
+const SIDEBAR_MORPH_ZERO = SIDEBAR_COMPACT_W + (SIDEBAR_MIN - SIDEBAR_COMPACT_W) / 2; // 132
+/**
+ * Write the drag/morph CSS variables: width, frozen expanded width (so the expanded layout never
+ * reflows while collapsing) and the cross-fade opacities of the two layers.
+ */
+function writeSidebarCssVars(w: number) {
+  const root = document.documentElement;
+  root.style.setProperty('--sidebar-w', `${w}px`);
+  root.style.setProperty('--sb-frozen-w', `${Math.max(SIDEBAR_MIN, w)}px`);
+  const t = Math.min(1, Math.max(0, (w - SIDEBAR_MORPH_ZERO) / (SIDEBAR_MIN - SIDEBAR_MORPH_ZERO)));
+  root.style.setProperty('--sb-expanded-opacity', t.toFixed(3));
+  root.style.setProperty('--sb-compact-opacity', (1 - t).toFixed(3));
+}
 
 export function Shell({ children, initialEntityId }: { children: React.ReactNode, initialEntityId?: string }) {
   const theme = useStore(state => state.theme);
@@ -249,34 +259,22 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const rightHoverTimer = useRef<NodeJS.Timeout | null>(null);
   /** Width being dragged (committed to the store on mouseup — not per mousemove). */
   const pendingLeftWidthRef = useRef<number | null>(null);
+  const lastLeftDragWidthRef = useRef<number>(SIDEBAR_MIN);
+  const morphSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** True while dragging + settling: Sidebar renders both layers with a CSS cross-fade. */
+  const [isSidebarMorphing, setIsSidebarMorphing] = useState(false);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       // Update directly (no rAF gate): React/zustand coalesce updates, and rAF is paused
       // in hidden/occluded windows, which would freeze resizing.
       if (isResizingLeftRef.current) {
-        // Sidebar starts after the 8px shell gutter; width follows the cursor.
-        const desired = e.clientX - 8;
-        const st = useStore.getState();
-        if (st.isSidebarCollapsed) {
-          // Drag the compact strip out to expand; below the threshold it stays a strip.
-          if (desired >= SIDEBAR_EXPAND_ABOVE) {
-            useStore.setState({ isSidebarCollapsed: false });
-            const w = clampSidebarWidth(Math.max(desired, SIDEBAR_MIN));
-            pendingLeftWidthRef.current = w;
-            setSidebarWidth(w);
-          }
-        } else if (desired < SIDEBAR_COLLAPSE_BELOW) {
-          // Dragging the expanded sidebar in snaps it into the compact icon strip.
-          pendingLeftWidthRef.current = null;
-          useStore.setState({ isSidebarCollapsed: true });
-        } else {
-          const w = clampSidebarWidth(desired);
-          pendingLeftWidthRef.current = w;
-          // Follow the cursor directly: updating the CSS variable avoids a React render per
-          // mousemove (the store commits once on mouseup), which keeps the drag smooth.
-          document.documentElement.style.setProperty('--sidebar-w', w + 'px');
-        }
+        // Continuous drag: width follows the cursor from the compact strip (64) up to 460.
+        // Between 132 and 200 the expanded layer fades out while the compact rail fades in —
+        // the store mode is only committed on release (after a short settle animation).
+        const w = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_COMPACT_W, e.clientX - 8));
+        lastLeftDragWidthRef.current = w;
+        writeSidebarCssVars(w);
       }
       if (isResizingRightRef.current) {
         // Both panels share the same width, so always write to aiSidebarWidth
@@ -285,18 +283,56 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
     };
 
     const stopResize = () => {
-      if (!isResizingLeftRef.current && !isResizingRightRef.current) return;
-      if (isResizingLeftRef.current && pendingLeftWidthRef.current != null) {
-        // Commit the dragged width once, on release.
-        setSidebarWidth(pendingLeftWidthRef.current);
-        pendingLeftWidthRef.current = null;
-      }
+      const wasLeft = isResizingLeftRef.current;
+      const wasRight = isResizingRightRef.current;
+      if (!wasLeft && !wasRight) return;
       isResizingLeftRef.current = false;
       isResizingRightRef.current = false;
       setIsResizingLeft(false);
       setIsResizingRight(false);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+      if (wasLeft) {
+        const w = lastLeftDragWidthRef.current;
+        const targetCollapsed = w < SIDEBAR_MORPH_ZERO;
+        const targetW = targetCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(w);
+        useStore.setState({ isSidebarCollapsed: targetCollapsed });
+        if (!targetCollapsed) setSidebarWidth(clampSidebarWidth(w));
+        // Settle: width animates via the CSS width transition; the layer opacities are animated
+        // with the Web Animations API from their current dragged values to the final ones while
+        // the morph overlay is still mounted, then we hand over to the normal render.
+        const root = document.documentElement;
+        root.style.setProperty('--sidebar-w', `${targetW}px`);
+        const curExp = Math.min(1, Math.max(0, (w - SIDEBAR_MORPH_ZERO) / (SIDEBAR_MIN - SIDEBAR_MORPH_ZERO)));
+        const curCmp = 1 - curExp;
+        const targetExp = targetCollapsed ? 0 : 1;
+        const targetCmp = targetCollapsed ? 1 : 0;
+        const settleAnims: Animation[] = [];
+        try {
+          document.querySelectorAll<HTMLElement>('aside.sidebar-resizing .sidebar-expanded-chunk').forEach((el) => {
+            settleAnims.push(el.animate([{ opacity: curExp }, { opacity: targetExp }], { duration: 200, easing: 'ease', fill: 'forwards' }));
+          });
+          const overlay = document.querySelector<HTMLElement>('aside.sidebar-resizing .sidebar-morph-compact');
+          if (overlay) settleAnims.push(overlay.animate([{ opacity: curCmp }, { opacity: targetCmp }], { duration: 200, easing: 'ease', fill: 'forwards' }));
+        } catch {
+          /* WAAPI unavailable: opacities just jump to their final values */
+        }
+        root.style.setProperty('--sb-expanded-opacity', String(targetExp));
+        root.style.setProperty('--sb-compact-opacity', String(targetCmp));
+        if (morphSettleTimerRef.current) clearTimeout(morphSettleTimerRef.current);
+        morphSettleTimerRef.current = setTimeout(() => {
+          morphSettleTimerRef.current = null;
+          // Drop the fill-forwards animations before handing over to the normal render.
+          for (const a of settleAnims) {
+            try {
+              a.cancel();
+            } catch {
+              /* already gone */
+            }
+          }
+          setIsSidebarMorphing(false);
+        }, 230);
+      }
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -309,6 +345,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
       window.removeEventListener('mouseleave', stopResize);
       if (leftHoverTimer.current) clearTimeout(leftHoverTimer.current);
       if (rightHoverTimer.current) clearTimeout(rightHoverTimer.current);
+      if (morphSettleTimerRef.current) clearTimeout(morphSettleTimerRef.current);
     };
   }, [setSidebarWidth, setAiSidebarWidth]);
 
@@ -393,7 +430,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             )}
             style={isMobile ? undefined : {
               width: 'var(--sidebar-w, 280px)',
-              maxWidth: currentSidebarCollapsed ? `${SIDEBAR_COMPACT_W}px` : 'var(--sidebar-w, 280px)',
+              maxWidth: (currentSidebarCollapsed && !isSidebarMorphing) ? `${SIDEBAR_COMPACT_W}px` : 'var(--sidebar-w, 280px)',
               transition: isResizingLeft ? 'none' : 'width 200ms cubic-bezier(.2,.75,.25,1), max-width 200ms cubic-bezier(.2,.75,.25,1)',
             }}
           >
@@ -403,7 +440,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
             )}>
               <div className="h-full">
                 <ErrorBoundary label="sidebar" resetKey={activeEntityId ?? 'dashboard'}>
-                  <Sidebar initialEntityId={initialEntityId} />
+                  <Sidebar initialEntityId={initialEntityId} resizing={isSidebarMorphing} />
                 </ErrorBoundary>
               </div>
             </div>
@@ -419,6 +456,16 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                 aria-valuemax={SIDEBAR_MAX}
                 onMouseDown={(e) => {
                   e.preventDefault();
+                  const root = document.documentElement;
+                  if (morphSettleTimerRef.current) {
+                    clearTimeout(morphSettleTimerRef.current);
+                    morphSettleTimerRef.current = null;
+                  }
+                  const st = useStore.getState();
+                  const startW = st.isSidebarCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(st.sidebarWidth);
+                  lastLeftDragWidthRef.current = startW;
+                  writeSidebarCssVars(startW);
+                  setIsSidebarMorphing(true);
                   isResizingLeftRef.current = true;
                   setIsResizingLeft(true);
                   document.body.style.cursor = 'col-resize';

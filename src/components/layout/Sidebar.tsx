@@ -407,7 +407,7 @@ function TrackerWorkspaceItem({
   );
 }
 
-export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId }: { forceFull?: boolean, initialEntityId?: string }) {
+export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId, resizing }: { forceFull?: boolean, initialEntityId?: string, resizing?: boolean }) {
   const entities = useStore(state => state.entities);
   const collapsedIds = useStore(state => state.collapsedIds);
   const [collapsedTrackerWorkspaces, setCollapsedTrackerWorkspaces] = useState<Record<string, boolean>>({});
@@ -487,23 +487,24 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
 
   // Smooth collapse: when collapsing, keep the expanded content during most of the width
   // animation and swap to the compact strip at the end; expanding swaps immediately.
+  // While the sidebar is dragged/resized, both layers are shown and cross-faded by the Shell via
+  // CSS variables (--sb-expanded-opacity / --sb-compact-opacity) — no mode swap mid-drag.
+  const morphing = !!resizing;
   const [renderCollapsed, setRenderCollapsed] = useState(isSidebarCollapsed);
   useEffect(() => {
-    if (forceFull) {
+    if (forceFull || morphing) {
       setRenderCollapsed(false);
       return;
     }
     if (isSidebarCollapsed) {
-      // Collapsing: swap to the compact rail immediately so the width animation shrinks around
-      // a stable rail instead of squeezing the expanded content.
       setRenderCollapsed(true);
       return;
     }
-    // Expanding: keep the rail during the width growth, then swap to the expanded content.
+    // Toggle-driven expand (button / shortcut): swap after the width growth.
     const t = window.setTimeout(() => setRenderCollapsed(false), 120);
     return () => window.clearTimeout(t);
-  }, [isSidebarCollapsed, forceFull]);
-  const effectiveCollapsed = forceFull ? false : renderCollapsed;
+  }, [isSidebarCollapsed, forceFull, morphing]);
+  const effectiveCollapsed = morphing ? false : forceFull ? false : renderCollapsed;
 
   const rawChatConversations = useChatStore(state => state.conversations);
   const chatConversations = React.useMemo(
@@ -1179,54 +1180,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
     return <div className="flex items-center justify-center w-[16px] shrink-0">{renderIcon()}</div>;
   };
 
-  return (
-    <aside
-      ref={sidebarRef}
-      className={cn(
-        "sidebar-root h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-normal",
-        activeDragId && "is-dragging"
-      )}
-    >
-      {isDesktopEnv && <div className="shrink-0 [-webkit-app-region:drag]" style={{ height: 12 }} />}
-
-      {!isDesktopEnv && (
-        <div
-          className={cn(
-            "flex items-center px-[10px] pt-4 pb-2 shrink-0",
-            effectiveCollapsed ? "justify-center border-b border-[var(--bone-6)]" : "justify-between"
-          )}
-        >
-          {effectiveCollapsed ? null : (
-            <>
-              <img
-                src="/Main brand icons/Logo-header.svg"
-                alt="Flowr"
-                className="h-[38px] w-auto object-contain select-none pointer-events-none pl-[2px]"
-              />
-              {!isDesktopEnv && (
-                <div className="flex items-center gap-1 pr-[2px]">
-                  <button
-                    onClick={() => toggleCommandPalette()}
-                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all"
-                  >
-                    <Search className="w-[18px] h-[18px]" />
-                  </button>
-                  <button
-                    onClick={toggleSidebar}
-                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all"
-                  >
-                    <PanelLeft className="w-[18px] h-[18px]" />
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-
-        {effectiveCollapsed ? (
+  // Compact rail pieces — shared by the normal compact mode and the drag morph overlay so the
+  // crossfade lands on exactly the same layout.
+  const compactTopRail = (
           <div className="sidebar-fade-in flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
             {(() => {
               const eff = storeHydrated ? activeEntityId : inferredEntityId;
@@ -1285,7 +1241,78 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
               );
             })()}
           </div>
-        ) : (
+  );
+  const compactBottomRail = (
+        <div className="sidebar-fade-in flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
+          <RailButton
+            label="Switch vault"
+            icon={ChevronsUpDown}
+            onClick={(e) => {
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              openContextMenu(null, rect.left, rect.top, 'spaces');
+            }}
+          />
+          <RailButton
+            label="Settings"
+            icon={Settings2}
+            onClick={() => {
+              openModal({ kind: 'settings' });
+              clearSelectedSidebarIds();
+            }}
+          />
+        </div>
+  );
+
+  return (
+    <aside
+      ref={sidebarRef}
+      className={cn(
+        "sidebar-root h-full bg-sidebar flex flex-col overflow-hidden flex-shrink-0 w-full font-normal",
+        activeDragId && "is-dragging",
+        morphing && "sidebar-resizing"
+      )}
+    >
+      {isDesktopEnv && <div className="shrink-0 [-webkit-app-region:drag]" style={{ height: 12 }} />}
+
+      {!isDesktopEnv && (
+        <div
+          className={cn(
+            "flex items-center px-[10px] pt-4 pb-2 shrink-0",
+            effectiveCollapsed ? "justify-center border-b border-[var(--bone-6)]" : "justify-between"
+          )}
+        >
+          {effectiveCollapsed ? null : (
+            <>
+              <img
+                src="/Main brand icons/Logo-header.svg"
+                alt="Flowr"
+                className="h-[38px] w-auto object-contain select-none pointer-events-none pl-[2px]"
+              />
+              {!isDesktopEnv && (
+                <div className="flex items-center gap-1 pr-[2px]">
+                  <button
+                    onClick={() => toggleCommandPalette()}
+                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all"
+                  >
+                    <Search className="w-[18px] h-[18px]" />
+                  </button>
+                  <button
+                    onClick={toggleSidebar}
+                    className="w-7 h-8 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-all"
+                  >
+                    <PanelLeft className="w-[18px] h-[18px]" />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="sidebar-expanded-chunk flex-1 flex flex-col overflow-hidden min-h-0">
+
+        {effectiveCollapsed ? compactTopRail : (
           <div className={cn("sidebar-fade-in px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
             <div
             className={cn(
@@ -2198,7 +2225,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
           )}
         </div>
       </div>
-      <div className="relative shrink-0">
+      <div className="sidebar-expanded-chunk relative shrink-0">
         <ActivityIsland />
         {!effectiveCollapsed && <UpdateBanner />}
         <SidebarUtilityLinks collapsed={effectiveCollapsed} />
@@ -2282,27 +2309,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
       </div>
       </div>
 
-      {effectiveCollapsed && (
-        <div className="sidebar-fade-in flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
-          <RailButton
-            label="Switch vault"
-            icon={ChevronsUpDown}
-            onClick={(e) => {
-              e.stopPropagation();
-              const rect = e.currentTarget.getBoundingClientRect();
-              openContextMenu(null, rect.left, rect.top, 'spaces');
-            }}
-          />
-          <RailButton
-            label="Settings"
-            icon={Settings2}
-            onClick={() => {
-              openModal({ kind: 'settings' });
-              clearSelectedSidebarIds();
-            }}
-          />
-        </div>
-      )}
+      {effectiveCollapsed && compactBottomRail}
+
 
       {chatMenuOpenId && (
         <>
@@ -2479,6 +2487,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId 
         </>
       )}
       <SignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} />
+
+      {/* Drag morph overlay: compact rail cross-fades in over the frozen expanded layer */}
+      {morphing && (
+        <div className="sidebar-morph-compact pointer-events-none absolute inset-y-0 left-0 z-30 flex w-16 flex-col">
+          <div className="shrink-0" style={{ height: 12 }} />
+          {compactTopRail}
+          <div className="flex-1 min-h-0" />
+          <SidebarUtilityLinks collapsed />
+          {compactBottomRail}
+        </div>
+      )}
     </aside>
   );
 });
