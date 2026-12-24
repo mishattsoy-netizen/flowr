@@ -1,13 +1,25 @@
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import { newId, type FlowrConfig } from '@/lib/vault/schemas';
 import type { VaultRepo } from '@/lib/vault/repo';
 import type { ModelClient, ModelClientConfig, ModelEnv, ModelProviderId } from '@/lib/agent/models/types';
-import type { MemoryProposal, MemoryRecord } from '@/lib/memory/types';
+import type { MemoryProposal, MemoryRecord, SkillProposal } from '@/lib/memory/types';
 import { queryTerms, scoreMemory } from '@/lib/memory/context';
 import { sanitizeMemoryTitle } from '@/lib/memory/validate';
-import { addPendingProposals, expireMemories, readJsonFile, readPending, MEMORY_QUEUE_REL, writeJsonFile } from '@/lib/memory/store';
+import {
+  addPendingProposals,
+  addPendingSkills,
+  expireMemories,
+  readJsonFile,
+  readPending,
+  MEMORY_QUEUE_REL,
+  writeJsonFile,
+} from '@/lib/memory/store';
 import { applyMemoryOp, normalizeProposal } from '@/lib/memory/service';
 import { appendActivity } from '@/lib/memory/activity';
 import { DEFAULT_MEMORY_GROUPS } from '@/lib/memory/groups';
+import { listSkills, type SkillInfo } from '@/lib/vault/skills';
+import { normalizeSkillProposal } from '@/lib/skills/agent';
 
 export interface MemoryReviewJob {
   id: string
@@ -157,6 +169,50 @@ export function extractJsonObject(text: string): Record<string, unknown> | null 
   return null;
 }
 
+export interface ReviewSkillCandidate {
+  name: string;
+  description: string;
+  body: string;
+}
+
+/** Max skill bodies handed to the review model (keeps the background prompt small). */
+const REVIEW_SKILL_CANDIDATES = 3;
+const REVIEW_SKILL_BODY_CHARS = 6000;
+
+/**
+ * Top installed skills closest to the turn text (by term overlap), with their bodies — so the
+ * review can tell whether a repeatable procedure already has a skill (5m.5b).
+ */
+export async function pickSkillCandidates(
+  vaultDir: string,
+  text: string,
+  max = REVIEW_SKILL_CANDIDATES,
+): Promise<ReviewSkillCandidate[]> {
+  const enabled = listSkills(vaultDir).filter((s) => s.enabled);
+  if (!enabled.length) return [];
+  const terms = queryTerms(text);
+  const scored: Array<{ s: SkillInfo; score: number; body: string }> = [];
+  for (const s of enabled) {
+    let body = '';
+    try {
+      const raw = await fs.readFile(path.join(vaultDir, 'skills', s.dir, 'SKILL.md'), 'utf8');
+      const m = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(raw);
+      body = (m ? raw.slice(m[0].length) : raw).trim();
+    } catch {
+      continue;
+    }
+    const hay = `${s.name} ${s.description} ${body.slice(0, 4000)}`.toLowerCase();
+    let score = 0;
+    for (const t of terms) if (hay.includes(t)) score++;
+    scored.push({ s, score, body });
+  }
+  return scored
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.s.name.localeCompare(b.s.name))
+    .slice(0, max)
+    .map((x) => ({ name: x.s.name, description: x.s.description, body: x.body.slice(0, REVIEW_SKILL_BODY_CHARS) }));
+}
+
 export function buildReviewPrompt(input: {
   userText: string;
   assistantText: string;
@@ -164,6 +220,12 @@ export function buildReviewPrompt(input: {
   groups: string[];
   maxOps?: number;
   pending?: MemoryProposal[];
+  /** All installed skills, short form ("name — description"), so the review never duplicates one. */
+  skillNames?: string[];
+  /** Closest existing skills with their bodies (shape examples + duplicate guard). */
+  skillCandidates?: ReviewSkillCandidate[];
+  /** Titles of every active memory, so a proposal does not repeat one outside the known list. */
+  memoryTitles?: string[];
 }): { system: string; user: string } {
   const maxChars = 4000;
   const user = input.userText.trim().slice(0, maxChars);
@@ -180,7 +242,7 @@ export function buildReviewPrompt(input: {
     ),
   ];
   const known = knownLines.length ? knownLines.join('\n') : '(none yet)';
-  const system = `You review ONE conversation turn and propose durable long-term memories for a personal assistant.
+  const system = `You review ONE conversation turn and propose durable long-term memories for a personal assistant, and rarely a reusable skill.
 Only save information that helps future conversations:
 - explicit user requests to remember something
 - stable preferences, likes/dislikes, communication style, tone, working habits
@@ -191,12 +253,27 @@ Never save: secrets, API keys, passwords, one-off task requests, temporary conte
 Do not duplicate anything already in Known memories or PENDING proposals.
 One idea per memory, short and specific (title + 1-3 sentences). Reuse/update an existing memory when it already covers the fact.
 Groups available: ${input.groups.join(', ')}.
-Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} ops. Each op:
+Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} memory ops plus at most ONE skill op. A memory op:
 {"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|workspace|folder","id":null},"ttl_days":null,"reason":"short why"}
 - update/merge require target_id; use merge when combining a new fact into an existing memory.
 - ttl_days only for clearly temporary facts (otherwise null).
-- No ops if nothing durable: {"ops":[]}. No prose.`;
-  const userMsg = `Known memories and pending proposals:\n${known}\n\nConversation turn:\nUser: ${user}\nAssistant: ${assistant}`;
+- A skill op (rare, at most one): {"op":"skill","name":"kebab-case-slug","description":"Use when … (single line, 300 characters max, no colon)","body":"full Markdown body","reason":"short why"}
+  Propose a skill ONLY when the user turn worked out a repeatable multi-step procedure or explicitly asked to remember how to do something ("remember how to do this", "next time do it this way"), and no installed skill below already covers it. A skill is a procedure (steps, rules, pitfalls) — facts, preferences and corrections are memory ops, never skills. Never propose a skill for a one-off task.
+  The skill body MUST pass this structure check (a body that fails is rejected): a "# " title line; at least 3 "## " sections; a "## When to Use" section; a "## Rules" or "## The Iron Law" section; a "## Common rationalizations" section (table: Excuse | Reality); a "## Red flags" section; a numbered process with at least 3 steps; at least 1,000 characters. Keep it concise (6000 characters max) and do not include YAML frontmatter. Follow the shape of the candidate skills shown. Skill ops always wait in the user's Pending queue for approval — they are never applied silently.
+- No ops if nothing qualifies: {"ops":[]}. No prose.`;
+  const extra: string[] = [];
+  const titles = (input.memoryTitles ?? []).slice(0, 80);
+  if (titles.length) extra.push(`All active memory titles (do not duplicate):\n${titles.join(' | ')}`);
+  const skillList = (input.skillNames ?? []).slice(0, 60);
+  if (skillList.length) extra.push(`Installed skills (do NOT propose a duplicate of these):\n${skillList.map((s) => `- ${s}`).join('\n')}`);
+  const candidateBlocks = (input.skillCandidates ?? [])
+    .slice(0, REVIEW_SKILL_CANDIDATES)
+    .map((s) => `### ${s.name}\n${s.body}`)
+    .join('\n\n');
+  if (candidateBlocks) {
+    extra.push(`Closest existing skills — full instructions (follow their shape when writing a skill op):\n${candidateBlocks}`);
+  }
+  const userMsg = `Known memories and pending proposals:\n${known}\n\n${extra.length ? `${extra.join('\n\n')}\n\n` : ''}Conversation turn:\nUser: ${user}\nAssistant: ${assistant}`;
   return { system, user: userMsg };
 }
 
@@ -285,12 +362,18 @@ export async function processMemoryReviewQueue(
           const cfgNow = await repo.getConfig();
           const groups = (await repo.listGroups()).map((g) => g.name);
           const pendingNow = (await readPending(vaultDir)).proposals;
+          const installedSkills = listSkills(vaultDir).filter((s) => s.enabled);
+          const skillNames = installedSkills.map((s) => `${s.name} — ${s.description.slice(0, 90)}`);
+          const skillCandidates = await pickSkillCandidates(vaultDir, `${job.userText}\n${job.assistantText}`);
           const prompt = buildReviewPrompt({
             userText: job.userText,
             assistantText: job.assistantText,
             memories: candidates,
             groups: groups.length ? groups : DEFAULT_MEMORY_GROUPS.map((g) => g.name),
             pending: pendingNow,
+            skillNames,
+            skillCandidates,
+            memoryTitles: all.map((m) => m.title),
           });
           const res = await model.chat({
             messages: [
@@ -299,7 +382,11 @@ export async function processMemoryReviewQueue(
             ],
           });
           const parsed = extractJsonObject(res.text ?? '');
-          const rawOps = Array.isArray(parsed?.ops) ? (parsed!.ops as unknown[]) : [];
+          const isSkillOp = (o: unknown): o is Record<string, unknown> =>
+            !!o && typeof o === 'object' && !Array.isArray(o) && (o as Record<string, unknown>).op === 'skill';
+          const opsAll = Array.isArray(parsed?.ops) ? (parsed!.ops as unknown[]) : [];
+          const rawSkillOps = opsAll.filter(isSkillOp);
+          const rawOps = opsAll.filter((o) => !isSkillOp(o));
           let proposals = rawOps
             .filter((o): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o))
             .slice(0, 5)
@@ -332,6 +419,24 @@ export async function processMemoryReviewQueue(
                 }
               }
             }
+          }
+          // Skill proposals (5m.5b): validated like create_skill and ALWAYS queued for approval
+          // (never applied silently, whatever ask_before says), at most one per review.
+          if (rawSkillOps.length) {
+            const pendingSkillsNow = (await readPending(vaultDir)).skills ?? [];
+            const knownSkillKeys = new Set(
+              listSkills(vaultDir).flatMap((s) => [s.name.toLowerCase(), s.dir.toLowerCase()]),
+            );
+            const skillProposals = rawSkillOps
+              .slice(0, 1)
+              .map((o) => normalizeSkillProposal(o, { chatId: job.chatId }))
+              .filter((p): p is SkillProposal => !!p)
+              .filter(
+                (p) =>
+                  !knownSkillKeys.has(p.name.toLowerCase()) &&
+                  !pendingSkillsNow.some((ps) => ps.name.toLowerCase() === p.name.toLowerCase()),
+              );
+            if (skillProposals.length) await addPendingSkills(vaultDir, skillProposals);
           }
         } catch (e) {
           // review failure is silent to the chat but recorded on the job for retry/clear UI

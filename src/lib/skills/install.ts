@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { createHash } from 'node:crypto';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { VaultRepo } from '@/lib/vault/repo';
 
@@ -10,6 +11,12 @@ import type { VaultRepo } from '@/lib/vault/repo';
  * folder into the vault's skills/ directory — afterwards it is a plain vault file the user
  * owns (the app never overwrites it). flowr.yaml keeps `skills.seeded` (names already offered
  * once, so a removed skill is not re-added) and `skills.disabled` (hidden from the prompt).
+ *
+ * `.flowr/cache/skills-state.json` remembers the sha256 of every bundled SKILL.md the app
+ * installed. When the library ships a newer version, seedBundledSkills refreshes a vault copy
+ * only when it still matches that recorded hash (or, for vaults from before hash tracking,
+ * when its frontmatter is still `source: bundled` with an older `version`); a file the user
+ * edited is never touched.
  */
 
 export interface LibrarySkill {
@@ -115,6 +122,60 @@ function readSeededFromFile(vaultDir: string): string[] {
   }
 }
 
+function sha256(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function statePath(vaultDir: string): string {
+  return path.join(vaultDir, '.flowr', 'cache', 'skills-state.json');
+}
+
+/** Recorded hashes of installed bundled SKILL.md files (name → sha256). Missing file → {}. */
+function readHashes(vaultDir: string): Record<string, string> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(statePath(vaultDir), 'utf8')) as { hashes?: Record<string, unknown> };
+    const out: Record<string, string> = {};
+    if (raw && typeof raw.hashes === 'object' && raw.hashes) {
+      for (const [k, v] of Object.entries(raw.hashes)) if (typeof v === 'string') out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeHashes(vaultDir: string, hashes: Record<string, string>): void {
+  try {
+    fs.mkdirSync(path.dirname(statePath(vaultDir)), { recursive: true });
+    fs.writeFileSync(statePath(vaultDir), JSON.stringify({ hashes }, null, 2), 'utf8');
+  } catch {
+    // best effort — a missing state file only means the next library bump treats the copy
+    // through the one-time version rule, never that a user edit becomes fair game
+  }
+}
+
+function librarySkillHash(root: string, dir: string): string {
+  return sha256(fs.readFileSync(path.join(root, dir, 'SKILL.md'), 'utf8'));
+}
+
+function versionOf(fm: Record<string, unknown>): number {
+  const n = Number(fm.version);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+/** Overwrite an old bundled copy with the library version (SKILL.md + sub-folders like references/). */
+function refreshBundledFolder(root: string, dir: string, dest: string): void {
+  fs.mkdirSync(dest, { recursive: true });
+  fs.copyFileSync(path.join(root, dir, 'SKILL.md'), path.join(dest, 'SKILL.md'));
+  for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+    if (e.name === 'SKILL.md' || e.name.startsWith('.')) continue;
+    const s = path.join(root, dir, e.name);
+    const d = path.join(dest, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else if (e.isFile()) fs.copyFileSync(s, d);
+  }
+}
+
 /** init-time variant of the config update (no repo yet): add names to flowr.yaml skills.seeded. */
 function writeSeededToFile(vaultDir: string, seeded: string[]): void {
   const file = path.join(vaultDir, 'flowr.yaml');
@@ -133,9 +194,10 @@ function writeSeededToFile(vaultDir: string, seeded: string[]): void {
 
 /**
  * Copy library skills of the given bundles into the vault's skills/ folder.
- * Only names not yet recorded in skills.seeded are offered; an existing skills/<slug>
- * folder is never overwritten. Idempotent — used by initVault and the vault-open migration.
- * Returns the names it actually installed.
+ * New names not yet recorded in skills.seeded are installed; an existing folder is refreshed
+ * only when it is an untouched, older bundled copy (see the header note) and is never
+ * overwritten once the user edited it. Removed skills are not re-added. Idempotent — used by
+ * initVault and the vault-open migration. Returns the names it newly installed.
  */
 export function seedBundledSkills(
   vaultDir: string,
@@ -146,20 +208,55 @@ export function seedBundledSkills(
   if (!lib.length) return [];
   const seeded = readSeededFromFile(vaultDir);
   const seededSet = new Set(seeded);
+  const hashes = readHashes(vaultDir);
+  let hashesChanged = false;
   const installed: string[] = [];
   let seededChanged = false;
   for (const s of lib) {
-    if (seededSet.has(s.name)) continue; // already offered once — never re-add or overwrite
     const dest = path.join(vaultDir, 'skills', s.dir);
-    if (!fs.existsSync(path.join(dest, 'SKILL.md'))) {
+    const destMd = path.join(dest, 'SKILL.md');
+    const libHash = librarySkillHash(root, s.dir);
+    if (!fs.existsSync(destMd)) {
+      if (seededSet.has(s.name)) continue; // removed by the user — never re-add
       copyDir(path.join(root, s.dir), dest);
       installed.push(s.name);
+      seeded.push(s.name);
+      seededSet.add(s.name);
+      seededChanged = true;
+      hashes[s.name] = libHash;
+      hashesChanged = true;
+      continue;
     }
-    seeded.push(s.name);
-    seededSet.add(s.name);
-    seededChanged = true;
+    if (!seededSet.has(s.name)) {
+      seeded.push(s.name);
+      seededSet.add(s.name);
+      seededChanged = true;
+    }
+    const installedRaw = fs.readFileSync(destMd, 'utf8');
+    const installedHash = sha256(installedRaw);
+    if (installedHash === libHash) {
+      if (hashes[s.name] !== libHash) {
+        hashes[s.name] = libHash;
+        hashesChanged = true;
+      }
+      continue;
+    }
+    // Different from the library copy. Refresh only when it is provably an untouched old
+    // bundled version: its hash matches the last installed one, or (vaults from before hash
+    // tracking) its frontmatter still says source: bundled with an older version.
+    const stored = hashes[s.name];
+    const fm = parseFrontmatter(installedRaw);
+    const untouchedOld = stored
+      ? stored === installedHash
+      : typeof fm.source === 'string' && fm.source === 'bundled' && versionOf(fm) < versionOf({ version: s.version });
+    if (untouchedOld) {
+      refreshBundledFolder(root, s.dir, dest);
+      hashes[s.name] = libHash;
+      hashesChanged = true;
+    }
   }
   if (seededChanged) writeSeededToFile(vaultDir, seeded);
+  if (hashesChanged) writeHashes(vaultDir, hashes);
   return installed;
 }
 
@@ -170,7 +267,12 @@ export async function installSkill(repo: VaultRepo, name: string, root: string =
   if (!skill) return { ok: false, installed: [], message: `No library skill named "${name}".` };
   const dest = path.join(repo.vaultDir, 'skills', skill.dir);
   const already = fs.existsSync(path.join(dest, 'SKILL.md'));
-  if (!already) copyDir(path.join(root, skill.dir), dest);
+  if (!already) {
+    copyDir(path.join(root, skill.dir), dest);
+    const hashes = readHashes(repo.vaultDir);
+    hashes[skill.name] = librarySkillHash(root, skill.dir);
+    writeHashes(repo.vaultDir, hashes);
+  }
   const cfg = await repo.getConfig();
   if (!cfg.skills.seeded.includes(skill.name)) {
     await repo.updateConfig({ skills: { seeded: [...cfg.skills.seeded, skill.name] } });
@@ -216,6 +318,12 @@ export async function removeSkill(repo: VaultRepo, name: string): Promise<SkillA
   }
   if (!target) return { ok: false, installed: [], message: `Skill "${name}" is not installed.` };
   fs.rmSync(target, { recursive: true, force: true });
+  const hashes = readHashes(repo.vaultDir);
+  const hashKeys = Object.keys(hashes).filter((k) => k.toLowerCase() === canonical.toLowerCase() || k.toLowerCase() === wanted);
+  if (hashKeys.length) {
+    for (const k of hashKeys) delete hashes[k];
+    writeHashes(repo.vaultDir, hashes);
+  }
   const cfg = await repo.getConfig();
   const disabled = cfg.skills.disabled.filter((n) => n.toLowerCase() !== canonical.toLowerCase() && n.toLowerCase() !== wanted);
   if (disabled.length !== cfg.skills.disabled.length) {

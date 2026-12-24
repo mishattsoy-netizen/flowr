@@ -4,6 +4,7 @@ import type {
   MemoryActivityEntry,
   MemoryPendingFile,
   MemoryProposal,
+  SkillProposal,
 } from './types';
 import type { VaultRepo } from '@/lib/vault/repo';
 import { appendActivity } from './activity';
@@ -55,11 +56,64 @@ export function writeJsonFile(vaultDir: string, rel: string, value: unknown): Pr
 
 export async function readPending(vaultDir: string): Promise<MemoryPendingFile> {
   const raw = await readJsonFile<MemoryPendingFile>(vaultDir, MEMORY_PENDING_REL, { proposals: [] });
-  return { proposals: Array.isArray(raw?.proposals) ? raw.proposals : [] };
+  return {
+    proposals: Array.isArray(raw?.proposals) ? raw.proposals : [],
+    skills: Array.isArray(raw?.skills) ? raw.skills : [],
+  };
 }
 
 export async function writePending(vaultDir: string, file: MemoryPendingFile): Promise<void> {
-  await writeJsonFile(vaultDir, MEMORY_PENDING_REL, { proposals: file.proposals.slice(0, 200) });
+  await writeJsonFile(vaultDir, MEMORY_PENDING_REL, {
+    proposals: file.proposals.slice(0, 200),
+    skills: (file.skills ?? []).slice(0, 20),
+  });
+}
+
+/** Queue skill proposals for approval (always Pending, never applied silently). Dedupes by name. */
+export async function addPendingSkills(vaultDir: string, skills: SkillProposal[]): Promise<SkillProposal[]> {
+  if (!skills.length) return [];
+  const file = await readPending(vaultDir);
+  const existing = file.skills ?? [];
+  const names = new Set(existing.map((s) => s.name.toLowerCase()));
+  const added: SkillProposal[] = [];
+  for (const s of skills) {
+    const key = s.name.toLowerCase();
+    if (names.has(key)) continue;
+    names.add(key);
+    existing.push(s);
+    added.push(s);
+  }
+  if (added.length) {
+    file.skills = existing;
+    await writePending(vaultDir, file);
+  }
+  return added;
+}
+
+export async function removePendingSkill(vaultDir: string, id: string): Promise<SkillProposal | null> {
+  const file = await readPending(vaultDir);
+  const skills = file.skills ?? [];
+  const found = skills.find((s) => s.id === id) ?? null;
+  if (!found) return null;
+  file.skills = skills.filter((s) => s.id !== id);
+  await writePending(vaultDir, file);
+  return found;
+}
+
+export async function updatePendingSkill(
+  vaultDir: string,
+  id: string,
+  patch: Partial<Pick<SkillProposal, 'name' | 'description' | 'body' | 'reason'>>,
+): Promise<SkillProposal | null> {
+  const file = await readPending(vaultDir);
+  const skills = file.skills ?? [];
+  const idx = skills.findIndex((s) => s.id === id);
+  if (idx === -1) return null;
+  const next = { ...skills[idx], ...patch, id };
+  skills[idx] = next;
+  file.skills = skills;
+  await writePending(vaultDir, file);
+  return next;
 }
 
 export async function addPendingProposals(vaultDir: string, proposals: MemoryProposal[]): Promise<MemoryProposal[]> {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   AlertCircle,
   Archive,
+  BookOpen,
   Check,
   LayoutGrid,
   LayoutList,
@@ -28,7 +29,7 @@ import {
   type MemoryListResponse,
   type MemoryStatusResponse,
 } from '@/data/memoryClient';
-import type { MemoryProposal, MemoryRecord } from '@/lib/memory/types';
+import type { MemoryProposal, MemoryRecord, SkillProposal } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import { MEMORY_BUDGET_PRESET_LABELS } from '@/lib/memory/budget';
 import { MemoryCard } from './MemoryCard';
@@ -191,6 +192,75 @@ function PendingCard({
   );
 }
 
+function SkillPendingCard({
+  proposal,
+  busy,
+  onApprove,
+  onDiscard,
+}: {
+  proposal: SkillProposal;
+  busy: boolean;
+  onApprove: (p: { id: string }) => void;
+  onDiscard: (p: { id: string }) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const lines = proposal.body.split('\n');
+  const preview = expanded ? proposal.body : lines.slice(0, 7).join('\n');
+  const truncated = lines.length > 7;
+  return (
+    <article className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="inline-flex h-[21px] items-center gap-1 rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 pt-[1px] text-[11.5px] font-normal leading-none text-[var(--brand-blue)]">
+          <BookOpen className="h-3 w-3" strokeWidth={2} />
+          New skill
+        </span>
+        <span className="inline-flex h-[21px] items-center rounded-[6px] bg-[var(--bone-6)] px-1.5 pt-[1px] font-mono text-[11px] font-normal leading-none text-[var(--bone-60)]">
+          {proposal.name}
+        </span>
+        <span className="inline-flex h-[21px] items-center pt-[1px] rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-60)]">
+          {proposal.chat_id ? 'From chat' : 'Background review'}
+        </span>
+      </div>
+      <h3 className="mt-2 text-[14px] font-medium leading-snug text-[var(--bone-100)]">{proposal.description}</h3>
+      <p className="mt-1.5 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">
+        Approving adds it to Plugins → Skills as “By Flowr” — you can enable, edit or remove it there.
+      </p>
+      <pre className="mt-2 max-h-[190px] overflow-auto whitespace-pre-wrap rounded-[8px] bg-[var(--bone-2)] p-2.5 font-mono text-[11px] leading-[1.5] text-[var(--bone-60)]">
+        {preview}
+      </pre>
+      {truncated ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-1.5 text-[11.5px] text-[var(--brand-blue)] transition-opacity hover:opacity-80"
+        >
+          {expanded ? 'Show less' : 'Show full instructions'}
+        </button>
+      ) : null}
+      {proposal.reason ? <p className="mt-1.5 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">{proposal.reason}</p> : null}
+      <div className="mt-3 flex flex-wrap justify-end gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onDiscard(proposal)}
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-15)] disabled:opacity-50"
+        >
+          Discard
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onApprove(proposal)}
+          className="btn-pop inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3 text-[12.5px] font-medium text-white transition-[filter,opacity] duration-150 hover:brightness-110 disabled:opacity-40"
+        >
+          <Check className="h-3.5 w-3.5" strokeWidth={2} />
+          Approve
+        </button>
+      </div>
+    </article>
+  );
+}
+
 export function MemoryPage() {
   const [data, setData] = useState<MemoryListResponse | null>(null);
   const [status, setStatus] = useState<MemoryStatusResponse | null>(null);
@@ -292,15 +362,24 @@ export function MemoryPage() {
     return res;
   };
 
-  const approvePending = async (p: MemoryProposal, edits?: Partial<MemoryProposal>) => {
-    // Optimistic: the pending card disappears immediately; refresh syncs the approved memory.
+  const removePendingLocally = (prev: MemoryListResponse | null, id: string): MemoryListResponse | null =>
+    prev
+      ? {
+          ...prev,
+          pending: prev.pending.filter((x) => x.id !== id),
+          pendingSkills: (prev.pendingSkills ?? []).filter((x) => x.id !== id),
+        }
+      : prev;
+
+  const approvePending = async (p: { id: string }, edits?: Partial<MemoryProposal>, noticeText = 'Memory saved.') => {
+    // Optimistic: the pending card disappears immediately; refresh syncs the approved memory or skill.
     const before = data;
-    setData((prev) => (prev ? { ...prev, pending: prev.pending.filter((x) => x.id !== p.id) } : prev));
+    setData((prev) => removePendingLocally(prev, p.id));
     setActionError(null);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
     try {
       await memoryClient.approvePending(p.id, edits);
-      setNotice('Memory saved.');
+      setNotice(noticeText);
       await refresh();
     } catch (e) {
       setData(before);
@@ -308,10 +387,10 @@ export function MemoryPage() {
     }
   };
 
-  const discardPending = async (p: MemoryProposal) => {
+  const discardPending = async (p: { id: string }) => {
     // Optimistic: discard feels instant; rollback only if the request actually fails.
     const before = data;
-    setData((prev) => (prev ? { ...prev, pending: prev.pending.filter((x) => x.id !== p.id) } : prev));
+    setData((prev) => removePendingLocally(prev, p.id));
     setPendingBusy(p.id);
     setActionError(null);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:memory-updated'));
@@ -616,13 +695,13 @@ export function MemoryPage() {
                 </div>
               )}
 
-              {/* Pending proposals */}
-              {data.pending.length > 0 && (
+              {/* Pending proposals — memories from the review / ask, and skills Flowr proposes to write */}
+              {(data.pending.length > 0 || (data.pendingSkills ?? []).length > 0) && (
                 <section className="mt-6">
                   <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
                     <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Pending</h2>
                     <span className="text-[12px] font-normal text-[var(--bone-35)]">
-                      {data.pending.length} waiting for your review
+                      {data.pending.length + (data.pendingSkills ?? []).length} waiting for your review
                     </span>
                   </div>
                   <div className="flex flex-col gap-2.5">
@@ -635,6 +714,15 @@ export function MemoryPage() {
                         onApprove={(proposal, edits) => void approvePending(proposal, edits)}
                         onDiscard={(proposal) => void discardPending(proposal)}
                         onSaveEdit={savePendingEdit}
+                      />
+                    ))}
+                    {(data.pendingSkills ?? []).map((s) => (
+                      <SkillPendingCard
+                        key={s.id}
+                        proposal={s}
+                        busy={pendingBusy === s.id}
+                        onApprove={(p) => void approvePending(p, undefined, 'Skill added — find it in Plugins → Skills.')}
+                        onDiscard={(p) => void discardPending(p)}
                       />
                     ))}
                   </div>

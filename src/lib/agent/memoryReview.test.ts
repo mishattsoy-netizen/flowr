@@ -85,7 +85,67 @@ describe('review parsing helpers', () => {
     expect(p.user).toContain('id=m_00000001 | Morning routine')
     expect(p.user).toContain('User: I prefer tea')
   })
+
+  it('review prompt carries the skill op rules, installed skills, candidate bodies and memory titles', () => {
+    const p = buildReviewPrompt({
+      userText: 'remember how we tidy the desk every Friday',
+      assistantText: 'Done.',
+      groups: ['Preferences'],
+      memories: [],
+      pending: [],
+      skillNames: ['tdd — Use when adding behaviour', 'weekly-review — Use when planning the week'],
+      skillCandidates: [{ name: 'weekly-review', description: 'Use when planning the week', body: '# Weekly review\n\n## When to Use\n…' }],
+      memoryTitles: ['Morning routine', 'Prefers tea'],
+    })
+    expect(p.system).toContain('"op":"skill"')
+    expect(p.system).toContain("Skill ops always wait in the user's Pending queue for approval")
+    expect(p.system).toContain('at most ONE skill op')
+    expect(p.system).toContain('## Common rationalizations')
+    expect(p.user).toContain('Installed skills (do NOT propose a duplicate of these)')
+    expect(p.user).toContain('- tdd — Use when adding behaviour')
+    expect(p.user).toContain('Closest existing skills')
+    expect(p.user).toContain('### weekly-review')
+    expect(p.user).toContain('All active memory titles')
+    expect(p.user).toContain('Morning routine | Prefers tea')
+  })
 })
+
+function skillBody(): string {
+  const rules = Array.from(
+    { length: 18 },
+    (_, i) => `- Rule ${i + 1}: keep each step small and prove it with a check you actually ran.`,
+  ).join('\n')
+  return [
+    '# Sample Skill',
+    '',
+    'Core principle: do the thing the right way, every time.',
+    '',
+    '## When to Use',
+    '',
+    'Use when the sample workflow runs.',
+    '',
+    '## Steps',
+    '',
+    '1. Read the files.',
+    '2. Make one small edit.',
+    '3. Run the checks and read the output.',
+    '',
+    '## Rules',
+    '',
+    rules,
+    '',
+    '## Common rationalizations',
+    '',
+    '| Excuse | Reality |',
+    '|---|---|',
+    '| "Just this once" | No exceptions. |',
+    '',
+    '## Red flags',
+    '',
+    '- Skipping the checks.',
+    '',
+  ].join('\n')
+}
 
 function makeDeps(reply: string | (() => Promise<never>), capture?: ModelRequest[]): MemoryReviewDeps {
   const client: ModelClient = {
@@ -161,7 +221,7 @@ describe('background memory review worker', () => {
       assistantText: 'Noted.',
       ...makeDeps(reply),
     })
-    await waitFor(async () => (await repo.listMemories()).length === 1)
+    await waitFor(async () => (await repo.listMemories()).length === 1 && (await readActivity(vaultDir)).length > 0)
     const memories = await repo.listMemories()
     expect(memories[0]).toMatchObject({ title: 'Likes oil painting', group: 'Design', source: expect.objectContaining({ created_by: 'agent', chat_id: 'k_2abcd234' }) })
     expect((await readPending(vaultDir)).proposals).toHaveLength(0)
@@ -231,5 +291,65 @@ describe('background memory review worker', () => {
       ...makeDeps('{"ops":[]}'),
     })
     expect(noChat).toEqual({ queued: false, reason: 'no-chat' })
+  })
+
+  it('a skill op always waits in Pending (even with ask_before=false) and no skill is written', async () => {
+    await repo.updateConfig({ memory: { ask_before: false } })
+    await repo.createMemory({ title: 'Morning routine', body: 'Coffee at 8.' })
+    const calls: ModelRequest[] = []
+    const reply = JSON.stringify({
+      ops: [
+        { op: 'create', title: 'Desk tidy ritual', body: 'Tidies the desk every Friday: clear notes, file receipts, plan Monday.', group: 'Preferences', reason: 'stated' },
+        { op: 'skill', name: 'weekly-desk-tidy', description: 'Use when tidying the weekly desk note each Friday.', body: skillBody(), reason: 'repeatable Friday routine' },
+      ],
+    })
+    await scheduleMemoryReview({
+      repo, vaultDir, chatId: 'k_6abcd234',
+      userText: 'Remember how I tidy my desk every Friday: clear notes, file receipts, plan Monday.',
+      assistantText: 'Noted.',
+      ...makeDeps(reply, calls),
+    })
+    await waitFor(async () => ((await readPending(vaultDir)).skills ?? []).length === 1)
+    const pending = await readPending(vaultDir)
+    // the memory op was applied directly (ask_before=false) ...
+    expect((await repo.listMemories()).map((m) => m.title)).toContain('Desk tidy ritual')
+    expect(pending.proposals).toHaveLength(0)
+    // ... while the skill op only became a pending proposal and nothing was written to skills/
+    expect(pending.skills?.[0]).toMatchObject({
+      op: 'skill',
+      name: 'weekly-desk-tidy',
+      description: 'Use when tidying the weekly desk note each Friday.',
+      chat_id: 'k_6abcd234',
+    })
+    await expect(fs.access(path.join(vaultDir, 'skills', 'weekly-desk-tidy'))).rejects.toThrow()
+    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
+    // the review prompt offered installed skills and active memory titles to avoid duplicates
+    const userMsg = String(calls[0].messages[1].content)
+    expect(userMsg).toContain('Installed skills')
+    expect(userMsg).toContain('tdd —')
+    expect(userMsg).toContain('All active memory titles')
+  })
+
+  it('drops invalid, duplicate and extra skill ops (max one per review)', async () => {
+    const shallow = JSON.stringify({ ops: [{ op: 'skill', name: 'too-shallow', description: 'Use when shallow.', body: '# Just a stub' }] })
+    await scheduleMemoryReview({ repo, vaultDir, chatId: 'k_7abcd234', userText: 'Remember this stub skill', assistantText: 'ok', ...makeDeps(shallow) })
+    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
+    expect((await readPending(vaultDir)).skills ?? []).toEqual([])
+
+    const dup = JSON.stringify({ ops: [{ op: 'skill', name: 'tdd', description: 'Use when duplicating tdd.', body: skillBody() }] })
+    await scheduleMemoryReview({ repo, vaultDir, chatId: 'k_8abcd234', userText: 'Remember the tdd duplicate', assistantText: 'ok', ...makeDeps(dup) })
+    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
+    expect((await readPending(vaultDir)).skills ?? []).toEqual([])
+
+    const two = JSON.stringify({
+      ops: [
+        { op: 'skill', name: 'first-skill', description: 'Use when running the first workflow.', body: skillBody() },
+        { op: 'skill', name: 'second-skill', description: 'Use when running the second workflow.', body: skillBody() },
+      ],
+    })
+    await scheduleMemoryReview({ repo, vaultDir, chatId: 'k_9abcd234', userText: 'Remember both of these workflows', assistantText: 'ok', ...makeDeps(two) })
+    await waitFor(async () => ((await readPending(vaultDir)).skills ?? []).length === 1)
+    await waitFor(async () => (await readReviewQueue(vaultDir)).jobs.length === 0)
+    expect(((await readPending(vaultDir)).skills ?? []).map((s) => s.name)).toEqual(['first-skill'])
   })
 })

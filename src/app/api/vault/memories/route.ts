@@ -40,6 +40,7 @@ export async function GET(): Promise<Response> {
       memories,
       groups,
       pending: pending.proposals,
+      pendingSkills: pending.skills ?? [],
       activity,
       review: { queued: queue.jobs.length, lastReviewedAt: queue.lastReviewedAt },
       settings: cfg.memory,

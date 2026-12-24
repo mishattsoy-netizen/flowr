@@ -88,7 +88,7 @@ export async function GET(req: Request): Promise<Response> {
       used: { core: selection.tokens.core, total: selection.tokens.total, coreLimit: selection.tokens.coreLimit },
       segments,
       stats,
-      pending: { count: pending.proposals.length },
+      pending: { count: pending.proposals.length + (pending.skills?.length ?? 0) },
       review: { queued: queue.jobs.length, lastReviewedAt: queue.lastReviewedAt },
       recentActivity: activity,
     });

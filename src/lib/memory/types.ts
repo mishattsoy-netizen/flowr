@@ -39,8 +39,25 @@ export interface MemoryActivityEntry {
   detail?: string;
 }
 
+/** A skill Flowr proposes to write for itself (5m.5b). Always waits in Pending for approval. */
+export interface SkillProposal {
+  id: string;
+  op: 'skill';
+  /** Proposed skill slug (validated like create_skill). */
+  name: string;
+  /** "Use when …" description (validated like create_skill). */
+  description: string;
+  /** Full skill body — already passes the Flowr skill structure check. */
+  body: string;
+  reason: string;
+  chat_id?: string | null;
+  created_at: string;
+}
+
 export interface MemoryPendingFile {
   proposals: MemoryProposal[];
+  /** Proposed agent-authored skills waiting for approval (5m.5b). */
+  skills?: SkillProposal[];
 }
 
 export interface MemorySettingsState {

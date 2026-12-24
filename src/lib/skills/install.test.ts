@@ -100,6 +100,33 @@ describe('bundled skills library', () => {
     expect(listSkills(vaultDir).some((s) => s.name === 'tdd')).toBe(false)
   })
 
+  it('refreshes an untouched older bundled copy when the library moves on, and protects a user edit by hash', async () => {
+    const stateFile = path.join(vaultDir, '.flowr', 'cache', 'skills-state.json')
+    await fs.rm(stateFile, { force: true })
+    const tddMd = path.join(vaultDir, 'skills', 'tdd', 'SKILL.md')
+    const oldV1 =
+      '---\nname: tdd\ndescription: Old description\nbundle: coding\nsource: bundled\nversion: 1\n---\n\n# Old TDD\n\nOld bundled body.\n'
+    await fs.writeFile(tddMd, oldV1, 'utf8')
+
+    // vault from before hash tracking: source: bundled + older version → refreshed once
+    expect(seedBundledSkills(vaultDir)).toEqual([])
+    const refreshed = await fs.readFile(tddMd, 'utf8')
+    expect(refreshed).not.toContain('Old bundled body.')
+    expect(refreshed).toContain('version: 2')
+
+    // the hash is now recorded: a later edit by the user is never overwritten
+    await fs.writeFile(tddMd, `${refreshed}\nmy own tweak\n`, 'utf8')
+    expect(seedBundledSkills(vaultDir)).toEqual([])
+    expect(await fs.readFile(tddMd, 'utf8')).toContain('my own tweak')
+
+    // a bundled folder the user took ownership of (source: user) is left alone even without a hash
+    const owned = (await fs.readFile(tddMd, 'utf8')).replace('source: bundled', 'source: user')
+    await fs.writeFile(tddMd, owned, 'utf8')
+    await fs.rm(stateFile, { force: true })
+    seedBundledSkills(vaultDir)
+    expect(await fs.readFile(tddMd, 'utf8')).toContain('source: user')
+  })
+
   it('installSkill / installBundle add missing library skills back; unknown names fail cleanly', async () => {
     await removeSkill(repo, 'tdd')
     const one = await installSkill(repo, 'tdd')

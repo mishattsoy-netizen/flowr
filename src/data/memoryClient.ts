@@ -1,6 +1,6 @@
 /** Browser client for /api/vault/memories and /api/memory/*. */
 
-import type { MemoryActivityEntry, MemoryProposal, MemoryRecord, MemorySettingsState } from '@/lib/memory/types';
+import type { MemoryActivityEntry, MemoryProposal, MemoryRecord, MemorySettingsState, SkillProposal } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import type { EffectiveMemoryBudget } from '@/lib/memory/budget';
 
@@ -13,6 +13,8 @@ export interface MemoryListResponse {
   memories: MemoryRecord[];
   groups: MemoryGroupDef[];
   pending: MemoryProposal[];
+  /** Skill proposals from the background review — always Pending until approved (5m.5b). */
+  pendingSkills: SkillProposal[];
   activity: MemoryActivityEntry[];
   review: MemoryReviewState;
   settings: MemorySettingsState;
