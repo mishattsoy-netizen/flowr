@@ -3475,3 +3475,22 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
 .sidebar-fade-in {
   animation: sidebar-fade-in 140ms ease both;
 }
+
+/* Header tab strips and header controls: selecting/focusing must never flash the UA focus ring (white outline). */
+[data-tab-id],
+[data-tab-id] *,
+.group\/header button,
+.group\/header [role="button"] {
+  outline: none !important;
+}
+[data-tab-id]:focus,
+[data-tab-id]:focus-visible,
+[data-tab-id] *:focus,
+[data-tab-id] *:focus-visible,
+.group\/header button:focus,
+.group\/header button:focus-visible,
+.group\/header [role="button"]:focus,
+.group\/header [role="button"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
