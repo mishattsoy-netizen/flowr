@@ -341,6 +341,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
       isResizingRightRef.current = false;
       setIsResizingLeft(false);
       setIsResizingRight(false);
+      document.documentElement.classList.remove('flowr-pane-resizing');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       if (wasLeft) {
@@ -502,6 +503,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   setIsSidebarMorphing(true);
                   isResizingLeftRef.current = true;
                   setIsResizingLeft(true);
+                  document.documentElement.classList.add('flowr-pane-resizing');
                   document.body.style.cursor = 'col-resize';
                   document.body.style.userSelect = 'none';
                 }}
@@ -564,6 +566,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                 onMouseDown={() => {
                   isResizingRightRef.current = true;
                   setIsResizingRight(true);
+                  document.documentElement.classList.add('flowr-pane-resizing');
                   document.body.style.cursor = 'col-resize';
                   document.body.style.userSelect = 'none';
                 }}

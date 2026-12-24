@@ -807,6 +807,10 @@ export function TableChrome({ editor }: { editor: Editor }) {
 
   useEffect(() => {
     const dom = editor.view.dom as HTMLElement;
+    // The closest note scroller: halo hover (blank space around a table inside the note) is only
+    // valid while the pointer is inside this editor's own scroller. A split divider or another
+    // pane sits outside it and must never trigger the edge column's hover chrome.
+    const scroller = (dom.closest('#note-editor-container') as HTMLElement | null) ?? dom.parentElement;
     let raf = 0;
     const scheduleFades = () => {
       if (raf) return;
@@ -820,6 +824,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
       if (resizeDragRef.current || dragActiveRef.current) return;
       const target = e.target as Element | null;
       if (!target) return;
+      // A split-pane / sidebar / right-panel divider is being dragged (those add this class).
+      // Layout updates lag the pointer by a frame, so mousemove can transiently hit the edge cell;
+      // never let that start hover chrome during a pane drag.
+      if (document.documentElement.classList.contains('flowr-pane-resizing')) {
+        clearResizeHint();
+        setCornerHotState(false);
+        if (hoverRef.current) {
+          hoverRef.current = null;
+          refresh();
+        }
+        return;
+      }
       if (target.closest?.('[data-flowr-resize-strip]')) {
         document.body.style.cursor = 'col-resize';
         return;
@@ -842,6 +858,17 @@ export function TableChrome({ editor }: { editor: Editor }) {
           else clearResizeHint();
           return;
         }
+      }
+      // Outside this note's scroller (split divider, sidebar resizer, other pane): drop hover
+      // instead of treating the pointer as being in the table's halo.
+      if (scroller && target instanceof Node && !scroller.contains(target)) {
+        clearResizeHint();
+        setCornerHotState(false);
+        if (hoverRef.current) {
+          hoverRef.current = null;
+          refresh();
+        }
+        return;
       }
       // Pointer in the halo around a table (handles / + buttons) wakes the chrome even
       // before the user has hovered a cell directly.
@@ -929,6 +956,17 @@ export function TableChrome({ editor }: { editor: Editor }) {
         : null;
     resizeObserver?.observe(dom);
     if (dom.parentElement) resizeObserver?.observe(dom.parentElement);
+    // Also observe the note scroller and its ancestors: in split view the note content is centered
+    // (max-w-[800px]), so resizing the pane can move the table without changing the editor's own
+    // width. Without observing an element whose width changes (scroller / column), ResizeObserver
+    // would never fire and fixed-position chrome would stay at the old coordinates.
+    if (resizeObserver) {
+      let anc: HTMLElement | null = dom.parentElement;
+      for (let depth = 0; anc && depth < 8; depth += 1) {
+        resizeObserver.observe(anc);
+        anc = anc.parentElement;
+      }
+    }
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mousedown', onDown, true);
     document.addEventListener('scroll', hideWhileScrolling, true);

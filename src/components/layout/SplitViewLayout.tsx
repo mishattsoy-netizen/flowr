@@ -91,6 +91,7 @@ export function SplitViewLayout() {
     e.preventDefault();
     isResizingRef.current = true;
     setIsResizing(true);
+    document.documentElement.classList.add('flowr-pane-resizing');
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
   }, []);
@@ -124,6 +125,7 @@ export function SplitViewLayout() {
         if (leftPx < COLLAPSE_THRESHOLD_PX || (rect.width - leftPx) < COLLAPSE_THRESHOLD_PX) {
           isResizingRef.current = false;
           setIsResizing(false);
+          document.documentElement.classList.remove('flowr-pane-resizing');
           document.body.style.cursor = '';
           document.body.style.userSelect = '';
           toggleSplitView();
@@ -133,6 +135,7 @@ export function SplitViewLayout() {
 
       isResizingRef.current = false;
       setIsResizing(false);
+      document.documentElement.classList.remove('flowr-pane-resizing');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
