@@ -104,7 +104,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
       </div>
       {/* Scrollbar Track / Hover Zone */}
       <div
-        className="absolute right-0 top-0 bottom-0 w-4 z-50 pointer-events-auto cursor-grab active:cursor-grabbing"
+        className="absolute right-0 top-0 bottom-0 w-5 z-50 pointer-events-auto cursor-grab active:cursor-grabbing"
         onMouseEnter={() => { isHoveringTrack.current = true; updateThumb(); show(); }}
         onMouseLeave={() => { isHoveringTrack.current = false; if (!isDragging.current) hide(); }}
         onWheel={(e) => {
