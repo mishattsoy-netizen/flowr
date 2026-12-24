@@ -1,55 +1,88 @@
 import { describe, expect, it } from 'vitest'
-import { TAB_ACTIVE_MAX, TAB_INACTIVE_MAX, TAB_MIN_W, estimateTabWidth, planStrip } from './tabSizing'
+import {
+  TAB_FONT_PX,
+  TAB_MAX_ACTIVE,
+  estimateTabWidth,
+  layoutTabs,
+  minTabWidth,
+  type TabLayoutItem,
+} from './tabSizing'
 
-describe('tab sizing', () => {
-  it('estimates tab widths from title length, controls and close button', () => {
-    const activeNote = estimateTabWidth(13, { controls: 2, close: true }) // "Untitled Note" + pencil + ⋯ + ×
+const item = (key: string, natural: number, min: number, active = false): TabLayoutItem => ({ key, natural, min, active })
+
+describe('tab sizing (fluid, smart widths)', () => {
+  it('estimates natural widths from title length, controls and close button', () => {
+    const activeNote = estimateTabWidth(13, { controls: 2, close: true, max: TAB_MAX_ACTIVE })
     expect(activeNote).toBeGreaterThan(170)
-    expect(activeNote).toBeLessThanOrEqual(TAB_ACTIVE_MAX)
-    const inactive = estimateTabWidth(9, { controls: 0, close: false }) // "AGENTS.md"
-    expect(inactive).toBeGreaterThanOrEqual(TAB_MIN_W)
+    expect(activeNote).toBeLessThanOrEqual(TAB_MAX_ACTIVE)
+    const inactive = estimateTabWidth(9, { controls: 0, close: true })
     expect(inactive).toBeLessThan(activeNote)
-    // long titles cap at max and short ones clamp at min
-    expect(estimateTabWidth(200, { controls: 2, close: true })).toBe(TAB_ACTIVE_MAX)
-    expect(estimateTabWidth(0, { controls: 0, close: false, min: 70 })).toBe(70)
+    // long titles cap at max
+    expect(estimateTabWidth(200, { controls: 2, close: true, max: TAB_MAX_ACTIVE })).toBe(TAB_MAX_ACTIVE)
   })
 
-  it('shows every inactive tab when they all fit at minimum width', () => {
-    const plan = planStrip({ containerWidth: 600, activeWidth: 180, inactiveMin: 88, inactiveCount: 4, gap: 6 })
-    // budget = 600 - 180 - 6 = 414; need = 4*88 + 3*6 = 370 <= 414
-    expect(plan).toEqual({ showInactive: 4, showOverflow: false })
+  it('minimum width is one character of title (not a fixed px floor)', () => {
+    const m = minTabWidth({ close: true })
+    const one = estimateTabWidth(1, { close: true, max: Number.MAX_SAFE_INTEGER })
+    expect(m).toBe(one)
+    expect(m).toBeGreaterThan(0)
+    expect(m).toBeLessThan(minTabWidth({ controls: 2, close: true }))
+    expect(minTabWidth({ close: true }) - Math.ceil(TAB_FONT_PX)).toBeGreaterThan(40) // chrome only
   })
 
-  it('hides extras into overflow when the budget is too small', () => {
-    const plan = planStrip({ containerWidth: 420, activeWidth: 180, inactiveMin: 88, inactiveCount: 4, gap: 6 })
-    // budget = 234; need 370 -> overflow; fit = floor((234 + 6) / 94) = 2
-    expect(plan).toEqual({ showInactive: 2, showOverflow: true })
-    const tight = planStrip({ containerWidth: 300, activeWidth: 180, inactiveMin: 88, inactiveCount: 4, gap: 6 })
-    // budget = 114 -> fit = floor(120/94) = 1
-    expect(tight).toEqual({ showInactive: 1, showOverflow: true })
-    const none = planStrip({ containerWidth: 200, activeWidth: 180, inactiveMin: 88, inactiveCount: 4, gap: 6 })
-    // budget = 14 -> 0 fit
-    expect(none).toEqual({ showInactive: 0, showOverflow: true })
+  it('keeps natural widths when everything fits (short tabs never shrink)', () => {
+    const items = [item('a', 170, 60, true), item('b', 90, 60), item('c', 70, 60)]
+    const r = layoutTabs(600, items, 6)
+    expect(r.hidden).toEqual([])
+    expect(r.visible).toEqual(['a', 'b', 'c'])
+    expect(r.widths).toEqual({ a: 170, b: 90, c: 70 })
   })
 
-  it('treats a missing active tab as zero active width and subtracts fixed overflow buttons', () => {
-    const plan = planStrip({ containerWidth: 400, activeWidth: null, inactiveMin: 88, inactiveCount: 4, gap: 6 })
-    // budget 400; need 370 -> all fit
-    expect(plan).toEqual({ showInactive: 4, showOverflow: false })
-    // with always-reserved trailing buttons (pane strip: chevron + ⋯)
-    const pane = planStrip({ containerWidth: 320, activeWidth: 150, inactiveMin: 88, inactiveCount: 3, gap: 4, overflowWidth: 64 })
-    // budget = 320 - 64 - 150 - 4 = 102; fit = floor((102 + 4) / 92) = 1
-    expect(pane).toEqual({ showInactive: 1, showOverflow: true })
+  it('active tab keeps its name; long inactive tabs fade more than short ones', () => {
+    const items = [item('short', 70, 60), item('long', 200, 60), item('mid', 80, 60), item('act', 160, 100, true)]
+    // width 500: gaps 3*6=18, active 160 -> inactive budget 322 for [70, 200, 80] (350 total)
+    const r = layoutTabs(500, items, 6)
+    expect(r.hidden).toEqual([])
+    // short + mid stay natural, long takes the leftover: 322 - 70 - 80 = 172
+    expect(r.widths.act).toBe(160)
+    expect(r.widths.short).toBe(70)
+    expect(r.widths.mid).toBe(80)
+    expect(r.widths.long).toBe(172)
+    expect(r.widths.long).toBeGreaterThan(r.widths.mid)
+    expect(r.widths.long).toBeGreaterThan(r.widths.short)
   })
 
-  it('returns zero inactive when there are none', () => {
-    expect(planStrip({ containerWidth: 100, activeWidth: 90, inactiveMin: 88, inactiveCount: 0, gap: 6 })).toEqual({
-      showInactive: 0,
-      showOverflow: false,
-    })
+  it('caps the longest tabs at one shared level when space is tight', () => {
+    const items = [item('a', 70, 60), item('b', 80, 60), item('c', 200, 60)]
+    // budget 242 (no active): level = 92 → a=70, b=80, c=92
+    const r = layoutTabs(250, items, 4)
+    expect(r.widths).toEqual({ a: 70, b: 80, c: 92 })
   })
 
-  it('caps inactive tabs below active max', () => {
-    expect(TAB_INACTIVE_MAX).toBeLessThan(TAB_ACTIVE_MAX)
+  it('hides tabs that cannot fit at their one-character minimum', () => {
+    const items = [item('a', 90, 61), item('b', 90, 61), item('c', 90, 61)]
+    // width 130: a fits (61 + gap 4 + 61 = 126), c hidden
+    const r = layoutTabs(130, items, 4)
+    expect(r.visible).toEqual(['a', 'b'])
+    expect(r.hidden).toEqual(['c'])
+    expect(r.widths.a).toBe(63)
+    expect(r.widths.b).toBe(63)
+  })
+
+  it('shrinks the active tab only when the container is narrower than the tab itself', () => {
+    const items = [item('a', 170, 100, true), item('b', 90, 61)]
+    const narrow = layoutTabs(120, items, 6)
+    expect(narrow.widths.a).toBe(120)
+    expect(narrow.hidden).toEqual(['b'])
+    expect(narrow.visible).toEqual(['a'])
+    const zero = layoutTabs(0, items, 6)
+    expect(zero.widths.a).toBe(0)
+    expect(zero.hidden).toEqual(['b'])
+  })
+
+  it('keeps item order in visible even when active sits in the middle', () => {
+    const items = [item('x', 80, 60), item('act', 150, 90, true), item('y', 80, 60)]
+    const r = layoutTabs(600, items, 6)
+    expect(r.visible).toEqual(['x', 'act', 'y'])
   })
 })

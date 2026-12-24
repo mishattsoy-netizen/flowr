@@ -2,10 +2,11 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
-import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
+import { PaneTabStrip, PaneOptionsButton } from '@/components/pane/PaneTabStrip';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
-import { estimateTabWidth, planStrip } from '@/lib/tabSizing';
+import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing';
+import { resolveEntityTabIcon } from '@/lib/tabIcons';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
@@ -129,21 +130,21 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
   const removeTab = useStore(s => s.removeTab);
 
   const getTabMeta = (id: string) => {
-    if (id === 'dashboard') return { title: 'Home', Icon: Home, entity: undefined as any };
+    if (id === 'dashboard') return { title: 'Home', Icon: resolveEntityTabIcon('dashboard'), entity: undefined as any };
     if (id === 'chat') {
       const ac = chatConversations.find(c => c.id === activeChatId);
-      return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: MessageCircle, entity: undefined as any };
+      return { title: isTempChat ? 'Temporary Chat' : (ac?.title || 'Chat'), Icon: resolveEntityTabIcon('chat'), entity: undefined as any };
     }
-    if (id === 'tracker') return { title: 'Tasks', Icon: ListTodo, entity: undefined as any };
-    if (id === 'plugins') return { title: 'Plugins', Icon: Plug, entity: undefined as any };
+    if (id === 'tracker') return { title: 'Tasks', Icon: resolveEntityTabIcon('tracker'), entity: undefined as any };
+    if (id === 'plugins') return { title: 'Plugins', Icon: resolveEntityTabIcon('plugins'), entity: undefined as any };
     const entity = entities.find(e => e.id === id);
     if (entity) {
-      const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : entity.type === 'note' ? FileText : File;
+      const Icon = resolveEntityTabIcon(id, entity);
       return { title: entity.title, Icon, entity };
     }
     const deleted = deletedPages[id];
     if (deleted) {
-      const Icon = deleted.type === 'canvas' ? Frame : deleted.type === 'folder' ? Folder : File;
+      const Icon = resolveEntityTabIcon(id, { type: deleted.type });
       return { title: deleted.title, Icon, entity: undefined as any };
     }
     return { title: null, Icon: null, entity: undefined as any };
@@ -164,7 +165,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
             isDragOver
               ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
-              : "border border-[var(--bone-10)] bg-[var(--app-background)]"
+              : "border border-[var(--bone-10)] bg-sidebar"
           )}
         />
         <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
@@ -172,13 +173,13 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             <Icon
               strokeWidth={2}
               style={{ width: 15, height: 15, flexShrink: 0, ...(color ? { color } : {}) }}
-              className={color ? undefined : "text-[var(--bone-100)] opacity-90"}
+              className={color ? "block" : "block text-[var(--bone-100)] opacity-90"}
             />
           )}
           <FadingText
             text={stripHtml(title || '')}
             className="flex-1 min-w-0 font-medium text-[var(--bone-100)]"
-            style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
+            style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
           />
           <TabEntityControls entityId={tabId} />
           <button
@@ -771,16 +772,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     const entity = entities.find(e => e.id === tabId);
     let title = entity?.title;
     let Icon: any = null;
-    if (tabId === 'dashboard') { title = 'Home'; Icon = Home; }
-    else if (tabId === 'chat') { title = isTempChat ? 'Temporary Chat' : 'Chat'; Icon = MessageCircle; }
-    else if (tabId === 'tracker') { title = 'Tasks'; Icon = ListTodo; }
-    else if (tabId === 'plugins') { title = 'Plugins'; Icon = Plug; }
-    else if (entity) { Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : File; }
-    else if (deletedPages[tabId]) {
-      const deleted = deletedPages[tabId];
-      title = deleted.title;
-      Icon = deleted.type === 'canvas' ? Frame : deleted.type === 'folder' ? Folder : File;
-    }
+    if (tabId === 'dashboard') title = 'Home';
+    else if (tabId === 'chat') title = isTempChat ? 'Temporary Chat' : 'Chat';
+    else if (tabId === 'tracker') title = 'Tasks';
+    else if (tabId === 'plugins') title = 'Plugins';
+    else if (!entity && deletedPages[tabId]) title = deletedPages[tabId].title;
+    const deleted = deletedPages[tabId];
+    Icon = entity
+      ? resolveEntityTabIcon(tabId, entity)
+      : deleted
+        ? resolveEntityTabIcon(tabId, { type: deleted.type })
+        : resolveEntityTabIcon(tabId);
     return { title, Icon };
   };
 
@@ -799,20 +801,24 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const safeRightPadding = getSafeRightPadding();
 
-  // Main tab sizing: active keeps its title (cap 280), inactive share space evenly, extras → chevron
-  const mainActiveInStrip = activeTabId && visibleTabIds.includes(activeTabId) ? activeTabId : null;
-  const mainInactiveIds = visibleTabIds.filter(id => id !== mainActiveInStrip);
-  const mainActiveEst = (() => {
-    if (!mainActiveInStrip) return null;
-    const meta = getTabMeta(mainActiveInStrip);
-    const ent = entities.find(e => e.id === mainActiveInStrip);
-    const controls = ent ? (ent.type === 'note' ? 2 : 1) : 0;
-    return estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: visibleTabIds.length > 1, max: 280 });
-  })();
-  const mainPlan = planStrip({ containerWidth: mainClipW, activeWidth: mainActiveEst, inactiveMin: 88, inactiveCount: mainInactiveIds.length, gap: M });
-  const mainShownInactive = mainInactiveIds.slice(0, mainPlan.showInactive);
-  const mainVisibleTabIds = visibleTabIds.filter(id => id === mainActiveInStrip || mainShownInactive.includes(id));
-  const mainHiddenTabIds = visibleTabIds.filter(id => !mainVisibleTabIds.includes(id));
+  // Main tab sizing: smart widths (active keeps its name, short inactive never shrink, long ones
+  // share a fade cap, tabs shrink to one character before moving into the overflow chevron).
+  const mainHasClose = visibleTabIds.length > 1;
+  const mainItems: TabLayoutItem[] = visibleTabIds.map(id => {
+    const meta = getTabMeta(id);
+    const ent = entities.find(e => e.id === id);
+    const isActive = activeTabId === id;
+    const controls = isActive && ent ? (ent.type === 'note' ? 2 : 1) : 0;
+    return {
+      key: id,
+      active: isActive,
+      natural: estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: mainHasClose, max: isActive ? 280 : 200 }),
+      min: minTabWidth({ controls, close: mainHasClose }),
+    };
+  });
+  const mainLayout = layoutTabs(mainClipW, mainItems, M);
+  const mainVisibleTabIds = mainLayout.visible;
+  const mainHiddenTabIds = mainLayout.hidden;
 
   if (!isTabsHeaderVisible && !isDesktopEnv) return null;
 
@@ -925,9 +931,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         zIndex,
                         transform,
                         transition,
-                        ...(isActive
-                          ? { flex: '0 1 auto', minWidth: 96, maxWidth: 280 }
-                          : { flex: '1 1 0%', minWidth: 0, maxWidth: 200 }),
+                        flex: '0 0 auto',
+                        width: mainLayout.widths[tabId] ?? 0,
                       }}
                     >
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
@@ -935,18 +940,18 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         className={cn(
                           "absolute inset-x-0 top-[5px] bottom-[5px] rounded-[8px] transition-colors pointer-events-none",
                           isActive
-                            ? "border border-[var(--bone-10)] bg-[var(--app-background)]"
+                            ? "border border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
                         )}
                       />
 
                       {/* ——— Content ——— */}
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: isActive ? 4 : 8 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
                         {Icon && (
                           <Icon
                             strokeWidth={2}
                             style={{ width: 15, height: 15, flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}
-                            className={iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
+                            className={cn('block', iconColor ? undefined : (isActive ? "text-[var(--bone-100)] opacity-90" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"))}
                           />
                         )}
 
@@ -956,35 +961,26 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                             "flex-1 min-w-0 font-medium",
                             isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]"
                           )}
-                          style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}
+                          style={{ fontSize: 13.5, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
                         />
 
                         {isActive && <TabEntityControls entityId={tabId} />}
 
-                        {isActive && showClose && (
+                        {showClose && (
                           <button
                             data-close="true"
                             onMouseDown={e => e.stopPropagation()}
                             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
                             aria-label={`Close ${stripHtml(title || '')}`}
-                            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:bg-[var(--hover-bg)] hover:opacity-100"
+                            className={cn(
+                              "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                              isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
+                            )}
                           >
-                            <X strokeWidth={2.5} className="w-3.5 h-3.5" />
+                            <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-
-                      {!isActive && showClose && (
-                        <button
-                          data-close="true"
-                          onMouseDown={e => e.stopPropagation()}
-                          onClick={e => { e.stopPropagation(); removeTab(tabId); }}
-                          aria-label={`Close ${stripHtml(title || '')}`}
-                          className="absolute right-1 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-[6px] bg-[var(--hover-bg)] text-[var(--bone-100)] opacity-0 transition-opacity group-hover:opacity-70 hover:!opacity-100"
-                        >
-                          <X strokeWidth={2.5} className="w-3 h-3" />
-                        </button>
-                      )}
                     </div>
                   </Tooltip>
                 );
@@ -993,27 +989,26 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
             {/* Right cluster: overflow chevron (always visible) + new tab */}
             <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6 }}>
-              <Tooltip content="More tabs">
-                <button
-                  type="button"
-                  aria-label="More tabs"
-                  onClick={e => {
-                    e.stopPropagation();
-                    if (mainHiddenTabIds.length === 0) return;
-                    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                    const w = 260;
-                    setMainMenu(m => (m ? null : { x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)), y: r.bottom + 6 }));
-                  }}
-                  className={cn(
-                    "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
-                    mainHiddenTabIds.length === 0
-                      ? "opacity-30"
-                      : mainMenu ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                  )}
-                >
-                  <ChevronDown strokeWidth={2} className="w-4 h-4" />
-                </button>
-              </Tooltip>
+              {mainHiddenTabIds.length > 0 && (
+                <Tooltip content="More tabs">
+                  <button
+                    type="button"
+                    aria-label="More tabs"
+                    onClick={e => {
+                      e.stopPropagation();
+                      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      const w = 260;
+                      setMainMenu(m => (m ? null : { x: Math.max(8, Math.min(r.left, window.innerWidth - w - 12)), y: r.bottom + 6 }));
+                    }}
+                    className={cn(
+                      "flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] shrink-0",
+                      mainMenu ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
+                    )}
+                  >
+                    <ChevronDown strokeWidth={2} className="block w-4 h-4" />
+                  </button>
+                </Tooltip>
+              )}
               <button
                 aria-label="New tab"
                 onClick={e => { e.stopPropagation(); if (newItemPopup) { setNewItemPopup(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const popW = 248; setNewItemPopup({ x: Math.max(8, Math.min(r.left - 4, window.innerWidth - popW - 12)), y: r.bottom + 8 }); }}
@@ -1029,9 +1024,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         )}
 
         {splitViewActive && (
-          <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: '8px' }}>
-            {/* Mirrors SplitViewLayout: content area = 100vw - px-2(16) - sidebar - gap(8) - [right panel + gap(8)]; left column = pos% - 4px */}
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc( (100vw - ${(leftWidth || 0) + 24 + (rightWidth ? rightWidth + 8 : 0)}px) * ${splitViewPosition / 100} - 4px )`, paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
+          <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: '8px', display: 'grid', gridTemplateColumns: `${splitViewPosition}fr ${100 - splitViewPosition}fr` }}>
+            {/* Proportional halves of the header's tab area (matches the split ratio; the split-controls cluster is reserved via the right half's padding). */}
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ paddingLeft: (splitViewLeftId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewLeftId)) ? (isDesktopEnv ? 30 : 20) : 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId && splitViewLeftId !== 'chat' && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
@@ -1058,11 +1053,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
-            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 52 : 34) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
-              <PaneTabStrip
-                variant="header"
-                onOpenColumnPicker={(x, y) => setColumnPicker({ column: 'right', x, y })}
-              />
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 84 : 68) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
+              {isDesktopEnv ? (
+                <PaneTabStrip
+                  variant="header"
+                  onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y })}
+                />
+              ) : null}
             </div>
           </div>
         )}
@@ -1071,9 +1068,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Split View Toggle */}
       {splitViewActive ? (
         <div className={cn("flex items-center gap-1 shrink-0 z-10 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
+          <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-7 h-7 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
-              <Columns2 strokeWidth={2} className="w-4 h-4" />
+              <Columns2 strokeWidth={2} className="block w-4 h-4" />
             </button>
           </Tooltip>
         </div>
@@ -1105,8 +1103,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {mainMenu && typeof document !== 'undefined' && createPortal(
         <div
           data-main-menu
-          className="fixed z-[9999] rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] [-webkit-app-region:no-drag]"
-          style={{ left: mainMenu.x, top: mainMenu.y, width: 260, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
+          role="menu"
+          className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
+          style={{ left: mainMenu.x, top: mainMenu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
           onMouseDown={e => e.stopPropagation()}
         >
           {mainHiddenTabIds.map(id => {
@@ -1114,13 +1113,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             const Icon = meta.Icon;
             const color = pageIconColor(entities.find(e => e.id === id));
             return (
-              <div key={id} className="flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[12.5px] text-[var(--bone-70)] hover:bg-[var(--bone-6)]">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
-                  {Icon && <Icon strokeWidth={2} className={cn("h-3.5 w-3.5 shrink-0", color ? undefined : "text-[var(--bone-35)]")} style={color ? { color } : undefined} />}
-                  <span className="truncate">{stripHtml(meta.title || '')}</span>
+              <div key={id} className="flex items-center gap-0.5">
+                <button type="button" role="menuitem" className="flowr-menu-item min-w-0 flex-1" onClick={() => { setActiveTab(id); setMainMenu(null); }}>
+                  {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
+                  <span className="min-w-0 flex-1 truncate">{stripHtml(meta.title || '')}</span>
                 </button>
-                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]">
-                  <X className="h-3 w-3" strokeWidth={2.5} />
+                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]">
+                  <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
               </div>
             );

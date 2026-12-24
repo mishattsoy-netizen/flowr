@@ -1,0 +1,75 @@
+'use client'
+
+import { create } from 'zustand'
+
+/**
+ * Open chat session tabs (Slice 5m.7b2). A small self-contained store next to the chat store:
+ * which conversations are currently open as session tabs (persisted per machine), plus the
+ * active one lives in the chat store (`activeChatId` / `mode`). Closing a tab never deletes a chat.
+ */
+
+const STORAGE_KEY = 'flowr.chatTabs.v1'
+
+interface ChatTabsStore {
+  openIds: string[]
+  hydrated: boolean
+  hydrate: () => void
+  add: (id: string) => void
+  remove: (id: string) => void
+  prune: (existing: Set<string>) => void
+}
+
+function persist(openIds: string[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ openIds }))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export const useChatTabsStore = create<ChatTabsStore>()((set, get) => ({
+  openIds: [],
+  hydrated: false,
+
+  hydrate: () => {
+    if (get().hydrated) return
+    let openIds: string[] = []
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null') as { openIds?: unknown } | null
+        if (raw && Array.isArray(raw.openIds)) {
+          openIds = raw.openIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
+          openIds = Array.from(new Set(openIds)).slice(-12)
+        }
+      } catch {
+        /* corrupted storage — start clean */
+      }
+    }
+    set({ openIds, hydrated: true })
+  },
+
+  add: (id) => {
+    const cur = get().openIds
+    if (!id || cur.includes(id)) return
+    const openIds = [...cur, id].slice(-12)
+    set({ openIds })
+    persist(openIds)
+  },
+
+  remove: (id) => {
+    const cur = get().openIds
+    if (!cur.includes(id)) return
+    const openIds = cur.filter((x) => x !== id)
+    set({ openIds })
+    persist(openIds)
+  },
+
+  prune: (existing) => {
+    const cur = get().openIds
+    const openIds = cur.filter((id) => existing.has(id))
+    if (openIds.length === cur.length) return
+    set({ openIds })
+    persist(openIds)
+  },
+}))

@@ -1,0 +1,392 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronDown, GitBranch, MessageCircle, MessageCircleDashed, Plus, X, type LucideIcon } from 'lucide-react'
+import { cn, stripHtml } from '@/lib/utils'
+import { useChatStore, type ChatSessionState } from '@/data/chatStore'
+import { useChatTabsStore } from '@/data/chatTabsStore'
+import { entityTypeIcon } from '@/lib/tabIcons'
+import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
+import { FadingText } from '@/components/layout/FadingText'
+import { Tooltip } from '@/components/layout/Tooltip'
+import type { ChatSummary } from '@/lib/vault/repo/types'
+
+export interface SessionDot {
+  cls: string
+  label: string
+}
+
+export interface SessionTab {
+  key: string
+  kind: 'chat' | 'temp' | 'new'
+  title: string
+  active: boolean
+  dot: SessionDot | null
+  branched?: boolean
+}
+
+const CHAT_ICON_COLOR = '#22c55e'
+
+const BAR_BTN =
+  'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
+const CTRL_BTN =
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]'
+const TAB_TEXT_STYLE: React.CSSProperties = {
+  fontSize: 13.5,
+  lineHeight: 1,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  position: 'relative',
+  top: 0.5,
+}
+
+type ConvExtras = ChatSummary & { needs_input?: boolean; error_pending?: boolean }
+
+/** Same status-dot mapping as the sidebar chat list (blue pulse = running, amber = waiting, red = error). */
+function dotFor(conv: ConvExtras | undefined, sess: ChatSessionState | undefined, interrupted: boolean): SessionDot | null {
+  const errorPending = conv?.error_pending === true
+  const needsInput = conv?.needs_input === true
+  const errorLabel = 'Error — open chat to retry or dismiss'
+  if (sess) {
+    if (sess.error) return { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
+    if (sess.waitingApproval) return { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
+    if (sess.isStreaming) return { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+    if (errorPending) return { cls: 'bg-danger', label: errorLabel }
+    if (interrupted) return { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
+    if (needsInput) return { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
+    if (sess.unread) return { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
+    return null
+  }
+  if (errorPending) return { cls: 'bg-danger', label: errorLabel }
+  if (interrupted) return { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
+  if (needsInput) return { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
+  return null
+}
+
+/** Interrupted chat ids from the vault health endpoint (same source the sidebar dots use). */
+function useInterruptedChatIds(): Set<string> {
+  const [ids, setIds] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    let alive = true
+    const refresh = async () => {
+      try {
+        const res = await fetch('/api/vault/health')
+        if (!res.ok) return
+        const data = (await res.json()) as { interrupted?: Array<{ chatId?: string }> }
+        if (!alive) return
+        const next = new Set<string>()
+        for (const t of data.interrupted ?? []) if (t.chatId) next.add(t.chatId)
+        setIds(next)
+      } catch {
+        /* advisory */
+      }
+    }
+    void refresh()
+    const onRefresh = () => void refresh()
+    window.addEventListener('flowr:health-refresh', onRefresh)
+    window.addEventListener('focus', onRefresh)
+    const timer = window.setInterval(onRefresh, 30_000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener('flowr:health-refresh', onRefresh)
+      window.removeEventListener('focus', onRefresh)
+    }
+  }, [])
+  return ids
+}
+
+/**
+ * Open chat sessions as tabs (5m.7b2). The strip shows when ≥2 sessions are open (or a draft /
+ * temporary session is active alongside another); the active session is also kept in the tab list
+ * automatically. Tabs share the strip look with the header/pane tabs and carry the sidebar's
+ * activity dots. Closing a tab never deletes the chat.
+ */
+export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
+  const conversations = useChatStore((s) => s.conversations)
+  const conversationsLoading = useChatStore((s) => s.conversationsLoading)
+  const activeChatId = useChatStore((s) => s.activeChatId)
+  const mode = useChatStore((s) => s.mode)
+  const sessions = useChatStore((s) => s.sessions)
+  const openIds = useChatTabsStore((s) => s.openIds)
+  const hydrated = useChatTabsStore((s) => s.hydrated)
+  const interrupted = useInterruptedChatIds()
+
+  useEffect(() => {
+    useChatTabsStore.getState().hydrate()
+  }, [])
+
+  // The active conversation is always one of the open session tabs.
+  useEffect(() => {
+    if (!hydrated) return
+    if (activeChatId && mode !== 'temp') useChatTabsStore.getState().add(activeChatId)
+  }, [hydrated, activeChatId, mode])
+
+  // Drop tabs for chats that no longer exist (only when the conversation list is authoritative).
+  useEffect(() => {
+    if (!hydrated || conversationsLoading) return
+    if (conversations.length === 0 && openIds.length > 0) return
+    useChatTabsStore.getState().prune(new Set(conversations.map((c) => c.id)))
+  }, [hydrated, conversationsLoading, conversations, openIds.length])
+
+  const tabs = useMemo<SessionTab[]>(() => {
+    const list: SessionTab[] = []
+    const seen = new Set<string>()
+    const pushChat = (conv: ConvExtras, active: boolean) => {
+      if (seen.has(conv.id)) return
+      seen.add(conv.id)
+      list.push({
+        key: conv.id,
+        kind: 'chat',
+        title: stripHtml(conv.title || 'Untitled chat'),
+        active,
+        dot: dotFor(conv, sessions[conv.id], interrupted.has(conv.id)),
+        branched: !!conv.branched_from,
+      })
+    }
+    for (const id of openIds) {
+      const conv = conversations.find((c) => c.id === id) as ConvExtras | undefined
+      if (conv) pushChat(conv, mode !== 'temp' && activeChatId === id)
+    }
+    if (activeChatId && mode !== 'temp' && !seen.has(activeChatId)) {
+      const conv = conversations.find((c) => c.id === activeChatId) as ConvExtras | undefined
+      if (conv) pushChat(conv, true)
+    }
+    if (mode === 'temp') {
+      list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false) })
+    } else if (mode === 'new') {
+      list.push({ key: 'new', kind: 'new', title: 'New chat', active: true, dot: dotFor(undefined, sessions['new'], false) })
+    }
+    return list
+  }, [openIds, conversations, activeChatId, mode, sessions, interrupted])
+
+  return { visible: tabs.length >= 2, tabs }
+}
+
+/** Chat session tab strip (rendered at the top of the chat surface when ≥2 sessions are open). */
+export function ChatSessionTabs({ tabs }: { tabs: SessionTab[] }) {
+  const clipRef = useRef<HTMLDivElement>(null)
+  const [clipW, setClipW] = useState(0)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const el = clipRef.current
+    if (!el) return
+    const measure = (w: number) => setClipW((prev) => (Math.abs(prev - w) > 1 ? w : prev))
+    measure(el.getBoundingClientRect().width)
+    const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0))
+    ro.observe(el)
+    const onWinResize = () => measure(el.getBoundingClientRect().width)
+    window.addEventListener('resize', onWinResize)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', onWinResize)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && t.closest('[data-chat-tabs-menu]')) return
+      setMenu(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null)
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  const items: TabLayoutItem[] = tabs.map((t) => ({
+    key: t.key,
+    active: t.active,
+    natural: estimateTabWidth(t.title.length, { controls: 0, close: true, max: t.active ? 240 : 190 }),
+    min: minTabWidth({ close: true }),
+  }))
+  const layout = layoutTabs(clipW, items, 4)
+  const shown = layout.visible
+  const hiddenCount = layout.hidden.length
+
+  const activate = (tab: SessionTab) => {
+    const store = useChatStore.getState()
+    if (tab.kind === 'chat') {
+      if (!tab.active) void store.openChat(tab.key)
+    } else if (tab.kind === 'temp') {
+      if (store.mode !== 'temp') store.startTempChat()
+    } else if (tab.kind === 'new') {
+      if (store.mode !== 'new') store.newChat()
+    }
+  }
+
+  const close = (tab: SessionTab) => {
+    const store = useChatStore.getState()
+    if (tab.kind === 'chat') {
+      useChatTabsStore.getState().remove(tab.key)
+      if (tab.active) {
+        const remaining = useChatTabsStore.getState().openIds
+        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+        else store.newChat()
+      }
+    } else if (tab.kind === 'temp') {
+      if (store.mode === 'temp') store.newChat()
+    } else if (tab.kind === 'new') {
+      if (store.mode === 'new') {
+        const remaining = useChatTabsStore.getState().openIds
+        if (remaining.length) void store.openChat(remaining[remaining.length - 1])
+        else store.newChat()
+      }
+    }
+  }
+
+  const iconFor = (tab: SessionTab): LucideIcon => (tab.kind === 'temp' ? MessageCircleDashed : entityTypeIcon('chat'))
+
+  const openMenu = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const w = 250
+    const x = Math.max(8, Math.min(r.left, window.innerWidth - w - 12))
+    const y = Math.min(r.bottom + 6, window.innerHeight - 48)
+    setMenu((m) => (m ? null : { x, y }))
+  }
+
+  const menuEl =
+    menu && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            data-chat-tabs-menu
+            role="menu"
+            className="flowr-menu fixed z-[9999] w-[250px] [-webkit-app-region:no-drag]"
+            style={{ left: menu.x, top: menu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {tabs.map((tab) => {
+              const Icon = iconFor(tab)
+              return (
+                <div key={tab.key} className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flowr-menu-item min-w-0 flex-1"
+                    onClick={() => {
+                      activate(tab)
+                      setMenu(null)
+                    }}
+                  >
+                    <Icon strokeWidth={2} style={tab.kind === 'chat' ? { color: CHAT_ICON_COLOR, opacity: 1 } : undefined} />
+                    <span className="min-w-0 flex-1 truncate">{tab.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Close ${tab.title}`}
+                    onClick={() => close(tab)}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                  >
+                    <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>,
+          document.body,
+        )
+      : null
+
+  return (
+    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[var(--bone-6)] pl-2 pr-2">
+      <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
+        {shown.map((key) => {
+          const tab = tabs.find((t) => t.key === key)
+          if (!tab) return null
+          const Icon = iconFor(tab)
+          return (
+            <div
+              key={tab.key}
+              style={{ width: layout.widths[tab.key] ?? 0, flex: '0 0 auto' }}
+              className={cn(
+                'group relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-[8px] pl-2.5 pr-1 transition-colors',
+                tab.active
+                  ? 'border border-[var(--bone-10)] bg-sidebar'
+                  : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => activate(tab)}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault()
+                    close(tab)
+                  }
+                }}
+                className="flex min-w-0 flex-1 items-center gap-[6px] text-left"
+              >
+                <Icon
+                  className={cn('block shrink-0', tab.kind === 'chat' ? undefined : tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
+                  style={{ width: 15, height: 15, ...(tab.kind === 'chat' ? { color: CHAT_ICON_COLOR } : {}) }}
+                  strokeWidth={2}
+                />
+                {tab.dot ? (
+                  <Tooltip content={tab.dot.label} delay={400} position="bottom">
+                    <span aria-label={tab.dot.label} className={cn('mx-0.5 h-[6px] w-[6px] shrink-0 rounded-full', tab.dot.cls)} />
+                  </Tooltip>
+                ) : null}
+                <FadingText
+                  text={tab.title}
+                  className={cn('min-w-0 flex-1 font-medium', tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+                  style={TAB_TEXT_STYLE}
+                />
+                {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
+              </button>
+              <button
+                type="button"
+                aria-label={`Close ${tab.title}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  close(tab)
+                }}
+                className={cn(
+                  CTRL_BTN,
+                  tab.active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100',
+                )}
+              >
+                <X strokeWidth={2.5} className="block w-3.5 h-3.5" />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+
+      {hiddenCount > 0 ? (
+        <Tooltip content="More sessions" delay={400} position="bottom">
+          <button
+            type="button"
+            aria-label="More sessions"
+            onClick={openMenu}
+            className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
+          >
+            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
+          </button>
+        </Tooltip>
+      ) : null}
+
+      <Tooltip content="New chat" delay={400} position="bottom">
+        <button
+          type="button"
+          aria-label="New chat tab"
+          onClick={() => useChatStore.getState().newChat()}
+          className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
+        >
+          <Plus className="block w-4 h-4" strokeWidth={2} />
+        </button>
+      </Tooltip>
+
+      {menuEl}
+    </div>
+  )
+}

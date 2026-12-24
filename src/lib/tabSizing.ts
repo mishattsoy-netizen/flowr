@@ -1,10 +1,14 @@
 /**
- * Header tab sizing (Slice 5m.7a4). Pure helpers used by both the main header tabs
- * (`HeaderBar`) and the pane strip (`PaneTabStrip`):
- *  - the active tab keeps its full title (up to a cap, then the title fades);
- *  - inactive tabs share the remaining space equally (CSS `flex: 1 1 0%`, grow to a cap);
- *  - when even the minimum inactive width no longer fits, extra tabs collapse into the
- *    overflow chevron instead of squeezing below a readable size.
+ * Header / strip tab sizing (Slice 5m.7a5). Pure helpers shared by the main header tabs, the pane
+ * strip and the chat session tabs:
+ *
+ *  - every tab has a natural width (title + chrome, capped) and a minimum width of ONE character
+ *    (icon + 1 char + its buttons);
+ *  - the active tab keeps its natural width (only shrinking when the strip itself is narrower);
+ *  - inactive tabs keep their own natural width when it fits — short names don't shrink — and when
+ *    space is short, the longest ones share one cap level (water-fill) so a long multi-word title
+ *    fades but still shows more than a short-named tab;
+ *  - inactive tabs whose one-character minimum no longer fits are hidden into the overflow menu.
  */
 
 export const TAB_FONT_PX = 7.4 // ~ avg char width at 13.5px font-medium
@@ -12,52 +16,99 @@ export const TAB_SIDE_PAD = 14 // paddingLeft 10 + paddingRight 4
 export const TAB_ICON_W = 15
 export const TAB_GAP = 6
 export const TAB_CTRL_W = 22 // in-tab control button (options / read-edit / close)
-export const TAB_MIN_W = 88
-export const TAB_INACTIVE_MAX = 200
-export const TAB_ACTIVE_MAX = 280
+export const TAB_MAX_ACTIVE = 280
+export const TAB_MAX_INACTIVE = 200
+export const TAB_MIN_CHARS = 1
 
 export function estimateTabWidth(
   titleLen: number,
-  opts: { controls?: number; close?: boolean; max?: number; min?: number } = {},
+  opts: { controls?: number; close?: boolean; max?: number } = {},
 ): number {
-  const { controls = 0, close = true, max = TAB_ACTIVE_MAX, min = TAB_MIN_W } = opts
-  const chrome = TAB_SIDE_PAD + TAB_ICON_W + TAB_GAP + (controls + (close ? 1 : 0)) * TAB_CTRL_W
-  const raw = chrome + Math.max(24, Math.max(0, titleLen) * TAB_FONT_PX)
-  return Math.max(min, Math.min(max, Math.ceil(raw)))
+  const { controls = 0, close = true, max = TAB_MAX_INACTIVE } = opts
+  const buttons = controls + (close ? 1 : 0)
+  const chrome = TAB_SIDE_PAD + TAB_ICON_W + TAB_GAP + buttons * TAB_CTRL_W
+  const raw = chrome + Math.max(0, titleLen) * TAB_FONT_PX
+  return Math.min(max, Math.ceil(raw))
 }
 
-export interface StripPlanInput {
-  /** Width of the clipping row that holds the tabs (px). */
-  containerWidth: number
-  /** Estimated width of the active tab/chip; null when the active view isn't one of the tabs. */
-  activeWidth: number | null
-  /** Minimum readable width for an inactive tab. */
-  inactiveMin: number
-  /** How many inactive tabs exist (including an inactive Focus chip when shown). */
-  inactiveCount: number
-  gap: number
-  /**
-   * Width of controls that sit outside the clipping row and are always reserved.
-   * Leave 0 when you measure the clipping row itself (buttons outside it already excluded).
-   */
-  overflowWidth?: number
+/** Minimum width of a tab: icon + controls + ONE character of title ("…" should never be needed). */
+export function minTabWidth(opts: { controls?: number; close?: boolean } = {}): number {
+  return estimateTabWidth(TAB_MIN_CHARS, { ...opts, max: Number.MAX_SAFE_INTEGER })
 }
 
-export interface StripPlanResult {
-  /** How many inactive tabs fit (render these; the rest go to the overflow menu). */
-  showInactive: number
-  /** True when some inactive tabs didn't fit. */
-  showOverflow: boolean
+export interface TabLayoutItem {
+  key: string
+  /** Width the tab wants (title + chrome, capped). */
+  natural: number
+  /** Minimum width (one character of title). */
+  min: number
+  active?: boolean
 }
 
-/** Decide how many inactive tabs fit next to the active one. */
-export function planStrip(input: StripPlanInput): StripPlanResult {
-  const { containerWidth, activeWidth, inactiveMin, inactiveCount, gap, overflowWidth = 0 } = input
-  if (inactiveCount <= 0) return { showInactive: 0, showOverflow: false }
-  const budget = Math.max(0, containerWidth - overflowWidth - (activeWidth ?? 0) - (activeWidth ? gap : 0))
-  const allNeed = inactiveCount * inactiveMin + (inactiveCount - 1) * gap
-  if (allNeed <= budget) return { showInactive: inactiveCount, showOverflow: false }
-  const fit = Math.max(0, Math.floor((budget + gap) / (inactiveMin + gap)))
-  if (fit >= inactiveCount) return { showInactive: inactiveCount, showOverflow: false }
-  return { showInactive: fit, showOverflow: true }
+export interface TabLayoutResult {
+  widths: Record<string, number>
+  /** Keys to render, in the original item order. */
+  visible: string[]
+  /** Keys that didn't fit even at their one-character minimum, in the original item order. */
+  hidden: string[]
+}
+
+export function layoutTabs(containerWidth: number, items: TabLayoutItem[], gap: number): TabLayoutResult {
+  const widths: Record<string, number> = {}
+  const visible: string[] = []
+  const hidden: string[] = []
+  const width = Math.max(0, containerWidth)
+  const activeItems = items.filter((i) => i.active)
+  const inactiveItems = items.filter((i) => !i.active)
+
+  // Active items keep their natural width; only a container narrower than the tab shrinks them.
+  let used = 0
+  for (const a of activeItems) {
+    const gapW = used > 0 ? gap : 0
+    const w = Math.max(0, Math.floor(Math.min(a.natural, width - used - gapW)))
+    widths[a.key] = w
+    visible.push(a.key)
+    used += gapW + w
+  }
+
+  // Greedy include inactive tabs while their one-character minimum fits; the rest are hidden.
+  const included: TabLayoutItem[] = []
+  for (const it of inactiveItems) {
+    const gapW = used > 0 ? gap : 0
+    if (used + gapW + it.min <= width) {
+      included.push(it)
+      used += gapW + it.min
+    } else {
+      hidden.push(it.key)
+    }
+  }
+
+  if (included.length > 0) {
+    const gaps = gap * (included.length - 1 + (activeItems.length > 0 ? 1 : 0))
+    const activeSum = activeItems.reduce((s, a) => s + (widths[a.key] ?? 0), 0)
+    const budget = Math.max(0, width - gaps - activeSum)
+    // Water-fill: short tabs keep their natural width, the longest ones share one cap level.
+    const nats = included.map((it) => it.natural).sort((a, b) => a - b)
+    let level = 0
+    let prefix = 0
+    for (let i = 0; i < nats.length; i++) {
+      const cnt = nats.length - i
+      const avg = (budget - prefix) / cnt
+      if (avg <= nats[i]) {
+        level = avg
+        break
+      }
+      prefix += nats[i]
+      level = nats[i]
+    }
+    for (const it of included) {
+      const capped = Math.min(it.natural, Math.floor(level))
+      widths[it.key] = Math.max(Math.min(it.natural, it.min), capped)
+      visible.push(it.key)
+    }
+  }
+
+  const order = new Map(items.map((it, i) => [it.key, i]))
+  visible.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
+  return { widths, visible, hidden }
 }

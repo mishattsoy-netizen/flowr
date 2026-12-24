@@ -56,6 +56,7 @@ import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { PromptRail } from './PromptRail'
+import { ChatSessionTabs, useChatSessionTabs } from './ChatSessionTabs'
 import { ChatHistoryPopup } from './ChatHistoryPopup'
 import { matchesShortcut } from '@/lib/shortcuts'
 import { computeUnread, seenSnapshot, type SeenSnapshot } from '@/lib/chat/unreadBelow'
@@ -1377,6 +1378,7 @@ export default function ChatPage() {
   useEffect(() => {
     setEditingId(null)
   }, [activeChatId])
+  const sessionTabs = useChatSessionTabs()
   const title = mode === 'temp' ? 'Temporary Chat' : (activeConv?.title ?? 'New Chat')
   const canEditTitle = mode === 'chat' && !!activeConv
   const validation = useMemo(() => validateAttachments(attachments, capability), [attachments, capability])
@@ -1776,6 +1778,7 @@ export default function ChatPage() {
           </div>
         </div>
       ) : null}
+      {sessionTabs.visible ? <ChatSessionTabs tabs={sessionTabs.tabs} /> : null}
       {/* Header: title + actions (hidden on the empty landing screen).
           Fullscreen: absolute transparent gradient overlay — the thread scrolls underneath and its
           text fades out at the top; the sticky "You asked" pill lives in the top zone above the
@@ -1783,7 +1786,7 @@ export default function ChatPage() {
       <div
         className={cn(
           floatingHeader
-            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] py-3 pl-3 pr-2.5'
+            ? `pointer-events-none absolute inset-x-0 ${sessionTabs.visible ? 'top-10' : 'top-0'} z-20 flex flex-col bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] py-3 pl-3 pr-2.5`
             : 'flex h-14 shrink-0 items-center justify-between gap-3 pl-3 pr-2.5',
         )}
       >
