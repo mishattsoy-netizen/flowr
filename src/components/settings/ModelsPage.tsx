@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
+import { localClient, peekLocalConfigCache, cacheLocalConfig, type AIProviderId, type LocalConfigState } from "@/data/localClient";
 import { PRESETS, PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
 import {
   FOCUS_RING,
@@ -52,6 +52,67 @@ interface ModelOption {
   providerLabel: string;
 }
 
+/** Safe defaults so the Models page paints immediately before config arrives (no loading screen). */
+function fallbackConfig(): LocalConfigState {
+  const notConfigured = { configured: false, last4: null };
+  return {
+    vaultPath: "",
+    model: {
+      provider: "ollama",
+      model: "",
+      temperature: 0.7,
+      fallbacks: [],
+      favourite_models: [],
+      hidden_models: [],
+      picker_icons: true,
+    },
+    web: { backend: "ddgs" },
+    localUrls: { ollama_url: "http://127.0.0.1:11434", lmstudio_url: "http://127.0.0.1:1234" },
+    agent: { auto_compress_at: 0.9, preset: "default", overrides: {} },
+    shell: { mode: "ask", allow: [], deny: [], timeout_s: 30 },
+    personalization: { instructions: "", about_you: "" },
+    memory: {
+      saving: "default",
+      ask_before: true,
+      suggest_related: true,
+      budget_preset: "default",
+      total_tokens: 2000,
+      per_memory_tokens: 400,
+      background_model: "auto",
+    },
+    local: {
+      ollama: { url: "http://127.0.0.1:11434", reachable: false, models: [] },
+      lmstudio: { url: "http://127.0.0.1:1234", reachable: false, models: [] },
+    },
+    cloud: { openrouter: [], gemini: [] },
+    modelMeta: {},
+    keys: {
+      OPENROUTER_API_KEY: notConfigured,
+      GEMINI_API_KEY: notConfigured,
+      BRAVE_SEARCH_API_KEY: notConfigured,
+      EXA_API_KEY: notConfigured,
+      TAVILY_API_KEY: notConfigured,
+      FIRECRAWL_API_KEY: notConfigured,
+    },
+  };
+}
+
+/** Apply fast base state (fresh settings/keys) without wiping model catalogs already loaded. */
+function mergeBaseInto(prev: LocalConfigState, base: LocalConfigState): LocalConfigState {
+  const keepLocal =
+    (prev.local.ollama.models?.length ?? 0) + (prev.local.lmstudio.models?.length ?? 0) > 0;
+  const keepCloud =
+    (prev.cloud?.openrouter?.length ?? 0) + (prev.cloud?.gemini?.length ?? 0) > 0;
+  const keepMeta = !!prev.modelMeta && Object.keys(prev.modelMeta).length > 0;
+  if (!keepLocal && !keepCloud && !keepMeta) return base;
+  return {
+    ...base,
+    local: keepLocal ? prev.local : base.local,
+    cloud: keepCloud ? prev.cloud : base.cloud,
+    modelMeta: keepMeta ? prev.modelMeta : base.modelMeta,
+  };
+}
+
 function availableModels(cfg: LocalConfigState): ModelOption[] {
   const out: ModelOption[] = [];
   const seen = new Set<string>();
@@ -61,6 +122,14 @@ function availableModels(cfg: LocalConfigState): ModelOption[] {
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({ key, provider: id, model: m, label: m, providerLabel: PROVIDER_LABELS[id] });
+    }
+    // Keep the current default visible while the local model list is still loading in the background.
+    if (cfg.model.provider === id && cfg.model.model) {
+      const key = `${id}:${cfg.model.model}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ key, provider: id, model: cfg.model.model, label: cfg.model.model, providerLabel: PROVIDER_LABELS[id] });
+      }
     }
   }
   for (const id of ["openrouter", "gemini"] as const) {
@@ -127,19 +196,28 @@ function groupModelOptions<T extends { key: string; provider: AIProviderId; labe
 }
 
 export function ModelsPage() {
-  const [cfg, setCfg] = useState<LocalConfigState | null>(null);
+  const initialCfgRef = useRef<LocalConfigState | null>(null);
+  if (!initialCfgRef.current) initialCfgRef.current = peekLocalConfigCache() ?? fallbackConfig();
+  const [cfg, setCfg] = useState<LocalConfigState>(initialCfgRef.current);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const [temp, setTemp] = useState(0.7);
+  const [temp, setTemp] = useState(initialCfgRef.current.model.temperature);
   const tempSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tempPersisted = useRef(0.7);
+  const tempPersisted = useRef(initialCfgRef.current.model.temperature);
 
-  const [autoCompress, setAutoCompress] = useState(0.9);
+  const [autoCompress, setAutoCompress] = useState(
+    typeof initialCfgRef.current.agent?.auto_compress_at === "number"
+      ? initialCfgRef.current.agent.auto_compress_at
+      : 0.9,
+  );
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autoPersisted = useRef(0.9);
+  const autoPersisted = useRef(
+    typeof initialCfgRef.current.agent?.auto_compress_at === "number"
+      ? initialCfgRef.current.agent.auto_compress_at
+      : 0.9,
+  );
 
   const [capModel, setCapModel] = useState<string>("");
   const [langError, setLangError] = useState<string | null>(null);
@@ -153,19 +231,36 @@ export function ModelsPage() {
   const handledDownloadsRef = useRef<Set<string>>(new Set());
   const modelWriteChain = useRef<Promise<unknown>>(Promise.resolve());
 
+  const applyRuntimeFields = (c: LocalConfigState) => {
+    setTemp(c.model.temperature);
+    tempPersisted.current = c.model.temperature;
+    const ac = typeof c.agent?.auto_compress_at === "number" ? c.agent.auto_compress_at : 0.9;
+    setAutoCompress(ac);
+    autoPersisted.current = ac;
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
-    setLoadError(null);
+    setError(null);
+    // Kick off the model-catalog fetch (provider probes + modelMeta) in parallel with a fast
+    // base-config fetch. The page renders immediately from cache/defaults; base updates the
+    // settings/keys as soon as it lands and the full catalog fills in quietly afterwards.
+    const basePromise = localClient.getConfig({ base: true });
+    const fullPromise = localClient.getConfig();
     try {
-      const c = await localClient.getConfig();
+      const base = await basePromise;
+      setCfg((prev) => mergeBaseInto(prev, base));
+      applyRuntimeFields(base);
+    } catch {
+      /* the full fetch below reports failures */
+    }
+    try {
+      const c = await fullPromise;
+      cacheLocalConfig(c);
       setCfg(c);
-      setTemp(c.model.temperature);
-      tempPersisted.current = c.model.temperature;
-      const ac = typeof c.agent?.auto_compress_at === "number" ? c.agent.auto_compress_at : 0.9;
-      setAutoCompress(ac);
-      autoPersisted.current = ac;
+      applyRuntimeFields(c);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
@@ -404,17 +499,7 @@ export function ModelsPage() {
     void saveModelPrefs({ fallbacks: fallbacks.filter((_, idx) => idx !== i) });
   };
 
-  if (loading && !cfg) return <p className="text-[14px] text-[var(--bone-60)]">Loading model settings…</p>;
-  if (loadError && !cfg) {
-    return (
-      <div className="space-y-3">
-        <p className="text-[14px] text-[#CC3925]">{loadError}</p>
-        <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
-      </div>
-    );
-  }
-  if (!cfg) return null;
-
+  // Page renders immediately from cached/default config; model probing refreshes in the background.
   const optionByKey = (k: string) => options.find((o) => o.key === k);
   const capOverrides = cfg.modelCapabilities ?? {};
   const capOverrideCount = Object.keys(capOverrides).length;
@@ -1149,7 +1234,7 @@ export function ModelsPage() {
         />
       </SettingsSection>
 
-      <ModelPickerChatsSection cfg={cfg} chatOptions={chatOptions} onSavePrefs={saveModelPrefs} />
+      <ModelPickerChatsSection cfg={cfg} chatOptions={chatOptions} onSavePrefs={saveModelPrefs} modelsLoading={loading} />
 
       {error ? (
         <p role="alert" className="text-[13px] text-[#CC3925]">

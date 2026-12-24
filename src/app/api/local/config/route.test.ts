@@ -78,6 +78,24 @@ describe('/api/local/config', () => {
     expect(j.keys).not.toHaveProperty('MCP_TOKEN');
   });
 
+  it('GET ?scope=base answers without probing providers or loading model catalogs', async () => {
+    await initVault(vaultDir);
+    const fetchFn = vi.fn(async () => {
+      throw new Error('base config must not probe providers');
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    const res = await configRoute.GET(new Request('http://localhost/api/local/config?scope=base'));
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.vaultPath).toBe(vaultDir);
+    expect(j.model.provider).toBe('ollama');
+    expect(j.local.ollama).toEqual({ url: 'http://127.0.0.1:11434', reachable: false, models: [] });
+    expect(j.local.lmstudio).toEqual({ url: 'http://127.0.0.1:1234', reachable: false, models: [] });
+    expect(j.cloud).toEqual({ openrouter: [], gemini: [] });
+    expect(j.modelMeta).toEqual({});
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('GET marks unreachable local servers without failing', async () => {
     await initVault(vaultDir);
     vi.stubGlobal(

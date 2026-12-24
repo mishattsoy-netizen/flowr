@@ -62,12 +62,40 @@ async function buildState(svc: VaultService): Promise<LocalState> {
   };
 }
 
-/** GET /api/local/config — settings + masked key states + local server probes. Never returns raw keys. */
-export async function GET(): Promise<Response> {
+/** Fast state without touching provider networks: config, keys, URLs and empty model catalogs. */
+async function buildBaseState(svc: VaultService): Promise<LocalState> {
+  const config = await svc.repo.getConfig();
+  return {
+    vaultPath: svc.vaultDir,
+    model: config.model,
+    web: config.web,
+    localUrls: config.local,
+    modelCapabilities: config.model_capabilities,
+    media: config.media,
+    agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
+    shell: config.shell,
+    personalization: config.personalization,
+    memory: config.memory,
+    skills: config.skills,
+    ui: config.ui,
+    local: {
+      ollama: { url: config.local.ollama_url, reachable: false, models: [] },
+      lmstudio: { url: config.local.lmstudio_url, reachable: false, models: [] },
+    },
+    cloud: { openrouter: [], gemini: [] },
+    modelMeta: {},
+    keys: readKeyStates(svc.vaultDir),
+  };
+}
+
+/** GET /api/local/config — settings + masked key states + local server probes. Never returns raw keys.
+ *  `?scope=base` skips all provider/model probing so pages can paint immediately. */
+export async function GET(req?: Request): Promise<Response> {
   try {
     const svc = await getVault();
     if (!svc) return noVault();
-    return ok(await buildState(svc));
+    const baseOnly = !!req && new URL(req.url).searchParams.get('scope') === 'base';
+    return ok(await (baseOnly ? buildBaseState(svc) : buildState(svc)));
   } catch (err) {
     return fromError(err);
   }

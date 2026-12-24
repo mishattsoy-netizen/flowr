@@ -158,10 +158,13 @@ export function ModelPickerChatsSection({
   cfg,
   chatOptions,
   onSavePrefs,
+  modelsLoading = false,
 }: {
   cfg: LocalConfigState;
   chatOptions: PickerChatOption[];
   onSavePrefs: SavePrefs;
+  /** Full model probe is still running in the background (cached lists may already be showing). */
+  modelsLoading?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ModelPickerFilters>(() => defaultModelPickerFilters());
@@ -483,7 +486,14 @@ export function ModelPickerChatsSection({
 
       {chatOptions.length === 0 ? (
         <div className="px-4 py-4 text-[12.5px] text-[var(--bone-60)]">
-          No text chat models yet — connect a provider first.
+          {modelsLoading ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--bone-15)] border-t-[var(--brand-blue)]" aria-hidden="true" />
+              Loading models in the background…
+            </span>
+          ) : (
+            "No text chat models yet — connect a provider first."
+          )}
         </div>
       ) : (
         <>

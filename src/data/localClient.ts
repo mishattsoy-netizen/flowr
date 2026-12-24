@@ -143,8 +143,27 @@ export const KEY_TEST_TARGET: Partial<Record<ProviderKeyName, TestTarget>> = {
   FIRECRAWL_API_KEY: 'firecrawl',
 };
 
+let lastConfigCache: LocalConfigState | null = null;
+
+/** Last fully-loaded config from this session (models paid for in a previous background fetch). */
+export function peekLocalConfigCache(): LocalConfigState | null {
+  return lastConfigCache;
+}
+
+export function cacheLocalConfig(cfg: LocalConfigState): void {
+  lastConfigCache = cfg;
+}
+
 export const localClient = {
-  getConfig: () => api<LocalConfigState>('/api/local/config'),
+  /**
+   * GET config. `base: true` returns instantly with config + masked keys but no provider probes
+   * or model catalogs; the default full fetch probes providers and builds modelMeta.
+   */
+  getConfig: async (opts?: { base?: boolean }): Promise<LocalConfigState> => {
+    const cfg = await api<LocalConfigState>(`/api/local/config${opts?.base ? '?scope=base' : ''}`);
+    if (!opts?.base) lastConfigCache = cfg;
+    return cfg;
+  },
   testProvider: (target: TestTarget) => api<TestResult>('/api/local/test', { method: 'POST', body: JSON.stringify({ target }) }),
   patchConfig: (patch: {
     model?: Partial<LocalConfigState['model']>;
