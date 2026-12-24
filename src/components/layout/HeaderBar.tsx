@@ -860,7 +860,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       min: minTabWidth({ controls, close: mainHasClose }),
     };
   });
-  const mainLayout = layoutTabs(mainClipW, mainItems, M);
+  const MAIN_CTRLS_W = 78; // overflow chevron + new tab + gaps, rendered inline after the last tab
+  const mainLayout = layoutTabs(Math.max(0, mainClipW - MAIN_CTRLS_W), mainItems, M);
   const mainVisibleTabIds = mainLayout.visible;
   const mainHiddenTabIds = mainLayout.hidden;
 
@@ -1030,9 +1031,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   </Tooltip>
                 );
               })}
-            </div>
-
-            {/* Right cluster: overflow chevron (always visible) + new tab */}
+{/* Right cluster: overflow chevron (always visible) + new tab */}
             <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]" style={{ gap: 4, paddingLeft: 6 }}>
               {mainHiddenTabIds.length > 0 && (
                 <Tooltip content="More tabs">
@@ -1065,6 +1064,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
               </button>
             </div>
+            </div>
+
+            
           </>
         )}
 

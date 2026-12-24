@@ -209,7 +209,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     natural: estimateTabWidth(t.title.length, { controls: 0, close: true, max: t.active ? 240 : 190 }),
     min: minTabWidth({ close: true }),
   }))
-  const layout = layoutTabs(clipW, items, 4)
+  const layout = layoutTabs(Math.max(0, clipW - 72), items, 4)
   const shown = layout.visible
   const hiddenCount = layout.hidden.length
 
@@ -362,9 +362,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             </div>
           )
         })}
-      </div>
-
-      {hiddenCount > 0 ? (
+{hiddenCount > 0 ? (
         <Tooltip content="More sessions" delay={400} position="bottom">
           <button
             type="button"
@@ -387,8 +385,9 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
         </button>
       </Tooltip>
+      </div>
 
-      {menuEl}
+            {menuEl}
     </div>
   )
 }

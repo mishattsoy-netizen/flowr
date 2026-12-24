@@ -327,7 +327,7 @@ export function PaneTabStrip({
       min: minTabWidth({ controls: focusControls, close: true }),
     })
   }
-  const layout = layoutTabs(clipW, items, 4)
+  const layout = layoutTabs(Math.max(0, clipW - 72), items, 4) // reserve inline chevron + new-tab buttons
   const hiddenKeys = new Set(layout.hidden)
   const shownKeys = layout.visible
   const focusHidden = !!focus && hiddenKeys.has(focusKey)
@@ -567,9 +567,7 @@ export function PaneTabStrip({
     >
       <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {visibleTabEls}
-      </div>
-
-      {hiddenCount > 0 ? (
+{hiddenCount > 0 ? (
         <Tooltip content="More tabs" delay={400} position="bottom">
           <button
             type="button"
@@ -592,8 +590,9 @@ export function PaneTabStrip({
           <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
         </button>
       </Tooltip>
+      </div>
 
-      {menuEl}
+            {menuEl}
       {picker ? (
         <ColumnPickerPopup column="right" anchor={{ x: picker.x, y: picker.y }} contentOnly onClose={() => setPicker(null)} />
       ) : null}
