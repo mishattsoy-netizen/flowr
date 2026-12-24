@@ -508,7 +508,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   document.body.style.userSelect = 'none';
                 }}
                 onPointerEnter={() => {
-                  leftHoverTimer.current = setTimeout(() => setIsLeftHovered(true), 120);
+                  leftHoverTimer.current = setTimeout(() => setIsLeftHovered(true), 380);
                 }}
                 onPointerLeave={() => {
                   if (leftHoverTimer.current) clearTimeout(leftHoverTimer.current);
@@ -520,10 +520,11 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                 )}
               >
                 <div className={cn(
-                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full transition-colors duration-150",
+                  "absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full transition-[opacity,background-color,width] duration-150",
                   isResizingLeft
-                    ? "w-[3px] bg-[var(--bone-30)]"
-                    : "w-[2px] bg-[var(--bone-30)] opacity-0 group-hover/resizer:opacity-100"
+                    ? "w-[3px] bg-[var(--bone-30)] opacity-100"
+                    : "w-[2px] bg-[var(--bone-30)]",
+                  !isResizingLeft && (isLeftHovered ? "opacity-100" : "opacity-0")
                 )} />
               </div>
             )}

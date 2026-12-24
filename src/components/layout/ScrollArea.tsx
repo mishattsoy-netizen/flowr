@@ -114,7 +114,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
         }}
       >
         <div
-          className="absolute right-[3px] top-0 bottom-0 w-[6px] pointer-events-none"
+          className="absolute right-[1px] top-0 bottom-0 w-[6px] pointer-events-none"
           style={{ opacity: visible ? 1 : 0, transition: 'opacity 0.3s ease' }}
         >
           <div
