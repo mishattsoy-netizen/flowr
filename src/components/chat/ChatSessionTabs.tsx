@@ -372,7 +372,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             onClick={openMenu}
             className={cn(BAR_BTN, menu ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
           >
-            <ChevronDown className="block w-[15px] h-[15px]" strokeWidth={2} />
+            <ChevronDown className="block w-4 h-4" strokeWidth={2} />
           </button>
         </Tooltip>
       ) : null}
@@ -384,7 +384,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           onClick={() => useChatStore.getState().newChat()}
           className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
         >
-          <Plus className="block w-[15px] h-[15px]" strokeWidth={2} />
+          <Plus className="block w-4 h-4" strokeWidth={2} />
         </button>
       </Tooltip>
 
