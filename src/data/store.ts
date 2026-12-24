@@ -314,6 +314,7 @@ export const useStore = create<AppState>()(
       splitViewActive: false,
       splitViewLeftId: null,
       splitViewRightId: null,
+      splitActiveColumn: 'left',
       splitViewPinned: false,
       splitViewLocked: null as 'left' | 'right' | null,
       columnHistory: emptyColumnHistory(),
@@ -710,6 +711,7 @@ export const useStore = create<AppState>()(
         }
       },
       setSplitViewPosition: (pos) => set({ splitViewPosition: Math.max(15, Math.min(85, pos)) }),
+      setSplitActiveColumn: (column) => set({ splitActiveColumn: column }),
       setColumnDragOver: (col) => set({ columnDragOver: col }),
       toggleFullWidth: () => set((state) => ({ isFullWidth: !state.isFullWidth })),
       // Tabs header is always on — setting removed; keep API as no-op for safety.

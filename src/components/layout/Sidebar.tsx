@@ -435,6 +435,12 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const splitViewActive = useStore(state => state.splitViewActive);
   const splitViewLeftId = useStore(state => state.splitViewLeftId);
   const splitViewRightId = useStore(state => state.splitViewRightId);
+  const splitActiveColumn = useStore(state => state.splitActiveColumn);
+  const sidebarSplitLeftId = useStore(state => state.splitViewLeftId);
+  const sidebarCtxId = splitViewActive
+    ? (splitActiveColumn === 'right' ? (splitViewRightId ?? activeEntityId) : (sidebarSplitLeftId ?? activeEntityId))
+    : activeEntityId;
+
   const toggleSidebar = useStore(state => state.toggleSidebar);
   const toggleSidebarPinned = useStore(state => state.toggleSidebarPinned);
   const toggleCommandPalette = useStore(state => state.toggleCommandPalette);
@@ -1331,12 +1337,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 };
                 const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
                 // Exactly one pill: mirror the tab render logic (main/left column wins, chat only as fallback).
-                let primaryIdx = getTabForId(effectiveEntityId);
-                if (splitViewActive) {
-                  const leftTab = splitViewLeftId === null ? null : getTabForId(splitViewLeftId);
-                  const rightTab = splitViewRightId === null ? null : getTabForId(splitViewRightId);
-                  primaryIdx = leftTab !== null && !(leftTab === 1 && rightTab !== null && rightTab !== 1) ? leftTab : (rightTab ?? leftTab ?? 0);
-                }
+                const primaryIdx = getTabForId(sidebarCtxId);
                 const pillW = `calc((100% - 6px) / ${numTabs})`;
                 return (
                   <>
@@ -1361,13 +1362,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   const tabIndex = tab.id === 'chat' ? 1 : 0;
                   const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
 
-                  if (splitViewActive) {
-                    const leftTab = splitViewLeftId === null ? null : (splitViewLeftId === 'chat' || splitViewLeftId === 'brain') ? 1 : 0;
-                    const rightTab = splitViewRightId === null ? null : (splitViewRightId === 'chat' || splitViewRightId === 'brain') ? 1 : 0;
-                    // Only one pill may be highlighted: the main (left) column wins; chat column is the fallback.
-                    const selected = leftTab !== null && !(leftTab === 1 && rightTab !== null && rightTab !== 1) ? leftTab : (rightTab ?? leftTab ?? 0);
-                    return selected === tabIndex;
-                  }
+                  if (splitViewActive) return ((sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? 1 : 0) === tabIndex;
 
                   // Tasks lives inside Home now, so the tracker page keeps Home active.
                   const activeIndex = (effectiveEntityId === 'chat' || effectiveEntityId === 'brain') ? 1 : 0;
@@ -1399,14 +1394,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <div className="flex-1 min-h-0" />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              {((activeEntityId === 'chat' || activeEntityId === 'brain') && !splitViewActive) ? (
+              {(sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     {(() => {
                       // Chat flags (pendingNewChat / isTempChat / activeChatId) stay
                       // set while viewing Memory so returning to Chat restores the last
                       // surface — but only highlight chat rows when chat is active.
-                      const chatSurfaceActive = activeEntityId === 'chat';
+                      const chatSurfaceActive = sidebarCtxId === 'chat';
                       const newChatActive = chatSurfaceActive && pendingNewChat;
                       const tempChatActive = chatSurfaceActive && isTempChat && !pendingNewChat;
                       return (
@@ -1574,7 +1569,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[3px] h-8 border border-transparent",
                                         isSelected
                                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                          : (activeEntityId === 'chat' && activeChatId === conv.id && !isTempChat && !pendingNewChat)
+                                          : (sidebarCtxId === 'chat' && activeChatId === conv.id && !isTempChat && !pendingNewChat)
                                             ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                                             : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                                       )}

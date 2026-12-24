@@ -167,6 +167,7 @@ export function SplitViewLayout() {
       {/* ── Left Column ── */}
       <div
         ref={leftColRef}
+        onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('left')}
         className={cn(
           "flex flex-col h-full min-h-0 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(
@@ -237,6 +238,7 @@ export function SplitViewLayout() {
       {/* ── Right Column ── */}
       <div
         ref={rightColRef}
+        onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('right')}
         className={cn(
           "flex flex-col h-full min-h-0 flex-1 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(

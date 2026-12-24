@@ -519,6 +519,8 @@ export interface AppState {
   splitViewActive: boolean;
   splitViewLeftId: string | null;
   splitViewRightId: string | null;
+  /** Which split column last received interaction (drives sidebar context in split view). */
+  splitActiveColumn: 'left' | 'right';
   splitViewPinned: boolean;
   /** Radio-style column lock (5l.2): the locked column ignores sidebar nav & picker replacements; the other column reacts. */
   splitViewLocked: 'left' | 'right' | null;
@@ -666,6 +668,7 @@ export interface AppState {
   exitSplitView: () => void;
   openBrainNode: (entityId: string) => void;
   setSplitViewPosition: (pos: number) => void;
+  setSplitActiveColumn: (column: 'left' | 'right') => void;
   setColumnDragOver: (col: 'left' | 'right' | null) => void;
   toggleFullWidth: () => void;
   toggleTabsHeader: () => void;
