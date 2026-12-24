@@ -1115,7 +1115,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           )}
 
           <div className={cn(
-            "sidebar-actions flex items-center gap-[3px] shrink-0",
+            "sidebar-actions flex items-center gap-1 shrink-0",
             contextMenu?.entityId === entity.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           )}>
             {(entity.type === 'workspace' || entity.type === 'folder') && (
