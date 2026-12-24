@@ -572,7 +572,7 @@ export function parseSearchResults(text: string): WebResultItem[] {
 
 // ── Vault references (pills) ────────────────────────────────────────────────
 
-export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat'
+export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat' | 'file'
 
 export interface VaultRef {
   kind: VaultRefKind
@@ -588,6 +588,7 @@ function refKind(k: string): VaultRefKind | null {
   if (n === 'brain' || n === 'memory') return 'brain'
   if (n === 'task') return 'task'
   if (n === 'chat' || n === 'conversation') return 'chat'
+  if (n === 'file') return 'file'
   return null
 }
 

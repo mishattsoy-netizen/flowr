@@ -16,7 +16,7 @@ import { CodeBlock } from './markdown/CodeBlock'
 import { rehypeFade } from './markdown/rehypeFade'
 import { siteNameFor, sourcePillFor } from './markdown/SourcePill'
 
-const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat']
+const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat', 'file']
 
 /** Only inline formatting tags are accepted from raw HTML; markdown + math + tables are kept. */
 const SANITIZE_TAGS = [
@@ -101,7 +101,7 @@ function flowrRef(href: string | undefined, children: React.ReactNode) {
   const childTrim = childText.trim()
   const title = (childTrim && !GENERIC.has(childTrim.toLowerCase()) ? childTrim : fallback.replace(/\.(md|excalidraw)$/, '')) || childTrim
   const path = kind === 'task' ? undefined : target || undefined
-  return <VaultRefPill kind={kind} title={title} path={path} />
+  return <VaultRefPill kind={kind} title={title} path={path} split />
 }
 
 /** Hover card for external links/emails in chat answers: favicon (or @), title, dimmed link, Open + Copy. */

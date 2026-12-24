@@ -1,8 +1,16 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('__FLOWR_DESKTOP__', true);
 
 contextBridge.exposeInMainWorld('flowrDesktop', {
+  // Real filesystem path of a dropped File (Electron 32+ only exposes webUtils.getPathForFile).
+  pathForFile: (file) => {
+    try {
+      return webUtils && typeof webUtils.getPathForFile === 'function' ? webUtils.getPathForFile(file) : '';
+    } catch {
+      return '';
+    }
+  },
   onFullscreenChange: (callback) => {
     const listener = (_, isFullscreen) => callback(isFullscreen);
     ipcRenderer.on('window:fullscreen-change', listener);

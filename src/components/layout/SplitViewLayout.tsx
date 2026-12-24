@@ -6,6 +6,7 @@ import { useStore } from '@/data/store';
 import { EntityPageRenderer } from '@/components/EntityPageRenderer';
 import { ColumnHeader } from './ColumnHeader';
 import { ColumnPlaceholder } from './ColumnPlaceholder';
+import { RightPane } from '@/components/pane/RightPane';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
@@ -249,20 +250,7 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
-        {splitViewRightId === 'chat' || splitViewRightId === 'browser' ? (
-          <div className="flex-1 min-h-0 flex">
-            <EntityPageRenderer entityId={splitViewRightId} />
-          </div>
-        ) : splitViewRightId ? (
-          <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
-            <EntityPageRenderer entityId={splitViewRightId} />
-          </OverlayScrollbar>
-        ) : (
-          <ColumnPlaceholder
-            column="right"
-            onOpenEntity={(entityId) => setColumnEntity('right', entityId)}
-          />
-        )}
+        <RightPane />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import {
   Circle,
   CircleCheck,
   CircleDashed,
+  File,
   FileText,
   Folder,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import { cn } from '@/lib/utils'
 import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
 import { useStore } from '@/data/store'
 import { useChatStore } from '@/data/chatStore'
+import { usePaneStore } from '@/data/paneStore'
 
 /** Task pills: soft status background + full-strength status text and status icon. */
 const STATUS_STYLE: Record<TaskStatus, { cls: string; Icon: LucideIcon }> = {
@@ -38,6 +40,7 @@ const KIND_ICON: Record<VaultRefKind, LucideIcon> = {
   skill: Wand2,
   plugin: Puzzle,
   chat: MessageSquare,
+  file: File,
 }
 
 interface EntityLike {
@@ -46,9 +49,40 @@ interface EntityLike {
   path?: string
 }
 
-/** Open a vault item from a pill (best effort through the app store). */
-export function openVaultRef(kind: VaultRefKind, path?: string, title?: string): void {
+/** Open a pill's target in the right split pane's Focus tab (5m.7). Returns false when unsupported. */
+function openVaultRefInPane(kind: VaultRefKind, path?: string, title?: string): boolean {
   try {
+    const pane = usePaneStore.getState()
+    if (kind === 'skill') {
+      const name = path || title
+      if (!name) return false
+      pane.openTarget({ kind: 'skill', name, ...(title ? { title } : {}) })
+      return true
+    }
+    if (kind === 'file') {
+      if (!path) return false
+      pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) })
+      return true
+    }
+    if (kind === 'note' || kind === 'canvas') {
+      const st = useStore.getState()
+      const ents = ((st.entities ?? []) as unknown as EntityLike[])
+      const ent =
+        (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
+      if (!ent) return false
+      pane.openTarget({ kind: 'entity', entityId: ent.id })
+      return true
+    }
+  } catch {
+    /* fall through to the main-area navigation */
+  }
+  return false
+}
+
+/** Open a vault item from a pill (best effort through the app store). `split` opens in the right pane. */
+export function openVaultRef(kind: VaultRefKind, path?: string, title?: string, opts?: { split?: boolean }): void {
+  try {
+    if (opts?.split && openVaultRefInPane(kind, path, title)) return
     const st = useStore.getState()
     if (kind === 'brain') {
       st.setActiveEntityId('brain')
@@ -87,10 +121,12 @@ interface VaultRefPillProps {
   className?: string
   /** false = display-only span (no click, no nested button issues inside rows). */
   interactive?: boolean
+  /** In chat answers: click opens the target in the right split pane (Ctrl/⌘ = main area). */
+  split?: boolean
 }
 
 /** Clickable vault reference chip: task (status-coloured) or mono content pill with its type icon. */
-export function VaultRefPill({ kind, title, path, status, className, interactive = true }: VaultRefPillProps) {
+export function VaultRefPill({ kind, title, path, status, className, interactive = true, split = false }: VaultRefPillProps) {
   const task = kind === 'task' && status ? STATUS_STYLE[status] : null
   const Icon = task ? task.Icon : KIND_ICON[kind] ?? FileText
   const cls = cn(
@@ -121,7 +157,8 @@ export function VaultRefPill({ kind, title, path, status, className, interactive
         aria-label={path || title}
         onClick={(e) => {
           e.stopPropagation()
-          openVaultRef(kind, path, title)
+          const toPane = split && !e.metaKey && !e.ctrlKey
+          openVaultRef(kind, path, title, toPane ? { split: true } : undefined)
         }}
         className={cls}
       >

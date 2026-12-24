@@ -34,7 +34,8 @@ type FlowrWebview = HTMLElement & {
   goForward: () => void;
 };
 
-function initialUrl(): string {
+function initialUrl(preferred?: string): string {
+  if (preferred && isWebUrl(preferred)) return preferred
   if (rememberedUrl) return rememberedUrl;
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -45,8 +46,8 @@ function initialUrl(): string {
   return DEFAULT_URL;
 }
 
-export function BrowserPane() {
-  const [start] = useState(initialUrl);
+export function BrowserPane({ url }: { url?: string } = {}) {
+  const [start] = useState(() => initialUrl(url));
   const [input, setInput] = useState(() => prettyUrl(start));
   const [current, setCurrent] = useState(start);
   const [loading, setLoading] = useState(true);
