@@ -2213,7 +2213,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         </div>
       </div>
       <div className="sidebar-expanded-chunk sidebar-expanded-dock relative shrink-0">
-        <ActivityIsland />
+        {!effectiveCollapsed && <ActivityIsland />}
         {!effectiveCollapsed && <UpdateBanner />}
         <SidebarUtilityLinks collapsed={effectiveCollapsed} />
       <div
