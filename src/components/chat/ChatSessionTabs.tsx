@@ -369,7 +369,6 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             <div
               key={tab.key}
               data-session-tab={tab.key}
-              onMouseDown={(e) => startReorderDrag(e, tab.key, tab.kind)}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
                 if (dragRef.current?.moved) return

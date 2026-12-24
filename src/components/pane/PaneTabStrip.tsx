@@ -397,7 +397,6 @@ export function PaneTabStrip({
       <div
         key={tab.id}
         data-pane-tab={tab.id}
-        onMouseDown={(e) => startReorderDrag(e, tab.id)}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
           if (dragRef.current?.moved) return
