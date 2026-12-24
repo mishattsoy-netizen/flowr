@@ -366,7 +366,7 @@ export function PaneTabStrip({
         className={cn(
           'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'pr-1 border border-[var(--bone-10)] bg-sidebar'
+            ? 'pr-[5px] border border-[var(--bone-10)] bg-sidebar'
             : 'pr-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >

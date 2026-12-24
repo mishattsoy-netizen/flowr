@@ -362,7 +362,7 @@ function TrackerWorkspaceItem({
                         : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
                       "text-[15px]"
                     )}
-                    style={{ paddingLeft: '26px', paddingRight: '3px' }}
+                    style={{ paddingLeft: '26px', paddingRight: '5px' }}
                   >
                     <div className={cn(
                       "w-[16px] shrink-0 flex items-center justify-center text-[var(--bone-100)]",
