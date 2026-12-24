@@ -97,7 +97,7 @@ const TabEntityControls = ({ entityId }: { entityId: string; compact?: boolean }
         }}
         aria-label="Tab options"
         className={cn(
-          "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]",
+          "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]",
           isOptionsOpen ? "opacity-100 bg-[var(--bone-10)]" : "opacity-60 hover:opacity-100"
         )}
       >
@@ -148,7 +148,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
       >
         <div
           className={cn(
-            "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[7px] transition-colors pointer-events-none",
+            "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
             isDragOver
               ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
               : "border border-[var(--bone-10)] bg-sidebar"
@@ -173,7 +173,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
             onMouseDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); removeTab(tabId); }}
             aria-label={`Close ${stripHtml(title || '')}`}
-            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
+            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)]"
           >
             <X strokeWidth={2.5} className="w-3.5 h-3.5" />
           </button>
@@ -326,7 +326,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
           )}
         >
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px]"
             style={{ backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`, color: item.color }}
           >
             <item.Icon strokeWidth={2} className="h-4 w-4" />
@@ -982,7 +982,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                       <div
                         className={cn(
-                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[7px] transition-colors pointer-events-none",
+                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
                           isActive
                             ? "border border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
@@ -1017,7 +1017,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                               onClick={e => { e.stopPropagation(); removeTab(tabId); }}
                               aria-label={`Close ${stripHtml(title || '')}`}
                               className={cn(
-                                "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                                "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
                                 isActive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
                               )}
                             >
@@ -1203,7 +1203,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
                   <span className="min-w-0 flex-1 truncate">{stripHtml(meta.title || '')}</span>
                 </button>
-                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]">
+                <button type="button" aria-label={`Close ${stripHtml(meta.title || '')}`} onClick={() => removeTab(id)} className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]">
                   <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
               </div>

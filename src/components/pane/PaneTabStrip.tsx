@@ -44,9 +44,9 @@ export const BAR_BTN =
   'flex items-center justify-center w-7 h-7 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
 /** In-tab control look: 22px box, 6px radius, appears on the active tab next to ×. */
 const CTRL_BTN =
-  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[6px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
+  'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]'
 const FOCUS_BTN =
-  'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
+  'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-100)] opacity-60 transition-[opacity,background-color] hover:opacity-100 hover:bg-[var(--hover-bg)] disabled:opacity-25'
 
 /** Title span: one line, hidden overflow (mask applied by FadingText), tiny optical top offset. */
 const TAB_TEXT_STYLE: React.CSSProperties = {
@@ -364,7 +364,7 @@ export function PaneTabStrip({
         key={tab.id}
         style={{ width, flex: '0 0 auto' }}
         className={cn(
-          'group relative flex h-8 min-w-0 items-center gap-1 rounded-[7px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'pr-[4px] border border-[var(--bone-10)] bg-sidebar'
             : 'pr-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -420,7 +420,7 @@ export function PaneTabStrip({
         key="focus"
         style={{ width: layout.widths[focusKey] ?? 0, flex: '0 0 auto' }}
         className={cn(
-          'flex h-8 min-w-0 items-center gap-1 rounded-[7px] border border-transparent pl-1 pr-[4px] transition-colors [-webkit-app-region:no-drag]',
+          'flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-1 pr-[4px] transition-colors [-webkit-app-region:no-drag]',
           active
             ? 'border border-[var(--bone-10)] bg-sidebar text-[var(--bone-100)]'
             : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
@@ -520,7 +520,7 @@ export function PaneTabStrip({
                     type="button"
                     aria-label={`Close ${title}`}
                     onClick={() => usePaneStore.getState().closeTab(tab.id)}
-                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                   </button>

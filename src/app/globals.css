@@ -577,7 +577,7 @@ html[data-interface-size="big"] {
 
 @utility btn-sidebar-utility {
   /* 22px inside 32px rows (5px inset) — same box, corner and gaps as in-tab controls (22px, r6, 4px gap). */
-  @apply w-[22px] h-[22px] flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
+  @apply w-[22px] h-[22px] flex items-center justify-center rounded-[5px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
 }
 .btn-sidebar-utility svg {
   width: 16px;
