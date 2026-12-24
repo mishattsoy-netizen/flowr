@@ -1011,7 +1011,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         />
 
                         <div className="flex items-center gap-1 shrink-0">
-                          {isActive && <TabEntityControls entityId={tabId} />}
+                          {(() => {
+                            const hasOptions = !!tabId && !!entities.find(e => e.id === tabId) && !['dashboard', 'chat', 'tracker', 'brain', 'plugins'].includes(tabId);
+                            return (
+                              <div
+                                className="flex items-center justify-center overflow-hidden shrink-0 transition-[width,opacity] duration-200 ease-out"
+                                style={{ width: isActive && hasOptions ? 22 : 0, opacity: isActive && hasOptions ? 1 : 0 }}
+                              >
+                                {isActive && hasOptions ? <TabEntityControls entityId={tabId} /> : null}
+                              </div>
+                            );
+                          })()}
                           {showClose && (
                             <button
                               data-close="true"

@@ -391,7 +391,14 @@ export function PaneTabStrip({
             style={TAB_TEXT_STYLE}
           />
         </button>
-        {active && tab.target.kind === 'entity' ? <PaneEntityControls entityId={tab.target.entityId} /> : null}
+        {tab.target.kind === 'entity' && !NO_ENTITY_CONTROLS.has(tab.target.entityId) ? (
+          <div
+            className="flex items-center justify-center overflow-hidden shrink-0 transition-[width,opacity] duration-200 ease-out"
+            style={{ width: active ? 22 : 0, opacity: active ? 1 : 0 }}
+          >
+            {active ? <PaneEntityControls entityId={tab.target.entityId} /> : null}
+          </div>
+        ) : null}
         <button
           type="button"
           aria-label={`Close ${title}`}
