@@ -360,6 +360,17 @@ describe('config and env', () => {
         tool_card_timeout_min: 3,
       },
       activity_island: true,
+      startup: { view: 'last' },
+      confirm_delete: true,
+      appearance: {
+        theme: 'dark',
+        accent: 'blue',
+        font: 'sans',
+        sidebar_density: 'comfortable',
+        reduce_motion: false,
+        interface_zoom: 100,
+        text_size: 15,
+      },
       browser: { search_engine: 'duckduckgo' },
     });
   });

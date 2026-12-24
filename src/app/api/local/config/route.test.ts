@@ -180,13 +180,12 @@ describe('/api/local/config', () => {
   it('PUT skills round-trips disabled/seeded lists; invalid values are rejected', async () => {
     await initVault(vaultDir);
     const g0 = await body(await configRoute.GET());
-    expect(g0.skills.dirs).toEqual(['skills']);
     expect(g0.skills.disabled).toEqual([]);
     expect(g0.skills.seeded).toContain('deep-research');
     const put = await body(
       await configRoute.PUT(req('PUT', { skills: { disabled: ['  gamma ', 'gamma'], seeded: ['alpha'] } })),
     );
-    expect(put.skills).toEqual({ dirs: ['skills'], disabled: ['gamma'], seeded: ['alpha'] });
+    expect(put.skills).toEqual({ disabled: ['gamma'], seeded: ['alpha'] });
     const g1 = await body(await configRoute.GET());
     expect(g1.skills.disabled).toEqual(['gamma']);
     expect((await configRoute.PUT(req('PUT', { skills: { disabled: 'gamma' } }))).status).toBe(400);
@@ -285,6 +284,72 @@ describe('/api/local/config', () => {
     expect(res.status).toBe(200);
     const j = await body(res);
     expect(j.model.hidden_models).toHaveLength(700);
+  });
+
+  it('PUT round-trips profile, ui.startup/confirm_delete/appearance, notifications, usage and updates; bad values are rejected', async () => {
+    await initVault(vaultDir);
+    const g0 = await body(await configRoute.GET());
+    expect(g0.profile).toEqual({ name: '' });
+    expect(g0.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true });
+    expect(g0.usage).toEqual({ budget: null, warn_pct: 80 });
+    expect(g0.updates).toEqual({ auto: true, channel: 'alpha' });
+    expect(g0.ui.startup).toEqual({ view: 'last' });
+    expect(g0.ui.confirm_delete).toBe(true);
+    expect(g0.ui.appearance).toEqual({
+      theme: 'dark',
+      accent: 'blue',
+      font: 'sans',
+      sidebar_density: 'comfortable',
+      reduce_motion: false,
+      interface_zoom: 100,
+      text_size: 15,
+    });
+
+    const put = await body(
+      await configRoute.PUT(
+        req('PUT', {
+          profile: { name: '  Misha ' },
+          notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false },
+          usage: { budget: 12.345, warn_pct: 90 },
+          updates: { auto: false, channel: 'beta' },
+          ui: { startup: { view: 'home' }, confirm_delete: false, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 125, text_size: 18 } },
+        }),
+      ),
+    );
+    expect(put.profile).toEqual({ name: 'Misha' });
+    expect(put.notifications).toEqual({ desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false });
+    expect(put.usage).toEqual({ budget: 12.35, warn_pct: 90 });
+    expect(put.updates).toEqual({ auto: false, channel: 'beta' });
+    expect(put.ui.startup).toEqual({ view: 'home' });
+    expect(put.ui.confirm_delete).toBe(false);
+    expect(put.ui.appearance).toEqual({ theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 125, text_size: 18 });
+
+    // Persisted on disk and survives a fresh GET.
+    const g1 = await body(await configRoute.GET());
+    expect(g1.profile.name).toBe('Misha');
+    expect(g1.ui.confirm_delete).toBe(false);
+    expect(g1.ui.appearance.interface_zoom).toBe(125);
+    expect(g1.notifications.reminder_lead_min).toBe(60);
+    expect(g1.updates.channel).toBe('beta');
+    expect(g1.ui.chat.tool_cards).toBe('keep');
+
+    // usage.budget can be cleared back to null.
+    const cleared = await body(await configRoute.PUT(req('PUT', { usage: { budget: null } })));
+    expect(cleared.usage).toEqual({ budget: null, warn_pct: 90 });
+
+    // Rejections.
+    expect((await configRoute.PUT(req('PUT', { profile: { name: 42 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { notifications: { desktop: 'yes' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { notifications: { reminder_lead_min: 30 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { usage: { budget: -1 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { usage: { warn_pct: 0 } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { updates: { channel: 'nightly' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { startup: { view: 'dashboard' } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { confirm_delete: 'no' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { appearance: { theme: 'sepia' } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { appearance: { accent: 'teal' } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { appearance: { interface_zoom: 112 } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { appearance: { text_size: 21 } } }))).status).toBe(400);
   });
 
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {

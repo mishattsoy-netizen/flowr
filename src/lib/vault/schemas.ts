@@ -138,6 +138,10 @@ export const FlowrConfig = z
     vault: z
       .object({ name: z.string().default('Main') })
       .default({ name: 'Main' }),
+    /** Settings → General → Profile. `name` is only used by the agent system prompt. */
+    profile: z
+      .object({ name: z.string().max(120).default('') })
+      .default({ name: '' }),
     model: z
       .object({
         provider: z.enum(['ollama', 'lmstudio', 'openrouter', 'gemini']).default('ollama'),
@@ -215,6 +219,34 @@ export const FlowrConfig = z
           .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 }),
         /** Sidebar activity island (live runs, approvals, questions, errors). */
         activity_island: z.boolean().default(true),
+        /** Which view Flowr opens after the vault loads. */
+        startup: z
+          .object({ view: z.enum(['last', 'home']).default('last') })
+          .default({ view: 'last' }),
+        /** Ask before deleting from the UI and before the agent deletes (in-chat confirmation card). */
+        confirm_delete: z.boolean().default(true),
+        /** Settings → Appearance. */
+        appearance: z
+          .object({
+            theme: z.enum(['dark', 'light', 'auto']).default('dark'),
+            accent: z.enum(['blue', 'red', 'green', 'amber', 'purple', 'pink']).default('blue'),
+            font: z.enum(['sans', 'serif']).default('sans'),
+            sidebar_density: z.enum(['comfortable', 'compact']).default('comfortable'),
+            reduce_motion: z.boolean().default(false),
+            /** Electron zoom factor percent (desktop only); 100 = default look. */
+            interface_zoom: z.number().int().min(90).max(125).default(100),
+            /** Base text size in px (typography scale). */
+            text_size: z.number().int().min(12).max(20).default(15),
+          })
+          .default({
+            theme: 'dark',
+            accent: 'blue',
+            font: 'sans',
+            sidebar_density: 'comfortable',
+            reduce_motion: false,
+            interface_zoom: 100,
+            text_size: 15,
+          }),
         /** Browser pane preferences (5l.6 follow-up). */
         browser: z
           .object({
@@ -226,8 +258,42 @@ export const FlowrConfig = z
       .default({
         chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 },
         activity_island: true,
+        startup: { view: 'last' },
+        confirm_delete: true,
+        appearance: {
+          theme: 'dark',
+          accent: 'blue',
+          font: 'sans',
+          sidebar_density: 'comfortable',
+          reduce_motion: false,
+          interface_zoom: 100,
+          text_size: 15,
+        },
         browser: { search_engine: 'duckduckgo' },
       }),
+    /** Settings → Notifications. */
+    notifications: z
+      .object({
+        desktop: z.boolean().default(true),
+        task_reminders: z.boolean().default(true),
+        reminder_lead_min: z.union([z.literal(0), z.literal(15), z.literal(60), z.literal(1440)]).default(15),
+        notify_on_ai_finish: z.boolean().default(true),
+      })
+      .default({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true }),
+    /** Settings → Usage. Budget is in USD; null = no budget set. */
+    usage: z
+      .object({
+        budget: z.number().min(0).max(1_000_000).nullable().default(null),
+        warn_pct: z.number().int().min(1).max(100).default(80),
+      })
+      .default({ budget: null, warn_pct: 80 }),
+    /** Settings → About → updates (read by the Electron updater). */
+    updates: z
+      .object({
+        auto: z.boolean().default(true),
+        channel: z.enum(['stable', 'beta', 'alpha']).default('alpha'),
+      })
+      .default({ auto: true, channel: 'alpha' }),
     security: z
       .object({ allow_private_urls: z.boolean().default(false) })
       .default({ allow_private_urls: false }),
@@ -237,18 +303,14 @@ export const FlowrConfig = z
         preset: z.enum(['light', 'default', 'max']).default('default'),
         /** Knob overrides on top of the preset (snake_case keys, see presets.ts). */
         overrides: z.record(z.string(), z.unknown()).default({}),
-        max_hops: z.number().default(8),
         history_messages: z.number().default(30),
-        confirm_writes: z.boolean().default(false),
         /** Share of the context window where auto-compression kicks in (0.7–0.95). */
         auto_compress_at: z.number().min(0.7).max(0.95).default(0.9),
       })
       .default({
         preset: 'default',
         overrides: {},
-        max_hops: 8,
         history_messages: 30,
-        confirm_writes: false,
         auto_compress_at: 0.9,
       }),
     media: z
@@ -303,11 +365,10 @@ export const FlowrConfig = z
       }),
     skills: z
       .object({
-        dirs: z.array(z.string()).default(['skills']),
         disabled: z.array(z.string()).default([]),
         seeded: z.array(z.string()).default([]),
       })
-      .default({ dirs: ['skills'], disabled: [], seeded: [] }),
+      .default({ disabled: [], seeded: [] }),
     mcp: z
       .object({ servers: z.array(z.unknown()).default([]) })
       .default({ servers: [] }),

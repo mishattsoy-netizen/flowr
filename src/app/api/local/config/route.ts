@@ -21,6 +21,10 @@ interface LocalState {
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   shell: FlowrConfig['shell'];
   personalization: FlowrConfig['personalization'];
+  profile: FlowrConfig['profile'];
+  notifications: FlowrConfig['notifications'];
+  usage: FlowrConfig['usage'];
+  updates: FlowrConfig['updates'];
   memory: FlowrConfig['memory'];
   skills: FlowrConfig['skills'];
   ui: FlowrConfig['ui'];
@@ -52,6 +56,10 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     shell: config.shell,
     personalization: config.personalization,
+    profile: config.profile,
+    notifications: config.notifications,
+    usage: config.usage,
+    updates: config.updates,
     memory: config.memory,
     skills: config.skills,
     ui: config.ui,
@@ -75,6 +83,10 @@ async function buildBaseState(svc: VaultService): Promise<LocalState> {
     agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
     shell: config.shell,
     personalization: config.personalization,
+    profile: config.profile,
+    notifications: config.notifications,
+    usage: config.usage,
+    updates: config.updates,
     memory: config.memory,
     skills: config.skills,
     ui: config.ui,
@@ -118,6 +130,10 @@ export async function PUT(req: Request): Promise<Response> {
       agent?: unknown;
       shell?: unknown;
       personalization?: unknown;
+      profile?: unknown;
+      notifications?: unknown;
+      usage?: unknown;
+      updates?: unknown;
       memory?: unknown;
       skills?: unknown;
       ui?: unknown;
@@ -391,6 +407,117 @@ export async function PUT(req: Request): Promise<Response> {
     if (isObject(body.ui) && typeof body.ui.activity_island === 'boolean') {
       patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), activity_island: body.ui.activity_island };
     }
+    if (isObject(body.ui) && body.ui.startup !== undefined) {
+      if (!isObject(body.ui.startup)) return fail(400, 'ui.startup must be an object.');
+      const view = body.ui.startup.view;
+      if (view !== 'last' && view !== 'home') return fail(400, 'ui.startup.view must be last or home.');
+      patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), startup: { view } };
+    }
+    if (isObject(body.ui) && body.ui.confirm_delete !== undefined) {
+      if (typeof body.ui.confirm_delete !== 'boolean') return fail(400, 'ui.confirm_delete must be a boolean.');
+      patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), confirm_delete: body.ui.confirm_delete };
+    }
+    if (isObject(body.ui) && body.ui.appearance !== undefined) {
+      if (!isObject(body.ui.appearance)) return fail(400, 'ui.appearance must be an object.');
+      const a = body.ui.appearance;
+      const nextApp: Record<string, unknown> = {};
+      if (a.theme !== undefined) {
+        if (a.theme !== 'dark' && a.theme !== 'light' && a.theme !== 'auto') return fail(400, 'ui.appearance.theme must be dark, light or auto.');
+        nextApp.theme = a.theme;
+      }
+      if (a.accent !== undefined) {
+        if (typeof a.accent !== 'string' || !['blue', 'red', 'green', 'amber', 'purple', 'pink'].includes(a.accent)) {
+          return fail(400, 'ui.appearance.accent must be blue, red, green, amber, purple or pink.');
+        }
+        nextApp.accent = a.accent;
+      }
+      if (a.font !== undefined) {
+        if (a.font !== 'sans' && a.font !== 'serif') return fail(400, 'ui.appearance.font must be sans or serif.');
+        nextApp.font = a.font;
+      }
+      if (a.sidebar_density !== undefined) {
+        if (a.sidebar_density !== 'comfortable' && a.sidebar_density !== 'compact') return fail(400, 'ui.appearance.sidebar_density must be comfortable or compact.');
+        nextApp.sidebar_density = a.sidebar_density;
+      }
+      if (a.reduce_motion !== undefined) {
+        if (typeof a.reduce_motion !== 'boolean') return fail(400, 'ui.appearance.reduce_motion must be a boolean.');
+        nextApp.reduce_motion = a.reduce_motion;
+      }
+      if (a.interface_zoom !== undefined) {
+        if (typeof a.interface_zoom !== 'number' || !Number.isFinite(a.interface_zoom) || ![90, 95, 100, 105, 110, 115, 120, 125].includes(a.interface_zoom)) {
+          return fail(400, 'ui.appearance.interface_zoom must be 90 to 125 in steps of 5.');
+        }
+        nextApp.interface_zoom = a.interface_zoom;
+      }
+      if (a.text_size !== undefined) {
+        if (typeof a.text_size !== 'number' || !Number.isInteger(a.text_size) || a.text_size < 12 || a.text_size > 20) {
+          return fail(400, 'ui.appearance.text_size must be an integer from 12 to 20.');
+        }
+        nextApp.text_size = a.text_size;
+      }
+      if (Object.keys(nextApp).length > 0) patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), appearance: nextApp };
+    }
+    if (body.profile !== undefined) {
+      if (!isObject(body.profile)) return fail(400, 'profile must be an object.');
+      const nextProfile: Record<string, unknown> = {};
+      if (body.profile.name !== undefined) {
+        if (typeof body.profile.name !== 'string' || body.profile.name.length > 120) {
+          return fail(400, 'profile.name must be a string up to 120 characters.');
+        }
+        nextProfile.name = body.profile.name.trim();
+      }
+      if (Object.keys(nextProfile).length > 0) patch.profile = nextProfile;
+    }
+    if (body.notifications !== undefined) {
+      if (!isObject(body.notifications)) return fail(400, 'notifications must be an object.');
+      const n = body.notifications;
+      const nextNotif: Record<string, unknown> = {};
+      for (const key of ['desktop', 'task_reminders', 'notify_on_ai_finish'] as const) {
+        if (n[key] === undefined) continue;
+        if (typeof n[key] !== 'boolean') return fail(400, `notifications.${key} must be a boolean.`);
+        nextNotif[key] = n[key];
+      }
+      if (n.reminder_lead_min !== undefined) {
+        if (![0, 15, 60, 1440].includes(n.reminder_lead_min as number)) {
+          return fail(400, 'notifications.reminder_lead_min must be 0, 15, 60 or 1440 minutes.');
+        }
+        nextNotif.reminder_lead_min = n.reminder_lead_min;
+      }
+      if (Object.keys(nextNotif).length > 0) patch.notifications = nextNotif;
+    }
+    if (body.usage !== undefined) {
+      if (!isObject(body.usage)) return fail(400, 'usage must be an object.');
+      const u = body.usage;
+      const nextUsage: Record<string, unknown> = {};
+      if (u.budget !== undefined) {
+        if (u.budget !== null && (typeof u.budget !== 'number' || !Number.isFinite(u.budget) || u.budget < 0 || u.budget > 1_000_000)) {
+          return fail(400, 'usage.budget must be null or a number between 0 and 1000000.');
+        }
+        nextUsage.budget = u.budget === null ? null : Math.round(u.budget * 100) / 100;
+      }
+      if (u.warn_pct !== undefined) {
+        if (typeof u.warn_pct !== 'number' || !Number.isInteger(u.warn_pct) || u.warn_pct < 1 || u.warn_pct > 100) {
+          return fail(400, 'usage.warn_pct must be an integer from 1 to 100.');
+        }
+        nextUsage.warn_pct = u.warn_pct;
+      }
+      if (Object.keys(nextUsage).length > 0) patch.usage = nextUsage;
+    }
+    if (body.updates !== undefined) {
+      if (!isObject(body.updates)) return fail(400, 'updates must be an object.');
+      const nextUpdates: Record<string, unknown> = {};
+      if (body.updates.auto !== undefined) {
+        if (typeof body.updates.auto !== 'boolean') return fail(400, 'updates.auto must be a boolean.');
+        nextUpdates.auto = body.updates.auto;
+      }
+      if (body.updates.channel !== undefined) {
+        if (body.updates.channel !== 'stable' && body.updates.channel !== 'beta' && body.updates.channel !== 'alpha') {
+          return fail(400, 'updates.channel must be stable, beta or alpha.');
+        }
+        nextUpdates.channel = body.updates.channel;
+      }
+      if (Object.keys(nextUpdates).length > 0) patch.updates = nextUpdates;
+    }
     if (isObject(body.ui) && isObject(body.ui.browser) && body.ui.browser.search_engine !== undefined) {
       const se = body.ui.browser.search_engine;
       if (typeof se !== 'string' || !['duckduckgo', 'google', 'brave', 'bing', 'startpage'].includes(se)) {
@@ -422,6 +549,10 @@ export async function PUT(req: Request): Promise<Response> {
       agent: { auto_compress_at: config.agent.auto_compress_at, preset: config.agent.preset, overrides: config.agent.overrides },
       shell: config.shell,
       personalization: config.personalization,
+      profile: config.profile,
+      notifications: config.notifications,
+      usage: config.usage,
+      updates: config.updates,
       memory: config.memory,
       skills: config.skills,
       ui: config.ui,

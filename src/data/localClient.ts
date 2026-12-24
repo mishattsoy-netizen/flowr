@@ -73,6 +73,11 @@ export interface LocalConfigState {
   media?: { whisper_model: string; language: string; max_duration_min: number; cookies_file: string };
   shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
   personalization: { instructions: string; about_you: string };
+  profile?: { name: string };
+  notifications?: { desktop: boolean; task_reminders: boolean; reminder_lead_min: 0 | 15 | 60 | 1440; notify_on_ai_finish: boolean };
+  usage?: { budget: number | null; warn_pct: number };
+  updates?: { auto: boolean; channel: 'stable' | 'beta' | 'alpha' };
+  skills?: { disabled: string[]; seeded: string[] };
   memory: {
     saving: 'off' | 'low' | 'default' | 'often';
     ask_before: boolean;
@@ -92,6 +97,17 @@ export interface LocalConfigState {
       tool_card_timeout_min?: number
     }
     activity_island?: boolean
+    startup?: { view: 'last' | 'home' }
+    confirm_delete?: boolean
+    appearance?: {
+      theme?: 'dark' | 'light' | 'auto'
+      accent?: 'blue' | 'red' | 'green' | 'amber' | 'purple' | 'pink'
+      font?: 'sans' | 'serif'
+      sidebar_density?: 'comfortable' | 'compact'
+      reduce_motion?: boolean
+      interface_zoom?: number
+      text_size?: number
+    }
     browser?: { search_engine?: string }
   };
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
@@ -174,8 +190,19 @@ export const localClient = {
     agent?: Partial<LocalConfigState['agent']>;
     shell?: Partial<LocalConfigState['shell']>;
     personalization?: Partial<LocalConfigState['personalization']>;
+    profile?: { name?: string };
+    notifications?: Partial<NonNullable<LocalConfigState['notifications']>>;
+    usage?: { budget?: number | null; warn_pct?: number };
+    updates?: Partial<NonNullable<LocalConfigState['updates']>>;
     memory?: Partial<LocalConfigState['memory']>;
-    ui?: { chat?: Record<string, unknown>; activity_island?: boolean; browser?: { search_engine?: string } };
+    ui?: {
+      chat?: Record<string, unknown>;
+      activity_island?: boolean;
+      startup?: { view?: 'last' | 'home' };
+      confirm_delete?: boolean;
+      appearance?: NonNullable<LocalConfigState['ui']>['appearance'];
+      browser?: { search_engine?: string };
+    };
   }) =>
     api<{
       model: LocalConfigState['model'];
@@ -186,7 +213,12 @@ export const localClient = {
       agent: LocalConfigState['agent'];
       shell: LocalConfigState['shell'];
       personalization: LocalConfigState['personalization'];
+      profile?: LocalConfigState['profile'];
+      notifications?: LocalConfigState['notifications'];
+      usage?: LocalConfigState['usage'];
+      updates?: LocalConfigState['updates'];
       memory: LocalConfigState['memory'];
+      skills?: LocalConfigState['skills'];
       ui?: LocalConfigState['ui'];
     }>('/api/local/config', { method: 'PUT', body: JSON.stringify(patch) }),
   saveKeys: (payload: { setKeys?: Partial<Record<ProviderKeyName, string>>; clearKeys?: ProviderKeyName[] }) =>

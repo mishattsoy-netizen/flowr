@@ -62,6 +62,8 @@ export function PersonalizationPage() {
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ instructions: "", aboutYou: "" });
+  /** True while an edit is waiting on the debounce timer — flushed on unmount so a quick close never drops it. */
+  const dirty = useRef(false);
 
   const closeModal = useStore((s) => s.closeModal);
   const setActiveEntityId = useStore((s) => s.setActiveEntityId);
@@ -84,15 +86,25 @@ export function PersonalizationPage() {
       });
     return () => {
       live = false;
-      if (timer.current) clearTimeout(timer.current);
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      if (dirty.current) {
+        dirty.current = false;
+        void localClient.patchConfig({ personalization: latest.current }).catch(() => {});
+      }
     };
   }, []);
 
   const scheduleSave = (nextInstructions: string, nextAbout: string) => {
     latest.current = { instructions: nextInstructions, aboutYou: nextAbout };
+    dirty.current = true;
     setError(null);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      timer.current = null;
+      dirty.current = false;
       void localClient
         .patchConfig({ personalization: latest.current })
         .then(() => setSavedAt(Date.now()))
@@ -113,7 +125,11 @@ export function PersonalizationPage() {
     setInstructions("");
     setAboutYou("");
     latest.current = { instructions: "", aboutYou: "" };
-    if (timer.current) clearTimeout(timer.current);
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    dirty.current = false;
     setError(null);
     void localClient
       .patchConfig({ personalization: { instructions: "", about_you: "" } })

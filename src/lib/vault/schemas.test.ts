@@ -195,10 +195,25 @@ describe('FlowrConfig', () => {
     expect(c.web.extract_timeout).toBe(120);
     expect(c.web.cache_enabled).toBe(true);
     expect(c.web.cache_ttl_minutes).toBe(20);
-    expect(c.agent.max_hops).toBe(8);
     expect(c.agent.history_messages).toBe(30);
-    expect(c.agent.confirm_writes).toBe(false);
-    expect(c.skills.dirs).toEqual(['skills']);
+    expect(c.profile.name).toBe('');
+    expect(c.ui.startup.view).toBe('last');
+    expect(c.ui.confirm_delete).toBe(true);
+    expect(c.ui.appearance).toEqual({
+      theme: 'dark',
+      accent: 'blue',
+      font: 'sans',
+      sidebar_density: 'comfortable',
+      reduce_motion: false,
+      interface_zoom: 100,
+      text_size: 15,
+    });
+    expect(c.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true });
+    expect(c.usage).toEqual({ budget: null, warn_pct: 80 });
+    expect(c.updates).toEqual({ auto: true, channel: 'alpha' });
+    expect('max_hops' in c.agent).toBe(false);
+    expect('confirm_writes' in c.agent).toBe(false);
+    expect('dirs' in c.skills).toBe(false);
     expect(c.mcp.servers).toEqual([]);
     expect(c.sync.provider).toBe('git');
     expect(c.sync.remote).toBe('origin');
