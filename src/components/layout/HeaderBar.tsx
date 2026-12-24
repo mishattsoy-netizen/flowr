@@ -148,7 +148,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
       >
         <div
           className={cn(
-            "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
+            "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[7px] transition-colors pointer-events-none",
             isDragOver
               ? "border border-[var(--bone-12)] bg-[var(--bone-5)]"
               : "border border-[var(--bone-10)] bg-sidebar"
@@ -982,7 +982,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                       <div
                         className={cn(
-                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
+                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[7px] transition-colors pointer-events-none",
                           isActive
                             ? "border border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
