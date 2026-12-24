@@ -580,7 +580,9 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   (isRightHovered || isResizingRight) && "cursor-col-resize"
                 )}
                 style={{
-                  left: `calc(100% - ${currentRightPanelWidth}px - 4px)`,
+                  // 8px gap between the main card and the right panel: handle (w-2) left edge sits
+                  // at the gap start so its centred line is exactly in the middle of the gap.
+                  left: `calc(100% - ${currentRightPanelWidth}px - 8px)`,
                   pointerEvents: 'auto'
                 }}
               >
