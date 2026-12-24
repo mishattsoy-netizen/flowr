@@ -363,10 +363,10 @@ export function PaneTabStrip({
         key={tab.id}
         style={{ width, flex: '0 0 auto' }}
         className={cn(
-          'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] pl-2.5 transition-colors [-webkit-app-region:no-drag]',
+          'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
-            ? 'pr-[4px] border border-[var(--bone-10)] bg-sidebar'
-            : 'pr-[5px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
+            ? 'pr-[4px] border-[var(--bone-10)] bg-sidebar'
+            : 'pr-[5px] border border-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
         )}
       >
         <button

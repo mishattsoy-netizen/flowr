@@ -983,9 +983,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       {/* ——— Tab chip: floating rounded rect; active carries the panel stroke + fill ——— */}
                       <div
                         className={cn(
-                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] transition-colors pointer-events-none",
+                          "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none",
                           isActive
-                            ? "border border-[var(--bone-10)] bg-sidebar"
+                            ? "border-[var(--bone-10)] bg-sidebar"
                             : "group-hover:bg-[var(--hover-bg)]"
                         )}
                       />
