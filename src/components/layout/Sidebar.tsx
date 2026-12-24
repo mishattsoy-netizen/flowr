@@ -84,7 +84,7 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
       <tab.icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
       {/* The label is shown in full or hidden entirely (container query in globals.css switches the
           strip to icon-only when the labels stop fitting) — never squeezed or wrapped. */}
-      <span className="sidebar-tab-label ml-1.5 inline-block whitespace-nowrap">{tab.label}</span>
+      <span className="sidebar-tab-label inline-block whitespace-nowrap">{tab.label}</span>
     </button>
   );
 }
@@ -487,24 +487,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
   // Smooth collapse: when collapsing, keep the expanded content during most of the width
   // animation and swap to the compact strip at the end; expanding swaps immediately.
-  // While the sidebar is dragged/resized, both layers are shown and cross-faded by the Shell via
-  // CSS variables (--sb-expanded-opacity / --sb-compact-opacity) — no mode swap mid-drag.
+  // While the sidebar is dragged/resized — or animating a toggle — both layers are shown and
+  // cross-faded by the Shell via CSS variables (--sb-expanded-opacity / --sb-compact-opacity);
+  // the mode swap only happens once the morph ends, so there is never an intermediate render.
   const morphing = !!resizing;
-  const [renderCollapsed, setRenderCollapsed] = useState(isSidebarCollapsed);
-  useEffect(() => {
-    if (forceFull || morphing) {
-      setRenderCollapsed(false);
-      return;
-    }
-    if (isSidebarCollapsed) {
-      setRenderCollapsed(true);
-      return;
-    }
-    // Toggle-driven expand (button / shortcut): swap after the width growth.
-    const t = window.setTimeout(() => setRenderCollapsed(false), 120);
-    return () => window.clearTimeout(t);
-  }, [isSidebarCollapsed, forceFull, morphing]);
-  const effectiveCollapsed = morphing ? false : forceFull ? false : renderCollapsed;
+  const effectiveCollapsed = forceFull || morphing ? false : isSidebarCollapsed;
 
   const rawChatConversations = useChatStore(state => state.conversations);
   const chatConversations = React.useMemo(

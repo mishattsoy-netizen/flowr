@@ -3435,14 +3435,21 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
 .resizing-active .sidebar-tab-pill {
   transition: none !important;
 }
-/* Expanded main tabs: clean icon-only switch when the labels no longer fit (no squeezing). */
+/* Expanded main tabs: labels fade/slide out smoothly before they stop fitting (no snap, no wrap). */
 .sidebar-tabs-3 { container-type: inline-size; container-name: sidebar-tabs-3; }
 .sidebar-tabs-2 { container-type: inline-size; container-name: sidebar-tabs-2; }
-@container sidebar-tabs-3 (max-width: 186px) {
-  .sidebar-tab-label { display: none; }
+.sidebar-tab-label {
+  max-width: 40px;
+  margin-left: 6px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-width 180ms cubic-bezier(.2, .75, .25, 1), margin-left 180ms cubic-bezier(.2, .75, .25, 1), opacity 140ms ease;
 }
-@container sidebar-tabs-2 (max-width: 128px) {
-  .sidebar-tab-label { display: none; }
+@container sidebar-tabs-3 (max-width: 206px) {
+  .sidebar-tab-label { max-width: 0; margin-left: 0; opacity: 0; }
+}
+@container sidebar-tabs-2 (max-width: 144px) {
+  .sidebar-tab-label { max-width: 0; margin-left: 0; opacity: 0; }
 }
 /* Compact rail / expanded content fade in when a mode switch swaps the DOM. */
 @keyframes sidebar-fade-in {

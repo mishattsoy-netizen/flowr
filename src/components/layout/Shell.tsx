@@ -261,8 +261,56 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const pendingLeftWidthRef = useRef<number | null>(null);
   const lastLeftDragWidthRef = useRef<number>(SIDEBAR_MIN);
   const morphSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** True while dragging + settling: Sidebar renders both layers with a CSS cross-fade. */
+  /** True while dragging + settling + toggle animation: Sidebar renders both layers. */
   const [isSidebarMorphing, setIsSidebarMorphing] = useState(false);
+  const prevCollapsedRef = useRef(useStore.getState().isSidebarCollapsed);
+  /** Set when the drag settle commits the collapsed state itself (skip the toggle animation). */
+  const skipToggleMorphRef = useRef(false);
+
+  // Toggle-driven collapse/expand (button, shortcut, command palette) replays exactly the same
+  // morph the drag uses: expanded layer fades/slides while the compact rail fades/scales in.
+  useLayoutEffect(() => {
+    const prev = prevCollapsedRef.current;
+    prevCollapsedRef.current = isSidebarCollapsed;
+    if (prev === isSidebarCollapsed) return;
+    if (isResizingLeftRef.current || skipToggleMorphRef.current) {
+      skipToggleMorphRef.current = false;
+      return;
+    }
+    const root = document.documentElement;
+    if (morphSettleTimerRef.current) {
+      clearTimeout(morphSettleTimerRef.current);
+      morphSettleTimerRef.current = null;
+    }
+    root.classList.remove('sidebar-settling');
+    const targetCollapsed = isSidebarCollapsed;
+    const st = useStore.getState();
+    const targetW = targetCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(st.sidebarWidth);
+    const settle = () => {
+      root.style.setProperty('--sidebar-w', `${targetW}px`);
+      root.style.setProperty('--sb-expanded-opacity', targetCollapsed ? '0' : '1');
+      root.style.setProperty('--sb-compact-opacity', targetCollapsed ? '1' : '0');
+      root.classList.add('sidebar-settling');
+      if (morphSettleTimerRef.current) clearTimeout(morphSettleTimerRef.current);
+      morphSettleTimerRef.current = setTimeout(() => {
+        morphSettleTimerRef.current = null;
+        root.classList.remove('sidebar-settling');
+        setIsSidebarMorphing(false);
+      }, 260);
+    };
+    if (isSidebarMorphing) {
+      // Reversal mid-animation: just glide to the new target.
+      settle();
+      return;
+    }
+    // Begin from the previous visual state, then transition to the target on a later frame.
+    const startW = prev ? SIDEBAR_COMPACT_W : clampSidebarWidth(st.sidebarWidth);
+    writeSidebarCssVars(startW);
+    root.style.setProperty('--sidebar-w', `${startW}px`);
+    setIsSidebarMorphing(true);
+    // Let the start values commit, then glide to the target.
+    setTimeout(settle, 20);
+  }, [isSidebarCollapsed, isSidebarMorphing]);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -296,6 +344,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         const w = lastLeftDragWidthRef.current;
         const targetCollapsed = w < SIDEBAR_MORPH_ZERO;
         const targetW = targetCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(w);
+        skipToggleMorphRef.current = true;
         useStore.setState({ isSidebarCollapsed: targetCollapsed });
         if (!targetCollapsed) setSidebarWidth(clampSidebarWidth(w));
         // Settle: width, layer opacity and layer transforms all animate via CSS transitions
