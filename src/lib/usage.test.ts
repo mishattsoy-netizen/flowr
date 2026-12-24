@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarizeUsage, type UsageRecord } from './usage'
+import { estimateUsageCost, summarizeUsage, type UsageRecord } from './usage'
 
 const at = (y: number, m: number, d: number, h = 12): number => new Date(y, m - 1, d, h, 0, 0).getTime()
 
@@ -15,6 +15,15 @@ function rec(over: Partial<UsageRecord>): UsageRecord {
     ...over,
   }
 }
+
+describe('estimateUsageCost', () => {
+  it('estimates cost from per-1M prices and returns null when pricing is unknown', () => {
+    expect(estimateUsageCost({ promptTokens: 1_000_000, completionTokens: 500_000 }, { inputPerMillion: 2, outputPerMillion: 8 })).toBe(6)
+    expect(estimateUsageCost({ promptTokens: 1000, completionTokens: 0 }, { inputPerMillion: 0, outputPerMillion: 0 })).toBe(0)
+    expect(estimateUsageCost({ promptTokens: 1000, completionTokens: 100 }, null)).toBeNull()
+    expect(estimateUsageCost({ promptTokens: 1000, completionTokens: 100 }, undefined)).toBeNull()
+  })
+})
 
 describe('summarizeUsage', () => {
   const now = at(2026, 12, 21, 18)

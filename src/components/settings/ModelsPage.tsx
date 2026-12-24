@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localClient, type AIProviderId, type LocalConfigState } from "@/data/localClient";
 import { PRESETS, PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
@@ -15,14 +15,13 @@ import {
   SettingsSection,
   SettingsToggleRow,
   Slider,
-  Switch,
   TextInput,
   TRANSITION,
 } from "./kit";
 import { clearModelCapabilitiesCache, getModelCapabilitiesClient } from "@/data/attachmentsClient";
 import { Tooltip } from "@/components/layout/Tooltip";
-import { ModelCapabilityIcons } from "@/components/models/ModelCapabilityIcons";
 import { ModelPickerSelect } from "./ModelPickerMenu";
+import { ModelPickerChatsSection } from "./ModelPickerChatsSection";
 import { normalizeLanguageInput } from "@/lib/media/language";
 import type { ModelCapabilities } from "@/lib/attachments/types";
 import { MEDIA_TOOL_DOWNLOAD_MB, WHISPER_MODEL_BYTES, WHISPER_MODEL_LABELS } from "@/lib/media/modelSizes";
@@ -405,13 +404,6 @@ export function ModelsPage() {
     void saveModelPrefs({ fallbacks: fallbacks.filter((_, idx) => idx !== i) });
   };
 
-  const togglePickerPref = (field: "favourite_models" | "hidden_models", key: string) => {
-    if (!cfg) return;
-    const cur = cfg.model[field] ?? [];
-    const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key];
-    void saveModelPrefs({ [field]: next });
-  };
-
   if (loading && !cfg) return <p className="text-[14px] text-[var(--bone-60)]">Loading model settings…</p>;
   if (loadError && !cfg) {
     return (
@@ -423,8 +415,6 @@ export function ModelsPage() {
   }
   if (!cfg) return null;
 
-  const favourites = new Set(cfg.model.favourite_models ?? []);
-  const hidden = new Set(cfg.model.hidden_models ?? []);
   const optionByKey = (k: string) => options.find((o) => o.key === k);
   const capOverrides = cfg.modelCapabilities ?? {};
   const capOverrideCount = Object.keys(capOverrides).length;
@@ -1159,79 +1149,7 @@ export function ModelsPage() {
         />
       </SettingsSection>
 
-      <SettingsSection label="Model picker in chats">
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--bone-10)] px-4 py-3">
-          <div className="min-w-0">
-            <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">Show capability icons in the chat picker</div>
-            <div className="mt-0.5 text-[11.5px] leading-snug text-[var(--bone-60)]">
-              Shows input → output, tools and reasoning icons on each row. The chat picker is wider while shown and narrower when hidden.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={cfg.model.picker_icons !== false}
-            aria-label="Show capability icons in the chat picker"
-            onClick={() => void saveModelPrefs({ picker_icons: cfg.model.picker_icons === false })}
-            className={cn("shrink-0 rounded-full", FOCUS_RING)}
-          >
-            <Switch checked={cfg.model.picker_icons !== false} />
-          </button>
-        </div>
-        {chatOptions.length === 0 ? (
-          <div className="px-4 py-4 text-[12.5px] text-[var(--bone-60)]">No text chat models yet — connect a provider first.</div>
-        ) : (
-          MODEL_PROVIDER_ORDER.map((provider) => {
-            const items = chatOptions.filter((o) => o.provider === provider);
-            if (!items.length) return null;
-            return (
-              <div key={provider}>
-                <div className="px-4 pb-1 pt-3 text-[11px] font-medium leading-none text-[var(--bone-60)]">{PROVIDER_LABELS[provider]}</div>
-                {items.map((o) => {
-                  const fav = favourites.has(o.key);
-                  const shown = !hidden.has(o.key);
-                  const meta = cfg.modelMeta?.[o.key];
-                  return (
-                    <div key={o.key} className="flex items-start justify-between gap-4 px-4 py-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-mono text-[13px] font-medium leading-snug text-[var(--bone-100)]">{o.label}</div>
-                        {meta ? (
-                          <div className="mt-1.5">
-                            <ModelCapabilityIcons meta={meta} size="md" />
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3 pt-0.5">
-                        <Tooltip content={fav ? "Favourite" : "Add to favourites"} delay={200} ignoreSuppression>
-                          <button
-                            type="button"
-                            aria-label={fav ? `Remove ${o.label} from favourites` : `Favourite ${o.label}`}
-                            aria-pressed={fav}
-                            onClick={() => togglePickerPref("favourite_models", o.key)}
-                            className={cn("flex h-8 w-8 items-center justify-center rounded-[8px]", TRANSITION, FOCUS_RING, "hover:bg-[var(--bone-10)]")}
-                          >
-                            <Star className={cn("h-4 w-4", fav ? "fill-[#D9A441] text-[#D9A441]" : "text-[var(--bone-35)]")} strokeWidth={1.75} />
-                          </button>
-                        </Tooltip>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={shown}
-                          aria-label={`Show ${o.label} in the chat picker`}
-                          onClick={() => togglePickerPref("hidden_models", o.key)}
-                          className={cn("rounded-full", FOCUS_RING)}
-                        >
-                          <Switch checked={shown} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })
-        )}
-      </SettingsSection>
+      <ModelPickerChatsSection cfg={cfg} chatOptions={chatOptions} onSavePrefs={saveModelPrefs} />
 
       {error ? (
         <p role="alert" className="text-[13px] text-[#CC3925]">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fallbackModelMeta, geminiModelMeta } from './modelMeta'
+import { fallbackModelMeta, geminiModelMeta, parseOpenRouterPricing } from './modelMeta'
 import { parseTranscriptionModel } from '@/lib/media/transcribe'
 
 describe('modelMeta heuristics', () => {
@@ -19,6 +19,21 @@ describe('modelMeta heuristics', () => {
     expect(geminiModelMeta('gemini-3.1-flash-image').chat).toBe(false)
     expect(fallbackModelMeta('openrouter', 'openai/gpt-image-1').chat).toBe(false)
     expect(fallbackModelMeta('ollama', 'nomic-embed-text').chat).toBe(false)
+  })
+
+  it('parses OpenRouter pricing per token into USD per 1M tokens', () => {
+    expect(parseOpenRouterPricing({ prompt: '0.00000015', completion: '0.0000006' })).toEqual({
+      inputPerMillion: 0.15,
+      outputPerMillion: 0.6,
+    })
+    expect(parseOpenRouterPricing({ prompt: '0', completion: '0' })).toEqual({
+      inputPerMillion: 0,
+      outputPerMillion: 0,
+    })
+    // variable / router pricing (-1) and malformed payloads are unknown
+    expect(parseOpenRouterPricing({ prompt: '-1', completion: '-1' })).toBeNull()
+    expect(parseOpenRouterPricing(null)).toBeNull()
+    expect(parseOpenRouterPricing({ prompt: 'n/a', completion: '1' })).toBeNull()
   })
 
   it('parses local and cloud transcription model keys', () => {

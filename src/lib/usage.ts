@@ -40,6 +40,21 @@ export interface UsageModelRow {
   completionTokens: number
 }
 
+export interface UsagePricing {
+  inputPerMillion: number
+  outputPerMillion: number
+}
+
+/** Estimated USD cost for a row at the given per-1M-token prices; null when pricing is unknown. */
+export function estimateUsageCost(
+  row: Pick<UsageModelRow, 'promptTokens' | 'completionTokens'>,
+  pricing?: UsagePricing | null,
+): number | null {
+  if (!pricing) return null
+  if (!Number.isFinite(pricing.inputPerMillion) || !Number.isFinite(pricing.outputPerMillion)) return null
+  return (row.promptTokens / 1_000_000) * pricing.inputPerMillion + (row.completionTokens / 1_000_000) * pricing.outputPerMillion
+}
+
 export interface UsageSummary {
   buckets: UsageBucket[]
   totals: {

@@ -36,12 +36,18 @@ export interface CapabilityOverrideState {
   context_window?: number
 }
 
+export interface ModelPricingState {
+  inputPerMillion: number
+  outputPerMillion: number
+}
+
 export interface ModelMetaState {
   input: string[]
   output: string[]
   tools: boolean
   reasoning: boolean
   chat: boolean
+  pricing?: ModelPricingState | null
 }
 
 export interface LocalConfigState {

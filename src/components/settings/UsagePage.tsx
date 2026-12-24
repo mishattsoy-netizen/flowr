@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
+import { localClient, type ModelPricingState } from "@/data/localClient";
+import { estimateUsageCost, summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
 import { Segmented, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
 import { Tooltip } from "@/components/layout/Tooltip";
 
@@ -29,6 +30,13 @@ function compact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 100_000 ? 0 : 1)}k`;
   return String(n);
+}
+
+function usd(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  if (n === 0) return "$0.00";
+  if (n < 0.01) return `$${n.toFixed(4)}`;
+  return `$${n.toFixed(2)}`;
 }
 
 function providerName(id: string): string {
@@ -71,6 +79,7 @@ export function UsagePage() {
   const [quota, setQuota] = useState<ProviderQuota | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pricingByKey, setPricingByKey] = useState<Record<string, ModelPricingState | null>>({});
   const [budget, setBudget] = useState(() => loadPref("flowr.usage.budget") ?? "10");
   const [warn, setWarn] = useState(() => {
     const v = loadPref("flowr.usage.warn");
@@ -104,8 +113,45 @@ export function UsagePage() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let live = true;
+    void localClient
+      .getConfig()
+      .then((c) => {
+        if (!live) return;
+        const out: Record<string, ModelPricingState | null> = {};
+        for (const [key, meta] of Object.entries(c.modelMeta ?? {})) out[key] = meta.pricing ?? null;
+        setPricingByKey(out);
+      })
+      .catch(() => {
+        /* pricing is best-effort; usage still renders */
+      });
+    return () => {
+      live = false;
+    };
+  }, [reloadKey]);
+
   const loading = records === null && !error;
   const summary = useMemo(() => summarizeUsage(records ?? [], range), [records, range]);
+  const modelRows = useMemo(
+    () =>
+      summary.models.map((m) => {
+        const pricing = pricingByKey[`${m.provider}:${m.model}`] ?? null;
+        return { ...m, pricing, cost: estimateUsageCost(m, pricing) };
+      }),
+    [summary.models, pricingByKey],
+  );
+  const totalCost = useMemo(() => {
+    let sum = 0;
+    let known = 0;
+    for (const m of modelRows) {
+      if (m.cost !== null) {
+        sum += m.cost;
+        known += 1;
+      }
+    }
+    return { sum, known, total: modelRows.length };
+  }, [modelRows]);
   const data = summary.buckets;
   const totals = summary.totals;
   const maxDay = Math.max(1, ...data.map((d) => d.inTok + d.outTok));
@@ -121,7 +167,7 @@ export function UsagePage() {
   return (
     <SettingsPage
       title="Usage"
-      lead="How much you use AI models. Local models are free; cloud token counts come from providers where reported."
+      lead="How much you use AI models. Local models are free; cloud token counts come from providers where reported. Cost is an estimate at current model prices."
     >
       {error ? (
         <div className="flex items-center gap-2 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-danger">
@@ -141,11 +187,24 @@ export function UsagePage() {
         <Segmented<UsageRange> ariaLabel="Time range" value={range} onChange={setRange} options={RANGES} />
       </div>
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         <Tile label="Tokens in" value={loading ? "…" : compact(totals.tokensIn)} sub="Sent to the model" />
         <Tile label="Tokens out" value={loading ? "…" : compact(totals.tokensOut)} sub="Written by the model" />
         <Tile label="Requests" value={loading ? "…" : compact(totals.requests)} sub="Model calls in this range" />
         <Tile label="Models" value={loading ? "…" : compact(totals.models)} sub="Used in this range" />
+        <Tile
+          label="Est. cost"
+          value={loading ? "…" : totalCost.total === 0 || totalCost.known === 0 ? "—" : usd(totalCost.sum)}
+          sub={
+            loading
+              ? "At current model prices"
+              : totalCost.total === 0
+                ? "No model calls"
+                : totalCost.known < totalCost.total
+                  ? "Known prices only"
+                  : "At current model prices"
+          }
+        />
       </div>
 
       <SettingsSection label="Tokens over time">
@@ -214,20 +273,21 @@ export function UsagePage() {
       </SettingsSection>
 
       <SettingsSection label="By model">
-        <div className="grid grid-cols-[1fr_72px_72px] items-center gap-2 px-4 pb-1 pt-4 text-[12px] font-medium text-[var(--bone-35)]">
+        <div className="grid grid-cols-[1fr_64px_64px_86px] items-center gap-2 px-4 pb-1 pt-4 text-[12px] font-medium text-[var(--bone-35)]">
           <span>Model</span>
           <span className="text-right">Requests</span>
           <span className="text-right">Tokens</span>
+          <span className="text-right">Cost</span>
         </div>
         {loading ? (
           <div className="px-4 py-5 text-[12.5px] text-[var(--bone-40)]">Loading usage…</div>
-        ) : summary.models.length === 0 ? (
+        ) : modelRows.length === 0 ? (
           <div className="px-4 py-5 text-[12.5px] text-[var(--bone-45)]">
             {records && records.length > 0 ? "No model usage in this range." : "No model usage yet."}
           </div>
         ) : (
-          summary.models.map((m) => (
-            <div key={`${m.provider}:${m.model}:${m.label}`} className="grid grid-cols-[1fr_72px_72px] items-center gap-2 px-4 py-3">
+          modelRows.map((m) => (
+            <div key={`${m.provider}:${m.model}:${m.label}`} className="grid grid-cols-[1fr_64px_64px_86px] items-center gap-2 px-4 py-3">
               <div className="min-w-0">
                 <Tooltip content={m.model || m.label} delay={250} ignoreSuppression>
                   <div className="truncate font-mono text-[12.5px] leading-snug text-[var(--bone-100)]">
@@ -242,6 +302,20 @@ export function UsagePage() {
                   {compact(m.promptTokens + m.completionTokens)}
                 </span>
               </Tooltip>
+              {m.cost !== null && m.pricing ? (
+                <Tooltip
+                  content={`Estimated · input $${m.pricing.inputPerMillion.toFixed(2)} · output $${m.pricing.outputPerMillion.toFixed(2)} per 1M`}
+                  delay={150}
+                  position="top"
+                  ignoreSuppression
+                >
+                  <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-90)]">{usd(m.cost)}</span>
+                </Tooltip>
+              ) : (
+                <Tooltip content="Pricing not provided by this provider" delay={150} position="top" ignoreSuppression>
+                  <span className="text-right text-[12.5px] tabular-nums text-[var(--bone-35)]">—</span>
+                </Tooltip>
+              )}
             </div>
           ))
         )}

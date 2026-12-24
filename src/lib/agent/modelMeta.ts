@@ -2,6 +2,13 @@ import type { FlowrConfig } from '@/lib/vault/schemas'
 import { reasoningCapability } from './capabilities'
 import { capabilityOverrideFor, getModelCapabilities, type CapabilityOverride } from './modelCapabilities'
 
+export interface ModelPricing {
+  /** USD per 1M input tokens. */
+  inputPerMillion: number
+  /** USD per 1M output tokens. */
+  outputPerMillion: number
+}
+
 export interface ModelMeta {
   /** Input modalities (text, image, audio, video, pdf, file). */
   input: string[]
@@ -11,6 +18,26 @@ export interface ModelMeta {
   reasoning: boolean
   /** True only when the model accepts text input and returns text output and is a chat model. */
   chat: boolean
+  /** USD per 1M tokens when the provider exposes pricing; absent / null = unknown. */
+  pricing?: ModelPricing | null
+}
+
+/** Parse OpenRouter's per-token `pricing` object into USD per 1M tokens. */
+export function parseOpenRouterPricing(pricing: unknown): ModelPricing | null {
+  if (!pricing || typeof pricing !== 'object') return null
+  const row = pricing as Record<string, unknown>
+  const toNum = (v: unknown): number | null => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null
+    if (typeof v !== 'string') return null
+    const n = Number(v)
+    return Number.isFinite(n) ? n : null
+  }
+  const prompt = toNum(row.prompt)
+  const completion = toNum(row.completion)
+  // OpenRouter uses -1 for variable / router pricing; treat as unknown.
+  if (prompt === null || completion === null || prompt < 0 || completion < 0) return null
+  const round = (n: number) => Math.round(n * 1_000_000 * 1_000_000) / 1_000_000
+  return { inputPerMillion: round(prompt), outputPerMillion: round(completion) }
 }
 
 const DEFAULT_GEMINI_IMAGE = /^gemini-(1\.5|2|3|4|pro|flash|ultra|helium|carbon|argon|neon|hydrogen|omni)/i
@@ -89,13 +116,16 @@ function openRouterMetaFromRow(row: Record<string, unknown>): ModelMeta {
   const reasoning = params.includes('reasoning') || params.includes('include_reasoning') || !!row.reasoning
   const inputClean = [...new Set(input.map((m) => (m === 'file' ? 'pdf' : m)))]
   const outputClean = [...new Set(output)]
-  return {
+  const pricing = parseOpenRouterPricing(row.pricing)
+  const meta: ModelMeta = {
     input: inputClean.length ? inputClean : ['text'],
     output: outputClean.length ? outputClean : ['text'],
     tools,
     reasoning,
     chat: inputClean.includes('text') && outputClean.includes('text'),
+    ...(pricing ? { pricing } : {}),
   }
+  return meta
 }
 
 /** Pure fallback when OpenRouter metadata isn't available (offline / request failed). */
@@ -185,6 +215,8 @@ export async function buildModelMeta(cfg: Pick<FlowrConfig, 'local' | 'model_cap
         tools,
         reasoning,
         chat: !embedding && input.includes('text') && output.includes('text'),
+        // Local models run on the user's machine: no per-token cost.
+        pricing: { inputPerMillion: 0, outputPerMillion: 0 },
       }
       out[`${provider}:${model}`] = applyOverride(base, ov)
     }
