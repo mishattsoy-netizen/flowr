@@ -168,12 +168,12 @@ export async function PUT(req: Request): Promise<Response> {
         next.fallbacks = list;
       }
       if (bm.favourite_models !== undefined) {
-        const list = keyList(bm.favourite_models, 'model.favourite_models', 500);
+        const list = keyList(bm.favourite_models, 'model.favourite_models', 5000);
         if (!list) return fail(400, 'model.favourite_models must be an array of provider:model keys.');
         next.favourite_models = list;
       }
       if (bm.hidden_models !== undefined) {
-        const list = keyList(bm.hidden_models, 'model.hidden_models', 500);
+        const list = keyList(bm.hidden_models, 'model.hidden_models', 5000);
         if (!list) return fail(400, 'model.hidden_models must be an array of provider:model keys.');
         next.hidden_models = list;
       }

@@ -367,6 +367,21 @@ export function ModelPickerChatsSection({
 
   const resetFilters = () => updateFilters(defaultModelPickerFilters());
 
+  const allShown = rows.length > 0 && rows.every((o) => !o.hidden);
+  const allHidden = rows.length > 0 && rows.every((o) => o.hidden);
+
+  const turnAllOff = () => {
+    if (!rows.length) return;
+    const next = new Set(cfg.model.hidden_models ?? []);
+    for (const o of rows) next.add(o.key);
+    void onSavePrefs({ hidden_models: [...next] });
+  };
+
+  const turnAllOn = () => {
+    if (!rows.length) return;
+    void onSavePrefs({ hidden_models: [] });
+  };
+
   const togglePickerPref = (field: "favourite_models" | "hidden_models", key: string) => {
     const cur = cfg.model[field] ?? [];
     const next = cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key];
@@ -464,7 +479,39 @@ export function ModelPickerChatsSection({
   }, [pageRows, sort]);
 
   return (
-    <SettingsSection label="Model picker in chats">
+    <SettingsSection
+      label="Model picker in chats"
+      action={
+        chatOptions.length > 0 ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={turnAllOff}
+              disabled={allHidden}
+              className={cn(
+                "h-6 rounded-[6px] bg-[var(--bone-6)] px-2 text-[11.5px] font-medium leading-none text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-35",
+                TRANSITION,
+                FOCUS_RING,
+              )}
+            >
+              Turn all off
+            </button>
+            <button
+              type="button"
+              onClick={turnAllOn}
+              disabled={allShown}
+              className={cn(
+                "h-6 rounded-[6px] bg-[var(--bone-6)] px-2 text-[11.5px] font-medium leading-none text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:pointer-events-none disabled:opacity-35",
+                TRANSITION,
+                FOCUS_RING,
+              )}
+            >
+              Turn all on
+            </button>
+          </div>
+        ) : undefined
+      }
+    >
       <div className="flex items-center justify-between gap-4 border-b border-[var(--bone-10)] px-4 py-3">
         <div className="min-w-0">
           <div className="text-[13px] font-medium leading-snug text-[var(--bone-90)]">Show capability icons in the chat picker</div>

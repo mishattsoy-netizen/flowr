@@ -278,6 +278,15 @@ describe('/api/local/config', () => {
     expect((await configRoute.PUT(req('PUT', { model: { picker_icons: 'yes' } }))).status).toBe(400);
   });
 
+  it('accepts a hidden_models list larger than 500 keys (turn all off for big catalogues)', async () => {
+    await initVault(vaultDir);
+    const keys = Array.from({ length: 700 }, (_, i) => `openrouter:vendor/model-${i}`);
+    const res = await configRoute.PUT(req('PUT', { model: { hidden_models: keys } }));
+    expect(res.status).toBe(200);
+    const j = await body(res);
+    expect(j.model.hidden_models).toHaveLength(700);
+  });
+
   it('PUT patches model and local urls into flowr.yaml; bad values are rejected', async () => {
     await initVault(vaultDir);
     const res = await configRoute.PUT(
