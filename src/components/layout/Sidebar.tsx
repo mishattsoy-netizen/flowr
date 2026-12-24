@@ -1308,7 +1308,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <div
             className={cn(
               "relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]",
-              chatNavVisible ? "sidebar-tabs-3" : "sidebar-tabs-2"
+              chatNavVisible ? "sidebar-tabs-2" : "sidebar-tabs-1"
             )}
           >
               {/* Sliding Pill — width is a pure % of the strip (no transition), the active pill
@@ -1323,9 +1323,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       { id: 'dashboard', label: 'Home', icon: Home },
                     ];
                 const numTabs = mainTabs.length;
+                // Pill index must mirror the tab rendering below: Home (index 0, Tasks lives
+                // inside it) and — when visible — Chat (index 1).
                 const getTabForId = (id: string | null) => {
-                  if (id === 'tracker') return 1;
-                  if (chatNavVisible && (id === 'chat' || id === 'brain')) return 2;
+                  if (chatNavVisible && (id === 'chat' || id === 'brain')) return 1;
                   return 0;
                 };
                 const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;

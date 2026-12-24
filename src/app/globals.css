@@ -3454,6 +3454,7 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
 /* Expanded main tabs: labels fade/slide out smoothly before they stop fitting (no snap, no wrap). */
 .sidebar-tabs-3 { container-type: inline-size; container-name: sidebar-tabs-3; }
 .sidebar-tabs-2 { container-type: inline-size; container-name: sidebar-tabs-2; }
+.sidebar-tabs-1 { container-type: inline-size; container-name: sidebar-tabs-1; }
 .sidebar-tab-label {
   max-width: 40px;
   margin-left: 6px;
