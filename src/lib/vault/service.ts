@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { createRepo, initVault } from './repo';
+import { createRepo, initVault, migrateAgentsGuide } from './repo';
 import { migrateBrainToMemories } from '@/lib/memory/migration';
 import { createModelClient } from '@/lib/agent/models';
 import { resumeMemoryReviewQueue } from '@/lib/agent/memoryReview';
@@ -159,6 +159,11 @@ export async function getVault(): Promise<VaultService | null> {
       await migrateBrainToMemories(service.repo, dir);
     } catch (err) {
       console.error('[memory] migration failed:', err instanceof Error ? err.message : err);
+    }
+    try {
+      await migrateAgentsGuide(dir);
+    } catch (err) {
+      console.error('[vault] AGENTS.md guide migration failed:', err instanceof Error ? err.message : err);
     }
     if (service.repo.docCount() === 0) {
       try {

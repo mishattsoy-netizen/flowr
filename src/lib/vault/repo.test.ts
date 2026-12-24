@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { createRepo, initVault, type VaultRepo } from './repo';
+import { createRepo, initVault, migrateAgentsGuide, AGENTS_MD, LEGACY_AGENTS_MD_V1, type VaultRepo } from './repo';
 import { parseMd, serializeMd } from './frontmatter';
 import { FlowrConfig, NoteFrontmatter } from './schemas';
 import { parseCanvas } from './canvasFormat';
@@ -46,6 +46,7 @@ describe('initVault', () => {
       expect(await exists(d)).toBe(true);
     }
     expect(await read('AGENTS.md')).toContain('# Flowr vault');
+    expect(await read('AGENTS.md')).toContain('memories/*.md');
     expect(await read('.gitignore')).toBe('.flowr/\n.DS_Store\nThumbs.db\n');
     const cfg = FlowrConfig.parse(parseYaml(await read('flowr.yaml')));
     expect(cfg.model.provider).toBe('ollama');
@@ -64,6 +65,33 @@ describe('initVault', () => {
     expect(await read('skills/deep-research/SKILL.md')).toBe('my edited skill\n');
     expect(await read('AGENTS.md')).toBe('my own rules\n');
     expect((await repo.getConfig()).vault.name).toBe('Mine');
+  });
+});
+
+describe('migrateAgentsGuide', () => {
+  it('replaces the old seeded guide with the current one (and is idempotent)', async () => {
+    await fs.writeFile(abs('AGENTS.md'), LEGACY_AGENTS_MD_V1, 'utf8');
+    expect(await migrateAgentsGuide(vaultDir)).toBe(true);
+    expect(await read('AGENTS.md')).toBe(AGENTS_MD);
+    expect(await read('AGENTS.md')).toContain('memories/*.md');
+    expect(await migrateAgentsGuide(vaultDir)).toBe(false);
+  });
+
+  it('tolerates CRLF line endings and trailing whitespace in the legacy file', async () => {
+    await fs.writeFile(abs('AGENTS.md'), LEGACY_AGENTS_MD_V1.replace(/\n/g, '\r\n') + '\r\n', 'utf8');
+    expect(await migrateAgentsGuide(vaultDir)).toBe(true);
+    expect(await read('AGENTS.md')).toBe(AGENTS_MD);
+  });
+
+  it('never touches a guide the user edited', async () => {
+    await fs.writeFile(abs('AGENTS.md'), LEGACY_AGENTS_MD_V1 + '\n- my extra rule\n', 'utf8');
+    expect(await migrateAgentsGuide(vaultDir)).toBe(false);
+    expect(await read('AGENTS.md')).toContain('my extra rule');
+  });
+
+  it('leaves a missing AGENTS.md alone', async () => {
+    await fs.rm(abs('AGENTS.md'));
+    expect(await migrateAgentsGuide(vaultDir)).toBe(false);
   });
 });
 
