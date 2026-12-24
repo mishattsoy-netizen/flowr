@@ -33,7 +33,7 @@ import { Tooltip } from './Tooltip';
 
 // Left sidebar sizing: expanded mode is resizable; compact mode is a fixed icon strip.
 const SIDEBAR_MIN = 200;
-const SIDEBAR_MAX = 460;
+const SIDEBAR_MAX = 360;
 const SIDEBAR_COMPACT_W = 64;
 const clampSidebarWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w));
 /** Width where the expanded layer is fully transparent and the compact rail fully visible. */
@@ -241,7 +241,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         if (str) {
           const state = JSON.parse(str).state;
           if (state.isSidebarCollapsed) w = 0;
-          else if (state.sidebarWidth != null) w = state.sidebarWidth;
+          else if (state.sidebarWidth != null) w = clampSidebarWidth(state.sidebarWidth);
           else w = 280;
         } else {
           w = 280;
