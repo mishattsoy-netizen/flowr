@@ -2,11 +2,12 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
+import { PaneTabStrip } from '@/components/pane/PaneTabStrip';
 import { getEntityIcon } from '@/data/icons';
 import {
-  ArrowLeft, ArrowRight, RotateCw, RotateCcw, Home, MessageCircle,
+  ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, Plus, PanelLeft, Columns2,
-  File, Frame, Folder, Search, ArrowLeftRight, Plug,
+  File, Frame, Folder, Search, Plug,
   MoreVertical, BookOpen, Pencil, Lock
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -459,14 +460,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const isTempChat = useChatStore(s => s.mode === 'temp');
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleSplitView = useStore(s => s.toggleSplitView);
-  const swapColumns = useStore(s => s.swapColumns);
   const selectedSidebarIds = useStore(s => s.selectedSidebarIds);
   const splitViewActive = useStore(s => s.splitViewActive);
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
-  const splitViewRightId = useStore(s => s.splitViewRightId);
   const splitViewPosition = useStore(s => s.splitViewPosition);
   const columnDragOver = useStore(s => s.columnDragOver);
-  const setSplitViewPosition = useStore(s => s.setSplitViewPosition);
 
   const [isMounted, setIsMounted] = useState(false);
   const [storeHydrated, setStoreHydrated] = useState(false);
@@ -1054,57 +1052,19 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <ColumnControls column="left" isDesktopEnv={isDesktopEnv} />
               </div>
             </div>
-            <div className="flex items-end h-full justify-between min-w-0 flex-1 group/split-header" style={{ paddingLeft: (splitViewRightId && ['dashboard', 'tracker', 'chat', 'brain'].includes(splitViewRightId)) ? (isDesktopEnv ? 30 : 20) : 10, paddingRight: safeRightPadding ?? 8, overflow: 'clip', overflowClipMargin: '2px' }}>
-              <div className="flex items-end h-full min-w-0 gap-[6px]">
-                {splitViewRightId && !['dashboard', 'chat', 'tracker', 'brain'].includes(splitViewRightId) && (
-                  <div className="h-full flex items-center mr-[3px]">
-                    <EntityHeaderControls entityId={splitViewRightId} />
-                  </div>
-                )}
-                {splitViewRightId && splitViewRightId !== 'chat' && <StaticTabPill tabId={splitViewRightId} isDesktopEnv={isDesktopEnv} R_INACTIVE={R_INACTIVE} R_ACTIVE={R_ACTIVE} BAR_H={BAR_H} isDragOver={columnDragOver === 'right'} />}
-                {splitViewRightId !== 'chat' && (
-                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag] ml-[3px]">
-                    <Tooltip content="New Entity">
-                      <button
-                        aria-label="Open in column"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (columnPicker) return void setColumnPicker(null);
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setColumnPicker({ column: 'right', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
-                        }}
-                        className={cn(
-                          `flex items-center justify-center rounded-[var(--radius-medium)] text-[var(--bone-100)] cursor-pointer transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`,
-                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                        )}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </Tooltip>
-                  </div>
-                )}
-                <ColumnControls column="right" isDesktopEnv={isDesktopEnv} />
-              </div>
+            <div className="flex items-end h-full min-w-0 flex-1 group/split-header" style={{ paddingLeft: 10, paddingRight: isDesktopEnv ? (isMac ? 60 : 42) : 8, overflow: 'clip', overflowClipMargin: '2px' }}>
+              <PaneTabStrip
+                variant="header"
+                onOpenColumnPicker={(x, y) => setColumnPicker({ column: 'right', x, y })}
+              />
             </div>
           </div>
         )}
       </div>
 
-      {/* Split View Toggle and Controls */}
+      {/* Split View Toggle */}
       {splitViewActive ? (
         <div className={cn("flex items-center gap-1 shrink-0 z-10 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
-          <div className="flex items-center opacity-0 group-hover/header:opacity-100 transition-opacity">
-            <Tooltip content="Reset ratio">
-              <button onClick={() => setSplitViewPosition(50)} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
-                <RotateCcw strokeWidth={2} className="w-4 h-4" />
-              </button>
-            </Tooltip>
-            <Tooltip content="Swap columns">
-              <button onClick={swapColumns} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
-                <ArrowLeftRight strokeWidth={2} className="w-4 h-4" />
-              </button>
-            </Tooltip>
-          </div>
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className={`flex items-center justify-center text-[var(--bone-100)] rounded-[var(--radius-medium)] shrink-0 bg-[var(--bone-10)] opacity-100 hover:bg-[var(--bone-12)] transition-opacity ${isDesktopEnv ? 'w-8 h-8' : 'w-7 h-7'}`}>
               <Columns2 strokeWidth={2} className="w-4 h-4" />

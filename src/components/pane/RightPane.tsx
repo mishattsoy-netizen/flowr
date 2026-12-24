@@ -1,41 +1,16 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, File as FileIcon, FileText, Globe, Maximize2, Pin, Wand2, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@/data/store'
-import { paneEntityTitle, usePaneStore } from '@/data/paneStore'
-import {
-  FOCUS_TAB_ID,
-  orderedStripTabs,
-  targetTitle,
-  visibleStripTabs,
-  type PaneTab,
-  type PaneTarget,
-} from '@/lib/pane/tabs'
+import { usePaneStore } from '@/data/paneStore'
+import { FOCUS_TAB_ID, type PaneTab, type PaneTarget } from '@/lib/pane/tabs'
+import { isDesktop } from '@/lib/env'
 import { EntityPageRenderer } from '@/components/EntityPageRenderer'
 import { BrowserPane } from '@/components/browser/BrowserPane'
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar'
 import { SkillViewer } from './SkillViewer'
 import { FileViewer } from './FileViewer'
-import { Tooltip } from '@/components/layout/Tooltip'
-
-function targetIcon(target: PaneTarget) {
-  switch (target.kind) {
-    case 'preview':
-      return Globe
-    case 'skill':
-      return Wand2
-    case 'file':
-      return FileIcon
-    default:
-      return FileText
-  }
-}
-
-function labelFor(target: PaneTarget): string {
-  return targetTitle(target, target.kind === 'entity' ? paneEntityTitle(target.entityId) : null)
-}
+import { PaneTabStrip } from './PaneTabStrip'
 
 function desktopPathForFile(file: File): string {
   try {
@@ -49,10 +24,10 @@ function desktopPathForFile(file: File): string {
 }
 
 /**
- * Right-column work surface (Slice 5m.7a): tab strip (Preview singleton + normal tabs + one Focus
- * tab for pills/agent/drops) over a viewer registry — entities, browser preview, skill view, file
- * viewer. Split off/on and fullscreen never change the tab state; opening anything while split is
- * off turns split on.
+ * Right-column work surface content (Slice 5m.7a): the viewer registry for the active pane tab.
+ * On desktop the tab strip lives in the header's right half (`PaneTabStrip variant="header"`); on
+ * web/mobile it renders inline above the content. Split off/on and fullscreen never change the tab
+ * state; opening anything while split is off turns split on.
  */
 export function RightPane() {
   const splitActive = useStore((s) => s.splitViewActive)
@@ -60,13 +35,11 @@ export function RightPane() {
   const tabs = usePaneStore((s) => s.tabs)
   const activeId = usePaneStore((s) => s.activeId)
   const focus = usePaneStore((s) => s.focus)
-  const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; title?: string }>
+  const desktop = isDesktop()
 
   const justOpenedRef = useRef(false)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [dropError, setDropError] = useState<string | null>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
 
   // Hydrate persisted tabs once, and keep the legacy splitViewRightId in sync with the pane.
   useEffect(() => {
@@ -108,29 +81,8 @@ export function RightPane() {
     }
   }, [splitActive, rightId])
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    return () => window.removeEventListener('mousedown', onDown)
-  }, [menuOpen])
-
-  const stripTabs = useMemo(() => orderedStripTabs(tabs), [tabs])
-  const { visible, hidden } = useMemo(
-    () => visibleStripTabs(stripTabs, activeId === FOCUS_TAB_ID ? null : activeId, 4),
-    [stripTabs, activeId],
-  )
-
-  const activeTab: PaneTab | null =
-    activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
+  const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
-
-  const closeTab = (id: string) => {
-    usePaneStore.getState().closeTab(id)
-    setMenuOpen(false)
-  }
 
   const handleDrop = (e: React.DragEvent) => {
     if (!e.dataTransfer?.files?.length) return
@@ -161,174 +113,7 @@ export function RightPane() {
       }}
       onDrop={handleDrop}
     >
-      {/* ── Tab strip ── */}
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--bone-6)] px-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-          {visible.map((tab) => {
-            const Icon = targetIcon(tab.target)
-            const active = tab.id === activeId
-            const title = tab.target.kind === 'entity'
-              ? (entities.find((e) => e.id === (tab.target as { entityId: string }).entityId)?.title || paneEntityTitle((tab.target as { entityId: string }).entityId))
-              : labelFor(tab.target)
-            return (
-              <div
-                key={tab.id}
-                className={cn(
-                  'group flex h-7 min-w-0 max-w-[170px] shrink items-center rounded-[7px] pl-2 pr-1 text-[12px] transition-colors',
-                  active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)]',
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => usePaneStore.getState().activate(tab.id)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                  title={title}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-                  <span className="truncate">{title}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Close ${title}`}
-                  onClick={() => closeTab(tab.id)}
-                  className="ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] opacity-0 transition-opacity hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)] group-hover:opacity-100"
-                >
-                  <X className="h-3 w-3" strokeWidth={2} />
-                </button>
-              </div>
-            )
-          })}
-
-          {hidden.length > 0 ? (
-            <div className="relative shrink-0" ref={menuRef}>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-7 items-center gap-0.5 rounded-[7px] px-1.5 text-[12px] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-                title="More tabs"
-              >
-                »{hidden.length}
-                <ChevronDown className="h-3 w-3" strokeWidth={2} />
-              </button>
-              {menuOpen ? (
-                <div className="absolute left-0 top-full z-50 mt-1 w-[240px] max-w-[70vw] rounded-[10px] border border-[var(--bone-12)] bg-[var(--color-panel)] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
-                  {stripTabs.map((tab) => {
-                    const Icon = targetIcon(tab.target)
-                    const title = tab.target.kind === 'entity' ? paneEntityTitle(tab.target.entityId) : labelFor(tab.target)
-                    return (
-                      <div
-                        key={tab.id}
-                        className={cn(
-                          'flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[12.5px]',
-                          tab.id === activeId ? 'bg-[var(--bone-6)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--bone-6)]',
-                        )}
-                      >
-                        <button
-                          type="button"
-                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                          onClick={() => {
-                            usePaneStore.getState().activate(tab.id)
-                            setMenuOpen(false)
-                          }}
-                        >
-                          <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-                          <span className="truncate">{title}</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Close ${title}`}
-                          onClick={() => closeTab(tab.id)}
-                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
-                        >
-                          <X className="h-3 w-3" strokeWidth={2} />
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Focus tab (agent/pills/drops) — own history, Keep promotes it to a normal tab */}
-          {focus ? (
-            <div
-              className={cn(
-                'flex h-7 min-w-0 max-w-[200px] shrink items-center gap-0.5 rounded-[7px] pl-1.5 pr-1 text-[12px] transition-colors',
-                activeId === FOCUS_TAB_ID
-                  ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
-                  : 'text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)]',
-              )}
-            >
-              {activeId === FOCUS_TAB_ID && (focus.history.length > 1) ? (
-                <button
-                  type="button"
-                  aria-label="Back"
-                  disabled={focus.index <= 0}
-                  onClick={() => usePaneStore.getState().focusBack()}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-10)] disabled:opacity-30"
-                >
-                  <ArrowLeft className="h-3 w-3" strokeWidth={2} />
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => usePaneStore.getState().activate(FOCUS_TAB_ID)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                title={labelFor(focus.target)}
-              >
-                {(() => {
-                  const Icon = targetIcon(focus.target)
-                  return <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-                })()}
-                <span className="truncate">{labelFor(focus.target)}</span>
-              </button>
-              {activeId === FOCUS_TAB_ID && focus.history.length > 1 ? (
-                <button
-                  type="button"
-                  aria-label="Forward"
-                  disabled={focus.index >= focus.history.length - 1}
-                  onClick={() => usePaneStore.getState().focusForward()}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-10)] disabled:opacity-30"
-                >
-                  <ArrowRight className="h-3 w-3" strokeWidth={2} />
-                </button>
-              ) : null}
-              <Tooltip content="Keep as a tab" delay={400}>
-                <button
-                  type="button"
-                  aria-label="Keep as a tab"
-                  onClick={() => usePaneStore.getState().pinFocus()}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
-                >
-                  <Pin className="h-3 w-3" strokeWidth={2} />
-                </button>
-              </Tooltip>
-              <button
-                type="button"
-                aria-label="Close focus tab"
-                onClick={() => closeTab(FOCUS_TAB_ID)}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-35)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)]"
-              >
-                <X className="h-3 w-3" strokeWidth={2} />
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          title="Show the pane in the main area"
-          onClick={() => {
-            const st = useStore.getState()
-            const target = activeTarget
-            if (st.splitViewLeftId) st.toggleSplitView()
-            if (target?.kind === 'entity') st.setActiveEntityId(target.entityId)
-          }}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-35)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-90)]"
-        >
-          <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
-      </div>
+      {!desktop ? <PaneTabStrip variant="inline" /> : null}
 
       {/* ── Content ── */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
