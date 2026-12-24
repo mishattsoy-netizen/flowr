@@ -960,6 +960,15 @@ export function TableChrome({ editor }: { editor: Editor }) {
   }, [beginResize, clearResizeHint, editor, refresh, scheduleResizeStrip, setCornerHotState, updateCornerHot, updateTableFades]);
 
   useEffect(() => {
+    if (!settingsMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsMenu(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [settingsMenu]);
+
+  useEffect(() => {
     if (!menu) return;
     const onDown = (e: MouseEvent) => {
       if (menuRef.current && menuRef.current.contains(e.target as Node)) return;
@@ -1692,7 +1701,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                 'flex h-7 w-5 items-center justify-center rounded-[6px] transition-colors duration-150',
                 settingsOpenForTable
                   ? ''
-                  : 'bg-[var(--surface-nested)] text-[var(--bone-40)] hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-90)]',
+                  : 'bg-[var(--surface-nested)] text-[var(--bone-30)] hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-90)]',
               )}
               style={
                 settingsOpenForTable
