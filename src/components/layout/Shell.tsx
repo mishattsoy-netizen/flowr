@@ -298,40 +298,20 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         const targetW = targetCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(w);
         useStore.setState({ isSidebarCollapsed: targetCollapsed });
         if (!targetCollapsed) setSidebarWidth(clampSidebarWidth(w));
-        // Settle: width animates via the CSS width transition; the layer opacities are animated
-        // with the Web Animations API from their current dragged values to the final ones while
-        // the morph overlay is still mounted, then we hand over to the normal render.
+        // Settle: width, layer opacity and layer transforms all animate via CSS transitions
+        // (html.sidebar-settling rule) while the morph overlay stays mounted, then we hand over
+        // to the normal expanded/compact render.
         const root = document.documentElement;
         root.style.setProperty('--sidebar-w', `${targetW}px`);
-        const curExp = Math.min(1, Math.max(0, (w - SIDEBAR_MORPH_ZERO) / (SIDEBAR_MIN - SIDEBAR_MORPH_ZERO)));
-        const curCmp = 1 - curExp;
-        const targetExp = targetCollapsed ? 0 : 1;
-        const targetCmp = targetCollapsed ? 1 : 0;
-        const settleAnims: Animation[] = [];
-        try {
-          document.querySelectorAll<HTMLElement>('aside.sidebar-resizing .sidebar-expanded-chunk').forEach((el) => {
-            settleAnims.push(el.animate([{ opacity: curExp }, { opacity: targetExp }], { duration: 200, easing: 'ease', fill: 'forwards' }));
-          });
-          const overlay = document.querySelector<HTMLElement>('aside.sidebar-resizing .sidebar-morph-compact');
-          if (overlay) settleAnims.push(overlay.animate([{ opacity: curCmp }, { opacity: targetCmp }], { duration: 200, easing: 'ease', fill: 'forwards' }));
-        } catch {
-          /* WAAPI unavailable: opacities just jump to their final values */
-        }
-        root.style.setProperty('--sb-expanded-opacity', String(targetExp));
-        root.style.setProperty('--sb-compact-opacity', String(targetCmp));
+        root.style.setProperty('--sb-expanded-opacity', targetCollapsed ? '0' : '1');
+        root.style.setProperty('--sb-compact-opacity', targetCollapsed ? '1' : '0');
+        root.classList.add('sidebar-settling');
         if (morphSettleTimerRef.current) clearTimeout(morphSettleTimerRef.current);
         morphSettleTimerRef.current = setTimeout(() => {
           morphSettleTimerRef.current = null;
-          // Drop the fill-forwards animations before handing over to the normal render.
-          for (const a of settleAnims) {
-            try {
-              a.cancel();
-            } catch {
-              /* already gone */
-            }
-          }
+          root.classList.remove('sidebar-settling');
           setIsSidebarMorphing(false);
-        }, 230);
+        }, 250);
       }
     };
 
@@ -461,6 +441,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                     clearTimeout(morphSettleTimerRef.current);
                     morphSettleTimerRef.current = null;
                   }
+                  root.classList.remove('sidebar-settling');
                   const st = useStore.getState();
                   const startW = st.isSidebarCollapsed ? SIDEBAR_COMPACT_W : clampSidebarWidth(st.sidebarWidth);
                   lastLeftDragWidthRef.current = startW;

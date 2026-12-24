@@ -3397,9 +3397,34 @@ html.flowr-cursor-col-resize * {
 
 /* Sidebar drag morph: cross-fade between the frozen expanded layer and the compact rail. */
 aside.sidebar-resizing { width: var(--sb-frozen-w, 280px) !important; }
-aside.sidebar-resizing .sidebar-expanded-chunk { opacity: var(--sb-expanded-opacity, 1); }
+aside.sidebar-resizing .sidebar-expanded-chunk {
+  opacity: var(--sb-expanded-opacity, 1);
+  transform-origin: left center;
+  will-change: opacity, transform;
+}
+/* Expanded layer leaves to the left, scaling down; the bottom dock moves less (parallax). */
+aside.sidebar-resizing .sidebar-expanded-main {
+  transform: translateX(calc((var(--sb-expanded-opacity, 1) - 1) * 20px))
+    scale(calc(0.93 + 0.07 * var(--sb-expanded-opacity, 1)));
+}
+aside.sidebar-resizing .sidebar-expanded-dock {
+  transform: translateX(calc((var(--sb-expanded-opacity, 1) - 1) * 9px))
+    scale(calc(0.975 + 0.025 * var(--sb-expanded-opacity, 1)));
+}
 aside.sidebar-resizing .sidebar-fade-in { animation: none !important; }
-.sidebar-morph-compact { opacity: var(--sb-compact-opacity, 0); }
+/* Compact rail rises in from the lower-left, scaling up as the expanded layer fades. */
+.sidebar-morph-compact {
+  opacity: var(--sb-compact-opacity, 0);
+  transform-origin: left bottom;
+  will-change: opacity, transform;
+  transform: translate(calc((1 - var(--sb-compact-opacity, 0)) * -8px), calc((1 - var(--sb-compact-opacity, 0)) * 8px))
+    scale(calc(0.84 + 0.16 * var(--sb-compact-opacity, 0)));
+}
+/* Settle after release: opacity + transform glide to their final values (no snap). */
+html.sidebar-settling aside.sidebar-resizing .sidebar-expanded-chunk,
+html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(.2, .75, .25, 1);
+}
 
 /* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {

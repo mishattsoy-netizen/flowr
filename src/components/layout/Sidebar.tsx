@@ -1310,7 +1310,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         </div>
       )}
 
-      <div className="sidebar-expanded-chunk flex-1 flex flex-col overflow-hidden min-h-0">
+      <div className="sidebar-expanded-chunk sidebar-expanded-main flex-1 flex flex-col overflow-hidden min-h-0">
 
         {effectiveCollapsed ? compactTopRail : (
           <div className={cn("sidebar-fade-in px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
@@ -2225,7 +2225,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           )}
         </div>
       </div>
-      <div className="sidebar-expanded-chunk relative shrink-0">
+      <div className="sidebar-expanded-chunk sidebar-expanded-dock relative shrink-0">
         <ActivityIsland />
         {!effectiveCollapsed && <UpdateBanner />}
         <SidebarUtilityLinks collapsed={effectiveCollapsed} />
@@ -2490,7 +2490,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
       {/* Drag morph overlay: compact rail cross-fades in over the frozen expanded layer */}
       {morphing && (
-        <div className="sidebar-morph-compact pointer-events-none absolute inset-y-0 left-0 z-30 flex w-16 flex-col">
+        <div className="sidebar-morph-compact pointer-events-none absolute inset-y-0 -left-px z-30 flex w-16 flex-col">
           <div className="shrink-0" style={{ height: 12 }} />
           {compactTopRail}
           <div className="flex-1 min-h-0" />
