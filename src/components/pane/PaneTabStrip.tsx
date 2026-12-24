@@ -239,13 +239,20 @@ export function PaneTabStrip({
   const entities = useStore((s) => s.entities) as unknown as IconCache['entities']
   const clipRef = useRef<HTMLDivElement>(null)
   const [clipW, setClipW] = useState(0)
+  const [resizing, setResizing] = useState(false)
+  const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const markResizing = () => {
+    setResizing(true)
+    if (resizeTimer.current) clearTimeout(resizeTimer.current)
+    resizeTimer.current = setTimeout(() => setResizing(false), 140)
+  }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [picker, setPicker] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     const el = clipRef.current
     if (!el) return
-    const measure = (w: number) => setClipW((prev) => (Math.abs(prev - w) > 1 ? w : prev))
+    const measure = (w: number) => setClipW((prev) => { if (Math.abs(prev - w) > 1) { markResizing(); return w } return prev })
     measure(el.getBoundingClientRect().width)
     const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0))
     ro.observe(el)
@@ -360,7 +367,7 @@ export function PaneTabStrip({
     return (
       <div
         key={tab.id}
-        style={{ width, flex: '0 0 auto', transition: 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
+        style={{ width, flex: '0 0 auto', transition: resizing ? 'none' : 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
         className={cn(
           'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active

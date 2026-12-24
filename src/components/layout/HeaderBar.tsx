@@ -486,6 +486,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const paneHasFocus = usePaneStore(s => !!s.focus);
   const rightIsChatSurface = splitViewActive && splitViewRightId === 'chat' && paneTabCount === 0 && !paneHasFocus;
   const [mainClipW, setMainClipW] = useState(0);
+  const [clipResizing, setClipResizing] = useState(false);
+  const clipResizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const markClipResize = useCallback(() => {
+    setClipResizing(true);
+    if (clipResizeTimer.current) clearTimeout(clipResizeTimer.current);
+    clipResizeTimer.current = setTimeout(() => setClipResizing(false), 140);
+  }, []);
   const clipRO = useRef<ResizeObserver | null>(null);
   const clipElRef = useRef<HTMLDivElement | null>(null);
   const setClipRow = useCallback((el: HTMLDivElement | null) => {
@@ -493,22 +500,22 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     clipRO.current?.disconnect();
     clipRO.current = null;
     if (!el) return;
-    const measure = (w: number) => setMainClipW(prev => (Math.abs(prev - w) > 1 ? w : prev));
+    const measure = (w: number) => setMainClipW(prev => { if (Math.abs(prev - w) > 1) { markClipResize(); return w; } return prev; });
     measure(el.getBoundingClientRect().width);
     const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
     ro.observe(el);
     clipRO.current = ro;
-  }, []);
+  }, [markClipResize]);
   useEffect(() => {
     const onWinResize = () => {
       const el = clipElRef.current;
       if (!el) return;
       const w = el.getBoundingClientRect().width;
-      setMainClipW(prev => (Math.abs(prev - w) > 1 ? w : prev));
+      setMainClipW(prev => { if (Math.abs(prev - w) > 1) { markClipResize(); return w; } return prev; });
     };
     window.addEventListener('resize', onWinResize);
     return () => window.removeEventListener('resize', onWinResize);
-  }, []);
+  }, [markClipResize]);
   const [mainMenu, setMainMenu] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     if (!mainMenu) return;
@@ -921,7 +928,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       <div
         ref={tabsRef}
         className="hidden md:flex flex-1 items-center min-w-0 z-10 relative"
-        style={{ height: BAR_H, gap: M, paddingLeft: splitViewActive ? 0 : (!isDesktopEnv && isSidebarCollapsed ? 7 : (isDesktopEnv ? 30 : 20)), paddingRight: splitViewActive ? 0 : (safeRightPadding ?? 8), overflow: 'clip', overflowClipMargin: '2px' }}
+        style={{ height: BAR_H, gap: M, paddingLeft: splitViewActive ? 0 : 10, paddingRight: splitViewActive ? 0 : (safeRightPadding ?? 8), overflow: 'clip', overflowClipMargin: '2px' }}
       >
         {!splitViewActive && (
           <>
@@ -952,7 +959,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 // tracks the pointer with no transition; the released tab settles through FLIP.
                 let transform: string | undefined = undefined;
                 const WIDTH_T = 'width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease';
-                let transition = WIDTH_T;
+                let transition = clipResizing ? 'none' : WIDTH_T;
                 let zIndex = isActive ? 20 : 10;
                 if (isReleased) {
                   transform = `translateX(${release!.dx}px)`;
