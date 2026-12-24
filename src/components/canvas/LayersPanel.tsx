@@ -9,7 +9,7 @@ import {
   MessageSquare,
   Box,
   ArrowRight,
-  MoreVertical,
+  MoreHorizontal,
   Image,
   GripVertical
 } from "lucide-react";
