@@ -319,6 +319,12 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             >
               <button
                 type="button"
+                onMouseDown={(e) => {
+                  if (e.button === 0 && !tab.active) {
+                    e.preventDefault()
+                    activate(tab)
+                  }
+                }}
                 onClick={() => activate(tab)}
                 onAuxClick={(e) => {
                   if (e.button === 1) {

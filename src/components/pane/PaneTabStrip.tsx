@@ -172,7 +172,6 @@ export function PaneOptionsButton() {
           >
             {canEntityOptions && activeEntityId ? (
               <>
-                {item('options', MoreVertical, 'Options…', () => useStore.getState().openContextMenu(activeEntityId, menu.x, menu.y + 24, 'tab'))}
               </>
             ) : null}
             {item('lock', Lock, locked ? 'Unlock column' : 'Lock column', toggleRightLock)}

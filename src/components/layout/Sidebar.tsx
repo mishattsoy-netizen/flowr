@@ -1374,7 +1374,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   if (splitViewActive) {
                     const leftTab = splitViewLeftId === null ? null : (splitViewLeftId === 'chat' || splitViewLeftId === 'brain') ? 1 : 0;
                     const rightTab = splitViewRightId === null ? null : (splitViewRightId === 'chat' || splitViewRightId === 'brain') ? 1 : 0;
-                    return leftTab === tabIndex || rightTab === tabIndex;
+                    // Only one pill may be highlighted: the main (left) column wins; chat column is the fallback.
+                    const selected = leftTab !== null && !(leftTab === 1 && rightTab !== null && rightTab !== 1) ? leftTab : (rightTab ?? leftTab ?? 0);
+                    return selected === tabIndex;
                   }
 
                   // Tasks lives inside Home now, so the tracker page keeps Home active.
