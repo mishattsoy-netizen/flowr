@@ -1181,7 +1181,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 <>
                   {/* 1. Main tabs */}
                   <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard'); clearSelectedSidebarIds(); }} />
-                  <RailButton label="Tasks" icon={ListTodo} active={onTracker} onClick={() => { setActiveEntityId('tracker'); clearSelectedSidebarIds(); }} />
                   {chatNavVisible && (
                     <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat'); clearSelectedSidebarIds(); }} />
                   )}
@@ -1318,12 +1317,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 const mainTabs = chatNavVisible
                   ? [
                       { id: 'dashboard', label: 'Home', icon: Home },
-                      { id: 'tracker', label: 'Tasks', icon: ListTodo },
                       { id: 'chat', label: 'Chat', icon: MessageCircle },
                     ]
                   : [
                       { id: 'dashboard', label: 'Home', icon: Home },
-                      { id: 'tracker', label: 'Tasks', icon: ListTodo },
                     ];
                 const numTabs = mainTabs.length;
                 const getTabForId = (id: string | null) => {
@@ -1365,23 +1362,22 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               })()}
               {(chatNavVisible ? [
                 { id: 'dashboard', label: 'Home', icon: Home },
-                { id: 'tracker', label: 'Tasks', icon: ListTodo },
                 { id: 'chat', label: 'Chat', icon: MessageCircle }
               ] : [
                 { id: 'dashboard', label: 'Home', icon: Home },
-                { id: 'tracker', label: 'Tasks', icon: ListTodo },
               ]).map(tab => {
                 const isActive = (() => {
-                  const tabIndex = tab.id === 'tracker' ? 1 : tab.id === 'chat' ? 2 : 0;
+                  const tabIndex = tab.id === 'chat' ? 1 : 0;
                   const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
 
                   if (splitViewActive) {
-                    const leftTab = splitViewLeftId === null ? null : splitViewLeftId === 'tracker' ? 1 : (splitViewLeftId === 'chat' || splitViewLeftId === 'brain') ? 2 : 0;
-                    const rightTab = splitViewRightId === null ? null : splitViewRightId === 'tracker' ? 1 : (splitViewRightId === 'chat' || splitViewRightId === 'brain') ? 2 : 0;
+                    const leftTab = splitViewLeftId === null ? null : (splitViewLeftId === 'chat' || splitViewLeftId === 'brain') ? 1 : 0;
+                    const rightTab = splitViewRightId === null ? null : (splitViewRightId === 'chat' || splitViewRightId === 'brain') ? 1 : 0;
                     return leftTab === tabIndex || rightTab === tabIndex;
                   }
 
-                  const activeIndex = effectiveEntityId === 'tracker' ? 1 : (effectiveEntityId === 'chat' || effectiveEntityId === 'brain') ? 2 : 0;
+                  // Tasks lives inside Home now, so the tracker page keeps Home active.
+                  const activeIndex = (effectiveEntityId === 'chat' || effectiveEntityId === 'brain') ? 1 : 0;
                   return activeIndex === tabIndex;
                 })();
                 return (
@@ -1958,6 +1954,21 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         <LayoutDashboard strokeWidth={2} className="w-[18px] h-[18px]" />
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Dashboard</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveEntityId('tracker');
+                        clearSelectedSidebarIds();
+                      }}
+                      className={cn(
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
+                        activeEntityId === 'tracker' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
+                      )}
+                    >
+                      <div className="w-[16px] shrink-0 flex items-center justify-center">
+                        <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
+                      </div>
+                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Tasks</span>
                     </button>
                     <div className="h-px bg-transparent -mx-[10px] mt-[10px] mb-0" />
                   </div>
