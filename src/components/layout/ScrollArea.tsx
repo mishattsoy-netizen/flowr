@@ -104,9 +104,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
       </div>
       {/* Scrollbar Track / Hover Zone */}
       <div
-        // Inset from the right edge so the sidebar resize handle (which listens in the last 5px)
-        // does not sit on top of the scrollbar thumb and swallow its drag.
-        className="absolute right-[5px] top-0 bottom-0 w-3 z-50 pointer-events-auto cursor-grab active:cursor-grabbing"
+        className="absolute right-0 top-0 bottom-0 w-4 z-50 pointer-events-auto cursor-grab active:cursor-grabbing"
         onMouseEnter={() => { isHoveringTrack.current = true; updateThumb(); show(); }}
         onMouseLeave={() => { isHoveringTrack.current = false; if (!isDragging.current) hide(); }}
         onWheel={(e) => {
@@ -116,7 +114,7 @@ export function ScrollArea({ children, className, innerRef, onScroll }: ScrollAr
         }}
       >
         <div
-          className="absolute right-[2px] top-0 bottom-0 w-[4px] pointer-events-none"
+          className="absolute right-[3px] top-0 bottom-0 w-[6px] pointer-events-none"
           style={{ opacity: visible ? 1 : 0, transition: 'opacity 0.3s ease' }}
         >
           <div
