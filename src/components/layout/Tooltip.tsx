@@ -24,19 +24,20 @@ export function Tooltip({ children, content, delay = 500, className, disabled, p
   const triggerRef = useRef<HTMLDivElement>(null);
 
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
-  const { isSuppressed } = useTooltipOverlay();
+  const { isSuppressed, isPointerDragging } = useTooltipOverlay();
+  const blocked = isPointerDragging || (isSuppressed && !ignoreSuppression);
 
-  // Hide immediately when any overlay becomes active
+  // Hide immediately when any overlay becomes active, or as soon as a drag starts.
   useEffect(() => {
-    if (isSuppressed && !ignoreSuppression && isVisible) {
+    if (blocked && isVisible) {
       setIsVisible(false);
       setHasCalculated(false);
       if (timerRef.current) clearTimeout(timerRef.current);
     }
-  }, [isSuppressed, ignoreSuppression, isVisible]);
+  }, [blocked, isVisible]);
 
   const handleMouseEnter = () => {
-    if (disabled || !content || (isSuppressed && !ignoreSuppression)) return;
+    if (disabled || !content || blocked) return;
     if (timerRef.current) clearTimeout(timerRef.current);
 
     if (delay > 0) {

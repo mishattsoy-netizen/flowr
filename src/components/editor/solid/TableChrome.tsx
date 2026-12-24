@@ -625,11 +625,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
         return;
       }
       const r = wrapper.getBoundingClientRect();
-      const hot =
-        x <= r.left + 96 &&
-        y <= r.top + 64 &&
-        x >= r.left - CHROME_MARGIN.left &&
-        y >= r.top - CHROME_MARGIN.top;
+      // Tight top-left-corner zone: the table's first cell, top row handle and six-dot button only.
+      const hot = x >= r.left - 48 && x <= r.left + 36 && y >= r.top - 28 && y <= r.top + 34;
       setCornerHotState(hot);
     },
     [setCornerHotState],
@@ -1666,16 +1663,18 @@ export function TableChrome({ editor }: { editor: Editor }) {
         </Tooltip>
       </div>
 
-      {/* Whole-table settings button: 6 dots, sits left of the top-left row handle. */}
-      {showSettingsButton ? (
-        <div
-          className="fixed"
-          style={{
-            left: settingsButtonLeft,
-            top: settingsButtonTop,
-            pointerEvents: 'auto',
-          }}
-        >
+      {/* Whole-table settings button: 6 dots, sits left of the top-left row handle. Always
+          mounted inside the controls group so it fades in/out like the row/column handles. */}
+      <div
+        className="fixed transition-opacity duration-150 ease-out"
+        style={{
+          left: settingsButtonLeft,
+          top: settingsButtonTop,
+          opacity: showSettingsButton ? 1 : 0,
+          pointerEvents: showSettingsButton && chromeVisible ? 'auto' : 'none',
+        }}
+        aria-hidden={!showSettingsButton}
+      >
           <Tooltip content="Click for table settings · drag to move" delay={350} ignoreSuppression>
             <button
               type="button"
@@ -1712,7 +1711,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
             </button>
           </Tooltip>
         </div>
-      ) : null}
 
       {/* Row handle left of the row */}
       <div
