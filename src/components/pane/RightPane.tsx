@@ -56,6 +56,10 @@ export function RightPane() {
     const main = useStore.getState()
     if (!justOpenedRef.current) {
       justOpenedRef.current = true
+      // Chat-first split default: the toggle sets right = 'chat' when the left column isn't chat.
+      // Keep that chat column even if the right pane still has persisted tabs (opening split from
+      // Home shows a workspace column + a chat column, not two workspace columns).
+      if (main.splitViewRightId === 'chat') return
       if (pane.hasContent()) {
         // Toggle split on: restore the pane's own active tab (ignore the toggle's default right id).
         // Cross-pane rule: if the restored active entity is what the left column shows, pick another tab.
@@ -87,8 +91,9 @@ export function RightPane() {
     const desired = pane.desiredEntityId()
     if (currentRight && currentRight !== desired) {
       if (isPaneSurfaceId(currentRight)) {
-        // Surface columns (chat, browser…) are not pane tabs; bounce back to tabs when the pane holds docs.
-        if (pane.hasContent()) useStore.setState({ splitViewRightId: desired })
+        // The chat column is a first-class split column — keep it even while the pane holds docs
+        // (chat-first default when split is turned on from a workspace/doc).
+        if (currentRight !== 'chat' && pane.hasContent()) useStore.setState({ splitViewRightId: desired })
         return
       }
       if (currentRight === useStore.getState().splitViewLeftId) {
@@ -102,7 +107,7 @@ export function RightPane() {
 
   const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
-  const surfaceId = !activeTarget && rightId && isPaneSurfaceId(rightId) ? rightId : null
+  const surfaceId = rightId === 'chat' ? 'chat' : !activeTarget && rightId && isPaneSurfaceId(rightId) ? rightId : null
 
   const handleDrop = (e: React.DragEvent) => {
     if (!e.dataTransfer?.files?.length) return

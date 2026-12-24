@@ -2,8 +2,8 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
+import { PaneOptionsButton } from '@/components/pane/PaneTabStrip';
 import { ChatSessionTabs, activateSessionTab, closeSessionTab, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
-import { usePaneStore } from '@/data/paneStore';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing';
@@ -484,9 +484,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   // ── Tab strip sizing (5m.7a4): measured clipping row + overflow menu ──
   const chatSessionTabs = useChatSessionTabs();
   const splitViewRightId = useStore(s => s.splitViewRightId);
-  const paneTabCount = usePaneStore(s => s.tabs.length);
-  const paneHasFocus = usePaneStore(s => !!s.focus);
-  const rightIsChatSurface = splitViewActive && splitViewRightId === 'chat' && paneTabCount === 0 && !paneHasFocus;
+  const rightIsChatSurface = splitViewActive && splitViewRightId === 'chat';
   const [mainClipW, setMainClipW] = useState(0);
   const [clipResizing, setClipResizing] = useState(false);
   const clipResizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -636,6 +634,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     const draggedEl = els[origIndex];
     if (!draggedEl) return;
 
+    // Finish/cancel any previous release settle so its transform/z-index can't override this drag.
+    if (releaseTimerRef.current) { clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
+    const prevRaf = releaseRafRef.current;
+    prevRaf.cancelled = true;
+    if (prevRaf.outer != null) cancelAnimationFrame(prevRaf.outer);
+    if (prevRaf.inner != null) cancelAnimationFrame(prevRaf.inner);
+    prevRaf.outer = null;
+    prevRaf.inner = null;
+    setRelease(null);
+    setReleasePlay(false);
+
     const naturalLefts = els.map(el => el.offsetLeft);
     const containerLeft = container.getBoundingClientRect().left;
     const grabOffset = e.clientX - (containerLeft + draggedEl.offsetLeft);
@@ -775,14 +784,17 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     });
     if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
     releaseTimerRef.current = setTimeout(() => { setRelease(null); setReleasePlay(false); }, 320);
-
-    return () => {
-      handle.cancelled = true;
-      if (handle.outer != null) cancelAnimationFrame(handle.outer);
-      if (handle.inner != null) cancelAnimationFrame(handle.inner);
-      if (releaseTimerRef.current) { clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
-    };
   }, [openTabIds, headerTabOrder, releaseTick]);
+
+  // Cancel a pending release settle only when the bar unmounts — dependency changes elsewhere
+  // (e.g. a quick follow-up reorder) must not strand the release state at z-40 / dx>0.
+  useEffect(() => () => {
+    const handle = releaseRafRef.current;
+    handle.cancelled = true;
+    if (handle.outer != null) cancelAnimationFrame(handle.outer);
+    if (handle.inner != null) cancelAnimationFrame(handle.inner);
+    if (releaseTimerRef.current) { clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
+  }, []);
 
   // â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Prefer the hydration-safe resolved id (from Shell) over the raw store
@@ -860,7 +872,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   // Unified strip: chat session tabs and document tabs share one persisted order
   // (`headerTabOrder` keys `doc:<id>` / `chat:<key>`); unknown open keys append docs then chats.
-  const mainHasClose = visibleTabIds.length > 1;
+  const mainHasClose = visibleTabIds.length > 0;
   const chatTabByKey = new Map(chatSessionTabs.tabs.map(ct => [chatHeaderKey(ct.key), ct]));
   const docItemFor = (id: string): TabLayoutItem => {
     const meta = getTabMeta(id);
@@ -1033,7 +1045,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 const isReleased = release?.id === fullKey;
                 const { title, Icon } = getTabMeta(tabId);
                 if (!title) return null;
-                const showClose = visibleTabIds.length > 1;
+                const showClose = visibleTabIds.length > 0;
                 const iconColor = pageIconColor(entities.find(e => e.id === tabId));
 
                 // Per-tab motion — all transform-based (no flex reflow during drag), so all of it
@@ -1043,13 +1055,13 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 const WIDTH_T = 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease';
                 let transition = clipResizing ? 'none' : WIDTH_T;
                 let zIndex = isActive ? 20 : 10;
-                if (isReleased) {
-                  transform = `translateX(${release!.dx}px)`;
-                  transition = releasePlay ? `transform 160ms cubic-bezier(0.2, 0, 0, 1), ${WIDTH_T}` : 'none';
-                  zIndex = 40;
-                } else if (isDragged) {
+                if (isDragged) {
                   transform = `translateX(${dragOffsetX}px)`;
                   transition = 'none';
+                  zIndex = 40;
+                } else if (isReleased) {
+                  transform = `translateX(${release!.dx}px)`;
+                  transition = releasePlay ? `transform 160ms cubic-bezier(0.2, 0, 0, 1), ${WIDTH_T}` : 'none';
                   zIndex = 40;
                 } else if (drag) {
                   const s = pushShift(idx, drag.origIndex, drag.targetIndex, drag.width);
@@ -1255,7 +1267,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               </div>
             )}
           </div>
-          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 164, overflow: 'clip', overflowClipMargin: '2px' }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px' }}>
             {rightIsChatSurface ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
@@ -1263,6 +1275,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 activeId={splitViewRightId}
                 barH={BAR_H}
                 onActivate={(id) => useStore.getState().setColumnEntity('right', id)}
+                onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
               />
             )}
           </div>
@@ -1272,6 +1285,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Split View Toggle */}
       {splitViewActive ? (
         <div className={cn("flex items-center gap-1 shrink-0 z-40 [-webkit-app-region:no-drag] pr-0 group/splitctrls", isDesktopEnv ? `absolute top-0 ${isMac ? 'right-[20px]' : 'right-[140px]'}` : "")} style={{ height: BAR_H }}>
+          <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
               <Columns2 strokeWidth={2} className="block w-[18px] h-[18px]" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, MoreVertical, X } from 'lucide-react'
+import { ChevronDown, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { pageIconColor } from '@/lib/entityColors'
@@ -36,11 +36,13 @@ const OPTIONS_HIDDEN = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugin
 export function SplitDocStrip({
   activeId,
   onActivate,
+  onNewTab,
   barH = 44,
   reserveControls = 40,
 }: {
   activeId: string | null
   onActivate: (id: string) => void
+  onNewTab?: (x: number, y: number) => void
   barH?: number
   reserveControls?: number
 }) {
@@ -127,7 +129,7 @@ export function SplitDocStrip({
     return { title, Icon, entity }
   }
 
-  const showClose = docIds.length > 1
+  const showClose = docIds.length > 0
   const items: TabLayoutItem[] = docIds.map((id) => {
     const { title, entity } = metaFor(id)
     const isActive = activeId === id
@@ -143,7 +145,7 @@ export function SplitDocStrip({
       min: minTabWidth({ controls, close: showClose }),
     }
   })
-  const layout = layoutTabs(Math.max(0, clipW - reserveControls), items, GAP)
+  const layout = layoutTabs(Math.max(0, clipW - (reserveControls + (onNewTab ? 38 : 0))), items, GAP)
   const shown = layout.visible
   const hiddenIds = layout.hidden
 
@@ -341,6 +343,23 @@ export function SplitDocStrip({
               )}
             >
               <ChevronDown className="block w-[18px] h-[18px]" strokeWidth={2} />
+            </button>
+          </Tooltip>
+        ) : null}
+
+        {onNewTab ? (
+          <Tooltip content="New tab" delay={400} position="bottom">
+            <button
+              type="button"
+              aria-label="New tab in pane"
+              onClick={(e) => {
+                e.stopPropagation()
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                onNewTab(r.left, r.bottom + 8)
+              }}
+              className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
+            >
+              <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
             </button>
           </Tooltip>
         ) : null}
