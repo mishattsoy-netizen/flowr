@@ -179,6 +179,8 @@ export function hostToolStatus(toolName: string): string {
       return 'Searching notes'
     case 'read_content':
       return 'Reading a note'
+    case 'read_skill':
+      return 'Reading a skill'
     case 'create_content':
       return 'Creating a note'
     case 'update_content':
@@ -249,6 +251,8 @@ export function toolNarration(toolNames: string[]): string | null {
   const parts: string[] = []
   const web = c('web_search') + c('web_extract')
   if (web > 0) parts.push('Searched the web')
+  const skills = c('read_skill')
+  if (skills > 0) parts.push(skills === 1 ? 'Consulted a skill' : `Consulted ${skills} skills`)
   const memories = c('brain_context')
   if (memories > 0) parts.push(memories === 1 ? 'Recalled a memory' : `Recalled ${memories} memories`)
   const reads = c('read_content')

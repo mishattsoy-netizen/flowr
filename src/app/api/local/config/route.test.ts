@@ -159,6 +159,20 @@ describe('/api/local/config', () => {
     expect((await configRoute.PUT(req('PUT', { shell: { timeout_s: 'fast' } }))).status).toBe(400);
   });
 
+  it('PUT skills round-trips disabled/seeded lists; invalid values are rejected', async () => {
+    await initVault(vaultDir);
+    const g0 = await body(await configRoute.GET());
+    expect(g0.skills).toEqual({ dirs: ['skills'], disabled: [], seeded: [] });
+    const put = await body(
+      await configRoute.PUT(req('PUT', { skills: { disabled: ['  gamma ', 'gamma'], seeded: ['alpha'] } })),
+    );
+    expect(put.skills).toEqual({ dirs: ['skills'], disabled: ['gamma'], seeded: ['alpha'] });
+    const g1 = await body(await configRoute.GET());
+    expect(g1.skills.disabled).toEqual(['gamma']);
+    expect((await configRoute.PUT(req('PUT', { skills: { disabled: 'gamma' } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { skills: { seeded: [1] } }))).status).toBe(400);
+  });
+
 
   it('PUT model_capabilities validates, persists and clears overrides', async () => {
     await initVault(vaultDir);

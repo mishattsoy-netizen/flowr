@@ -65,6 +65,7 @@ describe('registerBuiltinTools', () => {
         'read_attachment',
         'read_chat',
         'read_content',
+        'read_skill',
         'request_capability',
         'run_command',
         'search_assets',
@@ -75,7 +76,7 @@ describe('registerBuiltinTools', () => {
         'view_attachment',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(28)
+    expect(builtinTools({ repo })).toHaveLength(29)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -99,6 +100,7 @@ describe('registerBuiltinTools', () => {
       'read_attachment',
       'read_chat',
       'read_content',
+      'read_skill',
       'request_capability',
       'search_assets',
       'search_chats',

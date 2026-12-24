@@ -22,6 +22,7 @@ interface LocalState {
   shell: FlowrConfig['shell'];
   personalization: FlowrConfig['personalization'];
   memory: FlowrConfig['memory'];
+  skills: FlowrConfig['skills'];
   ui: FlowrConfig['ui'];
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   /** Model ids for cloud providers whose key is configured (empty when no key). */
@@ -52,6 +53,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     shell: config.shell,
     personalization: config.personalization,
     memory: config.memory,
+    skills: config.skills,
     ui: config.ui,
     local: { ollama, lmstudio },
     cloud: { openrouter: openrouterModels, gemini: geminiModels },
@@ -89,6 +91,7 @@ export async function PUT(req: Request): Promise<Response> {
       shell?: unknown;
       personalization?: unknown;
       memory?: unknown;
+      skills?: unknown;
       ui?: unknown;
       model_capabilities?: unknown;
       media?: unknown;
@@ -367,6 +370,18 @@ export async function PUT(req: Request): Promise<Response> {
       }
       patch.ui = { ...(isObject(patch.ui) ? patch.ui : {}), browser: { search_engine: se } };
     }
+    if (isObject(body.skills)) {
+      const s = body.skills;
+      const nextSkills: Record<string, unknown> = {};
+      for (const key of ['disabled', 'seeded'] as const) {
+        if (s[key] === undefined) continue;
+        if (!Array.isArray(s[key]) || !(s[key] as unknown[]).every((x) => typeof x === 'string')) {
+          return fail(400, `skills.${key} must be an array of skill names.`);
+        }
+        nextSkills[key] = [...new Set((s[key] as string[]).map((x) => x.trim()).filter(Boolean))];
+      }
+      if (Object.keys(nextSkills).length > 0) patch.skills = nextSkills;
+    }
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update');
     const config = await svc.repo.updateConfig(patch, patch.model_capabilities !== undefined ? { replace: ['model_capabilities'] } : undefined);
     clearModelCapabilityCache();
@@ -380,6 +395,7 @@ export async function PUT(req: Request): Promise<Response> {
       shell: config.shell,
       personalization: config.personalization,
       memory: config.memory,
+      skills: config.skills,
       ui: config.ui,
     });
   } catch (err) {

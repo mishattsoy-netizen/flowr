@@ -209,10 +209,8 @@ export async function initVaultAt(dir: string): Promise<VaultService> {
   return service;
 }
 
-interface SkillInfo {
-  name: string;
-  description: string;
-}
+export { listSkills, listEnabledSkills, readSkillsDisabled } from './skills';
+export type { SkillInfo } from './skills';
 
 function frontmatterLoose(raw: string): Record<string, unknown> {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw.replace(/^\uFEFF/, ''));
@@ -224,37 +222,15 @@ function frontmatterLoose(raw: string): Record<string, unknown> {
   }
 }
 
-/** Bundled/user skills: skills/<name>/SKILL.md with Agent Skills frontmatter. */
-export function listSkills(vaultDir: string): SkillInfo[] {
-  const out: SkillInfo[] = [];
-  const root = path.join(vaultDir, 'skills');
-  let dirs: fs.Dirent[] = [];
-  try {
-    dirs = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const d of dirs) {
-    if (!d.isDirectory() || d.name.startsWith('.')) continue;
-    const file = path.join(root, d.name, 'SKILL.md');
-    let raw: string;
-    try {
-      raw = fs.readFileSync(file, 'utf8');
-    } catch {
-      continue;
-    }
-    const fm = frontmatterLoose(raw);
-    out.push({
-      name: typeof fm.name === 'string' ? fm.name : d.name,
-      description: typeof fm.description === 'string' ? fm.description : '',
-    });
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+/** Plugin listing shape (name + description line). */
+export interface PluginInfo {
+  name: string;
+  description: string;
 }
 
 /** Flowr plugins: plugins/<name>/plugin.yaml. */
-export function listPlugins(vaultDir: string): SkillInfo[] {
-  const out: SkillInfo[] = [];
+export function listPlugins(vaultDir: string): PluginInfo[] {
+  const out: PluginInfo[] = [];
   const root = path.join(vaultDir, 'plugins');
   let dirs: fs.Dirent[] = [];
   try {

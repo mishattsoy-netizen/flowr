@@ -50,7 +50,7 @@ export async function GET(req: Request): Promise<Response> {
       vaultName: cfg.vault.name,
       vaultRoot: vaultDir,
     });
-    const skills = listSkills(vaultDir);
+    const skills = listSkills(vaultDir).filter((s) => s.enabled);
     const skillChars = skills.reduce((n, s) => n + s.name.length + 4 + Math.min(s.description.length, SKILL_DESCRIPTION_MAX_CHARS + 1), 0);
     const instructionsChars = Math.min(cfg.personalization.instructions.trim().length, PERSONALIZATION_MAX_CHARS) + Math.min(cfg.personalization.about_you.trim().length, PERSONALIZATION_MAX_CHARS);
     const vaultGuideChars = Math.min(agentsMd.trim().length, AGENTS_MD_MAX_CHARS);

@@ -6,7 +6,7 @@ import { isEffortLevel, type ChatMessage, type EffortLevel, type ModelClient, ty
 import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
 import { ToolRegistry } from './registry'
 import { collectSystemPrompt } from './prompt'
-import { listSkills } from '@/lib/vault/service'
+import { listEnabledSkills } from '@/lib/vault/service'
 import { effectivePresetConfig, normalizePreset } from './presets'
 import { GUARDRAIL_CONFIGS } from './guards'
 import { getApprovalBridge, type ApprovalBridge } from './approvalBridge'
@@ -591,7 +591,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               instructions: cfg.personalization.instructions,
               aboutYou: cfg.personalization.about_you,
             },
-            skills: listSkills(vaultDir),
+            skills: listEnabledSkills(vaultDir),
             toolNames: registry.names(),
           })
 

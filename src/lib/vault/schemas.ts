@@ -302,8 +302,12 @@ export const FlowrConfig = z
         background_model: 'auto',
       }),
     skills: z
-      .object({ dirs: z.array(z.string()).default(['skills']) })
-      .default({ dirs: ['skills'] }),
+      .object({
+        dirs: z.array(z.string()).default(['skills']),
+        disabled: z.array(z.string()).default([]),
+        seeded: z.array(z.string()).default([]),
+      })
+      .default({ dirs: ['skills'], disabled: [], seeded: [] }),
     mcp: z
       .object({ servers: z.array(z.unknown()).default([]) })
       .default({ servers: [] }),

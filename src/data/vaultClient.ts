@@ -29,6 +29,12 @@ export interface VaultInfo {
 export interface LocalSkillInfo {
   name: string;
   description: string;
+  dir?: string;
+  path?: string;
+  source?: 'bundled' | 'user' | 'agent';
+  bundle?: string | null;
+  enabled?: boolean;
+  files?: string[];
 }
 
 export interface VaultBootstrap {

@@ -91,6 +91,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       const p = str(a.path) || str(a.id)
       return p ? `Reading ${p.includes('/') ? fileName(p) : p}` : 'Reading a note'
     }
+    case 'read_skill': {
+      const s = clip(str(a.name), 32)
+      return s ? `Reading skill “${s}”` : 'Reading a skill'
+    }
     case 'create_content': {
       const t = clip(str(a.title), 32)
       return t ? `Writing “${t}”` : 'Writing a note'
@@ -194,6 +198,8 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Searched notes'
     case 'read_content':
       return 'Read a note'
+    case 'read_skill':
+      return 'Read a skill'
     case 'create_content':
       return 'Wrote a note'
     case 'update_content':
@@ -260,6 +266,8 @@ export function toolArgHint(name: string, args?: unknown): string {
     case 'read_content':
     case 'update_content':
       return clip(str(a.path), 52)
+    case 'read_skill':
+      return clip(str(a.name), 52)
     case 'create_content':
       return clip(str(a.title), 52)
     case 'create_task':
@@ -319,6 +327,7 @@ export function showsRawData(name: string): boolean {
     'brain_link',
     'brain_remove_node',
     'read_content',
+    'read_skill',
     'list_content',
     'search_content',
     'list_tasks',
@@ -371,6 +380,7 @@ export function toolKind(name: string): ToolKind {
   if (name.includes('content')) return 'note'
   if (name.includes('chat')) return 'chat'
   if (name.includes('asset') || name.includes('attachment')) return 'note'
+  if (name.includes('skill')) return 'note'
   if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command')) return 'command'
   return 'other'
 }
