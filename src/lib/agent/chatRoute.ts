@@ -1275,10 +1275,15 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 })
                 break
               case 'plan': {
-                planState = { steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) }
+                planState = {
+                  ...(ev.steps && ev.steps.length ? { steps: ev.steps } : {}),
+                  ...(ev.phases && ev.phases.length ? { phases: ev.phases } : {}),
+                  ...(ev.explanation ? { explanation: ev.explanation } : {}),
+                  ...(ev.change ? { change: ev.change } : {}),
+                }
                 // The plan lives outside the text bubble: replay it verbatim when a hop retried after an error.
-                send({ type: 'plan', steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) })
-                writeJournal({ type: 'plan', steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) })
+                send({ type: 'plan', ...planState })
+                writeJournal({ type: 'plan', ...planState })
                 break
               }
               case 'usage': {

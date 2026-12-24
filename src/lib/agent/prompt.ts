@@ -90,7 +90,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('update_plan')) {
     rules.push(
-      '- Planning: for a task with 3 or more distinct steps, or any code change, call update_plan first and keep it current (one step in_progress at a time); every step must be done or skipped before the final answer. Simple questions need no plan.',
+      '- Planning: for a task with 3 or more distinct steps, or any code change, call update_plan first and keep it current (one leaf step in_progress at a time). Use `phases` (2–6 named phases/milestones with steps) for larger work, and `substeps` only when a step is genuinely multi-part — a normal plan is a flat `steps` list. When a plan update changes its shape (reorders, splits, expands, edits or adds/removes steps), include a short `change` note (e.g. "Reordered steps · split step 2 into substeps"). Every step must be done or skipped before the final answer. Simple questions need no plan.',
     )
   }
   if (tools.has('create_memory')) {

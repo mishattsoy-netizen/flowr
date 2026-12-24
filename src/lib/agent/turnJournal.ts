@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { ApprovalDecision } from './engine'
-import type { PlanState, PlanStep } from './plan'
+import type { PlanPhase, PlanState, PlanStep } from './plan'
 
 /**
  * Durable turn journal (Slice 5d.1).
@@ -20,7 +20,7 @@ export type JournalEvent =
   | { type: 'thinking'; at: number; delta: string }
   | { type: 'tool_call'; at: number; id: string; name: string; args: unknown }
   | { type: 'tool_result'; at: number; id: string; name: string; ok: boolean; summary: string; detail?: string }
-  | { type: 'plan'; at: number; steps: PlanStep[]; explanation?: string }
+  | { type: 'plan'; at: number; steps?: PlanStep[]; phases?: PlanPhase[]; explanation?: string; change?: string }
   | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string }
   | { type: 'approval_resolved'; at: number; id: string; decision: ApprovalDecision }
   | { type: 'usage'; at: number; promptTokens: number; completionTokens: number }
@@ -201,11 +201,18 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
         if (cur) approvals.set(ev.id, { ...cur, decision: ev.decision })
         break
       }
-      case 'plan':
-        if (Array.isArray(ev.steps) && ev.steps.length) {
-          plan = { steps: ev.steps, ...(ev.explanation ? { explanation: ev.explanation } : {}) }
+      case 'plan': {
+        const hasSteps = Array.isArray(ev.steps) && ev.steps.length > 0
+        const hasPhases = Array.isArray(ev.phases) && ev.phases.length > 0
+        if (hasSteps || hasPhases) {
+          plan = {
+            ...(hasPhases ? { phases: ev.phases } : { steps: ev.steps }),
+            ...(ev.explanation ? { explanation: ev.explanation } : {}),
+            ...(ev.change ? { change: ev.change } : {}),
+          }
         }
         break
+      }
       case 'usage':
         usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
         break

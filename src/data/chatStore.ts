@@ -12,7 +12,7 @@ import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/l
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
-import type { PlanState, PlanStep } from '@/lib/agent/plan'
+import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -1665,11 +1665,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
               break
             }
             case 'plan': {
-              const steps = Array.isArray(frame.steps) ? (frame.steps as PlanStep[]) : []
-              if (!steps.length) break
+              const steps = Array.isArray(frame.steps) ? (frame.steps as PlanStep[]) : null
+              const phases = Array.isArray(frame.phases) ? (frame.phases as PlanPhase[]) : null
+              if (!steps?.length && !phases?.length) break
               const plan: PlanState = {
-                steps,
+                ...(phases?.length ? { phases } : { steps: steps ?? [] }),
                 ...(typeof frame.explanation === 'string' && frame.explanation ? { explanation: frame.explanation } : {}),
+                ...(typeof frame.change === 'string' && frame.change ? { change: frame.change } : {}),
               }
               patchA((m) => ({ ...m, plan }))
               break

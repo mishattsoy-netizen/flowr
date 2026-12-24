@@ -7,6 +7,7 @@ import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
 import {
   describeOpenPlanSteps,
+  diffPlans,
   formatPlanForPrompt,
   normalizePlanInput,
   planIsComplete,
@@ -610,12 +611,17 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         if (ok && item.call.name === 'update_plan' && item.exec) {
           const parsed = normalizePlanInput(item.exec.args)
           if (parsed.ok) {
-            plan = parsed.plan
+            const prev = plan
+            // Model-provided change note wins; otherwise describe the structural diff ourselves.
+            const change = parsed.plan.change || (prev ? diffPlans(prev, parsed.plan) : '') || undefined
+            plan = { ...parsed.plan, ...(change ? { change } : {}) }
             nudgeText = null
             emit({
               type: 'plan',
-              steps: parsed.plan.steps,
-              ...(parsed.plan.explanation ? { explanation: parsed.plan.explanation } : {}),
+              ...(plan.steps ? { steps: plan.steps } : {}),
+              ...(plan.phases ? { phases: plan.phases } : {}),
+              ...(plan.explanation ? { explanation: plan.explanation } : {}),
+              ...(plan.change ? { change: plan.change } : {}),
             })
           }
         }

@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { UiToolCall } from '@/data/chatStore'
-import { planCounts, type PlanState, type PlanStepStatus } from '@/lib/agent/plan'
+import { phaseStatus, planAllSteps, planCounts, stepIsComplete, type PlanState, type PlanStep, type PlanStepStatus } from '@/lib/agent/plan'
 import {
   brainPillsFor,
   parseChatResults,
@@ -88,12 +88,60 @@ export function planChipLabel(plan: PlanState): string {
 }
 
 /**
- * Plan checklist (Slice 5m.6) — same compact-chip vocabulary as "Questions answered": a
- * `chip-compact` summary that expands into a card with the checklist (and the explanation line).
+ * One checklist row: the status icon sits in a fixed line box so it is vertically centered with the
+ * FIRST line of the text (wrapped lines flow underneath) at both badge sizes.
+ */
+function PlanRow({ status, text, small }: { status: PlanStepStatus; text: string; small?: boolean }) {
+  const Icon = PLAN_STATUS_ICON[status] ?? Circle
+  return (
+    <div className="flex items-start gap-2">
+      <span className={cn('flex shrink-0 items-center justify-center', small ? 'h-[18px] w-[13px]' : 'h-[19px] w-[15px]')}>
+        <Icon
+          className={cn(small ? 'h-[13px] w-[13px]' : 'h-[15px] w-[15px]', PLAN_STATUS_ICON_CLASS[status])}
+          strokeWidth={2}
+        />
+      </span>
+      <span
+        className={cn(
+          'min-w-0 flex-1 break-words',
+          small ? 'text-[13px] leading-[18px]' : 'text-[13.5px] leading-[19px]',
+          PLAN_STATUS_TEXT_CLASS[status],
+        )}
+      >
+        {text}
+      </span>
+    </div>
+  )
+}
+
+function PlanStepRows({ steps, indentClass }: { steps: PlanStep[]; indentClass?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-[5px]', indentClass)}>
+      {steps.map((s, i) => (
+        <div key={i} className="flex flex-col">
+          <PlanRow status={s.status} text={s.step} />
+          {s.substeps?.length ? (
+            <div className="ml-[15px] mt-[4px] flex flex-col gap-[3px] border-l border-[var(--bone-6)] pl-[8px]">
+              {s.substeps.map((sub, k) => (
+                <PlanRow key={k} status={sub.status} text={sub.step} small />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Plan checklist (Slice 5m.6 + hierarchical plans) — same compact-chip vocabulary as "Questions
+ * answered": a `chip-compact` summary that expands into a card. Supports phases (milestones) with
+ * steps and optional substeps, collapsible phase headers, and a small change note under the chip.
  * Expanded while the reply streams; tucked to the chip alone once it settles — click to reopen.
  */
 export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: boolean }) {
   const [open, setOpen] = useState(!!streaming)
+  const [closedPhases, setClosedPhases] = useState<Record<number, boolean>>({})
   const touched = useRef(false)
   const wasStreaming = useRef(!!streaming)
   useEffect(() => {
@@ -101,7 +149,7 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
     wasStreaming.current = !!streaming
   }, [streaming])
 
-  if (!plan.steps.length) return null
+  if (!planAllSteps(plan).length) return null
   const counts = planCounts(plan)
   const allFinished = counts.finished >= counts.total
   const label = planChipLabel(plan)
@@ -113,12 +161,7 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
 
   return (
     <div className="mb-1.5 flex max-w-full flex-col items-start gap-1.5">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-        className="chip-compact chip-compact-interactive pr-2.5"
-      >
+      <button type="button" aria-expanded={open} onClick={toggle} className="chip-compact chip-compact-interactive pr-2.5">
         <span className="chip-compact-icon">
           <Icon className="h-3.5 w-3.5" strokeWidth={2} />
         </span>
@@ -128,26 +171,60 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
           strokeWidth={2}
         />
       </button>
+      {plan.change ? (
+        <p className="max-w-full break-words text-[12px] leading-[16px] text-[var(--bone-35)]">
+          <span aria-hidden="true">↳ </span>
+          {plan.change}
+        </p>
+      ) : null}
       {open ? (
         <div className="w-full max-w-[480px] rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] px-3 py-2.5">
-          <ol className="space-y-[5px]">
-            {plan.steps.map((s, i) => {
-              const StepIcon = PLAN_STATUS_ICON[s.status] ?? Circle
-              return (
-                <li key={i} className="flex items-start gap-2">
-                  <StepIcon
-                    className={cn('mt-[2.5px] h-[15px] w-[15px] shrink-0', PLAN_STATUS_ICON_CLASS[s.status])}
-                    strokeWidth={2}
-                  />
-                  <span className={cn('min-w-0 break-words text-[13.5px] leading-[1.45]', PLAN_STATUS_TEXT_CLASS[s.status])}>
-                    {s.step}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
+          {plan.phases?.length ? (
+            <div className="flex flex-col gap-[8px]">
+              {plan.phases.map((phase, pi) => {
+                const st = phaseStatus(phase)
+                const closed = !!closedPhases[pi]
+                const doneCount = phase.steps.filter((s) => stepIsComplete(s)).length
+                const PhaseIcon = PLAN_STATUS_ICON[st] ?? Circle
+                return (
+                  <div key={pi} className="flex flex-col gap-[5px]">
+                    <button
+                      type="button"
+                      aria-expanded={!closed}
+                      onClick={() => setClosedPhases((m) => ({ ...m, [pi]: !m[pi] }))}
+                      className="flex w-full items-start gap-2 text-left"
+                    >
+                      <span className="flex h-[19px] w-[15px] shrink-0 items-center justify-center">
+                        <PhaseIcon className={cn('h-[15px] w-[15px]', PLAN_STATUS_ICON_CLASS[st])} strokeWidth={2} />
+                      </span>
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 break-words text-[13.5px] font-semibold leading-[19px]',
+                          st === 'done' ? 'text-[var(--bone-60)]' : 'text-[var(--bone-90)]',
+                        )}
+                      >
+                        {phase.phase}
+                      </span>
+                      <span className="shrink-0 text-[11.5px] tabular-nums leading-[19px] text-[var(--bone-35)]">
+                        {doneCount}/{phase.steps.length}
+                      </span>
+                      <span className="flex h-[19px] shrink-0 items-center">
+                        <ChevronRight
+                          className={cn('h-3.5 w-3.5 text-[var(--bone-35)] transition-transform', !closed && 'rotate-90')}
+                          strokeWidth={2}
+                        />
+                      </span>
+                    </button>
+                    {!closed ? <PlanStepRows steps={phase.steps} indentClass="pl-[22px]" /> : null}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <PlanStepRows steps={plan.steps ?? []} />
+          )}
           {plan.explanation ? (
-            <p className="mt-1.5 pl-[23px] text-[12.5px] leading-[1.45] text-[var(--bone-35)]">{plan.explanation}</p>
+            <p className="mt-1.5 pl-[23px] text-[12.5px] leading-[18px] text-[var(--bone-35)]">{plan.explanation}</p>
           ) : null}
         </div>
       ) : null}
@@ -833,7 +910,7 @@ export function StepsBlock({
 
   return (
     <div className="flex flex-col">
-      {plan && plan.steps.length ? <PlanBlock plan={plan} streaming={streaming} /> : null}
+      {plan ? <PlanBlock plan={plan} streaming={streaming} /> : null}
       <button
         type="button"
         onClick={() => setOpenAll((v) => !v)}

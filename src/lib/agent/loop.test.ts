@@ -882,4 +882,122 @@ describe('built-in loop — plan state (5m.6)', () => {
     expect(snapshots[1][0].content).not.toContain('<plan>')
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'ok', steps: 2 })
   })
+
+  it('emits phased plans with substeps and injects the phase tree into the prompt', async () => {
+    const { client, snapshots } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            phases: [
+              { phase: 'Research', steps: [{ step: 'Read the test', status: 'done' }] },
+              {
+                phase: 'Fix',
+                steps: [
+                  {
+                    step: 'Change the parser',
+                    status: 'in_progress',
+                    substeps: [
+                      { step: 'Patch precedence', status: 'done' },
+                      { step: 'Check the log', status: 'pending' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
+        ],
+      },
+      {
+        toolCalls: [
+          call('c2', 'update_plan', {
+            phases: [
+              { phase: 'Research', steps: [{ step: 'Read the test', status: 'done' }] },
+              {
+                phase: 'Fix',
+                steps: [
+                  {
+                    step: 'Change the parser',
+                    status: 'done',
+                    substeps: [
+                      { step: 'Patch precedence', status: 'done' },
+                      { step: 'Check the log', status: 'done' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
+        ],
+      },
+      { deltas: ['Fixed'] },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'fix it' })
+    const plans = events.filter((e): e is Extract<AgentEvent, { type: 'plan' }> => e.type === 'plan')
+    expect(plans).toHaveLength(2)
+    expect(plans[0].phases).toHaveLength(2)
+    expect(plans[0].phases![1].steps[0].substeps).toHaveLength(2)
+    expect(plans[0].steps).toBeUndefined()
+    expect(snapshots[1][0].content).toContain('Phase “Fix” [in progress — 0/1 steps]')
+    expect(snapshots[1][0].content).toContain('2.1 [done] Patch precedence')
+    expect(snapshots[2][0].content).toContain('All steps are finished')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Fixed', steps: 3 })
+  })
+
+  it('auto-describes structural plan changes and lets a model change note win', async () => {
+    const { client } = scriptedModel([
+      {
+        toolCalls: [
+          call('c1', 'update_plan', {
+            steps: [
+              { step: 'Read', status: 'done' },
+              { step: 'Fix', status: 'in_progress' },
+            ],
+          }),
+        ],
+      },
+      {
+        toolCalls: [
+          call('c2', 'update_plan', {
+            steps: [
+              { step: 'Read', status: 'done' },
+              {
+                step: 'Fix',
+                status: 'in_progress',
+                substeps: [
+                  { step: 'Patch parser', status: 'in_progress' },
+                  { step: 'Check log', status: 'pending' },
+                ],
+              },
+            ],
+          }),
+        ],
+      },
+      {
+        toolCalls: [
+          call('c3', 'update_plan', {
+            change: 'Split step 2 into substeps and finished it',
+            steps: [
+              { step: 'Read', status: 'done' },
+              {
+                step: 'Fix',
+                status: 'done',
+                substeps: [
+                  { step: 'Patch parser', status: 'done' },
+                  { step: 'Check log', status: 'done' },
+                ],
+              },
+            ],
+          }),
+        ],
+      },
+      { deltas: ['Done'] },
+    ])
+    const events = await run(makeEngine(client, makeTools([planTool])), { prompt: 'go' })
+    const plans = events.filter((e): e is Extract<AgentEvent, { type: 'plan' }> => e.type === 'plan')
+    expect(plans).toHaveLength(3)
+    expect(plans[0].change).toBeUndefined()
+    expect(plans[1].change).toContain('added 2 substeps to “Fix”')
+    expect(plans[2].change).toBe('Split step 2 into substeps and finished it')
+    expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Done', steps: 4 })
+  })
 })

@@ -47,7 +47,13 @@ export type AgentEvent =
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; detail?: string }
-  | { type: 'plan'; steps: import('./plan').PlanStep[]; explanation?: string }
+  | {
+      type: 'plan'
+      steps?: import('./plan').PlanStep[]
+      phases?: import('./plan').PlanPhase[]
+      explanation?: string
+      change?: string
+    }
   | { type: 'usage'; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }
