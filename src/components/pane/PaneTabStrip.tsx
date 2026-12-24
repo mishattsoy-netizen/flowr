@@ -367,7 +367,11 @@ export function PaneTabStrip({
     return (
       <div
         key={tab.id}
-        style={{ maxWidth: width, flex: '0 0 auto', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
+          usePaneStore.getState().activate(tab.id)
+        }}
+        style={{ maxWidth: width, flex: '0 0 auto', cursor: 'pointer', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
         className={cn(
           'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 transition-colors [-webkit-app-region:no-drag]',
           active
