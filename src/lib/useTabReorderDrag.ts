@@ -39,26 +39,25 @@ export function useTabReorderDrag(opts: {
     const keys = els.map((el) => el.getAttribute(attr) || '')
     const orig = keys.indexOf(key)
     if (orig < 0) return
-    const width = els[orig].getBoundingClientRect().width
+    // Capture geometry once — live rects are polluted by the drag transforms themselves.
+    const rects = els.map((el) => el.getBoundingClientRect())
+    const width = rects[orig].width
     const startX = e.clientX
     let moved = false
     let target = orig
     let dx = 0
     draggedRef.current = false
     setRelease(null)
-    setDrag({ key, orig, target: orig, dx: 0, width })
 
     const onMove = (ev: MouseEvent) => {
       dx = ev.clientX - startX
       if (!moved && Math.abs(dx) < 4) return
       moved = true
       draggedRef.current = true
-      const cur = Array.from(container.querySelectorAll(selector)) as HTMLElement[]
       let t = orig
-      for (let i = 0; i < cur.length; i++) {
+      for (let i = 0; i < rects.length; i++) {
         if (i === orig) continue
-        const r = cur[i].getBoundingClientRect()
-        const c = r.left + r.width / 2
+        const c = rects[i].left + rects[i].width / 2
         if (i < orig && ev.clientX < c) t = Math.min(t, i)
         if (i > orig && ev.clientX > c) t = Math.max(t, i)
       }
@@ -74,8 +73,7 @@ export function useTabReorderDrag(opts: {
         draggedRef.current = false
         return
       }
-      const cur = Array.from(container.querySelectorAll(selector)) as HTMLElement[]
-      const widthAt = (i: number) => (cur[i] ? cur[i].getBoundingClientRect().width : 0)
+      const widthAt = (i: number) => (rects[i] ? rects[i].width : 0)
       let shift = 0
       if (target > orig) for (let i = orig + 1; i <= target; i++) shift += widthAt(i)
       else for (let i = orig - 1; i >= target; i--) shift -= widthAt(i)
