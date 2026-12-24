@@ -1,12 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type React from 'react'
 
 /**
- * Drag-to-reorder for tab strips (port of the fullscreen main-tab drag).
- * Pointer-follow transform on the dragged chip, siblings slide via pushShift,
- * FLIP settle on release, single store reorder commit.
+ * Drag-to-reorder for tab strips (shared by pane tabs, chat session tabs and the unified
+ * fullscreen chat chips). Imperative during the move: transforms are written straight to the
+ * DOM nodes so dragging causes ZERO React renders per frame; only the final reorder commits.
+ * Motion mirrors the fullscreen document-tab drag: pointer-follow translateX on the dragged
+ * chip, siblings slide via pushShift, FLIP settle on release.
  */
 export function useTabReorderDrag(opts: {
   containerRef: React.RefObject<HTMLElement | null>
@@ -15,55 +17,78 @@ export function useTabReorderDrag(opts: {
   reorder: (from: string, to: string) => void
 }) {
   const { containerRef, selector, attr, reorder } = opts
-  const [drag, setDrag] = useState<{ key: string; orig: number; target: number; dx: number; width: number } | null>(null)
-  const [release, setRelease] = useState<{ key: string; dx: number; play: boolean } | null>(null)
-  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draggedRef = useRef(false)
-  const dragRef = useRef<typeof drag>(null)
-  dragRef.current = drag
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => () => { if (releaseTimer.current) clearTimeout(releaseTimer.current) }, [])
-
-  const pushShift = (i: number, orig: number, target: number, width: number) => {
-    if (orig < target && i > orig && i <= target) return -width
-    if (orig > target && i >= target && i < orig) return width
-    return 0
-  }
+  useEffect(() => () => {
+    if (releaseTimer.current) clearTimeout(releaseTimer.current)
+  }, [])
 
   const onMouseDown = useCallback((e: React.MouseEvent, key: string) => {
     if (e.button !== 0) return
     if ((e.target as HTMLElement).closest('button[aria-label^="Close"], button[aria-label="Tab options"]')) return
     const container = containerRef.current
     if (!container) return
+
     const els = Array.from(container.querySelectorAll(selector)) as HTMLElement[]
     const keys = els.map((el) => el.getAttribute(attr) || '')
     const orig = keys.indexOf(key)
     if (orig < 0) return
-    // Capture geometry once — live rects are polluted by the drag transforms themselves.
+    // Freeze geometry at mousedown — live rects are polluted by the transforms themselves.
     const rects = els.map((el) => el.getBoundingClientRect())
+    const strip = container.getBoundingClientRect()
+    const draggedEl = els[orig]
     const width = rects[orig].width
+    const minDx = strip.left - rects[orig].left
+    const maxDx = strip.right - rects[orig].right
     const startX = e.clientX
+    const shifted = new Set<number>()
     let moved = false
     let target = orig
     let dx = 0
     draggedRef.current = false
-    setRelease(null)
+    if (releaseTimer.current) clearTimeout(releaseTimer.current)
 
-    const strip = container.getBoundingClientRect()
-    const minDx = strip.left - rects[orig].left
-    const maxDx = strip.right - rects[orig].right
-    let rafId = 0
-    const flush = () => {
-      rafId = 0
-      setDrag({ key, orig, target, dx, width })
+    const setShift = (i: number, value: number | null) => {
+      if (i === orig || !els[i]) return
+      const el = els[i]
+      if (value == null) {
+        el.style.transition = ''
+        el.style.transform = ''
+        shifted.delete(i)
+      } else {
+        el.style.transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)'
+        el.style.transform = `translateX(${value}px)`
+        shifted.add(i)
+      }
     }
+
+    const applyShift = (next: number) => {
+      for (const i of Array.from(shifted)) {
+        const keep = (orig < next && i > orig && i <= next) || (orig > next && i >= next && i < orig)
+        if (!keep) setShift(i, null)
+      }
+      if (orig < next) for (let i = orig + 1; i <= next; i++) setShift(i, -width)
+      else for (let i = next; i < orig; i++) setShift(i, width)
+    }
+
+    const clearAllInline = () => {
+      for (const i of Array.from(shifted)) setShift(i, null)
+      draggedEl.style.transition = ''
+      draggedEl.style.transform = ''
+      draggedEl.style.zIndex = ''
+    }
+
     const onMove = (ev: MouseEvent) => {
       const rawDx = ev.clientX - startX
       if (!moved && Math.abs(rawDx) < 4) return
       moved = true
       draggedRef.current = true
-      // keep the dragged chip inside the strip (never slides under the header edges)
+      // keep the dragged chip inside the strip (never hides behind the header edges)
       dx = Math.max(minDx, Math.min(maxDx, rawDx))
+      draggedEl.style.transition = 'none'
+      draggedEl.style.transform = `translateX(${dx}px)`
+      draggedEl.style.zIndex = '40'
       const px = startX + dx
       let t = orig
       for (let i = 0; i < rects.length; i++) {
@@ -72,31 +97,40 @@ export function useTabReorderDrag(opts: {
         if (i < orig && px < c) t = Math.min(t, i)
         if (i > orig && px > c) t = Math.max(t, i)
       }
-      target = t
-      if (!rafId) rafId = requestAnimationFrame(flush)
+      if (t !== target) {
+        target = t
+        applyShift(target)
+      }
     }
 
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0 }
       if (!moved || target === orig) {
-        setDrag(null)
+        clearAllInline()
         draggedRef.current = false
         return
       }
-      const widthAt = (i: number) => (rects[i] ? rects[i].width : 0)
       let shift = 0
-      if (target > orig) for (let i = orig + 1; i <= target; i++) shift += widthAt(i)
-      else for (let i = orig - 1; i >= target; i--) shift -= widthAt(i)
+      if (target > orig) for (let i = orig + 1; i <= target; i++) shift += rects[i].width
+      else for (let i = target; i < orig; i++) shift -= rects[i].width
       const remain = dx - shift
-      setDrag(null)
-      setRelease({ key, dx: remain, play: false })
-      reorder(key, keys[target])
-      requestAnimationFrame(() => requestAnimationFrame(() => setRelease((r) => (r ? { ...r, play: true } : r))))
-      if (releaseTimer.current) clearTimeout(releaseTimer.current)
+      const toKey = keys[target]
+      // release: siblings drop their inline styles instantly (their new DOM slot equals the shifted one)
+      for (const i of Array.from(shifted)) setShift(i, null)
+      draggedEl.style.transition = 'none'
+      draggedEl.style.transform = `translateX(${remain}px)`
+      draggedEl.style.zIndex = '40'
+      reorder(key, toKey)
+      // FLIP settle after React has re-ordered the DOM
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          draggedEl.style.transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)'
+          draggedEl.style.transform = 'translateX(0px)'
+        })
+      })
       releaseTimer.current = setTimeout(() => {
-        setRelease(null)
+        clearAllInline()
         draggedRef.current = false
       }, 220)
     }
@@ -105,23 +139,8 @@ export function useTabReorderDrag(opts: {
     window.addEventListener('mouseup', onUp)
   }, [containerRef, selector, attr, reorder])
 
-  const styleFor = (key: string, i: number): React.CSSProperties => {
-    if (release) {
-      if (release.key === key) {
-        return {
-          transform: `translateX(${release.dx}px)`,
-          transition: release.play ? 'transform 160ms cubic-bezier(0.2, 0, 0, 1)' : 'none',
-          zIndex: 40,
-        }
-      }
-      return {}
-    }
-    const d = dragRef.current
-    if (!d) return {}
-    if (d.key === key) return { transform: `translateX(${d.dx}px)`, transition: 'none', zIndex: 40 }
-    const s = pushShift(i, d.orig, d.target, d.width)
-    return s ? { transform: `translateX(${s}px)`, transition: 'transform 160ms cubic-bezier(0.2, 0, 0, 1)' } : {}
-  }
+  /** Kept for callers: transforms are applied imperatively, so nothing is returned per render. */
+  const styleFor = (_key: string, _i: number): React.CSSProperties => ({})
 
   return { onMouseDown, styleFor, wasDragged: () => draggedRef.current }
 }
