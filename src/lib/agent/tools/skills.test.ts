@@ -83,12 +83,51 @@ describe('read_skill tool', () => {
   })
 })
 
+/** A skill body that satisfies the Flowr skill structure check (title, sections, rules, rationalizations, red flags, numbered process >= 1000 chars). */
+function validBody(marker = 'Apply the rule'): string {
+  const rules = Array.from(
+    { length: 18 },
+    (_, i) => `- Rule ${i + 1}: ${marker} — keep the change small and prove it with a check you actually ran.`,
+  ).join('\n')
+  return [
+    '# Sample Skill',
+    '',
+    'Core principle: do the thing the right way, every time.',
+    '',
+    '## When to Use',
+    '',
+    'Use when the sample workflow runs.',
+    '',
+    '## Steps',
+    '',
+    '1. Read the project files.',
+    '2. Apply the change in one small edit.',
+    '3. Run the checks and read the real output.',
+    '',
+    '## Rules',
+    '',
+    rules,
+    '',
+    '## Common rationalizations',
+    '',
+    '| Excuse | Reality |',
+    '|---|---|',
+    '| "Just this once" | No exceptions. |',
+    '',
+    '## Red flags',
+    '',
+    '- Skipping the checks.',
+    '- Rushing the change.',
+    '',
+  ].join('\n')
+}
+
 describe('create_skill / update_skill / delete_skill', () => {
   it('create_skill writes an agent-owned skill with frontmatter and extra files', async () => {
     const res = await call('create_skill', {
       name: 'Weekly Portfolio Review',
       description: 'Use when the user wants a weekly review of their portfolio holdings.',
-      body: '# Weekly portfolio review\n\n1. List holdings\n2. Compare notes',
+      body: validBody(),
       files: [{ path: 'references/checklist.md', content: 'Check allocations and fees.' }],
     })
     expect(res).toContain('Created skill "weekly-portfolio-review"')
@@ -104,7 +143,7 @@ describe('create_skill / update_skill / delete_skill', () => {
       'Check allocations and fees.',
     )
     const read = await call('read_skill', { name: 'weekly-portfolio-review' })
-    expect(read).toContain('Compare notes')
+    expect(read).toContain('Read the project files.')
     expect(read).toContain('- references/checklist.md')
   })
 
@@ -113,29 +152,106 @@ describe('create_skill / update_skill / delete_skill', () => {
       const res = await call('create_skill', args)
       expect(res, JSON.stringify(args).slice(0, 80)).toContain(needle)
     }
-    await bad({ name: 'Bad Name!', description: 'Use when x.', body: 'x' }, 'kebab-case')
-    await bad({ name: 'x'.repeat(65), description: 'Use when x.', body: 'x' }, 'kebab-case')
-    await bad({ name: 'fine-name', description: '', body: 'x' }, 'description is required')
-    await bad({ name: 'fine-name', description: 'x'.repeat(301), body: 'x' }, 'limit is 300')
+    const ok = validBody()
+    await bad({ name: 'Bad Name!', description: 'Use when x.', body: ok }, 'kebab-case')
+    await bad({ name: 'x'.repeat(65), description: 'Use when x.', body: ok }, 'kebab-case')
+    await bad({ name: 'fine-name', description: '', body: ok }, 'description is required')
+    await bad({ name: 'fine-name', description: 'x'.repeat(301), body: ok }, 'limit is 300')
+    await bad({ name: 'fine-name', description: 'Handles everything neatly.', body: ok }, 'must start with')
+    await bad({ name: 'fine-name', description: 'Use when x: quick.', body: ok }, 'colon')
     await bad({ name: 'fine-name', description: 'Use when x.', body: '' }, 'body is required')
     await bad({ name: 'fine-name', description: 'Use when x.', body: 'x'.repeat(24_001) }, 'limit is 24000')
     await bad(
-      { name: 'fine-name', description: 'Use when x.', body: 'x', files: [{ path: '../escape.md', content: 'x' }] },
+      { name: 'fine-name', description: 'Use when x.', body: ok, files: [{ path: '../escape.md', content: 'x' }] },
       'safe path',
     )
     await bad(
-      { name: 'fine-name', description: 'Use when x.', body: 'x', files: [{ path: '.hidden/x.md', content: 'x' }] },
+      { name: 'fine-name', description: 'Use when x.', body: ok, files: [{ path: '.hidden/x.md', content: 'x' }] },
       'hidden files',
     )
-    await bad({ name: 'fine-name', description: 'Use when x.', body: 'x', files: [{ path: 'SKILL.md', content: 'x' }] }, 'body')
-    await bad({ name: 'my-skill', description: 'Use when x.', body: 'x' }, 'already exists')
-    await bad({ name: 'my-skill', description: 'Use when x.', body: 'x' }, 'Ask the user to edit it')
+    await bad({ name: 'fine-name', description: 'Use when x.', body: ok, files: [{ path: 'SKILL.md', content: 'x' }] }, 'body')
+    await bad({ name: 'my-skill', description: 'Use when x.', body: ok }, 'already exists')
+    await bad({ name: 'my-skill', description: 'Use when x.', body: ok }, 'Ask the user to edit it')
     // nothing was written for the rejected attempts
     await expect(fs.access(path.join(vaultDir, 'skills', 'fine-name'))).rejects.toThrow()
   })
 
+  it('create_skill rejects shallow bodies that do not follow the Flowr skill structure', async () => {
+    const stub = await call('create_skill', {
+      name: 'stub-skill',
+      description: 'Use when something quick.',
+      body: '# Stub\n\nJust do the thing quickly.',
+    })
+    expect(stub).toContain('does not follow the Flowr skill structure')
+    expect(stub).toContain('at least 3')
+    expect(stub).toContain('When to Use')
+    expect(stub).toContain('Common rationalizations')
+    expect(stub).toContain('Red flags')
+    expect(stub).toContain('numbered process')
+    expect(stub).toContain('writing-skills')
+
+    const noRules = await call('create_skill', {
+      name: 'no-rules-skill',
+      description: 'Use when rules are missing.',
+      body: validBody().replace('## Rules', '## Notes'),
+    })
+    expect(noRules).toContain('Iron Law')
+
+    const noRational = await call('create_skill', {
+      name: 'no-rational-skill',
+      description: 'Use when rationalizations are missing.',
+      body: validBody().replace('## Common rationalizations', '## Other'),
+    })
+    expect(noRational).toContain('Common rationalizations')
+
+    const noRedFlags = await call('create_skill', {
+      name: 'no-red-flags-skill',
+      description: 'Use when red flags are missing.',
+      body: validBody().replace('## Red flags', '## Other'),
+    })
+    expect(noRedFlags).toContain('Red flags')
+
+    const tooShort = await call('create_skill', {
+      name: 'short-skill',
+      description: 'Use when the body is thin.',
+      body: [
+        '# Short',
+        '',
+        '## When to Use',
+        '',
+        'Use when thin.',
+        '',
+        '## Steps',
+        '',
+        '1. One.',
+        '2. Two.',
+        '3. Three.',
+        '',
+        '## Rules',
+        '',
+        '- Be brief.',
+        '',
+        '## Common rationalizations',
+        '',
+        '| Excuse | Reality |',
+        '|---|---|',
+        '| "Too short to matter" | Depth matters. |',
+        '',
+        '## Red flags',
+        '',
+        '- Brevity.',
+      ].join('\n'),
+    })
+    expect(tooShort).toContain('minimum')
+    expect(tooShort).toContain('1000')
+
+    for (const slug of ['stub-skill', 'no-rules-skill', 'no-rational-skill', 'no-red-flags-skill', 'short-skill']) {
+      await expect(fs.access(path.join(vaultDir, 'skills', slug))).rejects.toThrow()
+    }
+  })
+
   it('update_skill changes only agent-owned skills and keeps the frontmatter', async () => {
-    await call('create_skill', { name: 'agent-notes', description: 'Use when agent tests run.', body: 'old step' })
+    await call('create_skill', { name: 'agent-notes', description: 'Use when agent tests run.', body: validBody('old step') })
 
     const user = await call('update_skill', { name: 'my-skill', body: 'hacked' })
     expect(user).toContain('owned by the user')
@@ -148,7 +264,7 @@ describe('create_skill / update_skill / delete_skill', () => {
     const up = await call('update_skill', {
       name: 'agent-notes',
       description: 'Use when updated.',
-      body: 'new step',
+      body: validBody('new step'),
       files: [{ path: 'references/tips.md', content: 'Tip' }],
     })
     expect(up).toContain('Updated skill "agent-notes"')
@@ -161,12 +277,15 @@ describe('create_skill / update_skill / delete_skill', () => {
     expect(await fs.readFile(path.join(vaultDir, 'skills', 'agent-notes', 'references', 'tips.md'), 'utf8')).toBe('Tip')
 
     expect(await call('update_skill', { name: 'agent-notes' })).toContain('Nothing to update')
+    const weak = await call('update_skill', { name: 'agent-notes', body: 'too short to be a skill' })
+    expect(weak).toContain('does not follow the Flowr skill structure')
+    expect(await fs.readFile(path.join(vaultDir, 'skills', 'agent-notes', 'SKILL.md'), 'utf8')).toContain('new step')
     expect(await call('update_skill', { name: 'ghost', body: 'x' })).toContain('Unknown skill')
     expect(await call('update_skill', { name: 'agent-notes', description: 'x'.repeat(301) })).toContain('limit is 300')
   })
 
   it('delete_skill returns a delete confirmation payload for agent skills only', async () => {
-    await call('create_skill', { name: 'temp-skill', description: 'Use when temp.', body: 'step' })
+    await call('create_skill', { name: 'temp-skill', description: 'Use when temp.', body: validBody() })
     const payload = JSON.parse(await call('delete_skill', { name: 'temp-skill' })) as {
       confirmation: string
       items: Array<{ kind: string; id: string; title: string; path: string }>
@@ -186,7 +305,7 @@ describe('create_skill / update_skill / delete_skill', () => {
   it('caps the skill folder at 200 KB', async () => {
     const big = 'x'.repeat(40_000)
     const files = Array.from({ length: 6 }, (_, i) => ({ path: `references/part-${i}.md`, content: big }))
-    const res = await call('create_skill', { name: 'too-big', description: 'Use when big.', body: 'b', files })
+    const res = await call('create_skill', { name: 'too-big', description: 'Use when big.', body: validBody(), files })
     expect(res).toContain('204800')
     await expect(fs.access(path.join(vaultDir, 'skills', 'too-big'))).rejects.toThrow()
   })

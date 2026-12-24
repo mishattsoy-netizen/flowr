@@ -15,6 +15,7 @@ import {
   seedBundledSkills,
   setSkillEnabled,
 } from './install'
+import { checkSkillStructure } from './structure'
 
 const CORE = ['deep-research', 'document-pdf', 'flowr-notes', 'study-plan', 'weekly-review']
 const CODING = [
@@ -22,9 +23,13 @@ const CODING = [
   'brainstorming',
   'code-review',
   'coding-workflow',
+  'dispatching-parallel-agents',
   'executing-plans',
+  'finishing-a-branch',
   'git-commits',
+  'receiving-code-review',
   'simplify-code',
+  'subagent-driven-development',
   'systematic-debugging',
   'tdd',
   'verification',
@@ -64,8 +69,13 @@ describe('bundled skills library', () => {
       expect(raw).toMatch(/^---\nname: /)
       expect(raw).toContain('source: bundled')
       expect(raw.length).toBeGreaterThan(600)
-      for (const banned of ['Claude', 'Hermes', 'Cursor', 'subagent', 'brain_add_node']) {
+      for (const banned of ['Claude', 'Hermes', 'Cursor', 'brain_add_node']) {
         expect(raw, `${s.name} mentions ${banned}`).not.toContain(banned)
+      }
+      if (s.bundle === 'coding') {
+        // bundled coding skills must meet the same structural bar create_skill enforces
+        const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '')
+        expect(checkSkillStructure(body), `${s.name} structure`).toEqual([])
       }
     }
   })

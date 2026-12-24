@@ -10,16 +10,29 @@ tools, vault and note format. No third-party source.
 
 ## coding — adapted from MIT-licensed sources
 
-The 12 skills in `bundle: coding` (`coding-workflow`, `brainstorming`, `architecture`,
-`writing-plans`, `executing-plans`, `systematic-debugging`, `tdd`, `verification`, `code-review`,
-`simplify-code`, `git-commits`, `writing-skills`) are condensed and rewritten for Flowr's tools from
-these repositories:
+The 16 skills in `bundle: coding` (`coding-workflow`, `brainstorming`, `architecture`,
+`writing-plans`, `executing-plans`, `subagent-driven-development`, `dispatching-parallel-agents`,
+`tdd`, `systematic-debugging`, `verification`, `code-review`, `receiving-code-review`,
+`simplify-code`, `git-commits`, `finishing-a-branch`, `writing-skills`) are adapted for Flowr's
+tools and rewritten in Flowr's own words from these repositories:
 
-- **obra/superpowers** — https://github.com/obra/superpowers — MIT
+- **obra/superpowers** — https://github.com/obra/superpowers — MIT — the main reference: the
+  process structure (core principle, Iron Law, numbered phases, rationalization tables, red flags,
+  checklists) and the content of `brainstorming`, `writing-plans`, `executing-plans`,
+  `subagent-driven-development`, `dispatching-parallel-agents`, `test-driven-development` (with
+  `writing-good-tests`), `systematic-debugging` (with `root-cause-tracing`, `defense-in-depth`,
+  `condition-based-waiting`), `verification-before-completion`, `requesting-code-review`,
+  `receiving-code-review`, `finishing-a-development-branch`, `writing-skills`, `using-superpowers`.
 - **mattpocock/skills** — https://github.com/mattpocock/skills — MIT
 - **addyosmani/agent-skills** — https://github.com/addyosmani/agent-skills — MIT
 
 Ideas only (no text copied) from **multica-ai/andrej-karpathy-skills** (coding restraint).
+
+Adaptation notes: Flowr skills use Flowr's tools (`read_content`, `update_content`, `run_command`,
+`ask_user`, `update_plan`, `delegate_task`, `create_skill` …), Flowr's vault-backed project layout
+and a checkpoint after every fix attempt. `subagent-driven-development` and
+`dispatching-parallel-agents` are written for `delegate_task` with read-only children and fall back
+to inline work when that tool is not available.
 
 MIT licence text for the sources: https://opensource.org/license/mit — copyright belongs to each
 source repository's authors.

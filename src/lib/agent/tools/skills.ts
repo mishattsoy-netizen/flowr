@@ -4,6 +4,7 @@ import type { Dirent } from 'node:fs'
 import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { listSkills } from '@/lib/vault/skills'
+import { checkSkillStructure } from '@/lib/skills/structure'
 import { buildDeletePayload } from './content'
 import { errorResult, str } from './util'
 
@@ -68,7 +69,28 @@ function cleanDescription(raw: string | undefined): { description: string } | { 
       error: `description is ${d.length} characters — the limit is ${SKILL_DESCRIPTION_MAX_CHARS} (it is shown in the Skills list every turn).`,
     }
   }
+  if (!/^use when\b/i.test(d)) {
+    return {
+      error:
+        'description must start with "Use when …" — e.g. "Use when reviewing a diff before merging". It is the line shown in every turn\'s Skills list.',
+    }
+  }
+  if (d.includes(':')) {
+    return {
+      error: 'description must not contain a colon ":" — rephrase it, e.g. "Use when reviewing a diff before merging".',
+    }
+  }
   return { description: d }
+}
+
+const STRUCTURE_HINT =
+  'read the writing-skills skill (read_skill("writing-skills")) for the template, then resend';
+
+/** Validate a skill body against the Flowr skill structure; error text listing what is missing, or null. */
+function structureError(body: string, where: 'body' | 'new body'): string | null {
+  const missing = checkSkillStructure(body)
+  if (!missing.length) return null
+  return `The ${where} does not follow the Flowr skill structure (${STRUCTURE_HINT}). Missing: ${missing.join('; ')}.`
 }
 
 interface CleanFile {
@@ -239,7 +261,7 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'create_skill',
       description:
-        'Create a new skill in the vault (skills/<name>/SKILL.md, source: agent) so a workflow the user will repeat becomes a reusable playbook. Use it when a multi-step procedure was worked out and is likely to repeat, or when the user asks to remember how to do something — follow the writing-skills skill. Facts and preferences belong in memory, not skills; never create a skill for a one-off task. The name is a lowercase kebab-case slug; description starts with "Use when …" and is shown in every turn\'s Skills list. After creating, the skill is listed from the next turn and the user can review, disable or remove it in Plugins → Skills.',
+        'Create a new skill in the vault (skills/<name>/SKILL.md, source: agent) so a workflow the user will repeat becomes a reusable playbook. Use it when a multi-step procedure was worked out and is likely to repeat, or when the user asks to remember how to do something — read the writing-skills skill first and follow its template. The body MUST follow the Flowr skill structure — a "# " title, at least 3 "## " sections including "## When to Use", a "## Rules" or "## The Iron Law" section, a "## Common rationalizations" section (table: Excuse | Reality), a "## Red flags" section, and a numbered process with 3+ steps (at least 1,000 characters, under 24,000); a body missing any of these is rejected with the list of what is missing — fix and resend the full body, never strip the skill down. Facts and preferences belong in memory, not skills; never create a skill for a one-off task. The name is a lowercase kebab-case slug; description starts with "Use when …" and is shown in every turn\'s Skills list. After creating, the skill is listed from the next turn and the user can review, disable or remove it in Plugins → Skills.',
       parameters: {
         type: 'object',
         properties: {
@@ -280,6 +302,8 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
             `body is ${body.length} characters — the limit is ${SKILL_WRITE_BODY_MAX_CHARS}. Keep the skill short and move long details into files.`,
           )
         }
+        const structErr = structureError(body, 'body')
+        if (structErr) return errorResult(structErr)
         const filesRes = cleanFiles(args.files)
         if ('error' in filesRes) return errorResult(filesRes.error)
 
@@ -325,7 +349,7 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_skill',
       description:
-        'Update a skill that Flowr created (source: agent): pass a new body, description and/or extra files. Only agent-owned skills can be changed — for a bundled or user-owned skill, tell the user to edit it in Plugins → Skills (or the SKILL.md file) instead. Frontmatter you do not pass is kept.',
+        'Update a skill that Flowr created (source: agent): pass a new body, description and/or extra files. Only agent-owned skills can be changed — for a bundled or user-owned skill, tell the user to edit it in Plugins → Skills (or the SKILL.md file) instead. Frontmatter you do not pass is kept. A new body must keep the Flowr skill structure that create_skill requires (title, "## When to Use", "## Rules" or "## The Iron Law", "## Common rationalizations", "## Red flags", a numbered process of 3+ steps, at least 1,000 characters) — read the writing-skills skill first; a body missing any of these is rejected with the list of what is missing.',
       parameters: {
         type: 'object',
         properties: {
@@ -383,6 +407,8 @@ export function createSkillTools(repo: VaultRepo): ToolDef[] {
               `body is ${nextBody.length} characters — the limit is ${SKILL_WRITE_BODY_MAX_CHARS}. Keep the skill short and move long details into files.`,
             )
           }
+          const structErr = structureError(nextBody, 'new body')
+          if (structErr) return errorResult(structErr)
         }
 
         const dirAbs = path.join(vaultDir, 'skills', skill.dir)
