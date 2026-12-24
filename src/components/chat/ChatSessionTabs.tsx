@@ -274,7 +274,8 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
   const dragRef = useRef<{ key: string; startX: number; moved: boolean } | null>(null)
   const startReorderDrag = (e: React.MouseEvent, key: string, kind: SessionTab['kind']) => {
     if (e.button !== 0 || kind !== 'chat') return
-    if ((e.target as HTMLElement).closest('button')) return
+    if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
+    e.preventDefault()
     dragRef.current = { key, startX: e.clientX, moved: false }
     const onMove = (ev: MouseEvent) => {
       const d = dragRef.current
@@ -382,7 +383,10 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             >
               <button
                 type="button"
-                onClick={() => activate(tab)}
+                onClick={() => {
+                  if (dragRef.current?.moved) return
+                  activate(tab)
+                }}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault()

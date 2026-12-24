@@ -361,7 +361,8 @@ export function PaneTabStrip({
   const dragRef = useRef<{ id: string; startX: number; moved: boolean } | null>(null)
   const startReorderDrag = (e: React.MouseEvent, id: string) => {
     if (e.button !== 0) return
-    if ((e.target as HTMLElement).closest('button')) return
+    if ((e.target as HTMLElement).closest('button[aria-label^="Close"], button[aria-label="Tab options"]')) return
+    e.preventDefault()
     dragRef.current = { id, startX: e.clientX, moved: false }
     const onMove = (ev: MouseEvent) => {
       const d = dragRef.current
@@ -410,7 +411,10 @@ export function PaneTabStrip({
       >
         <button
           type="button"
-          onClick={() => usePaneStore.getState().activate(tab.id)}
+          onClick={() => {
+            if (dragRef.current?.moved) return
+            usePaneStore.getState().activate(tab.id)
+          }}
           onAuxClick={(e) => {
             if (e.button === 1) {
               e.preventDefault()
