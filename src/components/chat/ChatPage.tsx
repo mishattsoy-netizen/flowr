@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar'
 import {
   AlertCircle,
   AlertTriangle,
@@ -899,6 +900,9 @@ export default function ChatPage() {
   } | null>(null)
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const setChatScrollRef = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node
+  }, [])
   const stickRef = useRef(true)
   const lastUserIdRef = useRef<string | null>(null)
   const loadedChatRef = useRef<string | null>(null)
@@ -1753,8 +1757,6 @@ export default function ChatPage() {
   return (
     <div
       className="relative flex h-full min-h-0 w-full flex-1 flex-col bg-background"
-      onMouseEnter={() => scrollRef.current?.classList.add('is-scrollbar-visible')}
-      onMouseLeave={() => scrollRef.current?.classList.remove('is-scrollbar-visible')}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes('Files')) return
         e.preventDefault()
@@ -1944,39 +1946,41 @@ export default function ChatPage() {
 
       {/* Thread */}
       <div className="relative flex min-h-0 flex-1">
-        <div
-          ref={scrollRef}
-        onWheel={(e) => {
-          const el = e.currentTarget
-          takeOverScroll(el)
-        }}
-        onTouchMove={(e) => {
-          const el = e.currentTarget
-          takeOverScroll(el)
-        }}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) takeOverScroll(e.currentTarget)
-        }}
-        onKeyDown={(e) => {
-          if (/^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) takeOverScroll(e.currentTarget)
-        }}
-        onMouseUp={handleSelection}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          // Distance to the end of the scroll content (the bottom runway/spacer is not content).
-          const gap = el.scrollHeight - el.scrollTop - el.clientHeight - spacerHRef.current
-          const watching = gap < 80
-          stickRef.current = watching
-          if (watching) markSeen()
-          const up = gap > 240
-          setScrolledUp((prev) => (prev === up ? prev : up))
-          if (selPopup) setSelPopup(null)
-        }}
-        className={cn(
-          'chat-thread-scroll min-h-0 flex-1 overflow-y-auto',
-          splitViewActive && 'chat-scrollbar-auto',
-        )}
-      >
+        <OverlayScrollbar
+          thumbOffsetRight={0}
+          thumbRightClass="right-0"
+          scrollRef={setChatScrollRef}
+          className="min-h-0 flex-1"
+          scrollClassName="overflow-x-hidden"
+          scrollProps={{
+            onWheel: (e) => {
+              const el = e.currentTarget
+              takeOverScroll(el)
+            },
+            onTouchMove: (e) => {
+              const el = e.currentTarget
+              takeOverScroll(el)
+            },
+            onMouseDown: (e) => {
+              if (e.target === e.currentTarget) takeOverScroll(e.currentTarget)
+            },
+            onKeyDown: (e) => {
+              if (/^(?:ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) takeOverScroll(e.currentTarget)
+            },
+            onMouseUp: handleSelection,
+            onScroll: (e) => {
+              const el = e.currentTarget
+              // Distance to the end of the scroll content (the bottom runway/spacer is not content).
+              const gap = el.scrollHeight - el.scrollTop - el.clientHeight - spacerHRef.current
+              const watching = gap < 80
+              stickRef.current = watching
+              if (watching) markSeen()
+              const up = gap > 240
+              setScrolledUp((prev) => (prev === up ? prev : up))
+              if (selPopup) setSelPopup(null)
+            },
+          }}
+        >
         {empty ? (
           <div className="relative flex min-h-full flex-col items-center justify-center px-0 pb-14 pt-6">
             <div className="flex w-full flex-col items-center">
@@ -2046,7 +2050,7 @@ export default function ChatPage() {
             <div ref={spacerRef} aria-hidden="true" className="shrink-0" style={{ height: 'var(--chat-spacer, 100px)' }} />
           </div>
         )}
-        </div>
+        </OverlayScrollbar>
         {!empty ? (
           <PromptRail
             scrollerRef={scrollRef}
