@@ -93,11 +93,13 @@ function SidebarMainTab({ tab, isActive, onClick }: { tab: any, isActive: boolea
 function RailButton({
   label,
   icon: Icon,
+  iconNode,
   active,
   onClick,
 }: {
   label: string;
-  icon: React.ComponentType<{ strokeWidth?: number; className?: string }>;
+  icon?: React.ComponentType<{ strokeWidth?: number; className?: string }>;
+  iconNode?: React.ReactNode;
   active?: boolean;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
@@ -115,7 +117,7 @@ function RailButton({
             : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
         )}
       >
-        <Icon strokeWidth={2} className="h-[18px] w-[18px]" />
+        {iconNode ?? (Icon ? <Icon strokeWidth={2} className="h-[18px] w-[18px]" /> : null)}
       </button>
     </Tooltip>
   );
@@ -1233,7 +1235,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         <div className="flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
           <RailButton
             label="Switch vault"
-            icon={ChevronsUpDown}
+            iconNode={(() => {
+              const VaultIcon = getEntityIcon(activeWorkspace?.icon);
+              return <VaultIcon strokeWidth={2} className="h-[18px] w-[18px]" />;
+            })()}
             onClick={(e) => {
               e.stopPropagation();
               const rect = e.currentTarget.getBoundingClientRect();
