@@ -16,6 +16,8 @@ interface ChatTabsStore {
   hydrate: () => void
   add: (id: string) => void
   remove: (id: string) => void
+  /** Reorder open session tabs (drag in the header). */
+  reorder: (fromId: string, toId: string) => void
   prune: (existing: Set<string>) => void
 }
 
@@ -55,6 +57,18 @@ export const useChatTabsStore = create<ChatTabsStore>()((set, get) => ({
     const openIds = [...cur, id].slice(-12)
     set({ openIds })
     persist(openIds)
+  },
+
+  reorder: (fromId, toId) => {
+    const cur = get().openIds
+    const a = cur.indexOf(fromId)
+    const b = cur.indexOf(toId)
+    if (a < 0 || b < 0 || a === b) return
+    const next = [...cur]
+    next.splice(a, 1)
+    next.splice(b, 0, fromId)
+    set({ openIds: next })
+    persist(next)
   },
 
   remove: (id) => {

@@ -107,6 +107,8 @@ interface PaneStore {
   openEntity: (entityId: string, opts?: { keep?: boolean }) => void
   activate: (id: string) => void
   closeTab: (id: string) => void
+  /** Reorder pane tabs (drag in the strip). */
+  reorderTab: (fromId: string, toId: string) => void
   pinFocus: () => void
   focusMove: (dir: -1 | 1) => void
   focusBack: () => void
@@ -206,6 +208,21 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     set({ activeId: id })
     get().syncRight()
     persist(get().tabs, get().activeId)
+  },
+
+  reorderTab: (fromId, toId) => {
+    if (fromId === toId) return
+    const cur = get().tabs
+    const a = cur.findIndex((t) => t.id === fromId)
+    const b = cur.findIndex((t) => t.id === toId)
+    if (a < 0 || b < 0) return
+    if (cur[0] && cur[0].target.kind === 'preview' && (a === 0 || b === 0)) return
+    const next = [...cur]
+    const [moved] = next.splice(a, 1)
+    next.splice(b, 0, moved)
+    set({ tabs: next })
+    get().syncRight()
+    persist(next, get().activeId)
   },
 
   closeTab: (id) => {

@@ -266,6 +266,35 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     }
   }
 
+  const dragRef = useRef<{ key: string; startX: number; moved: boolean } | null>(null)
+  const startReorderDrag = (e: React.MouseEvent, key: string, kind: SessionTab['kind']) => {
+    if (e.button !== 0 || kind !== 'chat') return
+    if ((e.target as HTMLElement).closest('button')) return
+    dragRef.current = { key, startX: e.clientX, moved: false }
+    const onMove = (ev: MouseEvent) => {
+      const d = dragRef.current
+      if (!d) return
+      if (!d.moved && Math.abs(ev.clientX - d.startX) < 4) return
+      d.moved = true
+      const els = Array.from(document.querySelectorAll('[data-session-tab]')) as HTMLElement[]
+      const over = els.find((el) => {
+        const r = el.getBoundingClientRect()
+        return ev.clientX >= r.left && ev.clientX <= r.right
+      })
+      const targetKey = over?.getAttribute('data-session-tab')
+      if (targetKey && targetKey !== d.key && targetKey !== 'new' && targetKey !== 'temp') {
+        useChatTabsStore.getState().reorder(d.key, targetKey)
+      }
+    }
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      setTimeout(() => { dragRef.current = null }, 0)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
   const iconFor = (tab: SessionTab): LucideIcon => (tab.kind === 'temp' ? MessageCircleDashed : entityTypeIcon('chat'))
 
   const openMenu = (e: React.MouseEvent) => {
@@ -331,8 +360,11 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           return (
             <div
               key={tab.key}
+              data-session-tab={tab.key}
+              onMouseDown={(e) => startReorderDrag(e, tab.key, tab.kind)}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
+                if (dragRef.current?.moved) return
                 activate(tab)
               }}
               style={{ maxWidth: layout.widths[tab.key] ?? 0, flex: '0 0 auto', cursor: 'pointer', transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease' }}
@@ -345,12 +377,6 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             >
               <button
                 type="button"
-                onMouseDown={(e) => {
-                  if (e.button === 0 && !tab.active) {
-                    e.preventDefault()
-                    activate(tab)
-                  }
-                }}
                 onClick={() => activate(tab)}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
