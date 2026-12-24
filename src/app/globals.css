@@ -576,8 +576,12 @@ html[data-interface-size="big"] {
 /* Sidebar item rows active scale and styles are defined in the consolidated block below */
 
 @utility btn-sidebar-utility {
-  /* 24px inside 32px rows (4px inset); softer 6px corners on option/+ buttons across sidebar rows. */
-  @apply w-[24px] h-[24px] flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
+  /* 22px inside 32px rows (5px inset) — same box, corner and gaps as in-tab controls (22px, r6, 4px gap). */
+  @apply w-[22px] h-[22px] flex items-center justify-center rounded-[6px] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-none;
+}
+.btn-sidebar-utility svg {
+  width: 16px;
+  height: 16px;
 }
 
 @utility popup-glass-big {
