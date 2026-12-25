@@ -10,6 +10,7 @@ export type PaneTarget =
   | { kind: 'preview'; url?: string }
   | { kind: 'skill'; name: string; title?: string }
   | { kind: 'file'; path: string; title?: string }
+  | { kind: 'diff'; path: string; title?: string }
 
 export interface PaneTab {
   id: string
@@ -41,6 +42,8 @@ export function targetKey(t: PaneTarget): string {
       return `skill:${t.name.toLowerCase()}`
     case 'file':
       return `file:${t.path.replace(/\\/g, '/').toLowerCase()}`
+    case 'diff':
+      return `diff:${t.path.replace(/\\/g, '/').toLowerCase()}`
   }
 }
 
@@ -69,6 +72,8 @@ export function targetTitle(t: PaneTarget, entityTitle?: string | null): string 
     case 'skill':
       return t.title || t.name
     case 'file':
+      return t.title || baseName(t.path)
+    case 'diff':
       return t.title || baseName(t.path)
   }
 }

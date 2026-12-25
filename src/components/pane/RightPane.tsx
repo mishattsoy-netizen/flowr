@@ -10,6 +10,7 @@ import { BrowserPane } from '@/components/browser/BrowserPane'
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar'
 import { SkillViewer } from './SkillViewer'
 import { FileViewer } from './FileViewer'
+import { DiffViewer } from './DiffViewer'
 import { PaneTabStrip } from './PaneTabStrip'
 import { ColumnPlaceholder } from '@/components/layout/ColumnPlaceholder'
 import { SurfaceProvider } from '@/components/layout/SurfaceContext'
@@ -197,6 +198,8 @@ export function RightPane() {
           <BrowserPane url={activeTarget.url} key={`preview:${activeTarget.url ?? ''}`} />
         ) : activeTarget.kind === 'skill' ? (
           <SkillViewer key={`skill:${activeTarget.name}`} name={activeTarget.name} />
+        ) : activeTarget.kind === 'diff' ? (
+          <DiffViewer key={`diff:${activeTarget.path}`} path={activeTarget.path} />
         ) : (
           <FileViewer key={`file:${activeTarget.path}`} path={activeTarget.path} />
         )}

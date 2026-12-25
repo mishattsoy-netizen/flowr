@@ -14,6 +14,7 @@ import {
   rootsFromConfig,
   type FileKind,
 } from '@/lib/files/access'
+import { saveEditSnapshot } from '@/lib/files/editSnapshots'
 import { errorResult, str } from './util'
 
 /** Read cap for `read_file` (characters of file content returned to the model). */
@@ -238,12 +239,23 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
           }
         }
 
+        // Pre-edit snapshot for the pane's diff tab (5m.8c): what the file held before this write.
+        let beforeText = ''
+        if (exists) {
+          try {
+            const prev = readTextFile(target.abs, FILE_TOOL_READ_MAX_CHARS * 4)
+            if (!prev.binary) beforeText = prev.text
+          } catch {
+            /* snapshot stays empty */
+          }
+        }
         try {
           fs.mkdirSync(path.dirname(target.abs), { recursive: true })
           fs.writeFileSync(target.abs, content, 'utf8')
         } catch (err) {
           return errorResult(`Could not write ${display}: ${err instanceof Error ? err.message : String(err)}`)
         }
+        if (vaultDir) saveEditSnapshot(vaultDir, display, beforeText, { created: !exists })
         const verb = exists ? 'Updated' : 'Wrote'
         return `${verb} ${display} (${bytes} bytes).\n${flowrFilePill(display)}`
       },
@@ -345,6 +357,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         } catch (err) {
           return errorResult(`Could not write ${display}: ${err instanceof Error ? err.message : String(err)}`)
         }
+        if (vaultDir) saveEditSnapshot(vaultDir, display, text, { created: false })
         return `Replaced ${replaced} occurrence${replaced === 1 ? '' : 's'} in ${display}.\n${flowrFilePill(display)}`
       },
     },

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronRight, FileText, Lightbulb, ListChecks, Loader2, Terminal, type LucideIcon } from 'lucide-react'
+import { ChevronRight, FileDiff, FileText, Lightbulb, ListChecks, Loader2, Terminal, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip } from '@/components/layout/Tooltip'
 import type { UiToolCall } from '@/data/chatStore'
@@ -10,6 +10,7 @@ import { formatTokens } from '@/lib/chat/meter'
 import { describeCodeStep, describeReasoningStep, type CodeStep } from '@/lib/chat/codeLines'
 import { ElapsedTimer, PlanBlock, StatusDots, StatusText } from './StepsBlock'
 import { StepText } from './StepText'
+import { usePaneStore } from '@/data/paneStore'
 
 /**
  * Code skin (Slice 5m.8a): the same process rendered as a compact technical log —
@@ -131,6 +132,20 @@ function CodeRow({
       >
         {step.subject}
       </span>
+      {!running && (toolName === 'write_file' || toolName === 'edit_file') && step.mono && step.subject ? (
+        <button
+          type="button"
+          title="Open the diff in the side pane"
+          onClick={(e) => {
+            e.stopPropagation()
+            usePaneStore.getState().openTarget({ kind: 'diff', path: step.subject }, { keep: true })
+          }}
+          className="inline-flex h-[21px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+        >
+          <FileDiff className="h-3 w-3" strokeWidth={2} />
+          Diff
+        </button>
+      ) : null}
       <DiffStat added={step.added} removed={step.removed} />
       {step.exitCode !== undefined ? (
         <span

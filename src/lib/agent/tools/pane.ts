@@ -56,11 +56,11 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
   const openInSplit: ToolDef = {
     name: 'open_in_split',
     description:
-      'Open something in the right-hand side pane (the split work surface) so the user can see it next to the chat. It switches the split on when it is off and reuses the transient Focus tab unless keep: true (then a normal tab). Kinds: note / canvas — pass the vault path (e.g. notes/idea.md) or the exact title; skill — pass the skill name; vault_file — a file inside the vault (assets/…, projects/…), pass its path; file — any text, image, PDF or HTML file inside the vault, your home folder or allowed roots (absolute path or vault-relative); url — an http(s) address (opens the Preview tab, e.g. a dev server on localhost). Use it for deliverables and things worth seeing beside the work; do not re-open the note the user is already editing. Returns the opened target plus a pill link to cite in your answer.',
+      'Open something in the right-hand side pane (the split work surface) so the user can see it next to the chat. It switches the split on when it is off and reuses the transient Focus tab unless keep: true (then a normal tab). Kinds: note / canvas — pass the vault path (e.g. notes/idea.md) or the exact title; skill — pass the skill name; vault_file — a file inside the vault (assets/…, projects/…), pass its path; file — any text, image, PDF or HTML file inside the vault, your home folder or allowed roots (absolute path or vault-relative); diff — the diff of a text file the agent wrote/edited (before the last edit vs now), pass its path; url — an http(s) address (opens the Preview tab, e.g. a dev server on localhost). Use it for deliverables and things worth seeing beside the work; do not re-open the note the user is already editing. Returns the opened target plus a pill link to cite in your answer.',
     parameters: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['note', 'canvas', 'skill', 'vault_file', 'file', 'url'], description: 'What to open.' },
+        kind: { type: 'string', enum: ['note', 'canvas', 'skill', 'vault_file', 'file', 'url', 'diff'], description: 'What to open.' },
         path: { type: 'string', description: 'Vault path (note/canvas) or file path (vault_file/file).' },
         title: { type: 'string', description: 'Exact note/canvas title when you do not know the path.' },
         name: { type: 'string', description: 'Skill name (kind: skill).' },
@@ -118,6 +118,11 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
           return errorResult(`"${rawPath}" is not inside the vault — use kind: file for files outside the vault.`)
         }
         target = { kind: 'file', path: displayPath(res.file) }
+      } else if (kind === 'diff') {
+        if (!rawPath) return errorResult('path is required for kind: diff.')
+        const res = resolveFileTarget(vaultDir, rawPath, { roots: await allowedRoots(deps.repo, vaultDir) })
+        if (!res.ok) return errorResult(res.error)
+        target = { kind: 'diff', path: displayPath(res.file) }
       } else if (kind === 'url') {
         if (!rawUrl) return errorResult('url is required for kind: url.')
         let parsed: URL
@@ -131,7 +136,7 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
         }
         target = { kind: 'preview', url: parsed.toString() }
       } else {
-        return errorResult('kind must be one of: note, canvas, skill, vault_file, file, url.')
+        return errorResult('kind must be one of: note, canvas, skill, vault_file, file, url, diff.')
       }
 
       emitAction(ctx, { kind: 'open_in_split', target, ...(keep ? { keep: true } : {}) })

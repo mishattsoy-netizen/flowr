@@ -73,6 +73,7 @@ export type UiActionTarget =
   | { kind: 'note' | 'canvas'; path?: string; title?: string }
   | { kind: 'skill'; name: string }
   | { kind: 'file'; path: string; title?: string }
+  | { kind: 'diff'; path: string; title?: string }
   | { kind: 'preview'; url?: string }
 
 export type UiAction =

@@ -5,6 +5,7 @@ import * as path from 'node:path'
 import type { ApprovalRequest, ToolContext, ToolDef } from '../engine'
 import { createFileTools, FILE_TOOL_LIST_MAX, FILE_TOOL_READ_MAX_CHARS, FILE_TOOL_WRITE_MAX_BYTES } from './files'
 import { resolveDirTarget, resolveWriteTarget, rootsFromConfig } from '@/lib/files/access'
+import { readEditSnapshot } from '@/lib/files/editSnapshots'
 
 let base: string
 let vaultDir: string
@@ -468,5 +469,22 @@ describe('Flowr-managed tool boundary (create_content vs write_file)', () => {
     expect(isError(await call('write_file', { path: 'assets/report.html', content: '<p>x</p>' }))).toBe(false)
     expect(isError(await call('write_file', { path: 'documents/brief.txt', content: 'ok' }))).toBe(false)
     expect(isError(await call('write_file', { path: 'skills/tdd/references/guide.md', content: 'ref' }))).toBe(false)
+  })
+})
+
+describe('pre-edit snapshots for diff tabs (5m.8c)', () => {
+  it('write_file records an empty before for a new file and the previous content on overwrite', async () => {
+    await call('write_file', { path: 'assets/snap-a.txt', content: 'one\ntwo\n' })
+    expect(readEditSnapshot(vaultDir, 'assets/snap-a.txt')).toMatchObject({ before: '', created: true })
+    await call('write_file', { path: 'assets/snap-a.txt', content: 'one\nTWO\n', overwrite: true })
+    expect(readEditSnapshot(vaultDir, 'assets/snap-a.txt')).toMatchObject({ before: 'one\ntwo\n', created: false })
+  })
+
+  it('edit_file records the content before the replacement', async () => {
+    await call('write_file', { path: 'assets/snap-b.txt', content: 'alpha\nbeta\n' })
+    await call('edit_file', { path: 'assets/snap-b.txt', old: 'beta', new: 'gamma' })
+    const snap = readEditSnapshot(vaultDir, 'assets/snap-b.txt')
+    expect(snap?.before).toBe('alpha\nbeta\n')
+    expect(snap?.created).toBe(false)
   })
 })

@@ -89,6 +89,7 @@ function isValidTarget(v: unknown): v is PaneTarget {
   if (t.kind === 'preview') return t.url === undefined || typeof t.url === 'string'
   if (t.kind === 'skill') return typeof t.name === 'string' && t.name.length > 0
   if (t.kind === 'file') return typeof t.path === 'string' && t.path.length > 0
+  if (t.kind === 'diff') return typeof t.path === 'string' && t.path.length > 0
   return false
 }
 

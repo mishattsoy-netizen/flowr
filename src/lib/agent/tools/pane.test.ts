@@ -121,7 +121,7 @@ describe('open_in_split', () => {
 
   it('requires a vault and a known kind', async () => {
     expect(JSON.parse(await call('open_in_split', { kind: 'note', path: 'notes/idea.md' }, { noVault: true })).error).toContain('No vault')
-    expect(JSON.parse(await call('open_in_split', { kind: 'diff' })).error).toContain('kind must be one of')
+    expect(JSON.parse(await call('open_in_split', { kind: 'bogus' })).error).toContain('kind must be one of')
   })
 })
 
@@ -140,4 +140,13 @@ describe('close_split / set_split', () => {
     expect(JSON.parse(out).error).toBeTruthy()
     expect(uiEvents()).toEqual([])
   })
+
+  it('open_in_split kind diff opens the diff tab of an existing file', async () => {
+    const out = await call('open_in_split', { kind: 'diff', path: 'assets/report.md' })
+    expect(out).toContain('Opened report.md')
+    expect(uiEvents()).toContainEqual({ kind: 'open_in_split', target: { kind: 'diff', path: 'assets/report.md' } })
+    const missing = await call('open_in_split', { kind: 'diff', path: 'assets/nope.txt' })
+    expect(missing).toContain('File not found')
+  })
+
 })

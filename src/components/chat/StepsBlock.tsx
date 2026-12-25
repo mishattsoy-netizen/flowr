@@ -43,6 +43,8 @@ import { isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { VaultRefPill } from './VaultRefPill'
 import { StepText } from './StepText'
 import { openUrlInBrowserPane } from '@/lib/openTargets'
+import { usePaneStore } from '@/data/paneStore'
+import { FileDiff } from 'lucide-react'
 import { parseDeleteConfirmation, type DeleteItem } from './DeleteConfirmCard'
 
 const KIND_ICON: Record<ToolKind, LucideIcon> = {
@@ -599,6 +601,10 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
       ? parseVaultRefs(tool.detail)
       : []
   const shell = !running && tool.name === 'run_command' ? parseShellResult(text) : null
+  const diffPath =
+    tool.name === 'write_file' || tool.name === 'edit_file'
+      ? String(((tool.args ?? {}) as Record<string, unknown>).path ?? '')
+      : ''
   const shellArgs =
     tool.name === 'run_command' && tool.args && typeof tool.args === 'object' ? (tool.args as Record<string, unknown>) : null
   const shellDescription = typeof shellArgs?.description === 'string' ? shellArgs.description.trim() : ''
@@ -653,6 +659,20 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               </Tooltip>
             ) : null}
             {showHint ? <StepText text={hint} className="min-w-0 text-[14px] text-[var(--bone-60)]" /> : null}
+            {!running && (tool.name === 'write_file' || tool.name === 'edit_file') && diffPath ? (
+              <button
+                type="button"
+                title="Open the diff in the side pane"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  usePaneStore.getState().openTarget({ kind: 'diff', path: diffPath }, { keep: true })
+                }}
+                className="inline-flex h-[21px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+              >
+                <FileDiff className="h-3 w-3" strokeWidth={2} />
+                Diff
+              </button>
+            ) : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
             {brainRefs.map((r, i) => (

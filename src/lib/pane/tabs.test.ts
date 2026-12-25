@@ -126,4 +126,10 @@ describe('pane tab rules', () => {
     // small sets are all visible
     expect(visibleStripTabs(ordered.slice(0, 2), null, 4)).toEqual({ visible: ordered.slice(0, 2), hidden: [] })
   })
+
+  it('diff targets dedupe by path and title by file name', () => {
+    expect(targetKey({ kind: 'diff', path: 'src/App.tsx' })).toBe('diff:src/app.tsx')
+    expect(targetTitle({ kind: 'diff', path: 'assets/documents/report.pdf' })).toBe('report.pdf')
+  })
+
 })

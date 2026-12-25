@@ -70,6 +70,13 @@ export async function applyUiAction(raw: unknown): Promise<void> {
         pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) }, { keep: true })
         return
       }
+      if (tkind === 'diff') {
+        const path = str(target.path)
+        if (!path) return
+        const title = str(target.title)
+        pane.openTarget({ kind: 'diff', path, ...(title ? { title } : {}) }, { keep: true })
+        return
+      }
       if (tkind === 'preview') {
         const url = str(target.url)
         pane.openTarget({ kind: 'preview', ...(url ? { url } : {}) })
