@@ -46,7 +46,11 @@ function persist(state: { zoom: number; cookieMode: BrowserCookieMode; permissio
     }
   }).flowrDesktop
   try {
-    void desktop?.browserSetSettings?.({ cookies: state.cookieMode, permissions: state.permissions })
+    // Main-process handlers may be absent until Electron is restarted after an update; swallow
+    // that rejection so it never surfaces as an unhandled runtime error in the UI.
+    void Promise.resolve(
+      desktop?.browserSetSettings?.({ cookies: state.cookieMode, permissions: state.permissions }),
+    ).catch(() => {})
   } catch {
     /* older desktop build */
   }
@@ -143,7 +147,7 @@ export const useBrowserSettingsStore = create<BrowserSettingsStore>()((set, get)
         return
       }
     } catch {
-      /* fall through to web fallback */
+      /* handler missing in an older Electron main process — fall through to web fallback */
     }
     try {
       window.localStorage.removeItem('flowr.browser.url')
