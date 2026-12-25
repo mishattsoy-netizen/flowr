@@ -181,10 +181,15 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     }
     // Sessions picked from the sidebar are viewed without becoming header tabs — only chats
     // added manually (Open in new tab / chat +) appear in the strip.
-    if (mode === 'temp') {
-      list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false) })
-    } else if (mode === 'new') {
-      list.push({ key: 'new', kind: 'new', title: 'New chat', active: true, dot: dotFor(undefined, sessions['new'], false) })
+    // From a draft/temp tab, switching to a real session hides the draft immediately while the
+    // session loads (the new tab is already highlighted via pendingActiveId) — no extra draft tab
+    // flashing and shifting the strip.
+    if (!pendingActiveId) {
+      if (mode === 'temp') {
+        list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false) })
+      } else if (mode === 'new') {
+        list.push({ key: 'new', kind: 'new', title: 'New chat', active: true, dot: dotFor(undefined, sessions['new'], false) })
+      }
     }
     // Follow the unified header order for chats too — including draft/temp tabs — so a dragged
     // "New chat" / temporary tab stays where it was dropped in both fullscreen and split columns.
@@ -194,7 +199,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
       .filter((id): id is string => !!id)
     const ordered = orderedKeys.map((k) => byKey.get(k)).filter((t): t is SessionTab => !!t)
     return ordered.length === list.length ? ordered : list
-  }, [openIds, conversations, shownActiveChatId, mode, sessions, interrupted, headerTabOrder])
+  }, [openIds, conversations, shownActiveChatId, mode, sessions, interrupted, headerTabOrder, pendingActiveId])
 
   useEffect(() => {
     if (pendingActiveId && activeChatId === pendingActiveId) {
