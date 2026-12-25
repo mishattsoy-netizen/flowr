@@ -6,7 +6,7 @@ import { useStore } from "@/data/store";
 import { VAULTS_CHANGED_EVENT, switchVaultAndReload, vaultClient, type VaultListing, type VaultStats } from "@/data/vaultClient";
 import { formatBytes } from "./catalog";
 import { Segmented, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, TextInput } from "./kit";
-import { localClient, type LocalConfigState } from "@/data/localClient";
+import { localClient, peekLocalConfigCache, type LocalConfigState } from "@/data/localClient";
 
 /**
  * Settings → System: where files live, storage use, the search index and
@@ -115,9 +115,10 @@ export function SystemPage() {
   const [canReveal, setCanReveal] = useState(false);
   const [vaults, setVaults] = useState<VaultListing[] | null>(null);
   const [vaultBusy, setVaultBusy] = useState<string | null>(null);
-  const [shell, setShell] = useState<ShellCfg | null>(null);
+  const cachedShell = peekLocalConfigCache()?.shell ?? null;
+  const [shell, setShell] = useState<ShellCfg | null>(cachedShell);
   const [shellBusy, setShellBusy] = useState(false);
-  const [timeoutText, setTimeoutText] = useState("");
+  const [timeoutText, setTimeoutText] = useState(() => String(cachedShell?.timeout_s ?? 30));
   const [backups, setBackups] = useState<Array<{ id: string; category: string; target: string; bytes: number; modifiedAt: string }>>([]);
   const [diagBusy, setDiagBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState<string | null>(null);
@@ -189,7 +190,7 @@ export function SystemPage() {
       const [boot, st, cfg] = await Promise.all([
         vaultClient.bootstrap(),
         vaultClient.stats().catch(() => null),
-        localClient.getConfig().catch(() => null),
+        localClient.getConfig({ base: true }).catch(() => null),
       ]);
       setVaultPath(boot.vault.path);
       if (st) setStats(st);

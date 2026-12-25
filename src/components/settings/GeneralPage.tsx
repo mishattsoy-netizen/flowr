@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
-import { localClient } from "@/data/localClient";
+import { localClient, peekLocalConfigCache } from "@/data/localClient";
 import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
 import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Segmented, Select, TextInput } from "./kit";
 import { Code, MessageCircle } from "lucide-react";
@@ -20,19 +20,23 @@ const TIMEOUT_OPTIONS = [
 ];
 
 export function GeneralPage() {
-  const [name, setName] = useState("");
-  const [savedName, setSavedName] = useState("");
-  const [onLaunch, setOnLaunch] = useState<"last" | "home">("last");
-  const [confirmDelete, setConfirmDelete] = useState(true);
+  // Paint instantly from the session config cache; the fresh base config lands in the background.
+  const cached = peekLocalConfigCache();
+  const cachedView = cached?.ui?.startup?.view;
+  const cachedEngine = cached?.ui?.browser?.search_engine;
+  const [name, setName] = useState(cached?.profile?.name ?? "");
+  const [savedName, setSavedName] = useState(cached?.profile?.name ?? "");
+  const [onLaunch, setOnLaunch] = useState<"last" | "home">(cachedView === "home" ? "home" : "last");
+  const [confirmDelete, setConfirmDelete] = useState(cached?.ui?.confirm_delete !== false);
   const chatSettings = useChatStore((s) => s.chatSettings);
   const setChatSettings = useChatStore((s) => s.setChatSettings);
   const [savingChat, setSavingChat] = useState(false);
-  const [searchEngine, setSearchEngine] = useState<SearchEngineId>("duckduckgo");
+  const [searchEngine, setSearchEngine] = useState<SearchEngineId>(isSearchEngine(cachedEngine) ? cachedEngine : "duckduckgo");
 
   useEffect(() => {
     let alive = true;
     void localClient
-      .getConfig()
+      .getConfig({ base: true })
       .then((cfg) => {
         if (!alive) return;
         const se = cfg?.ui?.browser?.search_engine;

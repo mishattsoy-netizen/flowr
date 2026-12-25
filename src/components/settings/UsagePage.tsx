@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { localClient, type ModelPricingState } from "@/data/localClient";
+import { peekLocalConfigCache, fetchFullConfigShared, type ModelPricingState } from "@/data/localClient";
 import { estimateUsageCost, summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
 import { Segmented, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
 import { Tooltip } from "@/components/layout/Tooltip";
@@ -79,7 +79,12 @@ export function UsagePage() {
   const [quota, setQuota] = useState<ProviderQuota | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [pricingByKey, setPricingByKey] = useState<Record<string, ModelPricingState | null>>({});
+  const [pricingByKey, setPricingByKey] = useState<Record<string, ModelPricingState | null>>(() => {
+    // Pricing comes from the model catalog — paint with whatever the session already loaded.
+    const out: Record<string, ModelPricingState | null> = {};
+    for (const [key, meta] of Object.entries(peekLocalConfigCache()?.modelMeta ?? {})) out[key] = meta.pricing ?? null;
+    return out;
+  });
   const [budget, setBudget] = useState(() => loadPref("flowr.usage.budget") ?? "10");
   const [warn, setWarn] = useState(() => {
     const v = loadPref("flowr.usage.warn");
@@ -115,8 +120,8 @@ export function UsagePage() {
 
   useEffect(() => {
     let live = true;
-    void localClient
-      .getConfig()
+    // Model catalogs / pricing load in the background — usage itself never waits on provider probes.
+    void fetchFullConfigShared()
       .then((c) => {
         if (!live) return;
         const out: Record<string, ModelPricingState | null> = {};

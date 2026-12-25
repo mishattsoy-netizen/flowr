@@ -8,6 +8,11 @@ import {
   KEY_TEST_TARGET,
   LOCAL_SERVERS,
   localClient,
+  peekLocalConfigCache,
+  cacheLocalConfig,
+  fallbackLocalConfig,
+  mergeBaseConfig,
+  fetchFullConfigShared,
   type KeysState,
   type LocalConfigState,
   type LocalProviderId,
@@ -159,7 +164,8 @@ const BROWSE_GROUPS: Array<{ label: string; items: BrowseItem[] }> = [
 ];
 
 export function ProvidersPage() {
-  const [cfg, setCfg] = useState<LocalConfigState | null>(null);
+  // Paint instantly from the session cache or safe defaults; config + provider probes land in the background.
+  const [cfg, setCfg] = useState<LocalConfigState>(() => peekLocalConfigCache() ?? fallbackLocalConfig());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -181,8 +187,17 @@ export function ProvidersPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    // 1) Fast base state (config + masked keys, no network probes) → correct rows immediately.
     try {
-      setCfg(await localClient.getConfig());
+      const base = await localClient.getConfig({ base: true });
+      setCfg((prev) => mergeBaseConfig(prev, base));
+    } catch {
+      /* the background full fetch below reports failures */
+    }
+    // 2) Full state with provider probes / model catalogs arrives quietly and updates reachability.
+    try {
+      const full = await fetchFullConfigShared();
+      setCfg(full);
     } catch (err) {
       setLoadError(errorText(err));
     } finally {
@@ -357,16 +372,8 @@ export function ProvidersPage() {
     else setDraft("");
   };
 
-  if (loading && !cfg) return <p className="text-[14px] text-[var(--bone-60)]">Loading providers…</p>;
-  if (loadError && !cfg) {
-    return (
-      <div className="space-y-3">
-        <p className="text-[14px] text-[#CC3925]">{loadError}</p>
-        <SettingsButton onClick={() => void load()}>Retry</SettingsButton>
-      </div>
-    );
-  }
-  if (!cfg) return null;
+  const cfgNull = !cfg;
+  if (cfgNull) return null;
 
   const localConnected = LOCAL_SERVERS.filter((s) => cfg.local[s.id].reachable);
   const keysConnected = KEY_PROVIDERS.filter((p) => cfg.keys[p.key]?.configured);
@@ -426,6 +433,17 @@ export function ProvidersPage() {
       title="Providers"
       lead="Connect the AI models and web search you want Flowr to use. Local models need no key; everything else is one key or one address away."
     >
+      {loadError ? (
+        <SettingsNote>
+          <span className="text-[#CC3925]">{loadError}</span>{" "}
+          <button type="button" className="underline underline-offset-2 hover:text-[var(--bone-100)]" onClick={() => void load()}>
+            Retry
+          </button>
+        </SettingsNote>
+      ) : null}
+      {loading ? (
+        <SettingsNote>Checking local model servers in the background — this list updates on its own.</SettingsNote>
+      ) : null}
       <SettingsSection label="Connected">
         {connectedCount === 0 ? (
           <div className="px-4 py-6 text-center">

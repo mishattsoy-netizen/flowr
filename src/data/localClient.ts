@@ -161,6 +161,7 @@ export const KEY_TEST_TARGET: Partial<Record<ProviderKeyName, TestTarget>> = {
 };
 
 let lastConfigCache: LocalConfigState | null = null;
+let inflightFull: Promise<LocalConfigState> | null = null;
 
 /** Last fully-loaded config from this session (models paid for in a previous background fetch). */
 export function peekLocalConfigCache(): LocalConfigState | null {
@@ -169,6 +170,84 @@ export function peekLocalConfigCache(): LocalConfigState | null {
 
 export function cacheLocalConfig(cfg: LocalConfigState): void {
   lastConfigCache = cfg;
+}
+
+/** Safe defaults so settings pages paint immediately before any config arrives (no loading screen). */
+export function fallbackLocalConfig(): LocalConfigState {
+  const notConfigured = { configured: false, last4: null };
+  return {
+    vaultPath: "",
+    model: {
+      provider: "ollama",
+      model: "",
+      temperature: 0.7,
+      fallbacks: [],
+      favourite_models: [],
+      hidden_models: [],
+      picker_icons: true,
+    },
+    web: { backend: "ddgs" },
+    localUrls: { ollama_url: "http://127.0.0.1:11434", lmstudio_url: "http://127.0.0.1:1234" },
+    agent: { auto_compress_at: 0.9, preset: "default", overrides: {} },
+    shell: { mode: "ask", allow: [], deny: [], timeout_s: 30 },
+    personalization: { instructions: "", about_you: "" },
+    memory: {
+      saving: "default",
+      ask_before: true,
+      suggest_related: true,
+      budget_preset: "default",
+      total_tokens: 2000,
+      per_memory_tokens: 400,
+      background_model: "auto",
+    },
+    local: {
+      ollama: { url: "http://127.0.0.1:11434", reachable: false, models: [] },
+      lmstudio: { url: "http://127.0.0.1:1234", reachable: false, models: [] },
+    },
+    cloud: { openrouter: [], gemini: [] },
+    modelMeta: {},
+    keys: {
+      OPENROUTER_API_KEY: notConfigured,
+      GEMINI_API_KEY: notConfigured,
+      BRAVE_SEARCH_API_KEY: notConfigured,
+      EXA_API_KEY: notConfigured,
+      TAVILY_API_KEY: notConfigured,
+      FIRECRAWL_API_KEY: notConfigured,
+    },
+  };
+}
+
+/** Apply fast base state (fresh settings/keys) without wiping model catalogs already loaded in the background. */
+export function mergeBaseConfig(prev: LocalConfigState, base: LocalConfigState): LocalConfigState {
+  const keepLocal =
+    prev.local.ollama.reachable ||
+    prev.local.lmstudio.reachable ||
+    (prev.local.ollama.models?.length ?? 0) + (prev.local.lmstudio.models?.length ?? 0) > 0;
+  const keepCloud = (prev.cloud?.openrouter?.length ?? 0) + (prev.cloud?.gemini?.length ?? 0) > 0;
+  const keepMeta = !!prev.modelMeta && Object.keys(prev.modelMeta).length > 0;
+  if (!keepLocal && !keepCloud && !keepMeta) return base;
+  return {
+    ...base,
+    local: keepLocal ? prev.local : base.local,
+    cloud: keepCloud ? prev.cloud : base.cloud,
+    modelMeta: keepMeta ? prev.modelMeta : base.modelMeta,
+  };
+}
+
+/** Shared full-config fetch: concurrent callers (Models + Providers opening together) share one round of probes. */
+export function fetchFullConfigShared(): Promise<LocalConfigState> {
+  if (!inflightFull) {
+    inflightFull = localClient
+      .getConfig()
+      .then((cfg) => {
+        cacheLocalConfig(cfg);
+        return cfg;
+      })
+      .finally(() => {
+        inflightFull = null;
+      });
+  }
+  return inflightFull;
 }
 
 export const localClient = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { localClient } from "@/data/localClient";
+import { localClient, peekLocalConfigCache } from "@/data/localClient";
 import { useChatStore } from "@/data/chatStore";
 import {
   ACCENT_COLORS,
@@ -38,7 +38,10 @@ const ACCENTS = (Object.keys(ACCENT_COLORS) as AppearanceAccent[]).map((id) => (
 
 export function AppearancePage() {
   const [appearance, setAppearance] = useState<AppearanceSettings>(() => getAppearance());
-  const [contextBar, setContextBar] = useState<"linear" | "circle" | "percent">("linear");
+  const [contextBar, setContextBar] = useState<"linear" | "circle" | "percent">(() => {
+    const cb = peekLocalConfigCache()?.ui?.chat?.context_bar;
+    return cb === "circle" || cb === "percent" ? cb : "linear";
+  });
   const [zoomAvailable, setZoomAvailable] = useState(false);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function AppearancePage() {
     });
     void (async () => {
       try {
-        const c = await localClient.getConfig();
+        const c = await localClient.getConfig({ base: true });
         if (!alive) return;
         setContextBar(c.ui?.chat.context_bar === "circle" ? "circle" : c.ui?.chat.context_bar === "percent" ? "percent" : "linear");
       } catch {

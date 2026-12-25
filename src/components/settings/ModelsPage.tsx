@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { localClient, peekLocalConfigCache, cacheLocalConfig, type AIProviderId, type LocalConfigState } from "@/data/localClient";
+import { localClient, peekLocalConfigCache, cacheLocalConfig, fallbackLocalConfig, mergeBaseConfig, fetchFullConfigShared, type AIProviderId, type LocalConfigState } from "@/data/localClient";
 import { PRESETS, PRESET_IDS, PRESET_META, type AgentPresetId } from "@/lib/agent/presets";
 import {
   FOCUS_RING,
@@ -50,67 +50,6 @@ interface ModelOption {
   model: string;
   label: string;
   providerLabel: string;
-}
-
-/** Safe defaults so the Models page paints immediately before config arrives (no loading screen). */
-function fallbackConfig(): LocalConfigState {
-  const notConfigured = { configured: false, last4: null };
-  return {
-    vaultPath: "",
-    model: {
-      provider: "ollama",
-      model: "",
-      temperature: 0.7,
-      fallbacks: [],
-      favourite_models: [],
-      hidden_models: [],
-      picker_icons: true,
-    },
-    web: { backend: "ddgs" },
-    localUrls: { ollama_url: "http://127.0.0.1:11434", lmstudio_url: "http://127.0.0.1:1234" },
-    agent: { auto_compress_at: 0.9, preset: "default", overrides: {} },
-    shell: { mode: "ask", allow: [], deny: [], timeout_s: 30 },
-    personalization: { instructions: "", about_you: "" },
-    memory: {
-      saving: "default",
-      ask_before: true,
-      suggest_related: true,
-      budget_preset: "default",
-      total_tokens: 2000,
-      per_memory_tokens: 400,
-      background_model: "auto",
-    },
-    local: {
-      ollama: { url: "http://127.0.0.1:11434", reachable: false, models: [] },
-      lmstudio: { url: "http://127.0.0.1:1234", reachable: false, models: [] },
-    },
-    cloud: { openrouter: [], gemini: [] },
-    modelMeta: {},
-    keys: {
-      OPENROUTER_API_KEY: notConfigured,
-      GEMINI_API_KEY: notConfigured,
-      BRAVE_SEARCH_API_KEY: notConfigured,
-      EXA_API_KEY: notConfigured,
-      TAVILY_API_KEY: notConfigured,
-      FIRECRAWL_API_KEY: notConfigured,
-    },
-  };
-}
-
-/** Apply fast base state (fresh settings/keys) without wiping model catalogs already loaded. */
-function mergeBaseInto(prev: LocalConfigState, base: LocalConfigState): LocalConfigState {
-  const keepLocal =
-    (prev.local.ollama.models?.length ?? 0) + (prev.local.lmstudio.models?.length ?? 0) > 0;
-  const keepCloud =
-    (prev.cloud?.openrouter?.length ?? 0) + (prev.cloud?.gemini?.length ?? 0) > 0;
-  const keepMeta = !!prev.modelMeta && Object.keys(prev.modelMeta).length > 0;
-  if (!keepLocal && !keepCloud && !keepMeta) return base;
-  return {
-    ...base,
-    local: keepLocal ? prev.local : base.local,
-    cloud: keepCloud ? prev.cloud : base.cloud,
-    modelMeta: keepMeta ? prev.modelMeta : base.modelMeta,
-  };
 }
 
 function availableModels(cfg: LocalConfigState): ModelOption[] {
@@ -197,7 +136,7 @@ function groupModelOptions<T extends { key: string; provider: AIProviderId; labe
 
 export function ModelsPage() {
   const initialCfgRef = useRef<LocalConfigState | null>(null);
-  if (!initialCfgRef.current) initialCfgRef.current = peekLocalConfigCache() ?? fallbackConfig();
+  if (!initialCfgRef.current) initialCfgRef.current = peekLocalConfigCache() ?? fallbackLocalConfig();
   const [cfg, setCfg] = useState<LocalConfigState>(initialCfgRef.current);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -246,10 +185,10 @@ export function ModelsPage() {
     // base-config fetch. The page renders immediately from cache/defaults; base updates the
     // settings/keys as soon as it lands and the full catalog fills in quietly afterwards.
     const basePromise = localClient.getConfig({ base: true });
-    const fullPromise = localClient.getConfig();
+    const fullPromise = fetchFullConfigShared();
     try {
       const base = await basePromise;
-      setCfg((prev) => mergeBaseInto(prev, base));
+      setCfg((prev) => mergeBaseConfig(prev, base));
       applyRuntimeFields(base);
     } catch {
       /* the full fetch below reports failures */

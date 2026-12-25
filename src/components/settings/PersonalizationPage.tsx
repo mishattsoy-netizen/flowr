@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LibraryBig, RotateCcw } from "lucide-react";
 import { useStore } from "@/data/store";
-import { localClient } from "@/data/localClient";
+import { localClient, peekLocalConfigCache } from "@/data/localClient";
 import {
   SettingsButton,
   SettingsPage,
@@ -55,15 +55,19 @@ function Field({
 }
 
 export function PersonalizationPage() {
-  const [instructions, setInstructions] = useState("");
-  const [aboutYou, setAboutYou] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  // Paint instantly from the session config cache; the fresh base config lands in the background.
+  const cached = peekLocalConfigCache()?.personalization;
+  const [instructions, setInstructions] = useState(cached?.instructions ?? "");
+  const [aboutYou, setAboutYou] = useState(cached?.about_you ?? "");
+  const [loaded, setLoaded] = useState(!!cached);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef({ instructions: "", aboutYou: "" });
+  const latest = useRef({ instructions: cached?.instructions ?? "", aboutYou: cached?.about_you ?? "" });
   /** True while an edit is waiting on the debounce timer — flushed on unmount so a quick close never drops it. */
   const dirty = useRef(false);
+  /** True once the user edited during this visit — stops a late background load from overwriting their typing. */
+  const touched = useRef(false);
 
   const closeModal = useStore((s) => s.closeModal);
   const setActiveEntityId = useStore((s) => s.setActiveEntityId);
@@ -71,14 +75,17 @@ export function PersonalizationPage() {
   useEffect(() => {
     let live = true;
     void localClient
-      .getConfig()
+      .getConfig({ base: true })
       .then((cfg) => {
         if (!live) return;
         const ins = cfg.personalization?.instructions ?? "";
         const about = cfg.personalization?.about_you ?? "";
-        setInstructions(ins);
-        setAboutYou(about);
-        latest.current = { instructions: ins, aboutYou: about };
+        // Don't stomp on what the user already typed while the base config was in flight.
+        if (!touched.current) {
+          setInstructions(ins);
+          setAboutYou(about);
+          latest.current = { instructions: ins, aboutYou: about };
+        }
         setLoaded(true);
       })
       .catch(() => {
@@ -99,6 +106,7 @@ export function PersonalizationPage() {
 
   const scheduleSave = (nextInstructions: string, nextAbout: string) => {
     latest.current = { instructions: nextInstructions, aboutYou: nextAbout };
+    touched.current = true;
     dirty.current = true;
     setError(null);
     if (timer.current) clearTimeout(timer.current);

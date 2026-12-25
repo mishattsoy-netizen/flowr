@@ -34,7 +34,6 @@ function updaterBridge(): UpdaterBridge | undefined {
 export function AboutPage() {
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [channel, setChannel] = useState<UpdateChannel>("alpha");
-  const [loaded, setLoaded] = useState(false);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<UpdateCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +56,6 @@ export function AboutPage() {
         void updaterBridge()?.configure?.({ auto, channel: ch });
       })
       .catch(() => {})
-      .finally(() => { if (alive) setLoaded(true); });
     return () => { alive = false; };
   }, []);
 
@@ -161,7 +159,7 @@ export function AboutPage() {
           title="Check for updates"
           description={checkDescription}
           control={
-            <SettingsButton variant="secondary" disabled={checking || !loaded} onClick={() => void check()}>
+            <SettingsButton variant="secondary" disabled={checking} onClick={() => void check()}>
               <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} strokeWidth={2} />
               {checking ? "Checking…" : "Check now"}
             </SettingsButton>
