@@ -273,6 +273,10 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const dropAnimTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The board root, used to clear Safari's stuck `:hover` after a drop (below).
   const boardRef = useRef<HTMLDivElement>(null);
+  // Board side offset: try 30px first (minimal) so the five columns still fit without a
+  // horizontal scroll; if they scroll even at 30px, keep the roomier 40px.
+  const boardScrollRef = useRef<HTMLDivElement>(null);
+  const [boardOffset, setBoardOffset] = useState(40);
   // The dragged card's gap height is captured once on dragStart and cached
   // here so move handlers don't read 0 from the hidden element.
   const heightRef = useRef(0);
@@ -741,6 +745,17 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     });
   }, [entities, hiddenEntityIds, activeSpaceId, spaces]);
 
+  useEffect(() => {
+    const el = boardScrollRef.current;
+    if (!el) return;
+    const BOARD_COLS = 5 * 300 + 4 * 12; // column widths + gaps (KanbanColumn w-[300px], gap-3)
+    const measure = () => setBoardOffset(el.clientWidth >= BOARD_COLS + 2 * 30 ? 30 : 40);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   // Tags present on the current board, for the Filters popup.
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
@@ -968,9 +983,9 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         </div>,
         document.body
       )}
-      <div className="flex-1 overflow-x-auto min-h-0 pb-0">
+      <div ref={boardScrollRef} className="flex-1 overflow-x-auto min-h-0 pb-0">
         <div className="flex gap-3 h-full min-w-max">
-            <div className="w-7 shrink-0" />
+            <div className="shrink-0" style={{ width: boardOffset - 12 }} />
             {COLUMN_KEYS.map((id) => {
               let title = '';
               switch (id) {
@@ -998,7 +1013,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
                 />
               );
             })}
-            <div className="w-7 shrink-0" />
+            <div className="shrink-0" style={{ width: boardOffset - 12 }} />
           </div>
         </div>
       <TaskContextMenu onMoveToColumn={moveTasksToColumn} onMoveByOne={moveTaskByOne} />
