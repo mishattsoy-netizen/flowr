@@ -358,6 +358,7 @@ describe('config and env', () => {
         context_bar: 'linear',
         tool_cards: 'keep',
         tool_card_timeout_min: 3,
+        mode: 'chat',
       },
       activity_island: true,
       startup: { view: 'last' },

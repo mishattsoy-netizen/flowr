@@ -215,8 +215,10 @@ export const FlowrConfig = z
             tool_cards: z.enum(['keep', 'hide']).default('keep'),
             /** Minutes before pending question/delete/approval cards auto-cancel (0 = wait forever). */
             tool_card_timeout_min: z.number().min(0).max(120).default(3),
+            /** Process rendering skin (5m.8a): chat = tucked readable steps, code = technical log. */
+            mode: z.enum(['chat', 'code']).default('chat'),
           })
-          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 }),
+          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' }),
         /** Sidebar activity island (live runs, approvals, questions, errors). */
         activity_island: z.boolean().default(true),
         /** Which view Flowr opens after the vault loads. */
@@ -256,7 +258,7 @@ export const FlowrConfig = z
           .default({ search_engine: 'duckduckgo' }),
       })
       .default({
-        chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3 },
+        chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' },
         activity_island: true,
         startup: { view: 'last' },
         confirm_delete: true,

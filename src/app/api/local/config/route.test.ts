@@ -312,7 +312,7 @@ describe('/api/local/config', () => {
           notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false },
           usage: { budget: 12.345, warn_pct: 90 },
           updates: { auto: false, channel: 'beta' },
-          ui: { startup: { view: 'home' }, confirm_delete: false, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 } },
+          ui: { startup: { view: 'home' }, confirm_delete: false, chat: { mode: 'code' }, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 } },
         }),
       ),
     );
@@ -332,6 +332,11 @@ describe('/api/local/config', () => {
     expect(g1.notifications.reminder_lead_min).toBe(60);
     expect(g1.updates.channel).toBe('beta');
     expect(g1.ui.chat.tool_cards).toBe('keep');
+    expect(g1.ui.chat.mode).toBe('code');
+
+    // ui.chat.mode only accepts chat | code (5m.8a).
+    const badMode = await configRoute.PUT(req('PUT', { ui: { chat: { mode: 'fancy' } } }));
+    expect(badMode.status).toBe(400);
 
     // usage.budget can be cleared back to null.
     const cleared = await body(await configRoute.PUT(req('PUT', { usage: { budget: null } })));

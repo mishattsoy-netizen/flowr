@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient } from "@/data/localClient";
 import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
-import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select, TextInput } from "./kit";
+import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Segmented, Select, TextInput } from "./kit";
 import { SEARCH_ENGINES, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 
 /** Settings → General: name, startup behaviour, delete confirmation + saved chat card preferences. */
@@ -107,6 +107,7 @@ export function GeneralPage() {
           chat: {
             tool_cards: next.toolCards,
             tool_card_timeout_min: next.toolCardTimeoutMin,
+            mode: next.mode,
           },
         },
       });
@@ -195,6 +196,21 @@ export function GeneralPage() {
       </SettingsSection>
 
       <SettingsSection label="Chat">
+        <SettingsRow
+          title="Process style"
+          description="Chat tucks the steps of a reply into one quiet block. Code shows the same work as a technical log — writes, edits and runs with diffstats, output, time and tokens."
+          control={
+            <Segmented
+              ariaLabel="Process style"
+              value={chatSettings.mode}
+              onChange={(v) => void saveChat({ mode: v === "code" ? "code" : "chat" })}
+              options={[
+                { value: "chat", label: "Chat" },
+                { value: "code", label: "Code" },
+              ]}
+            />
+          }
+        />
         <SettingsRow
           title="Resolved tool cards in chat"
           description="After you answer questions or confirm a deletion, keep a compact expandable summary in history or hide the card automatically once it is handled."

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
+import { Segmented } from '@/components/settings/kit'
 import { useChatStore, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
@@ -436,6 +437,7 @@ export function Composer(props: ComposerProps) {
 
   const selection = useChatStore((s) => s.modelSelection)
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
+  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
@@ -928,8 +930,26 @@ export function Composer(props: ComposerProps) {
         </div>
       </div>
 
-      {/* Under the bar: context ring + model · effort */}
-      <div className="mt-1.5 flex items-center justify-end gap-0.5">
+      {/* Under the bar: Chat ↔ Code skin toggle (5m.8a) + context ring + model · effort */}
+      <div className="mt-1.5 flex items-center justify-between gap-0.5">
+        <div className="flex items-center">
+          <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500}>
+            <Segmented
+              ariaLabel="Process style"
+              value={chatProcessMode}
+              onChange={(v) => {
+                const mode = v === 'code' ? 'code' : 'chat'
+                useChatStore.getState().setChatSettings({ mode })
+                void localClient.patchConfig({ ui: { chat: { mode } } }).catch(() => {})
+              }}
+              options={[
+                { value: 'chat' as const, label: 'Chat' },
+                { value: 'code' as const, label: 'Code' },
+              ]}
+            />
+          </Tooltip>
+        </div>
+        <div className="flex min-w-0 items-center gap-0.5">
         <ContextRing
           usage={props.usage}
           estimateTokens={props.estimateTokens}
@@ -1215,6 +1235,7 @@ export function Composer(props: ComposerProps) {
               )}
             </div>
           ) : null}
+        </div>
         </div>
       </div>
 

@@ -166,6 +166,8 @@ export interface ChatDisplaySettings {
   toolCards: 'keep' | 'hide'
   /** Minutes before pending question/delete/approval cards auto-cancel. 0 = keep waiting indefinitely. */
   toolCardTimeoutMin: number
+  /** Process rendering skin (5m.8a): chat = tucked steps, code = technical log. */
+  mode: 'chat' | 'code'
 }
 
 export interface SendOptions {
@@ -253,6 +255,7 @@ export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
   contextBar: 'linear',
   toolCards: 'keep',
   toolCardTimeoutMin: 3,
+  mode: 'chat',
 }
 
 /** Map flowr.yaml `ui.chat` (snake_case, raw) → display settings with safe defaults. */
@@ -270,6 +273,7 @@ export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
     contextBar: chat.context_bar === 'circle' ? 'circle' : chat.context_bar === 'percent' ? 'percent' : 'linear',
     toolCards: chat.tool_cards === 'hide' ? 'hide' : 'keep',
     toolCardTimeoutMin: timeout,
+    mode: chat.mode === 'code' ? 'code' : 'chat',
   }
 }
 

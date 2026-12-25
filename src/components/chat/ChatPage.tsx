@@ -64,6 +64,7 @@ import {
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { CodeSteps } from './CodeSteps'
 import { PromptRail } from './PromptRail'
 import { isDesktop } from '@/lib/env'
 import { ChatHistoryPopup } from './ChatHistoryPopup'
@@ -655,12 +656,26 @@ function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
 
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
 // collapse the browser selection before the user can click Reply.
+/** Nearest earlier user prompt for an assistant reply — the code skin's log header (5m.8a). */
+function promptBefore(messages: UiMessage[], index: number): string | undefined {
+  for (let i = index - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.summary) continue
+    if (m.role === 'user') {
+      const t = m.content?.trim()
+      if (t) return t
+    }
+  }
+  return undefined
+}
+
 const MessageRow = memo(function MessageRow({
   m,
   settings,
   isLast,
   isLatest,
   agentPreset,
+  prompt,
   onPreviewAttachment,
   editingId,
   onStartEdit,
@@ -668,6 +683,8 @@ const MessageRow = memo(function MessageRow({
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
+  /** Earlier user prompt (code skin header). */
+  prompt?: string
   /** Latest settled reply (delete confirmation + capability switch cards). */
   isLast: boolean
   /** Latest message of any kind — approval cards must render while the reply is still streaming. */
@@ -708,7 +725,8 @@ const MessageRow = memo(function MessageRow({
     )
   }
   const hasSteps = !!m.reasoning || m.tools.length > 0
-  const hideProcess = !m.streaming && settings.processAfter === 'hide'
+  const codeSkin = settings.mode === 'code'
+  const hideProcess = !m.streaming && !codeSkin && settings.processAfter === 'hide'
   const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
   let deletePayload: ReturnType<typeof parseDeletePayload> = null
   let capRequest: ReturnType<typeof parseCapabilityRequest> = null
@@ -736,19 +754,34 @@ const MessageRow = memo(function MessageRow({
         </div>
       ) : null}
       {showProcess ? (
-        <StepsBlock
-          reasoning={settings.showThinking ? m.reasoning : undefined}
-          plan={m.plan ?? null}
-          tools={m.tools}
-          streaming={!!m.streaming}
-          status={m.status}
-          progress={!!m.statusProgress}
-          progressPct={m.progressPct ?? null}
-          startedAt={m.startedAt}
-          statusStartedAt={m.statusStartedAt}
-          durationMs={m.durationMs}
-          finalStatus={m.finalStatus ?? null}
-        />
+        codeSkin ? (
+          <CodeSteps
+            prompt={prompt}
+            reasoning={settings.showThinking ? m.reasoning : undefined}
+            plan={m.plan ?? null}
+            tools={m.tools}
+            streaming={!!m.streaming}
+            status={m.status}
+            startedAt={m.startedAt}
+            durationMs={m.durationMs}
+            finalStatus={m.finalStatus ?? null}
+            tokens={m.tokens ?? null}
+          />
+        ) : (
+          <StepsBlock
+            reasoning={settings.showThinking ? m.reasoning : undefined}
+            plan={m.plan ?? null}
+            tools={m.tools}
+            streaming={!!m.streaming}
+            status={m.status}
+            progress={!!m.statusProgress}
+            progressPct={m.progressPct ?? null}
+            startedAt={m.startedAt}
+            statusStartedAt={m.statusStartedAt}
+            durationMs={m.durationMs}
+            finalStatus={m.finalStatus ?? null}
+          />
+        )
       ) : null}
       {m.commentary ? (
         <div className="max-w-full whitespace-pre-wrap break-words text-[14px] leading-[1.6] text-[var(--bone-60)]">
@@ -2136,6 +2169,7 @@ export default function ChatPage() {
                     isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
                     isLatest={i === messages.length - 1}
                     agentPreset={effectiveAgentPreset}
+                    prompt={promptBefore(messages, i)}
                     onPreviewAttachment={openAttachmentPreview}
                     editingId={editingId}
                     onStartEdit={startEdit}

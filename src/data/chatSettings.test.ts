@@ -19,6 +19,7 @@ describe('chatSettingsFromConfig', () => {
       contextBar: 'circle',
       toolCards: 'keep',
       toolCardTimeoutMin: 3,
+      mode: 'chat',
     })
     expect(
       chatSettingsFromConfig({ chat: { show_thinking: 'yes', tool_display: 'huge', process_after: 'collapse' } }),
@@ -29,7 +30,15 @@ describe('chatSettingsFromConfig', () => {
       contextBar: 'linear',
       toolCards: 'keep',
       toolCardTimeoutMin: 3,
+      mode: 'chat',
     })
+  })
+
+  it('maps the Chat ↔ Code process style (5m.8a)', () => {
+    expect(chatSettingsFromConfig({ chat: { mode: 'code' } }).mode).toBe('code')
+    expect(chatSettingsFromConfig({ chat: { mode: 'chat' } }).mode).toBe('chat')
+    expect(chatSettingsFromConfig({ chat: { mode: 'fancy' } }).mode).toBe('chat')
+    expect(chatSettingsFromConfig({}).mode).toBe('chat')
   })
 
   it('maps tool card history and timeout settings with clamps', () => {
