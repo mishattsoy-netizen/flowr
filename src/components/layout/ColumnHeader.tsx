@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, FoldHorizontal, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
+import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -167,7 +167,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               onClick={toggleSidebar}
               className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer shrink-0"
             >
-              <PanelLeft className="w-4 h-4" />
+              <PanelLeftOpen className="w-4 h-4" />
             </button>
             <button
               onClick={() => toggleCommandPalette()}
@@ -373,7 +373,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   {splitViewLeftId === 'brain' ? (
                     <X strokeWidth={2.5} className="w-4 h-4" />
                   ) : (
-                    <FoldHorizontal strokeWidth={2} className="w-4 h-4" />
+                    <Shrink strokeWidth={2} className="w-4 h-4" />
                   )}
                 </button>
               </Tooltip>
@@ -437,7 +437,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   onClick={e => { e.stopPropagation(); toggleSplitView(); }}
                   className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 bg-[var(--bone-6)] hover:bg-[var(--bone-12)] transition-colors"
                 >
-                  <FoldHorizontal strokeWidth={2} className="w-4 h-4" />
+                  <Shrink strokeWidth={2} className="w-4 h-4" />
                 </button>
               </Tooltip>
             )}

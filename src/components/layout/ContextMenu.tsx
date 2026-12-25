@@ -4,7 +4,7 @@ import { useStore } from '@/data/store';
 import { requestDelete } from '@/data/deleteActions';
 import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
-import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeft, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
+import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
@@ -378,7 +378,9 @@ export function ContextMenu() {
     if (isSidebarToggle) {
       return [
         {
-          icon: <PanelLeft strokeWidth={2} className="w-4 h-4" />,
+          icon: useStore.getState().isSidebarCollapsed
+            ? <PanelLeftOpen strokeWidth={2} className="w-4 h-4" />
+            : <PanelLeftClose strokeWidth={2} className="w-4 h-4" />,
           label: 'Toggle Sidebar',
           onClick: () => { toggleSidebar(); closeContextMenu(); },
         },

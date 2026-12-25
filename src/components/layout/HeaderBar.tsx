@@ -11,7 +11,7 @@ import { resolveEntityTabIcon } from '@/lib/tabIcons';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle, MessageCircleDashed, GitBranch,
-  ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2, FoldHorizontal,
+  ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeftClose, PanelLeftOpen, Columns2, Shrink,
   File, FileText, Frame, Folder, Search, Plug,
   MoreVertical, BookOpen, Pencil, Lock
 } from 'lucide-react';
@@ -933,7 +933,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             onClick={toggleSidebar}
             className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 transition-[opacity,background-color] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] [-webkit-app-region:no-drag]"
           >
-            <PanelLeft strokeWidth={2} className="w-[18px] h-[18px]" />
+            <PanelLeftOpen strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
           <button
             onClick={toggleCommandPalette}
@@ -951,7 +951,11 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           <Tooltip content="Go Forward"><button onClick={goForward} className={btnCls(true)}><ArrowRight strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
           <Tooltip content="Refresh">    <button onClick={() => window.location.reload()} className={btnCls(true)}><RotateCw strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
           <Tooltip content="Search">     <button onClick={toggleCommandPalette} className={btnCls(true)}><Search strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
-          <Tooltip content="Toggle Sidebar"><button onClick={toggleSidebar} className={btnCls(true)}><PanelLeft strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
+          <Tooltip content={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            <button onClick={toggleSidebar} className={btnCls(true)}>
+              {isSidebarCollapsed ? <PanelLeftOpen strokeWidth={2} className="w-[18px] h-[18px]" /> : <PanelLeftClose strokeWidth={2} className="w-[18px] h-[18px]" />}
+            </button>
+          </Tooltip>
         </div>
       )}
 
@@ -1263,7 +1267,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
-              <FoldHorizontal strokeWidth={2} className="block w-[18px] h-[18px]" />
+              <Shrink strokeWidth={2} className="block w-[18px] h-[18px]" />
             </button>
           </Tooltip>
         </div>
