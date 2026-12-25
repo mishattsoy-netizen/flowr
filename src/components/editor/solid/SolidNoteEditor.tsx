@@ -1139,8 +1139,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
       {!splitViewActive ? (
         <div
-          className="absolute right-10 z-40 flex items-center gap-1 transition-[top] duration-150 ease-out [-webkit-app-region:no-drag]"
-          style={{ top: titleScrolled ? 12 : 20 }}
+          className="absolute right-10 top-3 z-40 flex items-center gap-1 [-webkit-app-region:no-drag]"
         >
           <button
             type="button"
