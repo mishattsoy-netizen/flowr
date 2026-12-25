@@ -368,7 +368,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(35)
+    expect(m.toolLists[0]).toHaveLength(44)
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -545,9 +545,32 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(35)
+    expect(m.toolLists[0]).toHaveLength(44)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
+  })
+
+  it('forwards open_in_split / set_split as ui_action frames (5m.7c)', async () => {
+    const m = scriptedModel([
+      {
+        toolCalls: [
+          toolCall('u1', 'open_in_split', { kind: 'url', url: 'http://localhost:3200/app' }),
+          toolCall('u2', 'set_split', { mode: 'split' }),
+        ],
+      },
+      { deltas: ['Shown in the side pane.'] },
+    ])
+    const { chat } = handlers(m.client)
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'show the app', isTempChat: true }))
+    const { frames } = await readSse(res)
+    const actions = frames.filter((f) => f.type === 'ui_action').map((f) => f.action)
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        { kind: 'open_in_split', target: { kind: 'preview', url: 'http://localhost:3200/app' } },
+        { kind: 'set_split', mode: 'split' },
+      ]),
+    )
+    expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Shown in the side pane.' })
   })
 })
 

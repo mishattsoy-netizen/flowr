@@ -113,6 +113,9 @@ export function createActiveTurnHandler(deps: ActiveTurnRouteDeps = {}) {
           prefix: ev.prefix,
           ...(ev.description ? { description: ev.description } : {}),
           ...(ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.title ? { title: ev.title } : {}),
+          ...(ev.note ? { note: ev.note } : {}),
+          ...(ev.allowAlways === false ? { allowAlways: false } : {}),
           decision: null,
         })
       } else if (ev.type === 'approval_resolved') {

@@ -334,6 +334,12 @@ export const FlowrConfig = z
         timeout_s: z.number().min(1).max(600).default(60),
       })
       .default({ mode: 'ask', allow: [], deny: [], timeout_s: 60 }),
+    /** Extra folders the agent's file tools may read/write besides the vault and the user's home (5m.7c). */
+    files: z
+      .object({
+        roots: z.array(z.string().max(500)).default([]),
+      })
+      .default({ roots: [] }),
     personalization: z
       .object({
         /** Custom instructions sent with every chat and agent run. */

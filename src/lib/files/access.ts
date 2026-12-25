@@ -170,3 +170,150 @@ export function readTextFile(abs: string, maxChars = FILE_TEXT_MAX_CHARS): TextR
 export function displayPath(file: ResolvedFile): string {
   return file.inVault && file.rel ? file.rel : file.abs
 }
+
+function expandHome(raw: string): string {
+  if (raw === '~') return os.homedir()
+  if (raw.startsWith('~/') || raw.startsWith('~\\')) return path.join(os.homedir(), raw.slice(2))
+  return raw
+}
+
+/**
+ * Allowed roots for the file tools: the vault + home (defaultRoots) plus every configured extra root
+ * (`files.roots` in flowr.yaml) that exists on disk. Realpath-resolved and deduped; missing or
+ * non-directory entries are ignored so a stale config entry cannot break the tools.
+ */
+export function rootsFromConfig(vaultDir: string, extra: string[] = []): string[] {
+  const roots = defaultRoots(vaultDir)
+  for (const entry of extra) {
+    const raw = (entry ?? '').trim()
+    if (!raw) continue
+    const candidate = path.isAbsolute(raw) || raw.startsWith('~') ? expandHome(raw) : path.resolve(vaultDir, raw)
+    let real: string
+    try {
+      real = fs.realpathSync(candidate)
+      if (!fs.statSync(real).isDirectory()) continue
+    } catch {
+      continue
+    }
+    if (!roots.includes(real)) roots.push(real)
+  }
+  return roots
+}
+
+/** True when `abs` (must already be realpath-resolved) is one of the roots or lives under one. */
+export function isInsideRoot(roots: string[], abs: string): boolean {
+  return roots.some((r) => isInside(realOrResolve(r), abs))
+}
+
+export interface ResolvedWriteTarget {
+  /** Real absolute path of the target file (its parent chain is symlink-resolved). */
+  abs: string
+  /** Vault-relative path (forward slashes) when the target is inside the vault. */
+  rel: string | null
+  inVault: boolean
+}
+
+export type ResolveWriteResult = { ok: true; abs: string; inVault: boolean; rel: string | null } | { ok: false; error: string }
+
+const PROTECTED_SEGMENTS = new Set(['.git', '.flowr'])
+
+/**
+ * Resolve a path that is about to be written (the file may not exist yet). The nearest existing
+ * ancestor is realpath-resolved and must be inside the vault or one of the allowed roots; the
+ * remaining segments are appended to it. Rejects traversal out of the roots, NUL bytes, `.git` /
+ * `.flowr` inside the vault, existing directories, and paths whose parent is a file.
+ */
+export function resolveWriteTarget(
+  vaultDir: string,
+  rawPath: string,
+  opts: { roots?: string[] } = {},
+): ResolveWriteResult {
+  const raw = (rawPath ?? '').trim().replace(/^["']|["']$/g, '')
+  if (!raw) return { ok: false, error: 'path is required' }
+  if (raw.includes('\0')) return { ok: false, error: 'Path contains invalid characters.' }
+  const candidate = path.isAbsolute(raw) ? raw : path.join(vaultDir, raw)
+  let cur = path.resolve(candidate)
+  const rest: string[] = []
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur)
+    if (parent === cur) return { ok: false, error: `Path is outside the vault and your allowed folders: ${raw}` }
+    rest.unshift(path.basename(cur))
+    cur = parent
+  }
+  let realAncestor: string
+  let ancStat: fs.Stats
+  try {
+    realAncestor = fs.realpathSync(cur)
+    ancStat = fs.statSync(realAncestor)
+  } catch {
+    return { ok: false, error: `Cannot access ${raw}.` }
+  }
+  if (rest.length && !ancStat.isDirectory()) return { ok: false, error: `Not a directory: ${raw}` }
+  const abs = rest.length ? path.join(realAncestor, ...rest) : realAncestor
+
+  try {
+    const st = fs.statSync(abs)
+    if (st.isDirectory()) return { ok: false, error: `Is a directory, not a file: ${raw}` }
+  } catch {
+    /* does not exist yet */
+  }
+
+  const roots = opts.roots ? opts.roots.map(realOrResolve) : defaultRoots(vaultDir)
+  const vaultReal = realOrResolve(vaultDir)
+  if (isInside(vaultReal, abs)) {
+    const rel = path.relative(vaultReal, abs).split(path.sep).join('/')
+    if (rel.split('/').some((seg) => PROTECTED_SEGMENTS.has(seg))) {
+      return { ok: false, error: `Cannot write inside .flowr or .git: ${raw}` }
+    }
+    return { ok: true, abs, inVault: true, rel }
+  }
+  if (roots.some((r) => isInside(r, abs))) {
+    return { ok: true, abs, inVault: false, rel: null }
+  }
+  return { ok: false, error: `Path is outside the vault and your allowed folders: ${raw}` }
+}
+
+export interface ResolvedDir {
+  /** Real absolute path of the directory. */
+  abs: string
+  inVault: boolean
+  /** Vault-relative path ('' for the vault root itself); null when outside the vault. */
+  rel: string | null
+}
+
+export type ResolveDirResult = { ok: true; dir: ResolvedDir } | { ok: false; error: string }
+
+/** Resolve a directory to list: omitted/empty means the vault root; must exist and be a directory. */
+export function resolveDirTarget(
+  vaultDir: string,
+  rawPath: string | undefined,
+  opts: { roots?: string[] } = {},
+): ResolveDirResult {
+  const raw = (rawPath ?? '').trim().replace(/^["']|["']$/g, '')
+  const candidate = raw ? (path.isAbsolute(raw) ? raw : path.join(vaultDir, raw)) : vaultDir
+  let abs: string
+  let stat: fs.Stats
+  try {
+    abs = fs.realpathSync(candidate)
+    stat = fs.statSync(abs)
+  } catch {
+    return { ok: false, error: `Folder not found: ${raw || vaultDir}` }
+  }
+  if (!stat.isDirectory()) return { ok: false, error: `Not a folder: ${raw}` }
+  const roots = opts.roots ? opts.roots.map(realOrResolve) : defaultRoots(vaultDir)
+  const vaultReal = realOrResolve(vaultDir)
+  if (isInside(vaultReal, abs)) {
+    return { ok: true, dir: { abs, inVault: true, rel: path.relative(vaultReal, abs).split(path.sep).join('/') } }
+  }
+  if (roots.some((r) => isInside(r, abs))) return { ok: true, dir: { abs, inVault: false, rel: null } }
+  return { ok: false, error: `Path is outside the vault and your allowed folders: ${raw}` }
+}
+
+/** Kinds the file tools never treat as text: media/PDF are for the viewer and attachment tools. */
+export const NON_TEXT_KINDS: readonly FileKind[] = ['image', 'pdf', 'audio', 'video']
+
+/** True for files the file tools may read/edit as text (text and html; html counts as editable text). */
+export function isTextFilePath(abs: string): boolean {
+  const kind = classifyFile(abs)
+  return kind === 'text' || kind === 'html'
+}

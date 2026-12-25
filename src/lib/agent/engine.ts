@@ -54,6 +54,7 @@ export type AgentEvent =
       explanation?: string
       change?: string
     }
+  | { type: 'ui'; action: UiAction }
   | { type: 'usage'; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }
@@ -66,6 +67,18 @@ export type AgentEvent =
       retryAfterMs?: number
       code?: string
     }
+
+/** Client-side surface action requested by a tool (e.g. open_in_split, 5m.7c). */
+export type UiActionTarget =
+  | { kind: 'note' | 'canvas'; path?: string; title?: string }
+  | { kind: 'skill'; name: string }
+  | { kind: 'file'; path: string; title?: string }
+  | { kind: 'preview'; url?: string }
+
+export type UiAction =
+  | { kind: 'open_in_split'; target: UiActionTarget; keep?: boolean }
+  | { kind: 'close_split' }
+  | { kind: 'set_split'; mode: 'split' | 'single' }
 
 export interface AgentEngine {
   stream(turn: AgentTurn): AsyncIterable<AgentEvent>
@@ -88,6 +101,12 @@ export interface ApprovalRequest {
   /** Plain-language one-line explanation of what the command does and why (from the model). */
   description?: string
   reason?: string
+  /** Card headline override (e.g. "Write this file outside the vault?"). Default: "Run this command?". */
+  title?: string
+  /** Small hint line under the command box. Default: the shell hint ("Runs inside your vault folder…"). */
+  note?: string
+  /** False hides the "Always allow" button (one-off actions like writing an external file). Default: true. */
+  allowAlways?: boolean
 }
 
 /** Runtime handed to every tool's execute(). */
@@ -107,7 +126,7 @@ export interface ToolContext {
 export interface ToolDef extends ToolSchema {
   execute(args: Record<string, unknown>, ctx: ToolContext): Promise<string>
   /** Capability gate: the tool is only registered when the agent preset enables it. */
-  capability?: 'web' | 'shell' | 'mcp' | 'skills' | 'plugins' | 'routines' | 'delegation'
+  capability?: 'web' | 'shell' | 'app' | 'mcp' | 'skills' | 'plugins' | 'routines' | 'delegation'
   /** True only for read-only tools — consecutive parallel-safe calls may run together. */
   parallelSafe?: boolean
   /** Per-call timeout; defaults to the engine config (30s). */

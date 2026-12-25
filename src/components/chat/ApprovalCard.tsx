@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/layout/Tooltip'
 import { useState, useRef } from 'react'
-import { Check, Terminal, X } from 'lucide-react'
+import { Check, FileText, Terminal, X } from 'lucide-react'
 import type { ApprovalChoice, UiApproval } from '@/data/chatStore'
 import { cn } from '@/lib/utils'
 import { formatCountdown } from '@/lib/chat/toolCards'
@@ -50,9 +50,13 @@ export function ApprovalCard({
   return (
     <div className="w-full rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3.5 py-3">
       <div className="flex items-center gap-2">
-        <Terminal className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        {approval.allowAlways === false ? (
+          <FileText className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        ) : (
+          <Terminal className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+        )}
         <p className="flex-1 text-[14px] font-medium leading-snug text-[var(--bone-100)]">
-          {waiting ? 'Run this command?' : DECIDED_LABEL[decision as ApprovalChoice]}
+          {waiting ? (approval.title || 'Run this command?') : DECIDED_LABEL[decision as ApprovalChoice]}
         </p>
         {!waiting ? (
           decision === 'deny' ? (
@@ -71,7 +75,7 @@ export function ApprovalCard({
       {waiting ? (
         <>
           <p className="mt-2 text-[12.5px] font-normal leading-snug text-[var(--bone-60)]">
-            Runs inside your vault folder. Stdin is closed — interactive commands time out.
+            {approval.note || 'Runs inside your vault folder. Stdin is closed — interactive commands time out.'}
           </p>
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className="text-[11.5px] leading-none text-[var(--bone-35)]">
@@ -86,6 +90,7 @@ export function ApprovalCard({
             >
               Deny
             </button>
+            {approval.allowAlways !== false ? (
             <Tooltip content={'Always allow commands starting with: ' + approval.prefix} delay={400} ignoreSuppression>
               <button
                 type="button"
@@ -99,13 +104,14 @@ export function ApprovalCard({
                 <span className="truncate font-mono text-[12px] text-[var(--bone-70)]">{approval.prefix}</span>
               </button>
             </Tooltip>
+            ) : null}
             <button
               type="button"
               disabled={busy}
               onClick={() => decide('allow_once')}
               className="flex h-8 items-center justify-center btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium text-white transition-[background-color,border-color,color,filter,box-shadow] hover:brightness-110 disabled:opacity-50"
             >
-              Run once
+              {approval.allowAlways === false ? 'Allow' : 'Run once'}
             </button>
             </div>
           </div>

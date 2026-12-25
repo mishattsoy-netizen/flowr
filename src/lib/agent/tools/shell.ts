@@ -2,16 +2,18 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { ToolDef } from '../engine'
+import type { ToolContext, ToolDef } from '../engine'
 import { KNOWN_KEY_NAMES } from '@/lib/vault/env'
+import { defaultRoots } from '@/lib/files/access'
 import { trackProcess, untrackProcess } from '../processRegistry'
+import { listJobs, startBackgroundJob, stopJob } from '../jobs'
 import type { VaultRepo } from '@/lib/vault/repo'
 import {
   classifyCommand,
   matchesPrefix,
-  resolveWorkdir,
   shellPolicyFromConfig,
   vaultMutationCommandReason,
+  type ShellClassification,
   type ShellPolicy,
 } from '../shell/policy'
 
@@ -216,6 +218,9 @@ interface AuditEntry {
   duration_ms?: number
   timed_out?: boolean
   truncated?: boolean
+  /** True for background jobs (start entry has exit null; a second entry is written when it ends). */
+  background?: boolean
+  job_id?: string
 }
 
 async function appendShellLog(vaultDir: string, entry: AuditEntry): Promise<void> {
@@ -228,21 +233,65 @@ async function appendShellLog(vaultDir: string, entry: AuditEntry): Promise<void
   }
 }
 
-/** Verify the resolved workdir exists and its real path is still inside the vault (symlink jail). */
-async function realWorkdirInsideVault(vaultDir: string, dir: string): Promise<{ ok: true; dir: string } | { ok: false; error: string }> {
-  try {
-    const realRoot = await fs.realpath(vaultDir)
-    const realDir = await fs.realpath(dir)
-    const rel = path.relative(realRoot, realDir)
-    if (rel.startsWith('..') || path.isAbsolute(rel)) {
-      return { ok: false, error: 'workdir must stay inside the vault.' }
+function isInsideDir(root: string, target: string): boolean {
+  const rel = path.relative(root, target)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+/**
+ * Resolve `workdir` for run_command (Slice 5m.7c). Relative paths resolve against the vault
+ * root; absolute paths are used as given. The directory must exist, be a directory, and its
+ * real path must live inside the vault or an allowed folder (defaultRoots = vault + home,
+ * plus flowr.yaml `files.roots`) — symlink escapes are rejected.
+ */
+async function resolveAllowedWorkdir(
+  vaultDir: string,
+  workdir: string | undefined,
+  extraRoots: string[],
+): Promise<{ ok: true; dir: string } | { ok: false; error: string }> {
+  const w = typeof workdir === 'string' ? workdir.trim() : ''
+  if (w.includes('\0')) return { ok: false, error: 'Invalid workdir.' }
+  const vaultRoot = path.resolve(vaultDir)
+  const candidate = !w || w === '.' ? vaultRoot : path.isAbsolute(w) ? path.resolve(w) : path.resolve(vaultRoot, w)
+  const insideMessage = 'workdir must be inside the vault or an allowed folder.'
+
+  // Allowed roots: vault + home (defaultRoots) + configured files.roots, realpath'd when they exist.
+  const allowed: string[] = []
+  const addRoot = async (r: string) => {
+    const t = r.trim()
+    if (!t) return
+    let resolved: string
+    try {
+      resolved = await fs.realpath(t)
+    } catch {
+      resolved = path.resolve(t)
     }
+    if (!allowed.includes(resolved)) allowed.push(resolved)
+  }
+  for (const r of [vaultDir, ...defaultRoots(vaultDir), ...extraRoots]) {
+    if (typeof r === 'string') await addRoot(r)
+  }
+
+  let realDir: string | null = null
+  try {
+    realDir = await fs.realpath(candidate)
+  } catch {
+    realDir = null
+  }
+  if (realDir === null) {
+    // Missing directory: still report outside-root paths as a workdir escape (lexical check).
+    const lexicalRoots = [vaultRoot, ...allowed]
+    if (!lexicalRoots.some((root) => isInsideDir(root, candidate))) return { ok: false, error: insideMessage }
+    return { ok: false, error: 'workdir does not exist.' }
+  }
+  if (!allowed.some((root) => isInsideDir(root, realDir))) return { ok: false, error: insideMessage }
+  try {
     const st = await fs.stat(realDir)
     if (!st.isDirectory()) return { ok: false, error: 'workdir is not a directory.' }
-    return { ok: true, dir: realDir }
   } catch {
     return { ok: false, error: 'workdir does not exist.' }
   }
+  return { ok: true, dir: realDir }
 }
 
 export interface RunCommandDeps {
@@ -252,8 +301,154 @@ export interface RunCommandDeps {
   tailBytes?: number
 }
 
+// ---------------------------------------------------------------------------
+// shared policy gate (foreground run_command + background jobs)
+// ---------------------------------------------------------------------------
+
+type PolicyGateResult =
+  | {
+      ok: true
+      command: string
+      description: string
+      dir: string
+      cls: ShellClassification
+      decisionLabel: string
+      decisionSource: string
+    }
+  | { ok: false; output: string }
+
 /**
- * `run_command { command, workdir?, timeout_s? }` — the Slice 5b shell tool.
+ * Every check run_command performs before an execution: argument validation, the *.page.html
+ * and vault-mutation guards, workdir resolution, classifyCommand and the approval prompt
+ * (including "always allow" persistence). Denials are audited here; the caller only executes.
+ */
+async function runPolicyGate(
+  deps: RunCommandDeps,
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+  vaultDir: string,
+): Promise<PolicyGateResult> {
+  const command = typeof args.command === 'string' ? args.command.trim() : ''
+  if (!command) return { ok: false, output: JSON.stringify({ error: 'command is required.' }) }
+  const description =
+    typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
+  if (!description || description.toLowerCase() === command.toLowerCase()) {
+    return {
+      ok: false,
+      output: JSON.stringify({
+        error:
+          'description is required: add one plain-language sentence explaining what this command does and why (for the user — not the raw command). Call run_command again with both command and description.',
+        needsDescription: true,
+      }),
+    }
+  }
+
+  // Interactive pages are not implemented yet; don't let the model write an unsupported
+  // *.page.html and then tell the user it created a working page.
+  if (/\.page\.html\b/i.test(command)) {
+    return {
+      ok: false,
+      output: JSON.stringify({
+        error:
+          'Blocked: interactive pages (*.page.html) are not implemented in Flowr yet — do not create them. Tell the user this feature is not available yet and offer a normal Markdown note instead.',
+        blocked: true,
+      }),
+    }
+  }
+
+  // Safety: shell deletion/move is blocked inside the vault so it can never bypass the
+  // in-chat delete confirmation card (delete_vault_items).
+  const mutationReason = vaultMutationCommandReason(command)
+  if (mutationReason) {
+    await appendShellLog(vaultDir, {
+      time: new Date().toISOString(),
+      command,
+      description,
+      cwd: vaultDir,
+      exit: null,
+      decision: 'deny',
+      decision_source: 'vault delete guard',
+    })
+    return {
+      ok: false,
+      output: JSON.stringify({
+        error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — use delete_vault_items so the user can confirm in the chat.`,
+        blocked: true,
+      }),
+    }
+  }
+
+  const cfg = await deps.repo.getConfig()
+  const policy: ShellPolicy = shellPolicyFromConfig(cfg.shell)
+  const extraRoots = Array.isArray(cfg.files?.roots) ? cfg.files.roots : []
+  const work = await resolveAllowedWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined, extraRoots)
+  if (!work.ok) return { ok: false, output: JSON.stringify({ error: work.error }) }
+
+  const cls = classifyCommand(command, policy)
+  if (cls.decision === 'deny') {
+    await appendShellLog(vaultDir, {
+      time: new Date().toISOString(),
+      command,
+      description,
+      cwd: work.dir,
+      exit: null,
+      decision: 'deny',
+      decision_source: cls.reason,
+    })
+    return { ok: false, output: JSON.stringify({ error: `Command denied by policy: ${cls.reason}` }) }
+  }
+
+  let decisionLabel: string = cls.decision === 'allow' ? `allow (${policy.mode})` : 'ask'
+  if (cls.decision === 'ask') {
+    if (typeof ctx.requestApproval !== 'function') {
+      return {
+        ok: false,
+        output: JSON.stringify({ error: 'This command needs approval, but no approval channel is available here — command not run.' }),
+      }
+    }
+    const req = { id: randomUUID(), command, prefix: cls.prefix, description, reason: cls.reason }
+    let decision = await ctx.requestApproval(req)
+    if (ctx.signal?.aborted) decision = 'deny'
+    if (decision === 'deny') {
+      await appendShellLog(vaultDir, {
+        time: new Date().toISOString(),
+        command,
+        description,
+        cwd: work.dir,
+        exit: null,
+        decision: 'denied',
+        decision_source: 'user denied',
+      })
+      return { ok: false, output: JSON.stringify({ error: `User denied: ${command}` }) }
+    }
+    decisionLabel = decision
+    if (decision === 'allow_always') {
+      try {
+        const fresh = await deps.repo.getConfig()
+        const allow = [...fresh.shell.allow]
+        if (!allow.some((a) => matchesPrefix(cls.prefix, a) || matchesPrefix(a, cls.prefix))) {
+          allow.push(cls.prefix)
+        }
+        await deps.repo.updateConfig({ shell: { allow } })
+      } catch {
+        /* storing the preference failed — the command still runs this once */
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    command,
+    description,
+    dir: work.dir,
+    cls,
+    decisionLabel,
+    decisionSource: cls.decision === 'allow' ? cls.reason : 'user approved',
+  }
+}
+
+/**
+ * `run_command { command, description, workdir?, timeout_s?, background? }` — the Slice 5b shell tool.
  * Approval policy comes from flowr.yaml `shell`; user prompts go through
  * `ctx.requestApproval` supplied by the chat approval bridge.
  */
@@ -261,7 +456,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
   return {
     name: 'run_command',
     description:
-      'Run a shell command on the user\'s computer inside the vault folder (cmd on Windows, /bin/sh elsewhere). Use it for coding, git, tests and inspecting files with real tools — NOT for vault content or assets: to list/read/verify notes, tasks, chats or memories use list_content/search_content/read_content/list_tasks/list_chats; to check or copy files under assets/ use list_vault_assets/copy_asset. Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the vault root and must stay inside it. REQUIRED: pass a `description` — one plain-language sentence for a non-programmer explaining what this command does and why; it is shown to the user before approval and in the step list (never put the raw command or jargon in it). Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
+      'Run a shell command on the user\'s computer inside the vault folder (cmd on Windows, /bin/sh elsewhere). Use it for coding, git, tests and inspecting files with real tools — NOT for vault content or assets: to list/read/verify notes, tasks, chats or memories use list_content/search_content/read_content/list_tasks/list_chats; to check or copy files under assets/ use list_vault_assets/copy_asset. Always pass a non-interactive command (stdin is closed; interactive prompts time out and are killed). workdir is relative to the vault root (or absolute) and must stay inside the vault, your home folder or another allowed folder. For long-running commands (dev servers, watchers, downloads) pass background: true — the tool returns immediately with a job id, pid and log file; check it with list_processes, stop it with stop_process, and do NOT wait for it. REQUIRED: pass a `description` — one plain-language sentence for a non-programmer explaining what this command does and why; it is shown to the user before approval and in the step list (never put the raw command or jargon in it). Commands may require the user\'s approval based on their shell policy; a denial returns an error — do not retry the same denied command, tell the user it was denied.',
     parameters: {
       type: 'object',
       properties: {
@@ -271,8 +466,20 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
           description:
             'Required. One plain-language sentence explaining what this command does and why, written for a non-programmer (e.g. "Checks whether yt-dlp is already installed"). Shown to the user before approval and in the step list.',
         },
-        workdir: { type: 'string', description: 'Optional working directory inside the vault, relative to the vault root.' },
-        timeout_s: { type: 'number', description: 'Optional timeout in seconds (1–600). Defaults to the shell policy timeout.' },
+        workdir: {
+          type: 'string',
+          description:
+            'Optional working directory. Relative paths resolve against the vault root; the folder must be inside the vault, your home folder or another allowed folder.',
+        },
+        timeout_s: {
+          type: 'number',
+          description: 'Optional timeout in seconds (1–600) for foreground commands. Defaults to the shell policy timeout. Ignored when background is true.',
+        },
+        background: {
+          type: 'boolean',
+          description:
+            'Optional. When true the command runs in the background without waiting (dev servers, watchers, long jobs): run_command returns a job id, pid and log file and the job runs until it exits or is stopped. Check on it with list_processes and stop it with stop_process.',
+        },
       },
       required: ['command', 'description'],
       additionalProperties: false,
@@ -283,109 +490,76 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
     execute: async (args, ctx) => {
       const vaultDir = ctx.vaultDir
       if (!vaultDir) return JSON.stringify({ error: 'No vault is open — run_command cannot start.' })
-      const command = typeof args.command === 'string' ? args.command.trim() : ''
-      if (!command) return JSON.stringify({ error: 'command is required.' })
-      const description =
-        typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
-      if (!description || description.toLowerCase() === command.toLowerCase()) {
-        return JSON.stringify({
-          error:
-            'description is required: add one plain-language sentence explaining what this command does and why (for the user — not the raw command). Call run_command again with both command and description.',
-          needsDescription: true,
-        })
-      }
 
-      // Interactive pages are not implemented yet; don't let the model write an unsupported
-      // *.page.html and then tell the user it created a working page.
-      if (/\.page\.html\b/i.test(command)) {
-        return JSON.stringify({
-          error:
-            'Blocked: interactive pages (*.page.html) are not implemented in Flowr yet — do not create them. Tell the user this feature is not available yet and offer a normal Markdown note instead.',
-          blocked: true,
-        })
-      }
+      const gate = await runPolicyGate(deps, args, ctx, vaultDir)
+      if (!gate.ok) return gate.output
+      const { command, description, dir, decisionLabel, decisionSource } = gate
 
-      // Safety: shell deletion/move is blocked inside the vault so it can never bypass the
-      // in-chat delete confirmation card (delete_vault_items).
-      const mutationReason = vaultMutationCommandReason(command)
-      if (mutationReason) {
-        await appendShellLog(vaultDir, {
-          time: new Date().toISOString(),
+      if (args.background === true) {
+        const started = startBackgroundJob(vaultDir, {
           command,
-          description,
-          cwd: vaultDir,
-          exit: null,
-          decision: 'deny',
-          decision_source: 'vault delete guard',
+          cwd: dir,
+          env: sanitizedEnv(),
+          ...(ctx.chatId ? { chatId: ctx.chatId } : {}),
+          onExit: (job) => {
+            const s = Date.parse(job.startedAt)
+            const e = job.endedAt ? Date.parse(job.endedAt) : NaN
+            void appendShellLog(vaultDir, {
+              time: new Date().toISOString(),
+              command,
+              description,
+              cwd: dir,
+              exit: job.exitCode,
+              decision: decisionLabel,
+              decision_source: decisionSource,
+              background: true,
+              job_id: job.id,
+              ...(Number.isFinite(s) && Number.isFinite(e) ? { duration_ms: Math.max(0, e - s) } : {}),
+            })
+          },
         })
-        return JSON.stringify({
-          error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — use delete_vault_items so the user can confirm in the chat.`,
-          blocked: true,
-        })
-      }
-
-      const policy: ShellPolicy = shellPolicyFromConfig((await deps.repo.getConfig()).shell)
-      const work = resolveWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined)
-      if (!work.ok) return JSON.stringify({ error: work.error })
-      const real = await realWorkdirInsideVault(vaultDir, work.dir)
-      if (!real.ok) return JSON.stringify({ error: real.error })
-
-      const rawTimeout = typeof args.timeout_s === 'number' && Number.isFinite(args.timeout_s) ? args.timeout_s : policy.timeout_s
-      const timeout_s = Math.min(600, Math.max(1, Math.round(rawTimeout)))
-
-      const cls = classifyCommand(command, policy)
-      if (cls.decision === 'deny') {
-        await appendShellLog(vaultDir, {
-          time: new Date().toISOString(),
-          command,
-          description,
-          cwd: real.dir,
-          exit: null,
-          decision: 'deny',
-          decision_source: cls.reason,
-        })
-        return JSON.stringify({ error: `Command denied by policy: ${cls.reason}` })
-      }
-
-      let decisionLabel: string = cls.decision === 'allow' ? `allow (${policy.mode})` : 'ask'
-      if (cls.decision === 'ask') {
-        if (typeof ctx.requestApproval !== 'function') {
-          return JSON.stringify({ error: 'This command needs approval, but no approval channel is available here — command not run.' })
-        }
-        const req = { id: randomUUID(), command, prefix: cls.prefix, description, reason: cls.reason }
-        let decision = await ctx.requestApproval(req)
-        if (ctx.signal?.aborted) decision = 'deny'
-        if (decision === 'deny') {
+        if (!started.ok) {
           await appendShellLog(vaultDir, {
             time: new Date().toISOString(),
             command,
             description,
-            cwd: real.dir,
+            cwd: dir,
             exit: null,
-            decision: 'denied',
-            decision_source: 'user denied',
+            decision: 'error',
+            decision_source: started.error,
+            background: true,
           })
-          return JSON.stringify({ error: `User denied: ${command}` })
+          return JSON.stringify({ error: started.error })
         }
-        decisionLabel = decision
-        if (decision === 'allow_always') {
-          try {
-            const cfg = await deps.repo.getConfig()
-            const allow = [...cfg.shell.allow]
-            if (!allow.some((a) => matchesPrefix(cls.prefix, a) || matchesPrefix(a, cls.prefix))) {
-              allow.push(cls.prefix)
-            }
-            await deps.repo.updateConfig({ shell: { allow } })
-          } catch {
-            /* storing the preference failed — the command still runs this once */
-          }
-        }
+        const job = started.job
+        await appendShellLog(vaultDir, {
+          time: new Date().toISOString(),
+          command,
+          description,
+          cwd: dir,
+          exit: null,
+          decision: decisionLabel,
+          decision_source: decisionSource,
+          background: true,
+          job_id: job.id,
+        })
+        return JSON.stringify({
+          id: job.id,
+          pid: job.pid,
+          status: job.status,
+          log: job.logPath,
+          hint: `Started in the background. Use list_processes to check its status, read ${job.logPath} for output, and stop_process with id "${job.id}" to stop it.`,
+        })
       }
+
+      const policy: ShellPolicy = shellPolicyFromConfig((await deps.repo.getConfig()).shell)
+      const rawTimeout = typeof args.timeout_s === 'number' && Number.isFinite(args.timeout_s) ? args.timeout_s : policy.timeout_s
+      const timeout_s = Math.min(600, Math.max(1, Math.round(rawTimeout)))
 
       const startedAt = Date.now()
       const res = await runShellCommand({
         command,
-        cwd: real.dir,
+        cwd: dir,
         timeoutMs: timeout_s * 1000,
         signal: ctx.signal,
         vaultDir,
@@ -395,10 +569,10 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         time: new Date().toISOString(),
         command,
         description,
-        cwd: real.dir,
+        cwd: dir,
         exit: res.exit_code,
         decision: decisionLabel,
-        decision_source: cls.decision === 'allow' ? cls.reason : 'user approved',
+        decision_source: decisionSource,
         duration_ms: Date.now() - startedAt,
         ...(res.timed_out ? { timed_out: true } : {}),
         ...(res.truncated ? { truncated: true } : {}),
@@ -406,4 +580,111 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
       return JSON.stringify(res)
     },
   }
+}
+
+export interface ProcessToolsDeps {
+  repo: Pick<VaultRepo, 'getConfig'>
+}
+
+const MAX_LISTED_COMMAND_CHARS = 120
+
+function truncateCommand(command: string): string {
+  const oneLine = command.replace(/\s+/g, ' ').trim()
+  return oneLine.length > MAX_LISTED_COMMAND_CHARS ? `${oneLine.slice(0, MAX_LISTED_COMMAND_CHARS - 1)}…` : oneLine
+}
+
+function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000))
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (minutes < 60) return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return mins ? `${hours}h ${mins}m` : `${hours}h`
+}
+
+/**
+ * `list_processes {}` and `stop_process { id }` — background job tools (Slice 5m.7c).
+ * Returned in that order; the parent registers them alongside run_command.
+ */
+export function createProcessTools(_deps: ProcessToolsDeps): ToolDef[] {
+  const listProcesses: ToolDef = {
+    name: 'list_processes',
+    description:
+      'List the background commands started with run_command { background: true } for this vault: job id, status (running/exited/stopped/killed), command, start time and elapsed/duration, exit code for finished jobs and the log file with the output. Use it to check on a background job instead of re-running it.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    capability: 'shell',
+    parallelSafe: true,
+    approvalGated: false,
+    execute: async (_args, ctx) => {
+      const vaultDir = ctx.vaultDir
+      if (!vaultDir) return JSON.stringify({ error: 'No vault is open — list_processes cannot list jobs.' })
+      const jobs = listJobs(vaultDir)
+      if (!jobs.length) return 'No background jobs.'
+      const now = Date.now()
+      const lines: string[] = [`Background jobs (${jobs.length}):`, '']
+      jobs.forEach((job, i) => {
+        const startMs = Date.parse(job.startedAt)
+        const start = Number.isFinite(startMs) ? startMs : now
+        const running = job.status === 'running'
+        const endRaw = job.endedAt ? Date.parse(job.endedAt) : now
+        const end = Number.isFinite(endRaw) ? endRaw : now
+        const timing = running ? `running for ${formatDuration(now - start)}` : `took ${formatDuration(end - start)}`
+        const exit = running ? '' : ` exit=${job.exitCode === null ? 'unknown' : job.exitCode}`
+        lines.push(`${i + 1}. [${job.status}] id=${job.id} pid=${job.pid}${exit} — ${timing}`)
+        lines.push(`   command: ${truncateCommand(job.command)}`)
+        lines.push(`   started: ${job.startedAt}${job.endedAt ? ` · ended: ${job.endedAt}` : ''}`)
+        lines.push(`   workdir: ${job.workdir}`)
+        lines.push(`   log: ${job.logPath}`)
+        lines.push('')
+      })
+      lines.push('Use stop_process with an id to stop a running job. Read the log file (vault-relative path above) to see its output.')
+      return lines.join('\n')
+    },
+  }
+
+  const stopProcess: ToolDef = {
+    name: 'stop_process',
+    description:
+      'Stop a background job started with run_command { background: true } (and its whole process tree). Pass the job id from list_processes or from the run_command background result. Output written so far stays in the job log file.',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Job id of the background process to stop (from list_processes or the run_command background result).' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    capability: 'shell',
+    parallelSafe: false,
+    approvalGated: false,
+    execute: async (args, ctx) => {
+      const vaultDir = ctx.vaultDir
+      if (!vaultDir) return JSON.stringify({ error: 'No vault is open — stop_process cannot stop a job.' })
+      const id = typeof args.id === 'string' ? args.id.trim() : ''
+      if (!id) return JSON.stringify({ error: 'id is required: pass the job id shown by list_processes.' })
+      const res = stopJob(vaultDir, id)
+      if (!res.ok) {
+        if (res.error === 'unknown job') {
+          return JSON.stringify({ error: `Unknown job: ${id}. Use list_processes to see the current background jobs.` })
+        }
+        if (res.error === 'not running') {
+          const status = res.job ? res.job.status : 'not running'
+          return JSON.stringify({ error: `Job ${id} is not running (status: ${status}).`, status })
+        }
+        return JSON.stringify({ error: `Could not stop job ${id}: ${res.error ?? 'unknown error'}.` })
+      }
+      const job = res.job
+      if (!job) return JSON.stringify({ error: `Could not stop job ${id}.` })
+      return `Stopped job ${id} (pid ${job.pid}). Output so far is in ${job.logPath}.`
+    },
+  }
+
+  return [listProcesses, stopProcess]
 }

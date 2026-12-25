@@ -14,6 +14,7 @@ import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 import { currentViewContext } from '@/data/viewContext'
+import { applyUiAction } from '@/data/paneActions'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -43,6 +44,12 @@ export interface UiApproval {
   prefix: string
   description?: string
   reason?: string
+  /** Card headline override (file writes outside the vault). */
+  title?: string
+  /** Hint line override shown under the command box. */
+  note?: string
+  /** False hides "Always allow" (one-off actions). */
+  allowAlways?: boolean
   /** Client timestamp when the approval request arrived (drives the auto-deny timeout). */
   createdAt?: number
   /** null while waiting for the user; set once decided. */
@@ -1646,6 +1653,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     prefix: String(frame.prefix ?? ''),
                     ...(typeof frame.description === 'string' && frame.description ? { description: frame.description } : {}),
                     ...(typeof frame.reason === 'string' && frame.reason ? { reason: frame.reason } : {}),
+                    ...(typeof frame.title === 'string' && frame.title ? { title: frame.title } : {}),
+                    ...(typeof frame.note === 'string' && frame.note ? { note: frame.note } : {}),
+                    ...(frame.allowAlways === false ? { allowAlways: false } : {}),
                     createdAt: Date.now(),
                     decision: null,
                   },
@@ -1676,6 +1686,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 ...(typeof frame.change === 'string' && frame.change ? { change: frame.change } : {}),
               }
               patchA((m) => ({ ...m, plan }))
+              break
+            }
+            case 'ui_action': {
+              // Agent surface actions (open_in_split / close_split / set_split, 5m.7c).
+              applyUiAction(frame.action)
               break
             }
             case 'usage': {
@@ -2072,7 +2087,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         if (!res.ok) return
         const data = (await res.json()) as {
           sessions?: Array<{ chatId?: unknown; status?: unknown }>
-          approvals?: Array<{ id?: unknown; chatId?: unknown; command?: unknown; prefix?: unknown; description?: unknown; reason?: unknown }>
+          approvals?: Array<{ id?: unknown; chatId?: unknown; command?: unknown; prefix?: unknown; description?: unknown; reason?: unknown; title?: unknown; note?: unknown; allowAlways?: unknown }>
           interrupted?: Array<{ chatId?: unknown; prompt?: unknown; updatedAt?: unknown }>
         }
         serverApprovals.clear()
@@ -2085,6 +2100,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
             prefix: typeof a.prefix === 'string' ? a.prefix : '',
             ...(typeof a.description === 'string' && a.description ? { description: a.description } : {}),
             ...(typeof a.reason === 'string' && a.reason ? { reason: a.reason } : {}),
+            ...(typeof a.title === 'string' && a.title ? { title: a.title } : {}),
+            ...(typeof a.note === 'string' && a.note ? { note: a.note } : {}),
+            ...(a.allowAlways === false ? { allowAlways: false } : {}),
             decision: null,
           })
           serverApprovals.set(a.chatId, list)

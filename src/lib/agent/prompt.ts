@@ -90,6 +90,16 @@ function gatedRules(tools: Set<string>): string[] {
       '- Skills authoring: when a multi-step workflow was worked out and is likely to repeat, or the user says "remember how to do this", save it with create_skill — ALWAYS call read_skill("writing-skills") first and follow its template: a "# " title, "## When to Use", a "## Rules" or "## The Iron Law" section, a numbered process with 3+ steps and concrete commands, a "## Common rationalizations" table (Excuse | Reality), a "## Red flags" section, real depth (at least 1,000 characters), kebab-case name, description starting with "Use when …" (300 characters max). create_skill and update_skill reject a body that misses any of these — read the error, fix every item and resend the full body; never strip a skill down to a one-paragraph stub. Procedures belong in skills; facts and preferences belong in memories. Never create a skill for a one-off task. update_skill changes only skills Flowr created (source: agent) — for any other skill tell the user to edit it in Plugins → Skills. delete_skill only prepares a confirmation card for agent-created skills; never delete skill files with run_command.',
     )
   }
+  if (tools.has('read_file') && tools.has('write_file')) {
+    rules.push(
+      '- Files: read_file / write_file / edit_file / list_files work on any text file inside the vault (assets/…, skills/…, projects/…, documents you create) or in an allowed folder (the user\'s home folder, flowr.yaml files.roots). Use them for plain files — documents, HTML, code, JSON, logs; for notes, tasks, chats and memories always use the vault tools (create_content, update_content, update_tasks …), never write_file. Never delete files with run_command inside the vault. Writing or editing a file outside the vault needs the user\'s approval. Overwriting an existing file requires overwrite: true. After creating or editing a file, cite it as [name](flowr:file/<path>) so it opens in one click.',
+    )
+  }
+  if (tools.has('open_in_split')) {
+    rules.push(
+      '- Side pane: open_in_split shows a note, canvas, skill, file or http(s) URL in the right-hand pane beside the chat (the Focus tab unless keep: true); close_split and set_split control the split view. Use it for deliverables the user should look at next to the work (a finished document, a PDF, a localhost dev server preview) — not for every note you read or edit.',
+    )
+  }
   if (tools.has('update_plan')) {
     rules.push(
       '- Planning: for a task with 3 or more distinct steps, or any code change, call update_plan first and keep it current (one leaf step in_progress at a time). Use `phases` (2–6 named phases/milestones with steps) for larger work, and `substeps` only when a step is genuinely multi-part — a normal plan is a flat `steps` list. When a plan update changes its shape (reorders, splits, expands, edits or adds/removes steps), include a short `change` note (e.g. "Reordered steps · split step 2 into substeps"). Every step must be done or skipped before the final answer. Simple questions need no plan.',

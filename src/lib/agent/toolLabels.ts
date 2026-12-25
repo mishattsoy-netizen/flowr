@@ -170,6 +170,33 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Reading an attachment'
     case 'view_attachment':
       return 'Inspecting an attachment'
+    case 'read_file': {
+      const p = str(a.path)
+      return p ? `Reading ${fileName(p)}` : 'Reading a file'
+    }
+    case 'write_file': {
+      const p = str(a.path)
+      return p ? `Writing ${fileName(p)}` : 'Writing a file'
+    }
+    case 'edit_file': {
+      const p = str(a.path)
+      return p ? `Editing ${fileName(p)}` : 'Editing a file'
+    }
+    case 'list_files':
+      return 'Listing files'
+    case 'open_in_split': {
+      const t = str(a.path) || str(a.name) || str(a.title) || str(a.url)
+      const what = t ? (str(a.url) ? urlHost(str(a.url)) : str(a.title) || fileName(t)) : ''
+      return what ? `Opening ${what}` : 'Opening the side pane'
+    }
+    case 'close_split':
+      return 'Closing the side pane'
+    case 'set_split':
+      return 'Adjusting the split view'
+    case 'list_processes':
+      return 'Checking background jobs'
+    case 'stop_process':
+      return 'Stopping a background job'
     case 'request_capability':
       return 'Checking agent capabilities'
     case 'ask_user':
@@ -210,6 +237,24 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Updated the plan'
     case 'run_command':
       return 'Ran a command'
+    case 'read_file':
+      return 'Read a file'
+    case 'write_file':
+      return 'Wrote a file'
+    case 'edit_file':
+      return 'Edited a file'
+    case 'list_files':
+      return 'Listed files'
+    case 'open_in_split':
+      return 'Opened in the side pane'
+    case 'close_split':
+      return 'Closed the side pane'
+    case 'set_split':
+      return 'Changed the split view'
+    case 'list_processes':
+      return 'Listed background jobs'
+    case 'stop_process':
+      return 'Stopped a background job'
     case 'search_content':
       return 'Searched notes'
     case 'read_content':
@@ -312,6 +357,15 @@ export function toolArgHint(name: string, args?: unknown): string {
     }
     case 'run_command':
       return clip(str(a.description) || str(a.command), 64)
+    case 'read_file':
+    case 'write_file':
+    case 'edit_file':
+    case 'list_files':
+      return clip(str(a.path), 52)
+    case 'open_in_split':
+      return clip(str(a.path) || str(a.name) || str(a.title) || str(a.url), 52)
+    case 'stop_process':
+      return clip(str(a.id), 52)
     case 'update_plan': {
       const steps = Array.isArray(a.steps) ? a.steps : []
       if (!steps.length) return 'plan'
@@ -367,6 +421,10 @@ export function showsRawData(name: string): boolean {
     'list_tasks',
     'brain_context',
     'update_tasks',
+    'read_file',
+    'write_file',
+    'edit_file',
+    'list_files',
   ].includes(name)
 }
 
@@ -416,7 +474,8 @@ export function toolKind(name: string): ToolKind {
   if (name.includes('chat')) return 'chat'
   if (name.includes('asset') || name.includes('attachment')) return 'note'
   if (name.includes('skill')) return 'note'
-  if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command')) return 'command'
+  if (name === 'read_file' || name === 'write_file' || name === 'edit_file' || name === 'list_files') return 'note'
+  if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command') || name.includes('process')) return 'command'
   return 'other'
 }
 

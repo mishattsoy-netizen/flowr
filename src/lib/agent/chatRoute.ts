@@ -952,6 +952,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               prefix: approvalReq.prefix,
               ...(approvalReq.description ? { description: approvalReq.description } : {}),
               ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
+              ...(approvalReq.title ? { title: approvalReq.title } : {}),
+              ...(approvalReq.note ? { note: approvalReq.note } : {}),
+              ...(approvalReq.allowAlways === false ? { allowAlways: false } : {}),
             })
             writeJournal({
               type: 'approval_request',
@@ -960,6 +963,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               prefix: approvalReq.prefix,
               ...(approvalReq.description ? { description: approvalReq.description } : {}),
               ...(approvalReq.reason ? { reason: approvalReq.reason } : {}),
+              ...(approvalReq.title ? { title: approvalReq.title } : {}),
+              ...(approvalReq.note ? { note: approvalReq.note } : {}),
+              ...(approvalReq.allowAlways === false ? { allowAlways: false } : {}),
             })
             const decision = await approvalBridge.request(approvalReq, signal)
             session?.approvalIds.delete(approvalReq.id)
@@ -1289,6 +1295,10 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 // The plan lives outside the text bubble: replay it verbatim when a hop retried after an error.
                 send({ type: 'plan', ...planState })
                 writeJournal({ type: 'plan', ...planState })
+                break
+              }
+              case 'ui': {
+                send({ type: 'ui_action', action: ev.action })
                 break
               }
               case 'usage': {

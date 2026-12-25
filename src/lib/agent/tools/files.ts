@@ -1,0 +1,369 @@
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import type { ApprovalRequest, ToolContext, ToolDef } from '../engine'
+import type { VaultRepo } from '@/lib/vault/repo'
+import {
+  NON_TEXT_KINDS,
+  classifyFile,
+  displayPath,
+  readTextFile,
+  resolveDirTarget,
+  resolveFileTarget,
+  resolveWriteTarget,
+  rootsFromConfig,
+  type FileKind,
+} from '@/lib/files/access'
+import { errorResult, str } from './util'
+
+/** Read cap for `read_file` (characters of file content returned to the model). */
+export const FILE_TOOL_READ_MAX_CHARS = 40_000
+/** Write cap for `write_file` / `edit_file` (UTF-8 bytes of the written content). */
+export const FILE_TOOL_WRITE_MAX_BYTES = 200 * 1024
+/** Max files returned by `list_files`. */
+export const FILE_TOOL_LIST_MAX = 20
+
+const LIST_DEPTH_DEFAULT = 2
+const LIST_DEPTH_MIN = 1
+const LIST_DEPTH_MAX = 4
+const LIST_SKIP = new Set(['.git', '.flowr', 'node_modules'])
+
+export interface FileToolsDeps {
+  repo: Pick<VaultRepo, 'getConfig'>
+}
+
+function forwardSlashes(p: string): string {
+  return p.split(path.sep).join('/').replace(/\\/g, '/')
+}
+
+function flowrFilePill(display: string): string {
+  const name = path.basename(display)
+  return `[${name}](flowr:file/${forwardSlashes(display)})`
+}
+
+function isNonTextKind(kind: FileKind): boolean {
+  return (NON_TEXT_KINDS as readonly string[]).includes(kind)
+}
+
+function notTextError(display: string, kind: FileKind): string {
+  return errorResult(
+    `${display} is not a text file (${kind}) — the file tools only work with text. Use the viewer or attachment tools (view_attachment / read_attachment) instead.`,
+  )
+}
+
+async function allowedRoots(deps: FileToolsDeps, vaultDir: string): Promise<string[]> {
+  let extra: string[] = []
+  try {
+    extra = (await deps.repo.getConfig()).files?.roots ?? []
+  } catch {
+    extra = []
+  }
+  return rootsFromConfig(vaultDir, extra)
+}
+
+/** Ask the user before writing/editing a file outside the vault. Returns true only on an explicit allow. */
+async function approveOutsideVault(
+  ctx: ToolContext,
+  opts: { display: string; prefix: 'write_file' | 'edit_file'; title: string; description: string },
+): Promise<boolean> {
+  if (typeof ctx.requestApproval !== 'function') return false
+  const req: ApprovalRequest = {
+    id: randomUUID(),
+    command: path.resolve(opts.display),
+    prefix: opts.prefix,
+    description: opts.description,
+    title: opts.title,
+    note: 'This file is outside your vault folder.',
+    allowAlways: false,
+  }
+  let decision: string
+  try {
+    decision = await ctx.requestApproval(req)
+  } catch {
+    return false
+  }
+  if (ctx.signal?.aborted) return false
+  return decision === 'allow_once' || decision === 'allow_always'
+}
+
+function modelDescription(args: Record<string, unknown>, fallback: string): string {
+  const d = typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim() : ''
+  return d ? d.slice(0, 300) : fallback
+}
+
+const NO_APPROVAL_ERROR =
+  'Writing outside the vault needs approval, but no approval channel is available here — nothing was written.'
+
+export function createFileTools(deps: FileToolsDeps): ToolDef[] {
+  return [
+    {
+      name: 'read_file',
+      description:
+        'Read any text file as plain text (code, html, json, csv, markdown, config, logs…). `path` is vault-relative (e.g. "assets/documents/q3/report.html", "skills/foo/SKILL.md") or an absolute path inside the vault, your home folder or a folder the user allowed. Returns the resolved path followed by the content, capped at 40,000 characters (a truncation marker is added when the file is longer). Only text is readable: images, PDFs, audio and video are refused here — use view_attachment/read_attachment for those instead. For notes and tasks prefer read_content/search_content (they know Flowr metadata).',
+      parameters: {
+        type: 'object',
+        required: ['path'],
+        additionalProperties: false,
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Vault-relative path (e.g. "assets/notes.txt") or absolute path under the vault, home or an allowed folder.',
+          },
+        },
+      },
+      capability: 'app',
+      parallelSafe: true,
+      async execute(args, ctx) {
+        const raw = str(args, 'path')
+        if (!raw) return errorResult('path is required.')
+        const vaultDir = ctx.vaultDir
+        if (!vaultDir) return errorResult('No vault is open — read_file cannot start.')
+        const roots = await allowedRoots(deps, vaultDir)
+        const res = resolveFileTarget(vaultDir, raw, { roots })
+        if (!res.ok) return errorResult(res.error)
+        const file = res.file
+        const display = displayPath(file)
+        const kind = classifyFile(file.abs)
+        if (isNonTextKind(kind)) return notTextError(display, kind)
+
+        const read = readTextFile(file.abs, FILE_TOOL_READ_MAX_CHARS)
+        if (read.binary) {
+          return errorResult(
+            `${display} looks like a binary file and cannot be read as text. Use the viewer or attachment tools (view_attachment / read_attachment) instead.`,
+          )
+        }
+        if (file.size > 0 && !read.text.length) {
+          return errorResult(`${display} is too large to read as text (${file.size} bytes). Use run_command or open it externally.`)
+        }
+        const body = read.text.length ? read.text : '(empty file)'
+        const tail = read.truncated ? `\n\n… [truncated at ${FILE_TOOL_READ_MAX_CHARS} characters — the rest of the file is not shown]` : ''
+        return `${display}\n\n${body}${tail}`
+      },
+    },
+    {
+      name: 'write_file',
+      description:
+        'Create a plain text file (or replace one with overwrite: true) — for assets, skills, code, html, scripts, configs and docs. `path` is vault-relative (e.g. "assets/documents/q3/report.html") or an absolute path inside the vault, your home folder or a folder the user allowed. `content` is the full text to write (at most 200 KB). An existing file is only replaced when overwrite: true is passed. Files OUTSIDE the vault need the user\'s approval (a card is shown before anything is written). Notes and tasks are NOT created here — use create_content/update_content for notes and create_task/update_tasks for tasks. There is no delete or move tool: files are never removed by this tool. Returns a ready-made flowr:file pill for the written file; cite it in your answer.',
+      parameters: {
+        type: 'object',
+        required: ['path', 'content'],
+        additionalProperties: false,
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Vault-relative path (e.g. "assets/report.html") or absolute path under the vault, home or an allowed folder.',
+          },
+          content: { type: 'string', description: 'Full text content to write (empty string allowed).' },
+          overwrite: { type: 'boolean', description: 'Must be true to replace a file that already exists.' },
+          description: {
+            type: 'string',
+            description:
+              'Optional one plain-language sentence explaining what this file is, shown to the user when an outside-vault write needs approval.',
+          },
+        },
+      },
+      capability: 'app',
+      parallelSafe: false,
+      async execute(args, ctx) {
+        const raw = str(args, 'path')
+        if (!raw) return errorResult('path is required.')
+        if (typeof args.content !== 'string') return errorResult('content is required (pass "" to write an empty file).')
+        const content = args.content
+        const bytes = Buffer.byteLength(content, 'utf8')
+        if (bytes > FILE_TOOL_WRITE_MAX_BYTES) {
+          return errorResult(
+            `content is ${bytes} bytes — write_file stops at ${FILE_TOOL_WRITE_MAX_BYTES} bytes (${FILE_TOOL_WRITE_MAX_BYTES / 1024} KB). Split the file or generate it with run_command.`,
+          )
+        }
+        const vaultDir = ctx.vaultDir
+        if (!vaultDir) return errorResult('No vault is open — write_file cannot start.')
+        const roots = await allowedRoots(deps, vaultDir)
+        const target = resolveWriteTarget(vaultDir, raw, { roots })
+        if (!target.ok) return errorResult(target.error)
+        const display = target.inVault && target.rel ? target.rel : target.abs
+
+        const exists = fs.existsSync(target.abs)
+        if (exists) {
+          const kind = classifyFile(target.abs)
+          if (isNonTextKind(kind)) return notTextError(display, kind)
+          if (args.overwrite !== true) {
+            return errorResult(`${display} already exists — pass overwrite: true to replace it.`)
+          }
+        }
+
+        if (!target.inVault) {
+          const ok = await approveOutsideVault(ctx, {
+            display: target.abs,
+            prefix: 'write_file',
+            title: 'Write this file outside the vault?',
+            description: modelDescription(args, `Write the file ${target.abs}`),
+          })
+          if (!ok) {
+            if (typeof ctx.requestApproval !== 'function') return errorResult(NO_APPROVAL_ERROR)
+            return errorResult(`User denied writing ${target.abs}.`)
+          }
+        }
+
+        try {
+          fs.mkdirSync(path.dirname(target.abs), { recursive: true })
+          fs.writeFileSync(target.abs, content, 'utf8')
+        } catch (err) {
+          return errorResult(`Could not write ${display}: ${err instanceof Error ? err.message : String(err)}`)
+        }
+        const verb = exists ? 'Updated' : 'Wrote'
+        return `${verb} ${display} (${bytes} bytes).\n${flowrFilePill(display)}`
+      },
+    },
+    {
+      name: 'edit_file',
+      description:
+        'Change an existing text file with an exact substring replacement (plain text, NOT a regex). `path` is vault-relative or an absolute path inside the vault, your home folder or a folder the user allowed. `old` must match exactly (including whitespace/newlines) and occur once; if it occurs more than once either pass all: true to replace every occurrence or include more surrounding context. `new` replaces it (may be empty to remove the matched text). Only text files: images, PDFs and media are refused. Files OUTSIDE the vault need the user\'s approval. For notes use update_content instead. There is no delete tool. Returns how many replacements were made plus a ready-made flowr:file pill; cite it in your answer.',
+      parameters: {
+        type: 'object',
+        required: ['path', 'old', 'new'],
+        additionalProperties: false,
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Vault-relative path (e.g. "assets/report.html") or absolute path under the vault, home or an allowed folder.',
+          },
+          old: { type: 'string', description: 'Exact text to find (must not be empty).' },
+          new: { type: 'string', description: 'Text that replaces each match (may be empty).' },
+          all: { type: 'boolean', description: 'Replace every occurrence instead of requiring a unique match.' },
+          description: {
+            type: 'string',
+            description:
+              'Optional one plain-language sentence explaining the edit, shown to the user when an outside-vault edit needs approval.',
+          },
+        },
+      },
+      capability: 'app',
+      parallelSafe: false,
+      async execute(args, ctx) {
+        const raw = str(args, 'path')
+        if (!raw) return errorResult('path is required.')
+        if (typeof args.old !== 'string' || typeof args.new !== 'string') {
+          return errorResult('old and new are required (new may be an empty string).')
+        }
+        const oldText = args.old
+        const newText = args.new
+        if (!oldText) return errorResult('old must not be empty — pass the exact text to replace.')
+        const vaultDir = ctx.vaultDir
+        if (!vaultDir) return errorResult('No vault is open — edit_file cannot start.')
+        const roots = await allowedRoots(deps, vaultDir)
+        const res = resolveFileTarget(vaultDir, raw, { roots })
+        if (!res.ok) return errorResult(res.error)
+        const file = res.file
+        const display = displayPath(file)
+        const kind = classifyFile(file.abs)
+        if (isNonTextKind(kind)) return notTextError(display, kind)
+
+        const read = readTextFile(file.abs, Number.MAX_SAFE_INTEGER)
+        if (read.binary) {
+          return errorResult(`${display} looks like a binary file and cannot be edited as text.`)
+        }
+        if (!read.text.length && file.size > 0) {
+          return errorResult(`${display} is too large to edit as text (${file.size} bytes). Use run_command or another editor.`)
+        }
+        const text = read.text
+        const occurrences = text.split(oldText).length - 1
+        if (occurrences === 0) return errorResult(`old text not found in ${display}.`)
+        if (occurrences > 1 && args.all !== true) {
+          return errorResult(
+            `old text appears ${occurrences} times in ${display} — pass all: true to replace every occurrence, or include more surrounding context so it matches only once.`,
+          )
+        }
+        let next: string
+        let replaced: number
+        if (args.all === true) {
+          next = text.split(oldText).join(newText)
+          replaced = occurrences
+        } else {
+          const idx = text.indexOf(oldText)
+          next = text.slice(0, idx) + newText + text.slice(idx + oldText.length)
+          replaced = 1
+        }
+        if (Buffer.byteLength(next, 'utf8') > FILE_TOOL_WRITE_MAX_BYTES) {
+          return errorResult(
+            `the edited file would be larger than ${FILE_TOOL_WRITE_MAX_BYTES} bytes (${FILE_TOOL_WRITE_MAX_BYTES / 1024} KB) — edit_file refuses it.`,
+          )
+        }
+
+        if (!file.inVault) {
+          const ok = await approveOutsideVault(ctx, {
+            display: file.abs,
+            prefix: 'edit_file',
+            title: 'Edit this file outside the vault?',
+            description: modelDescription(args, `Edit the file ${file.abs}`),
+          })
+          if (!ok) {
+            if (typeof ctx.requestApproval !== 'function') return errorResult(NO_APPROVAL_ERROR)
+            return errorResult(`User denied writing ${file.abs}.`)
+          }
+        }
+
+        try {
+          fs.writeFileSync(file.abs, next, 'utf8')
+        } catch (err) {
+          return errorResult(`Could not write ${display}: ${err instanceof Error ? err.message : String(err)}`)
+        }
+        return `Replaced ${replaced} occurrence${replaced === 1 ? '' : 's'} in ${display}.\n${flowrFilePill(display)}`
+      },
+    },
+    {
+      name: 'list_files',
+      description:
+        'List the files in a folder on disk (recursively, files only). `path` is omitted for the vault root, or a vault-relative / absolute folder inside the vault, your home folder or a folder the user allowed. `depth` is how many folder levels to descend (1–4, default 2). `.git`, `.flowr` and `node_modules` are skipped. Returns paths relative to the listed folder, sorted, capped at 20 files (a "… N more not shown" line is added when there are more). For notes/tasks/chats use list_content/list_tasks/list_chats instead.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          path: { type: 'string', description: 'Folder to list: vault-relative, absolute under an allowed root, or omitted for the vault root.' },
+          depth: { type: 'number', description: `Folder levels to descend (1–${LIST_DEPTH_MAX}, default ${LIST_DEPTH_DEFAULT}).` },
+        },
+      },
+      capability: 'app',
+      parallelSafe: true,
+      async execute(args, ctx) {
+        const vaultDir = ctx.vaultDir
+        if (!vaultDir) return errorResult('No vault is open — list_files cannot start.')
+        const rawPath = str(args, 'path')
+        const roots = await allowedRoots(deps, vaultDir)
+        const dirRes = resolveDirTarget(vaultDir, rawPath, { roots })
+        if (!dirRes.ok) return errorResult(dirRes.error)
+        const dir = dirRes.dir
+        const display = dir.inVault ? dir.rel || '.' : dir.abs
+
+        const rawDepth = typeof args.depth === 'number' && Number.isFinite(args.depth) ? Math.trunc(args.depth) : LIST_DEPTH_DEFAULT
+        const depth = Math.min(LIST_DEPTH_MAX, Math.max(LIST_DEPTH_MIN, rawDepth))
+
+        const files: string[] = []
+        const walk = (absDir: string, prefix: string, level: number): void => {
+          let entries: fs.Dirent[]
+          try {
+            entries = fs.readdirSync(absDir, { withFileTypes: true })
+          } catch {
+            return
+          }
+          entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+          for (const e of entries) {
+            if (LIST_SKIP.has(e.name)) continue
+            const rel = prefix ? `${prefix}/${e.name}` : e.name
+            if (e.isDirectory()) {
+              if (level < depth) walk(path.join(absDir, e.name), rel, level + 1)
+            } else if (e.isFile()) {
+              files.push(rel)
+            }
+          }
+        }
+        walk(dir.abs, '', 1)
+
+        if (!files.length) return `No files in ${display}.`
+        const shown = files.slice(0, FILE_TOOL_LIST_MAX)
+        const lines = [...shown]
+        if (files.length > shown.length) lines.push(`… ${files.length - shown.length} more not shown`)
+        return lines.join('\n')
+      },
+    },
+  ]
+}

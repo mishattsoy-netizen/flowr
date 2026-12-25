@@ -11,6 +11,7 @@ export type AgentPresetId = 'light' | 'default' | 'max'
 export type AgentCapability =
   | 'web'
   | 'shell'
+  | 'app'
   | 'mcp'
   | 'skills'
   | 'plugins'
@@ -72,6 +73,7 @@ export const PRESET_IDS: AgentPresetId[] = ['light', 'default', 'max']
 const CAPS = (over: Partial<Record<AgentCapability, boolean>>): Record<AgentCapability, boolean> => ({
   web: true,
   shell: false,
+  app: false,
   skills: true,
   mcp: false,
   plugins: false,
@@ -107,7 +109,7 @@ export const PRESETS: Record<AgentPresetId, AgentPresetConfig> = {
     jsonRepair: true,
     reasoningReplay: false,
     guardrails: 'lite',
-    capabilities: CAPS({ shell: true, mcp: true }),
+    capabilities: CAPS({ shell: true, app: true, mcp: true }),
   },
   max: {
     maxHops: 0,
@@ -121,7 +123,7 @@ export const PRESETS: Record<AgentPresetId, AgentPresetConfig> = {
     jsonRepair: true,
     reasoningReplay: true,
     guardrails: 'full',
-    capabilities: CAPS({ shell: true, mcp: true, plugins: true, routines: true, delegation: true }),
+    capabilities: CAPS({ shell: true, app: true, mcp: true, plugins: true, routines: true, delegation: true }),
   },
 }
 
@@ -211,6 +213,7 @@ export function effectivePresetConfig(agent: {
 export const CAPABILITY_INFO: Record<AgentCapability, { label: string; hint: string }> = {
   web: { label: 'Web tools', hint: 'Web tools need the Default or Max agent' },
   shell: { label: 'Shell commands', hint: 'Shell commands need the Default or Max agent' },
+  app: { label: 'App & file tools', hint: 'File tools and the split-pane tools need the Default or Max agent' },
   mcp: { label: 'MCP tools', hint: 'MCP tools need the Default or Max agent' },
   skills: { label: 'Skills', hint: 'Skills need the Default or Max agent' },
   plugins: { label: 'Plugins', hint: 'Plugins need the Max agent' },

@@ -21,6 +21,9 @@ export interface InboxApproval {
   prefix: string
   description?: string
   reason?: string
+  title?: string
+  note?: string
+  allowAlways?: boolean
 }
 
 /** A chat with an unfinished turn journal (app quit / crashed mid-turn). */
@@ -57,6 +60,9 @@ export function buildInbox(
     prefix: req.prefix,
     ...(req.description ? { description: req.description } : {}),
     ...(req.reason ? { reason: req.reason } : {}),
+    ...(req.title ? { title: req.title } : {}),
+    ...(req.note ? { note: req.note } : {}),
+    ...(req.allowAlways === false ? { allowAlways: false } : {}),
   }))
   return { sessions, approvals, interrupted }
 }

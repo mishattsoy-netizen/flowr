@@ -21,7 +21,7 @@ export type JournalEvent =
   | { type: 'tool_call'; at: number; id: string; name: string; args: unknown }
   | { type: 'tool_result'; at: number; id: string; name: string; ok: boolean; summary: string; detail?: string }
   | { type: 'plan'; at: number; steps?: PlanStep[]; phases?: PlanPhase[]; explanation?: string; change?: string }
-  | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string }
+  | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string; title?: string; note?: string; allowAlways?: boolean }
   | { type: 'approval_resolved'; at: number; id: string; decision: ApprovalDecision }
   | { type: 'usage'; at: number; promptTokens: number; completionTokens: number }
   | { type: 'compressed'; at: number; messagesCovered: number; tokensBefore: number; tokensAfter: number }
@@ -193,6 +193,9 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
           prefix: ev.prefix,
           ...(ev.description ? { description: ev.description } : {}),
           ...(ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.title ? { title: ev.title } : {}),
+          ...(ev.note ? { note: ev.note } : {}),
+          ...(ev.allowAlways === false ? { allowAlways: false } : {}),
           decision: null,
         })
         break

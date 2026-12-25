@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { createRunCommandTool } from './shell'
+import { createProcessTools, createRunCommandTool } from './shell'
+import { listJobs } from '../jobs'
+import { readTrackedProcesses } from '../processRegistry'
 import { FlowrConfig } from '@/lib/vault/schemas'
 import type { ApprovalDecision, ApprovalRequest, ToolContext } from '../engine'
 
@@ -11,12 +13,24 @@ function makeRepo(initial?: Record<string, unknown>) {
   return {
     getConfig: async () => config,
     updateConfig: async (patch: Record<string, unknown>) => {
-      const ps = (patch as { shell?: Record<string, unknown> }).shell
-      if (ps) config = FlowrConfig.parse({ ...(config as Record<string, unknown>), shell: { ...config.shell, ...ps } })
+      const p = patch as { shell?: Record<string, unknown>; files?: Record<string, unknown> }
+      const next: Record<string, unknown> = { ...(config as Record<string, unknown>) }
+      if (p.shell) next.shell = { ...config.shell, ...p.shell }
+      if (p.files) next.files = { ...config.files, ...p.files }
+      config = FlowrConfig.parse(next)
       return config
     },
     current: () => config,
   }
+}
+
+async function waitFor<T>(fn: () => T | Promise<T>, ok: (v: T) => boolean, attempts = 100, delayMs = 100): Promise<T> {
+  let last = await fn()
+  for (let i = 0; i < attempts && !ok(last); i++) {
+    await new Promise((r) => setTimeout(r, delayMs))
+    last = await fn()
+  }
+  return last
 }
 
 const node = (js: string) => `node -e "${js.replace(/"/g, '\\"')}"`
@@ -135,17 +149,49 @@ describe('run_command tool', () => {
     expect(pipeDenied.error).toMatch(/Blocked for safety/i)
   })
 
-  it('rejects workdir escapes and missing directories', async () => {
+  it('rejects workdirs outside the allowed roots and missing directories', async () => {
     const repo = makeRepo({ shell: { mode: 'auto' } })
     const tool = createRunCommandTool({ repo })
-    const esc = JSON.parse(await run(tool, { command: 'echo hi', workdir: '../other' }, { vaultDir }))
-    expect(esc.error).toMatch(/inside the vault/i)
+    // An existing folder outside the vault and the allowed roots (not the user's home).
+    const outside = process.platform === 'win32' ? process.env.SystemRoot ?? 'C:\\Windows' : '/'
+    const esc = JSON.parse(await run(tool, { command: 'echo hi', workdir: outside }, { vaultDir }))
+    expect(esc.error).toMatch(/inside the vault or an allowed folder/i)
     const missing = JSON.parse(await run(tool, { command: 'echo hi', workdir: 'nope' }, { vaultDir }))
     expect(missing.error).toMatch(/does not exist/i)
-    await fs.mkdir(path.join(vaultDir, 'notes'))
-    const ok = JSON.parse(await run(tool, { command: node('process.stdout.write(process.cwd().split(/[\\\\/]/).pop())'), workdir: 'notes' }, { vaultDir }))
+    const notes = path.join(vaultDir, 'notes')
+    await fs.mkdir(notes)
+    const ok = JSON.parse(await run(tool, { command: node('process.stdout.write(process.cwd())'), workdir: 'notes' }, { vaultDir }))
     expect(ok.exit_code).toBe(0)
-    expect(ok.stdout).toBe('notes')
+    expect(ok.stdout).toBe(await fs.realpath(notes))
+    // A relative path that climbs out of the allowed roots is rejected (or reported missing).
+    const rel = JSON.parse(await run(tool, { command: 'echo hi', workdir: '../../../../../../../../..' }, { vaultDir }))
+    expect(rel.error).toMatch(/inside the vault or an allowed folder|does not exist/i)
+  }, 15_000)
+
+  it('allows workdirs inside an allowed folder (files.roots) and rejects symlink escapes', async () => {
+    const allowedDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-allowed-'))
+    const repo = makeRepo({ shell: { mode: 'auto' }, files: { roots: [allowedDir] } })
+    const tool = createRunCommandTool({ repo })
+    try {
+      const res = JSON.parse(
+        await run(tool, { command: node('process.stdout.write(process.cwd())'), workdir: allowedDir }, { vaultDir }),
+      )
+      expect(res.exit_code).toBe(0)
+      expect(res.stdout).toBe(await fs.realpath(allowedDir))
+
+      // symlink inside the vault pointing at an outside location is rejected by realpath
+      const outside = process.platform === 'win32' ? process.env.SystemRoot ?? 'C:\\Windows' : '/'
+      const link = path.join(vaultDir, 'escape-link')
+      try {
+        await fs.symlink(outside, link, process.platform === 'win32' ? 'junction' : 'dir')
+      } catch {
+        return // symlink creation not permitted here — nothing to verify
+      }
+      const escaped = JSON.parse(await run(tool, { command: 'echo hi', workdir: 'escape-link' }, { vaultDir }))
+      expect(escaped.error).toMatch(/inside the vault or an allowed folder/i)
+    } finally {
+      await fs.rm(allowedDir, { recursive: true, force: true })
+    }
   }, 15_000)
 
   it('ask mode: deny returns a user-denied result without running', async () => {
@@ -269,4 +315,133 @@ print('MULTILINE-OK')
     expect(tool.name).toMatch(/^[a-zA-Z0-9_-]+$/)
     expect((tool.parameters as { required?: string[] }).required).toEqual(['command', 'description'])
   })
+  it('background: true returns a job immediately, logs output and records exit', async () => {
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const tool = createRunCommandTool({ repo })
+    const started = Date.now()
+    const res = JSON.parse(
+      await run(tool, { command: node("process.stdout.write('bg-hello'); process.stderr.write('bg-err')"), background: true }, { vaultDir }),
+    )
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect(res.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(typeof res.pid).toBe('number')
+    expect(res.log).toBe(`.flowr/logs/jobs/${res.id}.log`)
+    expect(res.hint).toMatch(/list_processes/)
+    expect(res.hint).toMatch(/stop_process/)
+
+    const job = await waitFor(() => listJobs(vaultDir).find((j) => j.id === res.id), (j) => !!j && j.exitCode !== null)
+    expect(job?.status).toBe('exited')
+    expect(job?.exitCode).toBe(0)
+    expect(job?.endedAt).toBeTruthy()
+    expect(readTrackedProcesses(vaultDir).some((p) => p.pid === res.pid)).toBe(false)
+
+    const logPath = path.join(vaultDir, '.flowr', 'logs', 'jobs', `${res.id}.log`)
+    const log = await waitFor(() => fs.readFile(logPath, 'utf8'), (t) => t.includes('bg-hello') && t.includes('bg-err'))
+    expect(log).toContain('bg-hello')
+    expect(log).toContain('bg-err')
+
+    const auditPath = path.join(vaultDir, '.flowr', 'logs', 'shell.log')
+    const entries = await waitFor(
+      async () => (await fs.readFile(auditPath, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)),
+      (list) => list.some((e) => e.job_id === res.id && e.background === true && e.exit === 0),
+    )
+    expect(entries.find((e) => e.job_id === res.id && e.exit === null)).toMatchObject({ decision: 'allow (auto)', background: true })
+    expect(entries.some((e) => e.job_id === res.id && e.exit === 0 && typeof e.duration_ms === 'number')).toBe(true)
+  }, 20_000)
+
+  it('background jobs use the same policy gate (approval, vault guards, description)', async () => {
+    const askRepo = makeRepo({ shell: { mode: 'ask' } })
+    const askTool = createRunCommandTool({ repo: askRepo })
+    const cmd = node("process.stdout.write('bg-approved')")
+    const noChannel = JSON.parse(await run(askTool, { command: cmd, background: true }, { vaultDir }))
+    expect(noChannel.error).toMatch(/no approval channel/i)
+    const denied = JSON.parse(
+      await run(askTool, { command: cmd, background: true }, { vaultDir, requestApproval: async () => 'deny' as ApprovalDecision }),
+    )
+    expect(denied.error).toMatch(/User denied/)
+    const missingDesc = JSON.parse(await run(askTool, { command: cmd, background: true, description: '  ' }, { vaultDir }))
+    expect(missingDesc.needsDescription).toBe(true)
+    const mutation = JSON.parse(await run(askTool, { command: 'mv tasks/a.md tasks/b.md', background: true }, { vaultDir }))
+    expect(mutation.blocked).toBe(true)
+    const page = JSON.parse(await run(askTool, { command: "python -c \"open('x.page.html','w')\"", background: true }, { vaultDir }))
+    expect(page.blocked).toBe(true)
+    expect(listJobs(vaultDir)).toHaveLength(0)
+
+    let asked = 0
+    const approved = JSON.parse(
+      await run(
+        askTool,
+        { command: cmd, background: true },
+        { vaultDir, requestApproval: async () => { asked++; return 'allow_once' as ApprovalDecision } },
+      ),
+    )
+    expect(asked).toBe(1)
+    expect(approved.id).toBeTruthy()
+    expect(approved.log).toBe(`.flowr/logs/jobs/${approved.id}.log`)
+    await waitFor(() => listJobs(vaultDir).find((j) => j.id === approved.id), (j) => !!j && j.exitCode === 0)
+  }, 20_000)
+
+  it('list_processes shows background jobs (running first, command truncated) and stop_process stops them', async () => {
+    const repo = makeRepo({ shell: { mode: 'auto' } })
+    const runTool = createRunCommandTool({ repo })
+    const [listTool, stopTool] = createProcessTools({ repo })
+    expect([listTool.name, stopTool.name]).toEqual(['list_processes', 'stop_process'])
+
+    expect(JSON.parse(await listTool.execute({}, {})).error).toMatch(/No vault/i)
+    expect(await listTool.execute({}, { vaultDir })).toBe('No background jobs.')
+
+    // A finished job first…
+    const quick = JSON.parse(await run(runTool, { command: node("process.stdout.write('quick')"), background: true }, { vaultDir }))
+    await waitFor(() => listJobs(vaultDir).find((j) => j.id === quick.id), (j) => !!j && j.exitCode === 0)
+    // …then a long-running one with a padded command.
+    const padding = 'x'.repeat(160)
+    const long = JSON.parse(
+      await run(runTool, { command: `${node('setTimeout(() => {}, 60000)')} ${padding}`, background: true }, { vaultDir }),
+    )
+
+    const text = await listTool.execute({}, { vaultDir })
+    expect(text).toContain('Background jobs (2)')
+    expect(text.indexOf('[running]')).toBeGreaterThan(-1)
+    expect(text.indexOf('[running]')).toBeLessThan(text.indexOf('[exited]'))
+    expect(text).toContain(`id=${long.id}`)
+    expect(text).toContain(`pid=${long.pid}`)
+    expect(text).toContain(`log: .flowr/logs/jobs/${long.id}.log`)
+    expect(text).toContain(`id=${quick.id}`)
+    expect(text).toContain('exit=0')
+    expect(text).toContain('…')
+    expect(text).not.toContain(padding)
+
+    const stopped = await stopTool.execute({ id: long.id }, { vaultDir })
+    expect(stopped).toContain(`Stopped job ${long.id}`)
+    expect(stopped).toContain(`.flowr/logs/jobs/${long.id}.log`)
+    const after = await listTool.execute({}, { vaultDir })
+    expect(after).toContain(`[stopped] id=${long.id}`)
+    expect(after).not.toContain('[running]')
+
+    const again = JSON.parse(await stopTool.execute({ id: long.id }, { vaultDir }))
+    expect(again.error).toMatch(/not running/i)
+    expect(JSON.parse(await stopTool.execute({ id: 'does-not-exist' }, { vaultDir })).error).toMatch(/Unknown job/i)
+    expect(JSON.parse(await stopTool.execute({}, { vaultDir })).error).toMatch(/id is required/i)
+    expect(JSON.parse(await stopTool.execute({ id: long.id }, {})).error).toMatch(/No vault/i)
+    // let the killed child's close handler finish before afterEach removes the vault
+    await new Promise((r) => setTimeout(r, 500))
+  }, 30_000)
+
+  it('list_processes / stop_process expose shell-capability, provider-safe schemas', () => {
+    const [listTool, stopTool] = createProcessTools({ repo: makeRepo() })
+    expect(listTool.capability).toBe('shell')
+    expect(listTool.parallelSafe).toBe(true)
+    expect(listTool.approvalGated).toBe(false)
+    expect((listTool.parameters as { additionalProperties?: boolean }).additionalProperties).toBe(false)
+    expect((listTool.parameters as { required?: string[] }).required).toEqual([])
+    expect(stopTool.capability).toBe('shell')
+    expect(stopTool.parallelSafe).toBe(false)
+    expect(stopTool.approvalGated).toBe(false)
+    expect((stopTool.parameters as { additionalProperties?: boolean }).additionalProperties).toBe(false)
+    expect((stopTool.parameters as { required?: string[] }).required).toEqual(['id'])
+    const runTool = createRunCommandTool({ repo: makeRepo() })
+    const props = (runTool.parameters as { properties: Record<string, { type?: string }> }).properties
+    expect(props.background.type).toBe('boolean')
+  })
+
 })
