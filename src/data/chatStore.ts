@@ -16,6 +16,8 @@ import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 import { currentViewContext } from '@/data/viewContext'
 import { applyUiAction } from '@/data/paneActions'
 import { useChatTabsStore } from '@/data/chatTabsStore'
+import { useStore } from '@/data/store'
+import { chatHeaderKey } from '@/lib/headerTabs'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -1267,6 +1269,22 @@ export const useChatStore = create<ChatState>()((set, get) => {
           const prevActive = st.activeChatId
           if (prevActive && prevActive !== id && liveIds.includes(prevActive)) {
             useChatTabsStore.getState().replaceTab(prevActive, id)
+            // Keep the replaced tab in the same header slot (same behavior as note tab switching).
+            try {
+              const oldKey = chatHeaderKey(prevActive)
+              const newKey = chatHeaderKey(id)
+              const order = useStore.getState().headerTabOrder
+              const i = order.indexOf(oldKey)
+              if (i >= 0) {
+                const next = [...order]
+                const j = next.indexOf(newKey)
+                if (j >= 0 && j !== i) next.splice(i, 1)
+                else next[i] = newKey
+                useStore.setState({ headerTabOrder: Array.from(new Set(next)) })
+              }
+            } catch {
+              /* header order unavailable */
+            }
           } else {
             useChatTabsStore.getState().add(id)
           }
