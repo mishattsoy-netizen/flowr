@@ -6,6 +6,7 @@ import {
   PLAN_MAX_PHASES,
   PLAN_MAX_STEPS,
   PLAN_MAX_SUBSTEPS,
+  PLAN_DESCRIPTION_MAX_CHARS,
   PLAN_STATUSES,
 } from '../plan'
 
@@ -13,6 +14,10 @@ const STEP_SCHEMA = {
   type: 'object',
   properties: {
     step: { type: 'string', description: 'Short imperative description of the step.' },
+    description: {
+      type: 'string',
+      description: `Optional one-sentence detail for this step (what exactly will be done, constraints, files) — shown in the expanded checklist in the Code dock, not in the compact chip. Max ${PLAN_DESCRIPTION_MAX_CHARS} chars.`,
+    },
     status: {
       type: 'string',
       enum: [...PLAN_STATUSES],
@@ -25,6 +30,10 @@ const STEP_SCHEMA = {
         type: 'object',
         properties: {
           step: { type: 'string', description: 'Short substep text.' },
+          description: {
+            type: 'string',
+            description: `Optional one-sentence detail for this substep — shown in the expanded checklist in the Code dock. Max ${PLAN_DESCRIPTION_MAX_CHARS} chars.`,
+          },
           status: { type: 'string', enum: [...PLAN_STATUSES] },
         },
         required: ['step', 'status'],
@@ -44,7 +53,7 @@ export function createUpdatePlanTool(): ToolDef {
   return {
     name: 'update_plan',
     description:
-      'Create or update the visible task plan for the current reply. Use it at the start of any task that needs 3 or more distinct steps, or any code change, and call it again whenever progress changes. Pass the FULL new plan every time — it replaces the previous one. Two shapes (pass exactly one of them): `phases` for larger work — 1–12 phases (named phases / milestones), each with 1+ steps; or `steps` for a flat plan — 1–30 steps. Each step is { step, status } with status pending, in_progress, done or skipped; the sum of steps across phases is at most 30. A step may carry `substeps` (1–8 { step, status } tasks) ONLY when it is genuinely multi-part — do not add substeps to every step. Keep exactly one leaf step/substep in_progress at a time; mark a step done after its substeps are done; skipped drops a step. Every step must be done or skipped before you give the final answer. Optional `explanation`: one plain-language sentence about the goal. Optional `change`: ONLY when updating an existing plan — a short note about what changed in this update (e.g. "Reordered steps · split step 2 into substeps", "Added phase 2 after the parser test failed"); shown small under the plan.',
+      'Create or update the visible task plan for the current reply. Use it at the start of any task that needs 3 or more distinct steps, or any code change, and call it again whenever progress changes. Pass the FULL new plan every time — it replaces the previous one. Two shapes (pass exactly one of them): `phases` for larger work — 1–12 phases (named phases / milestones), each with 1+ steps; or `steps` for a flat plan — 1–30 steps. Each step is { step, status } with status pending, in_progress, done or skipped; the sum of steps across phases is at most 30. A step may carry an optional `description` (one sentence of detail, shown only in the expanded dock checklist) and `substeps` (1–8 { step, status, description? } tasks) ONLY when it is genuinely multi-part — do not add substeps to every step. Keep exactly one leaf step/substep in_progress at a time; mark a step done after its substeps are done; skipped drops a step. Every step must be done or skipped before you give the final answer. Optional `explanation`: one plain-language sentence about the goal. Optional `change`: ONLY when updating an existing plan — a short note about what changed in this update (e.g. "Reordered steps · split step 2 into substeps", "Added phase 2 after the parser test failed"); shown small under the plan.',
     parameters: {
       type: 'object',
       properties: {

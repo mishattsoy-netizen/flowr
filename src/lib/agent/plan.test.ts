@@ -17,6 +17,7 @@ import {
   PLAN_MAX_SUBSTEPS,
   PLAN_STEP_MAX_CHARS,
   type PlanState,
+  PLAN_DESCRIPTION_MAX_CHARS,
 } from './plan'
 import { buildContinueHistory, formatTurnMeta, parseChatTurns, variantFromTurn, type TranscriptTurn } from '@/lib/chat/transcript'
 import { createUpdatePlanTool } from './tools/plan'
@@ -603,5 +604,46 @@ describe('update_plan tool', () => {
     const out = await tool.execute({ steps: [] }, {})
     const parsed = JSON.parse(out) as { error?: string }
     expect(parsed.error).toContain('non-empty array')
+  })
+})
+
+describe('step descriptions (dock checklist)', () => {
+  it('keeps an optional step description, collapses whitespace and clips to the limit', () => {
+    const r = normalizePlanInput({
+      steps: [{ step: 'Build', status: 'pending', description: '  Compile the   app\nand run tests  ' }],
+    })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.plan.steps?.[0].description).toBe('Compile the app and run tests')
+
+    const r2 = normalizePlanInput({
+      steps: [{ step: 'Build', status: 'pending', description: 'x'.repeat(400) }],
+    })
+    expect(r2.ok).toBe(true)
+    if (r2.ok) {
+      const d = r2.plan.steps?.[0].description ?? ''
+      expect(d.length).toBe(PLAN_DESCRIPTION_MAX_CHARS)
+      expect(d.endsWith('…')).toBe(true)
+    }
+  })
+
+  it('accepts substep descriptions, ignores empty ones, and rejects non-string descriptions', () => {
+    const r = normalizePlanInput({
+      steps: [
+        {
+          step: 'Build',
+          status: 'in_progress',
+          description: '   ',
+          substeps: [{ step: 'Compile', status: 'pending', description: 'Run tsc with noEmit' }],
+        },
+      ],
+    })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.plan.steps?.[0].description).toBeUndefined()
+      expect(r.plan.steps?.[0].substeps?.[0].description).toBe('Run tsc with noEmit')
+    }
+    const r2 = normalizePlanInput({ steps: [{ step: 'Build', status: 'pending', description: 42 }] })
+    expect(r2.ok).toBe(true)
+    if (r2.ok) expect(r2.plan.steps?.[0].description).toBeUndefined()
   })
 })

@@ -1,12 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, ListChecks, Loader2, Minus, Square, Terminal } from 'lucide-react'
+import { ChevronRight, ListChecks, Loader2, Square, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePaneStore, type DockPanelId, type DockPanelState } from '@/data/paneStore'
 import { useChatStore, chatSessionKey, type UiMessage } from '@/data/chatStore'
 import { describeCodeStep } from '@/lib/chat/codeLines'
-import { planCounts, type PlanState, type PlanStep, type PlanStepStatus } from '@/lib/agent/plan'
+import { planCounts, type PlanState } from '@/lib/agent/plan'
+import { PlanBody } from '@/components/chat/StepsBlock'
 
 /**
  * Code-mode dock (5m.8b, layout v5): BOTH panels stacked under the workspace column in split
@@ -93,113 +94,6 @@ function latestPlan(messages: UiMessage[]): { plan: PlanState; streaming: boolea
     if (m.role === 'assistant' && m.plan) return { plan: m.plan, streaming: !!m.streaming }
   }
   return null
-}
-
-// ── Checklist markers (dock-native, quieter than the chat PlanBlock) ──────────────────────────
-
-function StepMarker({ status, size = 14 }: { status: PlanStepStatus; size?: number }) {
-  const box = size === 14 ? 'h-[14px] w-[14px]' : 'h-[12px] w-[12px]'
-  if (status === 'done') {
-    return (
-      <span
-        className={cn(
-          'mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--bone-20)] text-[var(--bone-55)]',
-          box,
-        )}
-      >
-        <Check className={size === 14 ? 'h-[9px] w-[9px]' : 'h-[8px] w-[8px]'} strokeWidth={2.5} />
-      </span>
-    )
-  }
-  if (status === 'in_progress') {
-    return (
-      <span className={cn('mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--brand-blue)]', box)}>
-        <span className={cn('rounded-full bg-[var(--brand-blue)]', size === 14 ? 'h-[6px] w-[6px]' : 'h-[5px] w-[5px]')} />
-      </span>
-    )
-  }
-  if (status === 'skipped') {
-    return (
-      <span
-        className={cn(
-          'mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] text-[var(--bone-25)]',
-          box,
-        )}
-      >
-        <Minus className={size === 14 ? 'h-[9px] w-[9px]' : 'h-[8px] w-[8px]'} strokeWidth={2.5} />
-      </span>
-    )
-  }
-  return <span className={cn('mt-[2px] shrink-0 rounded-full border border-[var(--bone-20)]', box)} />
-}
-
-function stepTextClass(status: PlanStepStatus, small = false): string {
-  return cn(
-    small ? 'text-[11.5px] leading-[17px]' : 'text-[12.5px] leading-[19px]',
-    status === 'done' && 'text-[var(--bone-40)]',
-    status === 'in_progress' && 'font-medium text-[var(--bone-95)]',
-    status === 'pending' && 'text-[var(--bone-65)]',
-    status === 'skipped' && 'text-[var(--bone-30)] line-through',
-  )
-}
-
-function PlanChecklist({ plan }: { plan: PlanState }) {
-  const renderSteps = (steps: PlanStep[], small = false) =>
-    steps.map((s, i) => (
-      <div key={`${s.step}-${i}`} className="flex flex-col">
-        <div className={cn('flex items-start gap-2', small ? 'py-[2px]' : 'py-[3px]')}>
-          <StepMarker status={s.status} size={small ? 12 : 14} />
-          <span className={stepTextClass(s.status, small)}>{s.step}</span>
-        </div>
-        {s.substeps?.length ? (
-          <div className="ml-[6px] flex flex-col gap-0 border-l border-[var(--bone-8)] pl-[13px]">
-            {renderSteps(
-              s.substeps.map((sub) => ({ step: sub.step, status: sub.status })),
-              true,
-            )}
-          </div>
-        ) : null}
-      </div>
-    ))
-
-  return (
-    <div className="flex flex-col">
-      {plan.phases?.length ? (
-        plan.phases.map((phase, pi) => {
-          const done = phase.steps.filter((s) => s.status === 'done' || s.status === 'skipped').length
-          const total = phase.steps.length
-          const phaseStatus: PlanStepStatus = total > 0 && done === total
-            ? 'done'
-            : phase.steps.some((s) => s.status === 'in_progress') || done > 0
-              ? 'in_progress'
-              : 'pending'
-          return (
-            <div key={`${phase.phase}-${pi}`} className={cn(pi > 0 && 'mt-3 border-t border-[var(--bone-6)] pt-2.5')}>
-              <div className="flex items-center gap-2">
-                <StepMarker status={phaseStatus} size={14} />
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--bone-90)]">{phase.phase}</span>
-                <span className="shrink-0 text-[11.5px] tabular-nums text-[var(--bone-35)]">
-                  {done}/{total}
-                </span>
-              </div>
-              <div className="ml-[6px] mt-1 flex flex-col border-l border-[var(--bone-8)] pl-[13px]">
-                {renderSteps(phase.steps)}
-              </div>
-            </div>
-          )
-        })
-      ) : plan.steps?.length ? (
-        renderSteps(plan.steps)
-      ) : (
-        <p className="text-[12px] leading-relaxed text-[var(--bone-35)]">The plan is empty.</p>
-      )}
-      {plan.explanation ? (
-        <p className="mt-2.5 border-t border-[var(--bone-6)] pt-2 text-[11.5px] leading-relaxed text-[var(--bone-35)]">
-          {plan.explanation}
-        </p>
-      ) : null}
-    </div>
-  )
 }
 
 /** Code-mode dock stack — mount it inside the workspace column wrapper (SplitViewLayout). */
@@ -377,9 +271,9 @@ export function WorkspaceDock() {
             </button>
           </div>
           {p.open ? (
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)] px-3 py-2.5">
-              {planInfo ? (
-                <PlanChecklist plan={planInfo.plan} />
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)] px-3.5 py-3">
+              {planInfo && planCounts(planInfo.plan).total > 0 ? (
+                <PlanBody plan={planInfo.plan} variant="dock" />
               ) : (
                 <p className="text-[12px] leading-relaxed text-[var(--bone-35)]">No task plan in this chat.</p>
               )}
@@ -406,7 +300,7 @@ export function WorkspaceDock() {
         className={cn(
           'inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2 text-[12px] leading-none transition-colors',
           termTab === id
-            ? 'bg-[var(--bone-8)] font-medium text-[var(--bone-90)]'
+            ? 'bg-[var(--bone-6)] font-medium text-[var(--bone-90)]'
             : 'text-[var(--bone-35)] hover:text-[var(--bone-70)]',
         )}
       >
@@ -417,7 +311,7 @@ export function WorkspaceDock() {
               'min-w-[15px] rounded-full px-1 text-center text-[10.5px] font-semibold tabular-nums leading-[15px]',
               badge > 0 && id === 'jobs' && runningSessionJobs > 0
                 ? 'bg-emerald-400/15 text-emerald-400'
-                : 'bg-[var(--bone-6)] text-[var(--bone-45)]',
+                : 'bg-[var(--bone-6)] text-[var(--bone-35)]',
             )}
           >
             {badge}
@@ -541,7 +435,7 @@ export function WorkspaceDock() {
                           <button
                             type="button"
                             onClick={() => setOpenJobs((s) => ({ ...s, [j.id]: !s[j.id] }))}
-                            className="min-w-0 flex-1 truncate text-left font-mono text-[12px] text-[var(--bone-85)] transition-colors hover:text-[var(--bone-100)]"
+                            className="min-w-0 flex-1 truncate text-left font-mono text-[12px] text-[var(--bone-90)] transition-colors hover:text-[var(--bone-100)]"
                             title={j.command}
                           >
                             $ {j.command}
@@ -586,7 +480,7 @@ export function WorkspaceDock() {
                                 {j.tail}
                               </pre>
                             ) : (
-                              <p className="text-[11.5px] text-[var(--bone-30)]">No log output yet.</p>
+                              <p className="text-[11.5px] text-[var(--bone-35)]">No log output yet.</p>
                             )}
                           </div>
                         ) : null}

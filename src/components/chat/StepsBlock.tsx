@@ -92,49 +92,199 @@ export function planChipLabel(plan: PlanState): string {
   return `Plan · ${counts.finished} of ${counts.total} steps`
 }
 
+type PlanVariant = 'chat' | 'dock'
+
+/**
+ * Size tokens for the plan checklist. `dock` is the same unfolded-chip layout scaled up a bit
+ * (and it also shows the optional per-step / per-substep descriptions).
+ */
+const PLAN_SIZES: Record<
+  PlanVariant,
+  {
+    phaseTitle: string
+    phaseCount: string
+    phaseIconBox: string
+    phaseIcon: string
+    phaseHeadLine: string
+    step: string
+    stepSmall: string
+    stepIconBox: string
+    stepIcon: string
+    stepIconBoxSmall: string
+    stepIconSmall: string
+    stepDesc: string
+    stepDescSmall: string
+    phasesGap: string
+    phaseGap: string
+    stepsGap: string
+    substepsGap: string
+    substepWrap: string
+    phaseStepsIndent: string
+    explanation: string
+  }
+> = {
+  chat: {
+    phaseTitle: 'text-[13.5px] font-semibold leading-[19px]',
+    phaseCount: 'text-[11.5px] leading-[19px]',
+    phaseIconBox: 'h-[19px] w-[15px]',
+    phaseIcon: 'h-[15px] w-[15px]',
+    phaseHeadLine: 'h-[19px]',
+    step: 'text-[13.5px] leading-[19px]',
+    stepSmall: 'text-[13px] leading-[18px]',
+    stepIconBox: 'h-[19px] w-[15px]',
+    stepIcon: 'h-[15px] w-[15px]',
+    stepIconBoxSmall: 'h-[18px] w-[13px]',
+    stepIconSmall: 'h-[13px] w-[13px]',
+    stepDesc: 'text-[12px] leading-[16px]',
+    stepDescSmall: 'text-[11.5px] leading-[15px]',
+    phasesGap: 'gap-[8px]',
+    phaseGap: 'gap-[5px]',
+    stepsGap: 'gap-[5px]',
+    substepsGap: 'gap-[3px]',
+    substepWrap: 'ml-[15px] mt-[4px] border-l border-[var(--bone-6)] pl-[8px]',
+    phaseStepsIndent: 'pl-[22px]',
+    explanation: 'mt-1.5 pl-[23px] text-[12.5px] leading-[18px]',
+  },
+  dock: {
+    phaseTitle: 'text-[15px] font-semibold leading-[21px]',
+    phaseCount: 'text-[12.5px] leading-[21px]',
+    phaseIconBox: 'h-[21px] w-[17px]',
+    phaseIcon: 'h-[17px] w-[17px]',
+    phaseHeadLine: 'h-[21px]',
+    step: 'text-[15px] leading-[21px]',
+    stepSmall: 'text-[14px] leading-[19px]',
+    stepIconBox: 'h-[21px] w-[17px]',
+    stepIcon: 'h-[17px] w-[17px]',
+    stepIconBoxSmall: 'h-[19px] w-[15px]',
+    stepIconSmall: 'h-[14px] w-[14px]',
+    stepDesc: 'text-[12.5px] leading-[17px]',
+    stepDescSmall: 'text-[12px] leading-[16px]',
+    phasesGap: 'gap-[11px]',
+    phaseGap: 'gap-[6px]',
+    stepsGap: 'gap-[6px]',
+    substepsGap: 'gap-[4px]',
+    substepWrap: 'ml-[17px] mt-[5px] border-l border-[var(--bone-6)] pl-[10px]',
+    phaseStepsIndent: 'pl-[26px]',
+    explanation: 'mt-2 pl-[27px] text-[13.5px] leading-[20px]',
+  },
+}
+
 /**
  * One checklist row: the status icon sits in a fixed line box so it is vertically centered with the
- * FIRST line of the text (wrapped lines flow underneath) at both badge sizes.
+ * FIRST line of the text (wrapped lines flow underneath) at every size. Optional description renders
+ * under the text (dock variant only).
  */
-function PlanRow({ status, text, small }: { status: PlanStepStatus; text: string; small?: boolean }) {
+function PlanRow({
+  status,
+  text,
+  small,
+  variant,
+  description,
+}: {
+  status: PlanStepStatus
+  text: string
+  small?: boolean
+  variant: PlanVariant
+  description?: string
+}) {
   const Icon = PLAN_STATUS_ICON[status] ?? Circle
+  const z = PLAN_SIZES[variant]
   return (
     <div className="flex items-start gap-2">
-      <span className={cn('flex shrink-0 items-center justify-center', small ? 'h-[18px] w-[13px]' : 'h-[19px] w-[15px]')}>
-        <Icon
-          className={cn(small ? 'h-[13px] w-[13px]' : 'h-[15px] w-[15px]', PLAN_STATUS_ICON_CLASS[status])}
-          strokeWidth={2}
-        />
+      <span className={cn('flex shrink-0 items-center justify-center', small ? z.stepIconBoxSmall : z.stepIconBox)}>
+        <Icon className={cn(small ? z.stepIconSmall : z.stepIcon, PLAN_STATUS_ICON_CLASS[status])} strokeWidth={2} />
       </span>
-      <span
-        className={cn(
-          'min-w-0 flex-1 break-words',
-          small ? 'text-[13px] leading-[18px]' : 'text-[13.5px] leading-[19px]',
-          PLAN_STATUS_TEXT_CLASS[status],
-        )}
-      >
-        {text}
-      </span>
+      <div className="min-w-0 flex-1">
+        <span className={cn('block break-words', small ? z.stepSmall : z.step, PLAN_STATUS_TEXT_CLASS[status])}>{text}</span>
+        {variant === 'dock' && description ? (
+          <span className={cn('mt-[1px] block break-words text-[var(--bone-35)]', small ? z.stepDescSmall : z.stepDesc)}>
+            {description}
+          </span>
+        ) : null}
+      </div>
     </div>
   )
 }
 
-function PlanStepRows({ steps, indentClass }: { steps: PlanStep[]; indentClass?: string }) {
+function PlanStepRows({ steps, indentClass, variant }: { steps: PlanStep[]; indentClass?: string; variant: PlanVariant }) {
+  const z = PLAN_SIZES[variant]
   return (
-    <div className={cn('flex flex-col gap-[5px]', indentClass)}>
+    <div className={cn('flex flex-col', z.stepsGap, indentClass)}>
       {steps.map((s, i) => (
         <div key={i} className="flex flex-col">
-          <PlanRow status={s.status} text={s.step} />
+          <PlanRow status={s.status} text={s.step} variant={variant} description={s.description} />
           {s.substeps?.length ? (
-            <div className="ml-[15px] mt-[4px] flex flex-col gap-[3px] border-l border-[var(--bone-6)] pl-[8px]">
+            <div className={cn('flex flex-col', z.substepsGap, z.substepWrap)}>
               {s.substeps.map((sub, k) => (
-                <PlanRow key={k} status={sub.status} text={sub.step} small />
+                <PlanRow key={k} status={sub.status} text={sub.step} small variant={variant} description={sub.description} />
               ))}
             </div>
           ) : null}
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * The unfolded plan checklist (phases → steps → substeps). Shared by the in-chat `PlanBlock`
+ * (`variant="chat"`) and the Code-mode dock (`variant="dock"`: same layout, scaled up, with the
+ * optional per-task descriptions shown).
+ */
+export function PlanBody({ plan, variant = 'chat' }: { plan: PlanState; variant?: PlanVariant }) {
+  const [closedPhases, setClosedPhases] = useState<Record<number, boolean>>({})
+  const z = PLAN_SIZES[variant]
+  return (
+    <>
+      {plan.phases?.length ? (
+        <div className={cn('flex flex-col', z.phasesGap)}>
+          {plan.phases.map((phase, pi) => {
+            const st = phaseStatus(phase)
+            const closed = !!closedPhases[pi]
+            const doneCount = phase.steps.filter((s) => stepIsComplete(s)).length
+            const PhaseIcon = PLAN_STATUS_ICON[st] ?? Circle
+            return (
+              <div key={pi} className={cn('flex flex-col', z.phaseGap)}>
+                <button
+                  type="button"
+                  aria-expanded={!closed}
+                  onClick={() => setClosedPhases((m) => ({ ...m, [pi]: !m[pi] }))}
+                  className="flex w-full items-start gap-2 text-left"
+                >
+                  <span className={cn('flex shrink-0 items-center justify-center', z.phaseIconBox)}>
+                    <PhaseIcon className={cn(z.phaseIcon, PLAN_STATUS_ICON_CLASS[st])} strokeWidth={2} />
+                  </span>
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 break-words',
+                      z.phaseTitle,
+                      st === 'done' ? 'text-[var(--bone-60)]' : 'text-[var(--bone-90)]',
+                    )}
+                  >
+                    {phase.phase}
+                  </span>
+                  <span className={cn('shrink-0 tabular-nums text-[var(--bone-35)]', z.phaseCount)}>
+                    {doneCount}/{phase.steps.length}
+                  </span>
+                  <span className={cn('flex shrink-0 items-center', z.phaseHeadLine)}>
+                    <ChevronRight
+                      className={cn('h-3.5 w-3.5 text-[var(--bone-35)] transition-transform', !closed && 'rotate-90')}
+                      strokeWidth={2}
+                    />
+                  </span>
+                </button>
+                {!closed ? <PlanStepRows steps={phase.steps} indentClass={z.phaseStepsIndent} variant={variant} /> : null}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <PlanStepRows steps={plan.steps ?? []} variant={variant} />
+      )}
+      {plan.explanation ? (
+        <p className={cn('text-[var(--bone-35)]', z.explanation)}>{plan.explanation}</p>
+      ) : null}
+    </>
   )
 }
 
@@ -146,7 +296,6 @@ function PlanStepRows({ steps, indentClass }: { steps: PlanStep[]; indentClass?:
  */
 export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: boolean }) {
   const [open, setOpen] = useState(!!streaming)
-  const [closedPhases, setClosedPhases] = useState<Record<number, boolean>>({})
   const touched = useRef(false)
   const wasStreaming = useRef(!!streaming)
   useEffect(() => {
@@ -184,53 +333,7 @@ export function PlanBlock({ plan, streaming }: { plan: PlanState; streaming?: bo
       ) : null}
       {open ? (
         <div className="w-full max-w-[480px] rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-card)] px-3 py-2.5">
-          {plan.phases?.length ? (
-            <div className="flex flex-col gap-[8px]">
-              {plan.phases.map((phase, pi) => {
-                const st = phaseStatus(phase)
-                const closed = !!closedPhases[pi]
-                const doneCount = phase.steps.filter((s) => stepIsComplete(s)).length
-                const PhaseIcon = PLAN_STATUS_ICON[st] ?? Circle
-                return (
-                  <div key={pi} className="flex flex-col gap-[5px]">
-                    <button
-                      type="button"
-                      aria-expanded={!closed}
-                      onClick={() => setClosedPhases((m) => ({ ...m, [pi]: !m[pi] }))}
-                      className="flex w-full items-start gap-2 text-left"
-                    >
-                      <span className="flex h-[19px] w-[15px] shrink-0 items-center justify-center">
-                        <PhaseIcon className={cn('h-[15px] w-[15px]', PLAN_STATUS_ICON_CLASS[st])} strokeWidth={2} />
-                      </span>
-                      <span
-                        className={cn(
-                          'min-w-0 flex-1 break-words text-[13.5px] font-semibold leading-[19px]',
-                          st === 'done' ? 'text-[var(--bone-60)]' : 'text-[var(--bone-90)]',
-                        )}
-                      >
-                        {phase.phase}
-                      </span>
-                      <span className="shrink-0 text-[11.5px] tabular-nums leading-[19px] text-[var(--bone-35)]">
-                        {doneCount}/{phase.steps.length}
-                      </span>
-                      <span className="flex h-[19px] shrink-0 items-center">
-                        <ChevronRight
-                          className={cn('h-3.5 w-3.5 text-[var(--bone-35)] transition-transform', !closed && 'rotate-90')}
-                          strokeWidth={2}
-                        />
-                      </span>
-                    </button>
-                    {!closed ? <PlanStepRows steps={phase.steps} indentClass="pl-[22px]" /> : null}
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <PlanStepRows steps={plan.steps ?? []} />
-          )}
-          {plan.explanation ? (
-            <p className="mt-1.5 pl-[23px] text-[12.5px] leading-[18px] text-[var(--bone-35)]">{plan.explanation}</p>
-          ) : null}
+          <PlanBody plan={plan} variant="chat" />
         </div>
       ) : null}
     </div>

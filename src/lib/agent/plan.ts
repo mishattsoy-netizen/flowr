@@ -9,6 +9,8 @@
  */
 
 export const PLAN_MAX_STEPS = 30
+/** Max characters of a step / substep description. */
+export const PLAN_DESCRIPTION_MAX_CHARS = 240
 export const PLAN_MAX_PHASES = 12
 export const PLAN_MAX_SUBSTEPS = 8
 export const PLAN_STEP_MAX_CHARS = 200
@@ -23,11 +25,15 @@ export const PLAN_STATUSES: PlanStepStatus[] = ['pending', 'in_progress', 'done'
 export interface PlanSubstep {
   step: string
   status: PlanStepStatus
+  /** Optional longer explanation shown in the dock checklist (not in the compact chip). */
+  description?: string
 }
 
 export interface PlanStep {
   step: string
   status: PlanStepStatus
+  /** Optional longer explanation shown in the dock checklist (not in the compact chip). */
+  description?: string
   /** Optional 1–8 substeps (tasks) for a genuinely multi-part step. */
   substeps?: PlanSubstep[]
 }
@@ -86,6 +92,14 @@ function clipStep(text: string): string {
   return clipText(text, PLAN_STEP_MAX_CHARS)
 }
 
+/** Optional step description: trimmed, newlines collapsed, clipped to the limit; undefined if empty. */
+function clipDescription(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const one = raw.replace(/\s+/g, ' ').trim()
+  if (!one) return undefined
+  return one.length > PLAN_DESCRIPTION_MAX_CHARS ? `${one.slice(0, PLAN_DESCRIPTION_MAX_CHARS - 1)}…` : one
+}
+
 function statusWord(status: PlanStepStatus): string {
   return status === 'in_progress' ? 'in progress' : status
 }
@@ -113,6 +127,7 @@ function normalizeStepList(
     const item = rawSteps[i]
     let text = ''
     let rawStatus: unknown = undefined
+    let rawDescription: unknown = undefined
     let rawSubsteps: unknown = undefined
     if (typeof item === 'string') {
       text = item
@@ -120,6 +135,7 @@ function normalizeStepList(
       const o = item as Record<string, unknown>
       text = typeof o.step === 'string' ? o.step : typeof o.title === 'string' ? o.title : ''
       rawStatus = o.status
+      rawDescription = o.description
       // Accept `tasks` as a friendly alias for substeps.
       rawSubsteps = o.substeps !== undefined ? o.substeps : o.tasks
     }
@@ -138,6 +154,8 @@ function normalizeStepList(
       }
     }
     const step: PlanStep = { step: clean, status }
+    const desc = clipDescription(rawDescription)
+    if (desc) step.description = desc
     if (rawSubsteps !== undefined && rawSubsteps !== null) {
       if (!Array.isArray(rawSubsteps)) {
         return { ok: false, error: `${stepLabel(scope.phaseTitle, i)}: substeps must be an array of { step, status }.` }
@@ -154,11 +172,13 @@ function normalizeStepList(
           const sub = rawSubsteps[k]
           let subText = ''
           let subStatusRaw: unknown = undefined
+          let subDescription: unknown = undefined
           if (typeof sub === 'string') subText = sub
           else if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
             const o = sub as Record<string, unknown>
             subText = typeof o.step === 'string' ? o.step : typeof o.title === 'string' ? o.title : ''
             subStatusRaw = o.status
+            subDescription = o.description
           }
           const cleanSub = clipStep(subText)
           if (!cleanSub) {
@@ -174,7 +194,8 @@ function normalizeStepList(
               error: `${stepLabel(scope.phaseTitle, i)}, substep ${k + 1} has an invalid status "${String(subStatusRaw)}". Use one of: ${PLAN_STATUSES.join(', ')}.`,
             }
           }
-          substeps.push({ step: cleanSub, status: subStatus })
+          const subDesc = clipDescription(subDescription)
+          substeps.push({ step: cleanSub, status: subStatus, ...(subDesc ? { description: subDesc } : {}) })
         }
         step.substeps = substeps
       }
