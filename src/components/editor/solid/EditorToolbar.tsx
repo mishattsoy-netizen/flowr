@@ -494,7 +494,8 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
   const transform =
     position.placement === 'top' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)';
 
-  return (
+  // Portaled to body: the floating toolbar must never be clipped by a split-view column.
+  return createPortal(
     <div
       ref={toolbarRef}
       className="flowr-editor-toolbar fixed z-[100] select-none"
@@ -850,6 +851,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
           </button>
         </FloatingMenu>
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }

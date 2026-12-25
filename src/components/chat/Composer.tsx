@@ -637,20 +637,25 @@ export function Composer(props: ComposerProps) {
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
-  const placeSubmenu = (rect: DOMRect, width: number, height: number): { left: number; top: number; side: 'right' | 'left' } => {
-    const gap = 4
+  // One submenu rule for the whole app: a side submenu overlaps the parent menu's edge by 4px
+  // and lines up with the triggering row's top (flip to the left when there is no room).
+  const placeSubmenu = (row: HTMLElement, width: number, height: number): { left: number; top: number; side: 'right' | 'left' } => {
     const pad = 8
-    let left = rect.right + gap
+    const rect = row.getBoundingClientRect()
+    const panel = row.closest('.flowr-menu')?.getBoundingClientRect()
+    const panelLeft = panel ? panel.left : rect.left
+    const panelRight = panel ? panel.right : rect.right
+    let left = panelRight - 4
     let side: 'right' | 'left' = 'right'
     if (left + width > window.innerWidth - pad) {
-      left = rect.left - width - gap
+      left = panelLeft + 4 - width
       side = 'left'
     }
     if (left < pad) {
       left = Math.max(pad, window.innerWidth - width - pad)
       side = 'right'
     }
-    let top = rect.bottom - height
+    let top = rect.top - 4
     if (top + height > window.innerHeight - pad) top = window.innerHeight - pad - height
     if (top < pad) top = pad
     return { left, top, side }
@@ -674,14 +679,13 @@ export function Composer(props: ComposerProps) {
   }
   const openSubNow = (which: 'effort' | 'agent', row: HTMLElement) => {
     clearSubTimers()
-    const rect = row.getBoundingClientRect()
     if (which === 'effort') {
-      setEffortPos(placeSubmenu(rect, 172, cap.levels.length * 31 + 10))
+      setEffortPos(placeSubmenu(row, 172, cap.levels.length * 31 + 10))
       setAgentOpen(false)
       setAgentPos(null)
       setEffortOpen(true)
     } else {
-      setAgentPos(placeSubmenu(rect, 148, PRESET_IDS.length * 31 + 10))
+      setAgentPos(placeSubmenu(row, 148, PRESET_IDS.length * 31 + 10))
       setEffortOpen(false)
       setEffortPos(null)
       setAgentOpen(true)

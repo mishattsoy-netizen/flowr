@@ -530,7 +530,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
     const menuEl = settingsMenuRef.current;
     const row = menuEl?.querySelector<HTMLElement>(`[data-settings-row="${sub}"]`);
     if (!menuEl || !row) return;
-    const width = 210;
+    const width = 160;
     const flip = settingsMenu.x + menuEl.offsetWidth - 4 + width > window.innerWidth - 8;
     const left = flip
       ? Math.max(8, settingsMenu.x + 4 - width)
@@ -2049,7 +2049,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                     role="menu"
                     aria-label={settingsMenu.sub === 'align' ? 'Table alignment' : 'Table borders'}
                     data-popup-state="open"
-                    className="flowr-menu fixed z-[131] w-[210px]"
+                    className="flowr-menu fixed z-[131] min-w-[160px]"
                     style={{ left: settingsSubPos.left, top: settingsSubPos.top }}
                     onMouseDown={(e) => e.stopPropagation()}
                   >

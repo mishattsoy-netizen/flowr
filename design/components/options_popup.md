@@ -47,6 +47,8 @@ the base rule) and must not be used in new code.
   When the position depends on a trigger rect use `usePresenceValue(open ? pos : null)` so the
   position survives the closing animation. Never hand-roll `animate-in fade-in zoom-in-95`, and
   never animate hover or row states.
+- **Side submenu geometry (one rule everywhere — composer model picker, vault options, table settings, context menus):** the submenu overlaps the parent menu's side edge by **4px** (`left = parent.right - 4`, flipped to `parent.left + 4 - width` when there is no room) and its top lines up with the **triggering row's top − 4px** (`row.top - 4`), clamped inside the viewport. Submenu width is content-sized with `min-w-[160px]` — never the parent menu's width.
+- **Never clipped:** every popup (menus, pickers, floating toolbars, slash/mention menus, table chrome) is rendered in a portal on `document.body` — a popup inside a split column or editor container will be clipped or offset by it.
 - **Hover submenus:** `useHoverSubmenu` — 90 ms open-intent delay, 150 ms close grace (hover
   bridge so the pointer can cross from the parent row into the submenu), instant switch when a
   sibling submenu is already open. Click and keyboard still work. (WCAG 1.4.13 hoverable +

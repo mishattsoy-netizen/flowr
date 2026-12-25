@@ -132,12 +132,17 @@ function MenuItemComponent({
   }
 
   const placeSubmenu = () => {
-    const rect = itemRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const row = itemRef.current;
+    const rect = row?.getBoundingClientRect();
+    if (!row || !rect) return;
+    const panel = row.closest('.flowr-menu')?.getBoundingClientRect();
+    const panelLeft = panel ? panel.left : rect.left;
+    const panelRight = panel ? panel.right : rect.right;
     const width = 180;
-    const flip = rect.right - 4 + width > window.innerWidth - 8;
+    const flip = panelRight - 4 + width > window.innerWidth - 8;
+    const y = Math.max(8, Math.min(rect.top - 4, window.innerHeight - 8 - 100));
     setFlipped(flip);
-    setSubMenuPos({ x: flip ? Math.max(8, rect.left + 4 - width) : rect.right - 4, y: rect.top - 6 });
+    setSubMenuPos({ x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4, y });
   };
 
   const openNow = () => {
@@ -302,12 +307,17 @@ export function ContextMenu() {
   useEffect(() => clearVaultOptTimers, [clearVaultOptTimers]);
   const openVaultOptionsFor = (path: string, el: HTMLElement) => {
     clearVaultOptTimers();
-    const rect = el.getBoundingClientRect();
-    const width = 176;
-    const flip = rect.right + 6 + width > window.innerWidth - 8;
+    // Same side-submenu rule as every other submenu: flush on the parent menu's edge, row top.
+    const row = el.closest('.flowr-menu-item');
+    const rowRect = (row ?? el).getBoundingClientRect();
+    const panel = el.closest('.flowr-menu')?.getBoundingClientRect();
+    const panelLeft = panel ? panel.left : rowRect.left;
+    const panelRight = panel ? panel.right : rowRect.right;
+    const width = 160;
+    const flip = panelRight - 4 + width > window.innerWidth - 8;
     setVaultOptionsPos({
-      x: flip ? Math.max(8, rect.left - 6 - width) : rect.right + 6,
-      y: Math.max(8, rect.top - 4),
+      x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4,
+      y: Math.max(8, Math.min(rowRect.top - 4, window.innerHeight - 8 - 96)),
     });
     setVaultOptionsPath(path);
   };
@@ -738,7 +748,7 @@ export function ContextMenu() {
           {vaultOptionsPath && typeof document !== 'undefined' && createPortal(
             <div
               data-vault-options
-              className="fixed z-[320] flowr-menu min-w-[176px]"
+              className="fixed z-[320] flowr-menu min-w-[160px]"
               data-popup-state="open"
               style={{ left: vaultOptionsPos.x, top: vaultOptionsPos.y }}
               onClick={(e) => e.stopPropagation()}
