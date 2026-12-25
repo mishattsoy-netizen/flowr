@@ -1694,7 +1694,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             }
             case 'ui_action': {
               // Agent surface actions (open_in_split / close_split / set_split, 5m.7c).
-              applyUiAction(frame.action)
+              void applyUiAction(frame.action)
               break
             }
             case 'usage': {

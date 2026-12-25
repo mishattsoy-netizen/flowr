@@ -2,6 +2,7 @@
 
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
+import { hydrateFromVault } from '@/data/vaultSync'
 import type { UiAction } from '@/lib/agent/engine'
 
 /**
@@ -19,7 +20,7 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : ''
 }
 
-export function applyUiAction(raw: unknown): void {
+export async function applyUiAction(raw: unknown): Promise<void> {
   if (!raw || typeof raw !== 'object') return
   const action = raw as UiAction & Record<string, unknown>
   try {
@@ -32,12 +33,25 @@ export function applyUiAction(raw: unknown): void {
       if (tkind === 'note' || tkind === 'canvas') {
         const path = str(target.path)
         const title = str(target.title)
-        const st = useStore.getState()
-        const ents = (st.entities ?? []) as unknown as EntityLike[]
-        const ent =
-          (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
+        const find = (): EntityLike | undefined => {
+          const ents = (useStore.getState().entities ?? []) as unknown as EntityLike[]
+          return (
+            (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
+          )
+        }
+        let ent = find()
+        if (!ent) {
+          // A note created earlier in this same turn is not in the store yet (the app re-hydrates
+          // when the reply ends) — refresh the vault now so the auto-open can find it.
+          try {
+            await hydrateFromVault()
+          } catch {
+            /* best effort */
+          }
+          ent = find()
+        }
         if (!ent) return
-        pane.openTarget({ kind: 'entity', entityId: ent.id }, { keep })
+        usePaneStore.getState().openTarget({ kind: 'entity', entityId: ent.id }, { keep })
         return
       }
       if (tkind === 'skill') {

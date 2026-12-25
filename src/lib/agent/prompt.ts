@@ -97,12 +97,12 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('export_document')) {
     rules.push(
-      "- Documents: deliver PDFs, Word files (.docx) and slide decks (.pptx) with export_document — it renders locally, with no installs and no converter commands. PDF: write a self-contained HTML file with write_file (inline CSS, @page rules), then export_document({ format: 'pdf', html_path: 'assets/documents/<slug>/document.html', out: 'assets/documents/<slug>/<name>.pdf' }). DOCX / PPTX: write Markdown (a note or a .md file with write_file), then export_document({ format: 'docx' | 'pptx', md_path, out }). NEVER run msedge/chrome --print-to-pdf, wkhtmltopdf, pandoc or libreoffice, and NEVER install packages (pip install reportlab/fpdf/weasyprint, npm install …) to make a document. Cite the exported file as [name](flowr:file/<path>).",
+      "- Documents: deliver PDFs, Word files (.docx) and slide decks (.pptx) with export_document — it renders locally, with no installs and no converter commands. PDF: write a self-contained HTML file with write_file (inline CSS, @page rules), then export_document({ format: 'pdf', html_path: 'assets/documents/<slug>/document.html', out: 'assets/documents/<slug>/<name>.pdf' }). DOCX / PPTX: write Markdown (a note or a .md file with write_file), then export_document({ format: 'docx' | 'pptx', md_path, out }). NEVER run msedge/chrome --print-to-pdf, wkhtmltopdf, pandoc or libreoffice, and NEVER install packages (pip install reportlab/fpdf/weasyprint, npm install …) to make a document. Open the exported file in the side pane with open_in_split (kind \"vault_file\") and cite it as [name](flowr:file/<path>).",
     )
   }
   if (tools.has('open_in_split')) {
     rules.push(
-      '- Side pane: open_in_split shows a note, canvas, skill, file or http(s) URL in the right-hand pane beside the chat (the Focus tab unless keep: true); close_split and set_split control the split view. Use it for deliverables the user should look at next to the work (a finished document, a PDF, a localhost dev server preview) — not for every note you read or edit.',
+      '- Side pane: open_in_split shows a note, canvas, skill, file or http(s) URL in the right-hand pane beside the chat (the Focus tab unless keep: true); close_split and set_split control the split view. ALWAYS open what you create or edit so the user sees the result without asking: after create_content/update_content open the note (kind "note", its path), after write_file/edit_file/export_document/open_in_split-doc open the file (kind "vault_file" or "file"), after creating a canvas open it. Skip the automatic open ONLY when the user asked to open it somewhere else ("in Chrome", "in VS Code", "in Explorer/Finder", default app — do that instead), or when that exact item is already open in front of them. Never auto-open things you merely read or searched.',
     )
   }
   if (tools.has('update_plan')) {
