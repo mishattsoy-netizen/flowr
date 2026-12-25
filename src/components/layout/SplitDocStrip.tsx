@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, FileText, Globe, MoreVertical, Plus, X } from 'lucide-react'
+import { ChevronDown, File, Globe, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
@@ -190,7 +190,7 @@ export function SplitDocStrip({
             kind: 'preview' as const,
             id: t.id,
             title: targetTitle(t.target, null),
-            Icon: t.target.kind === 'file' ? FileText : Globe,
+            Icon: t.target.kind === 'file' ? File : Globe,
             active: paneActiveId === t.id,
           })),
         // Any transient Focus file/preview target also gets a visible tab chip.
@@ -203,7 +203,7 @@ export function SplitDocStrip({
                 kind: 'preview' as const,
                 id: FOCUS_TAB_ID,
                 title: targetTitle(paneFocus.target, null),
-                Icon: paneFocus.target.kind === 'file' ? FileText : Globe,
+                Icon: paneFocus.target.kind === 'file' ? File : Globe,
                 active: paneActiveId === FOCUS_TAB_ID,
               },
             ]
