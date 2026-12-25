@@ -8,6 +8,7 @@ import {
   ArrowRight,
   ChevronDown,
   File as FileIcon,
+  FileDiff,
   Globe,
   Lock,
   MoreVertical,
@@ -302,6 +303,7 @@ export function PaneTabStrip({
       return resolveEntityTabIcon(t.entityId, ent ?? (t.entityId === 'browser' ? { type: 'browser' } : ent))
     }
     if (t.kind === 'skill') return Wand2
+    if (t.kind === 'diff') return FileDiff
     if (t.kind === 'file') return FileIcon
     return Globe
   }
