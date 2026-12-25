@@ -161,7 +161,7 @@ export function SlashMenu({
       ref={ref}
       role="listbox"
       aria-label="Insert block"
-      className="flowr-menu fixed z-[140] overflow-hidden"
+      className="flowr-menu flowr-menu-roomy fixed z-[140] overflow-hidden"
       data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
@@ -297,7 +297,7 @@ export function NewMentionMenu({
       ref={ref}
       role="listbox"
       aria-label="Mention vault item"
-      className="flowr-menu fixed z-[140] overflow-hidden"
+      className="flowr-menu flowr-menu-roomy fixed z-[140] overflow-hidden"
       data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}

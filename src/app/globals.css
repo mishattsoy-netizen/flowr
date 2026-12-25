@@ -2537,7 +2537,8 @@ a:focus:not(:focus-visible),
 .flowr-menu-item:hover, .popup-item:hover { background-color: var(--hover-bg); color: var(--bone-100); }
 .flowr-menu-item:disabled, .popup-item:disabled, .flowr-menu-item-danger:disabled { opacity: .4; cursor: default; background-color: transparent; }
 .flowr-menu-item.cursor-default:hover, .popup-item.cursor-default:hover { background-color: transparent; }
-.flowr-menu-item[aria-selected="true"] { color: var(--bone-100); font-weight: var(--weight-medium); }
+/* Selected/hovered row: colour only — never change font-weight, it shifts text width and reads as "thickening". */
+.flowr-menu-item[aria-selected="true"] { color: var(--bone-100); }
 .flowr-menu-item svg, .flowr-menu-item-danger svg, .popup-item svg, .popup-item-danger svg {
   width: var(--menu-item-icon-size);
   height: var(--menu-item-icon-size);
@@ -2546,6 +2547,26 @@ a:focus:not(:focus-visible),
   opacity: .65;
 }
 .flowr-menu-item:hover svg, .popup-item:hover svg { opacity: .85; }
+/* Editor popups get a roomier row gap (4px) than the compact default (2px). */
+.flowr-menu.flowr-menu-roomy { --menu-gap: 4px; }
+
+/* Chip button inside a row / tab / card (close X, kebab "…"): always the right-end slot,
+   equal 4px inset on every side of the 30px row (22px chip), radius scaled to the inset. */
+.chip-btn {
+  display: flex;
+  height: 22px;
+  width: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--bone-50);
+}
+.chip-btn:hover, .chip-btn[data-active="true"] { background-color: var(--hover-bg); color: var(--bone-100); }
+/* A chip inside a menu row: row padding-x is 10px, pull by 6px so the chip sits 4px from the edge. */
+/* Also pull 2px vertically so the 30px row keeps the chip inset at 4px top/bottom too. */
+.flowr-menu-item .chip-btn, .flowr-menu-item-danger .chip-btn { margin: -2px -6px -2px auto; }
+
 .flowr-menu-item .menu-muted { color: var(--bone-60); }
 .flowr-menu-item:hover .menu-muted { color: var(--bone-100); }
 

@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MenuSection, usePopupLayer } from '@/components/ui/menu';
 import { Tooltip } from '@/components/layout/Tooltip';
 
 interface CellRef {
@@ -516,6 +517,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [settingsMenu, setSettingsMenu] = useState<TableSettingsState | null>(null);
+  // One floating popup at a time — opening a table menu closes any other open popup.
+  usePopupLayer(menu !== null, () => setMenu(null));
+  usePopupLayer(settingsMenu !== null, () => setSettingsMenu(null));
   const [tableDrag, setTableDrag] = useState<TableDragState | null>(null);
   const [cornerHot, setCornerHot] = useState(false);
   const [resizeStrip, setResizeStrip] = useState<ResizeStrip | null>(null);
@@ -1861,13 +1865,12 @@ export function TableChrome({ editor }: { editor: Editor }) {
           />
           <div
             ref={menuRef}
-            className="flowr-menu fixed z-[130] w-[226px]"
+            data-popup-state="open"
+            className="flowr-menu flowr-menu-roomy fixed z-[130] w-[210px]"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-[var(--bone-60)]">
-              {menu.kind === 'row' ? 'Row options' : 'Column options'}
-            </div>
+            <MenuSection>{menu.kind === 'row' ? 'Row options' : 'Column options'}</MenuSection>
             {menuItemRows(
               menu.kind,
               menu.index,
@@ -1943,13 +1946,12 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   ref={settingsMenuRef}
                   role="menu"
                   aria-label="Table settings"
-                  className="flowr-menu fixed z-[130] w-[196px]"
+                  data-popup-state="open"
+                  className="flowr-menu flowr-menu-roomy fixed z-[130] w-[210px]"
                   style={{ left: settingsMenu.x, top: settingsMenu.y }}
                   onMouseDown={(e) => e.stopPropagation()}
                 >
-                  <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-[var(--bone-60)]">
-                    Table settings
-                  </div>
+                  <MenuSection>Table settings</MenuSection>
                   <button
                     type="button"
                     role="menuitem"
@@ -2035,7 +2037,8 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   <div
                     role="menu"
                     aria-label={settingsMenu.sub === 'align' ? 'Table alignment' : 'Table borders'}
-                    className="flowr-menu fixed z-[131] w-[168px]"
+                    data-popup-state="open"
+                    className="flowr-menu flowr-menu-roomy fixed z-[131] w-[210px]"
                     style={{ left: subX, top: subY }}
                     onMouseDown={(e) => e.stopPropagation()}
                   >

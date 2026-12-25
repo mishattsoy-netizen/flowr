@@ -6,6 +6,7 @@ import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
 import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu';
@@ -217,7 +218,7 @@ function MenuItemComponent({
         {item.children && <ChevronRight strokeWidth={2} className={cn("w-3.5 h-3.5 opacity-70", isOpen && "rotate-90")} />}
       </div>
 
-      {item.children && isOpen && (
+      {item.children && isOpen && typeof document !== 'undefined' && createPortal(
         <div 
           className="flowr-menu fixed z-[310] min-w-[180px]"
           data-popup-state="open"
@@ -239,7 +240,8 @@ function MenuItemComponent({
             closeMenu={closeMenu} 
             depth={depth + 1} 
           />
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -289,6 +291,41 @@ export function ContextMenu() {
   const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
   const [vaultOptionsPath, setVaultOptionsPath] = useState<string | null>(null);
   const [vaultOptionsPos, setVaultOptionsPos] = useState({ x: 0, y: 0 });
+  // Vault "…" options: a side submenu that opens on hover (90ms intent, 150ms close grace)
+  // or on click, and stays open while the pointer is inside the popover.
+  const vaultOptOpenRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const vaultOptCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearVaultOptTimers = useCallback(() => {
+    if (vaultOptOpenRef.current) { clearTimeout(vaultOptOpenRef.current); vaultOptOpenRef.current = null; }
+    if (vaultOptCloseRef.current) { clearTimeout(vaultOptCloseRef.current); vaultOptCloseRef.current = null; }
+  }, []);
+  useEffect(() => clearVaultOptTimers, [clearVaultOptTimers]);
+  const openVaultOptionsFor = (path: string, el: HTMLElement) => {
+    clearVaultOptTimers();
+    const rect = el.getBoundingClientRect();
+    const width = 176;
+    const flip = rect.right + 6 + width > window.innerWidth - 8;
+    setVaultOptionsPos({
+      x: flip ? Math.max(8, rect.left - 6 - width) : rect.right + 6,
+      y: Math.max(8, rect.top - 4),
+    });
+    setVaultOptionsPath(path);
+  };
+  const hoverVaultChip = (path: string, el: HTMLElement) => {
+    if (vaultOptCloseRef.current) { clearTimeout(vaultOptCloseRef.current); vaultOptCloseRef.current = null; }
+    if (vaultOptionsPath === path) return;
+    if (vaultOptOpenRef.current) { clearTimeout(vaultOptOpenRef.current); vaultOptOpenRef.current = null; }
+    if (vaultOptionsPath) { openVaultOptionsFor(path, el); return; }
+    vaultOptOpenRef.current = setTimeout(() => { vaultOptOpenRef.current = null; openVaultOptionsFor(path, el); }, 90);
+  };
+  const leaveVaultChip = () => {
+    if (vaultOptOpenRef.current) { clearTimeout(vaultOptOpenRef.current); vaultOptOpenRef.current = null; }
+    if (!vaultOptionsPath) return;
+    vaultOptCloseRef.current = setTimeout(() => { vaultOptCloseRef.current = null; setVaultOptionsPath(null); }, 150);
+  };
+  const keepVaultOptions = () => {
+    if (vaultOptCloseRef.current) { clearTimeout(vaultOptCloseRef.current); vaultOptCloseRef.current = null; }
+  };
 
   // Vault switcher menu: load the registered vault folders each time it opens.
   useEffect(() => {
@@ -311,6 +348,8 @@ export function ContextMenu() {
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-vault-options]')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) {
         if (!showIconPicker) {
           closeContextMenu();
@@ -330,11 +369,12 @@ export function ContextMenu() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
+      if (vaultOptionsPath) { setVaultOptionsPath(null); return; }
       closeContextMenu();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [contextMenu, closeContextMenu]);
+  }, [contextMenu, closeContextMenu, vaultOptionsPath]);
 
   useEffect(() => {
     if (contextMenu && ref.current) {
@@ -465,15 +505,18 @@ export function ContextMenu() {
             <span className="flex items-center gap-1.5">
               {v.isDefault ? <span className="text-[11px] text-[var(--bone-60)]">Default</span> : null}
               <button
+                type="button"
+                aria-label={`Vault options: ${v.name}`}
+                data-active={vaultOptionsPath === v.path ? 'true' : undefined}
+                onMouseEnter={(e) => hoverVaultChip(v.path, e.currentTarget)}
+                onMouseLeave={leaveVaultChip}
                 onClick={(e) => {
                   e.stopPropagation();
-                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  setVaultOptionsPos({ x: rect.right, y: rect.top });
-                  setVaultOptionsPath(vaultOptionsPath === v.path ? null : v.path);
+                  openVaultOptionsFor(v.path, e.currentTarget as HTMLElement);
                 }}
-                className="opacity-0 group-hover:opacity-100 transition-opacity p-[2px] rounded hover:bg-[var(--bone-10)]"
+                className="chip-btn opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               >
-                <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
+                <MoreVertical strokeWidth={2} className="block h-3.5 w-3.5" />
               </button>
             </span>
           ),
@@ -681,12 +724,15 @@ export function ContextMenu() {
           <MenuShortcutKeys items={getItems()} closeMenu={closeContextMenu} />
 
           {/* Vault options popover */}
-          {vaultOptionsPath && (
+          {vaultOptionsPath && typeof document !== 'undefined' && createPortal(
             <div
-              className="fixed z-[310] flowr-menu min-w-[160px]"
+              data-vault-options
+              className="fixed z-[320] flowr-menu min-w-[176px]"
               data-popup-state="open"
               style={{ left: vaultOptionsPos.x, top: vaultOptionsPos.y }}
               onClick={(e) => e.stopPropagation()}
+              onMouseEnter={keepVaultOptions}
+              onMouseLeave={leaveVaultChip}
             >
               {(() => {
                 const v = (vaultList ?? []).find((x) => x.path === vaultOptionsPath);
@@ -713,7 +759,8 @@ export function ContextMenu() {
                   </button>
                 );
               })()}
-            </div>
+            </div>,
+            document.body,
           )}
         </div>
       )}

@@ -178,7 +178,7 @@ export function BlockOptionsMenu({
       <>
         <div
           ref={menuRef}
-          className="fixed z-[200] flex flex-col flowr-menu overflow-hidden min-w-[200px] gap-[3px]"
+          className="fixed z-[200] flex flex-col flowr-menu flowr-menu-roomy overflow-hidden min-w-[200px]"
           data-popup-state="open"
           style={{ left: adjustedPos.x, top: adjustedPos.y }}
         >
@@ -242,7 +242,7 @@ export function BlockOptionsMenu({
 
         {subMenu === 'color' && (
           <div
-            className="fixed z-[201] flex flex-col flowr-menu overflow-hidden min-w-[160px] gap-2"
+            className="fixed z-[201] flex flex-col flowr-menu flowr-menu-roomy overflow-hidden min-w-[160px]"
             data-popup-state="open"
             style={{ left: adjustedPos.x + 204, top: adjustedPos.y + 36 }}
             onMouseDown={(e) => e.stopPropagation()}
@@ -323,7 +323,7 @@ export function BlockOptionsMenu({
         // know a click landed inside an active popup rather than empty space.
         // Without it, clicking any "turn into" item closed the whole menu on
         // mousedown — before the button's click/onTurnInto ever fired.
-        className="fixed z-[200] flex flex-col w-72 flowr-menu overflow-hidden max-h-[400px]"
+        className="fixed z-[200] flex flex-col w-72 flowr-menu flowr-menu-roomy overflow-hidden max-h-[400px]"
         data-popup-state="open"
         style={{ left: adjustedPos.x, top: adjustedPos.y }}
       >

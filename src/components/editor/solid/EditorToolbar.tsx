@@ -18,6 +18,9 @@ import {
   Italic,
   Link2,
   List,
+  ListChecks,
+  ListMinus,
+  ListOrdered,
   Minus,
   MoreVertical,
   Quote,
@@ -114,7 +117,7 @@ function FloatingMenu({
       />
       <div
         ref={ref}
-        className="flowr-menu fixed z-[130] overflow-hidden"
+        className="flowr-menu flowr-menu-roomy fixed z-[130] overflow-hidden"
         data-popup-state="open"
         style={{ left: pos.left, top: pos.top, width }}
         onMouseDown={(e) => e.stopPropagation()}
@@ -699,21 +702,25 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
           {[
             {
               label: 'Bulleted list',
+              Icon: List,
               active: editor.isActive('bulletList'),
               run: () => editor.chain().focus().toggleBulletList().run(),
             },
             {
               label: 'Numbered list',
+              Icon: ListOrdered,
               active: editor.isActive('orderedList'),
               run: () => editor.chain().focus().toggleOrderedList().run(),
             },
             {
               label: 'Dashed list',
+              Icon: ListMinus,
               active: editor.isActive('dashedList'),
               run: () => toggleDashedList(editor),
             },
             {
               label: 'Checklist',
+              Icon: ListChecks,
               active: editor.isActive('taskList'),
               run: () => editor.chain().focus().toggleTaskList().run(),
             },
@@ -727,7 +734,9 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
                 setMenu(null);
               }}
               className="flowr-menu-item"
+              aria-selected={row.active || undefined}
             >
+              <row.Icon strokeWidth={2} />
               <span className="flex-1">{row.label}</span>
               {row.active ? (
                 <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />

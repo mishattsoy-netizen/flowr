@@ -155,7 +155,7 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
   return (
     <div
       ref={menuRef}
-      className="fixed z-[150] flowr-menu w-[280px] max-h-[340px] flex flex-col overflow-hidden gap-[3px]"
+      className="fixed z-[150] flowr-menu flowr-menu-roomy w-[280px] max-h-[340px] flex flex-col overflow-hidden"
       data-popup-state="open"
       style={{ left: position.x, top: position.y }}
     >

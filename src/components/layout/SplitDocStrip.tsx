@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePopupLayer } from '@/components/ui/menu'
 import { createPortal } from 'react-dom'
 import { ChevronDown, File, Globe, LayoutGrid, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
@@ -88,6 +89,7 @@ export function SplitDocStrip({
     resizeTimer.current = setTimeout(() => setResizing(false), 140)
   }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  usePopupLayer(menu !== null, () => setMenu(null))
 
   useEffect(() => {
     const el = clipRef.current
@@ -315,7 +317,8 @@ export function SplitDocStrip({
           <div
             data-doc-strip-menu
             role="menu"
-            className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
+            data-popup-state="open"
+            className="flowr-menu fixed z-[9999] w-[240px] [-webkit-app-region:no-drag]"
             style={{ left: menu.x, top: menu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -325,39 +328,42 @@ export function SplitDocStrip({
               const { title, Icon, active, kind, id } = entry
               const color = pageIconColor(entry.entity)
               return (
-                <div key={key} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-selected={active}
-                    className="flowr-menu-item min-w-0 flex-1"
-                    onClick={() => {
-                      if (kind === 'preview') {
-                        usePaneStore.getState().activate(id)
-                        if (activeId === 'launcher') onActivate(null)
-                      } else if (kind === 'browser') {
-                        useBrowserTabsStore.getState().activate(id)
-                        onActivate('browser')
-                      } else if (kind === 'launcher') {
-                        useLauncherTabsStore.getState().activate(id)
-                        onActivate('launcher')
-                      } else onActivate(id)
-                      setMenu(null)
-                    }}
-                  >
-                    {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
-                    <span className="min-w-0 flex-1 truncate">{stripHtml(title || '')}</span>
-                  </button>
+                <div
+                  key={key}
+                  role="menuitem"
+                  tabIndex={0}
+                  aria-selected={active}
+                  className="flowr-menu-item group"
+                  onClick={() => {
+                    if (kind === 'preview') {
+                      usePaneStore.getState().activate(id)
+                      if (activeId === 'launcher') onActivate(null)
+                    } else if (kind === 'browser') {
+                      useBrowserTabsStore.getState().activate(id)
+                      onActivate('browser')
+                    } else if (kind === 'launcher') {
+                      useLauncherTabsStore.getState().activate(id)
+                      onActivate('launcher')
+                    } else onActivate(id)
+                    setMenu(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() }
+                  }}
+                >
+                  {Icon && <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />}
+                  <span className="min-w-0 flex-1 truncate">{stripHtml(title || '')}</span>
                   <button
                     type="button"
                     aria-label={`Close ${stripHtml(title || '')}`}
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation()
                       if (kind === 'preview') usePaneStore.getState().closeTab(id)
                       else if (kind === 'browser') closeBrowserTab(id)
                       else if (kind === 'launcher') closeLauncherTab(id)
                       else removeTab(id)
                     }}
-                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    className="chip-btn opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                   </button>

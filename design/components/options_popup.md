@@ -33,6 +33,7 @@ the base rule) and must not be used in new code.
 | Shortcut keycap | `text-[var(--bone-35)]` — dimmed. `--bone-45` does not exist |
 | Scroll | `<ScrollFade className="flowr-menu-scroll overflow-y-auto">` |
 | Submenu chevron | `ChevronRight` at `w-3.5 h-3.5 opacity-70` |
+| In-row chip button (close X, vault “⋮”) | `.chip-btn` — 22×22 in a 30px row, right end, **4px inset on every side**; radius follows the inset (4px inset → 5px radius; bigger inset → bigger radius). Never a separate pill outside the row |
 
 ## Behaviour — every popup
 

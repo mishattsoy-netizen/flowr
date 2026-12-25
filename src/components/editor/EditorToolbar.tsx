@@ -400,7 +400,7 @@ export function EditorToolbar({
           </button>
         </Tooltip>
         {stylePresence.mounted && (
-          <div data-popup-state={stylePresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[160px] overflow-hidden flex flex-col gap-[3px]">
+          <div data-popup-state={stylePresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu flowr-menu-roomy min-w-[160px] overflow-hidden flex flex-col">
             {BLOCK_STYLES.map(s => (
               <button
                 key={s.value}
@@ -510,7 +510,7 @@ export function EditorToolbar({
           </button>
         </Tooltip>
         {highlightPresence.mounted && (
-          <div data-popup-state={highlightPresence.state} className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flex flex-col gap-[3px]">
+          <div data-popup-state={highlightPresence.state} className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flowr-menu-roomy flex flex-col">
             <div className="flex gap-1.5">
               {HIGHLIGHT_COLORS.map(c => (
                 <button

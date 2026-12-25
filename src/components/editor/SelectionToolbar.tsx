@@ -379,7 +379,7 @@ export function SelectionToolbar({
     <Portal>
       <div
         ref={toolbarRef}
-        className="fixed z-[5000] flowr-menu flex items-center gap-0.5"
+        className="fixed z-[5000] flowr-menu flowr-menu-roomy flex items-center gap-0.5"
         data-popup-state="open"
         style={{ top: position.top, left: position.left }}
         onMouseDown={(e) => e.preventDefault()}
