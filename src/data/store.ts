@@ -2574,6 +2574,12 @@ export const useStore = create<AppState>()(
           if (existingIndex !== -1) {
             // If it already exists, just jump to it
             set({ activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+          } else if (isMainPageId(id)) {
+            // Main pages (chat / home / tasks / plugins) live alongside document tabs. They must
+            // never replace the active document tab — switching to a chat tab keeps every opened
+            // file tab in the strip.
+            nextTabs.push(id);
+            set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
           } else if (tabIndex !== -1) {
             // Replace current tab with the new ID
             nextTabs[tabIndex] = id;
