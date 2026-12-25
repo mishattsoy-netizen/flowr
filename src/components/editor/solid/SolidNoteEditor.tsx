@@ -54,6 +54,7 @@ import { NoteOutlineRail } from './NoteOutlineRail';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 import { getScrollPosition, saveScrollPosition, settleScroll } from '@/lib/scrollMemory';
 import { useSurfaceId } from '@/components/layout/SurfaceContext';
+import { copyEntityPath } from '@/lib/copyPath';
 import {
   exportNoteHtml,
   exportNoteJson,
@@ -1520,13 +1521,16 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
+                void copyEntityPath(
+                  { id: entity.id, title: entity.title, parentId: entity.parentId, filePath: entity.filePath },
+                  useStore.getState().entities,
+                );
                 setOptionsMenuPos(null);
               }}
               className="flowr-menu-item"
             >
               <Link className="h-3.5 w-3.5" strokeWidth={2} />
-              <span>Copy link</span>
+              <span>Copy path</span>
             </button>
             <button
               type="button"

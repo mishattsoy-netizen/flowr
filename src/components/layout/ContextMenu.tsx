@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
+import { copyEntityPath } from '@/lib/copyPath';
 import {
   exportNoteHtml,
   exportNoteJson,
@@ -612,17 +613,11 @@ export function ContextMenu() {
     const isCollapsed = collapsedIds.includes(entity!.id);
     const isCollapsible = entity!.type === 'folder' && entities.some(e => e.parentId === entity!.id);
 
-    const handleCopyLink = () => {
-      const parts: string[] = [entity!.title];
-      let currentEntity: any = entity;
-      while (currentEntity?.parentId) {
-        const parent = entities.find(e => e.id === currentEntity.parentId);
-        if (parent) {
-          parts.unshift(parent.title);
-          currentEntity = parent;
-        } else break;
-      }
-      navigator.clipboard.writeText(`/flowr/${parts.join('/')}`);
+    const handleCopyPath = () => {
+      void copyEntityPath(
+        { id: entity!.id, title: entity!.title, parentId: entity!.parentId, filePath: entity!.filePath },
+        entities,
+      );
       closeContextMenu();
     };
 
@@ -690,23 +685,26 @@ export function ContextMenu() {
     items.push(
       {
         icon: <Link2 strokeWidth={2} className="w-4 h-4" />,
-        label: 'Copy link',
+        label: 'Copy path',
         kbd: 'C',
-        onClick: handleCopyLink,
+        onClick: handleCopyPath,
       },
       {
         icon: <Copy strokeWidth={2} className="w-4 h-4" />,
         label: 'Duplicate',
         onClick: () => { duplicateEntity(entity!.id); closeContextMenu(); },
       },
-      {
+    );
+
+    if (menu.source !== 'tab') {
+      items.push({
         icon: <ExternalLink strokeWidth={2} className="w-4 h-4" />,
         label: 'Open in new tab',
         onClick: () => { addTab(entity!.id); closeContextMenu(); },
-      }
-    );
+      });
+    }
 
-    if (activeEntityId && activeEntityId !== entity!.id && entity!.type !== 'folder') {
+    if (menu.source !== 'tab' && activeEntityId && activeEntityId !== entity!.id && entity!.type !== 'folder') {
       items.push({
         icon: <Columns2 strokeWidth={2} className="w-4 h-4" />,
         label: 'Split page',
