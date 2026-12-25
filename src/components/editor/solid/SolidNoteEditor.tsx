@@ -1292,7 +1292,12 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           >
             {/* Capped width, trimmed with a fade instead of an ellipsis. */}
             <span className="relative w-[min(45%,420px)] shrink-0">
-              <span className="block overflow-hidden whitespace-nowrap text-[15px] font-medium text-[var(--bone-100)]">
+              <span
+                className={cn(
+                  'block overflow-hidden whitespace-nowrap text-[15px] font-medium text-[var(--bone-100)]',
+                  entity.fontFamily === 'sans' ? 'font-sans tracking-[-0.015em]' : 'font-display',
+                )}
+              >
                 {title || 'Untitled'}
               </span>
               <span
@@ -1347,7 +1352,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               }
             }}
             className={cn(
-              'block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-display font-medium leading-[1.15] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]',
+              'block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-medium leading-[1.15] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]',
+              entity.fontFamily === 'sans' ? 'font-sans tracking-[-0.015em]' : 'font-display',
               splitViewActive ? 'text-[32px]' : 'text-[40px]',
             )}
           />
