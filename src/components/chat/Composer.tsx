@@ -38,7 +38,7 @@ import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
-import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
+import { BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
@@ -216,6 +216,7 @@ function ContextRing({
 }) {
   const [open, setOpen] = useState(false)
   const [breakdown, setBreakdown] = useState<MemoryStatusResponse | null>(null)
+  const [hoverSeg, setHoverSeg] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const autoCompressAt = useChatStore((s) => s.autoCompressAt)
   usePopupLayer(open, () => setOpen(false))
@@ -272,6 +273,7 @@ function ContextRing({
         { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: BUDGET_COLORS.history },
       ]
     : [{ key: 'history', label: 'History', tokens: Math.max(0, info.used), color: BUDGET_COLORS.history }];
+  const hoveredSeg = hoverSeg ? contextSegments.find(segm => segm.key === hoverSeg) || null : null;
 
   return (
     <div ref={rootRef} className="relative flex items-center">
@@ -368,30 +370,62 @@ function ContextRing({
 
           <div className="mt-2.5 flex items-baseline gap-1.5">
             <span className="text-[22px] font-medium leading-none tracking-[-0.01em] tabular-nums text-[var(--bone-100)]">
-              {formatTokens(info.used)}
+              {formatTokens(hoveredSeg ? hoveredSeg.tokens : info.used)}
             </span>
             <span className="text-[12.5px] font-medium leading-none text-[var(--bone-35)]">
-              of {formatTokens(info.window)} · {Math.round(info.pct)}%
+              {hoveredSeg ? hoveredSeg.label : `of ${formatTokens(info.window)} · ${Math.round(info.pct)}%`}
             </span>
           </div>
 
-          <BudgetBar
-            className="mt-3"
-            total={info.window}
-            ariaLabel="Context token breakdown"
-            segments={contextSegments}
-            legend={false}
-          />
+          {/* Stacked bar: hovering a colour (or its pill) highlights it, dims the rest and swaps
+              the big number to that category's count. Every shown colour keeps a 10px minimum
+              so tiny categories still read at low context usage. */}
+          <div
+            role="img"
+            aria-label={`Context token breakdown: ${info.compact}`}
+            className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bone-6)]"
+            onMouseLeave={() => setHoverSeg(null)}
+          >
+            {contextSegments.filter(segm => segm.tokens > 0).map(segm => {
+              const dim = hoverSeg !== null && hoverSeg !== segm.key;
+              return (
+                <span
+                  key={segm.key}
+                  onMouseEnter={() => setHoverSeg(segm.key)}
+                  className="h-full shrink-0 transition-opacity duration-150"
+                  style={{
+                    flexGrow: Math.max(1, segm.tokens),
+                    flexBasis: 0,
+                    minWidth: 10,
+                    backgroundColor: segm.color,
+                    opacity: dim ? 0.25 : 1,
+                  }}
+                />
+              );
+            })}
+          </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {contextSegments.map(segm => (
-              <Tooltip key={segm.key} content={`${segm.label}: ${formatTokens(segm.tokens)} tokens`} delay={250}>
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium leading-none text-[var(--bone-70)]">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: segm.color }} aria-hidden="true" />
-                  {segm.label}
-                </span>
-              </Tooltip>
-            ))}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" onMouseLeave={() => setHoverSeg(null)}>
+            {contextSegments.map(segm => {
+              const on = hoverSeg === segm.key;
+              const dim = hoverSeg !== null && !on;
+              return (
+                <Tooltip key={segm.key} content={`${segm.label}: ${formatTokens(segm.tokens)} tokens`} delay={250}>
+                  <span
+                    onMouseEnter={() => setHoverSeg(segm.key)}
+                    onMouseLeave={() => setHoverSeg(null)}
+                    className={cn(
+                      'inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12.5px] font-medium leading-none transition-colors',
+                      on ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'bg-[var(--bone-6)] text-[var(--bone-70)]',
+                      dim && 'opacity-55',
+                    )}
+                  >
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: segm.color }} aria-hidden="true" />
+                    {segm.label}
+                  </span>
+                </Tooltip>
+              );
+            })}
           </div>
 
           {info.tone !== 'ok' ? (
