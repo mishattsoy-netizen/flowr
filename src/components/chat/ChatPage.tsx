@@ -436,7 +436,9 @@ function MessageActions({
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
   const now = useNowMinute()
   const isUser = message.role === 'user'
-  const fresh = isUser || message.streaming ? 0 : freshTokensOf(message)
+  // Token count is a Code-mode readout only — Chat mode keeps the action bar clean.
+  const codeSkin = useChatStore((s) => s.chatSettings.mode === 'code')
+  const fresh = isUser || message.streaming || !codeSkin ? 0 : freshTokensOf(message)
   const cachedTokens = !isUser && !message.streaming ? (message.turnTokens?.cached ?? 0) : 0
   const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
   const activeVariant = message.activeVariant ?? 0
@@ -797,7 +799,7 @@ const MessageRow = memo(function MessageRow({
             statusStartedAt={m.statusStartedAt}
             durationMs={m.durationMs}
             finalStatus={m.finalStatus ?? null}
-            tokens={freshTokensOf(m)}
+            tokens={codeSkin ? freshTokensOf(m) : undefined}
           />
         )
       ) : null}
