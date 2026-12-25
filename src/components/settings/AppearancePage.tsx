@@ -44,6 +44,12 @@ export function AppearancePage() {
   useEffect(() => {
     const bridge = (window as unknown as { flowrDesktop?: { setZoom?: unknown } }).flowrDesktop;
     if (bridge?.setZoom) setZoomAvailable(true);
+    // Keep the controls in sync when zoom changes from the keyboard or the sidebar theme toggle.
+    const onAppearance = (e: Event) => {
+      const detail = (e as CustomEvent<AppearanceSettings>).detail;
+      if (detail) setAppearance(detail);
+    };
+    window.addEventListener("flowr:appearance", onAppearance);
     let alive = true;
     void loadAppearance().then((a) => {
       if (alive) setAppearance(a);
@@ -59,6 +65,7 @@ export function AppearancePage() {
     })();
     return () => {
       alive = false;
+      window.removeEventListener("flowr:appearance", onAppearance);
     };
   }, []);
 
@@ -138,7 +145,7 @@ export function AppearancePage() {
         ) : null}
         <SettingsRow
           title="Preview"
-          description="How your notes will read."
+          description="How the AI's replies will read."
           control={
             <p
               className={cn(
@@ -173,11 +180,11 @@ export function AppearancePage() {
 
       <SettingsSection label="Interface">
         <SettingsRow
-          title="App font"
-          description="Typeface used across the interface."
+          title="Chat font"
+          description="Typeface used for the AI's replies in chat."
           control={
             <Segmented
-              ariaLabel="App font"
+              ariaLabel="Chat font"
               value={appearance.font}
               onChange={(v) => void save({ font: v === "serif" ? "serif" : "sans" })}
               options={[

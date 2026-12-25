@@ -94,9 +94,9 @@ export function applyAppearance(settings: AppearanceSettings = current): void {
   root.style.setProperty("--brand-blue-rgb", hexToRgb(hex));
   root.setAttribute("data-accent", settings.accent);
 
-  // App font: serif swaps the UI sans stack to the display serif (next/font vars on <html>).
-  if (settings.font === "serif") root.style.setProperty("--font-sans", "var(--font-display)");
-  else root.style.removeProperty("--font-sans");
+  // Chat font: serif renders the AI's replies (ChatMarkdown inside assistant messages) in the
+  // display serif; globals.css targets html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md.
+  root.setAttribute("data-chat-font", settings.font);
   root.setAttribute("data-app-font", settings.font);
 
   // Sidebar density → globals.css rules keyed on this attribute.
@@ -116,6 +116,10 @@ export function applyAppearance(settings: AppearanceSettings = current): void {
     void Promise.resolve(bridge.setZoom(settings.interface_zoom)).catch(() => {
       lastAppliedZoom = null;
     });
+  }
+  // Let an open Settings → Appearance page follow changes made from shortcuts / the sidebar.
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent("flowr:appearance", { detail: settings }));
   }
 }
 

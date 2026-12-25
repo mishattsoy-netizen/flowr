@@ -67,7 +67,9 @@ describe('appearance settings', () => {
     applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 115 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.violet);
     expect(props.get('--brand-blue-rgb')).toBe(hexToRgb(ACCENT_COLORS.violet));
-    expect(props.get('--font-sans')).toBe('var(--font-display)');
+    // Chat font is an attribute (only the AI's chat replies change), not an app-wide --font-sans swap.
+    expect(props.has('--font-sans')).toBe(false);
+    expect(attrs.get('data-chat-font')).toBe('serif');
     expect(attrs.get('data-accent')).toBe('violet');
     expect(attrs.get('data-sidebar-density')).toBe('compact');
     expect(attrs.get('data-reduce-motion')).toBe('true');
@@ -77,7 +79,7 @@ describe('appearance settings', () => {
 
     applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.blue);
-    expect(props.has('--font-sans')).toBe(false);
+    expect(attrs.get('data-chat-font')).toBe('sans');
     expect(attrs.get('data-sidebar-density')).toBe('comfortable');
     expect(attrs.get('data-reduce-motion')).toBe('false');
     expect(setZoom).toHaveBeenLastCalledWith(100);

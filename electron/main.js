@@ -478,6 +478,9 @@ async function createWindow() {
     if (loadingWindow && !loadingWindow.isDestroyed()) {
       loadingWindow.close();
     }
+    // Never start pinned above other windows: a topmost Flowr window blocks Alt+Tab switching
+    // (other apps open behind it and look unreachable). Clears any stale pin as well.
+    try { mainWindow.setAlwaysOnTop(false); } catch (_) {}
     mainWindow.show();
   });
 

@@ -277,6 +277,17 @@ samp,
   transition: none !important;
 }
 
+/* Appearance → Chat font: Serif sets the AI's replies in chat to the display serif.
+   Code, tables and KaTeX keep their own fonts (explicit classes override the inherited family). */
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md {
+  font-family: var(--font-display);
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md .font-mono,
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md code,
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md pre {
+  font-family: var(--font-mono);
+}
+
 /* Legacy light mode removed to enforce provided palette strictly */
 
 @theme inline {

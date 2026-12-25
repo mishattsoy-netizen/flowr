@@ -108,7 +108,11 @@ mode are their own task (B.4).
   in `Shell` before first paint plus on every change.
 - `accent`: writes the accent CSS variable(s) only; values come from `TONES`
   (`src/lib/palette.ts`) — no new colours.
-- `font`: toggles the body/UI font stack between sans and the serif display face.
+- `font` (shown as **Chat font**, not App font): sets the AI's replies in chat to the display
+  serif (`html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md`, code stays mono,
+  the rest of the UI stays sans).
+- **Alt+Tab**: the window must never be topmost (`setAlwaysOnTop(false)` at show). A stale
+  topmost window (flags set at runtime) blocks switching to other apps — restart clears it.
 - `sidebar_density`: `comfortable` | `compact` → density class on the sidebar root (row height
   and gap tokens).
 - `reduce_motion`: root attribute that forces the reduced-motion branch of every animation
