@@ -500,16 +500,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const sidebarDisplayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || cachedDisplayName || 'Guest';
 
   useEffect(() => {
-    // Fullscreen: the sidebar follows the viewed tab — chat (or Memory) shows the Chat sidebar;
-    // any other page shows the Home sidebar, so only the focused view is highlighted.
-    // Split view keeps its column-focus pill behavior.
-    if (!splitViewActive) {
-      const next = activeEntityId === 'chat' || activeEntityId === 'brain' ? 'chat' : 'home';
-      if (sidebarTab !== next) useStore.getState().setSidebarTab(next);
-    }
-  }, [splitViewActive, activeEntityId, sidebarTab]);
-
-  useEffect(() => {
     if (user) {
       const name = user.user_metadata?.display_name || user.user_metadata?.full_name || user.email?.split('@')[0] || '';
       if (name && name !== cachedDisplayName) {
