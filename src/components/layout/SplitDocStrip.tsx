@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, File, Globe, LayoutGrid, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
-import { usePaneStore } from '@/data/paneStore'
+import { isPaneSurfaceId, usePaneStore } from '@/data/paneStore'
 import { useBrowserTabsStore, browserTabLabel } from '@/data/browserTabsStore'
 import { useLauncherTabsStore } from '@/data/launcherTabsStore'
 import { targetTitle, targetKey, FOCUS_TAB_ID } from '@/lib/pane/tabs'
@@ -337,7 +337,7 @@ export function SplitDocStrip({
                   onClick={() => {
                     if (kind === 'preview') {
                       usePaneStore.getState().activate(id)
-                      if (activeId === 'launcher') onActivate(null)
+                      if (activeId && (activeId === 'launcher' || isPaneSurfaceId(activeId))) onActivate(null)
                     } else if (kind === 'browser') {
                       useBrowserTabsStore.getState().activate(id)
                       onActivate('browser')
@@ -396,7 +396,7 @@ export function SplitDocStrip({
                   if (wasDragged()) return
                   if (kind === 'preview') {
                     usePaneStore.getState().activate(id)
-                    if (activeId === 'launcher') onActivate(null)
+                    if (activeId && (activeId === 'launcher' || isPaneSurfaceId(activeId))) onActivate(null)
                   } else if (kind === 'browser') {
                     useBrowserTabsStore.getState().activate(id)
                     onActivate('browser')

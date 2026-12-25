@@ -96,11 +96,8 @@ export function RightPane() {
     const desired = pane.desiredEntityId()
     if (currentRight && currentRight !== desired) {
       if (isPaneSurfaceId(currentRight)) {
-        // Chat and Browser are first-class split columns — keep them even while the pane holds
-        // other tabs (browser has its own tab store).
-        if (currentRight !== 'chat' && currentRight !== 'browser' && pane.hasContent()) {
-          useStore.setState({ splitViewRightId: desired })
-        }
+        // Every split surface (chat, browser, tasks, dashboard, plugins, memory) is a
+        // first-class column view — keep it even while the pane holds other tabs.
         return
       }
       if (currentRight === useStore.getState().splitViewLeftId) {
@@ -126,14 +123,7 @@ export function RightPane() {
     entities.some((e) => e.id === rightId && (e.type === 'note' || e.type === 'canvas'))
       ? rightId
       : null
-  const surfaceId =
-    rightId === 'chat'
-      ? 'chat'
-      : rightId === 'browser'
-        ? 'browser'
-        : !activeTarget && rightId && isPaneSurfaceId(rightId)
-          ? rightId
-          : null
+  const surfaceId = rightId && isPaneSurfaceId(rightId) ? rightId : null
 
   const handleDrop = (e: React.DragEvent) => {
     if (!e.dataTransfer?.files?.length) return
