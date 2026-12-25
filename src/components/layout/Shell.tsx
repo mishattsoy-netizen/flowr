@@ -432,6 +432,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         )}>
           {/* 1. Left Sidebar Section */}
           <div
+            data-sidebar-shell
             className={cn(
               "h-full min-w-0 min-h-0 shrink-0 flex flex-row relative",
               (!currentSidebarCollapsed || !isTabsHeaderVisible) && !isDesktop() && "border-r border-[var(--bone-10)]",

@@ -442,8 +442,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const [liveW, setLiveW] = useState<number>(leftWidth || 0);
   const [navRight, setNavRight] = useState(0);
   const navRef = useRef<HTMLDivElement>(null);
+  const collapsedNavWidthRef = useRef(0);
   useEffect(() => {
-    const el = document.querySelector('.sidebar-root') as HTMLElement | null;
+    // Track the sidebar SHELL (the element whose width transitions), not .sidebar-root: during
+    // the collapse/expand morph the inner root is frozen at its target width, which made the
+    // header nav jump twice and the tabs twitch. The shell width animates smoothly.
+    const el = document.querySelector('[data-sidebar-shell]') as HTMLElement | null;
     const update = () => {
       const w = el ? el.getBoundingClientRect().width : 0;
       if (w > 0) setLiveW(w);
@@ -467,6 +471,25 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       window.removeEventListener('resize', onWin);
     };
   }, [leftWidth]);
+  // Remember the collapsed rail's natural nav width (5 × 32px buttons) so expanding starts from
+  // the same visual width and then glides with the sidebar instead of snapping left first.
+  useEffect(() => {
+    const measure = () => {
+      if (!isSidebarCollapsed) return;
+      const el = navRef.current;
+      if (!el) return;
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) collapsedNavWidthRef.current = w;
+      setNavRight(el.getBoundingClientRect().right);
+    };
+    measure();
+    let ro: ResizeObserver | null = null;
+    if (navRef.current && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure);
+      ro.observe(navRef.current);
+    }
+    return () => ro?.disconnect();
+  }, [isSidebarCollapsed, liveW, winW, hasHydrated]);
   useEffect(() => {
     const measure = () => {
       const r = navRef.current?.getBoundingClientRect();
@@ -946,7 +969,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {/* Desktop nav */}
       {isDesktopEnv && (
-        <div ref={navRef} className={`flex items-center gap-1 shrink-0 z-10 ${isMac && !isFullscreen ? 'pl-[72px]' : 'pl-[12px]'}`} style={{ width: isSidebarCollapsed ? undefined : (liveW || leftWidth) }}>
+        <div ref={navRef} className={`flex items-center gap-1 shrink-0 z-10 ${isMac && !isFullscreen ? 'pl-[72px]' : 'pl-[12px]'}`} style={{ width: isSidebarCollapsed ? undefined : Math.max(liveW || leftWidth || 0, collapsedNavWidthRef.current || 0) }}>
           <Tooltip content="Go Back">   <button onClick={goBack} className={btnCls(true)}><ArrowLeft strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
           <Tooltip content="Go Forward"><button onClick={goForward} className={btnCls(true)}><ArrowRight strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
           <Tooltip content="Refresh">    <button onClick={() => window.location.reload()} className={btnCls(true)}><RotateCw strokeWidth={2} className="w-[18px] h-[18px]" /></button></Tooltip>
