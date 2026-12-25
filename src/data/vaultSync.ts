@@ -155,6 +155,12 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
     const openTabIds = current.openTabIds.filter((id) => idSet.has(id) || SYSTEM_ENTITY_IDS.has(id));
     const activeTabId = validSelection(current.activeTabId) ?? 'dashboard';
     const activeEntityId = validSelection(current.activeEntityId) ?? activeTabId;
+    const nextLeft = validSelection(current.splitViewLeftId);
+    const nextRight = validSelection(current.splitViewRightId);
+    // Keep an active split across re-hydrates: the chat store re-hydrates after every reply, and
+    // forcing splitViewActive off here closed the side pane the moment the agent finished. A vault
+    // switch still drops it — the old column ids are no longer valid, so keepSplit is false.
+    const keepSplit = current.splitViewActive && (nextLeft !== null || nextRight !== null);
 
     useStore.setState({
       entities,
@@ -170,9 +176,9 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       openTabIds,
       activeTabId,
       activeEntityId,
-      splitViewActive: false,
-      splitViewLeftId: validSelection(current.splitViewLeftId),
-      splitViewRightId: validSelection(current.splitViewRightId),
+      splitViewActive: keepSplit,
+      splitViewLeftId: nextLeft,
+      splitViewRightId: nextRight,
     });
     resetSnapshots();
     return boot;
