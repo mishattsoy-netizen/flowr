@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useNowMinute } from './useNowMinute';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuMore, MenuSearch } from '@/components/ui/menu';
+import { ChatTabContextMenu, type ChatTabMenuTarget } from './ChatTabContextMenu';
 
 /** How many recent chats the collapsed popup shows before "All chats…". */
 const MAX_COLLAPSED_ROWS = 5;
@@ -37,6 +38,7 @@ export function ChatHistoryPopup({
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [rowMenu, setRowMenu] = useState<ChatTabMenuTarget | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -151,6 +153,11 @@ export function ChatHistoryPopup({
                 aria-current={isActive ? 'true' : undefined}
                 onMouseEnter={() => setActiveIndex(i)}
                 onClick={() => pick(c.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setRowMenu({ key: c.id, x: e.clientX, y: e.clientY });
+                }}
                 className={cn('flowr-menu-item', i === activeIndex && 'bg-[var(--hover-bg)]')}
               >
                 <span className="min-w-0 flex-1 truncate">{c.title || 'Untitled chat'}</span>
@@ -177,6 +184,7 @@ export function ChatHistoryPopup({
           />
         </div>
       ) : null}
+      <ChatTabContextMenu menu={rowMenu} onClose={() => setRowMenu(null)} />
     </div>
   );
 }

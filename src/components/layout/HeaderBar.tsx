@@ -6,6 +6,7 @@ import { clampSplitLeftPct } from '@/lib/splitLayout';
 import { useChatStore } from '@/data/chatStore';
 import { PaneOptionsButton } from '@/components/pane/PaneTabStrip';
 import { ChatSessionTabs, activateSessionTab, closeSessionTab, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
+import { ChatTabContextMenu, type ChatTabMenuTarget } from '@/components/chat/ChatTabContextMenu';
 import { FadingText } from './FadingText';
 import { pageIconColor } from '@/lib/entityColors';
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing';
@@ -505,6 +506,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   // ── Tab strip sizing (5m.7a4): measured clipping row + overflow menu ──
   const chatSessionTabs = useChatSessionTabs();
+  const [chatTabMenu, setChatTabMenu] = useState<ChatTabMenuTarget | null>(null);
   const splitViewRightId = useStore(s => s.splitViewRightId);
   const rightIsChatSurface = splitViewActive && splitViewRightId === 'chat';
   const [mainClipW, setMainClipW] = useState(0);
@@ -1040,6 +1042,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                           closeSessionTab(ct);
                         }
                       }}
+                      onContextMenu={(e) => {
+                        if (ct.kind === 'new' || ct.kind === 'temp') return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setChatTabMenu({ key: ct.key, x: e.clientX, y: e.clientY });
+                      }}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('[data-close]')) return;
                         if (chatChipDrag.wasDragged()) return;
@@ -1300,6 +1308,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       )}
 
       {tabPreview.node}
+      <ChatTabContextMenu menu={chatTabMenu} onClose={() => setChatTabMenu(null)} />
 
       {/* Split View Toggle */}
       {splitViewActive ? (

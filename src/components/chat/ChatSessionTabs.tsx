@@ -16,6 +16,7 @@ import { Tooltip } from '@/components/layout/Tooltip'
 import type { ChatSummary } from '@/lib/vault/repo/types'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 import { buildHeaderOrder, chatHeaderKey, parseHeaderKey } from '@/lib/headerTabs'
+import { ChatTabContextMenu, type ChatTabMenuTarget } from './ChatTabContextMenu'
 
 export interface SessionDot {
   cls: string
@@ -256,6 +257,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     resizeTimer.current = setTimeout(() => setResizing(false), 140)
   }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [tabMenu, setTabMenu] = useState<(ChatTabMenuTarget & { key: string }) | null>(null)
   usePopupLayer(menu !== null, () => setMenu(null))
 
   useEffect(() => {
@@ -397,6 +399,12 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                   close(tab)
                 }
               }}
+              onContextMenu={(e) => {
+                if (tab.kind === 'new' || tab.kind === 'temp') return
+                e.preventDefault()
+                e.stopPropagation()
+                setTabMenu({ key: tab.key, x: e.clientX, y: e.clientY })
+              }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
                 if (wasDragged()) return
@@ -491,6 +499,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
       </div>
 
             {menuEl}
+            <ChatTabContextMenu menu={tabMenu} onClose={() => setTabMenu(null)} />
             {tabPreview.node}
     </div>
   )
