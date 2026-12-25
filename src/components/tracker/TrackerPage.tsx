@@ -27,7 +27,7 @@ import {
 const COLUMN_KEYS = ['todo', 'inProgress', 'today', 'overdue', 'completed'] as const;
 
 // Toolbar chip styling: filter buttons are quiet pills and turn blue while toggled on.
-const CHIP = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] whitespace-nowrap transition-colors';
+const CHIP = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] whitespace-nowrap transition-colors';
 const CHIP_ON = 'bg-[var(--brand-blue)] text-white';
 const CHIP_OFF = 'bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]';
 
@@ -169,6 +169,25 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const sortPresence = usePopupPresence(sortOpen);
   const filterPresence = usePopupPresence(filterOpen);
   const sortBtnRef = useRef<HTMLButtonElement>(null);
+  // Filter chips overflow like the tab strip: extras collapse into a "More" menu.
+  const chipsWrapRef = useRef<HTMLDivElement>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const [chipsAvail, setChipsAvail] = useState(0);
+  const [chipWidths, setChipWidths] = useState<Record<string, number>>({});
+  const [moreOpen, setMoreOpen] = useState(false);
+  const morePresence = usePopupPresence(moreOpen);
+  useEscapeClose(moreOpen, () => setMoreOpen(false));
+  usePopupLayer(moreOpen, () => setMoreOpen(false));
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      const el = t as HTMLElement;
+      if (!moreBtnRef.current?.contains(t) && !el.closest?.('[data-chips-more-menu]')) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [moreOpen]);
   const filterBtnRef = useRef<HTMLButtonElement>(null);
   useEscapeClose(sortOpen, () => setSortOpen(false));
   useEscapeClose(filterOpen, () => setFilterOpen(false));
@@ -749,12 +768,113 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     const el = boardScrollRef.current;
     if (!el) return;
     const BOARD_COLS = 5 * 300 + 4 * 12; // column widths + gaps (KanbanColumn w-[300px], gap-3)
-    const measure = () => setBoardOffset(el.clientWidth >= BOARD_COLS + 2 * 30 ? 30 : 40);
+    const measure = () => setBoardOffset(el.clientWidth >= BOARD_COLS + 2 * 25 ? 25 : 40);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const CHIP_GAP = 6;
+  type ChipItem = { key: string; label: string; icon?: typeof Flag; active: boolean; onClick: () => void; tag?: string };
+  const chipItems: ChipItem[] = [];
+  chipItems.push({
+    key: '__all__', label: 'All', icon: LayoutGrid,
+    active: trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0,
+    onClick: () => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); },
+  });
+  if (workspaceFilters.length > 0) {
+    for (const ws of [{ id: '__unsorted__', title: 'Unsorted', icon: undefined as string | undefined }, ...workspaceFilters]) {
+      const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id && trackerFilterTags.length === 0;
+      chipItems.push({
+        key: ws.id, label: ws.title,
+        icon: ws.id === '__unsorted__' ? Inbox : getEntityIcon((ws as any).icon),
+        active,
+        onClick: () => {
+          if (active) { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); }
+          else { clearTrackerFilterTags(); setTrackerFilterEntityIds([ws.id]); }
+        },
+      });
+    }
+  }
+  for (const tag of trackerFilterTags) {
+    chipItems.push({ key: `tag:${tag}`, label: tag, active: true, tag, onClick: () => setTrackerFilterTags(trackerFilterTags.filter(t => t !== tag)) });
+  }
+
+  useEffect(() => {
+    const el = chipsWrapRef.current;
+    if (!el) return;
+    const measure = () => setChipsAvail(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const el = chipsWrapRef.current;
+    if (!el) return;
+    const next: Record<string, number> = {};
+    el.querySelectorAll<HTMLElement>('[data-chip-measure]').forEach(n => {
+      const key = n.getAttribute('data-chip-measure');
+      if (key) next[key] = n.getBoundingClientRect().width;
+    });
+    setChipWidths(prev => {
+      const pk = Object.keys(prev);
+      const nk = Object.keys(next);
+      if (pk.length === nk.length && pk.every(k => Math.abs((prev[k] ?? 0) - (next[k] ?? 0)) < 0.5)) return prev;
+      return next;
+    });
+  });
+
+  // Greedy fit: keep whole chips until they run out, then reserve space for the "More" chip.
+  const MORE_W = 92;
+  let visibleChipCount = chipItems.length;
+  if (chipsAvail > 0 && chipItems.every(it => (chipWidths[it.key] ?? 0) > 0)) {
+    const widths = chipItems.map(it => chipWidths[it.key] ?? 0);
+    const total = widths.reduce((a, b) => a + b, 0) + CHIP_GAP * Math.max(0, chipItems.length - 1);
+    if (total > chipsAvail) {
+      const budget = Math.max(0, chipsAvail - MORE_W - CHIP_GAP);
+      let used = 0;
+      let count = 0;
+      for (let i = 0; i < chipItems.length; i++) {
+        const add = (count === 0 ? 0 : CHIP_GAP) + widths[i];
+        if (used + add > budget) break;
+        used += add;
+        count += 1;
+      }
+      visibleChipCount = Math.max(1, count);
+    }
+  }
+  const visibleChips = chipItems.slice(0, visibleChipCount);
+  const hiddenChips = chipItems.slice(visibleChipCount);
+  const renderChip = (it: ChipItem, measuring: boolean) => {
+    const Icon = it.icon;
+    const measureAttr = measuring ? { 'data-chip-measure': it.key } : {};
+    if (it.tag) {
+      return (
+        <span key={it.key} {...measureAttr} className={cn(CHIP, CHIP_ON, 'gap-0.5 pl-2.5 pr-1')}>
+          <span className="opacity-70">#</span>
+          <span>{it.tag}</span>
+          {!measuring && (
+            <button
+              type="button"
+              aria-label={`Clear tag filter ${it.tag}`}
+              onClick={it.onClick}
+              className="chip-btn !text-white/80 hover:!bg-white/20 hover:!text-white"
+            >
+              <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+          )}
+        </span>
+      );
+    }
+    return (
+      <button key={it.key} {...measureAttr} type="button" onClick={measuring ? undefined : it.onClick} className={cn(CHIP, it.active ? CHIP_ON : CHIP_OFF)}>
+        {Icon ? <Icon className="h-3.5 w-3.5" strokeWidth={2} /> : null}
+        {it.label}
+      </button>
+    );
+  };
 
   // Tags present on the current board, for the Filters popup.
   const tagOptions = useMemo(() => {
@@ -819,51 +939,26 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
           aria-label="Search tasks"
           className="w-[220px] shrink-0"
         />
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); }}
-            className={cn(CHIP, trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0 ? CHIP_ON : CHIP_OFF)}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} /> All
-          </button>
-          {workspaceFilters.length > 0 ? [{ id: '__unsorted__', title: 'Unsorted', icon: undefined as string | undefined }, ...workspaceFilters].map(ws => {
-            const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id && trackerFilterTags.length === 0;
-            const WsIcon = ws.id === '__unsorted__' ? Inbox : getEntityIcon((ws as any).icon);
-            return (
-              <button
-                key={ws.id}
-                type="button"
-                onClick={() => {
-                  if (active) {
-                    clearTrackerFilterEntityIds();
-                    clearTrackerFilterTags();
-                  } else {
-                    clearTrackerFilterTags();
-                    setTrackerFilterEntityIds([ws.id]);
-                  }
-                }}
-                className={cn(CHIP, active ? CHIP_ON : CHIP_OFF)}
-              >
-                <WsIcon className="h-3.5 w-3.5" strokeWidth={2} />
-                {ws.title}
-              </button>
-            );
-          }) : null}
-          {trackerFilterTags.map(tag => (
-            <span key={tag} className={cn(CHIP, CHIP_ON, 'gap-0.5 pl-2.5 pr-1')}>
-              <span className="opacity-70">#</span>
-              <span>{tag}</span>
-              <button
-                type="button"
-                aria-label={`Clear tag filter ${tag}`}
-                onClick={() => setTrackerFilterTags(trackerFilterTags.filter(t => t !== tag))}
-                className="chip-btn !text-white/80 hover:!bg-white/20 hover:!text-white"
-              >
-                <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
-              </button>
-            </span>
-          ))}
+        <div ref={chipsWrapRef} className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          {/* Offscreen copies give every chip its real width for the fit calculation. */}
+          <div aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex h-0 gap-1.5 overflow-hidden whitespace-nowrap">
+            {chipItems.map(it => renderChip(it, true))}
+          </div>
+          {visibleChips.map(it => renderChip(it, false))}
+          {hiddenChips.length > 0 && (
+            <button
+              ref={moreBtnRef}
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen(v => !v)}
+              className={cn(CHIP, CHIP_OFF)}
+            >
+              <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+              More
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bone-10)] px-1 text-[11px] font-semibold leading-none">{hiddenChips.length}</span>
+            </button>
+          )}
         </div>
         <div className="ml-auto flex items-center gap-1.5 shrink-0">
           <button
@@ -895,6 +990,39 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
           </button>
         </div>
       </div>
+
+      {/* Hidden filter chips popup ("More" in the tab strip's style) */}
+      {morePresence.mounted && typeof document !== 'undefined' && createPortal(
+        <div
+          data-chips-more-menu
+          data-popup-state={morePresence.state}
+          className="fixed flowr-menu z-[9999] w-[228px]"
+          style={{
+            top: (moreBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
+            left: Math.max(8, (moreBtnRef.current?.getBoundingClientRect().left ?? 0)),
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <MenuSection>More filters</MenuSection>
+          {hiddenChips.map(it => {
+            const Icon = it.icon;
+            const on = it.active;
+            return (
+              <button
+                key={it.key}
+                type="button"
+                className="flowr-menu-item"
+                onClick={() => { it.onClick(); setMoreOpen(false); }}
+              >
+                {Icon ? <Icon strokeWidth={2} /> : <span className="text-[var(--bone-50)]">#</span>}
+                <span className="flex-1 truncate">{it.label}</span>
+                {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
 
       {/* Sort-all popup */}
       {sortPresence.mounted && typeof document !== 'undefined' && createPortal(
