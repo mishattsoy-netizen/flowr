@@ -62,6 +62,7 @@ import {
   type UiMessage,
   type UiSummary,
 } from '@/data/chatStore'
+import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
@@ -940,6 +941,16 @@ export default function ChatPage() {
 
   const [input, setInput] = useState('')
   const [composerFocus, setComposerFocus] = useState(0)
+  const draftRequest = useComposerDraft((s) => s.seq)
+  // Another part of the UI (e.g. the pane's "Ask agent" on a missing file) can paste a prompt
+  // into the composer — fill the input and focus it, never auto-send.
+  useEffect(() => {
+    const { draft, consumeDraft } = useComposerDraft.getState()
+    if (!draft) return
+    setInput(draft)
+    consumeDraft()
+    setComposerFocus((v) => v + 1)
+  }, [draftRequest])
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const [attachmentNote, setAttachmentNote] = useState<string | null>(null)
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentMeta | null>(null)
