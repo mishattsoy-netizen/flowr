@@ -4,13 +4,20 @@ import { useStore } from '@/data/store';
 import { requestDelete } from '@/data/deleteActions';
 import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
-import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
+import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2, BookOpen, Pencil, Download, FileCode, FileText, FileJson, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
+import {
+  exportNoteHtml,
+  exportNoteJson,
+  exportNoteMarkdown,
+  exportNoteText,
+  noteBlocksFromMarkdown,
+} from '@/lib/noteExport';
 
 interface MenuItem {
   icon?: React.ReactNode;
@@ -276,8 +283,10 @@ export function ContextMenu() {
     addTab,
     toggleSidebar,
     toggleSidebarPinned,
-    isSidebarPinned
+    isSidebarPinned,
+    setReadMode,
   } = useStore();
+  const readModeStates = useStore(state => state.readModeStates);
   const selectedSidebarIds = useStore(state => state.selectedSidebarIds);
   const clearSelectedSidebarIds = useStore(state => state.clearSelectedSidebarIds);
   const deleteEntity = useStore(state => state.deleteEntity);
@@ -635,6 +644,37 @@ export function ContextMenu() {
         onClick: () => { setEditingEntityId(entity!.id, menu.source); closeContextMenu(); },
       },
     ] as MenuItem[]).filter(item => !item.hidden);
+
+    // Note opened from a tab (incl. split layout): the note's own actions live here —
+    // reading mode and export (with its format submenu).
+    if (entity!.type === 'note' && menu.source === 'tab') {
+      const md = entity!.markdown ?? '';
+      const noteRead = !!readModeStates[entity!.id];
+      items.unshift(
+        {
+          icon: noteRead ? <BookOpen strokeWidth={2} className="w-4 h-4" /> : <Pencil strokeWidth={2} className="w-4 h-4" />,
+          label: 'Reading mode',
+          selected: noteRead,
+          onClick: () => setReadMode(entity!.id, !noteRead),
+        },
+        {
+          icon: <Download strokeWidth={2} className="w-4 h-4" />,
+          label: 'Export',
+          children: [
+            { label: 'Markdown', icon: <FileCode strokeWidth={2} className="w-4 h-4" />, onClick: () => exportNoteMarkdown(entity!.title, md) },
+            { label: 'Plain text', icon: <FileText strokeWidth={2} className="w-4 h-4" />, onClick: () => exportNoteText(entity!.title, md) },
+            { label: 'HTML', icon: <Globe strokeWidth={2} className="w-4 h-4" />, onClick: () => exportNoteHtml(entity!.title, md) },
+            { label: 'JSON', icon: <FileJson strokeWidth={2} className="w-4 h-4" />, onClick: () => exportNoteJson(entity!.title, md) },
+            {
+              label: 'PDF',
+              icon: <Download strokeWidth={2} className="w-4 h-4" />,
+              onClick: () =>
+                openModal({ kind: 'pdfExport', entityId: entity!.id, entityTitle: entity!.title, blocks: noteBlocksFromMarkdown(md) }),
+            },
+          ],
+        },
+      );
+    }
 
     if (isRootFolder) {
       items.push({

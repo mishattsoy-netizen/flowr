@@ -55,6 +55,12 @@ import { NoteOutlineRail } from './NoteOutlineRail';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 import { getScrollPosition, saveScrollPosition, settleScroll } from '@/lib/scrollMemory';
 import { useSurfaceId } from '@/components/layout/SurfaceContext';
+import {
+  exportNoteHtml,
+  exportNoteJson,
+  exportNoteMarkdown,
+  exportNoteText,
+} from '@/lib/noteExport';
 
 interface SolidNoteEditorProps {
   entity: Entity;
@@ -192,16 +198,6 @@ const ScrollWrapper = ({
     </OverlayScrollbar>
   );
 };
-
-function download(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const renameEntity = useStore((s) => s.renameEntity);
@@ -946,57 +942,19 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   }, []);
 
   const exportMarkdown = useCallback(() => {
-    download(`${entity.title || 'Untitled'}.md`, currentMarkdown(), 'text/markdown');
+    exportNoteMarkdown(entity.title, currentMarkdown());
   }, [currentMarkdown, entity.title]);
 
   const exportText = useCallback(() => {
-    const plain = currentMarkdown()
-      .replace(/\*\*(.*?)\*\*/g, '$1')
-      .replace(/\*(.*?)\*/g, '$1')
-      .replace(/`(.*?)`/g, '$1')
-      .replace(/\[(.*?)\]\((.*?)\)/g, '$1 ($2)')
-      .replace(/<!--.*?-->/g, '')
-      .trim();
-    download(`${entity.title || 'Untitled'}.txt`, plain, 'text/plain');
+    exportNoteText(entity.title, currentMarkdown());
   }, [currentMarkdown, entity.title]);
 
   const exportHtml = useCallback(() => {
-    const blocks = currentBlocks();
-    const body = blocks
-      .map((b) => {
-        if (b.type === 'text' && b.style === 'title') return `<h1>${b.content}</h1>`;
-        if (b.type === 'text' && b.style === 'heading') return `<h2>${b.content}</h2>`;
-        if (b.type === 'text' && b.style === 'subheading') return `<h3>${b.content}</h3>`;
-        if (b.type === 'text') return `<p>${b.content}</p>`;
-        if (b.type === 'bulletList') return `<p>• ${b.content}</p>`;
-        if (b.type === 'numberedList') return `<p>1. ${b.content}</p>`;
-        if (b.type === 'checklist') return `<p>${b.checked ? '☑' : '☐'} ${b.content}</p>`;
-        if (b.type === 'quote') return `<blockquote>${b.content}</blockquote>`;
-        if (b.type === 'divider') return '<hr />';
-        return '';
-      })
-      .join('\n');
-    download(
-      `${entity.title || 'Untitled'}.html`,
-      `<html><head><meta charset="utf-8"><title>${entity.title}</title></head><body>${body}</body></html>`,
-      'text/html',
-    );
-  }, [currentBlocks, entity.title]);
+    exportNoteHtml(entity.title, currentMarkdown());
+  }, [currentMarkdown, entity.title]);
 
   const exportJson = useCallback(() => {
-    download(
-      `${entity.title || 'Untitled'}.json`,
-      JSON.stringify(
-        {
-          title: entity.title,
-          markdown: currentMarkdown(),
-          doc: editorRef.current?.getJSON(),
-        },
-        null,
-        2,
-      ),
-      'application/json',
-    );
+    exportNoteJson(entity.title, currentMarkdown(), editorRef.current?.getJSON() as NoteDoc | undefined);
   }, [currentMarkdown, entity.title]);
 
   const openOptions = useCallback((e: React.MouseEvent) => {
@@ -1090,7 +1048,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const TAG_LIMIT = 3;
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAG_LIMIT);
   const hiddenTagCount = allTags.length - TAG_LIMIT;
-  const readingMinutes = Math.max(1, Math.round(words / 220));
   const MAST_BTN =
     'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
   const STICKY_BTN =
@@ -1156,6 +1113,45 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         }}
       />
 
+      {/* Fullscreen only: note actions pinned to the top-right corner. In split they live in the
+          tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
+      {!splitViewActive ? (
+        <div className="absolute right-6 top-1 z-40 flex items-center gap-1 [-webkit-app-region:no-drag]">
+          <button
+            type="button"
+            onClick={() => setReadMode(entity.id, !isReadMode)}
+            className={MAST_BTN}
+          >
+            {isReadMode ? (
+              <Pencil className="h-4 w-4" strokeWidth={2} />
+            ) : (
+              <BookOpen className="h-4 w-4" strokeWidth={2} />
+            )}
+            {isReadMode ? 'Edit' : 'Read'}
+          </button>
+          <button
+            type="button"
+            onClick={openExport}
+            aria-haspopup="menu"
+            className={cn(MAST_BTN, exportMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
+          >
+            <Download className="h-4 w-4" strokeWidth={2} />
+            Export
+            <ChevronDown className="h-3 w-3 opacity-60" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            onClick={openOptions}
+            aria-haspopup="menu"
+            aria-label="More options"
+            className={cn(MAST_BTN, optionsMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
+          >
+            <MoreVertical className="h-4 w-4" strokeWidth={2} />
+            More
+          </button>
+        </div>
+      ) : null}
+
       {/* Sticky compact masthead — slides in only after the big title scrolls out of view. */}
       <div
         aria-hidden={!titleScrolled}
@@ -1196,38 +1192,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                 {words.toLocaleString('en-US')} words
               </span>
             ) : null}
-            <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
-              <button
-                type="button"
-                onClick={() => setReadMode(entity.id, !isReadMode)}
-                className={STICKY_BTN}
-                aria-label={isReadMode ? 'Switch to edit mode' : 'Switch to reading mode'}
-              >
-                {isReadMode ? (
-                  <Pencil className="h-4 w-4" strokeWidth={2} />
-                ) : (
-                  <BookOpen className="h-4 w-4" strokeWidth={2} />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={openExport}
-                className={cn(STICKY_BTN, exportMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
-                aria-label="Export note"
-                aria-haspopup="menu"
-              >
-                <Download className="h-4 w-4" strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                onClick={openOptions}
-                className={cn(STICKY_BTN, optionsMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
-                aria-label="More options"
-                aria-haspopup="menu"
-              >
-                <MoreVertical className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -1242,72 +1206,34 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           dir="ltr"
           style={{ direction: 'ltr' }}
         >
-          <div className="flex items-start justify-between gap-4">
-            <textarea
-              ref={titleRef}
-              rows={1}
-              value={title}
-              readOnly={isReadMode}
-              placeholder="Untitled"
-              aria-label="Note title"
-              onFocus={() => {
-                titleFocusRef.current = true;
-              }}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={commitTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                  editorRef.current?.commands.focus('start');
-                } else if (e.key === 'Escape') {
-                  setTitle(entity.title);
-                  titleFocusRef.current = false;
-                  e.currentTarget.blur();
-                }
-              }}
-              className={cn(
-                'block min-w-0 flex-1 resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-display font-medium leading-[1.15] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]',
-                splitViewActive ? 'text-[32px]' : 'text-[40px]',
-              )}
-            />
-
-            {/* Masthead actions: text buttons inside the page, so they also exist in split view. */}
-            <div className="flex shrink-0 items-center gap-1 pt-1 [-webkit-app-region:no-drag]">
-              <button
-                type="button"
-                onClick={() => setReadMode(entity.id, !isReadMode)}
-                className={MAST_BTN}
-              >
-                {isReadMode ? (
-                  <Pencil className="h-4 w-4" strokeWidth={2} />
-                ) : (
-                  <BookOpen className="h-4 w-4" strokeWidth={2} />
-                )}
-                {isReadMode ? 'Edit' : 'Read'}
-              </button>
-              <button
-                type="button"
-                onClick={openExport}
-                aria-haspopup="menu"
-                className={cn(MAST_BTN, exportMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
-              >
-                <Download className="h-4 w-4" strokeWidth={2} />
-                Export
-                <ChevronDown className="h-3 w-3 opacity-60" strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                onClick={openOptions}
-                aria-haspopup="menu"
-                aria-label="More options"
-                className={cn(MAST_BTN, optionsMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
-              >
-                <MoreVertical className="h-4 w-4" strokeWidth={2} />
-                More
-              </button>
-            </div>
-          </div>
+          <textarea
+            ref={titleRef}
+            rows={1}
+            value={title}
+            readOnly={isReadMode}
+            placeholder="Untitled"
+            aria-label="Note title"
+            onFocus={() => {
+              titleFocusRef.current = true;
+            }}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+                editorRef.current?.commands.focus('start');
+              } else if (e.key === 'Escape') {
+                setTitle(entity.title);
+                titleFocusRef.current = false;
+                e.currentTarget.blur();
+              }
+            }}
+            className={cn(
+              'block w-full resize-none overflow-hidden break-words border-0 bg-transparent p-0 font-display font-medium leading-[1.15] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-30)]',
+              splitViewActive ? 'text-[32px]' : 'text-[40px]',
+            )}
+          />
 
           <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
             <Tooltip content={formatDate(entity.lastModified)}>
@@ -1405,7 +1331,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
 
             {words > 0 ? (
               <span className="shrink-0 text-[12.5px] tabular-nums text-[var(--bone-35)]">
-                {words.toLocaleString('en-US')} words · {readingMinutes} min
+                {words.toLocaleString('en-US')} words
               </span>
             ) : null}
           </div>
