@@ -50,6 +50,7 @@ import { TableChrome } from './TableChrome';
 import { MediaChrome } from './MediaChrome';
 import { NoteOutlineRail } from './NoteOutlineRail';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
+import { getScrollPosition, saveScrollPosition, settleScroll } from '@/lib/scrollMemory';
 
 interface SolidNoteEditorProps {
   entity: Entity;
@@ -204,6 +205,80 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const attachNoteScroller = useCallback((node: HTMLDivElement | null) => {
     setNoteScroller(node);
   }, []);
+  // Reading position memory: the editor is rebuilt every time the note is reopened, so the scroll
+  // offset is kept in the session scroll memory and re-applied once the content has laid out.
+  const restoringNoteScrollRef = useRef(false);
+  const cancelNoteRestoreRef = useRef<(() => void) | null>(null);
+  const noteScrollTopRef = useRef(0);
+  useEffect(() => {
+    const el = noteScroller;
+    if (!el) return;
+    const key = `note:${entity.id}`;
+    noteScrollTopRef.current = el.scrollTop;
+    const onScroll = () => {
+      noteScrollTopRef.current = el.scrollTop;
+      if (restoringNoteScrollRef.current) return;
+      saveScrollPosition(key, el.scrollTop);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      // Flush the last known offset when the note closes (covers a scroll with no trailing event).
+      // While a restore is still settling its own onDone saves the settled spot instead.
+      if (!restoringNoteScrollRef.current) saveScrollPosition(key, noteScrollTopRef.current);
+    };
+  }, [noteScroller, entity.id]);
+  useEffect(() => {
+    const el = noteScroller;
+    if (!el || isLoading) return;
+    const key = `note:${entity.id}`;
+    const saved = getScrollPosition(key);
+    if (!saved) return;
+    const apply = (scroller: HTMLElement) => {
+      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const target = Math.min(saved, max);
+      if (Math.abs(scroller.scrollTop - target) > 0.5) scroller.scrollTop = target;
+      return max > 0 && Math.abs(scroller.scrollTop - target) <= 1;
+    };
+    let done = false;
+    const unlisten = () => {
+      window.removeEventListener('wheel', stop, true);
+      window.removeEventListener('touchstart', stop, true);
+      window.removeEventListener('keydown', stop, true);
+      el.removeEventListener('mousedown', stop);
+    };
+    const stop = () => {
+      if (done) return;
+      done = true;
+      restoringNoteScrollRef.current = false;
+      cancelNoteRestoreRef.current?.();
+      cancelNoteRestoreRef.current = null;
+      unlisten();
+    };
+    restoringNoteScrollRef.current = true;
+    apply(el);
+    // Real input (wheel, touch, typing, grabbing the scrollbar or clicking into the text) wins
+    // over the restore so the reader is never dragged back.
+    window.addEventListener('wheel', stop, { capture: true, passive: true });
+    window.addEventListener('touchstart', stop, { capture: true, passive: true });
+    window.addEventListener('keydown', stop, true);
+    el.addEventListener('mousedown', stop);
+    cancelNoteRestoreRef.current = settleScroll(() => el, apply, {
+      maxMs: 700,
+      onDone: () => {
+        if (done) return;
+        done = true;
+        restoringNoteScrollRef.current = false;
+        cancelNoteRestoreRef.current = null;
+        unlisten();
+        // Keep the settled spot (late layout can move it a little) unless the note had no height yet.
+        if (el.scrollHeight - el.clientHeight > 0) saveScrollPosition(key, el.scrollTop);
+      },
+    });
+    return () => {
+      stop();
+    };
+  }, [noteScroller, isLoading, entity.id]);
   const toolbarScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const [mentionMenu, setMentionMenu] = useState<MentionMenuState | null>(null);

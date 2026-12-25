@@ -43,6 +43,13 @@ import {
   X,
 } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
+import {
+  clearChatScroll,
+  getChatScroll,
+  saveChatScroll,
+  settleScroll,
+  type ChatScrollAnchor,
+} from '@/lib/scrollMemory'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
@@ -853,6 +860,21 @@ const MessageRow = memo(function MessageRow({
   )
 })
 
+/** First message visible at the scroller's top edge — the spot to return to when the chat reopens. */
+function chatAnchorFromDom(el: HTMLElement): ChatScrollAnchor | null {
+  const nodes = el.querySelectorAll<HTMLElement>('[data-msg-id]')
+  if (nodes.length === 0) return null
+  const top = el.getBoundingClientRect().top
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect()
+    if (rect.bottom > top + 1) {
+      const messageId = node.dataset.msgId ?? ''
+      return messageId ? { messageId, offset: rect.top - top } : null
+    }
+  }
+  return null
+}
+
 export default function ChatPage() {
   const mode = useChatStore((s) => s.mode)
   const activeChatId = useChatStore((s) => s.activeChatId)
@@ -911,6 +933,12 @@ export default function ChatPage() {
   const openScrollPendingRef = useRef<string | null>(null)
   const anchoredUserIdRef = useRef<string | null>(null)
   const scrollModeRef = useRef<'anchor' | 'free' | null>(null)
+  /** Saved-position restore in flight: scroll events are not recorded while it settles. */
+  const restoringScrollRef = useRef(false)
+  const cancelRestoreRef = useRef<(() => void) | null>(null)
+  const anchorSaveRafRef = useRef<number | null>(null)
+  /** Chat whose scroll position is being remembered (real chats only; new/temp are not saved). */
+  const chatScrollKeyRef = useRef<string | null>(null)
   /** Active prompt index reported by the prompt rail (for Alt+↑/↓ jump keys). */
   const activePromptIdxRef = useRef(0)
   const [activePromptIdx, setActivePromptIdx] = useState(0)
@@ -928,6 +956,7 @@ export default function ChatPage() {
   const dividerForChatRef = useRef<string | null>(null)
   const activeChatIdRef = useRef<string | null>(null)
   activeChatIdRef.current = mode === 'chat' ? activeChatId : null
+  chatScrollKeyRef.current = mode === 'chat' && activeChatId ? activeChatId : null
   /** Last time the bottom of a chat was watched: `{ id, at }` — flushed to storage on leave. */
   const lastWatchRef = useRef<{ id: string | null; at: number }>({ id: null, at: 0 })
   const lastSeenWriteRef = useRef(0)
@@ -976,11 +1005,72 @@ export default function ChatPage() {
       anchorAnimRef.current = null
     }
   }
+  const cancelScrollRestore = () => {
+    restoringScrollRef.current = false
+    cancelRestoreRef.current?.()
+    cancelRestoreRef.current = null
+  }
+  /** Remembers where the reader is in the open chat, so returning to it lands on the same spot. */
+  const recordChatScroll = useCallback(() => {
+    if (anchorSaveRafRef.current !== null) return
+    anchorSaveRafRef.current = requestAnimationFrame(() => {
+      anchorSaveRafRef.current = null
+      if (restoringScrollRef.current) return
+      const key = chatScrollKeyRef.current
+      const el = scrollRef.current
+      if (!key || !el) return
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight - spacerHRef.current
+      // At the bottom the default (open at the latest turn) is already right: forget any old anchor.
+      if (gap < 80) {
+        clearChatScroll(key)
+        return
+      }
+      const anchor = chatAnchorFromDom(el)
+      if (anchor) saveChatScroll(key, anchor)
+    })
+  }, [])
+  /**
+   * Returns the reopen scroll to a remembered message anchor. Re-applies over a few frames while
+   * late layout (code blocks, images, KaTeX) settles. False = the message is gone: caller falls
+   * back to the latest turn.
+   */
+  const restoreChatAnchor = (anchor: ChatScrollAnchor): boolean => {
+    const el = scrollRef.current
+    if (!el) return false
+    const selector = `[data-msg-id="${CSS.escape(anchor.messageId)}"]`
+    if (!el.querySelector(selector)) return false
+    cancelAnchorAnim()
+    cancelScrollRestore()
+    scrollModeRef.current = null
+    anchoredUserIdRef.current = null
+    restoringScrollRef.current = true
+    const apply = (scroller: HTMLElement) => {
+      const node = scroller.querySelector(selector) as HTMLElement | null
+      if (!node) return false
+      const relTop = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+      const target = Math.max(0, scroller.scrollTop + relTop - anchor.offset)
+      if (Math.abs(scroller.scrollTop - target) > 0.5) scroller.scrollTop = target
+      return Math.abs(relTop - anchor.offset) <= 1
+    }
+    apply(el)
+    cancelRestoreRef.current = settleScroll(() => scrollRef.current, apply, {
+      maxMs: 900,
+      onDone: () => {
+        restoringScrollRef.current = false
+        cancelRestoreRef.current = null
+        // Store the settled spot (layout may have moved it a little) in case the reader leaves next.
+        recordChatScroll()
+      },
+    })
+    return true
+  }
   const takeOverScroll = (_el: HTMLDivElement) => {
     // Native wheel/touch takes over from our rAF anchor at the exact current pixel. The anchor
     // runway stays fixed (pad shrinks only as agent content grows), so scrolling back down still
-    // stops at "my message at top" and never enters the blank gap.
+    // stops at "my message at top" and never enters the blank gap. A wheel/touch/key also ends a
+    // saved-position restore so it never fights the reader.
     cancelAnchorAnim()
+    cancelScrollRestore()
   }
   // Prompt rail + jump keys: scroll to a user prompt and pause the send-anchor so the jump sticks.
   const promptList = useMemo(
@@ -1224,6 +1314,13 @@ export default function ChatPage() {
         requestAnimationFrame(run)
       })
     }
+    // Return to the spot the reader left in this chat; with no saved spot (or a vanished message)
+    // fall through to the default: open at the latest turn.
+    const openChatAtDefault = () => {
+      const saved = mode === 'chat' && activeChatId ? getChatScroll(activeChatId) : null
+      if (saved && restoreChatAnchor(saved)) return
+      jumpToLatest()
+    }
     if (chatChanged) {
       activeChatKeyRef.current = chatKey
       // New-chat promotion ('new' → real chat id) happens right after send while the same turn is
@@ -1238,16 +1335,18 @@ export default function ChatPage() {
       anchoredUserIdRef.current = null
       scrollModeRef.current = null
       cancelAnchorAnim()
+      cancelScrollRestore()
       applySpacer(100)
       lastUserIdRef.current = lastUser?.id ?? null
-      // Every chat opens at its latest turn: jump to the end now if the messages are already in
-      // memory, otherwise when they finish loading (openChat clears messages first and fills them
-      // asynchronously, so the chat-switch effect usually runs with an empty list).
+      // Every chat opens at its latest turn (or at the spot it was left): jump to the end now if
+      // the messages are already in memory, otherwise when they finish loading (openChat clears
+      // messages first and fills them asynchronously, so the chat-switch effect usually runs with
+      // an empty list).
       openScrollPendingRef.current = chatKey
       if (messages.length > 0) {
         loadedChatRef.current = chatKey
         openScrollPendingRef.current = null
-        jumpToLatest()
+        openChatAtDefault()
       }
       return
     }
@@ -1255,7 +1354,7 @@ export default function ChatPage() {
       openScrollPendingRef.current = null
       loadedChatRef.current = chatKey
       lastUserIdRef.current = lastUser?.id ?? null
-      jumpToLatest()
+      openChatAtDefault()
       return
     }
     if (lastUser && lastUser.id !== lastUserIdRef.current) {
@@ -1978,6 +2077,7 @@ export default function ChatPage() {
               const up = gap > 240
               setScrolledUp((prev) => (prev === up ? prev : up))
               if (selPopup) setSelPopup(null)
+              recordChatScroll()
             },
           }}
         >
