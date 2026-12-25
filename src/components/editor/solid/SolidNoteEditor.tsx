@@ -1213,10 +1213,13 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             onClick={openOptions}
             aria-haspopup="menu"
             aria-label="More options"
-            className={cn(MAST_BTN, optionsMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]')}
+            title="More options"
+            className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+              optionsMenuPos && 'bg-[var(--bone-10)] text-[var(--bone-100)]',
+            )}
           >
             <MoreVertical className="h-4 w-4" strokeWidth={2} />
-            More
           </button>
         </div>
       ) : null}
@@ -1521,6 +1524,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           <div className="fixed inset-0 z-[9998]" onClick={() => setExportMenuPos(null)} />
           <div
             data-popup-state="open"
+            data-popup-motion="drop"
             className="flowr-menu fixed z-[9999] w-[192px]"
             style={{ left: exportMenuPos.x, top: exportMenuPos.y }}
             onClick={(e) => e.stopPropagation()}
@@ -1562,6 +1566,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           <div className="fixed inset-0 z-[9998]" onClick={() => setOptionsMenuPos(null)} />
           <div
             data-popup-state="open"
+            data-popup-motion="drop"
             className="flowr-menu fixed z-[9999] w-[208px]"
             style={{ left: optionsMenuPos.x, top: optionsMenuPos.y }}
             onClick={(e) => e.stopPropagation()}
