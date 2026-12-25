@@ -1139,7 +1139,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
       {!splitViewActive ? (
         <div
-          className="absolute right-10 top-3 z-40 flex items-center gap-1 [-webkit-app-region:no-drag]"
+          className="absolute right-10 top-[37px] z-40 flex items-center gap-1 [-webkit-app-region:no-drag]"
         >
           <button
             type="button"
@@ -1187,14 +1187,16 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         )}
         style={splitViewActive && splitBar ? { left: splitBar.left, top: splitBar.top, width: splitBar.width } : undefined}
       >
-        <div className="relative">
+        <div className={cn('relative', !splitViewActive && 'pt-[25px]')}>
           {/* No solid bar: one gradient that starts at the top of the editor and dissolves the
               scrolling content underneath the small title and the action buttons. */}
           <div
             aria-hidden="true"
             className={cn(
-              'pointer-events-none absolute inset-x-0 top-0 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]',
-              splitViewActive ? 'h-14' : 'h-24',
+              'pointer-events-none absolute inset-x-0 top-0',
+              splitViewActive
+                ? 'h-14 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]'
+                : 'h-28 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_72%,transparent_100%)]',
             )}
           />
           <div
