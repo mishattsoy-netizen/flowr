@@ -262,13 +262,13 @@ function ContextRing({
   const contextSegments = seg
     ? [
         {
+          // Personal instructions ride in the system prompt, so they're folded into this bucket.
           key: 'system',
           label: 'System & tools',
-          tokens: Math.max(0, seg.systemAndTools) + Math.max(0, seg.dynamic),
+          tokens: Math.max(0, seg.systemAndTools) + Math.max(0, seg.dynamic) + Math.max(0, seg.instructions),
           color: BUDGET_COLORS.system,
         },
         { key: 'vault', label: 'Vault guide', tokens: Math.max(0, seg.vaultGuide), color: BUDGET_COLORS.vaultGuide },
-        { key: 'instructions', label: 'Instructions', tokens: Math.max(0, seg.instructions), color: BUDGET_COLORS.instructions },
         { key: 'skills', label: 'Skills', tokens: Math.max(0, seg.skills), color: BUDGET_COLORS.skills },
         { key: 'memories', label: 'Memories', tokens: Math.max(0, seg.memories), color: BUDGET_COLORS.memories },
         // History is the fastest-growing, least valuable context — grey it out.
