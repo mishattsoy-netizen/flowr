@@ -10,6 +10,8 @@ import { isPaneSurfaceId, usePaneStore } from '@/data/paneStore'
 import { useBrowserTabsStore, browserTabLabel } from '@/data/browserTabsStore'
 import { useLauncherTabsStore } from '@/data/launcherTabsStore'
 import { targetTitle, targetKey, FOCUS_TAB_ID } from '@/lib/pane/tabs'
+import { ServerStatusDot } from '@/components/pane/ServerStatusDot'
+import { isLocalServerUrl } from '@/data/serverStatus'
 import { pageIconColor } from '@/lib/entityColors'
 import { resolveEntityTabIcon } from '@/lib/tabIcons'
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
@@ -165,6 +167,8 @@ export function SplitDocStrip({
     color?: string
     entity?: (typeof entities)[number]
     active: boolean
+    /** Local-server URL of a browser / preview tab (drives the server status dot). */
+    url?: string
   }
   const docEntries: StripEntry[] = docIds.map((id) => {
     const { title, Icon, entity } = metaFor(id)
@@ -188,6 +192,7 @@ export function SplitDocStrip({
     title: browserTabLabel(t),
     Icon: Globe,
     active: activeId === 'browser' && browserActiveId === t.id,
+    url: t.url,
   }))
   // Launcher tabs: split-only workspace column launcher placeholder; each pick in the + popup
   // opens a new launcher tab.
@@ -212,6 +217,7 @@ export function SplitDocStrip({
             title: targetTitle(t.target, null),
             Icon: t.target.kind === 'file' ? File : Globe,
             active: activeId == null && paneActiveId === t.id,
+            url: t.target.kind === 'preview' ? t.target.url : undefined,
           })),
         // Any transient Focus file/preview target also gets a visible tab chip.
         ...(paneFocus &&
@@ -225,6 +231,7 @@ export function SplitDocStrip({
                 title: targetTitle(paneFocus.target, null),
                 Icon: paneFocus.target.kind === 'file' ? File : Globe,
                 active: activeId == null && paneActiveId === FOCUS_TAB_ID,
+                url: paneFocus.target.kind === 'preview' ? paneFocus.target.url : undefined,
               },
             ]
           : []),
@@ -235,7 +242,8 @@ export function SplitDocStrip({
   const showClose = entries.length > 0
 
   const items: TabLayoutItem[] = entries.map((entry) => {
-    const controls = entry.kind === 'doc' && entry.active && entry.entity ? 1 : 0
+    const hasStatus = !!entry.url && isLocalServerUrl(entry.url)
+    const controls = (entry.kind === 'doc' && entry.active && entry.entity ? 1 : 0) + (hasStatus ? 1 : 0)
     return {
       key: entry.key,
       active: entry.active,
@@ -385,6 +393,7 @@ export function SplitDocStrip({
           if (kind === 'doc' && !title) return null
           const width = layout.widths[key] ?? 0
           const hasOptions = kind === 'doc' && active && !OPTIONS_HIDDEN.has(id) && !!entity
+          const showStatus = !!entry.url && isLocalServerUrl(entry.url)
           return (
             <Tooltip key={key} content={stripHtml(title || '')} position="bottom">
               <div
@@ -453,6 +462,7 @@ export function SplitDocStrip({
                     >
                       {hasOptions ? renderOptions(id, active) : null}
                     </div>
+                    {showStatus && entry.url ? <ServerStatusDot url={entry.url} /> : null}
                     {showClose && (
                       <button
                         type="button"

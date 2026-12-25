@@ -54,6 +54,19 @@ const POLL_MS = 3500
 const START_POLL_MS = 900
 const START_TIMEOUT_MS = 25_000
 
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|::1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|(\.local$|^localhost\.localdomain$)/i
+
+/** True when the URL points at a local / LAN server (these tabs get the server status dot). */
+export function isLocalServerUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+    return LOCAL_HOST.test(u.hostname)
+  } catch {
+    return false
+  }
+}
+
 export function originOf(url: string): string {
   try {
     return new URL(url).origin
