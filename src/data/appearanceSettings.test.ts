@@ -24,6 +24,7 @@ describe('appearance settings', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      interface_zoom: 100,
     });
     expect(normalizeAppearance({ theme: 'sepia' as never, accent: 'teal' as never, font: 'mono' as never, sidebar_density: 'wide' as never })).toEqual({
       theme: 'dark',
@@ -31,14 +32,18 @@ describe('appearance settings', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      interface_zoom: 100,
     });
-    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true })).toEqual({
+    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 112 })).toEqual({
       theme: 'auto',
       accent: 'violet',
       font: 'serif',
       sidebar_density: 'compact',
       reduce_motion: true,
+      interface_zoom: 110,
     });
+    expect(normalizeAppearance({ interface_zoom: 999 }).interface_zoom).toBe(125);
+    expect(normalizeAppearance({ interface_zoom: 10 }).interface_zoom).toBe(90);
   });
 
   it('maps auto to the theme provider system value', () => {
@@ -55,20 +60,40 @@ describe('appearance settings', () => {
 
   it('applies accent, font, density and reduce motion to the root element', () => {
     const { doc, props, attrs } = fakeDocument();
+    const setZoom = vi.fn(async (pct: number) => pct);
     vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', { flowrDesktop: { setZoom } });
 
-    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true });
+    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 115 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.violet);
     expect(props.get('--brand-blue-rgb')).toBe(hexToRgb(ACCENT_COLORS.violet));
     expect(props.get('--font-sans')).toBe('var(--font-display)');
     expect(attrs.get('data-accent')).toBe('violet');
     expect(attrs.get('data-sidebar-density')).toBe('compact');
     expect(attrs.get('data-reduce-motion')).toBe('true');
+    expect(attrs.get('data-interface-zoom')).toBe('115');
+    // Real Electron zoom: the bridge receives the percent.
+    expect(setZoom).toHaveBeenCalledWith(115);
 
-    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false });
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.blue);
     expect(props.has('--font-sans')).toBe(false);
     expect(attrs.get('data-sidebar-density')).toBe('comfortable');
     expect(attrs.get('data-reduce-motion')).toBe('false');
+    expect(setZoom).toHaveBeenLastCalledWith(100);
+
+    // Same zoom again → no extra IPC call.
+    const calls = setZoom.mock.calls.length;
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
+    expect(setZoom.mock.calls.length).toBe(calls);
+  });
+
+  it('still applies without the desktop bridge (web preview)', () => {
+    const { doc, attrs } = fakeDocument();
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('window', {});
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'compact', reduce_motion: false, interface_zoom: 110 });
+    expect(attrs.get('data-interface-zoom')).toBe('110');
+    expect(attrs.get('data-sidebar-density')).toBe('compact');
   });
 });

@@ -2,6 +2,7 @@
 
 import { TONES } from "@/lib/palette";
 import { localClient } from "@/data/localClient";
+import { clampZoom, ZOOM_DEFAULT } from "@/lib/zoom";
 
 /**
  * Settings → Appearance (dark-safe set): accent colour, app font, sidebar density, reduce motion,
@@ -18,6 +19,8 @@ export interface AppearanceSettings {
   font: "sans" | "serif";
   sidebar_density: "comfortable" | "compact";
   reduce_motion: boolean;
+  /** Interface zoom percent (90–125, steps of 5). Electron applies it as setZoomFactor(pct / 100). */
+  interface_zoom: number;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -26,6 +29,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   font: "sans",
   sidebar_density: "comfortable",
   reduce_motion: false,
+  interface_zoom: ZOOM_DEFAULT,
 };
 
 /** Accent id → swatch from the shared palette (no invented colours). */
@@ -68,6 +72,7 @@ export function normalizeAppearance(raw: Partial<AppearanceSettings> | undefined
     font: r.font === "serif" ? "serif" : "sans",
     sidebar_density: r.sidebar_density === "compact" ? "compact" : "comfortable",
     reduce_motion: r.reduce_motion === true,
+    interface_zoom: r.interface_zoom === undefined ? DEFAULT_APPEARANCE.interface_zoom : clampZoom(r.interface_zoom),
   };
 }
 
@@ -98,7 +103,23 @@ export function applyAppearance(settings: AppearanceSettings = current): void {
   root.setAttribute("data-sidebar-density", settings.sidebar_density);
   // Reduce motion → globals.css rule keyed on this attribute.
   root.setAttribute("data-reduce-motion", settings.reduce_motion ? "true" : "false");
+
+  // Interface zoom: real Electron zoom factor (no CSS zoom/transform — the app renders a canvas).
+  // Browser preview has no bridge, so the attribute is just a marker there.
+  root.setAttribute("data-interface-zoom", String(settings.interface_zoom));
+  const bridge =
+    typeof window === "undefined"
+      ? undefined
+      : (window as unknown as { flowrDesktop?: { setZoom?: (pct: number) => Promise<number> } }).flowrDesktop;
+  if (bridge?.setZoom && lastAppliedZoom !== settings.interface_zoom) {
+    lastAppliedZoom = settings.interface_zoom;
+    void Promise.resolve(bridge.setZoom(settings.interface_zoom)).catch(() => {
+      lastAppliedZoom = null;
+    });
+  }
 }
+
+let lastAppliedZoom: number | null = null;
 
 /** Load once per page load from the vault config and apply. Safe to call repeatedly. */
 export async function loadAppearance(): Promise<AppearanceSettings> {

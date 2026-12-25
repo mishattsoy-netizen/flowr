@@ -311,7 +311,6 @@ export const useStore = create<AppState>()(
       editingSource: null,
       readModeStates: {},
       theme: 'dark',
-      interfaceSize: 'regular',
       isSidebarCollapsed: false,
       isSidebarPinned: true,
       sidebarWidth: 280,
@@ -466,7 +465,6 @@ export const useStore = create<AppState>()(
 
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
       setReadMode: (entityId, value) => set((state) => ({ readModeStates: { ...state.readModeStates, [entityId]: value } })),
-      setInterfaceSize: (interfaceSize) => set({ interfaceSize }),
       toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       toggleSidebarPinned: () => set((state) => ({ isSidebarPinned: !state.isSidebarPinned })),
       setSidebarWidth: (width) => set({ sidebarWidth: width }),
@@ -4154,7 +4152,6 @@ export const useStore = create<AppState>()(
         favoriteIds: state.favoriteIds,
         collapsedIds: state.collapsedIds,
         theme: state.theme,
-        interfaceSize: state.interfaceSize,
         isSidebarCollapsed: state.isSidebarCollapsed,
         isSidebarPinned: state.isSidebarPinned,
         isToolbarVisible: state.isToolbarVisible,

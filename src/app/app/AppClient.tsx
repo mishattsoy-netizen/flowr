@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
 import { useStore } from '@/data/store';
 import { loadRuntimeSettings, readLastEntity, rememberLastEntity, resolveStartupEntityId } from '@/data/runtimeSettings';
-import { loadAppearance } from '@/data/appearanceSettings';
+import { getAppearance, loadAppearance, updateAppearance } from '@/data/appearanceSettings';
+import { zoomForEvent } from '@/lib/zoom';
 import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
 
@@ -127,6 +128,15 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       }
     })();
 
+    // Ctrl/Cmd + = − 0: interface zoom shortcuts (Electron zoom factor, same value as the slider).
+    const onZoomKey = (e: KeyboardEvent) => {
+      const next = zoomForEvent(e, getAppearance().interface_zoom);
+      if (next === null) return;
+      e.preventDefault();
+      if (next !== getAppearance().interface_zoom) void updateAppearance({ interface_zoom: next });
+    };
+    window.addEventListener('keydown', onZoomKey, { capture: true });
+
     const onBeforeUnload = () => {
       void flushVaultSync();
     };
@@ -135,6 +145,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
     return () => {
       cancelled = true;
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('keydown', onZoomKey, { capture: true });
       stopRemember?.();
       stopSync?.();
       stopEventsRef.current?.();

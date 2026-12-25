@@ -23,8 +23,10 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsToggleRow,
+  Slider,
   TRANSITION,
 } from "./kit";
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "@/lib/zoom";
 
 /** Settings → Appearance: accent, font, sidebar density, reduce motion + the saved chat context meter. */
 
@@ -37,8 +39,11 @@ const ACCENTS = (Object.keys(ACCENT_COLORS) as AppearanceAccent[]).map((id) => (
 export function AppearancePage() {
   const [appearance, setAppearance] = useState<AppearanceSettings>(() => getAppearance());
   const [contextBar, setContextBar] = useState<"linear" | "circle" | "percent">("linear");
+  const [zoomAvailable, setZoomAvailable] = useState(false);
 
   useEffect(() => {
+    const bridge = (window as unknown as { flowrDesktop?: { setZoom?: unknown } }).flowrDesktop;
+    if (bridge?.setZoom) setZoomAvailable(true);
     let alive = true;
     void loadAppearance().then((a) => {
       if (alive) setAppearance(a);
@@ -111,6 +116,26 @@ export function AppearancePage() {
       </SettingsSection>
 
       <SettingsSection label="Size">
+        {zoomAvailable ? (
+          <SettingsRow
+            title="Interface scale"
+            description="Makes the whole interface larger or smaller. Ctrl/Cmd + and − step it, Ctrl/Cmd 0 resets to 100%."
+            control={
+              <Slider
+                ariaLabel="Interface scale"
+                value={appearance.interface_zoom}
+                min={ZOOM_MIN}
+                max={ZOOM_MAX}
+                step={ZOOM_STEP}
+                onChange={(v) => {
+                  const next = Math.round(v / ZOOM_STEP) * ZOOM_STEP;
+                  if (next !== appearance.interface_zoom) void save({ interface_zoom: next });
+                }}
+                valueText={`${appearance.interface_zoom}%`}
+              />
+            }
+          />
+        ) : null}
         <SettingsRow
           title="Preview"
           description="How your notes will read."

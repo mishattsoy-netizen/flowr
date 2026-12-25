@@ -509,7 +509,6 @@ export interface AppState {
   editingEntityId: string | null;
   editingSource: string | null;
   theme: 'dark' | 'light';
-  interfaceSize: 'small' | 'regular' | 'big';
   isSidebarCollapsed: boolean;
   isSidebarPinned: boolean;
   sidebarWidth: number;
@@ -652,7 +651,6 @@ export interface AppState {
   add_note: (title: string, content: string, parentId?: string | null) => void;
   toggleTheme: () => void;
   setReadMode: (entityId: string, value: boolean) => void;
-  setInterfaceSize: (size: 'small' | 'regular' | 'big') => void;
   toggleSidebar: () => void;
   toggleSidebarPinned: () => void;
   setSidebarWidth: (width: number) => void;

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 // macOS ships unsigned (no Apple Developer account) and electron-updater's
 // MacUpdater refuses to apply updates to an unsigned app — it silently fails
 // every check. ./updater-mac.js is a from-scratch replacement for mac only,
@@ -510,12 +510,9 @@ async function createWindow() {
 
   mainWindow.webContents.on('did-finish-load', () => {
     debugLog(`[WEB-CONTENTS] did-finish-load`);
-    // App-wide UI scale — the interface reads a bit small at 100%.
-    try {
-      mainWindow.webContents.setZoomFactor(1.0);
-    } catch (err) {
-      debugLog(`Zoom factor failed: ${err.message}`);
-    }
+    // Interface zoom is owned by the renderer (Settings → Appearance → Interface scale, saved in
+    // flowr.yaml, applied through `window:set-zoom`). Do NOT reset the zoom factor here — that
+    // used to pin the app at 100% after every reload.
     if (app.isPackaged) {
       autoUpdater.checkForUpdatesAndNotify().catch(err => {
         debugLog('Updater: initial check failed: ' + err.message);
@@ -644,8 +641,54 @@ app.whenReady().then(() => {
 
   debugLog('app.whenReady');
 
+  // Minimal app menu without Electron's built-in zoom roles: those pinned zoomOut/zoomIn to
+  // Ctrl+-/Ctrl+Plus on the default menu and fought the renderer's interface-zoom setting
+  // (only "zoom out" appeared to work). Zoom keys are handled in the renderer instead.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+        ],
+      },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'reload' },
+          { role: 'forceReload' },
+          { role: 'toggleDevTools' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
+      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
+    ]),
+  );
+
   ipcMain.handle('window:is-fullscreen', async () => {
     return mainWindow ? mainWindow.isFullScreen() : false;
+  });
+
+  // Settings → Appearance → Interface scale: percent 90–125, clamped and rounded to steps of 5.
+  ipcMain.handle('window:set-zoom', async (_event, pct) => {
+    const rounded = typeof pct === 'number' && Number.isFinite(pct) ? Math.round(pct / 5) * 5 : 100;
+    const clamped = Math.min(125, Math.max(90, rounded));
+    try {
+      if (mainWindow && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.setZoomFactor(clamped / 100);
+      }
+    } catch (err) {
+      debugLog(`Zoom factor failed: ${err.message}`);
+    }
+    return clamped;
   });
 
   // Reveal a file/folder inside the vault in the OS file manager.

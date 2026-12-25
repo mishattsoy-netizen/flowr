@@ -54,7 +54,6 @@ function writeSidebarCssVars(w: number) {
 
 export function Shell({ children, initialEntityId }: { children: React.ReactNode, initialEntityId?: string }) {
   const theme = useStore(state => state.theme);
-  const interfaceSize = useStore(state => state.interfaceSize);
 
   const modal = useStore(state => state.modal);
   const isSidebarCollapsed = useStore(state => state.isSidebarCollapsed);
@@ -121,10 +120,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   }, [modal]);
 
 
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-interface-size', interfaceSize);
-  }, [interfaceSize]);
 
   // Global Keyboard Shortcuts for Navigation
   useEffect(() => {

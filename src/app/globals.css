@@ -277,18 +277,6 @@ samp,
   transition: none !important;
 }
 
-html[data-interface-size="small"] {
-  font-size: 14px;
-}
-
-html[data-interface-size="regular"] {
-  font-size: 16px;
-}
-
-html[data-interface-size="big"] {
-  font-size: 18px;
-}
-
 /* Legacy light mode removed to enforce provided palette strictly */
 
 @theme inline {

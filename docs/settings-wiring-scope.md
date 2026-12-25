@@ -118,14 +118,15 @@ mode are their own task (B.4).
 **Verify**: change each setting → reload → still applied; screenshot dark.
 **Commit**: `feat(settings): wire Appearance accent, font, sidebar density, reduce motion`
 
-### Task B.3: Real interface zoom (decision 1 → option B)
+### Task B.3: Real interface zoom (decision 1 → option B) ✅ done
 Today `electron/main.js` pins `webContents.setZoomFactor(1.0)` on load and the only working zoom
 is an accidental zoom-out; there is no zoom-in and the Appearance slider does nothing.
 - `ui.appearance.interface_zoom` (90–125, step 5, default 100) drives real Electron zoom:
   `webContents.setZoomFactor(pct / 100)` over IPC — applied at window load and live when the
   slider moves. Web build: hide the slider.
-- Make zoom usable: Ctrl/Cmd `+`, `−`, `0` (reset to the saved zoom) handled in the renderer or
-  the app menu, updating the same persisted value so slider and shortcuts never disagree.
+- Make zoom usable: Ctrl/Cmd `+`, `−`, `0` (reset to 100%) handled in the renderer, updating
+  the same persisted value so slider and shortcuts never disagree. Electron's default menu zoom
+  roles are removed (a minimal Edit/View/Window menu replaces them) so they can't fight the setting.
 - Remove the competing in-store `interfaceSize` (`store.ts`, applied in `Shell.tsx`) or map it
   onto the saved zoom once — two zoom sources is the bug to avoid.
 - Note: Electron zoom re-renders the layout (never CSS `zoom` / `transform: scale` on a canvas
