@@ -970,7 +970,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       )}
       <div className="flex-1 overflow-x-auto min-h-0 pb-0">
         <div className="flex gap-3 h-full min-w-max">
-            <div className="w-11 shrink-0" />
+            <div className="w-7 shrink-0" />
             {COLUMN_KEYS.map((id) => {
               let title = '';
               switch (id) {
