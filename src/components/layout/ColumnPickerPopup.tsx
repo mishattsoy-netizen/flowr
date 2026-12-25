@@ -38,6 +38,7 @@ interface Row {
 export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: ColumnPickerPopupProps) {
   const entities = useStore((s) => s.entities);
   const openTabIds = useStore((s) => s.openTabIds);
+  const recentEntityIds = useStore((s) => s.recentEntityIds);
   const leftId = useStore((s) => s.splitViewLeftId);
   const rightId = useStore((s) => s.splitViewRightId);
   const [query, setQuery] = useState('');
@@ -99,10 +100,34 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: Colu
     [entities],
   );
 
-  // "Open" = the current open-tab strip (pages only), newest-appearance order.
-  const openItems = openTabIds
-    .map((id) => entities.find((e) => e.id === id))
-    .filter((e): e is (typeof entities)[number] => !!e && (e.type === 'note' || e.type === 'canvas'));
+  // "Recent" = recently opened/edited pages that are NOT already open as header tabs.
+  const openPageDocIds = new Set(
+    openTabIds.filter((id) => {
+      const e = entities.find((x) => x.id === id);
+      return !!e && (e.type === 'note' || e.type === 'canvas');
+    }),
+  );
+  const recentCandidates: typeof entities = [];
+  const seenRecent = new Set<string>();
+  for (const id of recentEntityIds) {
+    if (openPageDocIds.has(id) || seenRecent.has(id)) continue;
+    const ent = entities.find((e) => e.id === id && (e.type === 'note' || e.type === 'canvas'));
+    if (ent) {
+      seenRecent.add(ent.id);
+      recentCandidates.push(ent);
+    }
+    if (recentCandidates.length === 3) break;
+  }
+  if (recentCandidates.length < 3) {
+    const byModified = pages
+      .filter((e) => !seenRecent.has(e.id) && !openPageDocIds.has(e.id))
+      .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+    for (const ent of byModified) {
+      if (recentCandidates.length === 3) break;
+      seenRecent.add(ent.id);
+      recentCandidates.push(ent);
+    }
+  }
 
   const q = query.trim().toLowerCase();
   const results = q
@@ -114,7 +139,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: Colu
 
   const openRows: Row[] = q
     ? []
-    : openItems.map((e) => ({ key: `o-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }));
+    : recentCandidates.map((e) => ({ key: `o-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }));
   const openKeys = new Set(openRows.map((r) => r.key));
   const toolLeadRows: Row[] = q || contentOnly
     ? []
@@ -250,7 +275,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: Colu
             <>
               {openRows.length > 0 ? (
                 <>
-                  {sectionLabel('Open')}
+                  {sectionLabel('Recent')}
                   <ScrollFade className="flex max-h-[244px] flex-col gap-[1px] overflow-y-auto">{openRows.map(renderRow)}</ScrollFade>
                   <div className="mx-2 mt-1.5 h-px bg-[var(--bone-6)]" />
                 </>
