@@ -12,6 +12,8 @@ import { SkillViewer } from './SkillViewer'
 import { FileViewer } from './FileViewer'
 import { DiffViewer } from './DiffViewer'
 import { PaneTabStrip } from './PaneTabStrip'
+import { RightDock } from './RightDock'
+import { useChatStore } from '@/data/chatStore'
 import { ColumnPlaceholder } from '@/components/layout/ColumnPlaceholder'
 import { SurfaceProvider } from '@/components/layout/SurfaceContext'
 
@@ -41,6 +43,8 @@ export function RightPane() {
   const activeId = usePaneStore((s) => s.activeId)
   const focus = usePaneStore((s) => s.focus)
   const desktop = isDesktop()
+  // Dock lives in the right column of Code mode only (5m.8b); Chat mode gives the pane full height.
+  const codeMode = useChatStore((s) => s.chatSettings.mode === 'code')
 
   const justOpenedRef = useRef(false)
   const [dragging, setDragging] = useState(false)
@@ -217,6 +221,7 @@ export function RightPane() {
           </div>
         ) : null}
       </div>
+      {codeMode ? <RightDock /> : null}
     </div>
     </SurfaceProvider>
   )

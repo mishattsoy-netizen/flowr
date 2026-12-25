@@ -41,6 +41,44 @@ const PSEUDO_TITLES: Record<string, string> = {
   plugins: 'Plugins',
 }
 
+/** Code-mode dock panels in the right column (5m.8b). Persisted per machine with the pane tabs. */
+export type DockPanelId = 'terminal' | 'plan'
+export interface DockPanelState {
+  /** Expanded (false = collapsed to its summary header). */
+  open: boolean
+  /** Hidden with the × button (the other panel's header keeps a way to bring it back). */
+  hidden: boolean
+  /** Height as a fraction of the right column height (used while expanded). */
+  fraction: number
+}
+export interface DockState {
+  terminal: DockPanelState
+  plan: DockPanelState
+}
+export const DOCK_DEFAULTS: DockState = {
+  terminal: { open: true, hidden: false, fraction: 0.35 },
+  plan: { open: true, hidden: false, fraction: 0.15 },
+}
+const DOCK_MIN_FRACTION = 0.12
+const DOCK_MAX_FRACTION = 0.7
+
+function sanitizeDock(raw: unknown): DockState {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const one = (id: DockPanelId): DockPanelState => {
+    const d = DOCK_DEFAULTS[id]
+    const cur = src[id] && typeof src[id] === 'object' ? (src[id] as Record<string, unknown>) : {}
+    const fraction = typeof cur.fraction === 'number' && Number.isFinite(cur.fraction)
+      ? Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, cur.fraction))
+      : d.fraction
+    return {
+      open: typeof cur.open === 'boolean' ? cur.open : d.open,
+      hidden: typeof cur.hidden === 'boolean' ? cur.hidden : d.hidden,
+      fraction,
+    }
+  }
+  return { terminal: one('terminal'), plan: one('plan') }
+}
+
 export function paneEntityTitle(entityId: string): string {
   const m = useStore.getState() as unknown as { entities?: Array<{ id: string; title?: string }> }
   const e = (m.entities ?? []).find((x) => x.id === entityId)
@@ -66,7 +104,7 @@ function entityIsMain(entityId: string): boolean {
   return m.activeEntityId === entityId || m.activeTabId === entityId
 }
 
-function persist(tabs: PaneTab[], activeId: string | null): void {
+function persist(tabs: PaneTab[], activeId: string | null, dock: DockState = DOCK_DEFAULTS): void {
   if (typeof window === 'undefined') return
   try {
     const active = activeId === FOCUS_TAB_ID ? null : activeId
@@ -75,6 +113,7 @@ function persist(tabs: PaneTab[], activeId: string | null): void {
       JSON.stringify({
         tabs: tabs.map((t) => ({ id: t.id, target: t.target, title: t.title, ...(t.pinned ? { pinned: true } : {}) })),
         activeId: active,
+        dock,
       }),
     )
   } catch {
@@ -97,6 +136,8 @@ interface PaneStore {
   tabs: PaneTab[]
   activeId: string | null
   focus: FocusState | null
+  /** Code-mode dock (Terminal + Plan & Tasks) state — persisted with the tabs. */
+  dock: DockState
   hydrated: boolean
   hydrate: () => void
   hasContent: () => boolean
@@ -114,6 +155,10 @@ interface PaneStore {
   focusMove: (dir: -1 | 1) => void
   focusBack: () => void
   focusForward: () => void
+  /** Patch one dock panel (collapse / hide / resize); persisted. */
+  setDockPanel: (id: DockPanelId, patch: Partial<DockPanelState>) => void
+  /** Bring a hidden dock panel back and expand it. */
+  reopenDockPanel: (id: DockPanelId) => void
 }
 
 /**
@@ -168,17 +213,20 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
   tabs: [],
   activeId: null,
   focus: null,
+  dock: DOCK_DEFAULTS,
   hydrated: false,
 
   hydrate: () => {
     if (get().hydrated) return
     const tabs: PaneTab[] = []
     let activeId: string | null = null
+    let dock: DockState = DOCK_DEFAULTS
     if (typeof window !== 'undefined') {
       try {
         const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null') as
-          | { tabs?: unknown; activeId?: unknown }
+          | { tabs?: unknown; activeId?: unknown; dock?: unknown }
           | null
+        dock = sanitizeDock(raw?.dock)
         if (raw && Array.isArray(raw.tabs)) {
           const seen = new Set<string>()
           for (const item of raw.tabs) {
@@ -200,7 +248,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
       }
     }
     if (!activeId && tabs.length) activeId = orderedStripTabs(tabs)[0].id
-    set({ tabs, activeId, hydrated: true })
+    set({ tabs, activeId, dock, hydrated: true })
   },
 
   hasContent: () => {
@@ -233,7 +281,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     }
     ensurePaneColumn()
     get().syncRight()
-    persist(get().tabs, get().activeId)
+    persist(get().tabs, get().activeId, get().dock)
   },
 
   openEntity: (entityId, opts) => {
@@ -251,7 +299,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     if (s.activeId === id) return
     set({ activeId: id })
     get().syncRight()
-    persist(get().tabs, get().activeId)
+    persist(get().tabs, get().activeId, get().dock)
   },
 
   reorderTab: (fromId, toId) => {
@@ -266,7 +314,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     next.splice(b, 0, moved)
     set({ tabs: next })
     get().syncRight()
-    persist(next, get().activeId)
+    persist(next, get().activeId, get().dock)
   },
 
   closeTab: (id) => {
@@ -276,14 +324,14 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
       const fallback = s.tabs[s.tabs.length - 1]?.id ?? null
       set({ focus: null, activeId: s.activeId === FOCUS_TAB_ID ? fallback : s.activeId })
       get().syncRight()
-      persist(get().tabs, get().activeId)
+      persist(get().tabs, get().activeId, get().dock)
       return
     }
     if (!s.tabs.some((t) => t.id === id)) return
     const nextActive = nextActiveAfterClose(s.tabs, id, s.activeId, !!s.focus)
     set({ tabs: s.tabs.filter((t) => t.id !== id), activeId: nextActive })
     get().syncRight()
-    persist(get().tabs, get().activeId)
+    persist(get().tabs, get().activeId, get().dock)
   },
 
   pinFocus: () => {
@@ -292,7 +340,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     const res = addNormalTabFor(s, s.focus.target)
     set({ tabs: res.tabs, activeId: res.tab.id, focus: null })
     get().syncRight()
-    persist(get().tabs, get().activeId)
+    persist(get().tabs, get().activeId, get().dock)
   },
 
   focusMove: (dir) => {
@@ -301,11 +349,24 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     if (!f || f === s.focus) return
     set({ focus: f, activeId: FOCUS_TAB_ID })
     get().syncRight()
-    persist(get().tabs, get().activeId)
+    persist(get().tabs, get().activeId, get().dock)
   },
 
   focusBack: () => get().focusMove(-1),
   focusForward: () => get().focusMove(1),
+
+  setDockPanel: (id, patch) => {
+    const cur = get().dock
+    const nextPanel: DockPanelState = { ...cur[id], ...patch }
+    nextPanel.fraction = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, nextPanel.fraction))
+    const dock: DockState = { ...cur, [id]: nextPanel }
+    set({ dock })
+    persist(get().tabs, get().activeId, dock)
+  },
+
+  reopenDockPanel: (id) => {
+    get().setDockPanel(id, { hidden: false, open: true })
+  },
 }))
 
 function addNormalTabFor(state: PaneStore, target: PaneTarget) {
