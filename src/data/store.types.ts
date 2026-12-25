@@ -717,7 +717,7 @@ export interface AppState {
   sendAIMessage: (content: string, attachments?: AIAttachment[], pageContext?: string, isHidden?: boolean) => Promise<void>;
   regenerateAIMessage: (messageId: string, userContent: string, userAttachments?: AIAttachment[]) => Promise<void>;
   setVariantIndex: (messageId: string, index: number) => void;
-  setActiveEntityId: (id: string | null) => void;
+  setActiveEntityId: (id: string | null, opts?: { keepTabs?: boolean }) => void;
   addTab: (id?: string) => void;
   removeTab: (id: string) => void;
   setActiveTab: (id: string | null) => void;

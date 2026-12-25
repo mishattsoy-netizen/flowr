@@ -34,6 +34,7 @@ function desktopPathForFile(file: File): string {
 export function RightPane() {
   const splitActive = useStore((s) => s.splitViewActive)
   const rightId = useStore((s) => s.splitViewRightId)
+  const openTabIds = useStore((s) => s.openTabIds)
   const tabs = usePaneStore((s) => s.tabs)
   const activeId = usePaneStore((s) => s.activeId)
   const focus = usePaneStore((s) => s.focus)
@@ -106,6 +107,9 @@ export function RightPane() {
         useStore.setState({ splitViewRightId: desired })
         return
       }
+      // Sidebar browsing shows a page in place without adding it to the header tabs; render it
+      // directly (below) instead of silently creating a pane tab.
+      if (!useStore.getState().openTabIds.includes(currentRight)) return
       pane.openEntity(currentRight, { keep: true })
     }
   }, [splitActive, rightId])
@@ -113,6 +117,8 @@ export function RightPane() {
   const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
   const isLauncherColumn = rightId === 'launcher'
+  const ephemeralRightEntity =
+    rightId && !isPaneSurfaceId(rightId) && rightId !== 'launcher' && !openTabIds.includes(rightId) ? rightId : null
   const surfaceId =
     rightId === 'chat'
       ? 'chat'
@@ -168,6 +174,10 @@ export function RightPane() {
           <div className="flex min-h-0 flex-1">
             <EntityPageRenderer entityId={surfaceId} />
           </div>
+        ) : ephemeralRightEntity ? (
+          <OverlayScrollbar className="min-h-0 flex-1" thumbOffsetRight={0} thumbRightClass="right-0">
+            <EntityPageRenderer entityId={ephemeralRightEntity} />
+          </OverlayScrollbar>
         ) : !activeTarget ? (
           <ColumnPlaceholder
             column="right"

@@ -933,7 +933,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
     // Clear multi-select on any non-shift click
     clearSelectedSidebarIds();
-    setActiveEntityId(entity.id);
+    // Sidebar is for browsing: show the page in place without adding it to the header tabs.
+    // Header tabs are added manually via + or "Open in new tab".
+    setActiveEntityId(entity.id, { keepTabs: true });
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {

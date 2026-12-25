@@ -211,7 +211,7 @@ export function SplitDocStrip({
             id: t.id,
             title: targetTitle(t.target, null),
             Icon: t.target.kind === 'file' ? File : Globe,
-            active: activeId !== 'launcher' && paneActiveId === t.id,
+            active: activeId == null && paneActiveId === t.id,
           })),
         // Any transient Focus file/preview target also gets a visible tab chip.
         ...(paneFocus &&
@@ -224,7 +224,7 @@ export function SplitDocStrip({
                 id: FOCUS_TAB_ID,
                 title: targetTitle(paneFocus.target, null),
                 Icon: paneFocus.target.kind === 'file' ? File : Globe,
-                active: activeId !== 'launcher' && paneActiveId === FOCUS_TAB_ID,
+                active: activeId == null && paneActiveId === FOCUS_TAB_ID,
               },
             ]
           : []),

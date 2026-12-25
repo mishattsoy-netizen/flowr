@@ -2409,7 +2409,8 @@ export const useStore = create<AppState>()(
         }
       },
 
-      setActiveEntityId: (id) => {
+      setActiveEntityId: (id, opts) => {
+        const keepTabs = opts?.keepTabs === true;
         const state = get();
         if (id === state.activeEntityId && state.navigationHistory[state.historyIndex] === id) return;
 
@@ -2470,7 +2471,7 @@ export const useStore = create<AppState>()(
         // Memory / Brain page: a full-width page like Chat/Tasks (single column).
         // The Map view can still open an editor in split view via openBrainNode().
         if (id === 'brain') {
-          if (!nextTabs.includes('brain')) nextTabs.push('brain');
+          if (!keepTabs && !nextTabs.includes('brain')) nextTabs.push('brain');
           set({
             openTabIds: nextTabs,
             activeTabId: 'brain',
@@ -2495,7 +2496,7 @@ export const useStore = create<AppState>()(
           const leftCol = state.splitViewLeftId;
           const rightCol = state.splitViewRightId;
           const chatColumn: 'left' | 'right' | null = leftCol === 'chat' ? 'left' : rightCol === 'chat' ? 'right' : null;
-          if (!nextTabs.includes(id)) nextTabs.push(id);
+          if (!keepTabs && !nextTabs.includes(id)) nextTabs.push(id);
 
           // Already open in a column → just focus that column.
           if (id === leftCol || id === rightCol) {
@@ -2573,16 +2574,21 @@ export const useStore = create<AppState>()(
           } else if (isMainPageId(id)) {
             // Main pages (chat / home / tasks / plugins) live alongside document tabs. They must
             // never replace the active document tab — switching to a chat tab keeps every opened
-            // file tab in the strip.
-            nextTabs.push(id);
+            // file tab in the strip. Sidebar switches pass keepTabs so they don't add tabs at all.
+            if (!keepTabs) nextTabs.push(id);
             set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
           } else if (tabIndex !== -1) {
-            // Replace current tab with the new ID
-            nextTabs[tabIndex] = id;
-            set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            if (keepTabs) {
+              // Sidebar page switch: show the page in the body without creating/replacing a tab.
+              set({ activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            } else {
+              // Replace current tab with the new ID
+              nextTabs[tabIndex] = id;
+              set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            }
           } else {
             // Push new tab only if no active tab is found (should be rare)
-            nextTabs.push(id);
+            if (!keepTabs) nextTabs.push(id);
             set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
           }
         } else {

@@ -131,12 +131,6 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     if (next.length !== order.length) useStore.setState({ headerTabOrder: next })
   }, [mode, hydrated])
 
-  // The active conversation is always one of the open session tabs.
-  useEffect(() => {
-    if (!hydrated) return
-    if (activeChatId && mode !== 'temp') useChatTabsStore.getState().add(activeChatId)
-  }, [hydrated, activeChatId, mode])
-
   // Drop tabs for chats that no longer exist (only when the conversation list is authoritative).
   useEffect(() => {
     if (!hydrated || conversationsLoading) return
@@ -163,10 +157,8 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
       const conv = conversations.find((c) => c.id === id) as ConvExtras | undefined
       if (conv) pushChat(conv, mode !== 'temp' && activeChatId === id)
     }
-    if (activeChatId && mode !== 'temp' && !seen.has(activeChatId)) {
-      const conv = conversations.find((c) => c.id === activeChatId) as ConvExtras | undefined
-      if (conv) pushChat(conv, true)
-    }
+    // Sessions picked from the sidebar are viewed without becoming header tabs — only chats
+    // added manually (Open in new tab / chat +) appear in the strip.
     if (mode === 'temp') {
       list.push({ key: 'temp', kind: 'temp', title: 'Temporary chat', active: true, dot: dotFor(undefined, sessions['temp'], false) })
     } else if (mode === 'new') {

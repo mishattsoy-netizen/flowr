@@ -4,6 +4,7 @@ import { useStore, generateId } from '@/data/store';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
 import { useChatStore } from '@/data/chatStore';
+import { useChatTabsStore } from '@/data/chatTabsStore';
 import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
 const useAuth = () => ({ user: null as any, tier: 'max' as any });
@@ -560,15 +561,15 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const isChatHistoryLoading = useChatStore(state => state.conversationsLoading);
   const loadConversation = (id: string) => {
     void useChatStore.getState().openChat(id);
-    useStore.getState().setActiveEntityId('chat');
+    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
   };
   const startNewChat = () => {
     useChatStore.getState().newChat();
-    useStore.getState().setActiveEntityId('chat');
+    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
   };
   const startTempChat = () => {
     useChatStore.getState().startTempChat();
-    useStore.getState().setActiveEntityId('chat');
+    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
   };
   const deleteChatConversation = (id: string) => {
     void useChatStore.getState().removeChat(id);
@@ -1228,9 +1229,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               return (
                 <>
                   {/* 1. Main tabs */}
-                  <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard'); clearSelectedSidebarIds(); }} />
+                  <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard', { keepTabs: true }); clearSelectedSidebarIds(); }} />
                   {chatNavVisible && (
-                    <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat'); clearSelectedSidebarIds(); }} />
+                    <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat', { keepTabs: true }); clearSelectedSidebarIds(); }} />
                   )}
                   <RailDivider />
                   {/* 2. Main actions of the selected tab */}
@@ -1238,7 +1239,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     <>
                       <RailButton label="New chat" icon={Plus} onClick={() => { clearSelectedSidebarIds(); startNewChat(); }} />
                       <RailButton label="Temp chat" icon={MessageCircleDashed} onClick={() => { clearSelectedSidebarIds(); startTempChat(); }} />
-                      <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { setActiveEntityId('brain'); clearSelectedSidebarIds(); }} />
+                      <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { setActiveEntityId('brain', { keepTabs: true }); clearSelectedSidebarIds(); }} />
                     </>
                   ) : onTracker && false ? (
                     <>
@@ -1254,7 +1255,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         label="All tasks"
                         icon={ListTodo}
                         active={trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0}
-                        onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); setActiveEntityId('tracker'); clearSelectedSidebarIds(); }}
+                        onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); setActiveEntityId('tracker', { keepTabs: true }); clearSelectedSidebarIds(); }}
                       />
                     </>
                   ) : (
@@ -1267,7 +1268,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                           setNewPagePopupPos({ x: rect.right + 8, y: Math.min(rect.top, window.innerHeight - 160) });
                         }}
                       />
-                      <RailButton label="Dashboard" icon={LayoutDashboard} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard'); clearSelectedSidebarIds(); }} />
+                      <RailButton label="Dashboard" icon={LayoutDashboard} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard', { keepTabs: true }); clearSelectedSidebarIds(); }} />
                     </>
                   )}
                   <RailDivider />
@@ -1491,7 +1492,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       onClick={() => {
                         clearSelectedSidebarIds();
                         // Keep chat flags so the last chat surface is restored when returning.
-                        useStore.getState().setActiveEntityId('brain');
+                        useStore.getState().setActiveEntityId('brain', { keepTabs: true });
                       }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
@@ -1978,7 +1979,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     </button>
                     <button
                       onClick={() => {
-                        setActiveEntityId('dashboard');
+                        setActiveEntityId('dashboard', { keepTabs: true });
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
@@ -1993,555 +1994,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     </button>
                     <button
                       onClick={() => {
-                        setActiveEntityId('tracker');
+                        setActiveEntityId('tracker', { keepTabs: true });
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
-                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
-                        activeEntityId === 'tracker' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
-                      )}
-                    >
-                      <div className="w-[16px] shrink-0 flex items-center justify-center">
-                        <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
-                      </div>
-                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Tasks</span>
-                    </button>
-                    <div className="h-px bg-transparent -mx-[10px] mt-[10px] mb-0" />
-                  </div>
-
-                  <ScrollArea
-                    innerRef={mainScrollRef}
-                    onScroll={onScroll}
-                    className="px-[10px] pt-2 pb-4"
-                  >
-                    <div
-                      className="flex flex-col min-h-full"
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest('.sidebar-item-row') === null && selectedSidebarIds.length > 0) {
-                          clearSelectedSidebarIds();
-                        }
-                      }}>
-                      <>
-                        {sectionOrder.map((sectionId) => {
-                          if (sectionId === 'favorites') {
-                            if (displayFavorites.length === 0) return null;
-                            return (
-                              <div key="favorites" className="flex flex-col gap-[1px]">
-                                <div
-                                  onClick={() => setIsFavoritesCollapsed(!isFavoritesCollapsed)}
-                                  className={cn(
-                                    "pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8",
-                                    contextMenu?.entityId === 'pinned'
-                                      ? "text-[var(--bone-100)]"
-                                      : "text-[var(--bone-30)]"
-                                  )}
-                                >
-                                  <div className="flex items-center gap-1 group/header-label">
-                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Pinned</span>
-                                    <ChevronDown
-                                      strokeWidth={2}
-                                      className={cn(
-                                        "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                        isFavoritesCollapsed ? "-rotate-90" : "rotate-0"
-                                      )}
-                                    />
-                                  </div>
-                                  <div className="flex items-center gap-0.5">
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        openContextMenu('pinned', rect.right, rect.top, 'sidebar-section');
-                                      }}
-                                      className={cn(
-                                        "btn-sidebar-utility text-[var(--bone-100)] opacity-30 hover:opacity-100",
-                                        contextMenu?.entityId === 'pinned' && "!bg-[var(--bone-10)] !opacity-100"
-                                      )}
-                                    >
-                                      <Settings2 strokeWidth={2} className="w-[18px] h-[18px] rotate-90" />
-                                    </button>
-                                  </div>
-                                </div>
-                                <div
-                                  className={cn(
-                                    "grid transition-all duration-100 ease-out",
-                                    !isFavoritesCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                  )}
-                                >
-                                  <div className="overflow-hidden">
-                                    <div
-                                      ref={pinnedScrollRef}
-                                      className=""
-                                    >
-                                      <DroppableZone id="pinned-container" className="flex flex-col gap-[1px] mt-[1px] sidebar-list mb-2">
-                                        {displayFavorites.map(entity => (
-                                          <TreeItem
-                                            key={`pinned-${entity.id}`}
-                                            entity={entity}
-                                            depth={0}
-                                            idOverride={`pinned-${entity.id}`}
-                                            disableNesting={true}
-                                            isMultiSelected={selectedSidebarIds.includes(entity.id)}
-                                            onShiftClick={handleShiftClick}
-                                          />
-                                        ))}
-                                      </DroppableZone>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          if (sectionId === 'unsorted') {
-                            if (displayUnsorted.length === 0) return null;
-                            return (
-                              <div key="unsorted" className="flex flex-col gap-[1px]">
-                                <div
-                                  onClick={() => setIsUnsortedCollapsed(!isUnsortedCollapsed)}
-                                  className={cn(
-                                    "pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-pointer select-none rounded-[8px] ",
-                                    contextMenu?.entityId === 'unsorted'
-                                      ? "text-[var(--bone-100)]"
-                                      : "text-[var(--bone-30)]"
-                                  )}
-                                >
-                                  <div className="flex items-center gap-1 group/header-label">
-                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Unsorted</span>
-                                    <ChevronDown
-                                      strokeWidth={2}
-                                      className={cn(
-                                        "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                        isUnsortedCollapsed ? "-rotate-90" : "rotate-0"
-                                      )}
-                                    />
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        openContextMenu('unsorted', rect.right, rect.top, 'sidebar-section');
-                                      }}
-                                      className={cn(
-                                        "btn-sidebar-utility opacity-30 hover:opacity-100",
-                                        contextMenu?.entityId === 'unsorted' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
-                                      )}
-                                    >
-                                      <Settings2 strokeWidth={2} className="w-[18px] h-[18px] rotate-90" />
-                                    </button>
-                                  </div>
-                                </div>
-                                <div
-                                  className={cn(
-                                    "grid transition-all duration-100 ease-out",
-                                    !isUnsortedCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                  )}
-                                >
-                                  <div className="overflow-hidden">
-                                    <div
-                                      className=""
-                                    >
-                                      <DroppableZone id="unsorted-container" className="flex flex-col gap-[1px] mt-[1px] sidebar-list mb-2">
-                                        {displayUnsorted.map(entity => (
-                                          <TreeItem key={entity.id} entity={entity} depth={0} disableNesting={true} isMultiSelected={selectedSidebarIds.includes(entity.id)} onShiftClick={handleShiftClick} />
-                                        ))}
-                                      </DroppableZone>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          if (sectionId === 'spaces') {
-                            return (
-                              <div key="spaces" className="flex flex-col gap-[1px]">
-                                <div
-                                  className={cn(
-                                    "pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-pointer select-none rounded-[8px] ",
-                                    contextMenu?.entityId === 'spaces'
-                                      ? "text-[var(--bone-100)]"
-                                      : "text-[var(--bone-30)]"
-                                  )}
-                                  onClick={() => setIsWorkspacesCollapsed(!isWorkspacesCollapsed)}
-                                >
-                                  <div className="flex items-center gap-1 group/header-label">
-                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Folders</span>
-                                    <ChevronDown
-                                      strokeWidth={2}
-                                      className={cn(
-                                        "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                        isWorkspacesCollapsed ? "-rotate-90" : "rotate-0"
-                                      )}
-                                    />
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const baseName = 'Untitled';
-                                        let finalName = baseName;
-                                        let counter = 1;
-                                        while (entities.some(e => e.type === 'workspace' && e.title === finalName)) {
-                                          counter++;
-                                          finalName = `${baseName} ${counter}`;
-                                        }
-                                        const newId = generateId();
-                                        addEntity({
-                                          id: newId,
-                                          title: finalName,
-                                          type: 'workspace',
-                                          parentId: null,
-                                          lastModified: Date.now()
-                                        });
-                                        // Wait a tick for the UI to render the new TreeItem before focusing it
-                                        setTimeout(() => {
-                                          setEditingEntityId(newId, 'sidebar');
-                                        }, 50);
-                                      }}
-                                      className="btn-sidebar-utility opacity-30 hover:opacity-100"
-                                    >
-                                      <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
-                                    </button>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        openContextMenu('spaces', rect.right, rect.top, 'sidebar-section');
-                                      }}
-                                      className={cn(
-                                        "btn-sidebar-utility opacity-30 hover:opacity-100",
-                                        contextMenu?.entityId === 'spaces' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
-                                      )}
-                                    >
-                                      <Settings2 strokeWidth={2} className="w-[18px] h-[18px] rotate-90" />
-                                    </button>
-                                  </div>
-                                </div>
-                                <div
-                                  className={cn(
-                                    "grid transition-all duration-100 ease-out",
-                                    !isWorkspacesCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                  )}
-                                >
-                                  <div className="overflow-hidden">
-                                    <div
-                                      className=""
-                                    >
-                                      <DroppableZone id="spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
-                                        {displayWorkspaces.map(workspace => (
-                                          <TreeItem key={workspace.id} entity={workspace} depth={0} isMultiSelected={selectedSidebarIds.includes(workspace.id)} onShiftClick={handleShiftClick} />
-                                        ))}
-                                        {(() => {
-                                          const lastWorkspace = displayWorkspaces[displayWorkspaces.length - 1];
-                                          if (!lastWorkspace) return null;
-                                          const hasChildren = entities.some(e => e.parentId === lastWorkspace.id);
-                                          const isExpanded = !collapsedIds.includes(lastWorkspace.id);
-                                          if (!hasChildren || !isExpanded) return null;
-                                          return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} spaceId={lastWorkspace.spaceId} />;
-                                        })()}
-                                      </DroppableZone>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-                          return null;
-                        })}
-                      </>
-                      {(() => {
-                        const lastWorkspace = displayWorkspaces[displayWorkspaces.length - 1];
-                        if (!lastWorkspace) return null;
-                        return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} spaceId={lastWorkspace.spaceId} fillRemainingSpace />;
-                      })()}
-                    </div>
-                  </ScrollArea>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="sidebar-expanded-chunk sidebar-expanded-dock relative shrink-0">
-        {!effectiveCollapsed && <ActivityIsland />}
-        {!effectiveCollapsed && <UpdateBanner />}
-        <SidebarUtilityLinks collapsed={effectiveCollapsed} />
-      <div
-        onClick={(e) => {
-          if (effectiveCollapsed) {
-            openModal({ kind: 'settings' });
-            clearSelectedSidebarIds();
-            return;
-          }
-          const rect = e.currentTarget.getBoundingClientRect();
-          setProfilePopupPos({ x: rect.left, bottom: window.innerHeight - rect.top + 8, width: rect.width });
-        }}
-        className={cn(
-          "select-none transition-all duration-200 flex items-center mt-auto",
-          effectiveCollapsed
-            ? "hidden"
-            : "mx-[10px] mb-3 rounded-[9px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[3px] pr-[3px] py-[3px] gap-[3px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
-          (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
-        )}
-      >
-        {effectiveCollapsed ? (
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--bone-15)] to-[var(--bone-6)] flex items-center justify-center shrink-0 overflow-hidden relative">
-            <span className="text-[10px] font-bold text-[var(--bone-70)] tracking-wide">{sidebarInitial}</span>
-            {sidebarAvatarUrl && (
-              <img
-                src={sidebarAvatarUrl}
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover"
-                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <Tooltip content="Change vault icon" delay={400}>
-            <button
-              type="button"
-              aria-label="Change vault icon"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!activeWorkspace?.id) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                setVaultIconAnchor({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
-              }}
-              className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-            >
-              {(() => {
-                const VaultIcon = getEntityIcon(activeWorkspace?.icon);
-                return <VaultIcon strokeWidth={2} className="w-[18px] h-[18px] translate-y-[0.7px]" />;
-              })()}
-            </button>
-            </Tooltip>
-            <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-70)]">
-              {activeWorkspace?.name || 'Home'}
-            </span>
-          </>
-        )}
-        <div className={cn("flex items-center gap-0.5 shrink-0", effectiveCollapsed && "flex-col gap-2 py-4 h-auto")}>
-          {effectiveCollapsed ? <InstallButton collapsed /> : null}
-          <Tooltip content="Switch vault">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                const rect = e.currentTarget.getBoundingClientRect();
-                openContextMenu(null, rect.left, rect.top, 'spaces');
-              }}
-              className={cn(
-                effectiveCollapsed
-                  ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors border border-transparent"
-                  : cn(
-                      "flex h-[26px] w-[26px] items-center justify-center rounded-[8px] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-colors duration-200",
-                      contextMenu?.source === 'spaces' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
-                    )
-              )}
-            >
-              <ChevronsUpDown strokeWidth={2} className="w-[18px] h-[18px] translate-y-[0.7px]" />
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-      </div>
-
-      {effectiveCollapsed && compactBottomRail}
-
-
-      {chatMenuPresence.mounted && chatMenuPresence.value && (
-        <>
-          {chatMenuOpenId && <div className="fixed inset-0 z-[299]" onClick={() => setChatMenuOpenId(null)} />}
-          <div
-            className="fixed z-[300] flowr-menu min-w-[160px]"
-            data-popup-state={chatMenuPresence.state}
-            style={{ left: chatMenuPresence.value.x, top: chatMenuPresence.value.y }}
-          >
-            <button
-              onClick={() => {
-                if (chatMenuOpenId) {
-                  loadConversation(chatMenuOpenId);
-                  addTab('chat');
-                }
-                setChatMenuOpenId(null);
-              }}
-              className="popup-item"
-            >
-              <ExternalLink strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-              Open in new tab
-            </button>
-            <button
-              onClick={() => {
-                if (chatMenuOpenId) {
-                  const conv = chatConversations.find(c => c.id === chatMenuOpenId);
-                  if (conv) {
-                    toggleFavoriteChatConversation(chatMenuOpenId, !conv.is_favorite);
-                  }
-                }
-                setChatMenuOpenId(null);
-              }}
-              className="popup-item"
-            >
-              <Star strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-              {chatConversations.find(c => c.id === chatMenuOpenId)?.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
-            </button>
-            <button
-              onClick={() => { if (chatMenuOpenId) { setChatEditingId(chatMenuOpenId); setChatEditTitle(chatConversations.find(c => c.id === chatMenuOpenId)?.title ?? ''); } setChatMenuOpenId(null); }}
-              className="popup-item"
-            >
-              <Pencil strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-              Rename
-              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">R</span>
-            </button>
-            <button
-              onClick={() => { if (chatMenuOpenId && !requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
-              className="popup-item-danger"
-            >
-              <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-              Delete
-              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">Backspace</span>
-            </button>
-            {chatMenuOpenId && selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
-              <button
-                onClick={() => {
-                  requestDelete({ entityIds: [...selectedSidebarIds], isChat: true });
-                  setChatMenuOpenId(null);
-                }}
-                className="popup-item-danger"
-              >
-                <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-                Delete All ({selectedSidebarIds.length})
-              </button>
-            )}
-          </div>
-        </>
-      )}
-      {newPagePresence.mounted && newPagePresence.value && (
-        <div
-          className="fixed z-[300] flowr-menu min-w-[196px]"
-          data-popup-state={newPagePresence.state}
-          style={{ left: newPagePresence.value.x, top: newPagePresence.value.y }}
-          onMouseEnter={keepNewPagePopup}
-          onMouseLeave={scheduleCloseNewPagePopup}
-        >
-            {NEW_PAGE_KINDS.map(kind => (
-              <NewPageKindRow
-                key={kind.type}
-                kind={kind}
-                onPick={(type) => {
-                  const newId = generateId();
-                  addEntity({
-                    id: newId,
-                    title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
-                    type,
-                    parentId: null,
-                    lastModified: Date.now()
-                  });
-                  setActiveEntityId(newId);
-                  setNewPagePopupPos(null);
-                }}
-              />
-            ))}
-        </div>
-      )}
-      {vaultIconAnchor && activeWorkspace?.id && (
-        <IconPicker
-          entityId={activeWorkspace.id}
-          anchorRect={vaultIconAnchor}
-          onClose={() => setVaultIconAnchor(null)}
-        />
-      )}
-      {profilePresence.mounted && profilePresence.value && (
-        <>
-          {profilePopupPos && <div className="fixed inset-0 z-[299]" onClick={() => setProfilePopupPos(null)} />}
-          <div
-            className="fixed z-[300] flowr-menu"
-            data-popup-state={profilePresence.state}
-            style={{ left: profilePresence.value.x, bottom: profilePresence.value.bottom, width: profilePresence.value.width }}
-          >
-            {user?.email && (
-              <div className="px-3 pt-1 pb-1 text-[12px] font-medium text-[var(--bone-30)] select-none truncate">
-                {user.email}
-              </div>
-            )}
-
-            <button
-              onClick={() => {
-                openModal({ kind: 'settings' });
-                clearSelectedSidebarIds();
-                setProfilePopupPos(null);
-              }}
-              className="popup-item group"
-            >
-              <Settings strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-              <span className="flex-1 text-left tracking-wide">Settings</span>
-            </button>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleTheme();
-              }}
-              className="popup-item group"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                  <span className="flex-1 text-left tracking-wide">Light Mode</span>
-                </>
-              ) : (
-                <>
-                  <Moon strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                  <span className="flex-1 text-left tracking-wide">Dark Mode</span>
-                </>
-              )}
-            </button>
-
-            <div className="h-px bg-[var(--bone-6)] my-[3px]" />
-
-            {isDesktop() && (
-              <>
-                <button
-                  onClick={() => {
-                    setProfilePopupPos(null);
-                    window.dispatchEvent(new CustomEvent('flowr:check-updates'));
-                  }}
-                  className="popup-item group"
-                >
-                  <RefreshCw strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
-                  <span className="flex-1 text-left tracking-wide">Check for Updates</span>
-                </button>
-                <div className="h-px bg-[var(--bone-6)] my-[3px]" />
-              </>
-            )}
-
-            <button
-              onClick={() => {
-                setSignOutOpen(true);
-                setProfilePopupPos(null);
-              }}
-              className="flowr-menu-item-danger"
-            >
-              <LogOut strokeWidth={2} className="shrink-0" />
-              <span className="flex-1 text-left tracking-wide">Log out</span>
-            </button>
-          </div>
-        </>
-      )}
-      <SignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} />
-
-      {/* Drag morph overlay: compact rail cross-fades in over the frozen expanded layer */}
-      {morphing && (
-        <div className="sidebar-morph-compact pointer-events-none absolute inset-y-0 -left-px z-30 flex w-16 flex-col">
-          <div className="shrink-0" style={{ height: 12 }} />
-          {compactTopRail}
-          <div className="flex-1 min-h-0" />
-          <SidebarUtilityLinks collapsed />
-          {compactBottomRail}
-        </div>
-      )}
-    </aside>
-  );
-});
