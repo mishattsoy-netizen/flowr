@@ -592,3 +592,7 @@ Rename plan:
 ## 2026-12-25 — Changed-files strip under a finished reply
 - New `src/components/chat/ChangedFilesStrip.tsx`, rendered in `ChatPage` under the answer and above the message action bar (`{!m.streaming ? <ChangedFilesStrip tools={m.tools} /> : null}`). It lists the files the turn's successful `write_file` / `edit_file` calls touched (unique by path, in order; vault notes/canvases are not files here and stay out).
 - Collapsed: `N file(s) changed  +added -removed` (sums from `GET /api/files/diff` per file, `stats`). Unfolded: one row per file — filename, directory path in mono, `+x -y` stats, and a `Diff ↗` button that opens the diff tab in the workspace pane via `paneStore.openTarget({ kind: 'diff', path, title }, { keep: true })` (same 5m.8c diff viewer, snapshot vs current). Files whose diff can't be loaded show `no diff` and the button still opens the viewer.
+
+## 2026-12-25 — Changed-files strip polish: type icons + Review button
+- Per-row icon now comes from a new shared `fileIconFor(path)` in `src/lib/tabIcons.ts` (extensions → FileCode / FileJson / FileText / FileSpreadsheet / FileImage / FileAudio / FileVideo / FileArchive, generic File otherwise; Makefile/.env → FileCode; tested in `src/lib/tabIcons.test.ts`).
+- The row action is now a `FileDiff` icon + `Review` button (no arrow glyph), still opening the diff tab in the workspace pane.

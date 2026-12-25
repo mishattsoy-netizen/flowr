@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, ChevronRight, FileDiff } from 'lucide-react'
+import { ChevronRight, FileDiff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePaneStore } from '@/data/paneStore'
 import type { UiToolCall } from '@/data/chatStore'
+import { fileIconFor } from '@/lib/tabIcons'
 
 /**
  * Changed-files strip shown under a finished reply, above the message action bar: the files the
@@ -145,9 +146,10 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
             {files.map((f) => {
               const name = baseName(f.display)
               const dir = dirName(f.display)
+              const FileTypeIcon = fileIconFor(name)
               return (
                 <div key={f.path} className="flex min-w-0 items-center gap-2 px-3 py-1.5">
-                  <FileDiff className="h-3.5 w-3.5 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} />
+                  <FileTypeIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="text-[12.5px] font-medium text-[var(--bone-90)]">{name}</span>
                     {dir ? <span className="ml-1.5 font-mono text-[11.5px] text-[var(--bone-35)]">{dir}</span> : null}
@@ -168,11 +170,11 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
                     type="button"
                     onClick={() => openDiff(f)}
                     title="Open the diff in the workspace"
-                    aria-label={`Open diff for ${name} in the workspace`}
+                    aria-label={`Review the diff for ${name} in the workspace`}
                     className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[5px] bg-[var(--bone-6)] px-1.5 text-[11px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                   >
-                    Diff
-                    <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
+                    <FileDiff className="h-3 w-3" strokeWidth={2} />
+                    Review
                   </button>
                 </div>
               )
