@@ -522,6 +522,9 @@ export interface AppState {
   splitViewRightId: string | null;
   /** Which side the chat column took in the last split layout (restored when split is reopened). */
   splitChatSide: 'left' | 'right';
+  setSidebarTab: (tab: 'home' | 'chat') => void;
+  /** Fullscreen only: sidebar section tab (Home files vs Chat list), independent of focused header tab. */
+  sidebarTab: 'home' | 'chat';
   /** Which split column last received interaction (drives sidebar context in split view). */
   splitActiveColumn: 'left' | 'right';
   splitViewPinned: boolean;

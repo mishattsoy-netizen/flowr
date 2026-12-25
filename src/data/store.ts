@@ -323,6 +323,7 @@ export const useStore = create<AppState>()(
       splitViewLeftId: null,
       splitViewRightId: null,
       splitChatSide: 'right',
+      sidebarTab: 'home',
       splitActiveColumn: 'left',
       splitViewPinned: false,
       splitViewLocked: null as 'left' | 'right' | null,
@@ -750,6 +751,7 @@ export const useStore = create<AppState>()(
       },
       setSplitViewPosition: (pos) => set({ splitViewPosition: Math.max(15, Math.min(85, pos)) }),
       setSplitActiveColumn: (column) => set({ splitActiveColumn: column }),
+      setSidebarTab: (tab) => set({ sidebarTab: tab }),
       setColumnDragOver: (col) => set({ columnDragOver: col }),
       toggleFullWidth: () => set((state) => ({ isFullWidth: !state.isFullWidth })),
       // Tabs header is always on — setting removed; keep API as no-op for safety.
@@ -4176,6 +4178,7 @@ export const useStore = create<AppState>()(
         splitViewLeftId: state.splitViewLeftId === 'brain' ? null : state.splitViewLeftId,
         splitViewRightId: state.splitViewRightId === 'brain' ? null : state.splitViewRightId,
         splitChatSide: state.splitChatSide,
+        sidebarTab: state.sidebarTab,
         splitViewPosition: state.splitViewPosition,
         isFullWidth: state.isFullWidth,
         // Always on — Tabs Navigation setting removed.

@@ -438,10 +438,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const splitViewLeftId = useStore(state => state.splitViewLeftId);
   const splitViewRightId = useStore(state => state.splitViewRightId);
   const splitActiveColumn = useStore(state => state.splitActiveColumn);
+  const sidebarTab = useStore(state => state.sidebarTab);
   const sidebarSplitLeftId = useStore(state => state.splitViewLeftId);
   const sidebarCtxId = splitViewActive
     ? (splitActiveColumn === 'right' ? (splitViewRightId ?? activeEntityId) : (sidebarSplitLeftId ?? activeEntityId))
-    : activeEntityId;
+    : (sidebarTab === 'chat' ? 'chat' : 'dashboard');
 
   const toggleSidebar = useStore(state => state.toggleSidebar);
   const toggleSidebarPinned = useStore(state => state.toggleSidebarPinned);
@@ -1365,13 +1366,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               ]).map(tab => {
                 const isActive = (() => {
                   const tabIndex = tab.id === 'chat' ? 1 : 0;
-                  const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
-
+                  // Split keeps the column-focus pill; fullscreen uses the independent sidebar
+                  // section tab so header tab focus and sidebar tab never drive each other.
                   if (splitViewActive) return ((sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? 1 : 0) === tabIndex;
-
-                  // Tasks lives inside Home now, so the tracker page keeps Home active.
-                  const activeIndex = (effectiveEntityId === 'chat' || effectiveEntityId === 'brain') ? 1 : 0;
-                  return activeIndex === tabIndex;
+                  return (sidebarTab === 'chat' ? 1 : 0) === tabIndex;
                 })();
                 return (
                   <SidebarMainTab
@@ -1386,7 +1384,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         clearSelectedSidebarIds();
                         return;
                       }
-                      setActiveEntityId(tab.id as any);
+                      // Fullscreen experiment: sidebar tabs only switch the sidebar section;
+                      // they do not change the focused header tab (and vice versa).
+                      useStore.getState().setSidebarTab(tab.id === 'chat' ? 'chat' : 'home');
                       clearSelectedSidebarIds();
                     }}
                   />
