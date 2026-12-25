@@ -184,6 +184,10 @@ function toolStatusCore(name: string, args?: unknown): string {
     }
     case 'list_files':
       return 'Listing files'
+    case 'export_document': {
+      const fmt = str(a.format).toUpperCase()
+      return fmt ? `Creating ${fmt === 'PPTX' ? 'slides' : fmt} document` : 'Creating a document'
+    }
     case 'open_in_split': {
       const t = str(a.path) || str(a.name) || str(a.title) || str(a.url)
       const what = t ? (str(a.url) ? urlHost(str(a.url)) : str(a.title) || fileName(t)) : ''
@@ -215,7 +219,8 @@ function toolStatusCore(name: string, args?: unknown): string {
 }
 
 /** Past-tense step title (expansion of the step list). */
-export function toolTitle(name: string, _args?: unknown): string {
+export function toolTitle(name: string, args?: unknown): string {
+  const a = asArgs(args)
   switch (name) {
     case 'web_search':
       return 'Searched the web'
@@ -245,6 +250,10 @@ export function toolTitle(name: string, _args?: unknown): string {
       return 'Edited a file'
     case 'list_files':
       return 'Listed files'
+    case 'export_document': {
+      const fmt = str(a.format).toUpperCase()
+      return fmt ? `Created a ${fmt === 'PPTX' ? 'presentation' : fmt} file` : 'Created a document'
+    }
     case 'open_in_split':
       return 'Opened in the side pane'
     case 'close_split':
@@ -364,6 +373,8 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.path), 52)
     case 'open_in_split':
       return clip(str(a.path) || str(a.name) || str(a.title) || str(a.url), 52)
+    case 'export_document':
+      return clip(str(a.out), 52)
     case 'stop_process':
       return clip(str(a.id), 52)
     case 'update_plan': {
@@ -425,6 +436,7 @@ export function showsRawData(name: string): boolean {
     'write_file',
     'edit_file',
     'list_files',
+    'export_document',
   ].includes(name)
 }
 
@@ -474,7 +486,7 @@ export function toolKind(name: string): ToolKind {
   if (name.includes('chat')) return 'chat'
   if (name.includes('asset') || name.includes('attachment')) return 'note'
   if (name.includes('skill')) return 'note'
-  if (name === 'read_file' || name === 'write_file' || name === 'edit_file' || name === 'list_files') return 'note'
+  if (name === 'read_file' || name === 'write_file' || name === 'edit_file' || name === 'list_files' || name === 'export_document') return 'note'
   if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command') || name.includes('process')) return 'command'
   return 'other'
 }

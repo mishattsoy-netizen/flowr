@@ -11,6 +11,7 @@ import { PRESETS, requestCapabilityTool, type AgentPresetConfig } from '../prese
 import { createRunCommandTool, createProcessTools } from './shell'
 import { createFileTools } from './files'
 import { createPaneTools } from './pane'
+import { createExportTools } from './export'
 import { createAskUserTool } from './askUser'
 import { assetTools } from './assets'
 import { mediaTools } from './media'
@@ -38,7 +39,7 @@ export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }
   if (preset.capabilities.shell) tools.push(createRunCommandTool({ repo }), ...createProcessTools({ repo }))
-  if (preset.capabilities.app) tools.push(...createFileTools({ repo }), ...createPaneTools({ repo }))
+  if (preset.capabilities.app) tools.push(...createFileTools({ repo }), ...createPaneTools({ repo }), ...createExportTools({ repo }))
   tools.push(requestCapabilityTool(preset))
   return tools.filter((t) => !t.capability || preset.capabilities[t.capability])
 }

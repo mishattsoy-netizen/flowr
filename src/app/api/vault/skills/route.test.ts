@@ -42,7 +42,7 @@ afterEach(async () => {
 describe('GET/POST /api/vault/skills', () => {
   it('GET returns the installed skills with metadata', async () => {
     const j = await body(await skillsRoute.GET());
-    expect(j.skills).toHaveLength(21);
+    expect(j.skills).toHaveLength(22);
     const deep = j.skills.find((s: Any) => s.name === 'deep-research');
     expect(deep).toMatchObject({ bundle: 'core', source: 'bundled', enabled: true, path: 'skills/deep-research/SKILL.md' });
     expect(deep.description).toMatch(/^Use when/);
@@ -97,6 +97,7 @@ describe('GET/POST /api/vault/skills', () => {
     const coding = j.bundles.find((b: Any) => b.bundle === 'coding');
     expect(core.skills.map((s: Any) => s.name).sort()).toEqual([
       'deep-research',
+      'document-office',
       'document-pdf',
       'flowr-notes',
       'study-plan',
@@ -106,6 +107,6 @@ describe('GET/POST /api/vault/skills', () => {
     expect(coding.skills.map((s: Any) => s.name)).toEqual(
       expect.arrayContaining(['subagent-driven-development', 'dispatching-parallel-agents', 'receiving-code-review', 'finishing-a-branch']),
     );
-    expect(j.skills).toHaveLength(21);
+    expect(j.skills).toHaveLength(22);
   });
 });

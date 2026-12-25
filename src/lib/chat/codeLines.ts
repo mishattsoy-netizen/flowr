@@ -210,6 +210,17 @@ export function describeCodeStep(tool: CodeToolLike): CodeStep {
       return { verb: 'Read', subject: str(a.path), mono: true, output: text || undefined, argsText }
     case 'list_files':
       return { verb: 'List', subject: str(a.path) || '.', mono: true, output: text || undefined, argsText }
+    case 'export_document': {
+      const fmt = str(a.format).toUpperCase()
+      return {
+        verb: 'Export',
+        subject: str(a.out),
+        mono: true,
+        note: fmt || undefined,
+        output: text || undefined,
+        argsText,
+      }
+    }
     case 'open_in_split': {
       const target = str(a.path) || str(a.name) || str(a.title) || str(a.url)
       return {

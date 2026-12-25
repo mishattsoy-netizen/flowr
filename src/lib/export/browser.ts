@@ -1,0 +1,189 @@
+import { spawn } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+/**
+ * Local PDF export without installs (2026-12-25): renders an HTML file with a headless
+ * Chromium-family browser that already ships with the OS (Edge on Windows, Chrome/Chromium
+ * elsewhere) — found by its real install path, never via PATH lookup.
+ */
+
+export function pdfBrowserCandidates(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+  if (platform === 'win32') {
+    const pf = env.ProgramFiles || 'C:\\Program Files'
+    const pf86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
+    const local = env.LOCALAPPDATA || ''
+    return [
+      path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ...(local ? [path.join(local, 'Google', 'Chrome', 'Application', 'chrome.exe')] : []),
+      ...(local ? [path.join(local, 'Microsoft', 'Edge', 'Application', 'msedge.exe')] : []),
+    ]
+  }
+  if (platform === 'darwin') {
+    const home = env.HOME || ''
+    return [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      ...(home ? [`${home}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`] : []),
+    ]
+  }
+  return [
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
+    '/usr/bin/microsoft-edge',
+  ]
+}
+
+export interface PdfBrowserProbe {
+  exists?: (p: string) => boolean
+  platform?: NodeJS.Platform
+  env?: NodeJS.ProcessEnv
+}
+
+/** First existing Chromium-family browser binary, or null. FLOWR_PDF_BROWSER overrides. */
+export function findPdfBrowser(opts: PdfBrowserProbe = {}): string | null {
+  const exists =
+    opts.exists ??
+    ((p: string) => {
+      try {
+        return fs.statSync(p).isFile()
+      } catch {
+        return false
+      }
+    })
+  const env = opts.env ?? process.env
+  const override = env.FLOWR_PDF_BROWSER
+  if (override && exists(override)) return override
+  return pdfBrowserCandidates(opts.platform ?? process.platform, env).find((p) => exists(p)) ?? null
+}
+
+export interface HtmlToPdfOptions {
+  /** Existing HTML file to print. */
+  htmlPath?: string
+  /** Inline HTML (written to a temp file first). */
+  html?: string
+  /** Absolute output .pdf path. */
+  outAbs: string
+  /** Explicit browser binary (tests); undefined = auto-detect, null = force "not found". */
+  browser?: string | null
+  timeoutMs?: number
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms))
+}
+
+/** Print an HTML file to PDF with headless Edge/Chrome. Waits until the PDF exists and is non-empty. */
+export async function htmlToPdf(opts: HtmlToPdfOptions): Promise<{ ok: true } | { ok: false; error: string }> {
+  const browser = opts.browser === undefined ? findPdfBrowser() : opts.browser
+  if (!browser) {
+    return {
+      ok: false,
+      error:
+        'No Chromium-based browser (Edge, Chrome or Chromium) was found on this computer. PDF export renders with one of those — install nothing; export the HTML instead and tell the user which browser is missing.',
+    }
+  }
+  const timeoutMs = Math.max(5_000, opts.timeoutMs ?? 45_000)
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-pdf-'))
+  const profile = path.join(tmp, 'profile')
+  let htmlPath = opts.htmlPath ?? ''
+  if (!htmlPath && typeof opts.html === 'string') {
+    htmlPath = path.join(tmp, 'document.html')
+    fs.writeFileSync(htmlPath, opts.html, 'utf8')
+  }
+  if (!htmlPath || !fs.existsSync(htmlPath)) {
+    fs.rmSync(tmp, { recursive: true, force: true })
+    return { ok: false, error: 'The HTML source file does not exist.' }
+  }
+  try {
+    fs.mkdirSync(path.dirname(opts.outAbs), { recursive: true })
+  } catch (err) {
+    fs.rmSync(tmp, { recursive: true, force: true })
+    return { ok: false, error: `Could not create the output folder: ${err instanceof Error ? err.message : String(err)}` }
+  }
+  // A stale PDF from an earlier run would make the wait succeed with old content.
+  try {
+    fs.rmSync(opts.outAbs, { force: true })
+  } catch {
+    /* ignore */
+  }
+
+  const args = [
+    '--headless',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--disable-background-networking',
+    `--user-data-dir=${profile}`,
+    '--no-pdf-header-footer',
+    `--print-to-pdf=${opts.outAbs}`,
+    pathToFileURL(htmlPath).href,
+  ]
+
+  return new Promise((resolve) => {
+    let settled = false
+    let stderr = ''
+    let child: ReturnType<typeof spawn>
+    const finish = (res: { ok: true } | { ok: false; error: string }) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try {
+        fs.rmSync(tmp, { recursive: true, force: true })
+      } catch {
+        /* ignore */
+      }
+      resolve(res)
+    }
+    const waitForPdf = async (): Promise<void> => {
+      for (let i = 0; i < 40; i++) {
+        try {
+          const st = fs.statSync(opts.outAbs)
+          if (st.size > 0) {
+            finish({ ok: true })
+            return
+          }
+        } catch {
+          /* not written yet */
+        }
+        await sleep(250)
+      }
+      finish({
+        ok: false,
+        error: `The PDF was not written${stderr.trim() ? ` — ${stderr.trim().slice(-400)}` : ''}. Check the HTML renders (no missing local files) and try again.`,
+      })
+    }
+    try {
+      child = spawn(browser, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    } catch (err) {
+      finish({ ok: false, error: `Could not start the PDF renderer: ${err instanceof Error ? err.message : String(err)}` })
+      return
+    }
+    child.stderr?.on('data', (d: Buffer) => {
+      stderr = (stderr + d.toString('utf8')).slice(-4000)
+    })
+    child.on('error', (err) => finish({ ok: false, error: `Could not start the PDF renderer: ${err.message}` }))
+    child.on('close', () => {
+      if (!settled) void waitForPdf()
+    })
+    const timer = setTimeout(() => {
+      try {
+        child.kill()
+      } catch {
+        /* already gone */
+      }
+      finish({ ok: false, error: `PDF export timed out after ${Math.round(timeoutMs / 1000)}s.` })
+    }, timeoutMs)
+    if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+  })
+}

@@ -95,6 +95,11 @@ function gatedRules(tools: Set<string>): string[] {
       '- Files: read_file / write_file / edit_file / list_files work on any text file inside the vault (assets/…, skills/…, projects/…, documents you create) or in an allowed folder (the user\'s home folder, flowr.yaml files.roots). Use them for plain files — documents, HTML, code, JSON, logs; for notes, tasks, chats and memories always use the vault tools (create_content, update_content, update_tasks …), never write_file. To delete a file inside the vault, call delete_vault_items with kind "file" and its path — the user confirms in the confirmation card; never delete files with run_command (it is blocked for vault deletions). Writing or editing a file outside the vault needs the user\'s approval. Overwriting an existing file requires overwrite: true. After creating or editing a file, cite it as [name](flowr:file/<path>) so it opens in one click.',
     )
   }
+  if (tools.has('export_document')) {
+    rules.push(
+      "- Documents: deliver PDFs, Word files (.docx) and slide decks (.pptx) with export_document — it renders locally, with no installs and no converter commands. PDF: write a self-contained HTML file with write_file (inline CSS, @page rules), then export_document({ format: 'pdf', html_path: 'assets/documents/<slug>/document.html', out: 'assets/documents/<slug>/<name>.pdf' }). DOCX / PPTX: write Markdown (a note or a .md file with write_file), then export_document({ format: 'docx' | 'pptx', md_path, out }). NEVER run msedge/chrome --print-to-pdf, wkhtmltopdf, pandoc or libreoffice, and NEVER install packages (pip install reportlab/fpdf/weasyprint, npm install …) to make a document. Cite the exported file as [name](flowr:file/<path>).",
+    )
+  }
   if (tools.has('open_in_split')) {
     rules.push(
       '- Side pane: open_in_split shows a note, canvas, skill, file or http(s) URL in the right-hand pane beside the chat (the Focus tab unless keep: true); close_split and set_split control the split view. Use it for deliverables the user should look at next to the work (a finished document, a PDF, a localhost dev server preview) — not for every note you read or edit.',
