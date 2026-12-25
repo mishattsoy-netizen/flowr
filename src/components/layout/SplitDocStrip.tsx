@@ -19,6 +19,7 @@ import { FadingText } from '@/components/layout/FadingText'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 import { docHeaderKey, isMainPageId } from '@/lib/headerTabs'
+import { useTabPreview, type TabPreviewTarget } from '@/components/layout/TabPreview'
 
 const BAR_BTN =
   'flex items-center justify-center w-8 h-8 shrink-0 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color] [-webkit-app-region:no-drag]'
@@ -92,6 +93,8 @@ export function SplitDocStrip({
   }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   usePopupLayer(menu !== null, () => setMenu(null))
+  // Hover preview for unfocused tabs (note / canvas / browser / file / preview).
+  const tabPreview = useTabPreview()
 
   useEffect(() => {
     const el = clipRef.current
@@ -169,6 +172,7 @@ export function SplitDocStrip({
     active: boolean
     /** Local-server URL of a browser / preview tab (drives the server status dot). */
     url?: string
+    paneTarget?: (typeof paneTabs)[number]['target']
   }
   const docEntries: StripEntry[] = docIds.map((id) => {
     const { title, Icon, entity } = metaFor(id)
@@ -218,6 +222,7 @@ export function SplitDocStrip({
             Icon: t.target.kind === 'file' ? File : Globe,
             active: activeId == null && paneActiveId === t.id,
             url: t.target.kind === 'preview' ? t.target.url : undefined,
+            paneTarget: t.target,
           })),
         // Any transient Focus file/preview target also gets a visible tab chip.
         ...(paneFocus &&
@@ -232,6 +237,7 @@ export function SplitDocStrip({
                 Icon: paneFocus.target.kind === 'file' ? File : Globe,
                 active: activeId == null && paneActiveId === FOCUS_TAB_ID,
                 url: paneFocus.target.kind === 'preview' ? paneFocus.target.url : undefined,
+                paneTarget: paneFocus.target,
               },
             ]
           : []),
@@ -294,6 +300,21 @@ export function SplitDocStrip({
       if (st.splitViewLeftId === 'browser') st.setColumnEntity('left', null)
       if (st.splitViewRightId === 'browser') st.setColumnEntity('right', null)
     }
+  }
+
+  const previewTargetFor = (entry: StripEntry): TabPreviewTarget | null => {
+    if (entry.active) return null
+    const title = stripHtml(entry.title || '')
+    if (entry.kind === 'doc') return { kind: 'entity', id: entry.id, title }
+    if (entry.kind === 'browser') return { kind: 'browser', title, url: entry.url }
+    if (entry.kind === 'preview' && entry.paneTarget) {
+      const t = entry.paneTarget
+      if (t.kind === 'preview') return { kind: 'browser', title, url: t.url }
+      if (t.kind === 'file') return { kind: 'file', title, path: t.path }
+      if (t.kind === 'diff') return { kind: 'file', title, path: t.path, preview: true }
+      if (t.kind === 'skill') return { kind: 'file', title, path: t.name, preview: true }
+    }
+    return null
   }
 
   const renderOptions = (id: string, active: boolean) => {
@@ -394,12 +415,15 @@ export function SplitDocStrip({
           const width = layout.widths[key] ?? 0
           const hasOptions = kind === 'doc' && active && !OPTIONS_HIDDEN.has(id) && !!entity
           const showStatus = !!entry.url && isLocalServerUrl(entry.url)
-          return (
-            <Tooltip key={key} content={stripHtml(title || '')} position="bottom">
+          const previewTarget = previewTargetFor(entry)
+          const tabEl = (
               <div
+                key={key}
                 data-doc-tab={key}
                 data-browser-tab={kind === 'browser' ? id : undefined}
-                onMouseDown={(e) => onTabMouseDown(e, key)}
+                onMouseEnter={previewTarget ? (e) => tabPreview.open(previewTarget, e.currentTarget) : undefined}
+                onMouseLeave={previewTarget ? tabPreview.close : undefined}
+                onMouseDown={(e) => { tabPreview.close(); onTabMouseDown(e, key) }}
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest('[data-close], button[aria-label="Tab options"]')) return
                   if (wasDragged()) return
@@ -487,6 +511,12 @@ export function SplitDocStrip({
                   </div>
                 </div>
               </div>
+          )
+          return previewTarget ? (
+            tabEl
+          ) : (
+            <Tooltip key={key} content={stripHtml(title || '')} position="bottom">
+              {tabEl}
             </Tooltip>
           )
         })}
@@ -537,6 +567,7 @@ export function SplitDocStrip({
         ) : null}
       </div>
       {menuEl}
+      {tabPreview.node}
     </div>
   )
 }

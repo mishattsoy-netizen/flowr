@@ -1,0 +1,226 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { File as FileIcon, FileText, Frame, Folder, Globe } from 'lucide-react'
+import { useStore } from '@/data/store'
+import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview'
+
+/**
+ * Hover preview for an unfocused tab (note, canvas, browser, file / preview).
+ * Card layout matches the Dashboard's recent-note cards: a content preview on top, then a
+ * folder/type + date row, then the title. Pointer-events none — it never steals the hover.
+ */
+
+export type TabPreviewTarget =
+  | { kind: 'entity'; id: string; title?: string }
+  | { kind: 'browser'; title: string; url?: string }
+  | { kind: 'file'; title: string; path?: string; preview?: boolean }
+
+const OPEN_DELAY_MS = 380
+const CARD_W = 300
+
+function formatDay(ts: number | undefined): string {
+  if (!ts) return ''
+  try {
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(ts))
+  } catch {
+    return ''
+  }
+}
+
+function hostOf(url: string | undefined): string {
+  if (!url) return ''
+  try {
+    return new URL(url).host
+  } catch {
+    return url.slice(0, 40)
+  }
+}
+
+export function useTabPreview() {
+  const [state, setState] = useState<{ target: TabPreviewTarget; left: number; top: number } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearTimer = () => {
+    if (timer.current) {
+      clearTimeout(timer.current)
+      timer.current = null
+    }
+  }
+
+  const open = useCallback((target: TabPreviewTarget, el: HTMLElement) => {
+    clearTimer()
+    timer.current = setTimeout(() => {
+      if (!document.body.contains(el)) return
+      const r = el.getBoundingClientRect()
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - CARD_W - 8))
+      const top = r.bottom + 6
+      setState({ target, left, top })
+    }, OPEN_DELAY_MS)
+  }, [])
+
+  const close = useCallback(() => {
+    clearTimer()
+    setState(null)
+  }, [])
+
+  useEffect(() => {
+    if (!state) return
+    const hide = () => setState(null)
+    window.addEventListener('resize', hide)
+    window.addEventListener('blur', hide)
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('mousedown', hide, true)
+    return () => {
+      window.removeEventListener('resize', hide)
+      window.removeEventListener('blur', hide)
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('mousedown', hide, true)
+    }
+  }, [state])
+
+  return {
+    open,
+    close,
+    node: state ? <TabPreviewPortal target={state.target} left={state.left} top={state.top} /> : null,
+  }
+}
+
+function StatCard({
+  children,
+  icon,
+  label,
+  right,
+  title,
+}: {
+  children: React.ReactNode
+  icon: React.ReactNode
+  label: string
+  right?: string
+  title: string
+}) {
+  return (
+    <div className="pointer-events-none rounded-[14px] border border-[var(--bone-12)] bg-[var(--app-panel)] p-2 shadow-[0_10px_26px_var(--popup-shadow-color)]">
+      <div className="relative h-[168px] overflow-hidden rounded-[10px] border border-[var(--bone-8)] bg-[var(--surface-nested)] px-3.5 py-3">
+        {children}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-b from-transparent to-[var(--surface-nested)]" />
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[12px] font-medium leading-none text-[var(--bone-50)]">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {icon}
+          <span className="truncate">{label}</span>
+        </span>
+        {right ? <span className="shrink-0">{right}</span> : null}
+      </div>
+      <div className="mt-1 line-clamp-2 px-0.5 pb-0.5 text-[14.5px] font-semibold leading-snug text-[var(--bone-100)]">
+        {title}
+      </div>
+    </div>
+  )
+}
+
+function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; left: number; top: number }) {
+  const entities = useStore((s) => s.entities)
+  const blocks = useStore((s) => s.blocks)
+
+  let card: React.ReactNode = null
+
+  if (target.kind === 'entity') {
+    const entity = entities.find((e) => e.id === target.id)
+    const isCanvas = entity?.type === 'canvas'
+    const title = entity?.title || target.title || 'Untitled'
+    const parent = entity?.parentId ? entities.find((e) => e.id === entity.parentId) : null
+    const location = parent?.title || 'Unsorted'
+    const Icon = parent ? Folder : isCanvas ? Frame : FileText
+    if (entity) {
+      card = (
+        <StatCard
+          icon={<Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+          label={location}
+          right={formatDay(entity.lastModified)}
+          title={title}
+        >
+          {isCanvas ? (
+            <CanvasMiniPreview canvasBlocks={blocks.filter((b) => b.canvasId === entity.id)} />
+          ) : (
+            <NoteBlockPreview
+              blocks={(Array.isArray(entity.content) ? entity.content : []).filter(
+                (b) => !['shape', 'frame', 'column'].includes(b.type),
+              )}
+            />
+          )}
+        </StatCard>
+      )
+    } else {
+      card = (
+        <StatCard
+          icon={<FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+          label={isCanvas ? 'Canvas' : 'Note'}
+          title={title}
+        >
+          <span className="text-[12px] italic text-[var(--bone-35)]">No preview available</span>
+        </StatCard>
+      )
+    }
+  } else if (target.kind === 'browser') {
+    const host = hostOf(target.url)
+    card = (
+      <StatCard
+        icon={<Globe className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+        label="Browser"
+        right={host}
+        title={target.title || host || 'Browser'}
+      >
+        <div className="flex h-full flex-col items-center justify-center gap-2">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)]">
+            <Globe className="h-5 w-5 text-[var(--bone-60)]" strokeWidth={2} />
+          </div>
+          <div className="max-w-full truncate text-[13px] font-medium text-[var(--bone-90)]">{host || 'Local page'}</div>
+          {target.url ? (
+            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-45)]">
+              {target.url}
+            </div>
+          ) : null}
+        </div>
+      </StatCard>
+    )
+  } else {
+    const p = target.path || ''
+    const fileName = target.title || p.split('/').pop() || 'File'
+    const dir = p.split('/').slice(0, -1).join('/')
+    card = (
+      <StatCard
+        icon={<FileIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+        label={target.preview ? 'Preview' : 'File'}
+        right={dir ? dir.split('/').pop() : ''}
+        title={fileName}
+      >
+        <div className="flex h-full flex-col items-center justify-center gap-2">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)]">
+            <FileIcon className="h-5 w-5 text-[var(--bone-60)]" strokeWidth={2} />
+          </div>
+          <div className="max-w-full truncate text-[13px] font-medium text-[var(--bone-90)]">{fileName}</div>
+          {p ? (
+            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-45)]">
+              {p}
+            </div>
+          ) : null}
+        </div>
+      </StatCard>
+    )
+  }
+
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <div
+      data-tab-preview
+      data-popup-state="open"
+      className="pointer-events-none fixed z-[9998]"
+      style={{ left, top, width: CARD_W }}
+    >
+      {card}
+    </div>,
+    document.body,
+  )
+}

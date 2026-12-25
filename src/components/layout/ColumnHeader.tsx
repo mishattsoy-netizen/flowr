@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useTabPreview } from '@/components/layout/TabPreview';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
@@ -89,6 +90,9 @@ function getTitleAndIcon(
 
 export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const entities = useStore(s => s.entities);
+  const splitViewActiveHdr = useStore(s => s.splitViewActive);
+  const splitActiveColumnHdr = useStore(s => s.splitActiveColumn);
+  const tabPreview = useTabPreview();
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
   const isTempChat = useChatStore(s => s.mode === 'temp');
@@ -136,6 +140,13 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
 
   const contextMenu = useStore(s => s.contextMenu);
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
+
+  // Unfocused column showing a note / canvas → hovering its tab pill previews the content.
+  const colEntity = entityId ? entities.find(e => e.id === entityId) : undefined;
+  const previewTarget =
+    splitViewActiveHdr && splitActiveColumnHdr !== column && colEntity && (colEntity.type === 'note' || colEntity.type === 'canvas')
+      ? { kind: 'entity' as const, id: colEntity.id, title: stripHtml(colEntity.title || '') }
+      : null;
 
   return (
     <div
@@ -230,9 +241,12 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
 
           {/* ── Tab pill — identical to HeaderBar's StaticTabPill ──
               Chat columns carry their own chat header, so no pill for them. */}
-          {entityId !== 'chat' ? (
-          <Tooltip content={stripHtml(title || '')} position="bottom">
+          {entityId !== 'chat' ? (() => {
+            const pillEl = (
             <div
+              onMouseEnter={previewTarget ? (e) => tabPreview.open(previewTarget, e.currentTarget) : undefined}
+              onMouseLeave={previewTarget ? tabPreview.close : undefined}
+              onMouseDown={previewTarget ? () => tabPreview.close() : undefined}
               className="relative flex-shrink min-w-0 max-w-[200px]"
               style={{ height: BAR_H, zIndex: 20 }}
             >
@@ -299,8 +313,11 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               </button>
             </div>
           </div>
-          </Tooltip>
-          ) : null}
+            );
+            return previewTarget ? pillEl : (
+              <Tooltip content={stripHtml(title || '')} position="bottom">{pillEl}</Tooltip>
+            );
+          })() : null}
 
           {/* New Entity Button (next to active tab) — chat columns have their own chat header controls */}
           {entityId !== 'brain' && entityId !== 'chat' && entityId !== 'browser' && (
@@ -498,6 +515,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           onClose={() => setColumnPicker(null)}
         />
       )}
+      {tabPreview.node}
     </div>
   );
 }

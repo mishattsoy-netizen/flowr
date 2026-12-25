@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { useTabPreview } from '@/components/layout/TabPreview';
 import { clampSplitLeftPct } from '@/lib/splitLayout';
 import { useChatStore } from '@/data/chatStore';
 import { PaneOptionsButton } from '@/components/pane/PaneTabStrip';
@@ -428,6 +429,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
   const splitViewPosition = useStore(s => s.splitViewPosition);
   const columnDragOver = useStore(s => s.columnDragOver);
+  const tabPreview = useTabPreview();
 
   const [isMounted, setIsMounted] = useState(false);
   const [storeHydrated, setStoreHydrated] = useState(false);
@@ -1115,12 +1117,15 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   transition = 'transform 160ms cubic-bezier(0.2, 0, 0, 1)';
                 }
 
-                return (
-                  <Tooltip key={fullKey} content={stripHtml(title || '')} position="bottom">
+                const previewTarget = isActive ? null : { kind: 'entity' as const, id: tabId, title: stripHtml(title || '') };
+                const tabEl = (
                     <div
+                      key={fullKey}
                       data-tab-id={tabId}
                       data-header-tab={fullKey}
-                      onMouseDown={e => onTabMouseDown(e, tabId)}
+                      onMouseEnter={previewTarget ? (e) => tabPreview.open(previewTarget, e.currentTarget) : undefined}
+                      onMouseLeave={previewTarget ? tabPreview.close : undefined}
+                      onMouseDown={e => { tabPreview.close(); onTabMouseDown(e, tabId) }}
                       className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
                       style={{
                         height: BAR_H,
@@ -1189,6 +1194,10 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         </div>
                       </div>
                     </div>
+                );
+                return previewTarget ? tabEl : (
+                  <Tooltip key={fullKey} content={stripHtml(title || '')} position="bottom">
+                    {tabEl}
                   </Tooltip>
                 );
               })}
@@ -1286,6 +1295,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           </div>
         </div>
       )}
+
+      {tabPreview.node}
 
       {/* Split View Toggle */}
       {splitViewActive ? (
