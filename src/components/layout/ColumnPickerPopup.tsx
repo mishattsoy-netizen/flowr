@@ -162,9 +162,11 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
     ? []
     : [
         ...(!contentOnly && otherId !== 'chat' ? [{ key: 't-chat', label: 'Chat', Icon: MessageCircle, run: () => place('chat') }] : []),
+        // Launcher always sits above Browser (it is the empty-column option).
+        { key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) },
         ...(otherId !== 'browser' ? [{ key: 't-browser', label: 'Browser', Icon: Globe, run: () => place('browser') }] : []),
       ];
-  const toolTailRows: Row[] = q || contentOnly ? [] : [{ key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) }];
+  const toolTailRows: Row[] = [];
   const newRows: Row[] = q
     ? []
     : NEW_PAGE_KINDS.filter((k) => !k.soon).map((k) => ({

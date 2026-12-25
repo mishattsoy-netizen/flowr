@@ -457,6 +457,9 @@ async function createWindow() {
       sandbox: false,
       // Slice 5l.6: the split-view Browser pane uses a <webview> guest (user-only, no agent control).
       webviewTag: true,
+      // Chromium's built-in PDF viewer is a plugin; without this, PDFs in the file preview iframe
+      // render as an empty dark surface in Electron.
+      plugins: true,
     },
   });
 
@@ -534,6 +537,11 @@ async function createWindow() {
 
   const { session } = require('electron');
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    // Let local file previews (PDF/HTML/raw) keep their own headers — injecting the app CSP onto
+    // the PDF response stops Chromium's built-in PDF viewer from rendering it inside the iframe.
+    if (details.url && details.url.includes('/api/files/raw')) {
+      return callback({ responseHeaders: details.responseHeaders });
+    }
     callback({
       responseHeaders: {
         ...details.responseHeaders,

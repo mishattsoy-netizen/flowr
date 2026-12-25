@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Globe, MoreVertical, Plus, X } from 'lucide-react'
+import { ChevronDown, FileText, Globe, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
 import { useBrowserTabsStore, browserTabLabel } from '@/data/browserTabsStore'
-import { targetTitle } from '@/lib/pane/tabs'
+import { targetTitle, targetKey, FOCUS_TAB_ID } from '@/lib/pane/tabs'
 import { pageIconColor } from '@/lib/entityColors'
 import { resolveEntityTabIcon } from '@/lib/tabIcons'
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
@@ -60,6 +60,7 @@ export function SplitDocStrip({
   const removeTab = useStore((s) => s.removeTab)
   const paneTabs = usePaneStore((s) => s.tabs)
   const paneActiveId = usePaneStore((s) => s.activeId)
+  const paneFocus = usePaneStore((s) => s.focus)
   const browserTabs = useBrowserTabsStore((s) => s.tabs)
   const browserActiveId = useBrowserTabsStore((s) => s.activeId)
 
@@ -178,18 +179,36 @@ export function SplitDocStrip({
     Icon: Globe,
     active: activeId === 'browser' && browserActiveId === t.id,
   }))
-  // Browser preview tabs live only in the right-pane store and are shown in split mode only.
+  // Right-pane preview tabs: browser previews + file previews, each with its own tab in the
+  // workspace header (split mode only). File tabs use a file icon + filename.
   const previewEntries: StripEntry[] = showBrowserTabs
-    ? paneTabs
-        .filter((t) => t.target.kind === 'preview')
-        .map((t) => ({
-          key: `pane:${t.id}`,
-          kind: 'preview' as const,
-          id: t.id,
-          title: targetTitle(t.target, null),
-          Icon: Globe,
-          active: paneActiveId === t.id,
-        }))
+    ? [
+        ...paneTabs
+          .filter((t) => t.target.kind === 'preview' || t.target.kind === 'file')
+          .map((t) => ({
+            key: `pane:${t.id}`,
+            kind: 'preview' as const,
+            id: t.id,
+            title: targetTitle(t.target, null),
+            Icon: t.target.kind === 'file' ? FileText : Globe,
+            active: paneActiveId === t.id,
+          })),
+        // Any transient Focus file/preview target also gets a visible tab chip.
+        ...(paneFocus &&
+        (paneFocus.target.kind === 'file' || paneFocus.target.kind === 'preview') &&
+        !paneTabs.some((t) => targetKey(t.target) === targetKey(paneFocus.target))
+          ? [
+              {
+                key: 'pane:focus',
+                kind: 'preview' as const,
+                id: FOCUS_TAB_ID,
+                title: targetTitle(paneFocus.target, null),
+                Icon: paneFocus.target.kind === 'file' ? FileText : Globe,
+                active: paneActiveId === FOCUS_TAB_ID,
+              },
+            ]
+          : []),
+      ]
     : []
   const entries: StripEntry[] = [...docEntries, ...browserEntries, ...previewEntries]
   const entriesByKey = new Map(entries.map((e) => [e.key, e]))

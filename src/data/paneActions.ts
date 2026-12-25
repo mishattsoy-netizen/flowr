@@ -51,7 +51,9 @@ export function applyUiAction(raw: unknown): void {
         const path = str(target.path)
         if (!path) return
         const title = str(target.title)
-        pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) }, { keep })
+        // File previews get their own persistent tab (like browser previews), not the transient
+        // Focus slot.
+        pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) }, { keep: true })
         return
       }
       if (tkind === 'preview') {

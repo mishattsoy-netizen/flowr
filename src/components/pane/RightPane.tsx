@@ -122,7 +122,7 @@ export function RightPane() {
       setDropError('Could not read the dropped file path.')
       return
     }
-    for (const p of paths) usePaneStore.getState().openTarget({ kind: 'file', path: p }, { keep: false })
+    for (const p of paths) usePaneStore.getState().openTarget({ kind: 'file', path: p }, { keep: true })
   }
 
   return (

@@ -61,7 +61,7 @@ function openVaultRefInPane(kind: VaultRefKind, path?: string, title?: string): 
     }
     if (kind === 'file') {
       if (!path) return false
-      pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) })
+      pane.openTarget({ kind: 'file', path, ...(title ? { title } : {}) }, { keep: true })
       return true
     }
     if (kind === 'note' || kind === 'canvas') {
