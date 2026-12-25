@@ -1139,8 +1139,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
       {!splitViewActive ? (
         <div
-          className="absolute right-6 z-40 flex items-center gap-1 transition-[top] duration-150 ease-out [-webkit-app-region:no-drag]"
-          style={{ top: titleScrolled ? 4 : 20 }}
+          className="absolute right-10 z-40 flex items-center gap-1 transition-[top] duration-150 ease-out [-webkit-app-region:no-drag]"
+          style={{ top: titleScrolled ? 12 : 20 }}
         >
           <button
             type="button"
@@ -1188,10 +1188,15 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         )}
         style={splitViewActive && splitBar ? { left: splitBar.left, top: splitBar.top, width: splitBar.width } : undefined}
       >
-        <div className="flex h-10 items-center border-b border-[var(--bone-10)] bg-[var(--app-background)]">
+        <div
+          className={cn(
+            'flex items-center bg-[var(--app-background)]',
+            splitViewActive ? 'h-10' : 'h-14',
+          )}
+        >
           <div
             className={cn(
-              'mx-auto flex h-full w-full max-w-[800px] items-center gap-2.5',
+              'flex h-full w-full items-center gap-2.5',
               splitViewActive ? 'px-8' : 'px-10',
               titleScrolled && 'pointer-events-auto',
             )}
@@ -1211,12 +1216,14 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             ) : null}
           </div>
         </div>
+        {/* Fade under the bar so scrolled content dissolves instead of hitting a hard edge. */}
+        <div className="pointer-events-none h-5 w-full bg-gradient-to-b from-[var(--app-background)] to-transparent" />
       </div>
 
       <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
         <div
           className={cn(
-            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-12',
+            'note-editor-bg w-full px-10 pb-40 pt-12',
             splitViewActive && 'px-8 pt-8',
             entity.fontFamily === 'sans' && 'flowr-note-sans',
           )}
@@ -1380,6 +1387,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             </span>
           </div>
 
+          <div className="mx-auto w-full max-w-[800px]">
           {conflictMarkdown !== null ? (
             <div className="mt-5 flex items-center justify-between gap-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-5)] px-3.5 py-2.5">
               <span className="text-[12.5px] text-[var(--bone-70)]">
@@ -1417,6 +1425,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             ) : (
               <EditorContent editor={editor} />
             )}
+          </div>
           </div>
         </div>
       </ScrollWrapper>
