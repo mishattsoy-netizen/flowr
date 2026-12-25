@@ -20,7 +20,6 @@ import {
   FileText,
   Globe,
   Link,
-  Loader2,
   MoreVertical,
   Pencil,
   Plus,
@@ -233,6 +232,9 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const [addingTag, setAddingTag] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const tagInputRef = useRef<HTMLInputElement>(null);
+  const [editingTag, setEditingTag] = useState<string | null>(null);
+  const [editTagDraft, setEditTagDraft] = useState('');
+  const tagEditCancelledRef = useRef(false);
 
   const [toolbarPos, setToolbarPos] = useState<ToolbarPosition | null>(null);
   const [noteScroller, setNoteScroller] = useState<HTMLDivElement | null>(null);
@@ -924,6 +926,25 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     setAddingTag(false);
   }, [entity.id, entity.tags, setTagsForEntity, tagDraft]);
 
+  const commitTagEdit = useCallback(
+    (oldTag: string) => {
+      if (tagEditCancelledRef.current) {
+        tagEditCancelledRef.current = false;
+        setEditingTag(null);
+        setEditTagDraft('');
+        return;
+      }
+      const value = editTagDraft.trim().toLowerCase();
+      setEditingTag(null);
+      setEditTagDraft('');
+      if (!value || value === oldTag) return;
+      const rest = (entity.tags ?? []).filter((t) => t !== oldTag);
+      // Renaming onto an existing tag merges the duplicates.
+      setTagsForEntity(entity.id, rest.includes(value) ? rest : (entity.tags ?? []).map((t) => (t === oldTag ? value : t)));
+    },
+    [editTagDraft, entity.id, entity.tags, setTagsForEntity],
+  );
+
   useEffect(() => {
     if (addingTag) {
       const id = requestAnimationFrame(() => tagInputRef.current?.focus());
@@ -1175,23 +1196,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             <span className="min-w-0 max-w-[45%] truncate text-[13.5px] font-medium text-[var(--bone-100)]">
               {title || 'Untitled'}
             </span>
-            {saveStatus === 'saving' ? (
-              <Loader2
-                className="h-3 w-3 shrink-0 animate-spin text-[var(--bone-60)]"
-                strokeWidth={2.2}
-                aria-label="Saving"
-              />
-            ) : saveStatus === 'error' ? (
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9A441]" aria-label="Couldn’t save" />
-            ) : (
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-label="Saved" />
-            )}
             <div className="min-w-0 flex-1" />
-            {words > 0 ? (
-              <span className="hidden shrink-0 text-[12px] tabular-nums text-[var(--bone-35)] sm:inline">
-                {words.toLocaleString('en-US')} words
-              </span>
-            ) : null}
+            <span className="hidden shrink-0 text-[12px] tabular-nums text-[var(--bone-35)] sm:inline">
+              {words > 0 ? `${words.toLocaleString('en-US')} words · ` : ''}
+              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Couldn’t save' : 'Saved'}
+            </span>
           </div>
         </div>
       </div>
@@ -1241,37 +1250,49 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                 Edited {formatRelative(entity.lastModified, nowTick)}
               </span>
             </Tooltip>
-            {saveStatus === 'saving' ? (
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--bone-60)]">
-                <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2.2} />
-                Saving…
-              </span>
-            ) : saveStatus === 'error' ? (
-              <Tooltip content={saveError ?? 'Could not save note'} ignoreSuppression>
-                <button
-                  type="button"
-                  onClick={() => void saveNow(latestMarkdownRef.current)}
-                  className="cursor-pointer rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[#D9A441] transition-colors hover:text-[var(--bone-100)]"
-                >
-                  Couldn’t save · Retry
-                </button>
-              </Tooltip>
-            ) : (
-              <Tooltip content={`Saved · ${formatDate(entity.lastModified)}`}>
-                <span className="inline-flex h-4 items-center" aria-label="Saved">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--bone-35)]" />
-                </span>
-              </Tooltip>
-            )}
-
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               {visibleTags.map((tag) => (
                 <span
                   key={tag}
-                  className="group/tag inline-flex h-6 items-center gap-1 rounded-[8px] bg-[var(--bone-6)] pl-2 pr-1 text-[12px] font-medium text-[var(--bone-70)]"
+                  className={cn(
+                    'group/tag inline-flex h-6 items-center gap-1 rounded-[8px] pl-2 text-[12px] font-medium transition-colors',
+                    editingTag === tag
+                      ? 'bg-[var(--bone-10)] pr-2 text-[var(--bone-100)]'
+                      : 'bg-[var(--bone-6)] pr-2 text-[var(--bone-70)] hover:pr-1',
+                  )}
                 >
-                  {tag}
-                  {!isReadMode ? (
+                  {editingTag === tag ? (
+                    <input
+                      autoFocus
+                      value={editTagDraft}
+                      onChange={(e) => setEditTagDraft(e.target.value)}
+                      onBlur={() => commitTagEdit(tag)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          e.currentTarget.blur();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          tagEditCancelledRef.current = true;
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      aria-label={`Edit tag ${tag}`}
+                      className="h-5 w-[72px] rounded-[4px] bg-transparent text-[12px] font-medium text-[var(--bone-100)] outline-none"
+                    />
+                  ) : (
+                    <span
+                      onDoubleClick={() => {
+                        if (isReadMode) return;
+                        setEditingTag(tag);
+                        setEditTagDraft(tag);
+                      }}
+                      title={isReadMode ? undefined : 'Double-click to edit'}
+                    >
+                      {tag}
+                    </span>
+                  )}
+                  {!isReadMode && editingTag !== tag ? (
                     <button
                       type="button"
                       aria-label={`Remove tag ${tag}`}
@@ -1281,7 +1302,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                           allTags.filter((t) => t !== tag),
                         )
                       }
-                      className="flex h-4 w-4 items-center justify-center rounded-[4px] text-[var(--bone-35)] opacity-0 transition-opacity hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] group-hover/tag:opacity-100"
+                      className="hidden h-4 w-4 items-center justify-center rounded-[4px] text-[var(--bone-35)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] group-hover/tag:inline-flex"
                     >
                       <X className="h-2.5 w-2.5" strokeWidth={2.5} />
                     </button>
@@ -1329,11 +1350,26 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               ) : null}
             </div>
 
-            {words > 0 ? (
-              <span className="shrink-0 text-[12.5px] tabular-nums text-[var(--bone-35)]">
-                {words.toLocaleString('en-US')} words
-              </span>
-            ) : null}
+            <span className="shrink-0 text-[12.5px] tabular-nums text-[var(--bone-35)]">
+              {words > 0 ? `${words.toLocaleString('en-US')} words · ` : ''}
+              {saveStatus === 'saving' ? (
+                <span className="text-[var(--bone-60)]">Saving…</span>
+              ) : saveStatus === 'error' ? (
+                <Tooltip content={saveError ?? 'Could not save note'} ignoreSuppression>
+                  <button
+                    type="button"
+                    onClick={() => void saveNow(latestMarkdownRef.current)}
+                    className="cursor-pointer text-[#D9A441] transition-colors hover:text-[var(--bone-100)]"
+                  >
+                    Couldn’t save · Retry
+                  </button>
+                </Tooltip>
+              ) : (
+                <Tooltip content={formatDate(entity.lastModified)}>
+                  <span>Saved</span>
+                </Tooltip>
+              )}
+            </span>
           </div>
 
           {conflictMarkdown !== null ? (

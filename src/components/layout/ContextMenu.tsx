@@ -227,7 +227,7 @@ function MenuItemComponent({
         )}
         {item.selected && !item.hideCheckmark && <Check strokeWidth={2.4} className="flowr-menu-check w-3.5 h-3.5 shrink-0" />}
         {item.rightElement}
-        {item.children && <ChevronRight strokeWidth={2} className={cn("w-3.5 h-3.5 opacity-70", isOpen && "rotate-90")} />}
+        {item.children && <ChevronRight strokeWidth={2} className="w-3.5 h-3.5 opacity-70" />}
       </div>
 
       {item.children && isOpen && typeof document !== 'undefined' && createPortal(
