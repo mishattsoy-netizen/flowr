@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Columns2, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
+import { X, FoldHorizontal, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeft, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -373,7 +373,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   {splitViewLeftId === 'brain' ? (
                     <X strokeWidth={2.5} className="w-4 h-4" />
                   ) : (
-                    <Columns2 strokeWidth={2} className="w-4 h-4" />
+                    <FoldHorizontal strokeWidth={2} className="w-4 h-4" />
                   )}
                 </button>
               </Tooltip>
@@ -437,7 +437,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   onClick={e => { e.stopPropagation(); toggleSplitView(); }}
                   className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 bg-[var(--bone-6)] hover:bg-[var(--bone-12)] transition-colors"
                 >
-                  <Columns2 strokeWidth={2} className="w-4 h-4" />
+                  <FoldHorizontal strokeWidth={2} className="w-4 h-4" />
                 </button>
               </Tooltip>
             )}

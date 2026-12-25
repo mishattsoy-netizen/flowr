@@ -11,7 +11,7 @@ import { resolveEntityTabIcon } from '@/lib/tabIcons';
 import { getEntityIcon } from '@/data/icons';
 import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle, MessageCircleDashed, GitBranch,
-  ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2,
+  ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2, FoldHorizontal,
   File, FileText, Frame, Folder, Search, Plug,
   MoreVertical, BookOpen, Pencil, Lock
 } from 'lucide-react';
@@ -1263,7 +1263,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
           <PaneOptionsButton />
           <Tooltip content="Exit split view">
             <button onClick={toggleSplitView} className="flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] transition-[background-color]">
-              <Columns2 strokeWidth={2} className="block w-[18px] h-[18px]" />
+              <FoldHorizontal strokeWidth={2} className="block w-[18px] h-[18px]" />
             </button>
           </Tooltip>
         </div>
