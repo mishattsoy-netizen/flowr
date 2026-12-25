@@ -680,10 +680,10 @@ app.whenReady().then(() => {
     return mainWindow ? mainWindow.isFullScreen() : false;
   });
 
-  // Settings → Appearance → Interface scale: percent 90–125, clamped and rounded to steps of 5.
+  // Settings → Appearance → Interface scale: percent 90–110, clamped and rounded to steps of 5.
   ipcMain.handle('window:set-zoom', async (_event, pct) => {
     const rounded = typeof pct === 'number' && Number.isFinite(pct) ? Math.round(pct / 5) * 5 : 100;
-    const clamped = Math.min(125, Math.max(90, rounded));
+    const clamped = Math.min(110, Math.max(90, rounded));
     try {
       if (mainWindow && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
         mainWindow.webContents.setZoomFactor(clamped / 100);

@@ -23,10 +23,9 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsToggleRow,
-  Slider,
   TRANSITION,
 } from "./kit";
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "@/lib/zoom";
+import { ZOOM_STOPS } from "@/lib/zoom";
 
 /** Settings → Appearance: accent, font, sidebar density, reduce motion + the saved chat context meter. */
 
@@ -126,19 +125,16 @@ export function AppearancePage() {
         {zoomAvailable ? (
           <SettingsRow
             title="Interface scale"
-            description="Makes the whole interface larger or smaller. Ctrl/Cmd + and − step it, Ctrl/Cmd 0 resets to 100%."
+            description="Makes the whole interface larger or smaller (90%–110%). Ctrl/Cmd + and − step it, Ctrl/Cmd 0 resets to 100%."
             control={
-              <Slider
+              <Segmented
                 ariaLabel="Interface scale"
-                value={appearance.interface_zoom}
-                min={ZOOM_MIN}
-                max={ZOOM_MAX}
-                step={ZOOM_STEP}
+                value={String(appearance.interface_zoom)}
                 onChange={(v) => {
-                  const next = Math.round(v / ZOOM_STEP) * ZOOM_STEP;
+                  const next = Number(v);
                   if (next !== appearance.interface_zoom) void save({ interface_zoom: next });
                 }}
-                valueText={`${appearance.interface_zoom}%`}
+                options={ZOOM_STOPS.map((z) => ({ value: String(z), label: `${z}%` }))}
               />
             }
           />

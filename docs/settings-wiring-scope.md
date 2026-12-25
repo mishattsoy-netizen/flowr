@@ -125,7 +125,7 @@ mode are their own task (B.4).
 ### Task B.3: Real interface zoom (decision 1 → option B) ✅ done
 Today `electron/main.js` pins `webContents.setZoomFactor(1.0)` on load and the only working zoom
 is an accidental zoom-out; there is no zoom-in and the Appearance slider does nothing.
-- `ui.appearance.interface_zoom` (90–125, step 5, default 100) drives real Electron zoom:
+- `ui.appearance.interface_zoom` (90–110, step 5, default 100; shown as 90/95/100/105/110 pills) drives real Electron zoom:
   `webContents.setZoomFactor(pct / 100)` over IPC — applied at window load and live when the
   slider moves. Web build: hide the slider.
 - Make zoom usable: Ctrl/Cmd `+`, `−`, `0` (reset to 100%) handled in the renderer, updating

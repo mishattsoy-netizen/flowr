@@ -233,8 +233,8 @@ export const FlowrConfig = z
             font: z.enum(['sans', 'serif']).default('sans'),
             sidebar_density: z.enum(['comfortable', 'compact']).default('comfortable'),
             reduce_motion: z.boolean().default(false),
-            /** Electron zoom factor percent (desktop only); 100 = default look. */
-            interface_zoom: z.number().int().min(90).max(125).default(100),
+            /** Electron zoom factor percent (desktop only); 90–110 in steps of 5. */
+            interface_zoom: z.number().int().min(90).max(110).default(100),
             /** Base text size in px (typography scale). */
             text_size: z.number().int().min(12).max(20).default(15),
           })

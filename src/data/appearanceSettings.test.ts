@@ -34,15 +34,15 @@ describe('appearance settings', () => {
       reduce_motion: false,
       interface_zoom: 100,
     });
-    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 112 })).toEqual({
+    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 105 })).toEqual({
       theme: 'auto',
       accent: 'violet',
       font: 'serif',
       sidebar_density: 'compact',
       reduce_motion: true,
-      interface_zoom: 110,
+      interface_zoom: 105,
     });
-    expect(normalizeAppearance({ interface_zoom: 999 }).interface_zoom).toBe(125);
+    expect(normalizeAppearance({ interface_zoom: 999 }).interface_zoom).toBe(110);
     expect(normalizeAppearance({ interface_zoom: 10 }).interface_zoom).toBe(90);
   });
 
@@ -64,7 +64,7 @@ describe('appearance settings', () => {
     vi.stubGlobal('document', doc);
     vi.stubGlobal('window', { flowrDesktop: { setZoom } });
 
-    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 115 });
+    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 105 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.violet);
     expect(props.get('--brand-blue-rgb')).toBe(hexToRgb(ACCENT_COLORS.violet));
     // Chat font is an attribute (only the AI's chat replies change), not an app-wide --font-sans swap.
@@ -73,9 +73,9 @@ describe('appearance settings', () => {
     expect(attrs.get('data-accent')).toBe('violet');
     expect(attrs.get('data-sidebar-density')).toBe('compact');
     expect(attrs.get('data-reduce-motion')).toBe('true');
-    expect(attrs.get('data-interface-zoom')).toBe('115');
+    expect(attrs.get('data-interface-zoom')).toBe('105');
     // Real Electron zoom: the bridge receives the percent.
-    expect(setZoom).toHaveBeenCalledWith(115);
+    expect(setZoom).toHaveBeenCalledWith(105);
 
     applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.blue);

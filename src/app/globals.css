@@ -281,6 +281,29 @@ samp,
    Code, tables and KaTeX keep their own fonts (explicit classes override the inherited family). */
 html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md {
   font-family: var(--font-display);
+  font-size: 16px;
+}
+/* The serif reads smaller at the same px than DM Sans — nudge body copy and headings up ~1px. */
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md p {
+  font-size: 16px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md h2 {
+  font-size: 22px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md h3 {
+  font-size: 18.5px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md h4 {
+  font-size: 17px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md h5 {
+  font-size: 16px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md h6 {
+  font-size: 15.5px;
+}
+html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md table {
+  font-size: 15px;
 }
 html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md .font-mono,
 html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md code,

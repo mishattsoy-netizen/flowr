@@ -444,8 +444,8 @@ export async function PUT(req: Request): Promise<Response> {
         nextApp.reduce_motion = a.reduce_motion;
       }
       if (a.interface_zoom !== undefined) {
-        if (typeof a.interface_zoom !== 'number' || !Number.isFinite(a.interface_zoom) || ![90, 95, 100, 105, 110, 115, 120, 125].includes(a.interface_zoom)) {
-          return fail(400, 'ui.appearance.interface_zoom must be 90 to 125 in steps of 5.');
+        if (typeof a.interface_zoom !== 'number' || !Number.isFinite(a.interface_zoom) || ![90, 95, 100, 105, 110].includes(a.interface_zoom)) {
+          return fail(400, 'ui.appearance.interface_zoom must be 90 to 110 in steps of 5.');
         }
         nextApp.interface_zoom = a.interface_zoom;
       }

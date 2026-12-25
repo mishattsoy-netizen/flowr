@@ -312,7 +312,7 @@ describe('/api/local/config', () => {
           notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false },
           usage: { budget: 12.345, warn_pct: 90 },
           updates: { auto: false, channel: 'beta' },
-          ui: { startup: { view: 'home' }, confirm_delete: false, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 125, text_size: 18 } },
+          ui: { startup: { view: 'home' }, confirm_delete: false, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 } },
         }),
       ),
     );
@@ -322,13 +322,13 @@ describe('/api/local/config', () => {
     expect(put.updates).toEqual({ auto: false, channel: 'beta' });
     expect(put.ui.startup).toEqual({ view: 'home' });
     expect(put.ui.confirm_delete).toBe(false);
-    expect(put.ui.appearance).toEqual({ theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 125, text_size: 18 });
+    expect(put.ui.appearance).toEqual({ theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 });
 
     // Persisted on disk and survives a fresh GET.
     const g1 = await body(await configRoute.GET());
     expect(g1.profile.name).toBe('Misha');
     expect(g1.ui.confirm_delete).toBe(false);
-    expect(g1.ui.appearance.interface_zoom).toBe(125);
+    expect(g1.ui.appearance.interface_zoom).toBe(110);
     expect(g1.notifications.reminder_lead_min).toBe(60);
     expect(g1.updates.channel).toBe('beta');
     expect(g1.ui.chat.tool_cards).toBe('keep');

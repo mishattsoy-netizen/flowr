@@ -1,10 +1,10 @@
 /**
- * Interface zoom (Settings → Appearance → Interface scale): 90–125% in steps of 5.
- * Pure helpers so the slider, the Ctrl/Cmd + − 0 keys and the Electron IPC all agree.
+ * Interface zoom (Settings → Appearance → Interface scale): 90–110% in steps of 5.
+ * Pure helpers so the pill selector, the Ctrl/Cmd + − 0 keys and the Electron IPC all agree.
  */
 
 export const ZOOM_MIN = 90;
-export const ZOOM_MAX = 125;
+export const ZOOM_MAX = 110;
 export const ZOOM_STEP = 5;
 export const ZOOM_DEFAULT = 100;
 
@@ -13,7 +13,7 @@ export const ZOOM_STOPS: number[] = Array.from(
   (_, i) => ZOOM_MIN + i * ZOOM_STEP,
 );
 
-/** Round to the nearest 5% step and clamp to 90–125; non-numbers fall back to 100. */
+/** Round to the nearest 5% step and clamp to 90–110; non-numbers fall back to 100. */
 export function clampZoom(pct: unknown): number {
   if (typeof pct !== "number" || !Number.isFinite(pct)) return ZOOM_DEFAULT;
   const stepped = Math.round(pct / ZOOM_STEP) * ZOOM_STEP;
