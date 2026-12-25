@@ -44,10 +44,8 @@ const PSEUDO_TITLES: Record<string, string> = {
 /** Code-mode dock panels stacked under the workspace column in split view (5m.8b). */
 export type DockPanelId = 'terminal' | 'plan'
 export interface DockPanelState {
-  /** Expanded (false = collapsed to its summary header). */
+  /** Expanded (false = collapsed to its summary header). Docks cannot be hidden — only collapsed. */
   open: boolean
-  /** Hidden with the × button (a restore chip takes its slot). */
-  hidden: boolean
   /** Height as a fraction of the workspace column height (used while expanded). */
   fraction: number
 }
@@ -56,27 +54,46 @@ export interface DockState {
   plan: DockPanelState
 }
 export const DOCK_DEFAULTS: DockState = {
-  terminal: { open: true, hidden: false, fraction: 0.35 },
-  plan: { open: true, hidden: false, fraction: 0.15 },
+  terminal: { open: true, fraction: 0.35 },
+  plan: { open: true, fraction: 0.15 },
 }
 const DOCK_MIN_FRACTION = 0.12
-const DOCK_MAX_FRACTION = 0.7
+/** Docks together may use at most half of the workspace column, so the workspace card always
+ *  keeps at least 50% of the column height. */
+const DOCK_MAX_TOTAL = 0.5
+
+/** Enforce the dock bounds: each dock 12–50 % of the column, open docks together ≤ 50 % (workspace ≥ 50 %). */
+export function clampDock(dock: DockState): DockState {
+  const t: DockPanelState = { ...dock.terminal }
+  const p: DockPanelState = { ...dock.plan }
+  t.fraction = Math.min(DOCK_MAX_TOTAL, Math.max(DOCK_MIN_FRACTION, t.fraction))
+  p.fraction = Math.min(DOCK_MAX_TOTAL, Math.max(DOCK_MIN_FRACTION, p.fraction))
+  if (t.open && p.open && t.fraction + p.fraction > DOCK_MAX_TOTAL) {
+    // Shrink the taller one first so the opened panel keeps its height.
+    const excess = t.fraction + p.fraction - DOCK_MAX_TOTAL
+    if (t.fraction >= p.fraction) {
+      t.fraction = Math.max(DOCK_MIN_FRACTION, t.fraction - excess)
+      if (t.fraction + p.fraction > DOCK_MAX_TOTAL) p.fraction = Math.max(DOCK_MIN_FRACTION, DOCK_MAX_TOTAL - t.fraction)
+    } else {
+      p.fraction = Math.max(DOCK_MIN_FRACTION, p.fraction - excess)
+      if (t.fraction + p.fraction > DOCK_MAX_TOTAL) t.fraction = Math.max(DOCK_MIN_FRACTION, DOCK_MAX_TOTAL - p.fraction)
+    }
+  }
+  return { terminal: t, plan: p }
+}
 
 function sanitizeDock(raw: unknown): DockState {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const one = (id: DockPanelId): DockPanelState => {
     const d = DOCK_DEFAULTS[id]
     const cur = src[id] && typeof src[id] === 'object' ? (src[id] as Record<string, unknown>) : {}
-    const fraction = typeof cur.fraction === 'number' && Number.isFinite(cur.fraction)
-      ? Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, cur.fraction))
-      : d.fraction
+    const fraction = typeof cur.fraction === 'number' && Number.isFinite(cur.fraction) ? cur.fraction : d.fraction
     return {
       open: typeof cur.open === 'boolean' ? cur.open : d.open,
-      hidden: typeof cur.hidden === 'boolean' ? cur.hidden : d.hidden,
       fraction,
     }
   }
-  return { terminal: one('terminal'), plan: one('plan') }
+  return clampDock({ terminal: one('terminal'), plan: one('plan') })
 }
 
 export function paneEntityTitle(entityId: string): string {
@@ -157,8 +174,6 @@ interface PaneStore {
   focusForward: () => void
   /** Patch one dock panel (collapse / hide / resize); persisted. */
   setDockPanel: (id: DockPanelId, patch: Partial<DockPanelState>) => void
-  /** Bring a hidden dock panel back and expand it. */
-  reopenDockPanel: (id: DockPanelId) => void
 }
 
 /**
@@ -358,16 +373,11 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
 
   setDockPanel: (id, patch) => {
     const cur = get().dock
-    const nextPanel: DockPanelState = { ...cur[id], ...patch }
-    nextPanel.fraction = Math.min(DOCK_MAX_FRACTION, Math.max(DOCK_MIN_FRACTION, nextPanel.fraction))
-    const dock: DockState = { ...cur, [id]: nextPanel }
+    const dock: DockState = clampDock({ ...cur, [id]: { ...cur[id], ...patch } })
     set({ dock })
     persist(get().tabs, get().activeId, dock)
   },
 
-  reopenDockPanel: (id) => {
-    get().setDockPanel(id, { hidden: false, open: true })
-  },
 }))
 
 function addNormalTabFor(state: PaneStore, target: PaneTarget) {

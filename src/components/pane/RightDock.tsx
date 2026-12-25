@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, ListChecks, Loader2, Square, Terminal, X } from 'lucide-react'
+import { ChevronRight, ListChecks, Loader2, Square, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePaneStore, type DockPanelId, type DockPanelState } from '@/data/paneStore'
 import { useChatStore, type UiMessage } from '@/data/chatStore'
@@ -97,14 +97,12 @@ function PanelHeader({
   summary,
   open,
   onToggle,
-  onHide,
 }: {
   icon: React.ReactNode
   title: string
   summary: string
   open: boolean
   onToggle: () => void
-  onHide: () => void
 }) {
   return (
     <div className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 pr-1">
@@ -122,48 +120,7 @@ function PanelHeader({
           strokeWidth={2}
         />
       </button>
-      <button
-        type="button"
-        aria-label={`Hide ${title}`}
-        title="Hide"
-        onClick={onHide}
-        className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-      >
-        <X className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
     </div>
-  )
-}
-
-function ClosedBar({
-  id,
-  icon,
-  title,
-  onShow,
-}: {
-  id: DockPanelId
-  icon: React.ReactNode
-  title: string
-  onShow: () => void
-}) {
-  // Hidden docks are a ghost slot: dashed, transparent, dimmed — clearly different from a
-  // collapsed dock (which stays a solid card header with its summary, chevron and ×).
-  return (
-    <button
-      type="button"
-      onClick={onShow}
-      aria-label={`Show ${title}`}
-      data-dock-panel={id}
-      data-dock-state="closed"
-      className="group flex h-8 w-full min-w-0 shrink-0 items-center gap-1.5 rounded-[12px] border border-dashed border-[var(--bone-15)] bg-transparent pl-2.5 pr-2 text-left transition-colors hover:border-[var(--bone-25)] hover:bg-[var(--bone-3)]"
-    >
-      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-25)]">{icon}</span>
-      <span className="shrink-0 text-[12.5px] font-medium text-[var(--bone-40)]">{title}</span>
-      <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-25)]">hidden</span>
-      <span className="shrink-0 rounded-[6px] px-1.5 py-[3px] text-[11px] font-medium leading-none text-[var(--bone-40)] transition-colors group-hover:text-[var(--bone-90)]">
-        Show
-      </span>
-    </button>
   )
 }
 
@@ -171,7 +128,6 @@ function ClosedBar({
 export function WorkspaceDock() {
   const dock = usePaneStore((s) => s.dock)
   const setDockPanel = usePaneStore((s) => s.setDockPanel)
-  const reopenDockPanel = usePaneStore((s) => s.reopenDockPanel)
   const messages = useChatStore((s) => s.messages)
   const isStreaming = useChatStore((s) => s.isStreaming)
 
@@ -234,7 +190,7 @@ export function WorkspaceDock() {
     document.documentElement.classList.add('flowr-cursor-row-resize')
     document.body.style.userSelect = 'none'
     const onMove = (ev: MouseEvent) =>
-      setDockPanel(id, { fraction: startFrac + (startY - ev.clientY) / height, open: true, hidden: false })
+      setDockPanel(id, { fraction: startFrac + (startY - ev.clientY) / height, open: true })
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
@@ -302,25 +258,6 @@ export function WorkspaceDock() {
   }
 
   const renderPanel = (id: DockPanelId, p: DockPanelState) => {
-    if (p.hidden) {
-      return id === 'terminal' ? (
-        <ClosedBar
-          key={id}
-          id="terminal"
-          icon={<Terminal className="h-3.5 w-3.5" strokeWidth={2} />}
-          title="Terminal"
-          onShow={() => reopenDockPanel('terminal')}
-        />
-      ) : (
-        <ClosedBar
-          key={id}
-          id="plan"
-          icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2} />}
-          title="Plan & Tasks"
-          onShow={() => reopenDockPanel('plan')}
-        />
-      )
-    }
     const heightPx = Math.max(96, Math.round(p.fraction * colH))
     if (id === 'terminal') {
       const running = commands.filter((c) => c.running).length
@@ -337,7 +274,6 @@ export function WorkspaceDock() {
               summary={summary}
               open={p.open}
               onToggle={() => setDockPanel('terminal', { open: !p.open })}
-              onHide={() => setDockPanel('terminal', { hidden: true })}
             />
             {p.open ? (
               <div className={cn('min-h-0 flex-1 overflow-y-auto', commands.length ? 'border-t border-[var(--bone-6)]' : '')}>
@@ -427,7 +363,6 @@ export function WorkspaceDock() {
             summary={summary}
             open={p.open}
             onToggle={() => setDockPanel('plan', { open: !p.open })}
-            onHide={() => setDockPanel('plan', { hidden: true })}
           />
           {p.open ? (
             <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)] px-2.5 py-2">

@@ -575,3 +575,7 @@ Rename plan:
 ## 2026-12-25 — Dock polish: constant gutters, closed docks as slim bars
 - Each dock slot is always preceded by its 8 px gutter (`h-2`, `flowr-resizer-line-h` — the horizontal twin of the split handle: 2 px line on hover after 380 ms, 4 px blue while dragging), whether the dock is open, collapsed or closed — the gap between the workspace card / Plan / Terminal never disappears and the resize bar always has its slot. Dragging a collapsed/closed slot's bar opens (and un-hides) it.
 - Closed docks (`×`) no longer render a small chip: they render as a slim card row in the same style as a dock header (`ClosedBar`: icon + title + muted "hidden" + "Show"), full width, h-8, so a single closed dock reads as a row rather than a stray button. Clicking it restores the panel.
+
+## 2026-12-25 — Docks: collapse only (no hide), workspace floor 50%
+- Removed the hide (×) feature from the Code-mode docks: `DockPanelState` is `{ open, fraction }` only, `reopenDockPanel` and `ClosedBar` are gone, the panel header keeps just the collapse chevron, and old persisted `hidden` flags are ignored on load (docks always visible, at worst collapsed). `sanitizeDock` / `setDockPanel` run through `clampDock`.
+- `clampDock`: each dock 12–50 % of the workspace column height, and open docks together ≤ 50 %, so the workspace card always keeps at least half of the column. With both expanded, the taller dock gives way first; collapsing one dock lets the other grow to the full 50 % budget. Covered by `src/data/paneStore.dock.test.ts`.
