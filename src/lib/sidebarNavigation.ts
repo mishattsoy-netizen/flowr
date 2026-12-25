@@ -35,6 +35,13 @@ function prependHeaderKey(key: string): void {
   useStore.setState({ headerTabOrder: [key, ...st.headerTabOrder.filter((k) => k !== key)] })
 }
 
+function removeHeaderKey(key: string): void {
+  if (!key) return
+  const st = useStore.getState()
+  if (!st.headerTabOrder.includes(key)) return
+  useStore.setState({ headerTabOrder: st.headerTabOrder.filter((k) => k !== key) })
+}
+
 function swapHeaderKey(oldKey: string, newKey: string): void {
   if (!oldKey || !newKey || oldKey === newKey) return
   const st = useStore.getState()
@@ -135,8 +142,14 @@ function replaceDocWithChat(oldDocId: string, chatId: string): void {
   cts.hydrate()
   const openIds = useChatTabsStore.getState().openIds
   if (openIds.includes(chatId)) {
-    // Chat tab is already open — focus it; keep the document tab open too.
-    useStore.setState({ activeTabId: null, activeEntityId: 'chat' })
+    // Chat tab is already open — focus it and close the focused document tab (replace it).
+    const st = useStore.getState()
+    useStore.setState({
+      openTabIds: st.openTabIds.filter((id) => id !== oldDocId),
+      activeTabId: null,
+      activeEntityId: 'chat',
+    })
+    removeHeaderKey(docHeaderKey(oldDocId))
     return
   }
   useChatTabsStore.getState().add(chatId)
@@ -313,6 +326,19 @@ export function selectSidebarChat(chatId: string): void {
       useStore.getState().setActiveEntityId('chat', { keepTabs: true })
       useStore.getState().setSplitActiveColumn(col)
     } else {
+      // Fullscreen: if a document tab is focused, replace it with this chat tab.
+      const focusedDoc =
+        st.activeEntityId && !isMainPageId(st.activeEntityId) && st.openTabIds.includes(st.activeEntityId)
+          ? st.activeEntityId
+          : null
+      if (focusedDoc) {
+        useStore.setState({
+          openTabIds: st.openTabIds.filter((id) => id !== focusedDoc),
+          activeTabId: null,
+          activeEntityId: 'chat',
+        })
+        removeHeaderKey(docHeaderKey(focusedDoc))
+      }
       void cs.openChat(chatId)
       useStore.getState().setActiveEntityId('chat', { keepTabs: true })
       useStore.setState({ activeTabId: null })

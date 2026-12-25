@@ -17,6 +17,7 @@ import type { ChatSummary } from '@/lib/vault/repo/types'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 import { buildHeaderOrder, chatHeaderKey, parseHeaderKey } from '@/lib/headerTabs'
 import { ChatTabContextMenu, type ChatTabMenuTarget } from './ChatTabContextMenu'
+import { useChatSwitchStore } from '@/data/chatSwitchStore'
 
 export interface SessionDot {
   cls: string
@@ -112,6 +113,8 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
   const conversations = useChatStore((s) => s.conversations)
   const conversationsLoading = useChatStore((s) => s.conversationsLoading)
   const activeChatId = useChatStore((s) => s.activeChatId)
+  const pendingActiveId = useChatSwitchStore((s) => s.pendingActiveId)
+  const shownActiveChatId = pendingActiveId ?? activeChatId
   const mode = useChatStore((s) => s.mode)
   const sessions = useChatStore((s) => s.sessions)
   const openIds = useChatTabsStore((s) => s.openIds)
@@ -159,16 +162,16 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     }
     for (const id of openIds) {
       const conv = conversations.find((c) => c.id === id) as ConvExtras | undefined
-      if (conv) pushChat(conv, mode !== 'temp' && activeChatId === id)
+      if (conv) pushChat(conv, mode !== 'temp' && shownActiveChatId === id)
     }
     // If the conversation list hasn't caught up yet, keep the ACTIVE chat's own open tab visible.
     // Never synthesize an active id that is not in openIds — during a chat-tab replacement it is
     // the old chat id while the new one loads, which would briefly add a phantom tab and shift the strip.
-    if (mode === 'chat' && activeChatId && openIds.includes(activeChatId) && !seen.has(activeChatId)) {
-      seen.add(activeChatId)
-      const conv = conversations.find((c) => c.id === activeChatId) as ConvExtras | undefined
+    if (mode === 'chat' && shownActiveChatId && openIds.includes(shownActiveChatId) && !seen.has(shownActiveChatId)) {
+      seen.add(shownActiveChatId)
+      const conv = conversations.find((c) => c.id === shownActiveChatId) as ConvExtras | undefined
       list.push({
-        key: activeChatId,
+        key: shownActiveChatId,
         kind: 'chat',
         title: stripHtml(conv?.title || 'Untitled chat'),
         active: true,
@@ -191,7 +194,13 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
       .filter((id): id is string => !!id)
     const ordered = orderedKeys.map((k) => byKey.get(k)).filter((t): t is SessionTab => !!t)
     return ordered.length === list.length ? ordered : list
-  }, [openIds, conversations, activeChatId, mode, sessions, interrupted, headerTabOrder])
+  }, [openIds, conversations, shownActiveChatId, mode, sessions, interrupted, headerTabOrder])
+
+  useEffect(() => {
+    if (pendingActiveId && activeChatId === pendingActiveId) {
+      useChatSwitchStore.getState().setPendingActiveId(null)
+    }
+  }, [pendingActiveId, activeChatId])
 
   return { visible: tabs.length >= 2, tabs }
 }

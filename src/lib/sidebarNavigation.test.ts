@@ -96,12 +96,12 @@ describe('sidebar tab workflow', () => {
     expect(s.activeTabId).toBe('b');
   });
 
-  it('switching to an already-open chat focuses its tab without closing the current document tab', () => {
+  it('clicking an already-open chat replaces the focused document tab', () => {
     useChatTabsStore.setState({ openIds: ['chat-a'], hydrated: true } as any);
     Object.assign(chatState, { mode: 'chat', activeChatId: 'chat-a' });
     selectSidebarChat('chat-a');
     const s = useStore.getState();
-    expect(s.openTabIds).toEqual(['a', 'b']);
+    expect(s.openTabIds).toEqual(['b']);
     expect(useChatTabsStore.getState().openIds).toEqual(['chat-a']);
     expect(s.activeEntityId).toBe('chat');
   });

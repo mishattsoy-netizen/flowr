@@ -9,6 +9,11 @@ import { chatHeaderKey, isMainPageId } from '@/lib/headerTabs'
 /** Last chat session that was visibly open — lets direct openChat() calls replace the focused
  *  chat tab instead of piling up a new header tab for every clicked chat. */
 let lastVisibleChatId: string | null = null
+const lastVisibleDoc: { fullscreen: string | null; left: string | null; right: string | null } = {
+  fullscreen: null,
+  left: null,
+  right: null,
+}
 
 function swapHeaderKey(oldKey: string, newKey: string): void {
   if (!oldKey || !newKey || oldKey === newKey) return
@@ -28,7 +33,8 @@ function swapHeaderKey(oldKey: string, newKey: string): void {
  * without going through the sidebar tab workflow — this guard reconciles the header tabs after
  * any store change.
  */
-export function ensureVisibleTabInvariant(): void {
+export function ensureVisibleTabInvariant(opts: { reconcileChat?: boolean } = {}): void {
+  const reconcileChat = opts.reconcileChat !== false
   const st = useStore.getState()
   const cs = useChatStore.getState()
   const cts = useChatTabsStore.getState()
@@ -38,42 +44,56 @@ export function ensureVisibleTabInvariant(): void {
     ? st.splitViewLeftId === 'chat' || st.splitViewRightId === 'chat'
     : st.activeEntityId === 'chat'
 
-  if (chatVisible && cs.mode === 'chat' && cs.activeChatId) {
-    const cur = cs.activeChatId
-    const liveCts = useChatTabsStore.getState()
-    if (!liveCts.openIds.includes(cur)) {
-      const prev = lastVisibleChatId
-      if (prev === cur) {
-        // Transient during a sidebar chat replacement: the old tab was already swapped for the
-        // new chat id and activeChatId is about to update — do not resurrect the old tab.
-      } else if (prev && liveCts.openIds.includes(prev)) {
-        // A chat is already focused and this switch didn't create a new tab explicitly
-        // (e.g. chat history popup / command palette) → replace it, keep tab count stable.
-        liveCts.replaceTab(prev, cur)
-        swapHeaderKey(chatHeaderKey(prev), chatHeaderKey(cur))
-      } else {
-        liveCts.add(cur)
+  if (reconcileChat) {
+    if (chatVisible && cs.mode === 'chat' && cs.activeChatId) {
+      const cur = cs.activeChatId
+      const liveCts = useChatTabsStore.getState()
+      if (!liveCts.openIds.includes(cur)) {
+        const prev = lastVisibleChatId
+        if (prev === cur) {
+          // Transient during a sidebar chat replacement: the old tab was already swapped for the
+          // new chat id and activeChatId is about to update — do not resurrect the old tab.
+        } else if (prev && liveCts.openIds.includes(prev)) {
+          // A chat is already focused and this switch didn't create a new tab explicitly
+          // (e.g. chat history popup / command palette) → replace it, keep tab count stable.
+          liveCts.replaceTab(prev, cur)
+          swapHeaderKey(chatHeaderKey(prev), chatHeaderKey(cur))
+        } else {
+          liveCts.add(cur)
+        }
       }
+      lastVisibleChatId = cur
+    } else if (chatVisible && (cs.mode === 'new' || cs.mode === 'temp')) {
+      lastVisibleChatId = cs.mode
     }
-    lastVisibleChatId = cur
-  } else if (chatVisible && (cs.mode === 'new' || cs.mode === 'temp')) {
-    lastVisibleChatId = cs.mode
-  } else if (!chatVisible) {
-    lastVisibleChatId = null
   }
+  if (!chatVisible) lastVisibleChatId = null
 
   if (!st.splitViewActive && st.activeEntityId === 'chat' && st.activeTabId !== null) {
     useStore.setState({ activeTabId: null })
   }
 
   const ensureDoc = (id: string | null | undefined, col?: 'left' | 'right') => {
-    if (!id || id === 'chat' || id === 'browser' || id === 'launcher' || isMainPageId(id)) return
+    const slot = col ?? 'fullscreen'
+    if (!id || id === 'chat' || id === 'browser' || id === 'launcher' || isMainPageId(id)) {
+      lastVisibleDoc[slot] = null
+      return
+    }
     const live = useStore.getState()
     const entity = live.entities.find((e) => e.id === id)
-    if (!entity || (entity.type !== 'note' && entity.type !== 'canvas')) return
+    if (!entity || (entity.type !== 'note' && entity.type !== 'canvas')) {
+      lastVisibleDoc[slot] = null
+      return
+    }
     if (!live.openTabIds.includes(id)) {
+      if (lastVisibleDoc[slot] === id) {
+        // Transient during a sidebar split replacement: the tab was just swapped for the new
+        // note id and the column entity is about to update — don't resurrect the old note tab.
+        return
+      }
       useStore.setState({ openTabIds: [...live.openTabIds, id] })
     }
+    lastVisibleDoc[slot] = id
     if (!live.splitViewActive) {
       if (live.activeTabId !== id || live.activeEntityId !== id) {
         useStore.setState({ activeTabId: id, activeEntityId: id })
@@ -105,16 +125,14 @@ export function TabVisibilityGuard() {
         s.splitViewRightId !== prev.splitViewRightId ||
         s.splitActiveColumn !== prev.splitActiveColumn
       ) {
-        ensureVisibleTabInvariant()
+        ensureVisibleTabInvariant({ reconcileChat: false })
       }
     })
     const unsubChat = useChatStore.subscribe((s, prev) => {
-      if (
-        s.activeChatId !== prev.activeChatId ||
-        s.mode !== prev.mode ||
-        s.conversations !== prev.conversations
-      ) {
+      if (s.activeChatId !== prev.activeChatId || s.mode !== prev.mode) {
         ensureVisibleTabInvariant()
+      } else if (s.conversations !== prev.conversations) {
+        ensureVisibleTabInvariant({ reconcileChat: false })
       }
     })
     return () => {

@@ -16,6 +16,7 @@ import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 import { currentViewContext } from '@/data/viewContext'
 import { applyUiAction } from '@/data/paneActions'
 import { useChatTabsStore } from '@/data/chatTabsStore'
+import { useChatSwitchStore } from '@/data/chatSwitchStore'
 import { useStore } from '@/data/store'
 import { chatHeaderKey } from '@/lib/headerTabs'
 
@@ -1205,6 +1206,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     newChat: () => {
       openChatSeq += 1
+      useChatSwitchStore.getState().setPendingActiveId(null)
       const st = get()
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
@@ -1228,6 +1230,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     startTempChat: () => {
       openChatSeq += 1
+      useChatSwitchStore.getState().setPendingActiveId(null)
       const st = get()
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
@@ -1294,6 +1297,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
+      try {
+        // Highlight the target tab immediately while the transcript loads (note-tab-like switch).
+        if (id !== st.activeChatId || st.mode !== 'chat') useChatSwitchStore.getState().setPendingActiveId(id)
+      } catch {
+        /* other store unavailable */
+      }
       if (oldKey !== id) stashOnLeave(oldKey, st.messages, oldSess)
       const liveSess = st.sessions[id]
       const liveBuf = backgroundMessages.get(id)
@@ -1301,6 +1310,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (sessions[id]) sessions[id] = { ...clearInterruptedError(sessions[id]), unread: false }
       if (oldKey === id && oldSess?.isStreaming) {
         set({ sessions })
+        useChatSwitchStore.getState().setPendingActiveId(null)
         return
       }
       if (liveSess && liveBuf) {
@@ -1329,6 +1339,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
           approvalOverride: null,
         })
+        useChatSwitchStore.getState().setPendingActiveId(null)
         return
       }
       // No live buffer: disk is the source of truth. Fetch first so the previous chat stays on screen
@@ -1363,9 +1374,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
           agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
           approvalOverride: null,
         })
+        useChatSwitchStore.getState().setPendingActiveId(null)
         const attached = await attachActiveTurn(id)
         if (!attached && get().activeChatId === id) await loadRecoveryFor(id)
       } catch (e) {
+        if (useChatSwitchStore.getState().pendingActiveId === id) {
+          useChatSwitchStore.getState().setPendingActiveId(null)
+        }
         if (isChatNotFound(e)) {
           // Deleted on disk (or already gone): drop the stale row and show the deleted-chat notice.
           const title = get().conversations.find((c) => c.id === id)?.title ?? 'Chat'
