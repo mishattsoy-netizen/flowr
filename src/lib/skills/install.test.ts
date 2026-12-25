@@ -21,6 +21,7 @@ const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-notes',
 const DESIGN = [
   'design-audit',
   'design-brief',
+  'design-curator',
   'design-dashboard',
   'design-diagram',
   'design-document',

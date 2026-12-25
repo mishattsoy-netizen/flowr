@@ -42,7 +42,7 @@ afterEach(async () => {
 describe('GET/POST /api/vault/skills', () => {
   it('GET returns the installed skills with metadata', async () => {
     const j = await body(await skillsRoute.GET());
-    expect(j.skills).toHaveLength(34);
+    expect(j.skills).toHaveLength(35);
     const deep = j.skills.find((s: Any) => s.name === 'deep-research');
     expect(deep).toMatchObject({ bundle: 'core', source: 'bundled', enabled: true, path: 'skills/deep-research/SKILL.md' });
     expect(deep.description).toMatch(/^Use when/);
@@ -108,11 +108,11 @@ describe('GET/POST /api/vault/skills', () => {
     expect(coding.skills.map((s: Any) => s.name)).toEqual(
       expect.arrayContaining(['subagent-driven-development', 'dispatching-parallel-agents', 'receiving-code-review', 'finishing-a-branch']),
     );
-    expect(j.skills).toHaveLength(34);
+    expect(j.skills).toHaveLength(35);
     const design = j.bundles.find((b: Any) => b.bundle === 'design');
-    expect(design.skills).toHaveLength(11);
+    expect(design.skills).toHaveLength(12);
     expect(design.skills.map((s: Any) => s.name)).toEqual(
-      expect.arrayContaining(['design-workflow', 'design-foundations', 'design-audit', 'design-web', 'design-slides']),
+      expect.arrayContaining(['design-workflow', 'design-foundations', 'design-audit', 'design-web', 'design-slides', 'design-curator']),
     );
   });
 });

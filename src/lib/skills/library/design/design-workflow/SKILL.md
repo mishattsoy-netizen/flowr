@@ -8,7 +8,7 @@ version: 1
 
 # Design Workflow — Router and Gates
 
-Any visual deliverable goes through four gates: **system → brief → medium skill → audit**. Skipping a gate is how generic AI output happens. This skill is the router; read it first, then the named skills.
+Any visual deliverable goes through four gates — **system → brief → medium skill → audit** — and closes with a **learning gate** (feedback becomes taste memory via `design-curator`). Skipping a gate is how generic AI output happens. This skill is the router; read it first, then the named skills.
 
 ## When to Use
 
@@ -27,6 +27,7 @@ Any visual deliverable goes through four gates: **system → brief → medium sk
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.
 5. Run `design-audit` on the actual output (red-flag pass, token compliance, contrast, real-size check) and fix every hit before delivering.
 6. Open the result in the pane (`open_in_split`) and cite the file; report audit pass/fail honestly.
+7. **Learning gate** (`design-curator`): after the user reacts — praise, correction, repeated edit, dissatisfaction — save/patch one durable taste note automatically (never wait for "remember this"); promote repeated corrections to hard preferences in the system Do/Don't.
 
 Medium skills (read exactly the matching one, plus `design-foundations`):
 
@@ -39,6 +40,7 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 | Poster, flyer, social post, carousel, thumbnail | `design-graphics` |
 | Diagram, flowchart, architecture, mind map | `design-diagram` |
 | New/updated system, brand tokens, “make it look like this” | `design-system-builder`, `design-brief` |
+| Feedback / corrections / tidying own content (taste memory, skills, systems, memories) | `design-curator` |
 
 ## Common rationalizations
 
@@ -47,6 +49,7 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 | "It's small, I'll skip the brief." | A poster has less room, not more tolerance. The brief is 3 lines. |
 | "I know the system already." | Read it; defaults drift between turns. |
 | "I'll audit after the user reacts." | Audit is part of building, not a follow-up. |
+| "I'll remember their feedback next time." | Next time is a new context. Write the taste note now (`design-curator`). |
 | "The user gave a screenshot, I'll just copy it." | Copy the structure via a saved system (palette by role, type pairing, spacing), not one-off values. |
 
 ## Red flags
@@ -64,3 +67,4 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 3. Brief gate: write audience, medium, 3 tone adjectives, one bold move.
 4. Build gate: follow the medium skill's layout skeletons and component recipes; tokens only.
 5. Audit gate: run `design-audit`, fix hits, re-check at real size, then open and deliver.
+6. Learning gate: capture the user's reaction as a durable taste note (`design-curator`); repeated correction → hard preference.
