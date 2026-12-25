@@ -39,6 +39,7 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BUDGET_COLORS } from '@/components/memory/BudgetBar'
+import { TONES } from '@/lib/palette'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
@@ -270,9 +271,10 @@ function ContextRing({
         { key: 'instructions', label: 'Instructions', tokens: Math.max(0, seg.instructions), color: BUDGET_COLORS.instructions },
         { key: 'skills', label: 'Skills', tokens: Math.max(0, seg.skills), color: BUDGET_COLORS.skills },
         { key: 'memories', label: 'Memories', tokens: Math.max(0, seg.memories), color: BUDGET_COLORS.memories },
-        { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: BUDGET_COLORS.history },
+        // History is the fastest-growing, least valuable context — grey it out.
+        { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: TONES.gray },
       ]
-    : [{ key: 'history', label: 'History', tokens: Math.max(0, info.used), color: BUDGET_COLORS.history }];
+    : [{ key: 'history', label: 'History', tokens: Math.max(0, info.used), color: TONES.gray }];
   const hoveredSeg = hoverSeg ? contextSegments.find(segm => segm.key === hoverSeg) || null : null;
 
   return (
