@@ -202,11 +202,11 @@ function MenuItemComponent({
         {item.icon && <div className="w-4 h-4 shrink-0">{item.icon}</div>}
         <span className="flex-1 text-left tracking-wide">{item.label}</span>
         {item.kbd && (
-          <span className="ml-2 shrink-0 rounded-[4px] px-1.5 py-[1px] text-[11px] leading-none tracking-wide text-[var(--bone-45)]">
+          <span className="ml-2 shrink-0 rounded-[4px] px-1.5 py-[1px] text-[11px] leading-none tracking-wide text-[var(--bone-35)]">
             {item.kbd}
           </span>
         )}
-        {item.selected && !item.hideCheckmark && <Check strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)] group-hover:text-[var(--bone-100)] shrink-0" />}
+        {item.selected && !item.hideCheckmark && <Check strokeWidth={2.4} className="flowr-menu-check w-3.5 h-3.5 shrink-0" />}
         {item.rightElement}
         {item.children && <ChevronRight strokeWidth={2} className={cn("w-3.5 h-3.5 opacity-70", isOpen && "rotate-90")} />}
       </div>

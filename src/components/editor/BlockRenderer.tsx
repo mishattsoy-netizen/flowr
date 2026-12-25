@@ -1989,7 +1989,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
               </div>
               <span className="flex-1 text-left font-medium tracking-wide">Description</span>
               {mediaMenu.hasDescription && (
-                <Check strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)] group-hover:text-[var(--bone-100)] shrink-0" />
+                <Check strokeWidth={2.4} className="flowr-menu-check w-3.5 h-3.5 shrink-0" />
               )}
             </button>
           )}

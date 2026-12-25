@@ -67,7 +67,7 @@ export function SpaceSwitcher() {
                   <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
                 </button>
                 {ws.id === activeSpaceId && (
-                  <Check strokeWidth={2} className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <Check strokeWidth={2.4} className="flowr-menu-check w-3.5 h-3.5 shrink-0" />
                 )}
               </div>
 

@@ -59,7 +59,7 @@ export function BrainPresetPicker({
                 <Brain className="w-3.5 h-3.5 shrink-0 text-[var(--bone-100)] opacity-40" strokeWidth={2} />
                 <span className="truncate flex-1">{b.title}</span>
                 {b.is_default && <span className="text-[10px] text-[var(--bone-30)] uppercase tracking-wide shrink-0">default</span>}
-                {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.5} />}
+                {isSelected && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
               </button>
             );
           })}

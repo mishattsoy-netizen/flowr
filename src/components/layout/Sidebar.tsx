@@ -2381,7 +2381,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             >
               <Pencil strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               Rename
-              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-45)]">R</span>
+              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">R</span>
             </button>
             <button
               onClick={() => { if (!requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
@@ -2389,7 +2389,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             >
               <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               Delete
-              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-45)]">Backspace</span>
+              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">Backspace</span>
             </button>
             {selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
               <button

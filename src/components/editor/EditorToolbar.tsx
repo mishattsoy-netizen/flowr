@@ -401,7 +401,7 @@ export function EditorToolbar({
               >
                 {s.icon}
                 <span>{s.label}</span>
-                {activeBlockStyle === s.value && <Check className="w-3.5 h-3.5 text-accent ml-auto" />}
+                {activeBlockStyle === s.value && <Check className="flowr-menu-check w-3.5 h-3.5 ml-auto" strokeWidth={2.4} />}
               </button>
             ))}
           </div>

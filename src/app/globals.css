@@ -2111,31 +2111,31 @@ a:focus:not(:focus-visible),
   color: var(--bone-35);
 }
 
-/* Compact header row for replace-view pickers (back button + title). */
-.flowr-menu-header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px 4px;
+/* Compact header row for replace-view pickers: the WHOLE row is the back button
+   (same hover row as a menu item, chevron + title inside it). */
+.flowr-menu-backrow {
+  font-weight: var(--weight-medium);
 }
-.flowr-menu-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--bone-60);
-  transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-.flowr-menu-back:hover {
-  background-color: var(--hover-bg);
-  color: var(--bone-100);
-}
-.flowr-menu-title {
+.flowr-menu-backrow .flowr-menu-title {
   font-size: 14px;
   font-weight: var(--weight-medium);
+  line-height: 1.25;
   color: var(--bone-100);
+}
+.flowr-menu-backrow svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+/* Selected checkmark inside any menu / picker — always the same blue.
+   The `.flowr-menu-item …` selectors out-rank the generic `.flowr-menu-item svg { color: inherit }`. */
+.flowr-menu-check,
+.flowr-menu-item .flowr-menu-check,
+.flowr-menu-item-danger .flowr-menu-check {
+  color: var(--menu-check);
+  opacity: 1;
 }
 
 /* Search field block — the same box in every visual popup (chat history is the reference). */
@@ -2492,6 +2492,8 @@ a:focus:not(:focus-visible),
   --menu-gap: 2px;
   --menu-pad: 4px;
   --menu-radius: 12px;
+  /* One selected-checkmark colour for every menu/picker (see .flowr-menu-check). */
+  --menu-check: #4DA3FF;
   --menu-item-height: 30px;
   --menu-item-pad-y: 5px;
   --menu-item-pad-x: 10px;

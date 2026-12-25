@@ -512,7 +512,7 @@ function ExportSelect({
             >
               {icon && <span className="shrink-0">{icon}</span>}
               <span className="truncate">{label}</span>
-              {optVal === value && <Check className="w-2.5 h-2.5 text-[var(--bone-60)] shrink-0 ml-auto" />}
+              {optVal === value && <Check className="flowr-menu-check w-2.5 h-2.5 shrink-0 ml-auto" />}
             </button>
           ))}
         </div>,
@@ -660,7 +660,7 @@ function ArrowheadDropdown({
                 {ARROWHEAD_ICONS[key] || ARROWHEAD_ICONS['none']}
               </span>
               <span>{label}</span>
-              {key === value && <Check className="w-2.5 h-2.5 text-[var(--bone-60)] shrink-0 ml-auto" />}
+              {key === value && <Check className="flowr-menu-check w-2.5 h-2.5 shrink-0 ml-auto" />}
             </button>
           ))}
         </div>,

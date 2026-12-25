@@ -137,8 +137,9 @@ export function MenuMore({
 }
 
 /**
- * Header of a replace-view picker: back chevron + view title (e.g. main list → "Model").
- * Pair with `data-menu-view="in" | "back"` on the swapped content for the slide transition.
+ * Header of a replace-view picker: the whole row is the back button (chevron + view title),
+ * hover-highlighted like a menu row. Pair with `data-menu-view="in" | "back"` on the swapped
+ * content for the slide transition.
  */
 export function MenuBackHeader({
   title,
@@ -150,12 +151,10 @@ export function MenuBackHeader({
   backLabel?: string
 }) {
   return (
-    <div className="flowr-menu-header">
-      <button type="button" aria-label={backLabel} onClick={onBack} className="flowr-menu-back">
-        <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-      </button>
+    <button type="button" onClick={onBack} aria-label={backLabel} className="flowr-menu-item flowr-menu-backrow">
+      <ChevronLeft strokeWidth={2} />
       <span className="flowr-menu-title">{title}</span>
-    </div>
+    </button>
   )
 }
 

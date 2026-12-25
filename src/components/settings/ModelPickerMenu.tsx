@@ -266,7 +266,7 @@ export function ModelPickerSelect({
                   {showNone && !q ? (
                     <button type="button" className={ROW} onClick={() => pick('')}>
                       <span className="min-w-0 flex-1 truncate text-[var(--bone-70)]">{noneLabel}</span>
-                      {!value ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
+                      {!value ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
                     </button>
                   ) : null}
                   {filtered.length === 0 ? (
@@ -296,7 +296,7 @@ export function ModelPickerSelect({
                                 </span>
                               </Tooltip>
                               <ModelCapabilityIcons meta={cfg?.modelMeta?.[o.key]} size="sm" className="ml-1" />
-                              {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
+                              {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
                             </button>
                           )
                         })}

@@ -91,7 +91,7 @@ function CheckMark() {
   return (
     <Check
       aria-hidden="true"
-      style={{ width: 12, height: 12, opacity: 1, color: "inherit" }}
+      style={{ width: 12, height: 12, opacity: 1, color: "var(--menu-check)" }}
       strokeWidth={3}
     />
   );
@@ -825,10 +825,10 @@ export function ModelPickerChatsSection({
                     >
                       <span className="min-w-0 flex-1 truncate text-[var(--bone-90)]">{opt.label}</span>
                       {sort === opt.value ? (
-                        <span className="inline-flex text-[#4DA3FF]">
+                        <span className="inline-flex text-[var(--menu-check)]">
                           <Check
                             aria-hidden="true"
-                            style={{ width: 15, height: 15, opacity: 1, color: "#4DA3FF" }}
+                            style={{ width: 15, height: 15, opacity: 1, color: "var(--menu-check)" }}
                             strokeWidth={2.4}
                           />
                         </span>

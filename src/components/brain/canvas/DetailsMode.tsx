@@ -88,7 +88,7 @@ function TagColorGrid({ color, onPick }: { color: string | null; onPick: (c: str
       >
         <CircleDashed className="w-3.5 h-3.5 shrink-0 text-[var(--bone-100)] opacity-40" />
         <span>None</span>
-        {!color && <Check className="w-3 h-3 text-[var(--bone-100)] opacity-60 shrink-0 ml-auto" />}
+        {!color && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-auto" strokeWidth={2.4} />}
       </button>
       <div className="grid grid-cols-4 gap-2 px-1 pb-0.5 place-items-center">
         {TAG_SWATCHES.slice(0, 4).map(c => (
@@ -643,7 +643,7 @@ export function DetailsMode({
                   )}
                 >
                   <span className="truncate">Unsorted</span>
-                  {!display.workspaceLabel && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0 ml-2" />}
+                  {!display.workspaceLabel && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-2" strokeWidth={2.4} />}
                 </button>
                 {workspaceOptions.map(ws => {
                   const isCurrent = display.workspaceLabel === ws.title;
@@ -658,7 +658,7 @@ export function DetailsMode({
                       )}
                     >
                       <span className="truncate">{ws.title}</span>
-                      {isCurrent && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0 ml-2" />}
+                      {isCurrent && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-2" strokeWidth={2.4} />}
                     </button>
                   );
                 })}

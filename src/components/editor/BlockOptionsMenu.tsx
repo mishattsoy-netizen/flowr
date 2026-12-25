@@ -256,7 +256,7 @@ export function BlockOptionsMenu({
               >
                 <CircleDashed className="w-3.5 h-3.5 shrink-0 text-[var(--bone-40)]" />
                 <span>None</span>
-                {!block.bgColor && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0 ml-auto" />}
+                {!block.bgColor && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-auto" strokeWidth={2.4} />}
               </button>
               <div className="grid grid-cols-4 gap-2 px-1 pb-0.5 place-items-center">
                 {COLORS.slice(0, 4).map(c => (

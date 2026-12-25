@@ -326,7 +326,7 @@ function ColorPanel({ editor, onClose }: { editor: Editor; onClose: () => void }
               </span>
               <span className="flex-1">{c.name}</span>
               {selected ? (
-                <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
               ) : null}
             </button>
           );
@@ -674,7 +674,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
               >
                 <span className={cn('flex-1 truncate', row.sample)}>{row.label}</span>
                 {active ? (
-                  <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                  <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
                 ) : null}
                 <span className="menu-muted ml-2 font-mono text-[10.5px]">
                   {formatShortcut(row.key.split('-'), platform)}
@@ -727,7 +727,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
             >
               <span className="flex-1">{row.label}</span>
               {row.active ? (
-                <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
               ) : null}
             </button>
           ))}
@@ -755,7 +755,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
               <row.Icon className="h-4 w-4" strokeWidth={2} />
               <span className="flex-1">{row.label}</span>
               {currentAlign === row.value ? (
-                <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
               ) : null}
             </button>
           ))}

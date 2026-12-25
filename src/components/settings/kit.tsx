@@ -596,7 +596,7 @@ export function Select({
                       )}
                     >
                       <span className="truncate">{o.label}</span>
-                      {isSel ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} /> : null}
+                      {isSel ? <Check className="flowr-menu-check h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /> : null}
                     </button>
                   );
                 })}

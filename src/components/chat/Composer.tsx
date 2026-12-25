@@ -427,11 +427,21 @@ export function Composer(props: ComposerProps) {
   const [modelViewDir, setModelViewDir] = useState<'in' | 'back'>('in')
   const modelPresence = usePopupPresence(openMenu === 'model')
   const plusPresence = usePopupPresence(openMenu === 'plus')
-  useEscapeClose(openMenu !== null, () => setOpenMenu(null))
   const [effortOpen, setEffortOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
-  const [effortPos, setEffortPos] = useState<{ left: number; top: number } | null>(null)
-  const [agentPos, setAgentPos] = useState<{ left: number; top: number } | null>(null)
+  const [effortPos, setEffortPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
+  const [agentPos, setAgentPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
+  // Escape closes an open submenu first; with only the main menu open it closes the menu.
+  useEscapeClose(openMenu !== null, () => {
+    if (effortOpen || agentOpen) {
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setEffortPos(null)
+      setAgentPos(null)
+    } else {
+      setOpenMenu(null)
+    }
+  })
   const [query, setQuery] = useState('')
   const [cfg, setCfg] = useState<LocalConfigState | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -514,10 +524,7 @@ export function Composer(props: ComposerProps) {
   // Close portal submenus when the model menu closes, the window resizes or the chat scrolls.
   useEffect(() => {
     if (openMenu !== 'model') {
-      setEffortOpen(false)
-      setAgentOpen(false)
-      setEffortPos(null)
-      setAgentPos(null)
+      closeSubsNow()
       return
     }
     const closeSubs = () => {
@@ -628,22 +635,84 @@ export function Composer(props: ComposerProps) {
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
-  const placeSubmenu = (rect: DOMRect, width: number, height: number): { left: number; top: number } => {
+  const placeSubmenu = (rect: DOMRect, width: number, height: number): { left: number; top: number; side: 'right' | 'left' } => {
     const gap = 4
     const pad = 8
     let left = rect.right + gap
-    if (left + width > window.innerWidth - pad) left = rect.left - width - gap
-    if (left < pad) left = Math.max(pad, window.innerWidth - width - pad)
+    let side: 'right' | 'left' = 'right'
+    if (left + width > window.innerWidth - pad) {
+      left = rect.left - width - gap
+      side = 'left'
+    }
+    if (left < pad) {
+      left = Math.max(pad, window.innerWidth - width - pad)
+      side = 'right'
+    }
     let top = rect.bottom - height
     if (top + height > window.innerHeight - pad) top = window.innerHeight - pad - height
     if (top < pad) top = pad
-    return { left, top }
+    return { left, top, side }
   }
+
+  // Submenu hover intent: short delay before opening, longer grace before closing so the
+  // pointer can travel from the row into the submenu (WCAG 1.4.13). Only one submenu can be
+  // open at a time — opening Effort closes Agent and vice versa.
+  const subOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const subCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearSubTimers = () => {
+    if (subOpenTimer.current) { clearTimeout(subOpenTimer.current); subOpenTimer.current = null }
+    if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
+  }
+  const closeSubsNow = () => {
+    clearSubTimers()
+    setEffortOpen(false)
+    setAgentOpen(false)
+    setEffortPos(null)
+    setAgentPos(null)
+  }
+  const openSubNow = (which: 'effort' | 'agent', row: HTMLElement) => {
+    clearSubTimers()
+    const rect = row.getBoundingClientRect()
+    if (which === 'effort') {
+      setEffortPos(placeSubmenu(rect, 172, cap.levels.length * 31 + 10))
+      setAgentOpen(false)
+      setAgentPos(null)
+      setEffortOpen(true)
+    } else {
+      setAgentPos(placeSubmenu(rect, 148, PRESET_IDS.length * 31 + 10))
+      setEffortOpen(false)
+      setEffortPos(null)
+      setAgentOpen(true)
+    }
+  }
+  const submenuEnter = (which: 'effort' | 'agent', row: HTMLElement) => {
+    if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
+    if (which === 'effort' ? effortOpen : agentOpen) return
+    if (subOpenTimer.current) clearTimeout(subOpenTimer.current)
+    subOpenTimer.current = setTimeout(() => {
+      subOpenTimer.current = null
+      openSubNow(which, row)
+    }, 90)
+  }
+  const submenuLeave = () => {
+    if (subOpenTimer.current) { clearTimeout(subOpenTimer.current); subOpenTimer.current = null }
+    if (subCloseTimer.current) clearTimeout(subCloseTimer.current)
+    subCloseTimer.current = setTimeout(() => {
+      subCloseTimer.current = null
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setEffortPos(null)
+      setAgentPos(null)
+    }, 200)
+  }
+  const submenuStay = () => {
+    if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
+  }
+  useEffect(() => clearSubTimers, [])
 
   const toggleMenu = (menu: 'plus' | 'model') => {
     setVoiceNote(null)
-    setEffortOpen(false)
-    setAgentOpen(false)
+    closeSubsNow()
     setOpenMenu((cur) => {
       const next = cur === menu ? null : menu
       if (next === 'model') setModelView('main')
@@ -1051,15 +1120,11 @@ export function Composer(props: ComposerProps) {
                             type="button"
                             className={cn(ROW, effortOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
                             disabled={!thinkingOn}
+                            onMouseEnter={(e) => { if (thinkingOn) submenuEnter('effort', e.currentTarget) }}
+                            onMouseLeave={submenuLeave}
                             onClick={(e) => {
-                              if (effortOpen) {
-                                setEffortOpen(false)
-                                setEffortPos(null)
-                                return
-                              }
-                              const height = cap.levels.length * 31 + 10
-                              setEffortPos(placeSubmenu(e.currentTarget.getBoundingClientRect(), 172, height))
-                              setEffortOpen(true)
+                              if (effortOpen) { closeSubsNow(); return }
+                              openSubNow('effort', e.currentTarget)
                             }}
                           >
                             <span className="flex-1 font-medium">Effort</span>
@@ -1070,9 +1135,17 @@ export function Composer(props: ComposerProps) {
                             ? createPortal(
                                 <div
                                   data-flowr-model-submenu
+                                  data-popup-state="open"
                                   className={cn(PANEL, 'fixed z-[70] w-[172px]')}
                                   style={{ left: effortPos.left, top: effortPos.top }}
+                                  onMouseEnter={submenuStay}
+                                  onMouseLeave={submenuLeave}
                                 >
+                                  <span
+                                    className="flowr-submenu-bridge"
+                                    data-side={effortPos.side}
+                                    aria-hidden="true"
+                                  />
                                   {cap.levels.map((lvl) => {
                                     const active = lvl === effort
                                     return (
@@ -1082,16 +1155,15 @@ export function Composer(props: ComposerProps) {
                                         className={ROW}
                                         onClick={() => {
                                           void setModelSelection({ effort: lvl as EffortLevel, thinking: true })
-                                          setEffortOpen(false)
-                                          setEffortPos(null)
+                                          closeSubsNow()
                                           setOpenMenu(null)
-                                        }}
+                                          }}
                                       >
                                         <span className="flex-1">{effortLabel(lvl)}</span>
                                         {lvl === cap.recommendedLevel ? (
                                           <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Default</span>
                                         ) : null}
-                                        {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
+                                        {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
                                       </button>
                                     )
                                   })}
@@ -1109,15 +1181,11 @@ export function Composer(props: ComposerProps) {
                     <button
                       type="button"
                       className={cn(ROW, agentOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
+                      onMouseEnter={(e) => submenuEnter('agent', e.currentTarget)}
+                      onMouseLeave={submenuLeave}
                       onClick={(e) => {
-                        if (agentOpen) {
-                          setAgentOpen(false)
-                          setAgentPos(null)
-                          return
-                        }
-                        const height = PRESET_IDS.length * 31 + 10
-                        setAgentPos(placeSubmenu(e.currentTarget.getBoundingClientRect(), 148, height))
-                        setAgentOpen(true)
+                        if (agentOpen) { closeSubsNow(); return }
+                        openSubNow('agent', e.currentTarget)
                       }}
                     >
                       <span className="flex-1 font-medium">Agent</span>
@@ -1130,9 +1198,17 @@ export function Composer(props: ComposerProps) {
                       ? createPortal(
                           <div
                             data-flowr-model-submenu
+                            data-popup-state="open"
                             className={cn(PANEL, 'fixed z-[70] w-[148px]')}
                             style={{ left: agentPos.left, top: agentPos.top }}
+                            onMouseEnter={submenuStay}
+                            onMouseLeave={submenuLeave}
                           >
+                            <span
+                              className="flowr-submenu-bridge"
+                              data-side={agentPos.side}
+                              aria-hidden="true"
+                            />
                             {PRESET_IDS.map((id) => {
                               const active = id === effectivePreset
                               return (
@@ -1142,13 +1218,12 @@ export function Composer(props: ComposerProps) {
                                     className={ROW}
                                     onClick={() => {
                                       setAgentPreset(id)
-                                      setAgentOpen(false)
-                                      setAgentPos(null)
+                                      closeSubsNow()
                                       setOpenMenu(null)
                                     }}
                                   >
                                     <span className="flex-1">{PRESET_META[id].label}</span>
-                                    {active ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-blue)]" strokeWidth={2.2} /> : null}
+                                    {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
                                   </button>
                                 </Tooltip>
                               )
@@ -1228,7 +1303,7 @@ export function Composer(props: ComposerProps) {
                                 {showPickerIcons ? (
                                   <ModelCapabilityIcons meta={cfg?.modelMeta?.[o.key]} size="sm" className="ml-1" />
                                 ) : null}
-                                {active ? <Check className="h-4 w-4 shrink-0" style={{ color: '#4DA3FF' }} strokeWidth={2.4} /> : null}
+                                {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
                               </button>
                             )
                           })}

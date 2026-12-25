@@ -460,7 +460,7 @@ export function MemoryDialog({
                         >
                           <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', meta.dotClass)} />
                           <span>{meta.label}</span>
-                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                          {active && <Check className="flowr-menu-check ml-auto h-3 w-3 shrink-0" strokeWidth={2.4} />}
                         </button>
                       );
                     })}
@@ -495,7 +495,7 @@ export function MemoryDialog({
                         >
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                           <span className="truncate">{g.name}</span>
-                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                          {active && <Check className="flowr-menu-check ml-auto h-3 w-3 shrink-0" strokeWidth={2.4} />}
                         </button>
                       );
                     })}
@@ -561,7 +561,7 @@ export function MemoryDialog({
                           className={cn(MENU_ITEM, active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)]')}
                         >
                           <span className="truncate">{opt.label}</span>
-                          {active && <Check className="ml-auto h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />}
+                          {active && <Check className="flowr-menu-check ml-auto h-3 w-3 shrink-0" strokeWidth={2.4} />}
                         </button>
                       );
                     })}
