@@ -20,3 +20,11 @@ Status: in progress (another session is actively editing HeaderBar/store/chatTab
 4. Naming audit before renaming workspace → Folders/Projects: the user renamed concepts several times (spaces / workspaces / vaults). Verify there is no overlap or collision between:
    - `vaults` (the vault system: vault path, vault picker, `.flowr/.env`, `vaultClient`, `useStore` vault fields, `VaultDialog`, vault switching) vs `spaces` / `spaceId` / `activeSpaceId` (the sidebar-space concept that used to be called workspaces) vs entity type `workspace` (top-level folder/project containers) vs `Workspace` strings in widgets/registry/SpacePage leftovers.
    - Grep for `vault`, `space`, `spaceId`, `activeSpaceId`, `spaces`, `workspace`, `entityId` in store.ts/store.types.ts, Sidebar.tsx, ContextMenu.tsx, tracker (tasks), dashboard widgets, EntityPageRenderer, and any remaining `SpacePage`/`FolderView` references. Document which is which in docs/DECISIONS.md before renaming, and make sure labels in UI (sidebar section, dialogs, task fields, project badge) never say "vault" for a workspace/space or vice versa.
+
+## Rename hazard discovered (2026-12-25)
+`workspace` and `folder` are BOTH live entity types: `vaultMappers.ts:51` maps each top-level vault directory to `type: 'workspace'`, while nested directories / in-vault folders are `type: 'folder'` (`vaultMappers.ts:90` treats both as folder-ish; `schemas.ts:61` schema type enum includes `'workspace'` but not `'folder'` for the memory/section entity record). So renaming `workspace` → `folder` is NOT a blind string replace: it must
+1. unify the two types (single `folder` type; top-level vs nested derived from `parentId` / vault root),
+2. update `vaultMappers.toEntity` + path helpers (`vaultPathForEntity`, `desiredPathForEntity`), `vaultSync.ts`, `schemas.ts` zod enum (add `folder`, accept legacy `workspace` on read and normalize to `folder`),
+3. migrate persisted vault JSON entities with `type: 'workspace'` → `'folder'` on load,
+4. then run the 165-site `'workspace'` replace across 56 files (incl. 6 test files, brain, memory, task context menu, agent tools), and only after that add the Project badge/flag.
+Digest: 165 occurrences in 56 files at time of audit; wait until `schemas.ts` is committed (it was WIP by the other session) and use a fresh context window for this pass.
