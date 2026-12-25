@@ -350,7 +350,7 @@ async function runPolicyGate(
       ok: false,
       output: JSON.stringify({
         error:
-          'Blocked: interactive pages (*.page.html) are not implemented in Flowr yet — do not create them. Tell the user this feature is not available yet and offer a normal Markdown note instead.',
+          'Blocked: interactive pages (*.page.html) are not implemented in Flowr yet — do not create them. Plain .html files (e.g. assets/dashboard.html) ARE supported: write_file + open_in_split kind "vault_file". Tell the user the interactive-page type is not available yet and offer a plain HTML file or a Markdown note instead.',
         blocked: true,
       }),
     }
