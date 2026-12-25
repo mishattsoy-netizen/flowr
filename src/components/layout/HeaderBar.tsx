@@ -1212,28 +1212,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                     activeId={splitViewLeftId}
                     barH={isDesktopEnv ? 44 : 40}
                     onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
+                    onNewTab={(x, y) => setColumnPicker({ column: 'left', x: Math.max(8, Math.min(x, window.innerWidth - 280 - 12)), y })}
                   />
-                )}
-                {splitViewLeftId !== 'chat' && (
-                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
-                    <Tooltip content="Open in column">
-                      <button
-                        aria-label="Open in column"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (columnPicker) return void setColumnPicker(null);
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
-                        }}
-                        className={cn(
-                          "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
-                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                        )}
-                      >
-                        <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
-                      </button>
-                    </Tooltip>
-                  </div>
                 )}
               </div>
             </div>
@@ -1257,28 +1237,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   activeId={splitViewLeftId}
                   barH={BAR_H}
                   onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
+                  onNewTab={(x, y) => setColumnPicker({ column: 'left', x: Math.max(8, Math.min(x, window.innerWidth - 280 - 12)), y })}
                 />
-                {splitViewLeftId !== 'chat' && (
-                  <div className="flex items-center h-full shrink-0 [-webkit-app-region:no-drag]">
-                    <Tooltip content="Open in column">
-                      <button
-                        aria-label="Open in column"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (columnPicker) return void setColumnPicker(null);
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setColumnPicker({ column: 'left', x: Math.max(8, Math.min(rect.left, window.innerWidth - 280 - 12)), y: rect.bottom + 8 });
-                        }}
-                        className={cn(
-                          "flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] transition-[opacity,background-color]",
-                          columnPicker ? "opacity-100 bg-[var(--bone-10)]" : "opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                        )}
-                      >
-                        <Plus strokeWidth={2} className="block w-[18px] h-[18px]" />
-                      </button>
-                    </Tooltip>
-                  </div>
-                )}
               </div>
             )}
           </div>
