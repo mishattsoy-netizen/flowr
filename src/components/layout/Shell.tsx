@@ -22,6 +22,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 import { TaskInspectorPanel } from '../tracker/TaskInspectorPanel';
 import { CommandPalette } from './CommandPalette';
+import { isMainPageId } from '@/lib/headerTabs';
 import { matchesShortcut } from '@/lib/shortcuts';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -248,20 +249,35 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
   const splitViewActive = useStore(state => state.splitViewActive);
   useEffect(() => {
-    // Browser is a split-only column surface — if persisted state (or an old exit) leaves it as
-    // the fullscreen active entity, fall back to the last open note/canvas or Home.
-    if (splitViewActive || (activeEntityId !== 'browser' && activeEntityId !== 'launcher')) return;
+    if (!hasHydrated) return;
     const st = useStore.getState();
-    const docFallback = [...st.openTabIds].reverse().find((id) =>
+    // Main pages / split-only pseudo entities never live in openTabIds.
+    const cleaned = st.openTabIds.filter((id) => !isMainPageId(id) && id !== 'launcher');
+    if (cleaned.length !== st.openTabIds.length) useStore.setState({ openTabIds: cleaned });
+    if (splitViewActive) return;
+
+    const eid = st.activeEntityId;
+    const valid =
+      !!eid &&
+      (eid === 'dashboard' ||
+        eid === 'chat' ||
+        eid === 'tracker' ||
+        eid === 'plugins' ||
+        eid === 'brain' ||
+        st.entities.some((e) => e.id === eid && (e.type === 'note' || e.type === 'canvas')));
+    if (valid) return;
+
+    // Never leave fullscreen in the old "Select an item from the sidebar" state: fall back to
+    // Dashboard (or the last document for split-only surfaces like browser/launcher).
+    const docFallback = [...cleaned].reverse().find((id) =>
       st.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
     );
-    const fallback = docFallback ?? 'dashboard';
+    const fallback = eid === 'browser' || eid === 'launcher' ? (docFallback ?? 'dashboard') : 'dashboard';
     useStore.setState({
       activeEntityId: fallback,
-      activeTabId: fallback,
-      openTabIds: st.openTabIds.filter((id) => id !== 'browser' && id !== 'launcher'),
+      activeTabId: cleaned.includes(fallback) ? fallback : null,
     });
-  }, [splitViewActive, activeEntityId]);
+  }, [hasHydrated, splitViewActive, activeEntityId]);
 
   // Sync --sidebar-w CSS var on <html> when sidebar width/collapse changes
   useLayoutEffect(() => {

@@ -15,6 +15,8 @@ interface ChatTabsStore {
   hydrated: boolean
   hydrate: () => void
   add: (id: string) => void
+  /** Replace an open tab id in place (sidebar navigation replaces the focused tab). */
+  replaceTab: (fromId: string, toId: string) => void
   remove: (id: string) => void
   /** Reorder open session tabs (drag in the header). */
   reorder: (fromId: string, toId: string) => void
@@ -57,6 +59,24 @@ export const useChatTabsStore = create<ChatTabsStore>()((set, get) => ({
     const cur = get().openIds
     if (!id || cur.includes(id)) return
     const openIds = [...cur, id].slice(-12)
+    set({ openIds })
+    persist(openIds)
+  },
+
+  replaceTab: (fromId, toId) => {
+    if (!toId) return
+    const cur = get().openIds
+    if (fromId === toId) return
+    if (!cur.includes(fromId)) {
+      if (cur.includes(toId)) return
+      const openIds = [...cur, toId].slice(-12)
+      set({ openIds })
+      persist(openIds)
+      return
+    }
+    const openIds = cur.includes(toId)
+      ? cur.filter((id) => id !== fromId)
+      : cur.map((id) => (id === fromId ? toId : id))
     set({ openIds })
     persist(openIds)
   },

@@ -4,6 +4,7 @@ import { Tooltip } from "@/components/layout/Tooltip"
 import { useEffect, useState } from "react";
 import { Plug, Search } from "lucide-react";
 import { useStore } from "@/data/store";
+import { selectSidebarMainPage } from "@/lib/sidebarNavigation";
 import { cn } from "@/lib/utils";
 import { currentPlatform, type Platform } from "@/lib/platform";
 import { bindingLabel, SHORTCUTS_CHANGED_EVENT } from "@/lib/shortcuts";
@@ -53,7 +54,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
             type="button"
             aria-label="Plugins"
             aria-current={pluginsActive ? "page" : undefined}
-            onClick={() => setActiveEntityId("plugins", { keepTabs: true })}
+            onClick={() => selectSidebarMainPage("plugins")}
             className={cn(
               "sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[10px] border border-transparent transition-colors duration-150 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
               pluginsActive ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
@@ -77,7 +78,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
       </button>
       <button
         type="button"
-        onClick={() => setActiveEntityId("plugins", { keepTabs: true })}
+        onClick={() => selectSidebarMainPage("plugins")}
         aria-current={pluginsActive ? "page" : undefined}
         className={cn(ROW, pluginsActive && "bg-[var(--bone-10)] text-[var(--bone-100)]")}
       >

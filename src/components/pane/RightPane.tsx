@@ -35,6 +35,7 @@ export function RightPane() {
   const splitActive = useStore((s) => s.splitViewActive)
   const rightId = useStore((s) => s.splitViewRightId)
   const openTabIds = useStore((s) => s.openTabIds)
+  const entities = useStore((s) => s.entities)
   const tabs = usePaneStore((s) => s.tabs)
   const activeId = usePaneStore((s) => s.activeId)
   const focus = usePaneStore((s) => s.focus)
@@ -118,7 +119,13 @@ export function RightPane() {
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
   const isLauncherColumn = rightId === 'launcher'
   const ephemeralRightEntity =
-    rightId && !isPaneSurfaceId(rightId) && rightId !== 'launcher' && !openTabIds.includes(rightId) ? rightId : null
+    rightId &&
+    !isPaneSurfaceId(rightId) &&
+    rightId !== 'launcher' &&
+    !openTabIds.includes(rightId) &&
+    entities.some((e) => e.id === rightId && (e.type === 'note' || e.type === 'canvas'))
+      ? rightId
+      : null
   const surfaceId =
     rightId === 'chat'
       ? 'chat'

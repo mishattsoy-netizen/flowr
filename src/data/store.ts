@@ -2419,9 +2419,10 @@ export const useStore = create<AppState>()(
           get().cleanupActiveChatIfEmpty();
         }
 
-        // Tab management: Replace current tab ID with new ID instead of opening new tab
+        // Tab management: main pages never live in openTabIds; drop any stale legacy entries.
+        let nextTabs = state.openTabIds.filter((tid) => !isMainPageId(tid));
         const currentActiveId = state.activeTabId || state.activeEntityId || 'dashboard';
-        const tabIndex = state.openTabIds.indexOf(currentActiveId);
+        const tabIndex = nextTabs.indexOf(currentActiveId);
 
         // Update Recent Entities (exclude dashboard)
         let nextRecent = [...state.recentEntityIds];
@@ -2429,8 +2430,6 @@ export const useStore = create<AppState>()(
           nextRecent = [id, ...nextRecent.filter(rid => rid !== id)].slice(0, 10);
           
         }
-
-        let nextTabs = [...state.openTabIds];
 
         // Auto-split: if the opened entity has a pairedEntityId, enter split view
         const openingEntity = id ? state.entities.find(e => e.id === id) : null;
@@ -2471,10 +2470,10 @@ export const useStore = create<AppState>()(
         // Memory / Brain page: a full-width page like Chat/Tasks (single column).
         // The Map view can still open an editor in split view via openBrainNode().
         if (id === 'brain') {
-          if (!keepTabs && !nextTabs.includes('brain')) nextTabs.push('brain');
+          // Main pages never get tabs; all header tabs unfocus.
           set({
             openTabIds: nextTabs,
-            activeTabId: 'brain',
+            activeTabId: null,
             activeEntityId: 'brain',
             recentEntityIds: nextRecent,
             splitViewActive: false,
@@ -2496,11 +2495,16 @@ export const useStore = create<AppState>()(
           const leftCol = state.splitViewLeftId;
           const rightCol = state.splitViewRightId;
           const chatColumn: 'left' | 'right' | null = leftCol === 'chat' ? 'left' : rightCol === 'chat' ? 'right' : null;
-          if (!keepTabs && !nextTabs.includes(id)) nextTabs.push(id);
+          if (!keepTabs && !isMainPageId(id) && !nextTabs.includes(id)) nextTabs.push(id);
 
           // Already open in a column → just focus that column.
           if (id === leftCol || id === rightCol) {
-            set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            set({
+              openTabIds: nextTabs,
+              activeTabId: isMainPageId(id) ? null : id,
+              activeEntityId: id,
+              recentEntityIds: nextRecent,
+            });
             const h = state.navigationHistory.slice(0, state.historyIndex + 1);
             h.push(id);
             set({ navigationHistory: h, historyIndex: h.length - 1 });
@@ -2519,7 +2523,7 @@ export const useStore = create<AppState>()(
                 : 'right';
             set({
               openTabIds: nextTabs,
-              activeTabId: id,
+              activeTabId: null,
               activeEntityId: id,
               splitViewLeftId: target === 'left' ? 'chat' : leftCol,
               splitViewRightId: target === 'right' ? 'chat' : rightCol,
@@ -2548,7 +2552,7 @@ export const useStore = create<AppState>()(
           }
           set({
             openTabIds: nextTabs,
-            activeTabId: id,
+            activeTabId: isMainPageId(id) ? null : id,
             activeEntityId: id,
             splitViewLeftId: target === 'left' ? id : leftCol,
             splitViewRightId: target === 'right' ? id : rightCol,
@@ -2572,11 +2576,8 @@ export const useStore = create<AppState>()(
             // If it already exists, just jump to it
             set({ activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
           } else if (isMainPageId(id)) {
-            // Main pages (chat / home / tasks / plugins) live alongside document tabs. They must
-            // never replace the active document tab — switching to a chat tab keeps every opened
-            // file tab in the strip. Sidebar switches pass keepTabs so they don't add tabs at all.
-            if (!keepTabs) nextTabs.push(id);
-            set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id, recentEntityIds: nextRecent });
+            // Main pages have NO tabs: they open in place and leave every header tab unfocused.
+            set({ openTabIds: nextTabs, activeTabId: null, activeEntityId: id, recentEntityIds: nextRecent });
           } else if (tabIndex !== -1) {
             if (keepTabs) {
               // Sidebar page switch: show the page in the body without creating/replacing a tab.
@@ -2609,6 +2610,31 @@ export const useStore = create<AppState>()(
       addTab: (id = 'dashboard') => {
         const state = get();
         if (!id) return;
+
+        if (isMainPageId(id) && id !== 'browser') {
+          if (id === 'chat') {
+            get().setActiveEntityId('chat', { keepTabs: true });
+            return;
+          }
+          // Main pages (dashboard / tasks / plugins / memory) never become tabs.
+          const cleaned = state.openTabIds.filter((tid) => !isMainPageId(tid));
+          if (state.splitViewActive) {
+            const wsCol: 'left' | 'right' =
+              state.splitViewLeftId === 'chat'
+                ? 'right'
+                : state.splitViewRightId === 'chat'
+                  ? 'left'
+                  : state.splitActiveColumn;
+            set({ openTabIds: cleaned, activeEntityId: id, activeTabId: null });
+            get().setColumnEntity(wsCol, id);
+            set({ activeEntityId: id, activeTabId: null });
+            get().syncUIStateToCloud();
+            return;
+          }
+          set({ openTabIds: cleaned, activeEntityId: id, activeTabId: null });
+          get().syncUIStateToCloud();
+          return;
+        }
 
         if (state.splitViewActive && !isMainPageId(id)) {
           // In split mode a manually opened document tab belongs to the workspace column.

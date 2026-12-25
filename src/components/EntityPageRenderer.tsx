@@ -84,13 +84,8 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
         />
       );
     }
-    // Store IS hydrated and we still can't find this entity — it genuinely
-    // doesn't exist (deleted, bad id, etc).
-    return (
-      <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-        Select an item from the sidebar.
-      </div>
-    );
+    // Unknown/invalid id: never show the old empty prompt — fall back to Dashboard.
+    return <Dashboard isLoading={isLoading} />;
   }
 
   switch (entity.type) {

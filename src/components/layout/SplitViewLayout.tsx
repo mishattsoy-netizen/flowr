@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { useStore } from '@/data/store';
+import { isPaneSurfaceId } from '@/data/paneStore';
 import { EntityPageRenderer } from '@/components/EntityPageRenderer';
 import { ColumnHeader } from './ColumnHeader';
 import { ColumnPlaceholder } from './ColumnPlaceholder';
@@ -18,6 +19,13 @@ const MAX_COLUMN_PCT = 70;
 export function SplitViewLayout() {
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
   const splitViewRightId = useStore(s => s.splitViewRightId);
+  const entities = useStore(s => s.entities);
+  const leftEntity = splitViewLeftId ? entities.find((e) => e.id === splitViewLeftId) : undefined;
+  const leftRenderable =
+    !!splitViewLeftId &&
+    splitViewLeftId !== 'launcher' &&
+    (isPaneSurfaceId(splitViewLeftId) ||
+      (!!leftEntity && (leftEntity.type === 'note' || leftEntity.type === 'canvas')));
   const splitViewLocked = useStore(s => s.splitViewLocked);
   // Locked column indicator: a subtle blue stroke around the whole column (no bottom fade).
   const LOCKED_RING = 'inset 0 0 0 1px color-mix(in srgb, var(--brand-blue) 50%, transparent)';
@@ -213,14 +221,16 @@ export function SplitViewLayout() {
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="left" entityId={splitViewLeftId} />}
-        {splitViewLeftId === 'chat' || splitViewLeftId === 'browser' ? (
-          <div className="flex-1 min-h-0 flex">
-            <EntityPageRenderer entityId={splitViewLeftId} />
-          </div>
-        ) : splitViewLeftId && splitViewLeftId !== 'launcher' ? (
-          <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
-            <EntityPageRenderer entityId={splitViewLeftId} />
-          </OverlayScrollbar>
+        {leftRenderable ? (
+          splitViewLeftId === 'chat' || splitViewLeftId === 'browser' ? (
+            <div className="flex-1 min-h-0 flex">
+              <EntityPageRenderer entityId={splitViewLeftId} />
+            </div>
+          ) : (
+            <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
+              <EntityPageRenderer entityId={splitViewLeftId} />
+            </OverlayScrollbar>
+          )
         ) : (
           <ColumnPlaceholder
             column="left"

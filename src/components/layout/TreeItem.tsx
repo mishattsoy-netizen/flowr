@@ -3,6 +3,7 @@
 import { Entity, EntityType, useStore, generateId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
+import { selectSidebarEntity } from '@/lib/sidebarNavigation';
 import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreVertical, StarOff, Tag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
@@ -933,9 +934,17 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
     // Clear multi-select on any non-shift click
     clearSelectedSidebarIds();
-    // Sidebar is for browsing: show the page in place without adding it to the header tabs.
-    // Header tabs are added manually via + or "Open in new tab".
-    setActiveEntityId(entity.id, { keepTabs: true });
+    // Notes/canvases follow the sidebar tab workflow (replace focused tab unless protected).
+    if (entity.type === 'note' || entity.type === 'canvas') {
+      selectSidebarEntity(entity.id);
+    } else if (
+      entity.type !== 'workspace' &&
+      entity.type !== 'folder' &&
+      entity.type !== 'tag' &&
+      entity.type !== 'divider'
+    ) {
+      setActiveEntityId(entity.id, { keepTabs: true });
+    }
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {
@@ -943,10 +952,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       e.preventDefault();
       e.stopPropagation();
       if (entity.type !== 'note' && entity.type !== 'canvas') return;
-      const state = useStore.getState();
-      if (!state.openTabIds.includes(entity.id)) {
-        useStore.setState({ openTabIds: [...state.openTabIds, entity.id] });
-      }
+      useStore.getState().addTab(entity.id);
     }
   };
 

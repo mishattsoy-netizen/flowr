@@ -4,7 +4,12 @@ import { useStore, generateId } from '@/data/store';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
 import { useChatStore } from '@/data/chatStore';
-import { useChatTabsStore } from '@/data/chatTabsStore';
+import {
+  selectSidebarChat,
+  openChatInNewTab,
+  selectSidebarMainPage,
+  selectSidebarNewChat,
+} from '@/lib/sidebarNavigation';
 import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
 const useAuth = () => ({ user: null as any, tier: 'max' as any });
@@ -560,35 +565,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const pendingNewChat = chatMode === 'new';
   const isChatHistoryLoading = useChatStore(state => state.conversationsLoading);
   const loadConversation = (id: string) => {
-    void useChatStore.getState().openChat(id);
-    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
+    selectSidebarChat(id);
   };
   const startNewChat = () => {
-    useChatStore.getState().newChat();
-    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
+    selectSidebarNewChat('new');
   };
   const startTempChat = () => {
-    useChatStore.getState().startTempChat();
-    useStore.getState().setActiveEntityId('chat', { keepTabs: true });
-  };
-  const openChatInNewTab = (id: string) => {
-    useChatTabsStore.getState().hydrate();
-    useChatTabsStore.getState().add(id);
-    const st = useStore.getState();
-    if (st.splitViewActive) {
-      // In split mode a chat tab belongs to the chat column header.
-      void useChatStore.getState().openChat(id);
-      let col: 'left' | 'right' | null =
-        st.splitViewLeftId === 'chat' ? 'left' : st.splitViewRightId === 'chat' ? 'right' : null;
-      if (!col) {
-        col = st.splitChatSide === 'left' ? 'left' : 'right';
-        useStore.getState().setColumnEntity(col, 'chat');
-      }
-      useStore.getState().setActiveEntityId('chat', { keepTabs: true });
-      useStore.getState().setSplitActiveColumn(col);
-    } else {
-      loadConversation(id);
-    }
+    selectSidebarNewChat('temp');
   };
   const deleteChatConversation = (id: string) => {
     void useChatStore.getState().removeChat(id);
@@ -1248,7 +1231,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               return (
                 <>
                   {/* 1. Main tabs */}
-                  <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard', { keepTabs: true }); clearSelectedSidebarIds(); }} />
+                  <RailButton label="Home" icon={Home} active={eff === 'dashboard'} onClick={() => { selectSidebarMainPage('dashboard'); clearSelectedSidebarIds(); }} />
                   {chatNavVisible && (
                     <RailButton label="Chat" icon={MessageCircle} active={onChat} onClick={() => { setActiveEntityId('chat', { keepTabs: true }); clearSelectedSidebarIds(); }} />
                   )}
@@ -1258,7 +1241,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     <>
                       <RailButton label="New chat" icon={Plus} onClick={() => { clearSelectedSidebarIds(); startNewChat(); }} />
                       <RailButton label="Temp chat" icon={MessageCircleDashed} onClick={() => { clearSelectedSidebarIds(); startTempChat(); }} />
-                      <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { setActiveEntityId('brain', { keepTabs: true }); clearSelectedSidebarIds(); }} />
+                      <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { selectSidebarMainPage('brain'); clearSelectedSidebarIds(); }} />
                     </>
                   ) : onTracker && false ? (
                     <>
@@ -1274,7 +1257,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         label="All tasks"
                         icon={ListTodo}
                         active={trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0}
-                        onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); setActiveEntityId('tracker', { keepTabs: true }); clearSelectedSidebarIds(); }}
+                        onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); selectSidebarMainPage('tracker'); clearSelectedSidebarIds(); }}
                       />
                     </>
                   ) : (
@@ -1287,7 +1270,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                           setNewPagePopupPos({ x: rect.right + 8, y: Math.min(rect.top, window.innerHeight - 160) });
                         }}
                       />
-                      <RailButton label="Dashboard" icon={LayoutDashboard} active={eff === 'dashboard'} onClick={() => { setActiveEntityId('dashboard', { keepTabs: true }); clearSelectedSidebarIds(); }} />
+                      <RailButton label="Dashboard" icon={LayoutDashboard} active={eff === 'dashboard'} onClick={() => { selectSidebarMainPage('dashboard'); clearSelectedSidebarIds(); }} />
                     </>
                   )}
                   <RailDivider />
@@ -1511,7 +1494,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       onClick={() => {
                         clearSelectedSidebarIds();
                         // Keep chat flags so the last chat surface is restored when returning.
-                        useStore.getState().setActiveEntityId('brain', { keepTabs: true });
+                        selectSidebarMainPage('brain');
                       }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
@@ -1998,7 +1981,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     </button>
                     <button
                       onClick={() => {
-                        setActiveEntityId('dashboard', { keepTabs: true });
+                        selectSidebarMainPage('dashboard');
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
@@ -2013,7 +1996,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     </button>
                     <button
                       onClick={() => {
-                        setActiveEntityId('tracker', { keepTabs: true });
+                        selectSidebarMainPage('tracker');
                         clearSelectedSidebarIds();
                       }}
                       className={cn(
