@@ -41,6 +41,7 @@ import {
 } from '@/lib/agent/toolLabels'
 import { isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { VaultRefPill } from './VaultRefPill'
+import { StepText } from './StepText'
 import { openUrlInBrowserPane } from '@/lib/openTargets'
 import { parseDeleteConfirmation, type DeleteItem } from './DeleteConfirmCard'
 
@@ -792,9 +793,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               )}
             </div>
           ) : showGenericText ? (
-            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--bone-70)]">
-              {tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')}
-            </p>
+            <StepText text={tool.detail || tool.summary || (taskList ? 'No tasks.' : 'Done.')} />
           ) : null}
           {showsRawData(tool.name) ? <RawData args={tool.args} detail={tool.detail} /> : null}
         </div>

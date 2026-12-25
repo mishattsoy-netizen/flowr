@@ -219,7 +219,7 @@ export function assetTools(repo: VaultRepo): ToolDef[] {
         await fs.mkdir(path.dirname(absDest), { recursive: true })
         await fs.copyFile(absSrc, absDest)
         const st = await fs.stat(absDest)
-        return `Copied "${asset.name}" to ${normalized} (${asset.kind} · ${formatBytes(st.size)}). Embed it in a note with ![caption](${normalized}).`
+        return `Copied "${asset.name}" to ${normalized} (${asset.kind} · ${formatBytes(st.size)}).\nEmbed it in a note with ![caption](${normalized}).`
       },
     },
     {

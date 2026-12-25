@@ -9,6 +9,7 @@ import type { PlanState } from '@/lib/agent/plan'
 import { formatTokens } from '@/lib/chat/meter'
 import { describeCodeStep, describeReasoningStep, type CodeStep } from '@/lib/chat/codeLines'
 import { ElapsedTimer, PlanBlock, StatusDots, StatusText } from './StepsBlock'
+import { StepText } from './StepText'
 
 /**
  * Code skin (Slice 5m.8a): the same process rendered as a compact technical log —
@@ -45,9 +46,12 @@ function DiffStat({ added, removed }: { added?: number; removed?: number }) {
 function StepBody({ text, diff }: { text: string; diff?: boolean }) {
   if (!diff) {
     return (
-      <pre className="max-h-[240px] overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[12px] leading-[18px] text-[var(--bone-70)]">
-        {text}
-      </pre>
+      <div className="max-h-[240px] overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[12px] leading-[18px] text-[var(--bone-70)]">
+        <StepText
+          text={text}
+          className="whitespace-pre-wrap break-words font-mono text-[12px] leading-[18px] text-[var(--bone-70)]"
+        />
+      </div>
     )
   }
   return (
