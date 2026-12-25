@@ -1320,7 +1320,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       {!isDesktopEnv && (
         <div
           className={cn(
-            "flex items-center px-[10px] pt-4 pb-2 shrink-0",
+            "flex items-center px-4 pt-4 pb-2 shrink-0",
             effectiveCollapsed ? "justify-center border-b border-[var(--bone-6)]" : "justify-between"
           )}
         >
@@ -1355,7 +1355,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       <div className="sidebar-expanded-chunk sidebar-expanded-main flex-1 flex flex-col overflow-hidden min-h-0">
 
         {effectiveCollapsed ? compactTopRail : (
-          <div className={cn("px-[10px] mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
+          <div className={cn("px-4 mb-0 flex-none", isDesktopEnv ? "pt-0" : (isTabsHeaderVisible ? "pt-3" : "pt-1"))}>
             <div
             className={cn(
               "relative flex items-center p-[3px] rounded-[10px] no-drag w-full bg-[var(--bone-6)]",
@@ -1447,7 +1447,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
               {(sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                  <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
+                  <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
                     {(() => {
                       // Chat flags (pendingNewChat / isTempChat / activeChatId) stay
                       // set while viewing Memory so returning to Chat restores the last
@@ -1580,7 +1580,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       </a>
                     </div>
                   ) : (
-                    <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-[10px] pt-2 pb-4 flex flex-col gap-[1px]">
+                    <ScrollArea innerRef={chatScrollRef} onScroll={onScroll} className="px-4 pt-2 pb-4 flex flex-col gap-[1px]">
                     <div
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('.sidebar-item-row') === null && selectedSidebarIds.length > 0) {
@@ -1759,7 +1759,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 </div>
               ) : activeEntityId === '__never_tracker_sidebar__' ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                  <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
+                  <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
                     <button
                       data-tour-id="new-task-button"
                       onClick={() => openTaskPanel(generateId(), { 
@@ -1824,7 +1824,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     <div className="h-px bg-transparent -mx-[10px] mt-[10px] mb-0" />
                   </div>
                   <div
-                    className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-[10px] pt-2 pb-4"
+                    className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 pt-2 pb-4"
                     style={{
                       maskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 16px), transparent)',
                       WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 16px), transparent)'
@@ -1952,7 +1952,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 </div>
               ) : (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                  <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
+                  <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
                     <button
                       data-tour-id="new-page-button"
                       onMouseEnter={(e) => {
@@ -2015,7 +2015,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   <ScrollArea
                     innerRef={mainScrollRef}
                     onScroll={onScroll}
-                    className="px-[10px] pt-2 pb-4"
+                    className="px-4 pt-2 pb-4"
                   >
                     <div
                       className="flex flex-col min-h-full"
@@ -2285,7 +2285,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           "select-none transition-all duration-200 flex items-center mt-auto",
           effectiveCollapsed
             ? "hidden"
-            : "mx-[10px] mb-3 rounded-[9px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[3px] pr-[3px] py-[3px] gap-[3px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
+            : "mx-4 mb-3 rounded-[9px] bg-[var(--app-panel)] border border-[var(--bone-3)] hover:border-[var(--bone-15)] pl-[3px] pr-[3px] py-[3px] gap-[3px] justify-between cursor-pointer hover:bg-[var(--slider-pill)]",
           (!effectiveCollapsed && profilePopupPos) && "bg-[var(--slider-pill)]"
         )}
       >
