@@ -23,6 +23,7 @@ import {
   Video,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopupLayer } from '@/components/ui/menu';
 import { useStore } from '@/data/store';
 
 export interface SlashMenuState {
@@ -96,6 +97,8 @@ export function SlashMenu({
     setActive(0);
   }, [state.query]);
 
+  usePopupLayer(true, onClose);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -159,6 +162,7 @@ export function SlashMenu({
       role="listbox"
       aria-label="Insert block"
       className="flowr-menu fixed z-[140] overflow-hidden"
+      data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -214,6 +218,7 @@ export function NewMentionMenu({
   onSelect: (item: { id: string; title: string; type: string }) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  usePopupLayer(true, onClose);
   const [active, setActive] = useState(0);
   const entities = useStore((s) => s.entities);
   const spaces = useStore((s) => s.spaces);
@@ -293,6 +298,7 @@ export function NewMentionMenu({
       role="listbox"
       aria-label="Mention vault item"
       className="flowr-menu fixed z-[140] overflow-hidden"
+      data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >

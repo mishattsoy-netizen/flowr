@@ -14,6 +14,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useStore } from '@/data/store';
 import { Toggle } from '@/components/ui/Toggle';
+import { usePopupLayer } from '@/components/ui/menu';
 import type { EditorBlock, BlockType } from '@/data/store';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
@@ -85,6 +86,7 @@ export function BlockOptionsMenu({
   entityId,
 }: BlockOptionsMenuProps) {
   const [subMenu, setSubMenu] = useState<SubMenu>(null);
+  usePopupLayer(true, onClose);
   const [turnIntoSearch, setTurnIntoSearch] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
   const turnIntoInputRef = useRef<HTMLInputElement>(null);
@@ -177,6 +179,7 @@ export function BlockOptionsMenu({
         <div
           ref={menuRef}
           className="fixed z-[200] flex flex-col flowr-menu overflow-hidden min-w-[200px] gap-[3px]"
+          data-popup-state="open"
           style={{ left: adjustedPos.x, top: adjustedPos.y }}
         >
           <button className={cn(btnCls, "justify-between")} onClick={() => setSubMenu('turnInto')}>
@@ -239,7 +242,8 @@ export function BlockOptionsMenu({
 
         {subMenu === 'color' && (
           <div
-            className="fixed z-[201] flex flex-col flowr-menu overflow-hidden min-w-[160px] py-1.5 px-0 gap-2"
+            className="fixed z-[201] flex flex-col flowr-menu overflow-hidden min-w-[160px] gap-2"
+            data-popup-state="open"
             style={{ left: adjustedPos.x + 204, top: adjustedPos.y + 36 }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -319,7 +323,8 @@ export function BlockOptionsMenu({
         // know a click landed inside an active popup rather than empty space.
         // Without it, clicking any "turn into" item closed the whole menu on
         // mousedown — before the button's click/onTurnInto ever fired.
-        className="fixed z-[200] flex flex-col w-72 p-2 rounded-xl flowr-menu bg-panel border border-[var(--bone-10)] shadow-lg overflow-hidden max-h-[400px]"
+        className="fixed z-[200] flex flex-col w-72 flowr-menu overflow-hidden max-h-[400px]"
+        data-popup-state="open"
         style={{ left: adjustedPos.x, top: adjustedPos.y }}
       >
         <button

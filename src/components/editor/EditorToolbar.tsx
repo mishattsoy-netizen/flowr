@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import type { BlockStyle, BlockType } from '@/data/store';
 import { Tooltip } from '../layout/Tooltip';
 import { useStore } from '@/data/store';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 
 interface EditorToolbarProps {
   activeBlockStyle?: BlockStyle;
@@ -75,6 +76,16 @@ export function EditorToolbar({
   const alignPillRef = useRef<HTMLDivElement>(null);
 
   const [showLinkPopover, setShowLinkPopover] = useState(false);
+  // Shared popup behaviour: presence animation, Escape, one-popup-at-a-time.
+  const stylePresence = usePresenceValue(showStyleDropdown);
+  const linkPresence = usePresenceValue(showLinkPopover);
+  const highlightPresence = usePresenceValue(showHighlightPicker);
+  useEscapeClose(showStyleDropdown, () => setShowStyleDropdown(false));
+  useEscapeClose(showLinkPopover, () => setShowLinkPopover(false));
+  useEscapeClose(showHighlightPicker, () => setShowHighlightPicker(false));
+  usePopupLayer(showStyleDropdown, () => setShowStyleDropdown(false));
+  usePopupLayer(showLinkPopover, () => setShowLinkPopover(false));
+  usePopupLayer(showHighlightPicker, () => setShowHighlightPicker(false));
   const [linkUrl, setLinkUrl] = useState('');
   const [storedRange, setStoredRange] = useState<Range | null>(null);
 
@@ -388,8 +399,8 @@ export function EditorToolbar({
             )}
           </button>
         </Tooltip>
-        {showStyleDropdown && (
-          <div className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[160px] overflow-hidden flex flex-col gap-[3px]">
+        {stylePresence.mounted && (
+          <div data-popup-state={stylePresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[160px] overflow-hidden flex flex-col gap-[3px]">
             {BLOCK_STYLES.map(s => (
               <button
                 key={s.value}
@@ -457,8 +468,8 @@ export function EditorToolbar({
           </button>
         </Tooltip>
 
-        {showLinkPopover && (
-          <div className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[240px] flex gap-2 items-center">
+        {linkPresence.mounted && (
+          <div data-popup-state={linkPresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[240px] flex gap-2 items-center">
             <input
               ref={linkInputRef}
               type="text"
@@ -498,8 +509,8 @@ export function EditorToolbar({
             <Highlighter strokeWidth={2} className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
-        {showHighlightPicker && (
-          <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flex flex-col gap-[3px]">
+        {highlightPresence.mounted && (
+          <div data-popup-state={highlightPresence.state} className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flex flex-col gap-[3px]">
             <div className="flex gap-1.5">
               {HIGHLIGHT_COLORS.map(c => (
                 <button

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { useStore } from '@/data/store';
 import { EditorBlock } from '@/data/store.types';
 import { cn } from '@/lib/utils';
@@ -174,6 +175,8 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>('');
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const contextPresence = usePresenceValue(contextMenu);
+  usePopupLayer(contextMenu !== null, () => setContextMenu(null));
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTargetState | null>(null);
 
@@ -1109,12 +1112,13 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
       </div>
 
       {/* Custom Context Menu Portal matching App Default Context Menu */}
-      {contextMenu && createPortal(
+      {contextPresence.mounted && contextPresence.value && createPortal(
         <div
-          className="fixed z-[99999] flowr-menu min-w-[170px] flex flex-col gap-[2px] select-none"
+          className="fixed z-[99999] flowr-menu min-w-[170px] select-none"
+          data-popup-state={contextPresence.state}
           style={{
-            left: contextMenu.x,
-            top: contextMenu.y,
+            left: contextPresence.value.x,
+            top: contextPresence.value.y,
           }}
           onClick={(e) => e.stopPropagation()}
         >

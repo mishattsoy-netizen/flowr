@@ -21,6 +21,32 @@ export function SpaceSwitcher() {
   useEscapeClose(open, closeAll);
   usePopupLayer(open, closeAll);
 
+  // Nested "…" options open on hover with an intent delay and close with a short grace
+  // period so the pointer can travel from the row into the popover.
+  const optOpenTimer = useRef<number | null>(null);
+  const optCloseTimer = useRef<number | null>(null);
+  const clearOptTimers = () => {
+    if (optOpenTimer.current) { window.clearTimeout(optOpenTimer.current); optOpenTimer.current = null; }
+    if (optCloseTimer.current) { window.clearTimeout(optCloseTimer.current); optCloseTimer.current = null; }
+  };
+  useEffect(() => clearOptTimers, []);
+  const hoverOptions = (id: string) => {
+    if (optCloseTimer.current) { window.clearTimeout(optCloseTimer.current); optCloseTimer.current = null; }
+    if (optionsOpenFor === id) return;
+    if (optOpenTimer.current) window.clearTimeout(optOpenTimer.current);
+    // Instant switch when another row's options are already open.
+    if (optionsOpenFor) { setOptionsOpenFor(id); return; }
+    optOpenTimer.current = window.setTimeout(() => { optOpenTimer.current = null; setOptionsOpenFor(id); }, 90);
+  };
+  const keepOptions = () => {
+    if (optCloseTimer.current) { window.clearTimeout(optCloseTimer.current); optCloseTimer.current = null; }
+  };
+  const leaveOptions = () => {
+    if (optOpenTimer.current) { window.clearTimeout(optOpenTimer.current); optOpenTimer.current = null; }
+    if (!optionsOpenFor) return;
+    optCloseTimer.current = window.setTimeout(() => { optCloseTimer.current = null; setOptionsOpenFor(null); }, 150);
+  };
+
   const active = spaces.find(w => w.id === activeSpaceId) ?? spaces[0];
 
   useEffect(() => {
@@ -63,11 +89,14 @@ export function SpaceSwitcher() {
               >
                 <span className="flex-1 text-fade">{ws.name}</span>
                 <button
+                  onMouseEnter={() => hoverOptions(ws.id)}
+                  onMouseLeave={leaveOptions}
                   onClick={(e) => {
                     e.stopPropagation();
+                    clearOptTimers();
                     setOptionsOpenFor(optionsOpenFor === ws.id ? null : ws.id);
                   }}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-[var(--bone-10)]"
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1 rounded hover:bg-[var(--bone-10)]"
                 >
                   <MoreVertical strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-50)] hover:text-[var(--bone-100)] shrink-0" />
                 </button>
@@ -80,6 +109,8 @@ export function SpaceSwitcher() {
               {optionsOpenFor === ws.id && (
                 <div data-popup-state="open" className="flowr-menu absolute right-0 top-0 z-[60] min-w-[160px]"
                   onClick={(e) => e.stopPropagation()}
+                  onMouseEnter={keepOptions}
+                  onMouseLeave={leaveOptions}
                 >
                   <button
                     onClick={() => {
@@ -87,7 +118,7 @@ export function SpaceSwitcher() {
                       setOptionsOpenFor(null);
                       setOpen(false);
                     }}
-                    className="flex items-center w-full px-3 py-1.5 text-sm hover:bg-[var(--hover-bg)] gap-2"
+                    className="flowr-menu-item"
                   >
                     <Edit2 strokeWidth={2} className="w-3.5 h-3.5 shrink-0 text-[var(--bone-70)]" />
                     <span>Rename</span>

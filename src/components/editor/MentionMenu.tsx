@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { useStore } from '@/data/store';
 import { getEntityIconReact } from '../assistant/components/ChatMessage';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { usePopupLayer } from '@/components/ui/menu';
 
 interface MentionMenuProps {
   position: { x: number; y: number };
@@ -17,6 +18,7 @@ const MENTIONABLE = new Set(['note', 'folder', 'canvas']);
 export function MentionMenu({ position, search, onClose, onSelect }: MentionMenuProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+  usePopupLayer(true, onClose);
   const entities = useStore(s => s.entities);
   const spaces = useStore(s => s.spaces);
 
@@ -93,6 +95,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
     <div
       ref={menuRef}
       className="fixed z-[150] flowr-menu w-[280px] max-h-[300px] flex flex-col overflow-hidden gap-[3px]"
+      data-popup-state="open"
       style={{ left: position.x, top: position.y }}
     >
       <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">

@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Bold, Italic, Underline, Strikethrough, Highlighter, Link, Check, Trash, X, Palette, CircleDashed } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopupLayer } from '@/components/ui/menu';
 import { TAG_SWATCHES } from '@/lib/palette';
 import { Tooltip } from '../layout/Tooltip';
 import { useTooltipSuppression } from '../layout/TooltipOverlayContext';
@@ -45,6 +46,7 @@ export function SelectionToolbar({
   const [showLinkPopover, setShowLinkPopover] = useState(false);
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
+  usePopupLayer(visible, () => setVisible(false));
   const [linkUrl, setLinkUrl] = useState('');
 
   // Suppress tooltips when the link popover or highlight/color picker is open
@@ -378,6 +380,7 @@ export function SelectionToolbar({
       <div
         ref={toolbarRef}
         className="fixed z-[5000] flowr-menu flex items-center gap-0.5"
+        data-popup-state="open"
         style={{ top: position.top, left: position.left }}
         onMouseDown={(e) => e.preventDefault()}
       >
@@ -416,7 +419,7 @@ export function SelectionToolbar({
             <Tooltip content="Link"><Link strokeWidth={2} className="w-3.5 h-3.5" /></Tooltip>
           </button>
           {showLinkPopover && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu min-w-[240px] flex items-center justify-between gap-2">
+            <div data-popup-state="open" className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu min-w-[240px] flex items-center justify-between gap-2">
               <input
                 ref={linkInputRef}
                 type="text"
@@ -446,7 +449,7 @@ export function SelectionToolbar({
             <Tooltip content="Highlight"><Highlighter strokeWidth={2} className="w-3.5 h-3.5" /></Tooltip>
           </button>
           {showHighlightPicker && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex gap-1.5">
+            <div data-popup-state="open" className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex gap-1.5">
               {HIGHLIGHT_COLORS.map(c => (
                 <button
                   key={c.name}
@@ -475,7 +478,7 @@ export function SelectionToolbar({
             </Tooltip>
           </button>
           {showColorPicker && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex flex-col gap-2 min-w-[160px]">
+            <div data-popup-state="open" className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex flex-col gap-2 min-w-[160px]">
               <button
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => applyTextColor(undefined)}

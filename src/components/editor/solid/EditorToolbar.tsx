@@ -30,6 +30,7 @@ import {
   Unlink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopupLayer } from '@/components/ui/menu';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { currentPlatform, formatShortcut } from '@/lib/platform';
 
@@ -114,6 +115,7 @@ function FloatingMenu({
       <div
         ref={ref}
         className="flowr-menu fixed z-[130] overflow-hidden"
+        data-popup-state="open"
         style={{ left: pos.left, top: pos.top, width }}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -423,6 +425,7 @@ function LinkPanel({
 export function EditorToolbar({ editor, position }: EditorToolbarProps) {
   const [, force] = useReducer((n: number) => n + 1, 0);
   const [menu, setMenu] = useState<{ kind: MenuKind; anchor: DOMRect } | null>(null);
+  usePopupLayer(menu !== null, () => setMenu(null));
   const toolbarRef = useRef<HTMLDivElement>(null);
   const platform = currentPlatform();
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { useStore, EditorBlock, CanvasStyleExt } from '@/data/store';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
@@ -439,6 +440,9 @@ function ExportSelect({
   const btnRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const posRef = useRef({ top: 0, left: 0, width: 0 });
+  const presence = usePopupPresence(open);
+  useEscapeClose(open, () => setOpen(false));
+  usePopupLayer(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -481,7 +485,7 @@ function ExportSelect({
         )}
         <ChevronDown className={cn("w-3 h-3 flex-shrink-0 text-[var(--bone-40)] transition-transform", open && "rotate-180")} />
       </button>
-      {open && createPortal(
+      {presence.mounted && createPortal(
         <div
           ref={popupRef}
           style={{ 
@@ -499,7 +503,8 @@ function ExportSelect({
               : posRef.current.left, 
             width: width 
           }}
-          className="z-[200] flowr-menu flex flex-col gap-0.5 canvas-floating-panel"
+          className="z-[200] flowr-menu flex flex-col canvas-floating-panel"
+          data-popup-state={presence.state}
         >
           {options.map(({ value: optVal, label, icon }) => (
             <button
@@ -579,6 +584,9 @@ function ArrowheadDropdown({
   const btnRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const posRef = useRef({ top: 0, left: 0, width: 0 });
+  const presence = usePopupPresence(open);
+  useEscapeClose(open, () => setOpen(false));
+  usePopupLayer(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -627,7 +635,7 @@ function ArrowheadDropdown({
         </span>
         <ChevronDown className={cn("w-3 h-3 flex-shrink-0 text-[var(--bone-40)] transition-transform", open && "rotate-180")} />
       </button>
-      {open && createPortal(
+      {presence.mounted && createPortal(
         <div
           ref={popupRef}
           style={{ 
@@ -645,7 +653,8 @@ function ArrowheadDropdown({
               : posRef.current.left, 
             width: 120 
           }}
-          className="z-[200] flowr-menu flex flex-col gap-0.5 canvas-floating-panel"
+          className="z-[200] flowr-menu flex flex-col canvas-floating-panel"
+          data-popup-state={presence.state}
         >
           {Object.entries(labels).map(([key, label]) => (
             <button

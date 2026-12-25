@@ -335,6 +335,7 @@ function TagItem({
             aria-label="Tag suggestions"
             style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width }}
             className="flowr-menu fixed z-[600]"
+            data-popup-state="open"
           >
             {suggestions.map((s, idx) => (
               <button

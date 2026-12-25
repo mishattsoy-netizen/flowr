@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { BlockType } from '@/data/store';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { usePopupLayer } from '@/components/ui/menu';
 
 export interface SlashCommand {
   id: string;
@@ -33,6 +34,7 @@ const ICON_CLS = "w-4 h-4";
 export function SlashCommandMenu({ position, search, onClose, onInsertBlock, activeBlockStyle }: SlashCommandMenuProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+  usePopupLayer(true, onClose);
 
   const commands: SlashCommand[] = useMemo(() => {
     const allCommands: SlashCommand[] = [
@@ -154,6 +156,7 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
     <div
       ref={menuRef}
       className="fixed z-[150] flowr-menu w-[280px] max-h-[340px] flex flex-col overflow-hidden gap-[3px]"
+      data-popup-state="open"
       style={{ left: position.x, top: position.y }}
     >
       <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">
