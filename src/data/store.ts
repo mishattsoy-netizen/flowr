@@ -2610,6 +2610,22 @@ export const useStore = create<AppState>()(
         const state = get();
         if (!id) return;
 
+        if (state.splitViewActive && !isMainPageId(id)) {
+          // In split mode a manually opened document tab belongs to the workspace column.
+          const nextTabs = state.openTabIds.includes(id) ? state.openTabIds : [...state.openTabIds, id];
+          const wsCol: 'left' | 'right' =
+            state.splitViewLeftId === 'chat'
+              ? 'right'
+              : state.splitViewRightId === 'chat'
+                ? 'left'
+                : state.splitActiveColumn;
+          set({ openTabIds: nextTabs, activeTabId: id, activeEntityId: id });
+          get().setColumnEntity(wsCol, id);
+          get().setSplitActiveColumn(wsCol);
+          get().syncUIStateToCloud();
+          return;
+        }
+
         const alreadyOpen = state.openTabIds.includes(id);
         if (alreadyOpen) {
           set({ activeTabId: id, activeEntityId: id });
@@ -2637,13 +2653,29 @@ export const useStore = create<AppState>()(
           state.cleanupActiveChatIfEmpty();
         }
 
-        // Closing an entity that owns a split column exits split view: the
-        // surviving column becomes the single active view (the split button
-        // turns off again). The surviving entity is always kept as a tab.
+        // Closing the focused tab in a split column: if the column header still has other
+        // document tabs, switch that column to the adjacent tab and keep split mode open.
         if (state.splitViewActive) {
           const leftId = state.splitViewLeftId;
           const rightId = state.splitViewRightId;
           if (id === leftId || id === rightId) {
+            const column: 'left' | 'right' = id === leftId ? 'left' : 'right';
+            const oldDocs = state.openTabIds.filter(tid => !isMainPageId(tid));
+            const remainingDocs = oldDocs.filter(tid => tid !== id);
+            if (remainingDocs.length > 0 && !isMainPageId(id)) {
+              const pos = oldDocs.indexOf(id);
+              const nextDoc = oldDocs[pos - 1] ?? oldDocs[pos + 1] ?? remainingDocs[remainingDocs.length - 1];
+              if (nextDoc && nextDoc !== id) {
+                set({
+                  openTabIds: nextTabs,
+                  activeTabId: nextDoc,
+                  activeEntityId: nextDoc,
+                  ...(column === 'left' ? { splitViewLeftId: nextDoc } : { splitViewRightId: nextDoc }),
+                });
+                get().syncUIStateToCloud();
+                return;
+              }
+            }
             const survivingId = id === leftId ? rightId : leftId;
             if (survivingId) {
               const survivorTabs = nextTabs.includes(survivingId) ? nextTabs : [...nextTabs, survivingId];

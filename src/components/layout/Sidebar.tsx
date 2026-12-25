@@ -571,6 +571,25 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     useChatStore.getState().startTempChat();
     useStore.getState().setActiveEntityId('chat', { keepTabs: true });
   };
+  const openChatInNewTab = (id: string) => {
+    useChatTabsStore.getState().hydrate();
+    useChatTabsStore.getState().add(id);
+    const st = useStore.getState();
+    if (st.splitViewActive) {
+      // In split mode a chat tab belongs to the chat column header.
+      void useChatStore.getState().openChat(id);
+      let col: 'left' | 'right' | null =
+        st.splitViewLeftId === 'chat' ? 'left' : st.splitViewRightId === 'chat' ? 'right' : null;
+      if (!col) {
+        col = st.splitChatSide === 'left' ? 'left' : 'right';
+        useStore.getState().setColumnEntity(col, 'chat');
+      }
+      useStore.getState().setActiveEntityId('chat', { keepTabs: true });
+      useStore.getState().setSplitActiveColumn(col);
+    } else {
+      loadConversation(id);
+    }
+  };
   const deleteChatConversation = (id: string) => {
     void useChatStore.getState().removeChat(id);
   };
@@ -2363,10 +2382,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <button
               onClick={() => {
                 if (chatMenuOpenId) {
-                  // Manual "Open in new tab": add the session as a header tab, then show it.
-                  useChatTabsStore.getState().hydrate();
-                  useChatTabsStore.getState().add(chatMenuOpenId);
-                  loadConversation(chatMenuOpenId);
+                  // Manual "Open in new tab": in split mode this adds to the chat column header.
+                  openChatInNewTab(chatMenuOpenId);
                 }
                 setChatMenuOpenId(null);
               }}
