@@ -497,41 +497,42 @@ function computeTableColWidths(rows: string[][]): number[] | null {
     // description doesn't starve narrow numeric/provider columns.
     return Math.min(44, Math.max(6.5, maxLen * 0.75 + 4))
   })
-  const sum = weights.reduce((a, b) => a + b, 0) || 1
-  const pcts = weights.map((w) => (w / sum) * 100)
-  // Every column must be wide enough for its longest unbreakable token (inline code / URLs in
-  // cells never wrap mid-token) — the table scrolls sideways instead of squashing columns.
-  const needs = Array.from({ length: cols }, (_, i) => {
+  const sumW = weights.reduce((a, b) => a + b, 0) || 1
+  // Blend content-length shares with longest-token shares so inline code / URLs get room without
+  // letting one long token dominate the whole table.
+  const needs = colTokenNeeds(rows, cols)
+  const sumN = needs.reduce((a, b) => a + b, 0) || 1
+  return weights.map((w, i) => ((w / sumW) * 100 + (needs[i] / sumN) * 100) / 2)
+}
+
+/** Per-column required width (px) for the longest unbreakable token in any cell. */
+function colTokenNeeds(rows: string[][], cols: number): number[] {
+  return Array.from({ length: cols }, (_, i) => {
     const longest = Math.max(
       1,
       ...rows.map((r) => Math.max(0, ...(r[i] ?? '').split(/\s+/).map((t) => t.replace(/`/g, '').length))),
     )
     return Math.min(260, Math.max(56, longest * 8.2 + 30))
   })
-  const totalNeed = needs.reduce((a, b) => a + b, 0)
-  if (totalNeed > 0) {
-    const shares = needs.map((n) => (n / totalNeed) * 100)
-    const merged = pcts.map((p, i) => Math.max(p, shares[i]))
-    const msum = merged.reduce((a, b) => a + b, 0) || 1
-    return merged.map((w) => (w / msum) * 100)
-  }
-  return pcts
 }
 
-/** Minimum table width (px) so no column is narrower than its longest unbreakable token. */
-function tableMinWidthPx(rows: string[][]): number {
-  if (!rows.length) return 0
+/**
+ * Minimum table width (px) so every column is at least as wide as its longest unbreakable token
+ * (inline code / URLs never wrap mid-token). Columns keep their blended shares from `widths`;
+ * when a share would make a token overflow, the whole table widens and scrolls instead.
+ */
+function tableMinWidthPx(rows: string[][], widths: number[] | null): number {
+  if (!rows.length || !widths) return 0
   const cols = Math.max(...rows.map((r) => r.length))
   if (cols < 2) return 0
-  let total = 0
+  const needs = colTokenNeeds(rows, cols)
+  let total = needs.reduce((a, b) => a + b, 0)
+  let minTotal = 0
   for (let i = 0; i < cols; i += 1) {
-    const longest = Math.max(
-      1,
-      ...rows.map((r) => Math.max(0, ...(r[i] ?? '').split(/\s+/).map((t) => t.replace(/`/g, '').length))),
-    )
-    total += Math.min(260, Math.max(56, longest * 8.2 + 30))
+    const share = (widths[i] ?? 0) / 100
+    if (share > 0) minTotal = Math.max(minTotal, needs[i] / share)
   }
-  return Math.round(total)
+  return Math.round(Math.max(total, minTotal))
 }
 
 /** Table with content-proportional widths locked on the first complete row (no shifts while rows stream). */
@@ -541,22 +542,59 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
   const widths = widthsRef.current
   // Wide tables scroll sideways inside the thread; the min width keeps every column at least as
   // wide as its longest unbreakable token so cells never squash or overlap.
-  const minWidth = tableMinWidthPx(extractTableRows(children))
+  const minWidth = tableMinWidthPx(extractTableRows(children), widths)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState({ left: false, right: false })
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const update = () => {
+      const left = el.scrollLeft > 2
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+      setFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+    // Re-measure when the table content changes (streaming rows grow scrollWidth).
+  }, [minWidth, widths])
   return (
-    <div className="flowr-md-table-scroll mb-6 mt-3.5 max-w-full overflow-x-auto">
-      <table
-        className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]"
-        style={minWidth ? { minWidth: `max(100%, ${minWidth}px)` } : undefined}
-      >
-        {widths ? (
-          <colgroup>
-            {widths.map((w, i) => (
-              <col key={i} style={{ width: `${w.toFixed(2)}%` }} />
-            ))}
-          </colgroup>
-        ) : null}
-        {children}
-      </table>
+    <div className="relative mb-6 mt-3.5 max-w-full">
+      <div ref={scrollRef} className="flowr-md-table-scroll max-w-full overflow-x-auto">
+        <table
+          className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]"
+          style={minWidth ? { minWidth: `max(100%, ${minWidth}px)` } : undefined}
+        >
+          {widths ? (
+            <colgroup>
+              {widths.map((w, i) => (
+                <col key={i} style={{ width: `${w.toFixed(2)}%` }} />
+              ))}
+            </colgroup>
+          ) : null}
+          {children}
+        </table>
+      </div>
+      {/* Fade out the side that hides more of the table. */}
+      {fade.left ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-8 transition-opacity duration-150"
+          style={{ background: 'linear-gradient(to right, var(--app-background) 0%, transparent 100%)' }}
+        />
+      ) : null}
+      {fade.right ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 transition-opacity duration-150"
+          style={{ background: 'linear-gradient(to left, var(--app-background) 0%, transparent 100%)' }}
+        />
+      ) : null}
     </div>
   )
 }
