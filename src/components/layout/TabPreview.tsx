@@ -66,7 +66,8 @@ export function useTabPreview() {
     timer.current = setTimeout(() => {
       if (!document.body.contains(el)) return
       const r = el.getBoundingClientRect()
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - CARD_W - 8))
+      // Centered under the hovered tab (clamped into the viewport).
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - CARD_W / 2, window.innerWidth - CARD_W - 8))
       const top = r.bottom + 6
       setState({ target, left, top })
     }, OPEN_DELAY_MS)
@@ -125,7 +126,7 @@ function StatCard({
         </span>
         {right ? <span className="shrink-0">{right}</span> : null}
       </div>
-      <div className="mt-1 line-clamp-2 px-0.5 pb-0.5 text-[14.5px] font-semibold leading-snug text-[var(--bone-100)]">
+      <div className="mt-1 line-clamp-2 px-0.5 pb-0.5 text-[14.5px] font-medium leading-snug text-[var(--bone-100)]">
         {title}
       </div>
     </div>
