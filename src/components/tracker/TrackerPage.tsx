@@ -115,8 +115,12 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const trackerFilterEntityIds = useStore(s => s.trackerFilterEntityIds);
   const setTrackerFilterEntityIds = useStore(s => s.setTrackerFilterEntityIds);
   const clearTrackerFilterEntityIds = useStore(s => s.clearTrackerFilterEntityIds);
+  const setTrackerFilterTags = useStore(s => s.setTrackerFilterTags);
+  const clearTrackerFilterTags = useStore(s => s.clearTrackerFilterTags);
   const openTaskPanel = useStore(s => s.openTaskPanel);
   const spaces = useStore(s => s.spaces);
+  const entities = useStore(s => s.entities);
+  const hiddenEntityIds = useStore(s => s.hiddenEntityIds);
   const allTasks = useStore(s => s.tasks);
   const tasks = useMemo(() => {
     // 1. Filter by global space (activeSpaceId)
@@ -643,7 +647,20 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     };
   }, [drag]);
 
-  const workspaceFilters = (spaces || []).filter((s: any) => s && s.type === 'workspace');
+  // Workspace filter chips mirror the sidebar's Spaces tree: the folder-like workspace entities
+  // visible in the active space (not the space switcher itself).
+  const workspaceFilters = useMemo(() => {
+    const effectiveSpaceId = activeSpaceId || 'ws-personal';
+    const defaultSpace = spaces.find(s => s.isDefault);
+    return entities.filter(e => {
+      if (e.type !== 'workspace' || hiddenEntityIds.includes(e.id) || e.brainOnly) return false;
+      const entitySpaceId = e.spaceId || 'ws-personal';
+      if (entitySpaceId === 'ws-personal') {
+        return defaultSpace ? effectiveSpaceId === defaultSpace.id : effectiveSpaceId === 'ws-personal';
+      }
+      return entitySpaceId === effectiveSpaceId;
+    });
+  }, [entities, hiddenEntityIds, activeSpaceId, spaces]);
 
   return (
     <div
@@ -659,46 +676,74 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         }
       }}
     >
-      {/* Kanban header: folder/workspace filter + New task */}
-      <div className="flex items-center justify-between gap-3 px-6 pb-3 shrink-0">
-        <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
-          <span className="text-[15px] font-medium text-[var(--bone-100)] mr-1">Tasks</span>
-          <button
-            type="button"
-            onClick={() => clearTrackerFilterEntityIds()}
-            className={`h-7 px-2.5 rounded-[8px] text-[13px] transition-colors ${trackerFilterEntityIds.length === 0 ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
-          >
-            All
-          </button>
-          {workspaceFilters.map((ws: any) => {
-            const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id;
-            return (
-              <button
-                key={ws.id}
-                type="button"
-                onClick={() => {
-                  if (active) clearTrackerFilterEntityIds();
-                  else setTrackerFilterEntityIds([ws.id]);
-                }}
-                className={`h-7 px-2.5 rounded-[8px] text-[13px] whitespace-nowrap transition-colors ${active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
-              >
-                {ws.title}
-              </button>
-            );
-          })}
+      {/* Page header — same pattern as Memory / Plugins: display title + one-line subtitle, blue primary on the right */}
+      <header className="flex flex-wrap items-start justify-between gap-4 px-6 pb-4 shrink-0">
+        <div className="min-w-0">
+          <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Tasks</h1>
+          <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
+            Everything on your plate — drag cards across columns to keep them moving.
+          </p>
         </div>
         <button
           type="button"
           onClick={() => openTaskPanel(generateId(), { entityId: trackerFilterEntityIds[0] && trackerFilterEntityIds[0] !== '__unsorted__' ? trackerFilterEntityIds[0] : undefined })}
-          className="h-8 px-3 rounded-[8px] bg-[var(--bone-10)] hover:bg-[var(--hover-bg)] text-[13px] font-medium text-[var(--bone-100)] flex items-center gap-1.5 shrink-0 transition-colors"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
         >
-          <Plus className="w-4 h-4" strokeWidth={2} />
+          <Plus className="h-4 w-4" strokeWidth={2} />
           New task
         </button>
+      </header>
+
+      {/* Toolbar: workspace filter chips + active tag filter chips */}
+      <div className="flex items-center gap-2 px-6 pb-4 shrink-0 min-w-0 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); }}
+          className={`h-7 px-2.5 rounded-[8px] text-[13px] shrink-0 transition-colors ${trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0 ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
+        >
+          All
+        </button>
+        {workspaceFilters.length > 0 ? [{ id: '__unsorted__', title: 'Unsorted' }, ...workspaceFilters].map(ws => {
+          const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id;
+          return (
+            <button
+              key={ws.id}
+              type="button"
+              onClick={() => {
+                if (active && trackerFilterTags.length === 0) {
+                  clearTrackerFilterEntityIds();
+                } else {
+                  clearTrackerFilterTags();
+                  setTrackerFilterEntityIds([ws.id]);
+                }
+              }}
+              className={`h-7 px-2.5 rounded-[8px] text-[13px] shrink-0 whitespace-nowrap transition-colors ${active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
+            >
+              {ws.title}
+            </button>
+          );
+        }) : null}
+        {trackerFilterTags.map(tag => (
+          <span
+            key={tag}
+            className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--bone-10)] pl-2.5 pr-1 text-[13px] text-[var(--bone-100)] whitespace-nowrap"
+          >
+            <span className="text-[var(--bone-60)]">#</span>
+            <span>{tag}</span>
+            <button
+              type="button"
+              aria-label={`Clear tag filter ${tag}`}
+              onClick={() => setTrackerFilterTags(trackerFilterTags.filter(t => t !== tag))}
+              className="chip-btn"
+            >
+              <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+          </span>
+        ))}
       </div>
       <div className="flex-1 overflow-x-auto min-h-0 pb-0">
         <div className="flex gap-3 h-full min-w-max">
-            <div className="w-4 shrink-0" />
+            <div className="w-3 shrink-0" />
             {COLUMN_KEYS.map((id) => {
               let title = '';
               switch (id) {
@@ -726,7 +771,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
                 />
               );
             })}
-            <div className="w-4 shrink-0" />
+            <div className="w-3 shrink-0" />
           </div>
         </div>
       <TaskContextMenu onMoveToColumn={moveTasksToColumn} onMoveByOne={moveTaskByOne} />
