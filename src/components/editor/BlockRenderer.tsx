@@ -1008,7 +1008,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
 
       let resolvedType = type;
       let iconName: string | undefined;
-      if (type === 'workspace') {
+      if (type === 'space' || type === 'workspace') {
         const space = spaces.find((s: any) => s.id === id);
         iconName = space?.icon || (space?.type === 'personal' ? 'User' : 'Box');
       } else {
@@ -1038,7 +1038,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
         emojiSpan.textContent = iconName; // safe: never parsed as HTML
         iconSpan.appendChild(emojiSpan);
       } else {
-        const FallbackIcon = resolvedType === 'workspace'
+        const FallbackIcon = resolvedType === 'space' || resolvedType === 'workspace'
           ? getEntityIcon('Box')
           : resolvedType === 'folder'
           ? getEntityIcon('Folder')
@@ -1254,7 +1254,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
     const id = parts.slice(2).join(':');
     if (!type || !id) return true;
     const store = useStore.getState();
-    if (type === 'workspace' && store.spaces.some((s: any) => s.id === id)) {
+    if ((type === 'space' || type === 'workspace') && store.spaces.some((s: any) => s.id === id)) {
       store.setActiveSpaceId(id);
     } else {
       store.addTab(id);

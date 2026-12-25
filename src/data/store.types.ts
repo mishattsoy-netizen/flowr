@@ -20,7 +20,11 @@ export interface ChatMessageRecord {
 // Life types removed in M1
 // Knowledge types removed in M1
 
-export type EntityType = 'folder' | 'note' | 'canvas' | 'workspace' | 'divider' | 'tag';
+/**
+ * Directory entities are all `folder`; a top-level folder (parentId === null)
+ * is what older code called a "workspace" (e.g. `folder:notes/project`).
+ */
+export type EntityType = 'folder' | 'note' | 'canvas' | 'divider' | 'tag';
 
 export type SidebarSectionId = 'pinned' | 'unsorted' | 'spaces';
 export type SortMode = 'lastModified' | 'alphabetical' | 'manual';

@@ -28,8 +28,6 @@ export function entityTypeIcon(type?: string): LucideIcon {
       return AppWindow
     case 'folder':
       return Folder
-    case 'workspace':
-      return Layers
     case 'browser':
       return Globe
     case 'chat':

@@ -29,7 +29,7 @@ import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { isDesktop } from '@/lib/env';
 import { useDeferredLoading } from '@/hooks/use-deferred-loading';
-import { TreeItem, AfterFolderSpacer } from './TreeItem';
+import { TreeItem, AfterFolderSpacer, isRootFolder } from './TreeItem';
 import { ScrollArea } from './ScrollArea';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { Tooltip } from './Tooltip';
@@ -187,7 +187,7 @@ function TrackerWorkspaceItem({
 
     const cleanup = draggable({
       element: el,
-      getInitialData: () => ({ id: ws.id, entityType: 'workspace', type: 'tree-item' }),
+      getInitialData: () => ({ id: ws.id, entityType: 'folder', parentId: null, depth: 0, type: 'tree-item' }),
       onGenerateDragPreview: ({ nativeSetDragImage }) => {
         disableNativeDragPreview({ nativeSetDragImage });
         setPreview(true);
@@ -220,7 +220,7 @@ function TrackerWorkspaceItem({
       element: el,
       canDrop: ({ source }) => {
         if (source.data.type !== 'tree-item') return false;
-        if (source.data.entityType !== 'workspace') return false;
+        if (source.data.entityType !== 'folder' || source.data.parentId != null) return false;
         if (source.data.id === ws.id) return false;
         return true;
       },
@@ -785,7 +785,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   };
 
   const spacesBase = useMemo(
-    () => sortEntities(entities.filter(e => e.type === 'workspace' && isEntityVisible(e)), 'spaces'),
+    () => sortEntities(entities.filter(e => e.type === 'folder' && !e.parentId && isEntityVisible(e)), 'spaces'),
     [entities, isEntityVisible, sidebarSectionSettings]
   );
   const favoriteEntitiesBase = useMemo(
@@ -872,7 +872,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const entity = entities.find(e => e.id === entityId);
           if (!entity) return;
 
-          const isDraggingWorkspace = entity.type === 'workspace';
+          const isDraggingWorkspace = isRootFolder(entity);
 
           // Look up overEntity early so the edge calculation can check the target type.
           let overEntity = entities.find(e => e.id === overId);
@@ -881,18 +881,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const getSortedSiblings = (targetEntity: Entity) => {
             const freshEntities = useStore.getState().entities;
             const hiddenEntityIds = useStore.getState().hiddenEntityIds;
-            const isWorkspace = (type: EntityType) => type === 'workspace';
 
             const getSectionId = (): 'spaces' | 'unsorted' | null => {
               if (targetEntity.parentId && freshEntities.some(p => p.id === targetEntity.parentId)) return null;
-              return isWorkspace(targetEntity.type) ? 'spaces' : 'unsorted';
+              return isRootFolder(targetEntity) ? 'spaces' : 'unsorted';
             };
 
             const getSectionSiblings = () => {
               const sectionId = getSectionId();
               if (sectionId === 'spaces') {
                 return freshEntities.filter(e =>
-                  e.type === 'workspace' &&
+                  e.type === 'folder' &&
                   (!e.parentId || !freshEntities.some(p => p.id === e.parentId)) &&
                   (e.spaceId || 'ws-personal') === (targetEntity.spaceId || 'ws-personal') &&
                   !hiddenEntityIds.includes(e.id)
@@ -953,7 +952,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           // Bottom-edge redirect: if the target is an expanded folder, redirect bottom edge
           // to top edge of its first child (if it has children) to match visual insertion line.
           const collapsedIds = useStore.getState().collapsedIds;
-          const isOverFolder = overEntity && (overEntity.type === 'folder' || overEntity.type === 'workspace');
+          const isOverFolder = overEntity && overEntity.type === 'folder';
           const isOverExpanded = isOverFolder && !collapsedIds.includes(overId);
           if (edge === 'bottom' && isOverExpanded && !isDraggingWorkspace) {
             const folderChildren = entities
@@ -982,7 +981,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 .sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999));
               const prevLastChild = prevChildren[prevChildren.length - 1];
               const isPrevLastChildExpandedFolder = prevLastChild
-                && (prevLastChild.type === 'folder' || prevLastChild.type === 'workspace')
+                && prevLastChild.type === 'folder'
                 && !collapsedIds.includes(prevLastChild.id);
               if (prevChildren.length > 0 && !collapsedIds.includes(prev.id) && isPrevLastChildExpandedFolder) {
                 overId = prev.id;
@@ -997,9 +996,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
           if (edge !== null && overEntity) {
             if ((entity.parentId || null) === (overEntity.parentId || null) && (entity.spaceId || null) === (overEntity.spaceId || null)) {
-              const isWorkspace = (type: EntityType) => type === 'workspace';
-              const isDragWS = isWorkspace(entity.type);
-              const isTargetWS = isWorkspace(overEntity.type);
+              const isDragWS = isRootFolder(entity);
+              const isTargetWS = isRootFolder(overEntity);
 
               if (isDragWS === isTargetWS) {
                 const siblings = getSortedSiblings(overEntity);
@@ -1066,7 +1064,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             newParentId = null;
             newSpaceId = activeSpaceId;
           } else if (overEntity) {
-            if (overEntity.type === 'folder' || overEntity.type === 'workspace') {
+            if (overEntity.type === 'folder') {
               if (edge === null) {
                 newParentId = overEntity.id;
                 newSpaceId = overEntity.spaceId;
@@ -1138,12 +1136,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const descendantIds = getDescendantIds(entities, entityId);
           if (newParentId && descendantIds.includes(newParentId)) return;
 
-          // Guard: folders must always have a parent — a folder with parentId: null
-          // is invisible in the sidebar (it matches neither the spaces section
-          // nor the unsorted section). Block the move entirely.
-          const isRootOnlyType = entity.type === 'workspace';
-          if (!newParentId && !isRootOnlyType && entity.type === 'folder') return;
-
           if (newParentId !== entity.parentId || newSpaceId !== entity.spaceId) {
             moveEntityAction(entityId, newParentId, newSpaceId);
           }
@@ -1171,7 +1163,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
               if (favoriteIds.includes(entityId)) {
                 setSectionSortMode('pinned', 'manual');
-              } else if (entity.type === 'workspace') {
+              } else if (isRootFolder(entity)) {
                 setSectionSortMode('spaces', 'manual');
               } else {
                 setSectionSortMode('unsorted', 'manual');
@@ -1208,7 +1200,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     const cls = cn("w-[18px] h-[18px] shrink-0 ", isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]");
 
     const renderIcon = () => {
-      if ((type === 'folder' || type === 'workspace') && entity?.icon) {
+      if (type === 'folder' && entity?.icon) {
         const CustomIcon = getEntityIcon(entity.icon);
         return <CustomIcon strokeWidth={2} className={cls} />;
       }
@@ -1216,7 +1208,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         case 'canvas': return <Frame strokeWidth={2} className={cls} />;
         case 'note': return <FileText strokeWidth={2} className={cls} />;
         case 'folder': return <Folder strokeWidth={2} className={cls} />;
-        case 'workspace': return <Folder strokeWidth={2} className={cls} />;
         default: return <Frame strokeWidth={2} className={cls} />;
       }
     };
@@ -2215,7 +2206,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         const baseName = 'Untitled';
                                         let finalName = baseName;
                                         let counter = 1;
-                                        while (entities.some(e => e.type === 'workspace' && e.title === finalName)) {
+                                        while (entities.some(e => e.type === 'folder' && !e.parentId && e.title === finalName)) {
                                           counter++;
                                           finalName = `${baseName} ${counter}`;
                                         }
@@ -2223,7 +2214,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         addEntity({
                                           id: newId,
                                           title: finalName,
-                                          type: 'workspace',
+                                          type: 'folder',
                                           parentId: null,
                                           lastModified: Date.now()
                                         });

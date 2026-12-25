@@ -27,13 +27,13 @@ describe('seedDefaults', () => {
     useStore.setState({ entities: [], defaultsSeeded: false, activeSpaceId: 'ws-personal' });
   });
 
-  it('creates exactly one empty, local-only default workspace', () => {
+  it('creates exactly one empty, local-only default folder', () => {
     useStore.getState().seedDefaults();
     const entities = useStore.getState().entities;
     expect(entities).toHaveLength(1);
     expect(entities[0]).toMatchObject({
-      title: 'My Workspace',
-      type: 'workspace',
+      title: 'My Folder',
+      type: 'folder',
       syncMode: 'local-only',
     });
   });

@@ -34,8 +34,6 @@ export function DeleteConfirmModal() {
       case 'canvas':
         return 'This canvas';
       case 'folder':
-        return 'This group and everything inside it';
-      case 'workspace':
         return 'This folder and everything inside it';
       default:
         return 'This note';

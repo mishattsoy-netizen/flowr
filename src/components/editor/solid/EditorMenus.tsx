@@ -225,11 +225,11 @@ export function NewMentionMenu({
 
   const items = useMemo(() => {
     const fromEntities = entities
-      .filter((e) => ['note', 'folder', 'canvas', 'workspace'].includes(e.type) && e.title?.trim())
+      .filter((e) => ['note', 'folder', 'canvas'].includes(e.type) && e.title?.trim())
       .map((e) => ({ id: e.id, title: e.title, type: e.type }));
     const fromSpaces = spaces
       .filter((s) => s.name?.trim())
-      .map((s) => ({ id: s.id, title: s.name, type: 'workspace' }));
+      .map((s) => ({ id: s.id, title: s.name, type: 'space' }));
     const all = [...fromEntities, ...fromSpaces];
     const q = state.query.trim().toLowerCase();
     const matched = q ? all.filter((i) => i.title.toLowerCase().includes(q)) : all;

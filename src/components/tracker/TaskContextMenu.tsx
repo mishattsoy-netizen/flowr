@@ -139,8 +139,8 @@ export function TaskContextMenu({
   // Current column's sort mode — determines whether Move up/down are visible.
   const columnSortMode = menu ? trackerColumnSortModes[menu.column] || 'manual' : 'manual';
 
-  // All workspaces (entities of type 'workspace') for the workspace submenu.
-  const workspaces = useMemo(() => entities.filter(e => e.type === 'workspace'), [entities]);
+  // All top-level folders for the assignment submenu.
+  const workspaces = useMemo(() => entities.filter(e => e.type === 'folder' && !e.parentId), [entities]);
 
   // All unique task tags for the tag submenu.
   const allTaskTags = useMemo(() => {

@@ -28,8 +28,8 @@ describe('moveEntity syncMode adoption across workspace roots', () => {
         { id: 'ws-personal', name: 'Personal', type: 'personal', ownerId: null, createdAt: 0, lastModified: 0, syncMode: 'cloud-only' },
       ],
       entities: [
-        { id: 'w1', title: 'Cloud Workspace', type: 'workspace', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'cloud-only' },
-        { id: 'w2', title: 'Local Workspace', type: 'workspace', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'local-only' },
+        { id: 'w1', title: 'Cloud Workspace', type: 'folder', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'cloud-only' },
+        { id: 'w2', title: 'Local Workspace', type: 'folder', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'local-only' },
         { id: 'f1', title: 'Folder under w2', type: 'folder', parentId: 'w2', lastModified: 0, workspaceId: 'ws-personal', syncMode: 'local-only' },
         { id: 'n1', title: 'Note', type: 'note', parentId: 'w1', lastModified: 0, workspaceId: 'ws-personal', syncMode: 'cloud-only' },
       ] as any,

@@ -17,7 +17,7 @@ const localEditSeqGlobal = { current: 0 };
 // ---- Types matching the route response ----
 export interface BrainCanvasNode {
   id: string;
-  type: 'workspace' | 'entity' | 'memory' | 'section';
+  type: 'folder' | 'entity' | 'memory' | 'section';
   ref_id: string | null;
   content: string | null;
   label: string | null;

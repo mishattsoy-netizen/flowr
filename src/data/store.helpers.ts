@@ -83,16 +83,16 @@ export function getSyncModeCascade(
 }
 
 /**
- * Walks parentId upward from an entity to find its nearest ancestor of type
- * 'workspace' - the sidebar-workspace root that entity lives
- * under. These roots are always top-level (parentId: null), so the walk
- * terminates there. Returns null if no such ancestor exists (e.g. the entity
- * itself is a root, or is orphaned).
+ * Walks parentId upward from an entity to find its top-level folder root —
+ * the sidebar root that entity lives under. Roots are folders with
+ * parentId: null, so the walk terminates there. Returns null if no such
+ * ancestor exists (e.g. the entity itself is a root, or is orphaned).
+ * (`collection` is a retired legacy type kept for old stored data.)
  */
 export function findWorkspaceRoot(entities: Entity[], startParentId: string | null): Entity | null {
   let current: Entity | null = startParentId ? (entities.find(e => e.id === startParentId) ?? null) : null;
   while (current) {
-    if (current.type === 'workspace' || (current.type as string) === 'collection') {
+    if ((current.type === 'folder' && !current.parentId) || (current.type as string) === 'collection') {
       return current;
     }
     const pid = current.parentId;

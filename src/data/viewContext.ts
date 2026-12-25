@@ -44,7 +44,6 @@ export function currentViewContext(): ViewContext | null {
     if (type === 'note') return { kind: 'note', id: entityId, title: ent?.title }
     if (type === 'canvas') return { kind: 'canvas', id: entityId, title: ent?.title }
     if (type === 'interactive') return { kind: 'interactive', id: entityId, title: ent?.title }
-    if (type === 'workspace') return { kind: 'workspace', id: entityId, title: ent?.title }
     if (type === 'folder') return { kind: 'folder', id: entityId, title: ent?.title }
     return { kind: 'page', id: entityId }
   } catch {

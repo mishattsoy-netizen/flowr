@@ -297,7 +297,7 @@ export function DetailsMode({
 }: DetailsModeProps) {
   const node = nodes.find(n => n.id === focusedNodeId);
   const display = getDisplay(focusedNodeId);
-  const isWorkspace = node?.type === 'workspace';
+  const isWorkspace = node?.type === 'folder';
   const isSection = node?.type === 'section';
   const isEntity = node?.type === 'entity' || node?.type === 'memory';
   // Memory notes aren't filed in a workspace — hide that row in details.

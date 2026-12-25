@@ -21,7 +21,7 @@ over this folder — you do not need it to read or write anything here.
                          body = the memory text). Use the memory tools (search_memories, create_memory,
                          update_memory, delete_memory) when they are available; never edit memory files
                          with run_command.
-- brain/<brain>/*.md     Brain canvas graph nodes (type memory|entity|workspace|section), frontmatter
+- brain/<brain>/*.md     Brain canvas graph nodes (type memory|entity|folder|section), frontmatter
                          label, priority, pinned, position {x,y}, links[{to,label}]. Drawn on the Brain
                          canvas — NOT auto-loaded as agent memory.
 - skills/<name>/SKILL.md Agent Skills (name + description frontmatter) — playbooks loaded on demand.
@@ -51,7 +51,7 @@ over this folder — you do not need it to read or write anything here.
                          priority (low|medium|high), due (YYYY-MM-DD), workspace, tags[].
                          Today / Overdue are computed from \`due\` — never write them as status.
 - chats/*.md             Saved conversations. Append new turns as \`## User\` / \`## Flowr\` sections.
-- brain/<brain>/*.md     Memory nodes. Frontmatter: id, type (memory|entity|workspace|section), label,
+- brain/<brain>/*.md     Memory nodes. Frontmatter: id, type (memory|entity|folder|section), label,
                          priority, pinned, position {x,y}, links[{to,label}], ref. Body = the memory text.
 - skills/<name>/SKILL.md Skills and slash commands (Agent Skills format: name + description frontmatter).
 - plugins/<name>/        Flowr plugins (plugin.yaml + plugin.mjs).

@@ -30,12 +30,12 @@ describe('treeToEntities', () => {
     { path: 'notes/root.md', parent: 'notes', kind: 'note', id: 'n_dddddddd', title: 'Root Note' },
   ];
 
-  it('maps top-level folders to workspace entities and nested folders to folders', () => {
+  it('maps every vault directory to a folder entity; top-level folders have no parent', () => {
     const entities = treeToEntities(tree, 1234);
     const ws = entities.find((e) => e.id === 'folder:notes/Flowr')!;
     expect(ws).toMatchObject({
       title: 'Flowr',
-      type: 'workspace',
+      type: 'folder',
       parentId: null,
       filePath: 'notes/Flowr',
       lastModified: 1234,

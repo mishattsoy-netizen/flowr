@@ -748,7 +748,7 @@ export const getEntityIconReact = (type: string, iconName?: string) => {
     return <span className="font-emoji text-[12px] leading-none text-center">{iconName}</span>
   }
   
-  if (type === 'workspace') return <Box className="w-3.5 h-3.5 opacity-60" />;
+  if (type === 'space' || type === 'workspace') return <Box className="w-3.5 h-3.5 opacity-60" />;
   switch (type) {
     case 'note': return <FileText className="w-3.5 h-3.5 opacity-60" />;
     case 'folder': return <Folder className="w-3.5 h-3.5 opacity-60" />;
@@ -760,7 +760,7 @@ export const getEntityIconReact = (type: string, iconName?: string) => {
 export const parseMentions = (contentArray: any[], entities: any[], spaces: any[]) => {
   const allMentionables = [
     ...entities.filter(e => ['folder', 'note', 'canvas'].includes(e.type)).map(e => ({ title: e.title, type: e.type, id: e.id, icon: e.icon })),
-    ...spaces.map(w => ({ title: w.name, type: 'workspace', id: w.id, icon: w.icon || (w.type === 'personal' ? 'User' : 'Box') }))
+    ...spaces.map(w => ({ title: w.name, type: 'space', id: w.id, icon: w.icon || (w.type === 'personal' ? 'User' : 'Box') }))
   ];
   allMentionables.sort((a, b) => (b.title || '').length - (a.title || '').length);
 
@@ -776,7 +776,7 @@ export const parseMentions = (contentArray: any[], entities: any[], spaces: any[
         const newParts: any[] = [];
         subParts.forEach((sub, i) => {
           if (sub === mentionText) {
-            if (item.type === 'workspace') {
+            if (item.type === 'space') {
               newParts.push(
                 <button
                   key={`${item.id}-${i}`}
@@ -1378,7 +1378,7 @@ export const ChatMessage = memo(({
 
         // ── Entity mention pill (flowr:<type>:<id>) ──
         const entityRef = href && typeof href === 'string' && parseEntityHref(href)
-        if (entityRef && ['note','folder','canvas','workspace'].includes(entityRef.type)) {
+        if (entityRef && ['note','folder','canvas','space','workspace'].includes(entityRef.type)) {
           const store = useStore.getState()
           const resolved = store.entities.find((e) => e.id === entityRef.id)
             || store.spaces.find((s) => s.id === entityRef.id)
@@ -1386,17 +1386,17 @@ export const ChatMessage = memo(({
           const resolvedData = resolved
           const isSpace = resolvedData && 'name' in resolvedData && !('title' in resolvedData)
           const label = isSpace ? resolvedData.name : (resolvedData?.title ?? stripAt(typeof children === 'string' ? children : ''))
-          const displayType = isSpace ? 'workspace' : (resolvedData?.type ?? entityRef.type)
+          const displayType = isSpace ? 'space' : (resolvedData?.type ?? entityRef.type)
           const displayIcon = isSpace
             ? (resolvedData?.icon || (resolvedData?.type === 'personal' ? 'User' : 'Box'))
             : resolvedData?.icon
 
           return (
-            <Tooltip content={entityRef.type === 'workspace' ? `Switch to ${label}` : `Open ${label}`}>
+            <Tooltip content={isSpace || entityRef.type === 'workspace' ? `Switch to ${label}` : `Open ${label}`}>
               <button
                 className="inline-flex items-center gap-1.5 px-1.5 py-[1px] mx-[1px] rounded-[6px] bg-[var(--bone-6)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] font-medium not-italic tracking-tight text-[13px] align-middle select-all transition-colors cursor-pointer"
                 style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal' }}
-                onClick={() => entityRef.type === 'workspace'
+                onClick={() => isSpace || entityRef.type === 'workspace'
                   ? store.setActiveSpaceId(entityRef.id)
                   : store.addTab(entityRef.id)}
               >

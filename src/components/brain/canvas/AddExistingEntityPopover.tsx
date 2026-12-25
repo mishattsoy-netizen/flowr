@@ -9,7 +9,7 @@ import { getEntityIcon } from '@/data/icons';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface Props {
-  onAddEntity: (refId: string, type: 'entity' | 'workspace') => void;
+  onAddEntity: (refId: string, type: 'entity' | 'folder') => void;
   onClose: () => void;
   /** Entity ids already present as active brain nodes (excluded from the list). */
   excludeRefIds?: string[];
@@ -28,7 +28,7 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
   const candidates = useMemo(() => {
     const q = query.toLowerCase().trim();
     return entities
-      .filter(e => (e.type === 'note' || e.type === 'workspace'))
+      .filter(e => (e.type === 'note' || e.type === 'folder'))
       .filter(e => !e.brainOnly)
       .filter(e => e.syncMode !== 'local-only')
       .filter(e => !excluded.has(e.id))
@@ -77,12 +77,12 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
       </div>
       <ScrollFade className="flex flex-col gap-[1px] max-h-48 overflow-y-auto -mr-2 pr-2">
         {candidates.map(e => {
-          const Icon = e.type === 'workspace' ? getEntityIcon(e.icon) : FileText;
+          const Icon = e.type === 'folder' ? getEntityIcon(e.icon) : FileText;
           return (
             <button
               key={e.id}
               type="button"
-              onClick={() => { onAddEntity(e.id, e.type === 'workspace' ? 'workspace' : 'entity'); onClose(); }}
+              onClick={() => { onAddEntity(e.id, e.type === 'folder' ? 'folder' : 'entity'); onClose(); }}
               className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] hover:bg-[var(--hover-bg)] text-left transition-colors cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-60 shrink-0" strokeWidth={2} />

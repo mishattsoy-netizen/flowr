@@ -227,13 +227,13 @@ describe('[HIGH] priority tag on rendered nodes', () => {
     expect(out.compiled).not.toContain('[HIGH] Rules')
   })
 
-  it('tags a High-priority workspace/entity node too, not just memory', () => {
+  it('tags a High-priority folder/entity node too, not just memory', () => {
     const ws = memory({
-      id: 'w1', type: 'workspace', content: null, priority: 1,
+      id: 'w1', type: 'folder', content: null, priority: 1,
       resolved: { title: 'Health', markdown: '', description: 'fitness tracking', noteCount: 2, taskCount: 1, childTitles: [] },
     })
     const out = compileBrainDocument([ws], [], cfg)
-    expect(out.compiled).toContain('[HIGH] Workspace "Health"')
+    expect(out.compiled).toContain('[HIGH] Folder "Health"')
   })
 })
 

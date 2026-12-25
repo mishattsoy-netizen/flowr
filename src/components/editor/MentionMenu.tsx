@@ -28,7 +28,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
       .map(e => ({ id: e.id, title: e.title, type: e.type }));
     const fromSpaces = spaces
       .filter(s => s.name?.trim())
-      .map(s => ({ id: s.id, title: s.name, type: 'workspace' }));
+      .map(s => ({ id: s.id, title: s.name, type: 'space' }));
     const all = [...fromEntities, ...fromSpaces];
     const q = search.trim().toLowerCase();
     const matched = q ? all.filter(i => i.title.toLowerCase().includes(q)) : all;

@@ -17,18 +17,18 @@ export function NewSpaceModal() {
     // 1. Create the Space record in the spaces store
     const id = createSpace({ name: name.trim(), type: 'personal' });
 
-    // 2. Create the corresponding workspace entity in the new space
+    // 2. Create the corresponding folder entity in the new space
     const baseName = 'New folder';
     let wsTitle = baseName;
     let counter = 1;
-    while (entities.some(e => e.type === 'workspace' && e.title === wsTitle && e.spaceId === id)) {
+    while (entities.some(e => e.type === 'folder' && e.title === wsTitle && e.spaceId === id)) {
       counter++;
       wsTitle = `${baseName} ${counter}`;
     }
     addEntity({
       id,
       title: wsTitle,
-      type: 'workspace',
+      type: 'folder',
       parentId: null,
       lastModified: Date.now(),
       spaceId: id, // explicitly assign to the new space
@@ -43,8 +43,8 @@ export function NewSpaceModal() {
   return (
     <Popup
       icon={<FolderPlus strokeWidth={1.75} />}
-      title="New Vault"
-      description="A separate group for its own folders, notes and tasks. You can switch between groups from the sidebar."
+      title="New Folder"
+      description="A new top-level folder with its own notes, subfolders and tasks. You can switch between folders from the sidebar."
       onClose={closeModal}
       width={440}
       actions={
@@ -61,7 +61,7 @@ export function NewSpaceModal() {
       <input
         autoFocus
         type="text"
-        placeholder="Vault name"
+        placeholder="Folder name"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {

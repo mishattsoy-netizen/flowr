@@ -31,7 +31,7 @@ function parentIdForVaultParent(parent: string | null): string | null {
   return folderEntityId(parent);
 }
 
-/** Vault tree → sidebar entities. Top-level folders become `workspace` entities. */
+/** Vault tree → sidebar entities. Every directory is a `folder`; top-level = parentId null. */
 export function treeToEntities(tree: TreeEntry[], now: number = Date.now()): Entity[] {
   const base = {
     pairedEntityId: null,
@@ -43,12 +43,11 @@ export function treeToEntities(tree: TreeEntry[], now: number = Date.now()): Ent
   let order = 0;
   for (const t of tree) {
     if (t.kind === 'folder') {
-      const isWorkspace = t.parent === 'notes' || !t.parent;
       out.push({
         ...base,
         id: folderEntityId(t.path),
         title: t.title,
-        type: isWorkspace ? 'workspace' : 'folder',
+        type: 'folder',
         parentId: parentIdForVaultParent(t.parent),
         sortOrder: order++,
         filePath: t.path,
@@ -87,7 +86,7 @@ export function parentPathOf(entity: Pick<Entity, 'parentId'>, byId: Map<string,
     chain.unshift(cur);
     cur = cur.parentId ? byId.get(cur.parentId) : undefined;
   }
-  const isFolderish = (e: Entity) => e.type === 'folder' || e.type === 'workspace';
+  const isFolderish = (e: Entity) => e.type === 'folder';
   // nearest ancestor with a known vault path wins; deeper folder entities are slugged below it
   for (let i = chain.length - 1; i >= 0; i--) {
     const a = chain[i];

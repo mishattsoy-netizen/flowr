@@ -231,11 +231,11 @@ export function toSearchItems(
       typeLabel: info?.isMemory
         ? 'Memory'
         : info?.variant === 'workspace'
-          ? 'Workspace'
+          ? 'Folder'
           : (info?.typeLabel ?? 'Note'),
       preview: info?.preview,
       isMemory: info?.isMemory,
-      isWorkspace: info?.variant === 'workspace' || n.type === 'workspace',
+      isWorkspace: info?.variant === 'workspace' || n.type === 'folder',
       typeIcon: info?.typeIcon,
     };
   });

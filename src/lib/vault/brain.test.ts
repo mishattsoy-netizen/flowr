@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 describe('brain compile from vault files', () => {
-  it('resolves note + workspace refs, keeps memory content and flags broken refs', async () => {
+  it('resolves note + folder refs (including legacy workspace brain nodes), keeps memory content and flags broken refs', async () => {
     const note = await repo.createNote({
       title: 'Work',
       parentPath: 'notes/Flowr',
@@ -36,7 +36,7 @@ describe('brain compile from vault files', () => {
     });
     await repo.createTask({ title: 'Write docs', workspace: 'Flowr' });
 
-    const ws = await repo.addBrainNode('main', { type: 'workspace', label: 'Flowr WS', ref: 'Flowr', priority: 1 });
+    const ws = await repo.addBrainNode('main', { type: 'folder', label: 'Flowr Folder', ref: 'Flowr', priority: 1 });
     const ent = await repo.addBrainNode('main', { type: 'entity', label: 'Work note', ref: note.id, priority: 1 });
     const mem = await repo.addBrainNode('main', {
       type: 'memory',
@@ -72,7 +72,7 @@ describe('brain compile from vault files', () => {
     expect(res.compiled).toContain('Ship the local vault');
     expect(res.compiled).toContain('Always answer briefly');
     expect(res.compiled).toContain('## Rules');
-    expect(res.compiled).toContain('Workspace "Flowr"');
+    expect(res.compiled).toContain('Folder "Flowr"');
     expect(res.compiled).toContain('applies to');
     expect(res.brokenNodeIds).toEqual([broken.id]);
     expect(res.droppedNodeIds).toEqual([]);

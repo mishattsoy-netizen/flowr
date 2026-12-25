@@ -55,10 +55,13 @@ export type TaskFrontmatter = z.infer<typeof TaskFrontmatter>;
 
 const ConnectorSide = z.enum(['top', 'right', 'bottom', 'left']);
 
+/** Legacy vault files called a folder-scoped brain node `workspace`; normalize on read. */
+const asFolder = (v: unknown) => (v === 'workspace' ? 'folder' : v);
+
 export const BrainNodeFrontmatter = z
   .object({
     id: z.string(),
-    type: z.enum(['memory', 'entity', 'workspace', 'section']),
+    type: z.preprocess(asFolder, z.enum(['memory', 'entity', 'folder', 'section'])),
     label: z.string(),
     priority: z.number().default(0),
     pinned: z.boolean().default(false),

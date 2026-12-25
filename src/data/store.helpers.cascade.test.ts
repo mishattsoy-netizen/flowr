@@ -9,11 +9,11 @@ const t = (id: string, entityId: string | null, spaceId: string | null = null): 
 
 describe('getSyncModeCascade', () => {
   const entities = [
-    e('ws1', null, 'workspace'),
+    e('ws1', null, 'folder'),
     e('f1', 'ws1', 'folder'),
     e('n1', 'f1'),          // nested note
     e('n2', 'ws1'),         // direct child
-    e('other', null, 'workspace'),
+    e('other', null, 'folder'),
     e('otherNote', 'other'),
   ];
   const tasks = [

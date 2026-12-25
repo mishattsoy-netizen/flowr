@@ -29,6 +29,8 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
   const recentEntityIds = useStore(s => s.recentEntityIds);
   const entities = useStore(s => s.entities);
   const spaces = useStore(s => s.spaces);
+  /** Rows that came from the legacy `spaces` list (not real entities). */
+  const isSpaceRow = (e: Entity) => spaces.some(s => s.id === e.id);
   const activeSpaceId = useStore(s => s.activeSpaceId);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
   const setActiveSpaceId = useStore(s => s.setActiveSpaceId);
@@ -51,7 +53,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
         return {
           id: workspace.id,
           title: workspace.name,
-          type: 'workspace' as const,
+          type: 'folder' as const,
           parentId: null,
           lastModified: workspace.createdAt || Date.now(),
           icon: workspace.icon,
@@ -64,10 +66,10 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
       return null;
     }).filter((e): e is Entity => !!e);
 
-    // Filter by activeSpaceId (excluding workspaces themselves to still show up globally or if we want them isolated too)
+    // Filter by activeSpaceId (space rows stay visible globally)
     const defaultSpace = spaces.find(s => s.isDefault);
     list = list.filter(e => {
-      if (e.type === 'workspace') return true;
+      if (isSpaceRow(e)) return true;
       const entitySpaceId = e.spaceId || 'ws-personal';
       // Legacy 'ws-personal' entities visible in the default space
       if (entitySpaceId === 'ws-personal') {
@@ -78,8 +80,8 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
     });
 
     if (contextId && contextId !== 'dashboard') {
-      // Exclude spaces inside a specific workspace dashboard to avoid self-listing
-      list = list.filter(e => e.type !== 'workspace');
+      // Exclude space rows inside a specific folder dashboard to avoid self-listing
+      list = list.filter(e => !isSpaceRow(e));
 
       list = list.filter(e => {
         let curr: Entity | undefined = e;
@@ -180,7 +182,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
           const ws = entity.spaceId ? spaces.find(w => w.id === entity.spaceId) : null;
           return (
             <button key={entity.id} onClick={() => {
-              if (entity.type === 'workspace') {
+              if (isSpaceRow(entity)) {
                 setActiveSpaceId(entity.id);
                 setActiveEntityId(null);
               } else {
@@ -197,7 +199,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] leading-snug truncate text-[var(--bone-100)]">{stripHtml(entity.title || '')}</div>
                 <div className="text-[11px] text-[var(--bone-30)] flex items-center gap-1">
-                  {entity.type === 'workspace' ? (
+                  {isSpaceRow(entity) ? (
                     <span>Space</span>
                   ) : (
                     <>

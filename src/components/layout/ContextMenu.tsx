@@ -599,9 +599,9 @@ export function ContextMenu() {
 
     // Standard entity menu
     const isFavorite = favoriteIds.includes(entity!.id);
-    const isWorkspace = entity!.type === 'workspace';
+    const isRootFolder = entity!.type === 'folder' && !entity!.parentId;
     const isCollapsed = collapsedIds.includes(entity!.id);
-    const isCollapsible = isWorkspace && entities.some(e => e.parentId === entity!.id);
+    const isCollapsible = entity!.type === 'folder' && entities.some(e => e.parentId === entity!.id);
 
     const handleCopyLink = () => {
       const parts: string[] = [entity!.title];
@@ -636,7 +636,7 @@ export function ContextMenu() {
       },
     ] as MenuItem[]).filter(item => !item.hidden);
 
-    if (isWorkspace) {
+    if (isRootFolder) {
       items.push({
         icon: <Palette strokeWidth={2} className="w-4 h-4" />,
         label: 'Change icon',
@@ -666,7 +666,7 @@ export function ContextMenu() {
       }
     );
 
-    if (activeEntityId && activeEntityId !== entity!.id && entity!.type !== 'workspace' && entity!.type !== 'folder') {
+    if (activeEntityId && activeEntityId !== entity!.id && entity!.type !== 'folder') {
       items.push({
         icon: <Columns2 strokeWidth={2} className="w-4 h-4" />,
         label: 'Split page',

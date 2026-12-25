@@ -25,7 +25,7 @@ describe('addEntity syncMode inheritance from workspace root', () => {
     vi.clearAllMocks();
     useStore.setState({
       entities: [
-        { id: 'w1', title: 'Full Sync Workspace', type: 'workspace', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'full-sync' },
+        { id: 'w1', title: 'Full Sync Workspace', type: 'folder', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'full-sync' },
         { id: 'w2', title: 'Local Workspace', type: 'collection', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'local-only' },
         { id: 'f1', title: 'Folder under w1', type: 'folder', parentId: 'w1', lastModified: 0, workspaceId: 'ws-personal', syncMode: 'full-sync' },
       ] as any,
@@ -54,7 +54,7 @@ describe('addEntity syncMode inheritance from workspace root', () => {
   });
 
   it('defaults to cloud-only for a new root-level entity with no parent', () => {
-    const id = useStore.getState().addEntity({ type: 'workspace', title: 'New Workspace' });
+    const id = useStore.getState().addEntity({ type: 'folder', title: 'New Folder' });
     const entity = useStore.getState().entities.find(e => e.id === id);
     expect(entity?.syncMode).toBe('cloud-only');
   });

@@ -12,8 +12,8 @@ export const DEFAULT_BRAIN = 'main';
 export const DEFAULT_BRAIN_CONFIG = { token_limit: 2000, per_node_cap: 1000 } as const;
 export type BrainCompileConfig = { token_limit: number; per_node_cap: number };
 
-/** Normalise a workspace ref ("Flowr", "notes/Flowr", "notes/Flowr/") to the top-level folder name. */
-function workspaceFolder(ref: string): string {
+/** Normalise a folder ref ("Flowr", "notes/Flowr", "notes/Flowr/") to the top-level folder name. */
+function topFolderName(ref: string): string {
   return ref.replace(/\\/g, '/').replace(/^notes\//, '').replace(/\/+$/, '').split('/')[0] ?? '';
 }
 
@@ -21,7 +21,7 @@ function workspaceFolder(ref: string): string {
  * Read `brain/<brain>/*.md` nodes and resolve their refs to vault content,
  * producing the pure-compiler input (CompileNode[] + CompileEdge[]).
  * - entity node → ref is a note id; missing note → resolved: null (broken)
- * - workspace node → ref is a top-level folder under notes/; missing folder → broken
+ * - folder node → ref is a top-level folder under notes/; missing folder → broken
  * - memory/section nodes carry their own content/label (resolved stays null)
  */
 export async function loadCompileNodes(
@@ -53,8 +53,8 @@ export async function loadCompileNodes(
     let resolved: CompileNode['resolved'] = null;
     if (n.type === 'entity' && n.ref) {
       resolved = await resolveEntity(n.ref);
-    } else if (n.type === 'workspace' && n.ref) {
-      const folder = workspaceFolder(n.ref);
+    } else if (n.type === 'folder' && n.ref) {
+      const folder = topFolderName(n.ref);
       const folderPath = `notes/${folder}`;
       const ws = tree.find((t) => t.kind === 'folder' && t.path === folderPath);
       if (ws) {

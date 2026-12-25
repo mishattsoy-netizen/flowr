@@ -215,7 +215,7 @@ export const useStore = create<AppState>()(
 
       seedDefaults: () => {
         if (get().defaultsSeeded) return;
-        // A brand-new account gets one real, empty workspace — not fake demo
+        // A brand-new account gets one real, empty folder — not fake demo
         // content. syncMode is always 'local-only' here regardless of the
         // account's tier: it's the only value the #9 RLS migration accepts
         // unconditionally (supabase/migrations/20260729000000_...), and
@@ -223,8 +223,8 @@ export const useStore = create<AppState>()(
         // a Free-tier insert would be rejected for.
         get().addEntity({
           id: 'default-workspace',
-          title: 'My Workspace',
-          type: 'workspace',
+          title: 'My Folder',
+          type: 'folder',
           parentId: null,
           lastModified: Date.now(),
           icon: 'Folder',
@@ -2858,9 +2858,7 @@ export const useStore = create<AppState>()(
         const activeSpaceId = get().activeSpaceId;
         const maxSortOrder = Math.max(...get().entities.map(e => e.sortOrder || 0), 0);
 
-        // Enforce flat hierarchy for spaces
-        const isRootOnly = entity.type === 'workspace';
-        const finalParentId = isRootOnly ? null : (entity.parentId ?? null);
+        const finalParentId = entity.parentId ?? null;
 
         // Inherit sync mode from the entity's nearest ancestor workspace/collection
         // root — NOT from Entity.spaceId, which is an account-level id shared
@@ -2891,7 +2889,7 @@ export const useStore = create<AppState>()(
 
         let newActiveSpaceId = state.activeSpaceId;
         if (newActiveSpaceId && idsToRemove.has(newActiveSpaceId)) {
-          const remainingSpaces = state.entities.filter(e => e.type === 'workspace' && !idsToRemove.has(e.id));
+          const remainingSpaces = state.entities.filter(e => e.type === 'folder' && !e.parentId && !idsToRemove.has(e.id));
           newActiveSpaceId = remainingSpaces.length > 0 ? remainingSpaces[0].id : 'ws-personal';
         }
 
@@ -2937,21 +2935,16 @@ export const useStore = create<AppState>()(
 
         // 1. Identify root entities
         for (const entity of state.entities) {
-          if (entity.type === 'workspace') {
-            reachableIds.add(entity.id);
-            // Legacy: entities stored their own ID as space_id. Migrate to the actual space.
-            const effectiveSpaceId = entity.spaceId !== entity.id ? (entity.spaceId || state.activeSpaceId || 'ws-personal') : state.activeSpaceId || 'ws-personal';
-            correctSpaceMap.set(entity.id, effectiveSpaceId);
-          } else if ((entity.type === 'note' || entity.type === 'canvas') && (!entity.parentId || !entityMap.has(entity.parentId))) {
-            reachableIds.add(entity.id);
-            // Migrate legacy 'ws-personal' spaceId to the actual space UUID
-            const effectiveSpaceId = entity.spaceId && entity.spaceId !== 'ws-personal' ? entity.spaceId : state.activeSpaceId || 'ws-personal';
-            correctSpaceMap.set(entity.id, effectiveSpaceId);
-          } else if (entity.type === 'folder' && !entity.parentId) {
+          if (entity.type === 'folder' && !entity.parentId) {
             // Root folders (deliberately unsorted) are kept; folders whose parent
             // is gone are NOT roots — they fall through to deletion below, with
             // their notes/canvases rescued to Unsorted.
             reachableIds.add(entity.id);
+            const effectiveSpaceId = entity.spaceId && entity.spaceId !== 'ws-personal' ? entity.spaceId : state.activeSpaceId || 'ws-personal';
+            correctSpaceMap.set(entity.id, effectiveSpaceId);
+          } else if ((entity.type === 'note' || entity.type === 'canvas') && (!entity.parentId || !entityMap.has(entity.parentId))) {
+            reachableIds.add(entity.id);
+            // Migrate legacy 'ws-personal' spaceId to the actual space UUID
             const effectiveSpaceId = entity.spaceId && entity.spaceId !== 'ws-personal' ? entity.spaceId : state.activeSpaceId || 'ws-personal';
             correctSpaceMap.set(entity.id, effectiveSpaceId);
           }
@@ -3015,7 +3008,7 @@ export const useStore = create<AppState>()(
 
         let newActiveSpaceId = state.activeSpaceId;
         if (newActiveSpaceId && idsToRemove.has(newActiveSpaceId)) {
-          const remainingSpaces = updatedEntities.filter(e => e.type === 'workspace' && !idsToRemove.has(e.id));
+          const remainingSpaces = updatedEntities.filter(e => e.type === 'folder' && !e.parentId && !idsToRemove.has(e.id));
           newActiveSpaceId = remainingSpaces.length > 0 ? remainingSpaces[0].id : 'ws-personal';
         }
 
@@ -3084,8 +3077,7 @@ export const useStore = create<AppState>()(
       moveEntity: (id, newParentId, newSpaceId) => {
         const state = get();
         const prevEntity = state.entities.find(e => e.id === id);
-        const isRootOnlyPrev = prevEntity && prevEntity.type === 'workspace';
-        const finalParentIdForLookup = isRootOnlyPrev ? null : newParentId;
+        const finalParentIdForLookup = newParentId;
 
         const prevRoot = prevEntity ? findWorkspaceRoot(state.entities, prevEntity.parentId ?? null) : null;
         const nextRoot = findWorkspaceRoot(state.entities, finalParentIdForLookup);
@@ -3096,13 +3088,9 @@ export const useStore = create<AppState>()(
           entities: state.entities.map(e => {
             if (e.id !== id) return e;
 
-            // Enforce flat hierarchy for spaces
-            const isRootOnly = e.type === 'workspace';
-            const finalParentId = isRootOnly ? null : newParentId;
-
             return {
               ...e,
-              parentId: finalParentId,
+              parentId: newParentId,
               spaceId: newSpaceId !== undefined ? newSpaceId : e.spaceId,
               syncMode: destinationSyncMode ?? e.syncMode,
               lastModified: Date.now()
@@ -3112,7 +3100,7 @@ export const useStore = create<AppState>()(
         const updated = get().entities.find(e => e.id === id);
         if (updated && updated.syncMode !== 'local-only') {
           debouncedPushEntity(updated);
-          if (updated.type === 'folder' || updated.type === 'workspace') {
+          if (updated.type === 'folder') {
             const descendants = getAllDescendants(get().entities, id);
             descendants.forEach(d => {
               if (d.syncMode !== 'local-only') debouncedPushEntity(d);
@@ -3147,7 +3135,7 @@ export const useStore = create<AppState>()(
         const updated = get().entities.find(e => e.id === id);
         if (updated) {
           debouncedPushEntity(updated);
-          if (updated.type === 'folder' || updated.type === 'workspace') {
+          if (updated.type === 'folder') {
             const descendants = getAllDescendants(get().entities, id);
             descendants.forEach(d => {
               if (d.syncMode !== 'local-only') debouncedPushEntity(d);
@@ -3690,13 +3678,13 @@ export const useStore = create<AppState>()(
           const trKey = `${tr.tool}-${tr.id}-${tr.title}-${tr.success}`;
           if (get()._syncedToolCallIds.has(trKey)) continue;
           get()._syncedToolCallIds.add(trKey);
-          if (tr.tool === 'create_content' && tr.type === 'workspace' && tr.success && tr.id) {
+          if (tr.tool === 'create_content' && tr.type === 'folder' && tr.success && tr.id) {
             const exists = currentEntities.find(e => e.id === tr.id);
             if (!exists) {
               const newEntity = {
                 id: tr.id,
-                title: tr.title || 'New Space',
-                type: 'workspace' as const,
+                title: tr.title || 'New Folder',
+                type: 'folder' as const,
                 content: tr.content || [],
                 parentId: null,
                 lastModified: Date.now(),
@@ -3784,7 +3772,7 @@ export const useStore = create<AppState>()(
           }
 
           // create_content: create entity and block if parentId is provided
-          if (tr.tool === 'create_content' && tr.type !== 'workspace' && tr.type !== 'task' && tr.success && tr.id) {
+          if (tr.tool === 'create_content' && tr.type !== 'folder' && tr.type !== 'task' && tr.success && tr.id) {
             const exists = currentEntities.find(e => e.id === tr.id);
             if (!exists) {
               const newEntity = {

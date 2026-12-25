@@ -219,7 +219,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         const entities = state.entities;
         const hiddenEntityIds = state.hiddenEntityIds;
         const spacesBaseIds = entities
-          .filter(e => e.type === 'workspace' && (e.spaceId || 'ws-personal') === activeSpaceId && !hiddenEntityIds.includes(e.id))
+          .filter(e => e.type === 'folder' && !e.parentId && (e.spaceId || 'ws-personal') === activeSpaceId && !hiddenEntityIds.includes(e.id))
           .map(e => e.id);
         rawTasks = rawTasks.filter(t => !t.entityId || !spacesBaseIds.includes(t.entityId));
       } else {
@@ -755,7 +755,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     const effectiveSpaceId = activeSpaceId || 'ws-personal';
     const defaultSpace = spaces.find(s => s.isDefault);
     return entities.filter(e => {
-      if (e.type !== 'workspace' || hiddenEntityIds.includes(e.id) || e.brainOnly) return false;
+      if (e.type !== 'folder' || e.parentId || hiddenEntityIds.includes(e.id) || e.brainOnly) return false;
       const entitySpaceId = e.spaceId || 'ws-personal';
       if (entitySpaceId === 'ws-personal') {
         return defaultSpace ? effectiveSpaceId === defaultSpace.id : effectiveSpaceId === 'ws-personal';

@@ -29,9 +29,9 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
 
   const excludeIds = excludeEntityId ? new Set([excludeEntityId, ...getDescendants(excludeEntityId)]) : new Set();
 
-  // Only spaces and folders are valid container targets
+  // Only folders are valid container targets
   const allContainers = entities.filter(e =>
-    (e.type === 'workspace' || e.type === 'folder') && !excludeIds.has(e.id)
+    e.type === 'folder' && !excludeIds.has(e.id)
   );
 
   const renderTree = (parentId: string | null = null, depth = 0) => {
@@ -59,7 +59,7 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
                 }}
                 className={cn(
                   "group flex items-center w-full px-3 py-1.5 cursor-pointer text-left outline-none rounded-[var(--radius-small)] transition-none",
-                  node.type === 'workspace' ? "text-[14px] font-semibold" : "text-[13px]",
+                  !node.parentId ? "text-[14px] font-semibold" : "text-[13px]",
                   isSelected
                     ? "bg-[var(--bone-15)] text-[var(--bone-100)]"
                     : "text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
@@ -71,7 +71,7 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
 
                 <Folder strokeWidth={2} className={cn(
                   "mr-2 shrink-0 text-[var(--bone-100)] transition-opacity duration-200",
-                  node.type === 'workspace' ? "w-4 h-4 opacity-70" : "w-3.5 h-3.5",
+                  !node.parentId ? "w-4 h-4 opacity-70" : "w-3.5 h-3.5",
                   isSelected ? "opacity-100" : "opacity-30 group-hover:opacity-100"
                 )} />
                 <span className="truncate flex-1">{node.title}</span>

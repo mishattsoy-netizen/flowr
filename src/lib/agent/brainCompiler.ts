@@ -45,14 +45,14 @@ function renderNode(n: CompileNode, cap: number): string {
   if (n.type === 'section') return `## ${n.label ?? 'Section'}`
   const tag = priorityTag(n)
   if (n.type === 'memory') return n.label ? `- ${tag}${n.label}: ${n.content ?? ''}` : `- ${tag}${n.content ?? ''}`
-  if (n.type === 'workspace') {
+  if (n.type === 'folder') {
     const r = n.resolved!
     const desc = r.description || n.label || ''
     const children = r.childTitles ?? []
     const shown = children.slice(0, 10).join(', ')
     const more = children.length > 10 ? `, +${children.length - 10} more` : ''
     const contains = children.length > 0 ? ` Contains: ${shown}${more}.` : ''
-    return `- ${tag}Workspace "${r.title}": ${desc}. ${r.noteCount ?? 0} notes, ${r.taskCount ?? 0} tasks.${contains}`
+    return `- ${tag}Folder "${r.title}": ${desc}. ${r.noteCount ?? 0} notes, ${r.taskCount ?? 0} tasks.${contains}`
   }
   // entity
   const r = n.resolved!
@@ -84,7 +84,7 @@ export function compileBrainDocument(
   // Broken refs among all enabled (incl. lifecycle-inactive) so UI can still
   // score token cost for scheduled/dead nodes.
   const brokenNodeIds = enabled
-    .filter(n => (n.type === 'workspace' || n.type === 'entity') && !n.resolved)
+    .filter(n => (n.type === 'folder' || n.type === 'entity') && !n.resolved)
     .map(n => n.id)
   // Scoreable = every enabled non-section non-broken node — even if lifecycle
   // currently excludes it from the compiled block (UI usage bars need a cost).

@@ -588,12 +588,10 @@ function pageIconColor(e: Entity): string | undefined {
 function entityIcon(typeOrEntity: EntityType | Entity, entity?: Entity): IconType {
   const e = typeof typeOrEntity === 'string' ? entity : typeOrEntity;
   const type = typeof typeOrEntity === 'string' ? typeOrEntity : typeOrEntity.type;
-  if ((type === 'folder' || type === 'workspace') && e?.icon) return getEntityIcon(e.icon) as unknown as IconType;
+  if (type === 'folder' && e?.icon) return getEntityIcon(e.icon) as unknown as IconType;
   switch (type) {
     case 'canvas':
       return Frame as unknown as IconType;
-    case 'workspace':
-      return Folder as unknown as IconType;
     case 'folder':
       return Folder as unknown as IconType;
     case 'note':

@@ -54,13 +54,11 @@ function workspaceChildPills(
   const notes = children.filter(e => e.type === 'note').length;
   const canvases = children.filter(e => e.type === 'canvas').length;
   const folders = children.filter(e => e.type === 'folder').length;
-  const spaces = children.filter(e => e.type === 'workspace').length;
   const pills: { count: number; label: string }[] = [];
   // Labels match the user's examples ("3 Canvas", "30 Notes").
   if (canvases > 0) pills.push({ count: canvases, label: 'Canvas' });
   if (notes > 0) pills.push({ count: notes, label: notes === 1 ? 'Note' : 'Notes' });
   if (folders > 0) pills.push({ count: folders, label: folders === 1 ? 'Folder' : 'Folders' });
-  if (spaces > 0) pills.push({ count: spaces, label: spaces === 1 ? 'Space' : 'Spaces' });
   return pills;
 }
 
@@ -85,14 +83,14 @@ function computeDisplayInfo(
 
   const entity = node.ref_id ? entities.find(e => e.id === node.ref_id) : null;
   const parentEntity = entity?.parentId ? entities.find(e => e.id === entity.parentId) : null;
-  const isWorkspace = node.type === 'workspace' || entity?.type === 'workspace';
+  const isWorkspace = node.type === 'folder' || entity?.type === 'folder';
 
   if (isWorkspace) {
     const Icon = getEntityIcon(entity?.icon);
     return {
       typeIcon: <Icon strokeWidth={2} />,
-      typeLabel: 'Workspace',
-      parentLabel: 'Workspace',
+      typeLabel: 'Folder',
+      parentLabel: 'Folder',
       ageLabel: entity?.lastModified
         ? formatAge(new Date(entity.lastModified).toISOString())
         : formatAge(node.created_at),
@@ -111,20 +109,20 @@ function computeDisplayInfo(
 
   const typeIcons: Record<string, React.ReactNode> = {
     note: <FileText strokeWidth={2} />,
-    workspace: <Folder strokeWidth={2} />,
+    folder: <Folder strokeWidth={2} />,
     memory: <Brain strokeWidth={2} />,
   };
 
   const typeLabels: Record<string, string> = {
     note: 'Note',
-    workspace: 'Workspace',
+    folder: 'Folder',
     memory: 'Memory',
   };
 
   return {
     typeIcon: isMemory ? <Brain strokeWidth={2} /> : (entity ? (typeIcons[entity.type] ?? <FileText strokeWidth={2} />) : <Brain strokeWidth={2} />),
     typeLabel: isMemory ? 'Memory' : (entity ? typeLabels[entity.type] : 'Memory'),
-    parentLabel: parentEntity?.title || (entity?.type === 'workspace' ? 'Workspace' : 'Unsorted'),
+    parentLabel: parentEntity?.title || (entity?.type === 'folder' ? 'Folder' : 'Unsorted'),
     ageLabel: entity?.lastModified ? formatAge(new Date(entity.lastModified).toISOString()) : formatAge(node.created_at),
     title: node.label || entity?.title || node.content?.slice(0, 60) || 'Untitled',
     preview: node.type === 'memory'
@@ -474,7 +472,7 @@ export function BrainCanvasPage() {
   }, [nodeInfos, state?.nodes, entities]);
 
   const workspaceOptions = useMemo(
-    () => entities.filter(e => e.type === 'workspace').map(e => ({ id: e.id, title: e.title })),
+    () => entities.filter(e => e.type === 'folder' && !e.parentId).map(e => ({ id: e.id, title: e.title })),
     [entities],
   );
 
@@ -589,7 +587,7 @@ export function BrainCanvasPage() {
     setWsDescEdit({
       nodeId,
       entityId: node.ref_id,
-      title: ent?.title ?? node.label ?? 'Workspace',
+      title: ent?.title ?? node.label ?? 'Folder',
       description: ent?.description ?? '',
     });
   }, [state?.nodes, entities]);
@@ -1081,7 +1079,7 @@ export function BrainCanvasPage() {
   );
 
   // Add existing entity as brain node
-  const handleAddExisting = useCallback(async (refId: string, type: 'entity' | 'workspace') => {
+  const handleAddExisting = useCallback(async (refId: string, type: 'entity' | 'folder') => {
     if (brainRefIds.includes(refId)) {
       logger.error('Failed to add existing entity:', 'This item is already in this brain.');
       return;

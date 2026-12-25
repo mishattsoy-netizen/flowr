@@ -389,7 +389,7 @@ async function deleteEntityInVault(e: Entity, deletedFolders: string[]): Promise
     if (!e.filePath) return; // never reached the disk
     if (e.type === 'note') await vaultClient.deleteEntity(e.id);
     else await vaultClient.deleteCanvas(e.id);
-  } else if ((e.type === 'folder' || e.type === 'workspace') && e.filePath?.startsWith('notes/')) {
+  } else if (e.type === 'folder' && e.filePath?.startsWith('notes/')) {
     deletedFolders.push(e.filePath);
     await vaultClient.deleteEntity(e.filePath);
   }
@@ -452,7 +452,7 @@ function diffEntities(entities: Entity[]): void {
     currentIds.add(e.id);
     const prev = prevEntities.get(e.id);
     if (!prev) {
-      if (e.type === 'folder' || e.type === 'workspace') {
+      if (e.type === 'folder') {
         // New group/workspace → real directory on disk so Explorer/Finder mirrors the sidebar.
         const desired = folderPathOf(e, entitiesById);
         prevEntities.set(e.id, { ...e, filePath: desired });
@@ -479,7 +479,7 @@ function diffEntities(entities: Entity[]): void {
       const bgChanged = JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev));
       if (e.title !== prev.title || bgChanged) schedule(`canvas:${e.id}`, () => flushCanvas(e.id));
       else prevEntities.set(e.id, e);
-    } else if (e.type === 'folder' || e.type === 'workspace') {
+    } else if (e.type === 'folder') {
       syncFolderEntity(e, prev, entitiesById);
     } else {
       prevEntities.set(e.id, e);
@@ -608,7 +608,7 @@ function applyRemoteEntity(next: Entity, parentPath: string | null): void {
         extra.push({
           id: fid,
           title: segs[i],
-          type: i === 0 ? 'workspace' : 'folder',
+          type: 'folder',
           parentId: i === 0 ? null : folderEntityId(acc.split('/').slice(0, -1).join('/')),
           lastModified: Date.now(),
           pairedEntityId: null,
@@ -750,7 +750,7 @@ function handleFileRemoved(e: Extract<VaultEvent, { type: 'file_removed' }>): vo
     ].filter((v): v is string => !!v),
   );
   const tombstones = removed.filter(
-    (ent) => openIds.has(ent.id) && (ent.type === 'note' || ent.type === 'canvas' || ent.type === 'folder' || ent.type === 'workspace'),
+    (ent) => openIds.has(ent.id) && (ent.type === 'note' || ent.type === 'canvas' || ent.type === 'folder'),
   );
   setStoreQuietly((s) => {
     const deletedPages = { ...s.deletedPages };

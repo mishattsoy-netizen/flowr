@@ -268,7 +268,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
   }, [completed, status, dueDate, todayStr]);
 
   const spaces = useMemo(() => {
-    return entities.filter(e => e.type === 'workspace');
+    return entities.filter(e => e.type === 'folder' && !e.parentId);
   }, [entities]);
 
   const processFiles = async (files: FileList | File[]) => {
@@ -692,7 +692,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
 
           {/* Workspace Assignment */}
           <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
-            <Folder className="w-3 h-3 opacity-60" /> Workspace
+            <Folder className="w-3 h-3 opacity-60" /> Folder
           </div>
           <div className="w-[180px] relative">
             <Popover>

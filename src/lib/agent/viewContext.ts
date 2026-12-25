@@ -9,7 +9,6 @@ export interface ViewContext {
     | 'memory'
     | 'skills-plugins'
     | 'home'
-    | 'workspace'
     | 'folder'
     | 'file'
     | 'skill'
@@ -41,8 +40,6 @@ export function describeViewRow(v?: ViewContext | null): string | null {
       return '- Current view: the user is looking at the Plugins/Skills page (installed skills are instructions/workflows: read with read_skill, edit with create_skill / update_skill / delete_skill).'
     case 'home':
       return '- Current view: the user is looking at the Home dashboard.'
-    case 'workspace':
-      return `- Current view: the user is looking at the workspace dashboard${id} (overview of a workspace).`
     case 'folder':
       return `- Current view: the user is looking at folder${id}.`
     case 'file':

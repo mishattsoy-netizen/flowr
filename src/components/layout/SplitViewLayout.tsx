@@ -72,7 +72,7 @@ export function SplitViewLayout() {
       canDrop: ({ source }) => {
         const entityType = source.data.entityType as string | undefined;
         const id = source.data.id as string | undefined;
-        return entityType === 'note' || entityType === 'canvas' || entityType === 'workspace' || entityType === 'folder' || entityType === 'main_page';
+        return entityType === 'note' || entityType === 'canvas' || entityType === 'folder' || entityType === 'main_page';
       },
       onDragEnter: () => setColumnDragOver('left'),
       onDragLeave: () => setColumnDragOver(null),
@@ -89,7 +89,7 @@ export function SplitViewLayout() {
       canDrop: ({ source }) => {
         const entityType = source.data.entityType as string | undefined;
         const id = source.data.id as string | undefined;
-        return entityType === 'note' || entityType === 'canvas' || entityType === 'workspace' || entityType === 'folder' || entityType === 'main_page';
+        return entityType === 'note' || entityType === 'canvas' || entityType === 'folder' || entityType === 'main_page';
       },
       onDragEnter: () => setColumnDragOver('right'),
       onDragLeave: () => setColumnDragOver(null),

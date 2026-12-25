@@ -79,7 +79,7 @@ export function WorkspaceDescriptionPopup({
             value={description}
             onChange={e => setDescription(e.target.value.slice(0, 500))}
             rows={5}
-            placeholder="What is this workspace for? (helps the AI use it correctly)"
+            placeholder="What is this folder for? (helps the AI use it correctly)"
             className="w-full mb-1 bg-[var(--bone-6)] rounded-md px-3 py-2 text-[13px] text-[var(--bone-100)] border-none outline-none resize-none select-text placeholder:text-[var(--bone-30)]"
           />
           <p className={cn("text-[11px] mb-3 tabular-nums", remaining < 40 ? "text-amber-400" : "text-[var(--bone-40)]")}>

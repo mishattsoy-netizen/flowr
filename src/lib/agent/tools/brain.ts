@@ -4,7 +4,7 @@ import { buildBrainPromptSection, DEFAULT_BRAIN } from '@/lib/vault/brain'
 import { errorResult, bool, num, str } from './util'
 import { buildDeletePayload, formatDeleteResult, performDeletes } from './content'
 
-const NODE_TYPES = ['memory', 'entity', 'workspace', 'section'] as const
+const NODE_TYPES = ['memory', 'entity', 'folder', 'section'] as const
 type NodeType = (typeof NODE_TYPES)[number]
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
 
@@ -23,7 +23,7 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'brain_context',
       description:
-        "Read the user's brain (their persistent context: memories, priorities, pinned workspace nodes and linked notes) compiled into text. Call this when you need to know the user's preferences, projects or focus.",
+        "Read the user's brain (their persistent context: memories, priorities, pinned folder nodes and linked notes) compiled into text. Call this when you need to know the user's preferences, projects or focus.",
       parameters: {
         type: 'object',
         properties: { brain: { type: 'string', description: 'Brain name; defaults to "main".' } },
@@ -38,7 +38,7 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'brain_add_node',
       description:
-        'Add a node to the brain. Types: memory (saves a Memory-page memory record), entity (links to a note, canvas or task via ref), workspace (a folder/project), section (grouping heading). Keep labels short.',
+        'Add a node to the brain. Types: memory (saves a Memory-page memory record), entity (links to a note, canvas or task via ref), folder (a folder/project via ref), section (grouping heading). Keep labels short.',
       parameters: {
         type: 'object',
         required: ['type', 'label'],

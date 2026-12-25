@@ -16,7 +16,8 @@ export interface BrainNodeRow {
   // brainStore.ts) but kept in this union because it's the DB row's actual
   // shape — existing memory-type rows (in any environment where the
   // migration script hasn't been run) must still resolve/render correctly.
-  type: 'workspace' | 'entity' | 'memory' | 'section'
+  // 'workspace' was renamed to 'folder' (legacy vault files are normalized on read).
+  type: 'folder' | 'entity' | 'memory' | 'section'
   ref_id: string | null
   content: string | null
   label: string | null

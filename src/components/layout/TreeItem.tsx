@@ -57,6 +57,14 @@ const getRootAncestorId = (entityId: string, currentEntities: Entity[]): string 
   return cur ? cur.id : cleanId;
 };
 
+/**
+ * Top-level folder row — what used to be entity type `workspace`. Nested
+ * folders have a parentId; root folders are the sidebar's top-level rows.
+ */
+export function isRootFolder(e?: { type?: string; parentId?: string | null } | null): boolean {
+  return !!e && e.type === 'folder' && !e.parentId;
+}
+
 export interface RedirectedResult {
   overId: string;
   edge: Edge | null;
@@ -86,7 +94,7 @@ export function getRedirectedTarget(
   // to show an insert line at depth 1 (which represents appending to the previous section).
   // We NEVER want to highlight the previous workspace's deep folders, and we NEVER
   // want to return depth 0 (which would trigger isBlockNesting and hide the line).
-  if (targetDepth === 0 && targetEntity.type === 'workspace' && (!dragItem || dragItem.type !== 'workspace')) {
+  if (targetDepth === 0 && isRootFolder(targetEntity) && (!dragItem || !isRootFolder(dragItem))) {
     return { overId: targetEntity.id, edge: 'top' as Edge, depth: 1 };
   }
 
@@ -116,7 +124,7 @@ export function getRedirectedTarget(
     if (children.length === 0) break;
 
     const lastChild = children[children.length - 1];
-    const isLastChildFolder = lastChild.type === 'folder' || lastChild.type === 'workspace';
+    const isLastChildFolder = lastChild.type === 'folder';
     const isLastChildExpanded = isLastChildFolder && !collapsedIds.includes(lastChild.id);
 
     if (isLastChildExpanded) {
@@ -157,14 +165,14 @@ export function AfterFolderSpacer({ folderId, depth, spaceId, fillRemainingSpace
   const [isOver, setIsOver] = useState(false);
   const [activeDepth, setActiveDepth] = useState(depth + 1);
 
-  const getTargetConfig = useCallback((clientX: number | undefined, dragId: string | undefined, dragType: EntityType | undefined) => {
+  const getTargetConfig = useCallback((clientX: number | undefined, dragId: string | undefined, dragRoot: boolean) => {
     const el = ref.current;
     if (!el) return { targetDepth: depth + 1, ancestor: undefined, isNoOp: false };
 
     const rect = el.getBoundingClientRect();
     const safeClientX = clientX !== undefined ? clientX : (dragCursor.ready ? dragCursor.x : 0);
     const localX = safeClientX - rect.left;
-    const isDragWS = dragType === 'workspace';
+    const isDragWS = dragRoot;
     const minDepth = isDragWS ? 0 : 1;
 
     // Workspaces can never nest inside another workspace, so the horizontal
@@ -240,8 +248,8 @@ export function AfterFolderSpacer({ folderId, depth, spaceId, fillRemainingSpace
         const dragType = source.data.entityType as EntityType;
         const freshEntities = useStore.getState().entities;
 
-        // Space Depth Restriction
-        const isDragWS = dragType === 'workspace';
+        // Root folders can never nest inside another row
+        const isDragWS = dragType === 'folder' && source.data.parentId == null;
         if (isDragWS && depth > 0) return false;
 
         // Folder Descendant Drag Suppression
@@ -252,9 +260,9 @@ export function AfterFolderSpacer({ folderId, depth, spaceId, fillRemainingSpace
       },
       getData: ({ input, source }) => {
         const dragId = source.data.id as string;
-        const dragType = source.data.entityType as EntityType;
+        const dragRoot = source.data.entityType === 'folder' && source.data.parentId == null;
         const clientX = input?.clientX;
-        const { targetDepth, ancestor, isNoOp } = getTargetConfig(clientX, dragId, dragType);
+        const { targetDepth, ancestor, isNoOp } = getTargetConfig(clientX, dragId, dragRoot);
 
         if (isNoOp) {
           return {
@@ -304,18 +312,18 @@ export function AfterFolderSpacer({ folderId, depth, spaceId, fillRemainingSpace
       },
       onDragEnter: ({ location, source }) => {
         const dragId = source.data.id as string;
-        const dragType = source.data.entityType as EntityType;
+        const dragRoot = source.data.entityType === 'folder' && source.data.parentId == null;
         const clientX = location.current.input?.clientX;
-        const { targetDepth } = getTargetConfig(clientX, dragId, dragType);
+        const { targetDepth, ancestor, isNoOp } = getTargetConfig(clientX, dragId, dragRoot);
 
         setIsOver(true);
         setActiveDepth(targetDepth);
       },
       onDrag: ({ location, source }) => {
         const dragId = source.data.id as string;
-        const dragType = source.data.entityType as EntityType;
+        const dragRoot = source.data.entityType === 'folder' && source.data.parentId == null;
         const clientX = location.current.input?.clientX;
-        const { targetDepth } = getTargetConfig(clientX, dragId, dragType);
+        const { targetDepth, ancestor, isNoOp } = getTargetConfig(clientX, dragId, dragRoot);
 
         setIsOver(true);
         setActiveDepth(targetDepth);
@@ -397,18 +405,16 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   const getSortedSiblings = useCallback((targetEntity: Entity) => {
-    const isWorkspace = (type: EntityType) => type === 'workspace';
-
     const getSectionId = (): 'spaces' | 'unsorted' | null => {
       if (targetEntity.parentId && entities.some(p => p.id === targetEntity.parentId)) return null;
-      return isWorkspace(targetEntity.type) ? 'spaces' : 'unsorted';
+      return isRootFolder(targetEntity) ? 'spaces' : 'unsorted';
     };
 
     const getSectionSiblings = () => {
       const sectionId = getSectionId();
       if (sectionId === 'spaces') {
         return entities.filter(e =>
-          e.type === 'workspace' &&
+          e.type === 'folder' &&
           (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
           (e.spaceId || 'ws-personal') === (targetEntity.spaceId || 'ws-personal') &&
           !hiddenEntityIds.includes(e.id)
@@ -468,7 +474,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
 
   const myId = idOverride || entity.id;
-  const isFolder = entity.type === 'folder' || entity.type === 'workspace';
+  const isFolder = entity.type === 'folder';
   const isFolderDropTarget = isOver && isFolder && closestEdge === null && !isNestingBlocked;
 
   // Render ghost preview portal using createPortal
@@ -551,15 +557,15 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const targetRootId = getRootAncestorId(entity.id, entities);
         const sameFolderTree = dragRootId === targetRootId;
 
-        // Space Depth Restriction
+        // Root-folder depth restriction
         const dragType = source.data.entityType as EntityType;
-        const isDragWS = dragType === 'workspace';
+        const isDragWS = dragType === 'folder' && source.data.parentId == null;
         if (isDragWS && depth > 0) return false;
 
-        // Space targets for regular items are handled by isRegularOnWorkspace
+        // Root-folder targets for regular items are handled by isRegularOnWorkspace
         // logic in getData — skip depth constraint so getData can compute the right redirect.
-        const isTargetWorkspaceRow = depth === 0 && entity.type === 'workspace';
-        const isDragWorkspace = source.data.entityType === 'workspace';
+        const isTargetWorkspaceRow = depth === 0 && entity.type === 'folder';
+        const isDragWorkspace = source.data.entityType === 'folder' && source.data.parentId == null;
         if (isTargetWorkspaceRow && !isDragWorkspace) {
           return true;
         }
@@ -577,7 +583,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const dragId = source.data.id as string;
         const dragEntityId = dragId.startsWith('pinned-') ? dragId.replace('pinned-', '') : dragId;
         const dragEntity = entities.find(e => e.id === dragEntityId);
-        const isDraggingWorkspace = dragEntity?.type === 'workspace';
+        const isDraggingWorkspace = isRootFolder(dragEntity);
 
         const isTargetDescendant = dragEntityId ? getDescendantIds(entities, dragEntityId).includes(entity.id) : false;
         const canInsertIn =
@@ -594,8 +600,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const isExpanded = isCollapsible && !isCollapsed;
 
         let edge: Edge | null = null;
-        const isTargetWorkspace = depth === 0 && entity.type === 'workspace';
-        const isDragWorkspace = dragEntity?.type === 'workspace';
+        const isTargetWorkspace = depth === 0 && entity.type === 'folder';
+        const isDragWorkspace = isRootFolder(dragEntity);
         const isRegularOnWorkspace = isTargetWorkspace && !isDragWorkspace;
 
         if (isRegularOnWorkspace) {
@@ -746,9 +752,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
               }
             }
           } else if (dragEntity) {
-            const isWorkspace = (type: EntityType) => type === 'workspace';
-            const isDragWS = isWorkspace(dragEntity.type);
-            const isTargetWS = isWorkspace(redirectedEntity.type);
+            const isDragWS = isRootFolder(dragEntity);
+            const isTargetWS = isRootFolder(redirectedEntity);
 
             if (isDragWS && !isTargetWS) {
               edge = null; // Cannot drop a workspace onto a regular item
@@ -788,7 +793,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         } else if (dragEntityId === targetEntityId || isTargetDescendantResolved) {
           isBlockNesting = true;
         } else if (edge === null) {
-          const isTargetWorkspace = redirectedEntity.type === 'workspace';
+          const isTargetWorkspace = isRootFolder(redirectedEntity);
           const dragParentId = dragEntity?.parentId;
           const isChildOfWorkspace = isTargetWorkspace && !dragParentId && (dragEntity?.spaceId || 'ws-personal') === redirectedEntity.id;
           const isChildOfFolder = dragParentId === redirectedEntity.id;
@@ -797,7 +802,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             isBlockNesting = true; // Bug 2 fix: Cannot nest inside parent (or workspace) if already nested
           }
         } else if (edge === null && dragDepth !== undefined && sameWs && sameFolderTree) {
-          const isTargetFolder = redirectedEntity.type === 'folder' || redirectedEntity.type === 'workspace';
+          const isTargetFolder = redirectedEntity.type === 'folder';
           if (!isTargetFolder || (redirectedDepth + 1 < dragDepth - 1)) {
             isBlockNesting = true;
           }
@@ -940,7 +945,6 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     if (entity.type === 'note' || entity.type === 'canvas') {
       selectSidebarEntity(entity.id);
     } else if (
-      entity.type !== 'workspace' &&
       entity.type !== 'folder' &&
       entity.type !== 'tag' &&
       entity.type !== 'divider'
@@ -977,7 +981,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
   const handleIconClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    if (entity.type !== 'workspace') return;
+    if (!isRootFolder(entity)) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setIconPickerAnchor({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
   }, [entity.type]);
@@ -992,8 +996,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
     const iconColorClass = "text-inherit";
 
-    if (type === 'workspace' || type === 'folder') {
-      const FolderIcon = type === 'workspace' ? getEntityIcon(entity.icon) : Folder;
+    if (type === 'folder') {
+      const FolderIcon = isRootFolder(entity) ? getEntityIcon(entity.icon) : Folder;
 
       const mainIcon = (
         <div
@@ -1042,14 +1046,14 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   };
 
 
-  const isWorkspace = depth === 0 && entity.type === 'workspace';
+  const isWorkspace = depth === 0 && entity.type === 'folder';
   const isExpanded = isCollapsible && !isCollapsed;
   const blockActive = isActive || isChildActive;
 
   const isLastChildExpandedFolderWithChildren = useStore(state => {
     if (children.length === 0) return false;
     const lastChild = children[children.length - 1];
-    const isFolder = lastChild.type === 'folder' || lastChild.type === 'workspace';
+    const isFolder = lastChild.type === 'folder';
     if (!isFolder) return false;
     const isExpanded = !state.collapsedIds.includes(lastChild.id);
     if (!isExpanded) return false;
@@ -1132,7 +1136,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             "sidebar-actions flex items-center gap-1 shrink-0",
             contextMenu?.entityId === entity.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           )}>
-            {(entity.type === 'workspace' || entity.type === 'folder') && (
+            {entity.type === 'folder' && (
               <button
                 onClick={handlePlusClick}
                 className={cn(

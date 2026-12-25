@@ -112,13 +112,13 @@ export function BrainSidebarContent() {
   const nodeInfo = (node: BrainCanvasNode): { title: string; icon: LucideIcon } => {
     const entity = node.ref_id ? entities.find(e => e.id === node.ref_id) : null;
     let icon: LucideIcon = FileText;
-    if (node.type === 'workspace') {
+    if (node.type === 'folder') {
       icon = getEntityIcon(entity?.icon);
     } else if (node.type === 'memory') {
       icon = Zap;
     } else if (entity?.type === 'canvas') {
       icon = Frame;
-    } else if (entity?.type === 'workspace') {
+    } else if (entity?.type === 'folder') {
       icon = getEntityIcon(entity.icon);
     }
     return {
@@ -290,7 +290,7 @@ export function BrainSidebarContent() {
       await mutate({
         action: 'add_node',
         brain_id: brainId,
-        type: node.type === 'workspace' ? 'workspace' : 'entity',
+        type: node.type === 'folder' ? 'folder' : 'entity',
         ref_id: newId,
         position: { x: base.x + 24, y: base.y + 24 },
       });
@@ -528,7 +528,7 @@ export function BrainSidebarContent() {
                             if (renamingThis) return;
                             setSelectedBrainId(brain.id);
                             if (node.type === 'entity' && node.ref_id) openBrainNode(node.ref_id);
-                            else if (node.type === 'workspace' && node.ref_id) openBrainNode(node.ref_id);
+                            else if (node.type === 'folder' && node.ref_id) openBrainNode(node.ref_id);
                           }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
@@ -615,7 +615,7 @@ export function BrainSidebarContent() {
           {menu.kind.type === 'node' && (() => {
             const { brainId, node } = menu.kind;
             const entity = node.ref_id ? entities.find(e => e.id === node.ref_id) : null;
-            const isNote = entity?.type === 'note' || (node.type === 'entity' && !!node.ref_id && entity?.type !== 'canvas' && entity?.type !== 'workspace' && entity?.type !== 'folder');
+            const isNote = entity?.type === 'note' || (node.type === 'entity' && !!node.ref_id && entity?.type !== 'canvas' && entity?.type !== 'folder');
             const canDuplicate = !!node.ref_id && node.type !== 'memory';
 
             return (

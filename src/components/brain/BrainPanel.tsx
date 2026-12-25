@@ -228,7 +228,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
                 </p>
               )}
 
-              {/* Add workspace picker (spec §8: pick workspace/entity or write a memory) */}
+              {/* Add folder picker (spec §8: pick folder/entity or write a memory) */}
               {state && state.availableWorkspaces.length > 0 && (
                 <div className="flex items-center gap-2 pt-2">
                   <select
@@ -236,12 +236,12 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
                     disabled={busy}
                     onChange={async e => {
                       if (e.target.value) {
-                        await mutate({ action: 'add_node', type: 'workspace', ref_id: e.target.value });
+                        await mutate({ action: 'add_node', type: 'folder', ref_id: e.target.value });
                         e.target.value = '';
                       }
                     }}
                     className="flex-1 bg-[var(--app-dark)] border border-[var(--bone-10)] rounded-[10px] px-3 py-2 text-[12px] text-[var(--bone-70)] outline-none">
-                    <option value="" disabled>Add a workspace to the brain…</option>
+                    <option value="" disabled>Add a folder to the brain…</option>
                     {state.availableWorkspaces
                       .filter(w => !state.nodes.some(n => n.ref_id === w.id))
                       .map(w => <option key={w.id} value={w.id}>{w.title}</option>)}
