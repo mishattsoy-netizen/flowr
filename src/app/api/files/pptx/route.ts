@@ -9,8 +9,9 @@ export const dynamic = 'force-dynamic'
 const PPTX_MAX_BYTES = 60 * 1024 * 1024
 
 /**
- * GET /api/files/pptx?path=… — slide previews for a presentation in the file viewer.
- * Read-only text extraction from the slide XML with the bundled `jszip` (no installs).
+ * GET /api/files/pptx?path=… — slide geometry for the presentation viewer in the pane:
+ * { width, height, slides: [{ background?, shapes: [{ x, y, w, h, fill?, shape?, paragraphs?, anchor? }], title, lines }] }.
+ * Read from the slide XML with the bundled `jszip` (no installs).
  */
 export async function GET(req: Request): Promise<Response> {
   const svc = await getVault()
@@ -21,8 +22,8 @@ export async function GET(req: Request): Promise<Response> {
     if (!res.ok) return fail(res.error.includes('outside') ? 403 : 404, res.error)
     if (classifyFile(res.file.abs) !== 'pptx') return fail(400, 'Not a .pptx presentation.')
     if (res.file.size > PPTX_MAX_BYTES) return fail(413, 'This presentation is too large to preview (over 60 MB).')
-    const slides = await pptxPreview(fs.readFileSync(res.file.abs))
-    return ok({ slides })
+    const doc = await pptxPreview(fs.readFileSync(res.file.abs))
+    return ok(doc)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     return fail(400, `Could not preview this presentation: ${message}`)

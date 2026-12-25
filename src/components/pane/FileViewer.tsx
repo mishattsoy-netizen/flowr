@@ -1,10 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FolderOpen } from 'lucide-react'
+import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FileX, FolderOpen, Search, Sparkles } from 'lucide-react'
 import { Portal } from '@/components/layout/Portal'
 import { isCodeFile } from '@/lib/files/codeFile'
+import type { PptxDoc } from '@/lib/files/pptxPreview'
+import { usePaneStore } from '@/data/paneStore'
+import { useChatStore } from '@/data/chatStore'
+import { useStore } from '@/data/store'
 import { PdfPreview } from './PdfPreview'
+import { PptxPreview } from './PptxPreview'
 
 interface FileInfo {
   name: string
@@ -18,15 +23,10 @@ interface FileInfo {
   truncated?: boolean
 }
 
-interface PptxSlide {
-  title: string
-  lines: string[]
-}
-
 type OfficePreview =
   | { state: 'idle' }
   | { state: 'loading' }
-  | { state: 'ready'; html?: string; slides?: PptxSlide[] }
+  | { state: 'ready'; html?: string; pptx?: PptxDoc }
   | { state: 'error'; error: string }
 
 function formatSize(bytes: number): string {
@@ -115,7 +115,7 @@ export function FileViewer({ path }: { path: string }) {
         if (!alive) return
         if (ok && data && typeof data.error !== 'string') {
           if (kind === 'docx') setOffice({ state: 'ready', html: String(data.html ?? '') })
-          else setOffice({ state: 'ready', slides: (data.slides as PptxSlide[]) ?? [] })
+          else setOffice({ state: 'ready', pptx: data as unknown as PptxDoc })
         } else {
           setOffice({ state: 'error', error: String(data?.error ?? 'Could not preview this file.') })
         }
@@ -161,12 +161,7 @@ export function FileViewer({ path }: { path: string }) {
     return <div className="flex min-h-0 flex-1 items-center justify-center text-[13px] text-[var(--bone-35)]">Opening file…</div>
   }
   if (state.error || !state.info) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-[13.5px] text-[var(--bone-70)]">File not available</p>
-        <p className="max-w-[420px] break-words text-[12.5px] text-[var(--bone-35)]">{state.error ?? path}</p>
-      </div>
-    )
+    return <MissingFile path={path} detail={state.error} />
   }
   const info = state.info
   const isTextish = info.kind === 'text'
@@ -289,33 +284,8 @@ export function FileViewer({ path }: { path: string }) {
             />
           )
         ) : info.kind === 'pptx' ? (
-          office.state === 'ready' && office.slides ? (
-            <div className="h-full overflow-auto px-4 py-4">
-              <div className="mx-auto flex max-w-[720px] flex-col gap-3">
-                {office.slides.length === 0 ? (
-                  <p className="text-[13px] text-[var(--bone-50)]">This presentation has no readable slides.</p>
-                ) : (
-                  office.slides.map((s, i) => (
-                    <div key={i} className="rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-5 py-4">
-                      <div className="mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
-                        Slide {i + 1}
-                      </div>
-                      {s.title ? <div className="mb-2 text-[16px] font-semibold text-[var(--bone-95)]">{s.title}</div> : null}
-                      {s.lines.length ? (
-                        <ul className="space-y-1">
-                          {s.lines.map((line, j) => (
-                            <li key={j} className="flex gap-2 text-[13px] leading-relaxed text-[var(--bone-75)]">
-                              <span className="shrink-0 text-[var(--bone-35)]">•</span>
-                              <span className="min-w-0 break-words">{line}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+          office.state === 'ready' && office.pptx ? (
+            <PptxPreview doc={office.pptx} name={info.name} />
           ) : (
             <PreviewMessage
               loading={office.state === 'loading'}
@@ -361,6 +331,126 @@ function PreviewMessage({ loading, error, loadingText }: { loading: boolean; err
       <p className="max-w-[360px] break-words text-[12.5px] text-[var(--bone-35)]">
         {error || 'Use “Open with” to view it in another app.'}
       </p>
+    </div>
+  )
+}
+
+
+interface LocateResult {
+  name: string
+  dirExists: boolean
+  matches: string[]
+}
+
+/** Friendly "file not found" state: locate a file with the same name, show the folder, or ask the agent. */
+function MissingFile({ path, detail }: { path: string; detail?: string | null }) {
+  const [loc, setLoc] = useState<{ state: 'idle' | 'loading' | 'ready' | 'error'; result?: LocateResult; error?: string }>({
+    state: 'idle',
+  })
+  const [folderState, setFolderState] = useState<'idle' | 'missing'>('idle')
+
+  const locate = async () => {
+    setLoc({ state: 'loading' })
+    try {
+      const r = await fetch(`/api/files/locate?path=${encodeURIComponent(path)}`)
+      const j = (await r.json().catch(() => null)) as (LocateResult & { error?: string }) | null
+      if (!r.ok || !j || j.error) throw new Error(j?.error || 'Could not search for this file.')
+      setLoc({ state: 'ready', result: { name: j.name, dirExists: !!j.dirExists, matches: j.matches ?? [] } })
+    } catch (err) {
+      setLoc({ state: 'error', error: err instanceof Error ? err.message : 'Could not search for this file.' })
+    }
+  }
+
+  const showFolder = async () => {
+    setFolderState('idle')
+    try {
+      const r = await fetch('/api/files/open', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ path, app: 'folder' }),
+      })
+      if (!r.ok) setFolderState('missing')
+    } catch {
+      setFolderState('missing')
+    }
+  }
+
+  const askAgent = () => {
+    useStore.getState().setActiveEntityId('chat')
+    void useChatStore
+      .getState()
+      .send(
+        `The file ${path} that was open in the side pane is missing. Find it in the vault or the allowed folders (search by its name). If you find it, open it in the side pane again and tell me the new path; if it no longer exists, say so and offer to recreate it.`,
+      )
+  }
+
+  const openMatch = (match: string) => {
+    usePaneStore.getState().openTarget({ kind: 'file', path: match, title: match.split('/').pop() }, { keep: true })
+  }
+
+  const chip =
+    'inline-flex h-7 items-center gap-1.5 rounded-[7px] bg-[var(--bone-6)] px-2.5 text-[12px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]'
+
+  return (
+    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-6 py-8">
+      <div className="flex w-full max-w-[420px] flex-col items-center gap-4 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bone-6)]">
+          <FileX className="h-5 w-5 text-[var(--bone-40)]" strokeWidth={1.8} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[14px] font-medium text-[var(--bone-85)]">This file isn&apos;t here anymore</p>
+          <p className="break-words rounded-[6px] bg-[var(--bone-4)] px-2 py-1 font-mono text-[11.5px] text-[var(--bone-55)]">{path}</p>
+          <p className="text-[12.5px] leading-relaxed text-[var(--bone-40)]">
+            It may have been moved, renamed or deleted — the tab is kept until you close it.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" className={chip} onClick={() => void locate()} disabled={loc.state === 'loading'}>
+            <Search className="h-3 w-3" strokeWidth={2} />
+            {loc.state === 'loading' ? 'Searching…' : 'Locate file'}
+          </button>
+          <button type="button" className={chip} onClick={() => void showFolder()}>
+            <FolderOpen className="h-3 w-3" strokeWidth={2} />
+            Show folder
+          </button>
+          <button type="button" className={chip} onClick={askAgent}>
+            <Sparkles className="h-3 w-3" strokeWidth={2} />
+            Ask agent
+          </button>
+        </div>
+
+        {folderState === 'missing' ? (
+          <p className="text-[12px] text-[var(--bone-40)]">The folder is gone too.</p>
+        ) : null}
+        {detail ? <p className="max-w-[360px] break-words text-[11.5px] text-[var(--bone-30)]">{detail}</p> : null}
+
+        {loc.state === 'error' ? <p className="text-[12px] text-[var(--bone-50)]">{loc.error}</p> : null}
+        {loc.state === 'ready' && loc.result ? (
+          loc.result.matches.length > 0 ? (
+            <div className="flex w-full flex-col items-stretch gap-1.5 rounded-[10px] border border-[var(--bone-8)] bg-[var(--bone-3)] p-2.5 text-left">
+              <span className="px-1 text-[11px] font-medium uppercase tracking-[0.07em] text-[var(--bone-35)]">
+                Found the same name
+              </span>
+              {loc.result.matches.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => openMatch(m)}
+                  className="flowr-menu-item flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left font-mono text-[11.5px] text-[var(--bone-75)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
+                >
+                  <FileIcon className="h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+                  <span className="min-w-0 flex-1 truncate">{m}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[12px] text-[var(--bone-45)]">
+              No file named <span className="font-mono">{loc.result.name}</span> exists in the vault anymore.
+            </p>
+          )
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
+import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { getVault } from '@/lib/vault/service'
 import { fail, ok, noVault, readJson } from '@/lib/vault/http'
-import { resolveFileTarget } from '@/lib/files/access'
+import { defaultRoots, isInsideRoot, resolveFileTarget } from '@/lib/files/access'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,9 +19,16 @@ function launch(command: string, args: string[]): void {
   }
 }
 
+function revealFolder(dir: string): void {
+  if (process.platform === 'win32') launch('explorer.exe', [dir])
+  else if (process.platform === 'darwin') launch('open', [dir])
+  else launch('xdg-open', [dir])
+}
+
 /**
  * POST /api/files/open — open a file outside Flowr: { path, app?: 'default' | 'vscode' | 'folder' }.
- * `folder` reveals the file in Explorer / Finder. Only files under the allowed roots can be opened.
+ * `folder` reveals the file in Explorer / Finder, and still works when the file itself is gone as
+ * long as its folder exists inside the allowed roots (the "file not found" pane state uses it).
  */
 export async function POST(req: Request): Promise<Response> {
   const svc = await getVault()
@@ -30,7 +38,25 @@ export async function POST(req: Request): Promise<Response> {
     const raw = typeof body.path === 'string' ? body.path : ''
     const app = body.app === 'vscode' ? 'vscode' : body.app === 'folder' ? 'folder' : 'default'
     const res = resolveFileTarget(svc.vaultDir, raw)
-    if (!res.ok) return fail(res.error.includes('outside') ? 403 : 404, res.error)
+    if (!res.ok) {
+      // Missing file + "show in folder": open its parent folder when that folder is inside the vault/home.
+      if (app === 'folder' && raw.trim()) {
+        const abs = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(svc.vaultDir, raw)
+        const dir = path.dirname(abs)
+        let realDir = dir
+        try {
+          realDir = fs.realpathSync(dir)
+        } catch {
+          /* keep */
+        }
+        const roots = defaultRoots(svc.vaultDir)
+        if (fs.existsSync(dir) && fs.statSync(dir).isDirectory() && (isInsideRoot(roots, dir) || isInsideRoot(roots, realDir))) {
+          revealFolder(dir)
+          return ok({ opened: 'folder', path: dir })
+        }
+      }
+      return fail(res.error.includes('outside') ? 403 : 404, res.error)
+    }
     const abs = res.file.abs
     if (app === 'vscode') {
       launch('code', ['-g', abs])
