@@ -1196,7 +1196,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         >
           <div
             className={cn(
-              'flex h-full w-full items-center gap-2.5',
+              'mx-auto flex h-full w-full max-w-[800px] items-center gap-2.5',
               splitViewActive ? 'px-8' : 'px-10',
               titleScrolled && 'pointer-events-auto',
             )}
@@ -1223,7 +1223,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
         <div
           className={cn(
-            'note-editor-bg w-full px-10 pb-40 pt-12',
+            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-12',
             splitViewActive && 'px-8 pt-8',
             entity.fontFamily === 'sans' && 'flowr-note-sans',
           )}
@@ -1387,7 +1387,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             </span>
           </div>
 
-          <div className="mx-auto w-full max-w-[800px]">
           {conflictMarkdown !== null ? (
             <div className="mt-5 flex items-center justify-between gap-3 rounded-[12px] border border-[var(--bone-12)] bg-[var(--bone-5)] px-3.5 py-2.5">
               <span className="text-[12.5px] text-[var(--bone-70)]">
@@ -1425,7 +1424,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             ) : (
               <EditorContent editor={editor} />
             )}
-          </div>
           </div>
         </div>
       </ScrollWrapper>
