@@ -9,7 +9,7 @@
 
 export const HEADER_DOC_PREFIX = 'doc:'
 export const HEADER_CHAT_PREFIX = 'chat:'
-export const MAIN_PAGE_IDS = ['dashboard', 'chat', 'tracker', 'plugins', 'brain'] as const
+export const MAIN_PAGE_IDS = ['dashboard', 'chat', 'tracker', 'plugins', 'brain', 'browser'] as const
 
 export function isMainPageId(id: string | null | undefined): boolean {
   return !!id && (MAIN_PAGE_IDS as readonly string[]).includes(id)

@@ -138,7 +138,7 @@ export function SplitDocStrip({
 
   type StripEntry = {
     key: string
-    kind: 'doc' | 'browser'
+    kind: 'doc' | 'browser' | 'preview'
     id: string
     title: string
     Icon: React.ComponentType<{ strokeWidth?: number; className?: string; style?: React.CSSProperties }> | null
@@ -159,20 +159,34 @@ export function SplitDocStrip({
       active: activeId === id,
     }
   })
+  // Browser surface tab: split-only workspace column (never in fullscreen header).
+  const browserSurfaceEntries: StripEntry[] =
+    openTabIds.includes('browser') || activeId === 'browser'
+      ? [
+          {
+            key: 'browser',
+            kind: 'browser',
+            id: 'browser',
+            title: 'Browser',
+            Icon: Globe,
+            active: activeId === 'browser',
+          },
+        ]
+      : []
   // Browser preview tabs live only in the right-pane store and are shown in split mode only.
   const browserEntries: StripEntry[] = showBrowserTabs
     ? paneTabs
         .filter((t) => t.target.kind === 'preview')
         .map((t) => ({
           key: `pane:${t.id}`,
-          kind: 'browser' as const,
+          kind: 'preview' as const,
           id: t.id,
           title: targetTitle(t.target, null),
           Icon: Globe,
           active: paneActiveId === t.id,
         }))
     : []
-  const entries: StripEntry[] = [...docEntries, ...browserEntries]
+  const entries: StripEntry[] = [...docEntries, ...browserSurfaceEntries, ...browserEntries]
   const entriesByKey = new Map(entries.map((e) => [e.key, e]))
   const showClose = entries.length > 0
 
@@ -198,6 +212,7 @@ export function SplitDocStrip({
     selector: '[data-doc-tab]',
     attr: 'data-doc-tab',
     reorder: (from, to) => {
+      if (from === 'browser' || to === 'browser') return
       const fromPane = from.startsWith('pane:')
       const toPane = to.startsWith('pane:')
       if (fromPane && toPane) {
@@ -207,6 +222,13 @@ export function SplitDocStrip({
       }
     },
   })
+
+  const closeBrowserSurface = () => {
+    const st = useStore.getState()
+    useStore.setState({ openTabIds: st.openTabIds.filter((id) => id !== 'browser') })
+    if (st.splitViewLeftId === 'browser') st.setColumnEntity('left', null)
+    if (st.splitViewRightId === 'browser') st.setColumnEntity('right', null)
+  }
 
   const renderOptions = (id: string, active: boolean) => {
     if (!active || OPTIONS_HIDDEN.has(id)) return null
@@ -254,7 +276,7 @@ export function SplitDocStrip({
                     aria-selected={active}
                     className="flowr-menu-item min-w-0 flex-1"
                     onClick={() => {
-                      if (kind === 'browser') usePaneStore.getState().activate(id)
+                      if (kind === 'preview') usePaneStore.getState().activate(id)
                       else onActivate(id)
                       setMenu(null)
                     }}
@@ -265,7 +287,11 @@ export function SplitDocStrip({
                   <button
                     type="button"
                     aria-label={`Close ${stripHtml(title || '')}`}
-                    onClick={() => (kind === 'browser' ? usePaneStore.getState().closeTab(id) : removeTab(id))}
+                    onClick={() => {
+                      if (kind === 'preview') usePaneStore.getState().closeTab(id)
+                      else if (kind === 'browser') closeBrowserSurface()
+                      else removeTab(id)
+                    }}
                     className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
@@ -297,7 +323,7 @@ export function SplitDocStrip({
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest('[data-close], button[aria-label="Tab options"]')) return
                   if (wasDragged()) return
-                  if (kind === 'browser') usePaneStore.getState().activate(id)
+                  if (kind === 'preview') usePaneStore.getState().activate(id)
                   else onActivate(id)
                 }}
                 className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
@@ -355,7 +381,8 @@ export function SplitDocStrip({
                         onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation()
-                          if (kind === 'browser') usePaneStore.getState().closeTab(id)
+                          if (kind === 'preview') usePaneStore.getState().closeTab(id)
+                          else if (kind === 'browser') closeBrowserSurface()
                           else removeTab(id)
                         }}
                         aria-label={`Close ${stripHtml(title || '')}`}

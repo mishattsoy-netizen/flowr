@@ -487,6 +487,8 @@ export const useStore = create<AppState>()(
           if (state.splitViewRightId && !nextTabs.includes(state.splitViewRightId)) {
             nextTabs.push(state.splitViewRightId);
           }
+          // Browser is split-only: never carry it into the fullscreen tab list.
+          nextTabs = nextTabs.filter((id) => id !== 'browser');
           const chatSide: 'left' | 'right' = state.splitViewLeftId === 'chat'
             ? 'left'
             : state.splitViewRightId === 'chat'
@@ -494,9 +496,15 @@ export const useStore = create<AppState>()(
               : state.splitChatSide;
           // Keep the sidebar's selected pill on the focused column's entity (what the user was
           // looking at) instead of always snapping to the left column.
-          const focusedId = state.splitActiveColumn === 'right'
+          let focusedId = state.splitActiveColumn === 'right'
             ? (state.splitViewRightId ?? state.splitViewLeftId ?? state.activeEntityId)
             : (state.splitViewLeftId ?? state.splitViewRightId ?? state.activeEntityId);
+          if (focusedId === 'browser') {
+            const docFallback = [...nextTabs].reverse().find((id) =>
+              state.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
+            );
+            focusedId = docFallback ?? 'dashboard';
+          }
           set({
             splitViewActive: false,
             splitChatSide: chatSide,

@@ -247,6 +247,21 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const setTaskPanelWidth = useStore(state => state.setTaskPanelWidth);
 
   const splitViewActive = useStore(state => state.splitViewActive);
+  useEffect(() => {
+    // Browser is a split-only column surface — if persisted state (or an old exit) leaves it as
+    // the fullscreen active entity, fall back to the last open note/canvas or Home.
+    if (splitViewActive || activeEntityId !== 'browser') return;
+    const st = useStore.getState();
+    const docFallback = [...st.openTabIds].reverse().find((id) =>
+      st.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
+    );
+    const fallback = docFallback ?? 'dashboard';
+    useStore.setState({
+      activeEntityId: fallback,
+      activeTabId: fallback,
+      openTabIds: st.openTabIds.filter((id) => id !== 'browser'),
+    });
+  }, [splitViewActive, activeEntityId]);
 
   // Sync --sidebar-w CSS var on <html> when sidebar width/collapse changes
   useLayoutEffect(() => {
