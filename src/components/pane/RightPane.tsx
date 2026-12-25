@@ -94,9 +94,11 @@ export function RightPane() {
     const desired = pane.desiredEntityId()
     if (currentRight && currentRight !== desired) {
       if (isPaneSurfaceId(currentRight)) {
-        // The chat column is a first-class split column — keep it even while the pane holds docs
-        // (chat-first default when split is turned on from a workspace/doc).
-        if (currentRight !== 'chat' && pane.hasContent()) useStore.setState({ splitViewRightId: desired })
+        // Chat and Browser are first-class split columns — keep them even while the pane holds
+        // other tabs (browser has its own tab store).
+        if (currentRight !== 'chat' && currentRight !== 'browser' && pane.hasContent()) {
+          useStore.setState({ splitViewRightId: desired })
+        }
         return
       }
       if (currentRight === useStore.getState().splitViewLeftId) {
@@ -111,7 +113,14 @@ export function RightPane() {
   const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
   const isLauncherColumn = rightId === 'launcher'
-  const surfaceId = rightId === 'chat' ? 'chat' : !activeTarget && rightId && isPaneSurfaceId(rightId) ? rightId : null
+  const surfaceId =
+    rightId === 'chat'
+      ? 'chat'
+      : rightId === 'browser'
+        ? 'browser'
+        : !activeTarget && rightId && isPaneSurfaceId(rightId)
+          ? rightId
+          : null
 
   const handleDrop = (e: React.DragEvent) => {
     if (!e.dataTransfer?.files?.length) return

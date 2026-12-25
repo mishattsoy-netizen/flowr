@@ -11,6 +11,7 @@ import { AtSign, Check, Copy, ExternalLink, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { VaultRefKind } from '@/lib/agent/toolLabels'
 import { VaultRefPill } from './VaultRefPill'
+import { openUrlInBrowserPane } from '@/lib/openTargets'
 import { prepareStreamingMarkdown } from '@/lib/chat/streamMarkdown'
 import { CodeBlock } from './markdown/CodeBlock'
 import { rehypeFade } from './markdown/rehypeFade'
@@ -109,6 +110,13 @@ function ExternalLinkCard({ href, children, pill }: { href: string; children: Re
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const isMail = href.toLowerCase().startsWith('mailto:')
+  const isWeb = /^https?:\/\//i.test(href)
+  const openHref = (e: React.MouseEvent) => {
+    if (!isWeb || e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    openUrlInBrowserPane(href)
+  }
   let host = ''
   let favicon = ''
   try {
@@ -145,6 +153,7 @@ function ExternalLinkCard({ href, children, pill }: { href: string; children: Re
         target="_blank"
         rel="noopener noreferrer"
         data-source-pill={pill ? '' : undefined}
+        onClick={openHref}
         className={
           pill
             ? 'mx-0.5 inline-flex max-w-full translate-y-[-1px] items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2 py-[2px] align-baseline text-[12px] font-medium leading-[1.45] text-[var(--bone-70)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
@@ -208,6 +217,7 @@ function ExternalLinkCard({ href, children, pill }: { href: string; children: Re
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={openHref}
                 className="flex h-7 flex-1 items-center justify-center gap-1 btn-pop rounded-[6px] bg-[var(--brand-blue)] text-[12.5px] font-medium leading-none text-white no-underline transition-opacity hover:opacity-90"
               >
                 <ExternalLink className="h-2.5 w-2.5" strokeWidth={2} />

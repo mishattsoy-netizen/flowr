@@ -104,9 +104,11 @@ import {
   formatCharCount,
   guessAttachmentKind,
   maxAttachmentBytes,
+  isOfficeArchiveMime,
   type AttachmentMeta,
 } from '@/lib/attachments/types'
 import { validateAttachments } from '@/lib/attachments/rules'
+import { openFileInPane } from '@/lib/openTargets'
 
 function AttachmentKindIcon({ kind, className }: { kind: AttachmentMeta['kind']; className?: string }) {
   const Icon = kind === 'image' ? FileImage : kind === 'pdf' ? FileText : kind === 'video' ? FileVideo : kind === 'audio' ? FileAudio : kind === 'text' ? FileText : FileIcon
@@ -943,7 +945,17 @@ export default function ChatPage() {
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentMeta | null>(null)
   const [dragActive, setDragActive] = useState(false)
   const { capability } = useModelCapability()
-  const openAttachmentPreview = useCallback((att: AttachmentMeta) => setPreviewAttachment(att), [])
+  const openAttachmentPreview = useCallback((att: AttachmentMeta) => {
+    // Media → lightbox popup. PDF/text/code → split file-preview tab. Office archives keep the
+    // popup because the file viewer can't render them.
+    const media = att.kind === 'image' || att.kind === 'video' || att.kind === 'audio'
+    const office = att.kind === 'text' && isOfficeArchiveMime(att.mime)
+    if (media || office || att.kind === 'other' || att.error || !att.path) {
+      setPreviewAttachment(att)
+      return
+    }
+    openFileInPane(att.path, att.name)
+  }, [])
   const [pendingMine, setPendingMine] = useState<MemoryProposal[]>([])
   const [memoryReviewQueued, setMemoryReviewQueued] = useState(0)
   const memoryPendingSigRef = useRef('')

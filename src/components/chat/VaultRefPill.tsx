@@ -22,6 +22,7 @@ import type { TaskStatus, VaultRefKind } from '@/lib/agent/toolLabels'
 import { useStore } from '@/data/store'
 import { useChatStore } from '@/data/chatStore'
 import { usePaneStore } from '@/data/paneStore'
+import { openDocInWorkspace, openFileInPane } from '@/lib/openTargets'
 
 /** Task pills: soft status background + full-strength status text and status icon. */
 const STATUS_STYLE: Record<TaskStatus, { cls: string; Icon: LucideIcon }> = {
@@ -79,11 +80,26 @@ function openVaultRefInPane(kind: VaultRefKind, path?: string, title?: string): 
   return false
 }
 
-/** Open a vault item from a pill (best effort through the app store). `split` opens in the right pane. */
+/** Open a vault item from a pill using the chat routing policy. */
 export function openVaultRef(kind: VaultRefKind, path?: string, title?: string, opts?: { split?: boolean }): void {
   try {
-    if (opts?.split && openVaultRefInPane(kind, path, title)) return
     const st = useStore.getState()
+    const ents = ((st.entities ?? []) as unknown as EntityLike[])
+    // Notes/canvases always open/activate a workspace document tab.
+    if (kind === 'note' || kind === 'canvas') {
+      const ent =
+        (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
+      if (ent) {
+        openDocInWorkspace(ent.id)
+        return
+      }
+    }
+    // File pills open a file-preview tab in the split pane.
+    if (kind === 'file') {
+      if (path || title) openFileInPane(path || title || '', title)
+      return
+    }
+    if (opts?.split && openVaultRefInPane(kind, path, title)) return
     if (kind === 'brain') {
       st.setActiveEntityId('brain')
       return
@@ -104,7 +120,6 @@ export function openVaultRef(kind: VaultRefKind, path?: string, title?: string, 
       st.setActiveEntityId('chat')
       return
     }
-    const ents = ((st.entities ?? []) as unknown as EntityLike[])
     const ent =
       (path ? ents.find((e) => e.path === path) : undefined) ?? (title ? ents.find((e) => e.title === title) : undefined)
     if (ent) st.setActiveEntityId(ent.id)

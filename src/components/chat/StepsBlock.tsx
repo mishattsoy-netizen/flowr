@@ -41,6 +41,7 @@ import {
 } from '@/lib/agent/toolLabels'
 import { isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { VaultRefPill } from './VaultRefPill'
+import { openUrlInBrowserPane } from '@/lib/openTargets'
 import { parseDeleteConfirmation, type DeleteItem } from './DeleteConfirmCard'
 
 const KIND_ICON: Record<ToolKind, LucideIcon> = {
@@ -743,7 +744,10 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                           href={r.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && openUrlInBrowserPane(r.url)) e.preventDefault()
+                          }}
                           className="inline-flex h-[22px] max-w-[45%] shrink-0 items-center rounded-full bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-60)] no-underline transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                         >
                           <span className="truncate">{r.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
