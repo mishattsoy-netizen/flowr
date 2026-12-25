@@ -512,7 +512,6 @@ export interface AppState {
   isSidebarCollapsed: boolean;
   isSidebarPinned: boolean;
   sidebarWidth: number;
-  aiSidebarWidth: number;
   isToolbarVisible: boolean;
   isChatNewNoteButtonVisible: boolean;
   isChatTabVisible: boolean;
@@ -543,13 +542,10 @@ export interface AppState {
 
   aiMessages: AIMessage[];
   aiApiKey: string | null;
-  isAIAssistantOpen: boolean;
-  isAIAssistantExtended: boolean;
   isTaskPanelOpen: boolean;
   activeTaskId: string | null;
   taskPanelPresets: Partial<AppTask> | null;
   taskPanelWidth: number;
-  aiWasOpenBeforeTaskPanel: boolean;
   isAILoading: boolean;
   aiCursor: AICursor | null;
   aiBehaviorMode: 'fast' | 'thinking' | 'auto';
@@ -661,7 +657,6 @@ export interface AppState {
   toggleSidebar: () => void;
   toggleSidebarPinned: () => void;
   setSidebarWidth: (width: number) => void;
-  setAiSidebarWidth: (width: number) => void;
   toggleToolbar: () => void;
   setToolbarVisible: (visible: boolean) => void;
   setChatNewNoteButtonVisible: (visible: boolean) => void;
@@ -698,8 +693,6 @@ export interface AppState {
   deleteSpace: (id: string) => void;
   deleteAllSpaceData: (spaceId: string) => Promise<void>;
   setAIKey: (key: string | null) => void;
-  toggleAIAssistant: () => void;
-  setAIAssistantOpen: (open: boolean) => void;
   openTaskPanel: (taskId: string, presets?: Partial<AppTask>) => void;
   closeTaskPanel: () => void;
   setTaskPanelWidth: (width: number) => void;
@@ -707,9 +700,7 @@ export interface AppState {
   compactAIChat: () => Promise<void>;
   saveTempChat: () => Promise<void>;
   setAIHistory: (messages: AIMessage[]) => void;
-  setIsAIAssistantExtended: (extended: boolean) => void;
   setAICursor: (cursor: AICursor | null) => void;
-  toggleAIAssistantExtended: () => void;
   setAIBehaviorMode: (mode: 'fast' | 'thinking' | 'auto') => void;
   setActiveMode: (mode: BotMode) => void;
   setThinkingEnabled: (enabled: boolean) => void;

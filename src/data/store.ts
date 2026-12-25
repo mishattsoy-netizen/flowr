@@ -314,7 +314,6 @@ export const useStore = create<AppState>()(
       isSidebarCollapsed: false,
       isSidebarPinned: true,
       sidebarWidth: 280,
-      aiSidebarWidth: 400,
       isToolbarVisible: true,
       isChatNewNoteButtonVisible: true,
       isChatTabVisible: true,
@@ -339,12 +338,10 @@ export const useStore = create<AppState>()(
       aiMessages: [],
       aiApiKey: null,
       imageProvider: (typeof window !== 'undefined' && localStorage.getItem('flowr_image_provider') as 'pollinations' | 'puter') || 'pollinations',
-      isAIAssistantOpen: false,
       isTaskPanelOpen: false,
       activeTaskId: null as string | null,
       taskPanelPresets: null as Partial<AppTask> | null,
       taskPanelWidth: 500,
-      aiWasOpenBeforeTaskPanel: false,
       activeChatId: null,
       activeBrainId: null,
       newEmptyChatId: null,
@@ -387,7 +384,6 @@ export const useStore = create<AppState>()(
       memoryView: 'cards',
       setMemoryView: (view) => set({ memoryView: view }),
       tempChatGreeting: "Write like nobody's listening.",
-      isAIAssistantExtended: true,
       isAILoading: false,
       aiCursor: null,
       aiBehaviorMode: (typeof window !== 'undefined' && localStorage.getItem('flowr_ai_behavior') as 'fast' | 'thinking' | 'auto') || 'auto',
@@ -474,7 +470,6 @@ export const useStore = create<AppState>()(
       toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       toggleSidebarPinned: () => set((state) => ({ isSidebarPinned: !state.isSidebarPinned })),
       setSidebarWidth: (width) => set({ sidebarWidth: width }),
-      setAiSidebarWidth: (width) => set({ aiSidebarWidth: width }),
       toggleToolbar: () => set((state) => ({ isToolbarVisible: !state.isToolbarVisible })),
       setToolbarVisible: (visible) => set({ isToolbarVisible: visible }),
       setChatNewNoteButtonVisible: (visible) => set({ isChatNewNoteButtonVisible: visible }),
@@ -919,26 +914,16 @@ export const useStore = create<AppState>()(
         else localStorage.removeItem('flowr_ai_key');
         set({ aiApiKey });
       },
-      toggleAIAssistant: () => set((state) => ({
-        isAIAssistantOpen: !state.isAIAssistantOpen,
-        isTaskPanelOpen: state.isAIAssistantOpen ? state.isTaskPanelOpen : false,
-        activeTaskId: state.isAIAssistantOpen ? state.activeTaskId : null,
-      })),
-      setAIAssistantOpen: (open) => set({ isAIAssistantOpen: open }),
-      openTaskPanel: (taskId: string, presets?: Partial<AppTask>) => set((state) => ({
+      openTaskPanel: (taskId: string, presets?: Partial<AppTask>) => set({
         isTaskPanelOpen: true,
         activeTaskId: taskId,
         taskPanelPresets: presets || null,
-        aiWasOpenBeforeTaskPanel: state.isAIAssistantOpen,
-        isAIAssistantOpen: false,
-      })),
-      closeTaskPanel: () => set((state) => ({
+      }),
+      closeTaskPanel: () => set({
         isTaskPanelOpen: false,
         activeTaskId: null,
         taskPanelPresets: null,
-        isAIAssistantOpen: state.aiWasOpenBeforeTaskPanel,
-        aiWasOpenBeforeTaskPanel: false,
-      })),
+      }),
       setTaskPanelWidth: (width) => set({ taskPanelWidth: width }),
       setAISessionContext: (context) => set({ aiSessionContext: context }),
       
@@ -1460,10 +1445,8 @@ export const useStore = create<AppState>()(
         });
       },
       setAIHistory: (messages) => set({ aiMessages: messages }),
-      setIsAIAssistantExtended: (extended) => set({ isAIAssistantExtended: extended }),
       setAICursor: (aiCursor) => set({ aiCursor }),
 
-      toggleAIAssistantExtended: () => {},
       setAIBehaviorMode: (aiBehaviorMode) => {
         localStorage.setItem('flowr_ai_behavior', aiBehaviorMode);
         set({ aiBehaviorMode });
@@ -4172,7 +4155,6 @@ export const useStore = create<AppState>()(
         isChatTabVisible: state.isChatTabVisible,
         toolbarPosition: state.toolbarPosition,
         sidebarWidth: state.sidebarWidth,
-        aiSidebarWidth: state.aiSidebarWidth,
         taskPanelWidth: state.taskPanelWidth,
         // 'brain' is a pseudo-entity id (like 'chat'/'dashboard'), not a real
         // entity — restoring split view with it after a refresh would show

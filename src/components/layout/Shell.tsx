@@ -211,8 +211,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
   const sidebarWidth = useStore(state => state.sidebarWidth);
   const setSidebarWidth = useStore(state => state.setSidebarWidth);
-  const aiSidebarWidth = useStore(state => state.aiSidebarWidth);
-  const setAiSidebarWidth = useStore(state => state.setAiSidebarWidth);
+  const taskPanelWidth = useStore(state => state.taskPanelWidth);
+  const setTaskPanelWidth = useStore(state => state.setTaskPanelWidth);
 
   const splitViewActive = useStore(state => state.splitViewActive);
 
@@ -319,8 +319,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         writeSidebarCssVars(w);
       }
       if (isResizingRightRef.current) {
-        // Both panels share the same width, so always write to aiSidebarWidth
-        setAiSidebarWidth(Math.min(Math.max(window.innerWidth - e.clientX, 400), 500));
+        setTaskPanelWidth(Math.min(Math.max(window.innerWidth - e.clientX, 400), 500));
       }
     };
 
@@ -372,11 +371,11 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
       if (rightHoverTimer.current) clearTimeout(rightHoverTimer.current);
       if (morphSettleTimerRef.current) clearTimeout(morphSettleTimerRef.current);
     };
-  }, [setSidebarWidth, setAiSidebarWidth]);
+  }, [setSidebarWidth, setTaskPanelWidth]);
 
   const shellClass = "h-screen w-full overflow-hidden bg-background text-foreground";
 
-  const currentAiSidebarWidth = hasHydrated ? Math.min(aiSidebarWidth, 500) : 400;
+  const currentAiSidebarWidth = hasHydrated ? Math.min(taskPanelWidth, 500) : 400;
   const isTaskPanelVisible = !isMobile && isTaskPanelOpen && !splitViewActive;
   // Task panel and AI panel share the same width ΓÇö no jump when switching
   const currentRightPanelWidth = currentAiSidebarWidth;
