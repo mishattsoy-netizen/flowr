@@ -24,6 +24,7 @@ import { useStore } from '@/data/store'
 import { paneEntityTitle, usePaneStore } from '@/data/paneStore'
 import { pageIconColor } from '@/lib/entityColors'
 import { resolveEntityTabIcon } from '@/lib/tabIcons'
+import { ServerStatusDot } from './ServerStatusDot'
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
 import { FadingText } from '@/components/layout/FadingText'
 import { ColumnPickerPopup } from '@/components/layout/ColumnPickerPopup'
@@ -436,6 +437,7 @@ export function PaneTabStrip({
             {active ? <PaneEntityControls entityId={tab.target.entityId} /> : null}
           </div>
         ) : null}
+        {tab.target.kind === 'preview' && tab.target.url ? <ServerStatusDot url={tab.target.url} /> : null}
         <button
           type="button"
           aria-label={`Close ${title}`}

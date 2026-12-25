@@ -458,7 +458,7 @@ function MissingFile({ path, onRecheck }: { path: string; onRecheck: () => void 
         {loc.state === 'error' ? <p className="text-[12px] text-[var(--bone-45)]">{loc.error}</p> : null}
         {loc.state === 'ready' && loc.result ? (
           loc.result.matches.length > 0 ? (
-            <div className="flex w-full flex-col items-stretch gap-0.5 rounded-[10px] bg-[var(--bone-4)] p-2 text-left">
+            <div className="flex w-full flex-col items-stretch gap-0.5 rounded-[10px] bg-[var(--color-panel)] p-2 text-left">
               <span className="px-2 pb-1 pt-0.5 text-[11.5px] font-medium text-[var(--bone-40)]">
                 Same file name found in the vault
               </span>

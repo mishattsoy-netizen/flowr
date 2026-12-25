@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { normalizeAddress, prettyUrl, isWebUrl, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 import { useBrowserTabsStore } from "@/data/browserTabsStore";
+import { originOf, useServerStatus } from '@/data/serverStatus';
 import { useBrowserSettingsStore, type BrowserCookieMode, type BrowserPermissions } from "@/data/browserSettingsStore";
 
 /**
@@ -36,6 +37,7 @@ type FlowrWebview = HTMLElement & {
   loadURL: (url: string) => Promise<void> | void;
   getURL: () => string;
   reload: () => void;
+  reloadIgnoringCache?: () => void;
   stop: () => void;
   canGoBack: () => boolean;
   goBack: () => void;
@@ -266,6 +268,44 @@ export function BrowserPane({
   const submit = () => {
     navigate(inputRef.current?.value ?? input);
   };
+
+  // Server-status dot: report load start / finish for whatever URL the pane is showing.
+  useEffect(() => {
+    const u = currentRef.current || start;
+    if (loading) useServerStatus.getState().reportLoading(u);
+    else useServerStatus.getState().reportLoaded(u);
+  }, [loading, start]);
+
+  // The tab's server-status popup asks this pane to reload (normal or ignoring cache).
+  useEffect(() => {
+    const onReload = (e: Event) => {
+      const d = (e as CustomEvent<{ origin?: string; hard?: boolean }>).detail || {};
+      const cur = currentRef.current || start;
+      if (!d.origin || originOf(cur) !== d.origin) return;
+      const v = viewRef.current;
+      if (v && typeof v.reload === 'function') {
+        try {
+          if (d.hard && typeof v.reloadIgnoringCache === 'function') v.reloadIgnoringCache();
+          else v.reload();
+        } catch {
+          try {
+            v.reload();
+          } catch {
+            /* webview not attached yet */
+          }
+        }
+        return;
+      }
+      if (!isElectron) {
+        setLoading(true);
+        setFailed(null);
+        setFrameTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('flowr:browser-reload', onReload);
+    return () => window.removeEventListener('flowr:browser-reload', onReload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start, isElectron]);
 
   const reloadOrStop = () => {
     const v = viewRef.current;
