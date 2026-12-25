@@ -50,9 +50,12 @@ export function usePopupPresence(open: boolean, outMs: number = POPUP_OUT_MS): P
  * value while the popup is closing so the exit animation still has something to render.
  */
 export function usePresenceValue<T>(value: T | null): { mounted: boolean; state: 'open' | 'closing'; value: T | null } {
+  // `false` is a closed boolean flag, not an open popup — without this every boolean-controlled
+  // popover (Dashboard's New page menu, editor dropdowns) rendered mounted on first paint.
+  const open = value != null && (value as unknown) !== false
   const last = useRef<T | null>(value)
-  if (value != null) last.current = value
-  const presence = usePopupPresence(value != null)
+  if (open) last.current = value
+  const presence = usePopupPresence(open)
   return { ...presence, value: value ?? last.current }
 }
 

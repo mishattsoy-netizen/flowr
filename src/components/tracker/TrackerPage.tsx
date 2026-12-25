@@ -842,7 +842,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         used += add;
         count += 1;
       }
-      visibleChipCount = Math.max(1, count);
+      visibleChipCount = count; // 0 is fine: the More chip alone carries every filter
     }
   }
   const visibleChips = chipItems.slice(0, visibleChipCount);
@@ -937,7 +937,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search tasks…"
           aria-label="Search tasks"
-          className="w-[220px] shrink-0"
+          className="min-w-[92px] max-w-[220px] flex-1 shrink"
         />
         <div ref={chipsWrapRef} className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           {/* Offscreen copies give every chip its real width for the fit calculation. */}
