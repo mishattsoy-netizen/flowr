@@ -1071,7 +1071,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAG_LIMIT);
   const hiddenTagCount = allTags.length - TAG_LIMIT;
   const MAST_BTN =
-    'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
+    'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
   const STICKY_BTN =
     'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 
@@ -1140,7 +1140,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       {!splitViewActive ? (
         <div
           className="absolute right-6 z-40 flex items-center gap-1 transition-[top] duration-150 ease-out [-webkit-app-region:no-drag]"
-          style={{ top: titleScrolled ? 4 : 40 }}
+          style={{ top: titleScrolled ? 4 : 20 }}
         >
           <button
             type="button"
@@ -1216,8 +1216,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
         <div
           className={cn(
-            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-10',
-            splitViewActive && 'px-8 pt-6',
+            'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-12',
+            splitViewActive && 'px-8 pt-8',
             entity.fontFamily === 'sans' && 'flowr-note-sans',
           )}
           dir="ltr"
