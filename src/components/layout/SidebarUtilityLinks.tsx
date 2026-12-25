@@ -53,7 +53,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
             type="button"
             aria-label="Plugins"
             aria-current={pluginsActive ? "page" : undefined}
-            onClick={() => setActiveEntityId("plugins", { keepTabs: true })}
+            onClick={() => setActiveEntityId("plugins")}
             className={cn(
               "sidebar-item-row flex h-10 w-10 items-center justify-center rounded-[10px] border border-transparent transition-colors duration-150 hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
               pluginsActive ? "bg-[var(--bone-10)] text-[var(--bone-100)]" : "text-[var(--bone-70)]",
@@ -77,7 +77,7 @@ export function SidebarUtilityLinks({ collapsed }: { collapsed: boolean }) {
       </button>
       <button
         type="button"
-        onClick={() => setActiveEntityId("plugins", { keepTabs: true })}
+        onClick={() => setActiveEntityId("plugins")}
         aria-current={pluginsActive ? "page" : undefined}
         className={cn(ROW, pluginsActive && "bg-[var(--bone-10)] text-[var(--bone-100)]")}
       >
