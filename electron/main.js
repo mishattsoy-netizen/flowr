@@ -20,6 +20,8 @@ const PAGE_MARGIN_MM_EXPORT = 15;
 
 // Configure autoUpdater
 autoUpdater.autoDownload = true;
+// Update preferences (Settings → About) pushed from the renderer via `updater:configure`.
+let updaterPrefs = { auto: true, channel: 'alpha' };
 autoUpdater.logger = {
   info: (msg) => debugLog('[UPDATER INFO] ' + msg),
   warn: (msg) => debugLog('[UPDATER WARN] ' + msg),
@@ -519,7 +521,7 @@ async function createWindow() {
     // Interface zoom is owned by the renderer (Settings → Appearance → Interface scale, saved in
     // flowr.yaml, applied through `window:set-zoom`). Do NOT reset the zoom factor here — that
     // used to pin the app at 100% after every reload.
-    if (app.isPackaged) {
+    if (app.isPackaged && updaterPrefs.auto) {
       autoUpdater.checkForUpdatesAndNotify().catch(err => {
         debugLog('Updater: initial check failed: ' + err.message);
       });
@@ -872,12 +874,27 @@ app.whenReady().then(() => {
     return { canceled: false, filePath };
   });
 
+  ipcMain.handle('updater:configure', async (_event, opts) => {
+    const auto = opts && opts.auto === false ? false : true;
+    const channel = opts && (opts.channel === 'stable' || opts.channel === 'beta') ? opts.channel : 'alpha';
+    updaterPrefs = { auto, channel };
+    autoUpdater.autoDownload = auto;
+    // Stable only accepts full releases; beta and alpha accept prereleases too.
+    try { autoUpdater.allowPrerelease = channel !== 'stable'; } catch (_) { /* older mac updater shim */ }
+    debugLog('Updater: configured ' + JSON.stringify(updaterPrefs));
+    return updaterPrefs;
+  });
+
   ipcMain.handle('updater:checkForUpdates', async () => {
     debugLog('Updater: checkForUpdates invoked');
     if (!app.isPackaged) {
       // Dev mode has no releases to check; never fake an available update.
       debugLog('Updater: skipped in dev mode (no releases)');
       return null;
+    }
+    if (!updaterPrefs.auto) {
+      // Manual check: don't download automatically, just report availability.
+      autoUpdater.autoDownload = false;
     }
     try {
       return await autoUpdater.checkForUpdatesAndNotify();

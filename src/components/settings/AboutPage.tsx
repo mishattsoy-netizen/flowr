@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import { APP_VERSION, REPO_URL } from "./catalog";
 import { Select, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow } from "./kit";
+import { localClient } from "@/data/localClient";
+import type { UpdateChannel, UpdateCheckResult } from "@/lib/updates/releases";
 
 /**
- * Settings → About: version, updates (UI only for now) and links to the repo.
+ * Settings → About: version, updates (real GitHub Releases check via /api/app/updates),
+ * update preferences saved in flowr.yaml and links to the repo.
  */
 
 const LINKS: Array<{ title: string; description: string; href: string }> = [
@@ -16,20 +19,129 @@ const LINKS: Array<{ title: string; description: string; href: string }> = [
   { title: "Licence", description: "MIT — free to use, modify and share.", href: `${REPO_URL}/blob/main/LICENSE` },
 ];
 
+type UpdaterBridge = {
+  checkForUpdates?: () => Promise<unknown>;
+  installUpdate?: () => Promise<void>;
+  configure?: (opts: { auto: boolean; channel: UpdateChannel }) => Promise<unknown>;
+  onUpdateDownloaded?: (cb: (info: { version?: string }) => void) => () => void;
+};
+
+function updaterBridge(): UpdaterBridge | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { flowrUpdater?: UpdaterBridge }).flowrUpdater;
+}
+
 export function AboutPage() {
   const [autoUpdate, setAutoUpdate] = useState(true);
-  const [channel, setChannel] = useState("alpha");
+  const [channel, setChannel] = useState<UpdateChannel>("alpha");
+  const [loaded, setLoaded] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [checked, setChecked] = useState(false);
+  const [result, setResult] = useState<UpdateCheckResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const requestSeq = useRef(0);
 
-  const check = () => {
-    setChecking(true);
-    setChecked(false);
-    window.setTimeout(() => {
-      setChecking(false);
-      setChecked(true);
-    }, 700);
+  useEffect(() => {
+    let alive = true;
+    localClient
+      .getConfig({ base: true })
+      .then((cfg) => {
+        if (!alive) return;
+        const u = cfg?.updates;
+        const auto = u?.auto !== false;
+        const ch: UpdateChannel = u?.channel === "stable" || u?.channel === "beta" || u?.channel === "alpha" ? u.channel : "alpha";
+        setAutoUpdate(auto);
+        setChannel(ch);
+        void updaterBridge()?.configure?.({ auto, channel: ch });
+      })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoaded(true); });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    const bridge = updaterBridge();
+    const off = bridge?.onUpdateDownloaded?.((info) => {
+      setDownloadedVersion(info?.version || result?.latest?.version || "new");
+    });
+    return () => off?.();
+  }, [result?.latest?.version]);
+
+  const save = async (patch: { auto?: boolean; channel?: UpdateChannel }) => {
+    const prevAuto = autoUpdate;
+    const prevChannel = channel;
+    const nextAuto = patch.auto ?? autoUpdate;
+    const nextChannel = patch.channel ?? channel;
+    setAutoUpdate(nextAuto);
+    setChannel(nextChannel);
+    setSaveFailed(false);
+    if (patch.channel) {
+      setResult(null);
+      setError(null);
+    }
+    try {
+      await localClient.patchConfig({ updates: { ...(patch.auto !== undefined ? { auto: patch.auto } : {}), ...(patch.channel ? { channel: patch.channel } : {}) } });
+      void updaterBridge()?.configure?.({ auto: nextAuto, channel: nextChannel });
+    } catch {
+      setAutoUpdate(prevAuto);
+      setChannel(prevChannel);
+      setSaveFailed(true);
+    }
   };
+
+  const check = async () => {
+    const seq = ++requestSeq.current;
+    setChecking(true);
+    setError(null);
+    setDownloadedVersion(null);
+    try {
+      const res = await fetch(`/api/app/updates?channel=${encodeURIComponent(channel)}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (seq !== requestSeq.current) return;
+      if (!res.ok) {
+        setResult(null);
+        setError(data?.error || `Could not check for updates (HTTP ${res.status}).`);
+        return;
+      }
+      setResult(data as UpdateCheckResult);
+    } catch (err) {
+      if (seq !== requestSeq.current) return;
+      setResult(null);
+      setError(err instanceof Error ? err.message : "Could not reach GitHub.");
+    } finally {
+      if (seq === requestSeq.current) setChecking(false);
+    }
+  };
+
+  const download = async () => {
+    const bridge = updaterBridge();
+    if (!bridge?.checkForUpdates) return;
+    setDownloading(true);
+    try {
+      await bridge.checkForUpdates();
+    } catch {
+      /* electron-updater errors surface through its events */
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const latest = result?.latest ?? null;
+  const desktopBridge = typeof window !== "undefined" ? updaterBridge() : undefined;
+
+  const checkDescription = checking
+    ? "Checking GitHub Releases…"
+    : error
+      ? error
+      : result
+        ? result.hasUpdate && latest
+          ? `Update available: v${latest.version} — you're on ${APP_VERSION}.`
+          : latest
+            ? `You're up to date on ${APP_VERSION} (newest ${channel} release is v${latest.version}).`
+            : `No releases published yet on the ${channel} channel.`
+        : "Check GitHub Releases for a newer build.";
 
   return (
     <SettingsPage title="About" lead="Flowr Local — a calm, local-first workspace whose notes, tasks and canvases are plain files you own.">
@@ -47,34 +159,71 @@ export function AboutPage() {
       <SettingsSection label="Updates">
         <SettingsRow
           title="Check for updates"
-          description={
-            checking
-              ? "Checking…"
-              : checked
-                ? `You're up to date on ${APP_VERSION}.`
-                : "See if a newer build is available."
-          }
+          description={checkDescription}
           control={
-            <SettingsButton variant="secondary" disabled={checking} onClick={check}>
+            <SettingsButton variant="secondary" disabled={checking || !loaded} onClick={() => void check()}>
               <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} strokeWidth={2} />
               {checking ? "Checking…" : "Check now"}
             </SettingsButton>
           }
         />
+        {latest && result?.hasUpdate ? (
+          <SettingsRow
+            title={`Release v${latest.version}`}
+            description={
+              latest.publishedAt
+                ? `Published ${new Date(latest.publishedAt).toLocaleDateString()}${latest.prerelease ? " · prerelease" : ""}`
+                : "Published on GitHub Releases"
+            }
+            control={
+              <div className="flex items-center gap-2">
+                {latest.url ? (
+                  <a
+                    href={latest.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--bone-10)] px-3 text-[13px] text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-6)]"
+                  >
+                    View release
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
+                  </a>
+                ) : null}
+                {desktopBridge?.checkForUpdates ? (
+                  <SettingsButton variant="secondary" disabled={downloading} onClick={() => void download()}>
+                    <Download className="h-3.5 w-3.5" strokeWidth={2} />
+                    {downloading ? "Starting…" : "Download update"}
+                  </SettingsButton>
+                ) : null}
+              </div>
+            }
+          />
+        ) : null}
+        {downloadedVersion ? (
+          <SettingsRow
+            title="Update downloaded"
+            description={`Version ${downloadedVersion} is ready — restart Flowr to apply it.`}
+            control={
+              <SettingsButton variant="secondary" onClick={() => void updaterBridge()?.installUpdate?.()}>
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                Relaunch to update
+              </SettingsButton>
+            }
+          />
+        ) : null}
         <SettingsToggleRow
           title="Install updates automatically"
-          description="Download new versions in the background and apply them on restart."
+          description="Check GitHub Releases in the background at startup and download new versions; restart applies them. Off: only when you press Check now."
           checked={autoUpdate}
-          onChange={setAutoUpdate}
+          onChange={(v) => void save({ auto: v })}
         />
         <SettingsRow
           title="Update channel"
-          description="Alpha gets features first; Stable only gets tested releases."
+          description="Alpha gets features first. Beta adds tested betas and release candidates. Stable only gets full releases."
           control={
             <Select
               ariaLabel="Update channel"
               value={channel}
-              onChange={setChannel}
+              onChange={(v) => void save({ channel: (v === "stable" || v === "beta" ? v : "alpha") as UpdateChannel })}
               options={[
                 { value: "stable", label: "Stable" },
                 { value: "beta", label: "Beta" },
@@ -85,6 +234,10 @@ export function AboutPage() {
           }
         />
       </SettingsSection>
+
+      {saveFailed ? (
+        <SettingsNote>Could not save the update preferences — check that the vault is writable and try again.</SettingsNote>
+      ) : null}
 
       <SettingsSection label="Links">
         {LINKS.map((l) => (

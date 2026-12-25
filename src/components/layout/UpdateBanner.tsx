@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, RefreshCw, Check } from 'lucide-react';
 import { isDesktop } from '@/lib/env';
+import { localClient } from '@/data/localClient';
 
 export default function UpdateBanner() {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -32,10 +33,20 @@ export default function UpdateBanner() {
       setCheckingState('ready');
     });
 
-    // Also trigger initial check in case electron main didn't finish loading
-    updater.checkForUpdates().catch((err: any) => {
-      console.error('Failed to trigger update check:', err);
-    });
+    // Respect Settings → About: configure the updater and only auto-check when "Install updates
+    // automatically" is on (default). Off = check only from the About page.
+    const run = async () => {
+      try {
+        const cfg = await localClient.getConfig({ base: true });
+        const auto = cfg?.updates?.auto !== false;
+        const channel = cfg?.updates?.channel === 'stable' || cfg?.updates?.channel === 'beta' ? cfg.updates.channel : 'alpha';
+        if (typeof updater.configure === 'function') await updater.configure({ auto, channel });
+        if (auto) await updater.checkForUpdates();
+      } catch (err) {
+        console.error('Failed to trigger update check:', err);
+      }
+    };
+    void run();
 
     // Custom window event listener for manual check from profile menu
     const handleCheckEvent = async () => {

@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('flowrPdf', {
 contextBridge.exposeInMainWorld('flowrUpdater', {
   checkForUpdates: () => ipcRenderer.invoke('updater:checkForUpdates'),
   installUpdate: () => ipcRenderer.invoke('updater:installUpdate'),
+  /** Apply the saved Settings → About update preferences (auto-download, channel). */
+  configure: (opts) => ipcRenderer.invoke('updater:configure', opts),
   onUpdateAvailable: (callback) => {
     const listener = (_, info) => callback(info);
     ipcRenderer.on('updater:update-available', listener);
