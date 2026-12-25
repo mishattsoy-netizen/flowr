@@ -10,9 +10,9 @@ import { RightPane } from '@/components/pane/RightPane';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
-const COLLAPSE_THRESHOLD_PX = 360;
-const MIN_COLUMN_PCT = 33.33;
-const MAX_COLUMN_PCT = 66.67;
+const HIDE_THRESHOLD_PCT = 20;
+const MIN_COLUMN_PCT = 30;
+const MAX_COLUMN_PCT = 70;
 
 export function SplitViewLayout() {
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
@@ -111,11 +111,10 @@ export function SplitViewLayout() {
       const rect = containerRef.current.getBoundingClientRect();
       const rawPct = ((e.clientX - rect.left) / rect.width) * 100;
       const pct = Math.max(0, Math.min(100, rawPct));
-      const leftPx = (rect.width * pct) / 100;
       const side: 'left' | 'right' | null =
-        leftPx < COLLAPSE_THRESHOLD_PX
+        pct < HIDE_THRESHOLD_PCT
           ? 'left'
-          : rect.width - leftPx < COLLAPSE_THRESHOLD_PX
+          : 100 - pct < HIDE_THRESHOLD_PCT
             ? 'right'
             : null;
       dragPctRef.current = pct;
