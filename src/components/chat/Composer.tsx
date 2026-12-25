@@ -17,7 +17,6 @@ import {
   GitBranch,
   Loader2,
   Mic,
-  Minimize2,
   Plus,
   RefreshCw,
   Reply,
@@ -38,7 +37,7 @@ import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
-import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
+import { TONES } from '@/lib/palette'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
@@ -184,6 +183,11 @@ function modelSections(cfg: LocalConfigState | null): ModelSection[] {
 
 // ── Context ring ────────────────────────────────────────────────────────────
 
+/** 175600 → "175.6K" (uppercase K, matches the context card). */
+function fmtContext(n: number): string {
+  return formatTokens(n).replace(/k$/, 'K')
+}
+
 function ContextRing({
   usage,
   estimateTokens,
@@ -209,6 +213,8 @@ function ContextRing({
   const [breakdown, setBreakdown] = useState<MemoryStatusResponse | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const autoCompressAt = useChatStore((s) => s.autoCompressAt)
+  usePopupLayer(open, () => setOpen(false))
+  useEscapeClose(open, () => setOpen(false))
   useEffect(() => {
     if (!open) return
     let live = true
@@ -243,6 +249,23 @@ function ContextRing({
   const threshold = Math.round((autoCompressAt > 0 && autoCompressAt < 1 ? autoCompressAt : DANGER_AT) * 100)
   const canCompress = info.pct >= 5
   const compressOff = !onCompress || disabled || compressing || !canCompress
+
+  // Context card categories (same palette as the app tones): Chat = history estimate,
+  // Files = vault guide + skills, Tools = tool schemas, System = instructions + dynamic,
+  // Memory = memories. Falls back to a single Chat block while the breakdown loads.
+  const seg = breakdown?.segments
+  const contextSegments = seg
+    ? [
+        { key: 'chat', label: 'Chat', tokens: Math.max(0, estimateTokens), color: TONES.blue },
+        { key: 'files', label: 'Files', tokens: Math.max(0, seg.vaultGuide) + Math.max(0, seg.skills), color: TONES.purple },
+        { key: 'tools', label: 'Tools', tokens: Math.max(0, seg.systemAndTools), color: TONES.orange },
+        { key: 'system', label: 'System', tokens: Math.max(0, seg.instructions) + Math.max(0, seg.dynamic), color: TONES.amber },
+        { key: 'memory', label: 'Memory', tokens: Math.max(0, seg.memories), color: TONES.green },
+      ]
+    : [{ key: 'chat', label: 'Chat', tokens: Math.max(0, info.used), color: TONES.blue }]
+  const safeWin = Math.max(1, info.window)
+  const usedTotal = contextSegments.reduce((n, sgm) => n + sgm.tokens, 0)
+  const freeTokens = Math.max(0, safeWin - usedTotal)
 
   return (
     <div ref={rootRef} className="relative flex items-center">
@@ -299,101 +322,81 @@ function ContextRing({
       </button>
 
       {open ? (
-        <div className={cn(PANEL, 'bottom-full left-1/2 mb-1.5 w-[206px] -translate-x-1/2')}>
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-3 pt-2">
-            <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Context</span>
-            <span className="flex items-center gap-1.5">
-              <span className="text-[12.5px] font-medium tabular-nums text-[var(--bone-60)]">
-                {formatTokens(info.used)} / {formatTokens(info.window)}
-              </span>
-              <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[12.5px] font-medium tabular-nums text-[var(--bone-70)]">
-                {Math.round(info.pct)}%
-              </span>
-            </span>
-          </div>
-          <div className="relative mx-2.5 mb-1.5 h-[4px] rounded-full bg-[var(--bone-10)]">
-            <span
-              className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.min(100, Math.max(2, info.pct))}%`, background: fillColor }}
-            />
-            <Tooltip content={`Auto-compress at ${threshold}%`} delay={350} ignoreSuppression>
-              <span
-                className="absolute -top-[2px] h-[8px] w-[1.5px] rounded-full bg-[var(--bone-70)]"
-                style={{ left: `calc(${Math.min(100, threshold)}% - 0.75px)` }}
-              />
-            </Tooltip>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              useStore.getState().openModal({ kind: 'settings', tab: 'models' })
-            }}
-            className="block w-full px-2.5 pb-2 text-left text-[11.5px] leading-relaxed text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
-          >
-            Auto-compress at {threshold}%
-          </button>
-          {info.tone !== 'ok' ? (
-            <p className={cn('px-2.5 pb-1.5 text-[12px] leading-relaxed', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
-              {info.tone === 'danger'
-                ? `Auto-compress kicks in at ${threshold}% — older rounds are summarised.`
-                : `Shortening older tool results above ${threshold}%.`}
-            </p>
-          ) : null}
-          <div className="popup-divider" />
-          <Tooltip
-            content={
-              !canCompress
-                ? 'Needs at least 5% of context used.'
-                : compressing
-                  ? 'Compressing…'
-                  : 'Summarise older messages into a shorter summary.'
-            }
-          >
-            <div className="px-1 pb-0.5 pt-2">
+        <div
+          data-popup-state="open"
+          data-popup-dir="up"
+          className="absolute bottom-full left-1/2 z-50 mb-2 flex w-[300px] flex-col rounded-[16px] border border-[var(--bone-12)] bg-[var(--app-panel)] p-3.5 shadow-[0_12px_32px_var(--popup-shadow-color)]"
+          // marginLeft instead of -translate-x-1/2: the shared rise animation owns `translate`.
+          style={{ marginLeft: -150 }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-medium leading-none text-[var(--bone-100)]">Context</span>
+            <Tooltip
+              content={
+                !canCompress
+                  ? 'Needs at least 5% of context used.'
+                  : compressing
+                    ? 'Compacting…'
+                    : `Summarise older messages. Auto-compress runs at ${threshold}%.`
+              }
+            >
               <button
                 type="button"
                 onClick={onCompress}
                 disabled={compressOff}
                 className={cn(
-                  'flex h-8 w-full items-center justify-center gap-1.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[14px] font-medium leading-none text-white transition-opacity duration-150',
+                  'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium leading-none transition-opacity duration-150 btn-pop',
+                  'bg-[var(--bone-100)] text-[var(--app-panel)]',
                   compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
                 )}
               >
-                {compressing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                ) : (
-                  <Minimize2 className="h-4 w-4" strokeWidth={2} />
-                )}
-                {compressing ? 'Compressing…' : 'Compress now'}
+                {compressing ? <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} /> : null}
+                {compressing ? 'Compacting…' : 'Compact'}
               </button>
-            </div>
-          </Tooltip>
-          {breakdown ? (
-            <div className="px-2.5 pb-2.5 pt-2">
-              <div className="mb-1.5 text-[11.5px] font-normal leading-none text-[var(--bone-35)]">
-                Prompt breakdown · estimated
-              </div>
-              <BudgetBar
-                compact
-                hideBar
-                total={win}
-                ariaLabel="Prompt token breakdown"
-                segments={[
-                  {
-                    key: 'system',
-                    label: 'System & tools',
-                    tokens: breakdown.segments.systemAndTools + breakdown.segments.dynamic,
-                    color: BUDGET_COLORS.system,
-                  },
-                  { key: 'vault', label: 'Vault guide', tokens: breakdown.segments.vaultGuide, color: BUDGET_COLORS.vaultGuide },
-                  { key: 'instructions', label: 'Your instructions', tokens: breakdown.segments.instructions, color: BUDGET_COLORS.instructions },
-                  { key: 'skills', label: 'Skills', tokens: breakdown.segments.skills, color: BUDGET_COLORS.skills },
-                  { key: 'memories', label: 'Memories', tokens: breakdown.segments.memories, color: BUDGET_COLORS.memories },
-                  { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: BUDGET_COLORS.history },
-                ]}
+            </Tooltip>
+          </div>
+
+          <div className="mt-3 flex items-baseline gap-1.5">
+            <span className="text-[30px] font-medium leading-none tracking-[-0.02em] tabular-nums text-[var(--bone-100)]">
+              {fmtContext(info.used)}
+            </span>
+            <span className="text-[13px] font-medium leading-none text-[var(--bone-35)]">of {fmtContext(info.window)}</span>
+          </div>
+
+          <div className="mt-3.5 flex h-[38px] w-full items-stretch gap-[3px]" role="img" aria-label={`Context usage: ${info.compact}`}>
+            {contextSegments.map(seg => (
+              <Tooltip key={seg.key} content={`${seg.label}: ${fmtContext(seg.tokens)} tokens`} delay={250}>
+                <span
+                  className={cn('h-full min-w-[3px] shrink-0 rounded-[5px]')}
+                  style={{ width: `${Math.min(100, (seg.tokens / safeWin) * 100)}%`, backgroundColor: seg.color }}
+                />
+              </Tooltip>
+            ))}
+            {freeTokens > 0 ? (
+              <span
+                className="h-full min-w-[3px] shrink-0 rounded-[5px] bg-[var(--bone-6)]"
+                style={{ width: `${Math.min(100, (freeTokens / safeWin) * 100)}%` }}
               />
-            </div>
+            ) : null}
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+            {contextSegments.map(seg => (
+              <Tooltip key={seg.key} content={`${seg.label}: ${fmtContext(seg.tokens)} tokens`} delay={250}>
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium leading-none text-[var(--bone-90)]">
+                  <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: seg.color }} aria-hidden="true" />
+                  {seg.label}
+                </span>
+              </Tooltip>
+            ))}
+          </div>
+
+          {info.tone !== 'ok' ? (
+            <p className={cn('mt-2.5 text-[12px] leading-snug', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
+              {info.tone === 'danger'
+                ? `Auto-compress kicks in at ${threshold}% — older rounds are summarised.`
+                : `Shortening older tool results above ${threshold}%.`}
+            </p>
           ) : null}
         </div>
       ) : null}
