@@ -210,6 +210,7 @@ describe('FlowrConfig', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      sidebar_colored_icons: true,
       interface_zoom: 100,
       text_size: 15,
     });

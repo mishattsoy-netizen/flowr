@@ -19,6 +19,8 @@ export interface AppearanceSettings {
   font: "sans" | "serif";
   sidebar_density: "comfortable" | "compact";
   reduce_motion: boolean;
+  /** Colour note/canvas/interactive icons in the sidebar like tabs (default on). */
+  sidebar_colored_icons: boolean;
   /** Interface zoom percent (90–125, steps of 5). Electron applies it as setZoomFactor(pct / 100). */
   interface_zoom: number;
 }
@@ -29,6 +31,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   font: "sans",
   sidebar_density: "comfortable",
   reduce_motion: false,
+  sidebar_colored_icons: true,
   interface_zoom: ZOOM_DEFAULT,
 };
 
@@ -72,6 +75,7 @@ export function normalizeAppearance(raw: Partial<AppearanceSettings> | undefined
     font: r.font === "serif" ? "serif" : "sans",
     sidebar_density: r.sidebar_density === "compact" ? "compact" : "comfortable",
     reduce_motion: r.reduce_motion === true,
+    sidebar_colored_icons: r.sidebar_colored_icons !== false,
     interface_zoom: r.interface_zoom === undefined ? DEFAULT_APPEARANCE.interface_zoom : clampZoom(r.interface_zoom),
   };
 }
@@ -103,6 +107,8 @@ export function applyAppearance(settings: AppearanceSettings = current): void {
   root.setAttribute("data-sidebar-density", settings.sidebar_density);
   // Reduce motion → globals.css rule keyed on this attribute.
   root.setAttribute("data-reduce-motion", settings.reduce_motion ? "true" : "false");
+  // Sidebar icon colouring → globals.css rules keyed on this attribute.
+  root.setAttribute("data-sidebar-colored-icons", settings.sidebar_colored_icons ? "true" : "false");
 
   // Interface zoom: real Electron zoom factor (no CSS zoom/transform — the app renders a canvas).
   // Browser preview has no bridge, so the attribute is just a marker there.

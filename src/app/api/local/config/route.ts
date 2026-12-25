@@ -447,6 +447,10 @@ export async function PUT(req: Request): Promise<Response> {
         if (typeof a.reduce_motion !== 'boolean') return fail(400, 'ui.appearance.reduce_motion must be a boolean.');
         nextApp.reduce_motion = a.reduce_motion;
       }
+      if (a.sidebar_colored_icons !== undefined) {
+        if (typeof a.sidebar_colored_icons !== 'boolean') return fail(400, 'ui.appearance.sidebar_colored_icons must be a boolean.');
+        nextApp.sidebar_colored_icons = a.sidebar_colored_icons;
+      }
       if (a.interface_zoom !== undefined) {
         if (typeof a.interface_zoom !== 'number' || !Number.isFinite(a.interface_zoom) || ![90, 95, 100, 105, 110].includes(a.interface_zoom)) {
           return fail(400, 'ui.appearance.interface_zoom must be 90 to 110 in steps of 5.');

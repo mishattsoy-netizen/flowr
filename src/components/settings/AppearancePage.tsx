@@ -211,6 +211,12 @@ export function AppearancePage() {
           checked={appearance.reduce_motion}
           onChange={(v) => void save({ reduce_motion: v })}
         />
+        <SettingsToggleRow
+          title="Colored sidebar icons"
+          description="Color note, canvas and interactive icons in the sidebar the same way as tabs."
+          checked={appearance.sidebar_colored_icons}
+          onChange={(v) => void save({ sidebar_colored_icons: v })}
+        />
       </SettingsSection>
 
       <SettingsNote>Colour mode and text size are coming in a later update.</SettingsNote>

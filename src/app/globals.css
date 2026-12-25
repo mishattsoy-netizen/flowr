@@ -756,6 +756,25 @@ html[data-sidebar-density="compact"] .sidebar-root .sidebar-item-row svg {
   height: 16px;
 }
 
+/* Page-icon colours — mirror of PAGE_ICON_COLORS in src/lib/entityColors.ts (keep in sync). */
+:root {
+  --page-icon-note: #7ea6ff;
+  --page-icon-canvas: #b18cff;
+  --page-icon-interactive: #ffc46b;
+}
+
+/* Appearance → Coloured sidebar icons: note/canvas/interactive icons in the sidebar use the
+   same colours as tabs. Unlayered rules beat Tailwind's @layer utilities. */
+html[data-sidebar-colored-icons="true"] .sidebar-root .sidebar-item-row[data-entity-type="note"] .sidebar-entity-icon {
+  color: var(--page-icon-note);
+}
+html[data-sidebar-colored-icons="true"] .sidebar-root .sidebar-item-row[data-entity-type="canvas"] .sidebar-entity-icon {
+  color: var(--page-icon-canvas);
+}
+html[data-sidebar-colored-icons="true"] .sidebar-root .sidebar-item-row[data-entity-type="interactive"] .sidebar-entity-icon {
+  color: var(--page-icon-interactive);
+}
+
 /* Appearance → Reduce motion: turn off animations and transitions app-wide (status shimmer,
    popup/sidebar motion, sliding pills). Kept unlayered so it wins over component transitions. */
 html[data-reduce-motion="true"] *,

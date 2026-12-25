@@ -24,6 +24,7 @@ describe('appearance settings', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      sidebar_colored_icons: true,
       interface_zoom: 100,
     });
     expect(normalizeAppearance({ theme: 'sepia' as never, accent: 'teal' as never, font: 'mono' as never, sidebar_density: 'wide' as never })).toEqual({
@@ -32,14 +33,16 @@ describe('appearance settings', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      sidebar_colored_icons: true,
       interface_zoom: 100,
     });
-    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 105 })).toEqual({
+    expect(normalizeAppearance({ theme: 'auto', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, sidebar_colored_icons: false, interface_zoom: 105 })).toEqual({
       theme: 'auto',
       accent: 'violet',
       font: 'serif',
       sidebar_density: 'compact',
       reduce_motion: true,
+      sidebar_colored_icons: false,
       interface_zoom: 105,
     });
     expect(normalizeAppearance({ interface_zoom: 999 }).interface_zoom).toBe(110);
@@ -64,7 +67,7 @@ describe('appearance settings', () => {
     vi.stubGlobal('document', doc);
     vi.stubGlobal('window', { flowrDesktop: { setZoom } });
 
-    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 105 });
+    applyAppearance({ theme: 'dark', accent: 'violet', font: 'serif', sidebar_density: 'compact', reduce_motion: true, sidebar_colored_icons: false, interface_zoom: 105 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.violet);
     expect(props.get('--brand-blue-rgb')).toBe(hexToRgb(ACCENT_COLORS.violet));
     // Chat font is an attribute (only the AI's chat replies change), not an app-wide --font-sans swap.
@@ -73,20 +76,22 @@ describe('appearance settings', () => {
     expect(attrs.get('data-accent')).toBe('violet');
     expect(attrs.get('data-sidebar-density')).toBe('compact');
     expect(attrs.get('data-reduce-motion')).toBe('true');
+    expect(attrs.get('data-sidebar-colored-icons')).toBe('false');
     expect(attrs.get('data-interface-zoom')).toBe('105');
     // Real Electron zoom: the bridge receives the percent.
     expect(setZoom).toHaveBeenCalledWith(105);
 
-    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, sidebar_colored_icons: true, interface_zoom: 100 });
     expect(props.get('--brand-blue')).toBe(ACCENT_COLORS.blue);
     expect(attrs.get('data-chat-font')).toBe('sans');
     expect(attrs.get('data-sidebar-density')).toBe('comfortable');
     expect(attrs.get('data-reduce-motion')).toBe('false');
+    expect(attrs.get('data-sidebar-colored-icons')).toBe('true');
     expect(setZoom).toHaveBeenLastCalledWith(100);
 
     // Same zoom again → no extra IPC call.
     const calls = setZoom.mock.calls.length;
-    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, interface_zoom: 100 });
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'comfortable', reduce_motion: false, sidebar_colored_icons: true, interface_zoom: 100 });
     expect(setZoom.mock.calls.length).toBe(calls);
   });
 
@@ -94,7 +99,7 @@ describe('appearance settings', () => {
     const { doc, attrs } = fakeDocument();
     vi.stubGlobal('document', doc);
     vi.stubGlobal('window', {});
-    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'compact', reduce_motion: false, interface_zoom: 110 });
+    applyAppearance({ theme: 'dark', accent: 'blue', font: 'sans', sidebar_density: 'compact', reduce_motion: false, sidebar_colored_icons: true, interface_zoom: 110 });
     expect(attrs.get('data-interface-zoom')).toBe('110');
     expect(attrs.get('data-sidebar-density')).toBe('compact');
   });

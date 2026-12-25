@@ -301,6 +301,7 @@ describe('/api/local/config', () => {
       font: 'sans',
       sidebar_density: 'comfortable',
       reduce_motion: false,
+      sidebar_colored_icons: true,
       interface_zoom: 100,
       text_size: 15,
     });
@@ -312,7 +313,7 @@ describe('/api/local/config', () => {
           notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false },
           usage: { budget: 12.345, warn_pct: 90 },
           updates: { auto: false, channel: 'beta' },
-          ui: { startup: { view: 'home' }, confirm_delete: false, chat: { mode: 'code' }, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 } },
+          ui: { startup: { view: 'home' }, confirm_delete: false, chat: { mode: 'code' }, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, sidebar_colored_icons: false, interface_zoom: 110, text_size: 18 } },
         }),
       ),
     );
@@ -322,7 +323,7 @@ describe('/api/local/config', () => {
     expect(put.updates).toEqual({ auto: false, channel: 'beta' });
     expect(put.ui.startup).toEqual({ view: 'home' });
     expect(put.ui.confirm_delete).toBe(false);
-    expect(put.ui.appearance).toEqual({ theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, interface_zoom: 110, text_size: 18 });
+    expect(put.ui.appearance).toEqual({ theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, sidebar_colored_icons: false, interface_zoom: 110, text_size: 18 });
 
     // Persisted on disk and survives a fresh GET.
     const g1 = await body(await configRoute.GET());
@@ -354,6 +355,7 @@ describe('/api/local/config', () => {
     expect((await configRoute.PUT(req('PUT', { ui: { appearance: { theme: 'sepia' } } }))).status).toBe(400);
     expect((await configRoute.PUT(req('PUT', { ui: { appearance: { accent: 'teal' } } }))).status).toBe(400);
     expect((await configRoute.PUT(req('PUT', { ui: { appearance: { interface_zoom: 112 } } }))).status).toBe(400);
+    expect((await configRoute.PUT(req('PUT', { ui: { appearance: { sidebar_colored_icons: 'yes' } } }))).status).toBe(400);
     expect((await configRoute.PUT(req('PUT', { ui: { appearance: { text_size: 21 } } }))).status).toBe(400);
   });
 

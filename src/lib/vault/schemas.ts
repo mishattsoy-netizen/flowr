@@ -238,6 +238,8 @@ export const FlowrConfig = z
             font: z.enum(['sans', 'serif']).default('sans'),
             sidebar_density: z.enum(['comfortable', 'compact']).default('comfortable'),
             reduce_motion: z.boolean().default(false),
+            /** Colour note/canvas/interactive icons in the sidebar the same way as tabs. */
+            sidebar_colored_icons: z.boolean().default(true),
             /** Electron zoom factor percent (desktop only); 90–110 in steps of 5. */
             interface_zoom: z.number().int().min(90).max(110).default(100),
             /** Base text size in px (typography scale). */
@@ -249,6 +251,7 @@ export const FlowrConfig = z
             font: 'sans',
             sidebar_density: 'comfortable',
             reduce_motion: false,
+            sidebar_colored_icons: true,
             interface_zoom: 100,
             text_size: 15,
           }),
@@ -271,6 +274,7 @@ export const FlowrConfig = z
           font: 'sans',
           sidebar_density: 'comfortable',
           reduce_motion: false,
+          sidebar_colored_icons: true,
           interface_zoom: 100,
           text_size: 15,
         },

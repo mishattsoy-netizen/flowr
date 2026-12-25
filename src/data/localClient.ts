@@ -105,6 +105,7 @@ export interface LocalConfigState {
       font?: 'sans' | 'serif'
       sidebar_density?: 'comfortable' | 'compact'
       reduce_motion?: boolean
+      sidebar_colored_icons?: boolean
       interface_zoom?: number
       text_size?: number
     }

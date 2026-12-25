@@ -994,7 +994,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     const size = "w-[18px] h-[18px]";
     const cls = `${size} shrink-0 `;
 
-    const iconColorClass = "text-inherit";
+    // Page-type icons get .sidebar-entity-icon so Appearance → "Colored sidebar icons" can colour
+    // them like tabs (globals.css rules keyed on html[data-sidebar-colored-icons] + data-entity-type).
+    const iconColorClass = "text-inherit sidebar-entity-icon";
 
     if (type === 'folder') {
       const FolderIcon = isRootFolder(entity) ? getEntityIcon(entity.icon) : Folder;
@@ -1085,6 +1087,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           onAuxClick={handleAuxClick}
           onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
           data-selected={isActive || undefined}
+          data-entity-type={entity.type}
           className={cn(
             "sidebar-item-row group relative flex w-full select-none items-center h-8 pl-3 pr-[3px] rounded-[7px]",
             "border border-transparent",
