@@ -161,8 +161,10 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
       const conv = conversations.find((c) => c.id === id) as ConvExtras | undefined
       if (conv) pushChat(conv, mode !== 'temp' && activeChatId === id)
     }
-    // The active chat always has a visible tab, even if the conversation list hasn't caught up.
-    if (mode === 'chat' && activeChatId && !seen.has(activeChatId)) {
+    // If the conversation list hasn't caught up yet, keep the ACTIVE chat's own open tab visible.
+    // Never synthesize an active id that is not in openIds — during a chat-tab replacement it is
+    // the old chat id while the new one loads, which would briefly add a phantom tab and shift the strip.
+    if (mode === 'chat' && activeChatId && openIds.includes(activeChatId) && !seen.has(activeChatId)) {
       seen.add(activeChatId)
       const conv = conversations.find((c) => c.id === activeChatId) as ConvExtras | undefined
       list.push({
