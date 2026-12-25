@@ -171,7 +171,7 @@ export function ChangedFilesStrip({ tools }: { tools: UiToolCall[] }) {
                     onClick={() => openDiff(f)}
                     title="Open the diff in the workspace"
                     aria-label={`Review the diff for ${name} in the workspace`}
-                    className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[5px] bg-[var(--bone-6)] px-1.5 text-[11px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+                    className="inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-[5px] bg-[var(--bone-6)] px-2 pt-[0.5px] text-[11px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
                   >
                     <FileDiff className="h-3 w-3" strokeWidth={2} />
                     Review
