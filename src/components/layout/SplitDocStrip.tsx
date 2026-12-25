@@ -6,6 +6,7 @@ import { ChevronDown, Globe, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
+import { useBrowserTabsStore, browserTabLabel } from '@/data/browserTabsStore'
 import { targetTitle } from '@/lib/pane/tabs'
 import { pageIconColor } from '@/lib/entityColors'
 import { resolveEntityTabIcon } from '@/lib/tabIcons'
@@ -59,6 +60,14 @@ export function SplitDocStrip({
   const removeTab = useStore((s) => s.removeTab)
   const paneTabs = usePaneStore((s) => s.tabs)
   const paneActiveId = usePaneStore((s) => s.activeId)
+  const browserTabs = useBrowserTabsStore((s) => s.tabs)
+  const browserActiveId = useBrowserTabsStore((s) => s.activeId)
+
+  useEffect(() => {
+    const s = useBrowserTabsStore.getState()
+    s.hydrate()
+    if (activeId === 'browser' && useBrowserTabsStore.getState().tabs.length === 0) s.openTab()
+  }, [activeId])
 
   const clipRef = useRef<HTMLDivElement>(null)
   const [clipW, setClipW] = useState(0)
@@ -159,22 +168,18 @@ export function SplitDocStrip({
       active: activeId === id,
     }
   })
-  // Browser surface tab: split-only workspace column (never in fullscreen header).
-  const browserSurfaceEntries: StripEntry[] =
-    openTabIds.includes('browser') || activeId === 'browser'
-      ? [
-          {
-            key: 'browser',
-            kind: 'browser',
-            id: 'browser',
-            title: 'Browser',
-            Icon: Globe,
-            active: activeId === 'browser',
-          },
-        ]
-      : []
+  // Browser tabs: split-mode workspace column only (never in fullscreen header). Each tab shows
+  // its page title, falling back to the URL when the page has no title.
+  const browserEntries: StripEntry[] = browserTabs.map((t) => ({
+    key: `btab:${t.id}`,
+    kind: 'browser' as const,
+    id: t.id,
+    title: browserTabLabel(t),
+    Icon: Globe,
+    active: activeId === 'browser' && browserActiveId === t.id,
+  }))
   // Browser preview tabs live only in the right-pane store and are shown in split mode only.
-  const browserEntries: StripEntry[] = showBrowserTabs
+  const previewEntries: StripEntry[] = showBrowserTabs
     ? paneTabs
         .filter((t) => t.target.kind === 'preview')
         .map((t) => ({
@@ -186,7 +191,7 @@ export function SplitDocStrip({
           active: paneActiveId === t.id,
         }))
     : []
-  const entries: StripEntry[] = [...docEntries, ...browserSurfaceEntries, ...browserEntries]
+  const entries: StripEntry[] = [...docEntries, ...browserEntries, ...previewEntries]
   const entriesByKey = new Map(entries.map((e) => [e.key, e]))
   const showClose = entries.length > 0
 
@@ -212,22 +217,28 @@ export function SplitDocStrip({
     selector: '[data-doc-tab]',
     attr: 'data-doc-tab',
     reorder: (from, to) => {
-      if (from === 'browser' || to === 'browser') return
+      const fromBrowser = from.startsWith('btab:')
+      const toBrowser = to.startsWith('btab:')
       const fromPane = from.startsWith('pane:')
       const toPane = to.startsWith('pane:')
-      if (fromPane && toPane) {
+      if (fromBrowser && toBrowser) {
+        useBrowserTabsStore.getState().reorderTab(from.slice(5), to.slice(5))
+      } else if (fromPane && toPane) {
         usePaneStore.getState().reorderTab(from.slice(5), to.slice(5))
-      } else if (!fromPane && !toPane) {
+      } else if (!fromBrowser && !toBrowser && !fromPane && !toPane) {
         useStore.getState().reorderHeaderTab(docHeaderKey(from), docHeaderKey(to))
       }
     },
   })
 
-  const closeBrowserSurface = () => {
-    const st = useStore.getState()
-    useStore.setState({ openTabIds: st.openTabIds.filter((id) => id !== 'browser') })
-    if (st.splitViewLeftId === 'browser') st.setColumnEntity('left', null)
-    if (st.splitViewRightId === 'browser') st.setColumnEntity('right', null)
+  const closeBrowserTab = (id: string) => {
+    const s = useBrowserTabsStore.getState()
+    s.closeTab(id)
+    if (useBrowserTabsStore.getState().tabs.length === 0) {
+      const st = useStore.getState()
+      if (st.splitViewLeftId === 'browser') st.setColumnEntity('left', null)
+      if (st.splitViewRightId === 'browser') st.setColumnEntity('right', null)
+    }
   }
 
   const renderOptions = (id: string, active: boolean) => {
@@ -277,7 +288,10 @@ export function SplitDocStrip({
                     className="flowr-menu-item min-w-0 flex-1"
                     onClick={() => {
                       if (kind === 'preview') usePaneStore.getState().activate(id)
-                      else onActivate(id)
+                      else if (kind === 'browser') {
+                        useBrowserTabsStore.getState().activate(id)
+                        onActivate('browser')
+                      } else onActivate(id)
                       setMenu(null)
                     }}
                   >
@@ -289,7 +303,7 @@ export function SplitDocStrip({
                     aria-label={`Close ${stripHtml(title || '')}`}
                     onClick={() => {
                       if (kind === 'preview') usePaneStore.getState().closeTab(id)
-                      else if (kind === 'browser') closeBrowserSurface()
+                      else if (kind === 'browser') closeBrowserTab(id)
                       else removeTab(id)
                     }}
                     className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
@@ -324,7 +338,10 @@ export function SplitDocStrip({
                   if ((e.target as HTMLElement).closest('[data-close], button[aria-label="Tab options"]')) return
                   if (wasDragged()) return
                   if (kind === 'preview') usePaneStore.getState().activate(id)
-                  else onActivate(id)
+                  else if (kind === 'browser') {
+                    useBrowserTabsStore.getState().activate(id)
+                    onActivate('browser')
+                  } else onActivate(id)
                 }}
                 className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
                 style={{
@@ -382,7 +399,7 @@ export function SplitDocStrip({
                         onClick={(e) => {
                           e.stopPropagation()
                           if (kind === 'preview') usePaneStore.getState().closeTab(id)
-                          else if (kind === 'browser') closeBrowserSurface()
+                          else if (kind === 'browser') closeBrowserTab(id)
                           else removeTab(id)
                         }}
                         aria-label={`Close ${stripHtml(title || '')}`}

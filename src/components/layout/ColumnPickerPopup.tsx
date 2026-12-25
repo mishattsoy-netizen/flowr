@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Globe, Terminal, LayoutGrid, File, Frame } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
+import { useBrowserTabsStore } from '@/data/browserTabsStore';
 import { getEntityIcon } from '@/data/icons';
 import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
@@ -71,6 +72,19 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
 
   /** Put `id` (or null = launcher) into this column and focus it. */
   const place = (id: string | null) => {
+    if (id === 'browser') {
+      // Browser tabs are split-only and multi-tab: each pick opens a new browser tab.
+      const bt = useBrowserTabsStore.getState();
+      bt.hydrate();
+      bt.openTab();
+      useStore.getState().setColumnEntity(column, 'browser');
+      const st = useStore.getState();
+      if (st.openTabIds.includes('browser')) {
+        useStore.setState({ openTabIds: st.openTabIds.filter((x) => x !== 'browser') });
+      }
+      onClose();
+      return;
+    }
     useStore.getState().setColumnEntity(column, id);
     if (id) {
       const st = useStore.getState();
@@ -144,10 +158,10 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
     ? []
     : recentCandidates.map((e) => ({ key: `o-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }));
   const openKeys = new Set(openRows.map((r) => r.key));
-  const toolLeadRows: Row[] = q || contentOnly
+  const toolLeadRows: Row[] = q
     ? []
     : [
-        ...(otherId !== 'chat' ? [{ key: 't-chat', label: 'Chat', Icon: MessageCircle, run: () => place('chat') }] : []),
+        ...(!contentOnly && otherId !== 'chat' ? [{ key: 't-chat', label: 'Chat', Icon: MessageCircle, run: () => place('chat') }] : []),
         ...(otherId !== 'browser' ? [{ key: 't-browser', label: 'Browser', Icon: Globe, run: () => place('browser') }] : []),
       ];
   const toolTailRows: Row[] = q || contentOnly ? [] : [{ key: 't-launcher', label: 'Launcher', Icon: LayoutGrid, run: () => place(null) }];

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, RotateCw, X, ExternalLink, Globe, AlertTriangle,
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { normalizeAddress, prettyUrl, isWebUrl, isSearchEngine, type SearchEngineId } from '@/lib/browser/address';
+import { useBrowserTabsStore } from '@/data/browserTabsStore';
 
 /**
  * Browser pane (Slice 5l.6) — user-only webview, no agent control yet.
@@ -37,6 +38,7 @@ type FlowrWebview = HTMLElement & {
   goBack: () => void;
   canGoForward: () => boolean;
   goForward: () => void;
+  getTitle?: () => string;
 };
 
 function initialUrl(preferred?: string): string {
@@ -51,7 +53,15 @@ function initialUrl(preferred?: string): string {
   return DEFAULT_URL;
 }
 
-export function BrowserPane({ url }: { url?: string } = {}) {
+export function BrowserPane({
+  url,
+  onUrlChange,
+  onTitleChange,
+}: {
+  url?: string;
+  onUrlChange?: (url: string) => void;
+  onTitleChange?: (title: string) => void;
+} = {}) {
   const [start] = useState(() => initialUrl(url));
   const [input, setInput] = useState(() => prettyUrl(start));
   const [current, setCurrent] = useState(start);
@@ -74,6 +84,15 @@ export function BrowserPane({ url }: { url?: string } = {}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FlowrWebview | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const onUrlChangeRef = useRef(onUrlChange);
+  const onTitleChangeRef = useRef(onTitleChange);
+  useEffect(() => {
+    onUrlChangeRef.current = onUrlChange;
+    onTitleChangeRef.current = onTitleChange;
+  }, [onUrlChange, onTitleChange]);
+  useEffect(() => {
+    onUrlChangeRef.current?.(start);
+  }, [start]);
 
   // Search engine choice comes from Settings → General (flowr.yaml ui.browser.search_engine).
   useEffect(() => {
@@ -109,6 +128,7 @@ export function BrowserPane({ url }: { url?: string } = {}) {
     rememberedUrl = url;
     setCurrent(url);
     setInput(prettyUrl(url));
+    onUrlChangeRef.current?.(url);
     try {
       window.localStorage.setItem(STORAGE_KEY, url);
     } catch {
@@ -122,6 +142,9 @@ export function BrowserPane({ url }: { url?: string } = {}) {
       if (!next || !isWebUrl(next)) return;
       setFailed(null);
       setLoading(true);
+      // Navigating to a new address: drop the old page title until the new page reports one,
+      // so the tab falls back to the URL instead of showing the previous page's name.
+      onTitleChangeRef.current?.('');
       remember(next);
       const v = viewRef.current;
       if (v && typeof v.loadURL === 'function') {
@@ -162,12 +185,22 @@ export function BrowserPane({ url }: { url?: string } = {}) {
     const onStop = () => {
       setLoading(false);
       syncHistory();
+      try {
+        const title = typeof v.getTitle === 'function' ? v.getTitle() : '';
+        if (title) onTitleChangeRef.current?.(title);
+      } catch {
+        /* webview not ready */
+      }
     };
     const onNavigate = (e: Event) => {
       const url = (e as Event & { url?: string }).url || (typeof v.getURL === 'function' ? v.getURL() : '');
       if (url && isWebUrl(url)) remember(url);
       setFailed(null);
       syncHistory();
+    };
+    const onTitle = (e: Event) => {
+      const title = (e as Event & { title?: string }).title || '';
+      if (typeof title === 'string') onTitleChangeRef.current?.(title);
     };
     const onFail = (e: Event) => {
       const ev = e as Event & { errorCode?: number; errorDescription?: string; validatedURL?: string; isMainFrame?: boolean };
@@ -183,6 +216,7 @@ export function BrowserPane({ url }: { url?: string } = {}) {
     v.addEventListener('did-navigate', onNavigate);
     v.addEventListener('did-navigate-in-page', onNavigate);
     v.addEventListener('did-fail-load', onFail);
+    v.addEventListener('page-title-updated', onTitle);
     host.appendChild(v);
     viewRef.current = v;
     syncHistory();
@@ -192,6 +226,7 @@ export function BrowserPane({ url }: { url?: string } = {}) {
       v.removeEventListener('did-navigate', onNavigate);
       v.removeEventListener('did-navigate-in-page', onNavigate);
       v.removeEventListener('did-fail-load', onFail);
+      v.removeEventListener('page-title-updated', onTitle);
       try {
         host.removeChild(v);
       } catch {
@@ -390,6 +425,50 @@ export function BrowserPane({ url }: { url?: string } = {}) {
 
       {/* Keep input in sync when a page navigates itself (e.g. redirect after search) */}
       <span className={cn('hidden')} aria-hidden data-browser-current={current} />
+    </div>
+  );
+}
+
+/** Workspace browser column: one BrowserPane per open browser tab (inactive tabs stay mounted). */
+export function BrowserWorkspace() {
+  const tabs = useBrowserTabsStore((s) => s.tabs);
+  const activeId = useBrowserTabsStore((s) => s.activeId);
+
+  useEffect(() => {
+    const s = useBrowserTabsStore.getState();
+    s.hydrate();
+    if (useBrowserTabsStore.getState().tabs.length === 0) s.openTab();
+  }, []);
+
+  useEffect(() => {
+    const s = useBrowserTabsStore.getState();
+    if (s.tabs.length > 0 && (!s.activeId || !s.tabs.some((t) => t.id === s.activeId))) {
+      s.activate(s.tabs[0].id);
+    }
+  }, [tabs, activeId]);
+
+  if (!tabs.length) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center text-[12.5px] text-[var(--bone-35)]">
+        Opening browser…
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {tabs.map((tab) => (
+        <div
+          key={tab.id}
+          className={cn('min-h-0 min-w-0 flex-1', tab.id === activeId ? 'flex' : 'hidden')}
+        >
+          <BrowserPane
+            url={tab.url}
+            onUrlChange={(url) => useBrowserTabsStore.getState().updateTab(tab.id, { url })}
+            onTitleChange={(title) => useBrowserTabsStore.getState().updateTab(tab.id, { title })}
+          />
+        </div>
+      ))}
     </div>
   );
 }
