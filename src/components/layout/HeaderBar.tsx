@@ -21,6 +21,7 @@ import { Tooltip } from './Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { MenuSearch, MenuSection, usePresenceValue } from '@/components/ui/menu';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -224,7 +225,7 @@ function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; is
   );
 }
 
-function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; onClose: () => void }) {
+function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: number; y: number }; onClose: () => void; popupState?: "open" | "closing" }) {
   const entities = useStore(s => s.entities);
   const recentEntityIds = useStore(s => s.recentEntityIds);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
@@ -309,9 +310,7 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
 
   const rowCls = (active: boolean) =>
     cn("flowr-menu-item", active && "bg-[var(--hover-bg)]");
-  const sectionLabel = (text: string) => (
-    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{text}</div>
-  );
+  const sectionLabel = (text: string) => <MenuSection>{text}</MenuSection>;
   const renderRow = (item: Item, index: number) => {
     const active = index === activeIndex;
     if (item.color) {
@@ -356,23 +355,20 @@ function NewTabPopup({ anchor, onClose }: { anchor: { x: number; y: number }; on
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
         className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
+        data-popup-state={popupState}
         style={{ left: anchor.x, top: anchor.y }}
         onClick={e => e.stopPropagation()}
       >
         {/* Search field — focused on open */}
-        <div className="relative mb-1">
-          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]" />
-          <input
-            ref={inputRef}
-            autoFocus
-            value={query}
-            onChange={e => { setQuery(e.target.value); setActiveIndex(0); }}
-            onKeyDown={onKeyDown}
-            placeholder="Search pages…"
-            aria-label="Search pages"
-            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none transition-colors focus:border-[var(--brand-blue)]"
-          />
-        </div>
+        <MenuSearch
+          inputRef={inputRef}
+          autoFocus
+          value={query}
+          onChange={v => { setQuery(v); setActiveIndex(0); }}
+          onKeyDown={onKeyDown}
+          placeholder="Search pages…"
+          ariaLabel="Search pages"
+        />
 
         {q ? (
           <>
@@ -591,6 +587,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
   const [columnPicker, setColumnPicker] = useState<{ column: 'left' | 'right'; x: number; y: number; contentOnly?: boolean } | null>(null);
+  const newTabPresence = usePresenceValue(newItemPopup);
+  const columnPickerPresence = usePresenceValue(columnPicker);
 
   // â”€â”€â”€ Drag-to-reorder (push-aside model) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The array order is FIXED during drag. The dragged tab is translated to follow
@@ -1051,7 +1049,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         "absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none",
                         cactive ? "border-[var(--bone-10)] bg-sidebar" : "group-hover:bg-[var(--hover-bg)]"
                       )} />
-                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
+                      <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 5 }}>
                         {ct.dot ? (
                           <span aria-label={ct.dot.label} className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', ct.dot.cls)} />
                         ) : (
@@ -1064,6 +1062,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         />
                         {ct.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
                         <div className="flex items-center gap-1 shrink-0">
+                          <span aria-hidden className="block w-0 shrink-0" />
                           <button
                             data-close="true"
                             onMouseDown={e => e.stopPropagation()}
@@ -1274,6 +1273,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               <SplitDocStrip
                 activeId={splitViewRightId}
                 barH={BAR_H}
+                showBrowserTabs
                 onActivate={(id) => useStore.getState().setColumnEntity('right', id)}
                 onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}
               />
@@ -1360,11 +1360,21 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         document.body
       )}
 
-      {newItemPopup && (
-        <NewTabPopup anchor={newItemPopup} onClose={() => setNewItemPopup(null)} />
+      {newTabPresence.mounted && newTabPresence.value && (
+        <NewTabPopup
+          anchor={newTabPresence.value}
+          popupState={newTabPresence.state}
+          onClose={() => setNewItemPopup(null)}
+        />
       )}
-      {columnPicker && (
-        <ColumnPickerPopup column={columnPicker.column} anchor={{ x: columnPicker.x, y: columnPicker.y }} contentOnly={columnPicker.contentOnly} onClose={() => setColumnPicker(null)} />
+      {columnPickerPresence.mounted && columnPickerPresence.value && (
+        <ColumnPickerPopup
+          column={columnPickerPresence.value.column}
+          anchor={{ x: columnPickerPresence.value.x, y: columnPickerPresence.value.y }}
+          contentOnly={columnPickerPresence.value.contentOnly}
+          popupState={columnPickerPresence.state}
+          onClose={() => setColumnPicker(null)}
+        />
       )}
     </div>
   );

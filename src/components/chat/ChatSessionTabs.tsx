@@ -403,7 +403,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               />
               <div
                 className="relative z-10 w-full h-full flex items-center gap-[6px]"
-                style={{ paddingLeft: 10, paddingRight: 4 }}
+                style={{ paddingLeft: 10, paddingRight: 5 }}
               >
                 {tab.dot ? (
                   <span
@@ -427,6 +427,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
                 />
                 {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
                 <div className="flex items-center gap-1 shrink-0">
+                  <span aria-hidden className="block w-0 shrink-0" />
                   <button
                     type="button"
                     aria-label={`Close ${tab.title}`}
