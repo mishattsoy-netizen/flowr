@@ -43,7 +43,10 @@ export function ensureVisibleTabInvariant(): void {
     const liveCts = useChatTabsStore.getState()
     if (!liveCts.openIds.includes(cur)) {
       const prev = lastVisibleChatId
-      if (prev && prev !== cur && liveCts.openIds.includes(prev)) {
+      if (prev === cur) {
+        // Transient during a sidebar chat replacement: the old tab was already swapped for the
+        // new chat id and activeChatId is about to update — do not resurrect the old tab.
+      } else if (prev && liveCts.openIds.includes(prev)) {
         // A chat is already focused and this switch didn't create a new tab explicitly
         // (e.g. chat history popup / command palette) → replace it, keep tab count stable.
         liveCts.replaceTab(prev, cur)

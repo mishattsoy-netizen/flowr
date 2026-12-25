@@ -15,6 +15,7 @@ import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 import { currentViewContext } from '@/data/viewContext'
 import { applyUiAction } from '@/data/paneActions'
+import { useChatTabsStore } from '@/data/chatTabsStore'
 
 const notifyHealthRefresh = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('flowr:health-refresh'))
@@ -1256,6 +1257,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     openChat: async (id) => {
       const st = get()
+      // Clicking through chats replaces the focused chat tab instead of adding a new tab per
+      // click. Explicit "Open in new tab" pre-adds the id, so it still creates a separate tab.
+      try {
+        const cts = useChatTabsStore.getState()
+        cts.hydrate()
+        const liveIds = useChatTabsStore.getState().openIds
+        if (id && !liveIds.includes(id)) {
+          const prevActive = st.activeChatId
+          if (prevActive && prevActive !== id && liveIds.includes(prevActive)) {
+            useChatTabsStore.getState().replaceTab(prevActive, id)
+          } else {
+            useChatTabsStore.getState().add(id)
+          }
+        }
+      } catch {
+        /* tab store unavailable — keep chat opening */
+      }
       const oldKey = chatSessionKey(st)
       const oldSess = st.sessions[oldKey]
       if (oldKey !== id) stashOnLeave(oldKey, st.messages, oldSess)
