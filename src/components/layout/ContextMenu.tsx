@@ -22,6 +22,31 @@ interface MenuItem {
   hideCheckmark?: boolean;
   rightElement?: React.ReactNode;
   keepOpen?: boolean;
+  /** Single-key shortcut shown as a keycap at the right of the row (Claude-style menu shortcut). */
+  kbd?: string;
+}
+
+/** Keys that trigger a visible menu item while the menu is open (P = pin, R = rename, …). */
+function MenuShortcutKeys({ items, closeMenu }: { items: MenuItem[]; closeMenu: () => void }) {
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const hit = itemsRef.current.find(
+        (it) => it.kbd && it.kbd.toLowerCase() === key && !it.hidden && !it.isDivider && it.onClick,
+      );
+      if (!hit || !hit.onClick) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hit.onClick();
+      if (!hit.keepOpen) closeMenu();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [closeMenu]);
+  return null;
 }
 
 function MenuItemsList({ 
@@ -114,6 +139,11 @@ function MenuItemComponent({
       >
         {item.icon && <div className="w-4 h-4 shrink-0">{item.icon}</div>}
         <span className="flex-1 text-left tracking-wide">{item.label}</span>
+        {item.kbd && (
+          <span className="ml-2 shrink-0 rounded-[4px] px-1.5 py-[1px] text-[11px] leading-none tracking-wide text-[var(--bone-45)]">
+            {item.kbd}
+          </span>
+        )}
         {item.selected && !item.hideCheckmark && <Check strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)] group-hover:text-[var(--bone-100)] shrink-0" />}
         {item.rightElement}
         {item.children && <ChevronRight strokeWidth={2} className={cn("w-3.5 h-3.5 opacity-70", isOpen && "rotate-90")} />}
@@ -427,6 +457,7 @@ export function ContextMenu() {
       {
         icon: isCollapsible ? (isCollapsed ? <ChevronRight strokeWidth={2} className="w-4 h-4" /> : <ChevronDown strokeWidth={2} className="w-4 h-4" />) : <Star strokeWidth={2} className={`w-4 h-4 ${isFavorite ? 'text-accent' : ''}`} />,
         label: isCollapsible ? (isCollapsed ? 'Unfold' : 'Fold') : (isFavorite ? 'Unpin' : 'Pin to sidebar'),
+        kbd: 'P',
         onClick: () => { 
           if (isCollapsible) toggleCollapsed(entity!.id);
           else toggleFavorite(entity!.id);
@@ -436,6 +467,7 @@ export function ContextMenu() {
       {
         icon: <Edit2 strokeWidth={2} className="w-4 h-4" />,
         label: 'Rename',
+        kbd: 'R',
         onClick: () => { setEditingEntityId(entity!.id, contextMenu.source); closeContextMenu(); },
       },
     ] as MenuItem[]).filter(item => !item.hidden);
@@ -455,6 +487,7 @@ export function ContextMenu() {
       {
         icon: <Link2 strokeWidth={2} className="w-4 h-4" />,
         label: 'Copy link',
+        kbd: 'C',
         onClick: handleCopyLink,
       },
       {
@@ -498,6 +531,7 @@ export function ContextMenu() {
     items.push({
       icon: <Trash2 strokeWidth={2} className="w-4 h-4" />,
       label: 'Delete',
+      kbd: 'Backspace',
       onClick: () => { requestDelete({ entityId: entity!.id }); closeContextMenu(); },
       danger: true,
     });
@@ -542,6 +576,7 @@ export function ContextMenu() {
             items={getItems()}
             closeMenu={closeContextMenu}
           />
+          <MenuShortcutKeys items={getItems()} closeMenu={closeContextMenu} />
 
           {/* Vault options popover */}
           {vaultOptionsPath && (

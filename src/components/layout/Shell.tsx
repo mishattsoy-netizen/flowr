@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore } from '@/data/store';
+import { useStore, generateId } from '@/data/store';
 import { Sidebar } from './Sidebar';
 import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
@@ -141,6 +141,38 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           // Expanded ↔ compact sidebar (default Mod+\ — editable in Settings → Shortcuts).
           e.preventDefault();
           toggleSidebar();
+        } else if (matchesShortcut(e, 'search')) {
+          // Search = command palette in search mode.
+          e.preventDefault();
+          useStore.getState().setCommandPaletteOpen(true);
+        } else if (matchesShortcut(e, 'settings')) {
+          // Open settings (default Mod+Shift+, — same as Claude).
+          e.preventDefault();
+          useStore.getState().openModal({ kind: 'settings' });
+        } else if (matchesShortcut(e, 'newNote') || matchesShortcut(e, 'newCanvas')) {
+          e.preventDefault();
+          const st = useStore.getState();
+          const type = matchesShortcut(e, 'newNote') ? 'note' : 'canvas';
+          const id = generateId();
+          st.addEntity({
+            id,
+            title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+            type,
+            parentId: null,
+            lastModified: Date.now(),
+          });
+          st.setActiveEntityId(id);
+        } else if (matchesShortcut(e, 'newTask')) {
+          e.preventDefault();
+          useStore.getState().openTaskPanel(generateId());
+        } else if (matchesShortcut(e, 'splitView')) {
+          e.preventDefault();
+          useStore.getState().toggleSplitView();
+        } else if (matchesShortcut(e, 'aiChat')) {
+          e.preventDefault();
+          const st = useStore.getState();
+          if (st.splitViewActive) st.exitSplitView();
+          st.setActiveEntityId('chat');
         }
       };
     window.addEventListener('keydown', handleNavigationShortcuts);

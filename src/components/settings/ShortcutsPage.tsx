@@ -106,7 +106,7 @@ export function ShortcutsPage() {
       <SettingsNote>
         {editing
           ? "Press the new combination, or Escape to cancel."
-          : "Bindings are saved on this device. The command palette, sidebar toggle and chat navigation (previous/next prompt, find in chat) are active now; the other actions are shown for reference."}
+          : "Bindings are saved on this device. Every shortcut in this list is live."}
       </SettingsNote>
     </SettingsPage>
   );

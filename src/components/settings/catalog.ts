@@ -20,7 +20,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { id: "commandPalette", label: "Command palette", tokens: ["Mod", "Space"] },
       { id: "search", label: "Search", tokens: ["Mod", "P"] },
-      { id: "settings", label: "Open settings", tokens: ["Mod", ","] },
+      { id: "settings", label: "Open settings", tokens: ["Mod", "Shift", ","] },
       { id: "toggleSidebar", label: "Toggle sidebar", tokens: ["Mod", "\\"] },
     ],
   },
