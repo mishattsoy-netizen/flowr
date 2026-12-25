@@ -1272,7 +1272,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                     'group/tag inline-flex h-6 items-center rounded-[8px] pl-2 text-[12px] font-medium transition-[background-color,color,padding-right] duration-150 ease-out',
                     editingTag === tag
                       ? 'bg-[var(--bone-10)] pr-2 text-[var(--bone-100)]'
-                      : 'bg-[var(--bone-6)] pr-2 text-[var(--bone-70)] group-hover/tag:pr-1.5',
+                      : 'bg-[var(--bone-6)] pr-2 text-[var(--bone-70)] hover:pr-1',
                   )}
                 >
                   {editingTag === tag ? (
