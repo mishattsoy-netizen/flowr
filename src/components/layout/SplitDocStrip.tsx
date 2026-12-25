@@ -148,13 +148,14 @@ export function SplitDocStrip({
     return out
   }, [openTabIds])
 
+  const readModeStates = useStore(s => s.readModeStates)
   const metaFor = (id: string) => {
     const entity = entities.find((e) => e.id === id)
     let title = entity?.title
     const deleted = deletedPages[id]
     if (!entity && deleted) title = deleted.title
     const Icon = entity
-      ? resolveEntityTabIcon(id, entity)
+      ? resolveEntityTabIcon(id, entity, !!readModeStates[id])
       : deleted
         ? resolveEntityTabIcon(id, { type: deleted.type })
         : resolveEntityTabIcon(id)

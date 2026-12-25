@@ -5,7 +5,7 @@ import { useTabPreview } from '@/components/layout/TabPreview';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Globe } from 'lucide-react';
+import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Globe, BookOpen } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -71,6 +71,7 @@ function getTitleAndIcon(
   chatConversations: ReturnType<typeof useStore.getState>['chatConversations'],
   activeChatId: string | null,
   isTempChat: boolean,
+  readModeStates: Record<string, boolean>,
 ) {
   if (!entityId || entityId === 'dashboard') return { title: 'Home', Icon: Home };
   if (entityId === 'chat') {
@@ -82,7 +83,10 @@ function getTitleAndIcon(
   if (entityId === 'browser') return { title: 'Browser', Icon: Globe };
   const entity = entities.find(e => e.id === entityId);
   if (entity) {
-    const Icon = entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : FileText;
+    // A note in reading mode shows a book in its tab.
+    const Icon = entity.type === 'note' && readModeStates[entity.id]
+      ? BookOpen
+      : entity.icon ? getEntityIcon(entity.icon) : entity.type === 'canvas' ? Frame : entity.type === 'folder' ? Folder : FileText;
     return { title: entity.title, Icon };
   }
   return { title: null, Icon: null };
@@ -129,7 +133,8 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const R_ACTIVE = 12;
   const R_INACTIVE = 8;
 
-  const { title, Icon } = getTitleAndIcon(entityId, entities, chatConversations, activeChatId, isTempChat);
+  const readModeStates = useStore(s => s.readModeStates);
+  const { title, Icon } = getTitleAndIcon(entityId, entities, chatConversations, activeChatId, isTempChat, readModeStates);
 
   const isHovered = useHeaderHoverStore(s => s.isHovered);
   const setHovered = useHeaderHoverStore(s => s.setHovered);

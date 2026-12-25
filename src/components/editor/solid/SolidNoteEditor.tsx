@@ -341,6 +341,10 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
 
   // Masthead: relative "Edited N min ago" clock, word count, sticky-bar visibility, tag overflow.
   const [nowTick, setNowTick] = useState(() => Date.now());
+  // Read mode: repeated clicks on the text (trying to edit) pop a small notice at the cursor.
+  const readClickRef = useRef({ count: 0, last: 0 });
+  const [readNotice, setReadNotice] = useState<{ left: number; top: number } | null>(null);
+  const readNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [words, setWords] = useState(0);
   const [titleScrolled, setTitleScrolled] = useState(false);
   const [splitBar, setSplitBar] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -1011,6 +1015,16 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   }, []);
 
   useEffect(() => {
+    if (isReadMode) return;
+    if (readNoticeTimerRef.current) {
+      clearTimeout(readNoticeTimerRef.current);
+      readNoticeTimerRef.current = null;
+    }
+    setReadNotice(null);
+    readClickRef.current = { count: 0, last: 0 };
+  }, [isReadMode]);
+
+  useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [entity.id]);
@@ -1113,8 +1127,9 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const MAST_BTN =
     'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
   const headerCenter = sliderCenter ?? 53;
-  const headerPad = Math.max(0, headerCenter - 28);
-  const fadeSolidPct = Math.round(((headerPad + 56) / (headerPad + 88)) * 100);
+  const headerPad = splitViewActive ? 0 : Math.max(0, headerCenter - 28);
+  const headerRowH = splitViewActive ? 40 : 56;
+  const fadeSolidPct = Math.round(((headerPad + headerRowH) / (headerPad + headerRowH + 32)) * 100);
   const STICKY_BTN =
     'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 
@@ -1123,6 +1138,25 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       ref={rootRef}
       className="note-editor-bg relative flex flex-1 flex-col overflow-hidden"
       onMouseDown={(e) => {
+        if (isReadMode) {
+          const t = e.target as HTMLElement | null;
+          if (t && !t.closest('button, a, input, textarea, [role="button"], .flowr-menu')) {
+            const now = performance.now();
+            const st = readClickRef.current;
+            st.count = now - st.last < 1200 ? st.count + 1 : 1;
+            st.last = now;
+            if (st.count >= 3) {
+              st.count = 0;
+              setReadNotice({
+                left: Math.min(Math.max(8, e.clientX + 12), window.innerWidth - 250),
+                top: Math.min(e.clientY + 20, window.innerHeight - 44),
+              });
+              if (readNoticeTimerRef.current) clearTimeout(readNoticeTimerRef.current);
+              readNoticeTimerRef.current = setTimeout(() => setReadNotice(null), 2200);
+            }
+          }
+          return;
+        }
         const ed = editorRef.current;
         if (!ed) return;
         const target = e.target as HTMLElement | null;
@@ -1243,18 +1277,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               scrolling content underneath the small title and the action buttons. */}
           <div
             aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute inset-x-0 top-0',
-              splitViewActive && 'h-14 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]',
-            )}
-            style={
-              splitViewActive
-                ? undefined
-                : {
-                    height: headerPad + 56 + 32,
-                    backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
-                  }
-            }
+            className="pointer-events-none absolute inset-x-0 top-0"
+            style={{
+              height: headerPad + headerRowH + 32,
+              backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
+            }}
           />
           <div
             className={cn(
@@ -1655,6 +1682,20 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             </button>
           </div>
         </Portal>
+      ) : null}
+      {isReadMode && readNotice ? (
+        <button
+          type="button"
+          onClick={() => {
+            setReadMode(entity.id, false);
+            setReadNotice(null);
+          }}
+          className="fixed z-[160] flex items-center gap-1.5 rounded-[8px] border border-[var(--bone-12)] bg-[var(--app-panel)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--bone-90)] shadow-[0_4px_12px_var(--popup-shadow-color)] transition-colors hover:text-[var(--bone-100)]"
+          style={{ left: readNotice.left, top: readNotice.top }}
+        >
+          <BookOpen className="h-3.5 w-3.5" strokeWidth={2} />
+          Read mode — click to edit
+        </button>
       ) : null}
     </div>
   );

@@ -120,6 +120,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
   const activeChatId = useStore(s => s.activeChatId);
   const isTempChat = useChatStore(s => s.mode === 'temp');
   const removeTab = useStore(s => s.removeTab);
+  const readModeStates = useStore(s => s.readModeStates);
 
   const getTabMeta = (id: string) => {
     if (id === 'dashboard') return { title: 'Home', Icon: resolveEntityTabIcon('dashboard'), entity: undefined as any };
@@ -131,7 +132,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
     if (id === 'plugins') return { title: 'Plugins', Icon: resolveEntityTabIcon('plugins'), entity: undefined as any };
     const entity = entities.find(e => e.id === id);
     if (entity) {
-      const Icon = resolveEntityTabIcon(id, entity);
+      const Icon = resolveEntityTabIcon(id, entity, !!readModeStates[id]);
       return { title: entity.title, Icon, entity };
     }
     const deleted = deletedPages[id];
@@ -826,6 +827,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const isMainPageTab = (id: string) => id === 'dashboard' || id === 'chat' || id === 'tracker' || id === 'plugins';
   const visibleTabIds = openTabIds.filter(id => !isMainPageTab(id));
 
+  const readModeStates = useStore(s => s.readModeStates);
   const getTabMeta = (tabId: string) => {
     const entity = entities.find(e => e.id === tabId);
     let title = entity?.title;
@@ -837,7 +839,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     else if (!entity && deletedPages[tabId]) title = deletedPages[tabId].title;
     const deleted = deletedPages[tabId];
     Icon = entity
-      ? resolveEntityTabIcon(tabId, entity)
+      ? resolveEntityTabIcon(tabId, entity, !!readModeStates[tabId])
       : deleted
         ? resolveEntityTabIcon(tabId, { type: deleted.type })
         : resolveEntityTabIcon(tabId);

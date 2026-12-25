@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  BookOpen,
   File,
   FileArchive,
   FileAudio,
@@ -71,7 +72,10 @@ export const PSEUDO_ENTITY_ICONS: Record<string, LucideIcon> = {
 export function resolveEntityTabIcon(
   entityId: string,
   entity?: { type?: string; icon?: string } | null,
+  readOnly?: boolean,
 ): LucideIcon {
+  // A note in reading mode shows a book in its tab.
+  if (entity?.type === 'note' && readOnly) return BookOpen
   if (entity?.icon) return getEntityIcon(entity.icon) ?? entityTypeIcon(entity.type)
   if (PSEUDO_ENTITY_ICONS[entityId]) return PSEUDO_ENTITY_ICONS[entityId]
   return entity ? entityTypeIcon(entity.type) : entityTypeIcon(entityId)
