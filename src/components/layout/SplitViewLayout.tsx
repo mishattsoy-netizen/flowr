@@ -33,11 +33,17 @@ export function SplitViewLayout() {
     (isPaneSurfaceId(splitViewLeftId) ||
       (!!leftEntity && (leftEntity.type === 'note' || leftEntity.type === 'canvas')));
   const splitViewLocked = useStore(s => s.splitViewLocked);
-  // Wide main page in the workspace column → higher minimum + earlier hide zone. The persisted
-  // position is untouched, so returning to a note / browser tab animates back to the old size.
+  // A wide main page (Memory, Dashboard, Plugins, Tasks) needs at least 50% of the split,
+  // whichever column it sits in; shrinking that column into the red hide zone starts at 40%.
+  // The persisted position is untouched, so returning to a note / browser / preview tab
+  // animates back to the remembered size.
   const leftIsWideMainPage = !!splitViewLeftId && WIDE_MAIN_PAGE_IDS.has(splitViewLeftId);
+  const rightIsWideMainPage = !!splitViewRightId && WIDE_MAIN_PAGE_IDS.has(splitViewRightId);
   const minLeftPct = leftIsWideMainPage ? WIDE_MAIN_PAGE_MIN_PCT : MIN_COLUMN_PCT;
+  const maxLeftPct = rightIsWideMainPage ? 100 - WIDE_MAIN_PAGE_MIN_PCT : MAX_COLUMN_PCT;
   const leftHideThresholdPct = leftIsWideMainPage ? WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT : HIDE_THRESHOLD_PCT;
+  const rightHideThresholdPct = rightIsWideMainPage ? WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT : HIDE_THRESHOLD_PCT;
+  const clampLeftPct = (pct: number) => Math.max(minLeftPct, Math.min(Math.max(minLeftPct, maxLeftPct), pct));
   // Locked column indicator: a subtle blue stroke around the whole column (no bottom fade).
   const LOCKED_RING = 'inset 0 0 0 1px color-mix(in srgb, var(--brand-blue) 50%, transparent)';
 
@@ -134,7 +140,7 @@ export function SplitViewLayout() {
       const side: 'left' | 'right' | null =
         pct < leftHideThresholdPct
           ? 'left'
-          : 100 - pct < HIDE_THRESHOLD_PCT
+          : 100 - pct < rightHideThresholdPct
             ? 'right'
             : null;
       dragPctRef.current = pct;
@@ -143,7 +149,7 @@ export function SplitViewLayout() {
       setHideSide(side);
       // Store keeps a valid persisted position for other consumers; the red hide zone and
       // release-to-fullscreen are driven by dragPct/hideSide above.
-      setSplitViewPosition(Math.max(minLeftPct, Math.min(MAX_COLUMN_PCT, pct)));
+      setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
     };
 
     const stopResize = () => {
@@ -168,7 +174,7 @@ export function SplitViewLayout() {
         return;
       }
       if (pct != null) {
-        setSplitViewPosition(Math.max(minLeftPct, Math.min(MAX_COLUMN_PCT, pct)));
+        setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
       }
     };
 
@@ -181,11 +187,11 @@ export function SplitViewLayout() {
       window.removeEventListener('mouseup', stopResize);
       window.removeEventListener('mouseleave', stopResize);
     };
-  }, [setSplitViewPosition, splitViewPosition, toggleSplitView, leftHideThresholdPct, minLeftPct]);
+  }, [setSplitViewPosition, splitViewPosition, toggleSplitView, leftHideThresholdPct, rightHideThresholdPct, minLeftPct, maxLeftPct]);
 
   const clampedPosition = dragPct != null
-    ? dragPct
-    : Math.max(minLeftPct, Math.min(MAX_COLUMN_PCT, splitViewPosition));
+    ? (hideSide ? dragPct : clampLeftPct(dragPct))
+    : clampLeftPct(splitViewPosition);
 
   // Split view always renders both columns: a column without an entity shows the
   // placeholder (New Note / New Canvas + search + recents + drop hint) so you
