@@ -17,8 +17,6 @@ import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
-import { PlanDock, TerminalDock } from '@/components/pane/RightDock';
-import { useChatStore } from '@/data/chatStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
@@ -251,13 +249,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const setTaskPanelWidth = useStore(state => state.setTaskPanelWidth);
 
   const splitViewActive = useStore(state => state.splitViewActive);
-  // Code-mode dock rows (5m.8b) — shown under the workspace columns only while the chat skin is Code.
-  const codeMode = useChatStore((s) => s.chatSettings.mode === 'code');
-  // Chat settings (incl. the Chat/Code skin) load with the model label; do it in the shell so the
-  // dock is right even on Home/notes right after a reload (ChatPage may not be mounted).
-  useEffect(() => {
-    void useChatStore.getState().loadModelLabel().catch(() => {});
-  }, []);
   useEffect(() => {
     if (!hasHydrated) return;
     const st = useStore.getState();
@@ -581,7 +572,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           <div className={cn("flex-1 flex flex-row overflow-hidden relative min-w-0 h-full", isDesktop() && "gap-2")}>
             {/* Workspace column: the workspace cell (chat/columns/page) on top, dock rows beneath it
                 (Plan & Tasks directly under the cell, Terminal at the very bottom) — Code mode only. */}
-            <div className={cn("flex-1 flex flex-col min-h-0 min-w-0 h-full", isDesktop() ? "gap-2" : "gap-1")}>
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full">
             {/* Workspace cell */}
             <div className={cn(
               "flex-1 flex flex-col min-h-0 overflow-hidden relative min-w-0",
@@ -602,12 +593,6 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                 </>
               )}
             </div>
-            {codeMode ? (
-              <>
-                {!splitViewActive ? <PlanDock /> : null}
-                <TerminalDock />
-              </>
-            ) : null}
             </div>
 
             {/* Right Resizer Handle */}

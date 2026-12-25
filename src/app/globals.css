@@ -3741,6 +3741,32 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   opacity: 1;
 }
 
+/* Horizontal twin of .flowr-resizer-line — the dock row's vertical (height) handle. */
+.flowr-resizer-line-h {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--bone-30);
+  opacity: 0;
+  transition: height 160ms ease, background-color 160ms ease, opacity 160ms ease;
+  will-change: height, background-color, opacity;
+}
+.flowr-resizer-line-h[data-state="hover"] {
+  height: 2px;
+  background-color: var(--bone-30);
+  opacity: 1;
+}
+.flowr-resizer-line-h[data-state="drag"] {
+  height: 4px;
+  background-color: var(--brand-blue);
+  opacity: 1;
+}
+
 /* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {
   /* Only the active-tab slide is animated; pill width is a pure % of the strip so it can never

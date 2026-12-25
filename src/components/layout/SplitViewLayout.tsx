@@ -8,7 +8,7 @@ import { EntityPageRenderer } from '@/components/EntityPageRenderer';
 import { ColumnHeader } from './ColumnHeader';
 import { ColumnPlaceholder } from './ColumnPlaceholder';
 import { RightPane } from '@/components/pane/RightPane';
-import { PlanDock } from '@/components/pane/RightDock';
+import { WorkspaceDock } from '@/components/pane/RightDock';
 import { useChatStore } from '@/data/chatStore';
 import { SurfaceProvider } from '@/components/layout/SurfaceContext';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
@@ -44,9 +44,9 @@ export function SplitViewLayout() {
   const toggleSplitView = useStore(s => s.toggleSplitView);
 
   const isDesktopEnv = isDesktop();
-  // Code-mode Plan & Tasks dock mounts under the workspace (non-chat) column — never under chat.
+  // Code-mode docks stack under the workspace (non-chat) column only — nothing in fullscreen.
   const codeMode = useChatStore(s => s.chatSettings.mode === 'code');
-  const planSide: 'left' | 'right' =
+  const workspaceSide: 'left' | 'right' =
     splitViewLeftId === 'chat' ? 'right' : splitViewRightId === 'chat' ? 'left' : 'right';
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -193,6 +193,7 @@ export function SplitViewLayout() {
   // can create or pick something for it, or drag a tree item straight onto it.
   return (
     <SurfaceProvider id="left">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0">
     <div
       ref={containerRef}
       className={cn(
@@ -202,7 +203,7 @@ export function SplitViewLayout() {
     >
       {/* ── Left Column wrapper (width + optional Plan dock under the workspace side) ── */}
       <div
-        className="flex flex-col min-h-0 gap-2"
+        className="flex flex-col min-h-0 min-w-0"
         style={{
           width: `calc(${clampedPosition}% - ${isDesktopEnv ? '4px' : '0px'})`,
           // Smooth grow/shrink when the column switches between a wide main page and content.
@@ -254,7 +255,7 @@ export function SplitViewLayout() {
           />
         )}
       </div>
-      {codeMode && planSide === 'left' ? <PlanDock /> : null}
+      {codeMode && workspaceSide === 'left' ? <WorkspaceDock /> : null}
       </div>
 
       {/* ── Divider ── */}
@@ -291,7 +292,7 @@ export function SplitViewLayout() {
       </div>
 
       {/* ── Right Column wrapper (flex-1 + optional Plan dock under the workspace side) ── */}
-      <div className="flex flex-col flex-1 min-h-0 gap-2">
+      <div className="flex flex-col flex-1 min-h-0 min-w-0">
       <div
         ref={rightColRef}
         onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('right')}
@@ -322,8 +323,9 @@ export function SplitViewLayout() {
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
         <RightPane />
       </div>
-      {codeMode && planSide === 'right' ? <PlanDock /> : null}
+      {codeMode && workspaceSide === 'right' ? <WorkspaceDock /> : null}
       </div>
+    </div>
     </div>
     </SurfaceProvider>
   );

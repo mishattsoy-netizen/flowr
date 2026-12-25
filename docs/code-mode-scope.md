@@ -43,7 +43,7 @@ Drop-in: dropping file(s) on the window/pane opens them in the pane; external fi
 ## 3. Code mode — one thread, two skins, right column gains a dock
 
 - **Chat ↔ Code toggle** (preference, not data): Code renders the process as a compact technical log — prompt as header, lines like `Write src/x.tsx +534`, `Edit src/lib/a.ts +31 −4`, `Run npm test` with icon, monospace path, diffstat, expandable args/output, "Updated plan 4 items", elapsed time + tokens. The final answer stays normal readable Markdown. Regular mode = today's bubbles + status lines.
-- **Code mode dock (updated 2026-12-25)** = two collapsible, resizable, remembered bottom rows of the workspace area under the columns — they span the full width of the main content (both split columns, or the single column/chat), not the right column. Each is its own card row:
+- **Code mode dock (final 2026-12-25)** = two collapsible, resizable, remembered cards stacked under the **workspace (non-chat) column only** in split view (Plan & Tasks on top, Terminal below). In fullscreen (single column) there is no dock at all. Each is its own card row:
   - `Terminal / Activity` — v1: the agent's command stream (command, live output, exit code); later a real interactive terminal (xterm + pty). ~35 % default height.
   - `Plan & Tasks` — 5m.6 plan checklist + running background jobs + delegated children (5p). ~15 % default. Collapsed header shows a summary (`Plan 2/5 · 1 running`); `×` hides the box; sizes/closes remembered per vault.
   - Dock exists only in Code mode; regular mode hides it and the pane is full height again. Right column default ~38 % (min 28 %, max 55 %).

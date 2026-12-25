@@ -41,14 +41,14 @@ const PSEUDO_TITLES: Record<string, string> = {
   plugins: 'Plugins',
 }
 
-/** Code-mode dock panels in the right column (5m.8b). Persisted per machine with the pane tabs. */
+/** Code-mode dock panels stacked under the workspace column in split view (5m.8b). */
 export type DockPanelId = 'terminal' | 'plan'
 export interface DockPanelState {
   /** Expanded (false = collapsed to its summary header). */
   open: boolean
-  /** Hidden with the × button (the other panel's header keeps a way to bring it back). */
+  /** Hidden with the × button (a restore chip takes its slot). */
   hidden: boolean
-  /** Height as a fraction of the right column height (used while expanded). */
+  /** Height as a fraction of the workspace column height (used while expanded). */
   fraction: number
 }
 export interface DockState {
@@ -186,7 +186,8 @@ function ensurePaneColumn(): void {
         left: { stack: [leftId], idx: 0 },
         right: { stack: [], idx: -1 },
       },
-      splitViewPosition: 50,
+      // Keep the remembered ratio: in Code mode the fullscreen dock divider shares
+      // `splitViewPosition`, so opening the pane adopts the dock's ratio for the columns too.
       activeEntityId: leftId,
       activeTabId: leftId,
       selectedSidebarIds: [],
