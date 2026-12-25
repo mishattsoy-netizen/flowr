@@ -2089,6 +2089,12 @@ a:focus:not(:focus-visible),
   transform-origin: var(--popup-origin, top left);
   pointer-events: none;
 }
+/* Radix popovers (task inspector, memory pickers) get the same open animation via their data-state. */
+.flowr-menu[data-state="open"] {
+  animation: flowr-float-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, top left);
+}
+
 [data-popup-dir="up"][data-popup-state="open"] {
   animation-name: flowr-float-in-up;
 }

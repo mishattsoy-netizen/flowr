@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useEscapeClose, usePopupLayer } from '@/components/ui/menu';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import {
@@ -311,6 +312,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const dismissedTriggerRef = useRef<string | null>(null);
 
   const [optionsMenuPos, setOptionsMenuPos] = useState<{ x: number; y: number } | null>(null);
+  useEscapeClose(optionsMenuPos !== null, () => setOptionsMenuPos(null));
+  usePopupLayer(optionsMenuPos !== null, () => setOptionsMenuPos(null));
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -1258,6 +1261,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         <Portal>
           <div className="fixed inset-0 z-[9998]" onClick={() => setOptionsMenuPos(null)} />
           <div
+            data-popup-state="open"
             className="flowr-menu fixed z-[9999] w-[208px]"
             style={{ left: optionsMenuPos.x, top: optionsMenuPos.y }}
             onClick={(e) => e.stopPropagation()}

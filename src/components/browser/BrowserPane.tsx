@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePopupLayer } from '@/components/ui/menu';
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, RotateCw, X, ExternalLink, Globe, AlertTriangle, Shield, ShieldCheck, MoreVertical, Minus, Plus, Trash2, MapPin, Camera, Mic, Bell, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -527,6 +528,7 @@ function SettingsSwitch({
 }
 
 function BrowserSettingsMenu({ left, top, onClose }: { left: number; top: number; onClose: () => void }) {
+  usePopupLayer(true, onClose);
   const zoom = useBrowserSettingsStore((s) => s.zoom);
   const cookieMode = useBrowserSettingsStore((s) => s.cookieMode);
   const permissions = useBrowserSettingsStore((s) => s.permissions);
@@ -560,6 +562,7 @@ function BrowserSettingsMenu({ left, top, onClose }: { left: number; top: number
         role="dialog"
         aria-label="Browser settings"
         onClick={(e) => e.stopPropagation()}
+        data-popup-state="open"
         className="flowr-menu fixed z-[10041] w-[288px] [-webkit-app-region:no-drag]"
         style={{ left, top, maxHeight: 'min(440px, 70vh)', overflowY: 'auto' }}
       >

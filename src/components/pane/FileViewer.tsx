@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FileX, FolderOpen, Search, Sparkles } from 'lucide-react'
+import { usePopupLayer } from '@/components/ui/menu';
+import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FileX, FolderOpen, MessageSquare, Search } from 'lucide-react'
 import { Portal } from '@/components/layout/Portal'
 import { isCodeFile } from '@/lib/files/codeFile'
 import type { PptxDoc } from '@/lib/files/pptxPreview'
 import { usePaneStore } from '@/data/paneStore'
+import { useComposerDraft } from '@/data/composerDraft'
 import { useChatStore } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { PdfPreview } from './PdfPreview'
@@ -78,16 +80,24 @@ export function FileViewer({ path }: { path: string }) {
   })
   const [office, setOffice] = useState<OfficePreview>({ state: 'idle' })
   const [copied, setCopied] = useState(false)
+  const [tick, setTick] = useState(0)
+  const lastPathRef = useRef(path)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  usePopupLayer(menu !== null, () => setMenu(null))
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     let alive = true
-    setState({ loading: true, info: null, error: null })
-    setOffice({ state: 'idle' })
-    setCopied(false)
+    // Only a path change resets to the loading state; re-checks (tick) keep the current view until
+    // the file answers again, so a missing file that comes back appears without a flicker.
+    if (lastPathRef.current !== path) {
+      lastPathRef.current = path
+      setState({ loading: true, info: null, error: null })
+      setOffice({ state: 'idle' })
+      setCopied(false)
+    }
     void fetch(`/api/files/text?path=${encodeURIComponent(path)}`)
       .then(async (r) => ({ ok: r.ok, status: r.status, data: (await r.json().catch(() => null)) as (FileInfo & { error?: string }) | null }))
       .then(({ ok, data }) => {
@@ -101,7 +111,20 @@ export function FileViewer({ path }: { path: string }) {
     return () => {
       alive = false
     }
-  }, [path])
+  }, [path, tick])
+
+  // While the file is missing, re-check every 2.5s (and when the window regains focus): if the
+  // agent or the user recreates the file, the pane recovers on its own.
+  useEffect(() => {
+    if (!state.error) return
+    const id = setInterval(() => setTick((t) => t + 1), 2500)
+    const onFocus = () => setTick((t) => t + 1)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [state.error])
 
   const kind = state.info?.kind
   useEffect(() => {
@@ -161,7 +184,7 @@ export function FileViewer({ path }: { path: string }) {
     return <div className="flex min-h-0 flex-1 items-center justify-center text-[13px] text-[var(--bone-35)]">Opening file…</div>
   }
   if (state.error || !state.info) {
-    return <MissingFile path={path} detail={state.error} />
+    return <MissingFile path={path} onRecheck={() => setTick((t) => t + 1)} />
   }
   const info = state.info
   const isTextish = info.kind === 'text'
@@ -238,7 +261,8 @@ export function FileViewer({ path }: { path: string }) {
           <div
             ref={menuRef}
             role="menu"
-            className="flowr-menu fixed z-[200] w-[208px] rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] p-1 shadow-lg"
+            data-popup-state="open"
+            className="flowr-menu fixed z-[200] w-[208px]"
             style={{ left: menu.x, top: menu.y }}
           >
             {menuItem('Open in default app', <ExternalLink className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'default'))}
@@ -343,7 +367,7 @@ interface LocateResult {
 }
 
 /** Friendly "file not found" state: locate a file with the same name, show the folder, or ask the agent. */
-function MissingFile({ path, detail }: { path: string; detail?: string | null }) {
+function MissingFile({ path, onRecheck }: { path: string; onRecheck: () => void }) {
   const [loc, setLoc] = useState<{ state: 'idle' | 'loading' | 'ready' | 'error'; result?: LocateResult; error?: string }>({
     state: 'idle',
   })
@@ -375,16 +399,21 @@ function MissingFile({ path, detail }: { path: string; detail?: string | null })
     }
   }
 
+  // Paste a ready prompt into the chat composer — the user reviews and sends it, nothing runs yet.
   const askAgent = () => {
     useStore.getState().setActiveEntityId('chat')
-    void useChatStore
+    useComposerDraft
       .getState()
-      .send(
-        `The file ${path} that was open in the side pane is missing. Find it in the vault or the allowed folders (search by its name). If you find it, open it in the side pane again and tell me the new path; if it no longer exists, say so and offer to recreate it.`,
+      .requestDraft(
+        `The file ${path} that was open in the side pane is missing. Search the vault and the allowed folders for it by name and tell me what you found — do NOT recreate, move or change anything until I confirm. If you find it, open it in the side pane again and tell me the path.`,
       )
   }
 
   const openMatch = (match: string) => {
+    if (match === path) {
+      onRecheck()
+      return
+    }
     usePaneStore.getState().openTarget({ kind: 'file', path: match, title: match.split('/').pop() }, { keep: true })
   }
 
@@ -393,14 +422,16 @@ function MissingFile({ path, detail }: { path: string; detail?: string | null })
 
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-6 py-8">
-      <div className="flex w-full max-w-[420px] flex-col items-center gap-4 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bone-6)]">
-          <FileX className="h-5 w-5 text-[var(--bone-40)]" strokeWidth={1.8} />
+      <div className="flex w-full max-w-[440px] flex-col items-center gap-4 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bone-6)]">
+          <FileX className="h-[22px] w-[22px] text-[var(--bone-40)]" strokeWidth={1.7} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <p className="text-[14px] font-medium text-[var(--bone-85)]">This file isn&apos;t here anymore</p>
-          <p className="break-words rounded-[6px] bg-[var(--bone-4)] px-2 py-1 font-mono text-[11.5px] text-[var(--bone-55)]">{path}</p>
-          <p className="text-[12.5px] leading-relaxed text-[var(--bone-40)]">
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--bone-90)]">This file isn&apos;t here anymore</p>
+          <p className="max-w-full break-words rounded-[7px] border border-[var(--bone-8)] bg-[var(--bone-4)] px-2.5 py-1.5 font-mono text-[11.5px] leading-relaxed text-[var(--bone-45)]">
+            {path}
+          </p>
+          <p className="max-w-[360px] text-[12.5px] leading-relaxed text-[var(--bone-35)]">
             It may have been moved, renamed or deleted — the tab is kept until you close it.
           </p>
         </div>
@@ -415,29 +446,28 @@ function MissingFile({ path, detail }: { path: string; detail?: string | null })
             Show folder
           </button>
           <button type="button" className={chip} onClick={askAgent}>
-            <Sparkles className="h-3 w-3" strokeWidth={2} />
+            <MessageSquare className="h-3 w-3" strokeWidth={2} />
             Ask agent
           </button>
         </div>
 
         {folderState === 'missing' ? (
-          <p className="text-[12px] text-[var(--bone-40)]">The folder is gone too.</p>
+          <p className="text-[12px] text-[var(--bone-35)]">The folder is gone too.</p>
         ) : null}
-        {detail ? <p className="max-w-[360px] break-words text-[11.5px] text-[var(--bone-30)]">{detail}</p> : null}
 
-        {loc.state === 'error' ? <p className="text-[12px] text-[var(--bone-50)]">{loc.error}</p> : null}
+        {loc.state === 'error' ? <p className="text-[12px] text-[var(--bone-45)]">{loc.error}</p> : null}
         {loc.state === 'ready' && loc.result ? (
           loc.result.matches.length > 0 ? (
-            <div className="flex w-full flex-col items-stretch gap-1.5 rounded-[10px] border border-[var(--bone-8)] bg-[var(--bone-3)] p-2.5 text-left">
-              <span className="px-1 text-[11px] font-medium uppercase tracking-[0.07em] text-[var(--bone-35)]">
-                Found the same name
+            <div className="flex w-full flex-col items-stretch gap-0.5 rounded-[10px] bg-[var(--bone-4)] p-2 text-left">
+              <span className="px-2 pb-1 pt-0.5 text-[11.5px] font-medium text-[var(--bone-40)]">
+                Same file name found in the vault
               </span>
               {loc.result.matches.map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => openMatch(m)}
-                  className="flowr-menu-item flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left font-mono text-[11.5px] text-[var(--bone-75)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
+                  className="flowr-menu-item flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left font-mono text-[11.5px] text-[var(--bone-70)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
                 >
                   <FileIcon className="h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
                   <span className="min-w-0 flex-1 truncate">{m}</span>
@@ -445,7 +475,7 @@ function MissingFile({ path, detail }: { path: string; detail?: string | null })
               ))}
             </div>
           ) : (
-            <p className="text-[12px] text-[var(--bone-45)]">
+            <p className="text-[12px] text-[var(--bone-40)]">
               No file named <span className="font-mono">{loc.result.name}</span> exists in the vault anymore.
             </p>
           )

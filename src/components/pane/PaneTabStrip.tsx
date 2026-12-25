@@ -168,6 +168,7 @@ export function PaneOptionsButton() {
           <div
             data-pane-menu
             role="menu"
+            data-popup-state="open"
             className="flowr-menu fixed z-[9999] w-[224px] [-webkit-app-region:no-drag]"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
@@ -532,6 +533,7 @@ export function PaneTabStrip({
           <div
             data-pane-menu
             role="menu"
+            data-popup-state="open"
             className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
             style={{ left: menu.x, top: menu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
             onMouseDown={(e) => e.stopPropagation()}
@@ -542,25 +544,27 @@ export function PaneTabStrip({
               const color = colorFor(tab.target)
               const active = tab.id === activeId
               return (
-                <div key={tab.id} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-selected={active}
-                    className="flowr-menu-item min-w-0 flex-1"
-                    onClick={() => {
-                      usePaneStore.getState().activate(tab.id)
-                      setMenu(null)
-                    }}
-                  >
-                    <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />
-                    <span className="min-w-0 flex-1 truncate">{title}</span>
-                  </button>
+                <div
+                  key={tab.id}
+                  role="menuitem"
+                  tabIndex={0}
+                  aria-selected={active}
+                  className="flowr-menu-item group"
+                  onClick={() => {
+                    usePaneStore.getState().activate(tab.id)
+                    setMenu(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() }
+                  }}
+                >
+                  <Icon strokeWidth={2} style={color ? { color, opacity: 1 } : undefined} />
+                  <span className="min-w-0 flex-1 truncate">{title}</span>
                   <button
                     type="button"
                     aria-label={`Close ${title}`}
-                    onClick={() => usePaneStore.getState().closeTab(tab.id)}
-                    className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    onClick={(e) => { e.stopPropagation(); usePaneStore.getState().closeTab(tab.id) }}
+                    className="chip-btn opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
                   </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useEscapeClose, usePopupLayer } from '@/components/ui/menu';
 import { Upload, Link2, ClipboardPaste, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +12,8 @@ interface MediaUploadPopoverProps {
 }
 
 export function MediaUploadPopover({ position, onConfirm, onClose }: MediaUploadPopoverProps) {
+  usePopupLayer(true, onClose);
+  useEscapeClose(true, onClose);
   const [mode, setMode] = useState<'menu' | 'url'>('menu');
   const [urlValue, setUrlValue] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -101,7 +104,8 @@ export function MediaUploadPopover({ position, onConfirm, onClose }: MediaUpload
   return (
     <div
       ref={ref}
-      className="fixed z-[6000] w-56 popup-glass-big p-1 canvas-floating-panel"
+      data-popup-state="open"
+      className="fixed z-[6000] w-56 flowr-menu canvas-floating-panel"
       style={{ left: coords.x, top: coords.y }}
       onPointerDown={(e) => e.stopPropagation()}
     >

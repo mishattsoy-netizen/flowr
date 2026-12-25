@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { useEscapeClose, usePopupLayer } from '@/components/ui/menu';
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
@@ -45,6 +46,8 @@ const ICON_CATEGORIES: { label: string; icons: IconName[] }[] = [
 const ALL_ICONS = ICON_CATEGORIES.flatMap(c => c.icons);
 
 export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
+  usePopupLayer(true, onClose);
+  useEscapeClose(true, onClose);
   const { setEntityIcon, entities, spaces } = useStore();
   const entity = entities.find(e => e.id === entityId) ?? spaces.find(w => w.id === entityId);
   const [search, setSearch] = useState('');
@@ -110,10 +113,11 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
     <div
       ref={ref}
       className={cn(
-        "fixed z-[400] popup-glass-big p-4 w-[320px] max-h-[400px] flex flex-col ",
+        "fixed z-[400] flowr-menu w-[320px] max-h-[400px] flex flex-col",
         !ready && "invisible"
       )}
-      style={{ left: pos.x, top: pos.y }}
+      data-popup-state="open"
+      style={{ left: pos.x, top: pos.y, padding: 16 }}
     >
       {/* Search */}
       <div className="flex items-center bg-background border border-border rounded-[var(--radius-small)] px-3 py-2 mb-3 group focus-within:border-[var(--bone-70)] ">

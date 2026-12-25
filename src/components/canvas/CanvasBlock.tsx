@@ -1,6 +1,7 @@
 "use client";
 
 import { EditorBlock, useStore, generateId } from '@/data/store';
+import { useEscapeClose, usePopupLayer } from '@/components/ui/menu';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { CanvasTool } from './CanvasToolbar';
@@ -67,6 +68,8 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
   const [isRotating, setIsRotating] = useState(false);
   const [size, setSize] = useState(() => ({ width: block?.width || 280, height: block?.height || undefined as number | undefined }));
   const [showMenu, setShowMenu] = useState(false);
+  usePopupLayer(showMenu, () => setShowMenu(false));
+  useEscapeClose(showMenu, () => setShowMenu(false));
   const [isEditing, setIsEditing] = useState(false);
   const [editingLabel, setEditingLabel] = useState(false);
   const [labelDraft, setLabelDraft] = useState('');
@@ -989,7 +992,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
       ) : null}
 
       {showMenu && (
-        <div className="flowr-menu absolute top-0 right-full mr-2 z-[4000] w-48">
+        <div data-popup-state="open" className="flowr-menu absolute top-0 right-full mr-2 z-[4000] w-48">
           <button
             onClick={() => deleteCanvasBlock(block.id)}
             className="flowr-menu-item-danger"
