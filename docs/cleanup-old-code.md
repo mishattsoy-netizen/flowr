@@ -7,19 +7,15 @@ Status: in progress (another session is actively editing HeaderBar/store/chatTab
 - `AIAssistant.tsx` deleted; `Shell.tsx` no longer mounts the old right-side AI chat panel (AI backdrop, AI content wrapper and floating "Open Flowr AI" button removed; TaskInspectorPanel + shared right-panel width/resize kept).
 - `src/components/folder/FolderView.tsx` — deleted; `EntityPageRenderer` no longer maps `folder` → falls to default.
 - `src/components/workspace/SpacePage.tsx` — deleted (workspace dashboard); `EntityPageRenderer` no longer maps `workspace` → falls to default.
+- `src/components/assistant/` zero-reference pass: `ChatSkeleton.tsx` deleted (the live skeletons are `src/components/chat/ChatSkeleton.tsx`). Kept because referenced by live code: `AIAvatar`, `ChatMessage` (used by `chat/ChatConversation`, `MentionMenu`), `StatusTyping`, `ChatImage` + `ChatAudioPlayer` + `StarIcon` (imported by `ChatMessage`), `hooks/useWordReveal`, `utils/deferIncompleteBlock` (+ their tests). `ModelStatusIndicator.tsx` and `ChatInputEditable.tsx` do not exist.
+- All `/api/ai/chat/*` routes verified live: `variant` ← `chatStore.ts` (reply variants), `transcribe` ← `Composer.tsx` (voice notes), `branch` ← `vaultClient.ts`, `active`/`approval`/`card`/`dismiss-error`/`journal`/`stop` ← `chatStore` / `chatRoute` / approval bridge. Nothing to remove.
+- Widgets: all `src/components/workspace/widgets/*` are registered in `bento/registry.tsx` and power the Home Dashboard; `FoldersWidget`/`RecentWidget` are registry entries, not SpacePage-only → nothing to remove.
+- Naming audit (vault vs space vs workspace) written to `docs/DECISIONS.md` → "2026-12-25 — Naming audit: vault vs space vs workspace".
 
 ## Remaining
-1. Old right-side AI chat sidebar:
-   - (Shell + AIAssistant removal done)
-   - (store cleanup done)
-   - `src/components/assistant/components/*` mostly shared (AIAvatar, ChatMessage used by chat/memory/onboarding) — keep; check `ModelStatusIndicator.tsx`, `hooks/useWordReveal`, `utils/deferIncompleteBlock`, unused subcomponents (`ChatAudioPlayer`, `ChatImage`, `ChatInputEditable`, `ChatSkeleton`, `StarIcon`) for zero-reference before deleting.
-   - API under `src/app/api/ai/...`: keep chat endpoints used by the new chat (`/api/ai/chat`, `/api/ai/chat/inbox`, compress); verify `/api/ai/chat/variant`, `/api/ai/chat/transcribe` usage before removing.
-2. `src/components/workspace/widgets/*` + `src/components/bento/registry.tsx`: workspace widgets still power the Home Dashboard (`Dashboard.tsx` uses registry/widgets) — keep; only workspace *dashboard page* (SpacePage) is retired. Remove any widget only used by SpacePage (check FoldersWidget/RecentWidget usage in registry).
-3. Follow-up renames: entity type `workspace` → top-level folder + "Project" badge for folders with tasks; drop remaining `workspace` dashboard strings/context menu entries.
+3. Follow-up renames: entity type `workspace` → top-level folder + "Project" badge for folders with tasks; drop remaining `workspace` dashboard strings/context menu entries. See rename hazard below (blocked on: another session is editing Sidebar/store/chatTabsStore; do the pass when it's idle).
 
-4. Naming audit before renaming workspace → Folders/Projects: the user renamed concepts several times (spaces / workspaces / vaults). Verify there is no overlap or collision between:
-   - `vaults` (the vault system: vault path, vault picker, `.flowr/.env`, `vaultClient`, `useStore` vault fields, `VaultDialog`, vault switching) vs `spaces` / `spaceId` / `activeSpaceId` (the sidebar-space concept that used to be called workspaces) vs entity type `workspace` (top-level folder/project containers) vs `Workspace` strings in widgets/registry/SpacePage leftovers.
-   - Grep for `vault`, `space`, `spaceId`, `activeSpaceId`, `spaces`, `workspace`, `entityId` in store.ts/store.types.ts, Sidebar.tsx, ContextMenu.tsx, tracker (tasks), dashboard widgets, EntityPageRenderer, and any remaining `SpacePage`/`FolderView` references. Document which is which in docs/DECISIONS.md before renaming, and make sure labels in UI (sidebar section, dialogs, task fields, project badge) never say "vault" for a workspace/space or vice versa.
+4. Naming audit (vault vs space vs workspace) — **done**, lives in `docs/DECISIONS.md` ("2026-12-25 — Naming audit: vault vs space vs workspace"). It also contains the 3-step rename plan (fix copy → map Space onto workspace entities → workspace → folder) and the rule that no UI label calls a space/project a "Vault".
 
 ## Rename hazard discovered (2026-12-25)
 `workspace` and `folder` are BOTH live entity types: `vaultMappers.ts:51` maps each top-level vault directory to `type: 'workspace'`, while nested directories / in-vault folders are `type: 'folder'` (`vaultMappers.ts:90` treats both as folder-ish; `schemas.ts:61` schema type enum includes `'workspace'` but not `'folder'` for the memory/section entity record). So renaming `workspace` → `folder` is NOT a blind string replace: it must
