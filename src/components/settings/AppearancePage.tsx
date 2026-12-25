@@ -12,7 +12,8 @@ import {
   type AppearanceAccent,
   type AppearanceSettings,
 } from "@/data/appearanceSettings";
-import { AlignJustify, Check, Circle, Feather, Minus, Percent, Rows3, Type } from "lucide-react";
+import { AlignJustify, Check, Circle, Feather, FileText, Minus, Percent, Rows3, Type } from "lucide-react";
+import { PAGE_ICON_COLORS } from "@/lib/entityColors";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { cn } from "@/lib/utils";
 import {
@@ -211,11 +212,28 @@ export function AppearancePage() {
           checked={appearance.reduce_motion}
           onChange={(v) => void save({ reduce_motion: v })}
         />
-        <SettingsToggleRow
+        <SettingsRow
           title="Colored sidebar icons"
-          description="Color note, canvas and interactive icons in the sidebar the same way as tabs."
-          checked={appearance.sidebar_colored_icons}
-          onChange={(v) => void save({ sidebar_colored_icons: v })}
+          description="Colored gives note, canvas and interactive icons in the sidebar the same colors as tabs. Mono keeps them in the plain text color."
+          control={
+            <Segmented
+              ariaLabel="Colored sidebar icons"
+              value={appearance.sidebar_colored_icons ? "colored" : "mono"}
+              onChange={(v) => void save({ sidebar_colored_icons: v === "colored" })}
+              options={[
+                {
+                  value: "colored",
+                  label: "Colored",
+                  icon: <FileText className="h-3.5 w-3.5" strokeWidth={2} style={{ color: PAGE_ICON_COLORS.note }} />,
+                },
+                {
+                  value: "mono",
+                  label: "Mono",
+                  icon: <FileText className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />,
+                },
+              ]}
+            />
+          }
         />
       </SettingsSection>
 

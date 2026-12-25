@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
+  Code,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -16,6 +17,7 @@ import {
   FolderOpen,
   GitBranch,
   Loader2,
+  MessageCircle,
   Minimize2,
   Mic,
   Plus,
@@ -1115,8 +1117,8 @@ export function Composer(props: ComposerProps) {
                 void localClient.patchConfig({ ui: { chat: { mode } } }).catch(() => {})
               }}
               options={[
-                { value: 'chat' as const, label: 'Chat' },
-                { value: 'code' as const, label: 'Code' },
+                { value: 'chat' as const, label: 'Chat', icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: 'code' as const, label: 'Code', icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           </Tooltip>

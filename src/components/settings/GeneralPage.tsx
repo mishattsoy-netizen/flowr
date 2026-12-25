@@ -5,6 +5,7 @@ import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient } from "@/data/localClient";
 import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
 import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Segmented, Select, TextInput } from "./kit";
+import { Code, MessageCircle } from "lucide-react";
 import { SEARCH_ENGINES, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 
 /** Settings → General: name, startup behaviour, delete confirmation + saved chat card preferences. */
@@ -205,8 +206,8 @@ export function GeneralPage() {
               value={chatSettings.mode}
               onChange={(v) => void saveChat({ mode: v === "code" ? "code" : "chat" })}
               options={[
-                { value: "chat", label: "Chat" },
-                { value: "code", label: "Code" },
+                { value: "chat", label: "Chat", icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "code", label: "Code", icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
