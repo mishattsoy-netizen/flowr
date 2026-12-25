@@ -453,7 +453,7 @@ export function SplitDocStrip({
                       'flex-1 min-w-0 font-normal',
                       active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]',
                     )}
-                    style={TAB_TEXT_STYLE}
+                    style={showStatus ? { ...TAB_TEXT_STYLE, top: 1.5 } : TAB_TEXT_STYLE}
                   />
                   <div className="flex items-center gap-1 shrink-0">
                     <div
