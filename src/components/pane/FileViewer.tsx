@@ -424,7 +424,7 @@ function MissingFile({ path, onRecheck }: { path: string; onRecheck: () => void 
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-6 py-8">
       <div className="flex w-full max-w-[440px] flex-col items-center gap-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bone-6)]">
-          <FileX className="h-[22px] w-[22px] text-[var(--bone-40)]" strokeWidth={1.7} />
+          <FileX className="h-[22px] w-[22px] text-[var(--bone-30)]" strokeWidth={1.7} />
         </div>
         <div className="flex flex-col items-center gap-2">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--bone-90)]">This file isn&apos;t here anymore</p>
