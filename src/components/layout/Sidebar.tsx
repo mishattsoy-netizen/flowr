@@ -448,7 +448,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const sidebarTab = useStore(state => state.sidebarTab);
   const sidebarSplitLeftId = useStore(state => state.splitViewLeftId);
   const sidebarCtxId = splitViewActive
-    ? (splitActiveColumn === 'right' ? (splitViewRightId ?? activeEntityId) : (sidebarSplitLeftId ?? activeEntityId))
+    ? (((splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat') ? 'chat' : 'home')
     : (sidebarTab === 'chat' ? 'chat' : 'dashboard');
 
   const toggleSidebar = useStore(state => state.toggleSidebar);
@@ -1407,7 +1407,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   const tabIndex = tab.id === 'chat' ? 1 : 0;
                   // Split keeps the column-focus pill; fullscreen uses the independent sidebar
                   // section tab so header tab focus and sidebar tab never drive each other.
-                  if (splitViewActive) return ((sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? 1 : 0) === tabIndex;
+                  if (splitViewActive) return (sidebarCtxId === 'chat' ? 1 : 0) === tabIndex;
                   return (sidebarTab === 'chat' ? 1 : 0) === tabIndex;
                 })();
                 return (
@@ -1417,9 +1417,23 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     isActive={isActive}
                     onClick={() => {
                       if (splitViewActive) {
-                        const chatOnRight = splitViewRightId === 'chat' || splitViewRightId === 'brain';
-                        const chatCol: 'left' | 'right' = chatOnRight ? 'right' : (sidebarSplitLeftId === 'chat' || sidebarSplitLeftId === 'brain' ? 'left' : 'right');
-                        useStore.getState().setSplitActiveColumn(tab.id === 'chat' ? chatCol : (chatCol === 'right' ? 'left' : 'right'));
+                        const st = useStore.getState();
+                        // Chat is ONLY the actual chat column — Memory (brain) and file previews
+                        // are workspace content and must never be mistaken for chat.
+                        const chatCol: 'left' | 'right' | null =
+                          st.splitViewLeftId === 'chat'
+                            ? 'left'
+                            : st.splitViewRightId === 'chat'
+                              ? 'right'
+                              : null;
+                        if (tab.id === 'chat') {
+                          const target = chatCol ?? (st.splitChatSide === 'left' ? 'left' : 'right');
+                          useStore.getState().setSplitActiveColumn(target);
+                        } else {
+                          const target =
+                            chatCol === 'left' ? 'right' : chatCol === 'right' ? 'left' : st.splitActiveColumn;
+                          useStore.getState().setSplitActiveColumn(target);
+                        }
                         clearSelectedSidebarIds();
                         return;
                       }
@@ -1445,7 +1459,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             <div className="flex-1 min-h-0" />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              {(sidebarCtxId === 'chat' || sidebarCtxId === 'brain') ? (
+              {(sidebarCtxId === 'chat') ? (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     {(() => {
