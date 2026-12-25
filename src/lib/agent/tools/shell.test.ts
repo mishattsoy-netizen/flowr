@@ -211,6 +211,50 @@ describe('run_command tool', () => {
     expect(seen[0].description).toBe('Test command used by shell tests')
   })
 
+  it('per-chat approval override replaces shell.mode for the turn (ask → auto skips the prompt, auto → ask prompts)', async () => {
+    const cfgAsk = makeRepo({ shell: { mode: 'ask' } })
+    const toolAsk = createRunCommandTool({ repo: cfgAsk })
+    let asked = 0
+    const auto = JSON.parse(
+      await run(
+        toolAsk,
+        { command: node("process.stdout.write('override-auto')") },
+        {
+          vaultDir,
+          approvalModeOverride: 'auto',
+          requestApproval: async () => {
+            asked += 1
+            return 'deny' as ApprovalDecision
+          },
+        },
+      ),
+    )
+    expect(auto.stdout).toBe('override-auto')
+    expect(asked).toBe(0)
+    expect(cfgAsk.current().shell.mode).toBe('ask')
+
+    const cfgAuto = makeRepo({ shell: { mode: 'auto' } })
+    const toolAuto = createRunCommandTool({ repo: cfgAuto })
+    let asked2 = 0
+    const denied = JSON.parse(
+      await run(
+        toolAuto,
+        { command: node("process.stdout.write('should-not-run')") },
+        {
+          vaultDir,
+          approvalModeOverride: 'ask',
+          requestApproval: async () => {
+            asked2 += 1
+            return 'deny' as ApprovalDecision
+          },
+        },
+      ),
+    )
+    expect(denied.error).toMatch(/User denied/)
+    expect(asked2).toBe(1)
+    expect(cfgAuto.current().shell.mode).toBe('auto')
+  })
+
   it('requires a plain-language description before running or asking for approval', async () => {
     const repo = makeRepo({ shell: { mode: 'ask' } })
     const tool = createRunCommandTool({ repo })

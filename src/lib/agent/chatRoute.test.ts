@@ -334,6 +334,24 @@ describe('chat route — plain answers and transcripts', () => {
     expect(last.meta?.tokens).toMatchObject({ promptTokens: 80, completionTokens: 10, cachedPromptTokens: 40 })
   })
 
+  it('applies the per-chat approval override: approvalMode auto runs run_command without an approval card', async () => {
+    const m = scriptedModel([
+      {
+        toolCalls: [
+          toolCall('c1', 'run_command', { command: 'echo flowr-approval', description: 'Prints a marker line' }),
+        ],
+      },
+      { text: 'Ran it.' },
+    ])
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'run the echo marker', approvalMode: 'auto' }))
+    const { frames, done } = await readSse(res)
+    expect(done).toBe(true)
+    expect(frames.some((f) => f.type === 'approval_request')).toBe(false)
+    const result = frames.find((f) => f.type === 'tool_result') as { ok?: boolean; name?: string } | undefined
+    expect(result).toMatchObject({ name: 'run_command', ok: true })
+  })
+
   it('falls back to estimated tokens when a provider omits usage events', async () => {
     const m = scriptedModel([{ text: 'Local answer without usage frames' }])
     const { chat } = handlers(m.client)

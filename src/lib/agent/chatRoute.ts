@@ -402,6 +402,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const bodyThinking: boolean | undefined = typeof body.thinking === 'boolean' ? body.thinking : undefined
     // Per-chat preset override (localStorage in the renderer); otherwise flowr.yaml agent.preset.
     const chatPreset = body.agentPreset === 'light' || body.agentPreset === 'default' || body.agentPreset === 'max' ? body.agentPreset : null
+    // Per-chat shell approval override (5m.8d); otherwise flowr.yaml shell.mode.
+    const approvalMode: 'ask' | 'allowlist' | 'auto' | null =
+      body.approvalMode === 'ask' || body.approvalMode === 'allowlist' || body.approvalMode === 'auto' ? body.approvalMode : null
 
     const encoder = new TextEncoder()
     // Approval requests created by this turn — denied when the stream ends or closes.
@@ -1191,7 +1194,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             thinking,
             suppressInitialStatus: true,
             slowFirstTokenMs: localProvider ? 0 : 20_000,
-            context: { vaultDir, approved },
+            context: { vaultDir, approved, ...(approvalMode ? { approvalMode } : {}) },
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             if (ev.type !== 'status') stopPoll()

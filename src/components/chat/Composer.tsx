@@ -16,6 +16,7 @@ import {
   FolderOpen,
   GitBranch,
   Loader2,
+  Minimize2,
   Mic,
   Plus,
   RefreshCw,
@@ -28,7 +29,7 @@ import {
 import { cn } from '@/lib/utils'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
 import { Segmented } from '@/components/settings/kit'
-import { useChatStore, type ModelSelection } from '@/data/chatStore'
+import { useChatStore, type ApprovalMode, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
 import type { EffortLevel } from '@/lib/agent/models/types'
@@ -37,7 +38,7 @@ import { DANGER_AT, formatTokens, meterInfo, toneColor } from '@/lib/chat/meter'
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder'
 import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
-import { TONES } from '@/lib/palette'
+import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
@@ -55,6 +56,14 @@ import {
 
 const PANEL = 'flowr-menu absolute z-50'
 const ROW = 'flowr-menu-item disabled:cursor-default'
+
+/** Per-chat shell approval modes (5m.8d) — mirrors flowr.yaml `shell.mode` (Settings → System). */
+const APPROVAL_MODES: ApprovalMode[] = ['ask', 'allowlist', 'auto']
+const APPROVAL_META: Record<ApprovalMode, { label: string; desc: string }> = {
+  ask: { label: 'Ask', desc: 'Every shell command needs your approval.' },
+  allowlist: { label: 'Allowlist', desc: 'Only programs on the allow list run without asking.' },
+  auto: { label: 'Auto', desc: 'Shell commands run without asking — dangerous commands stay blocked.' },
+}
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
 export type ComposerAttachment = AttachmentMeta
@@ -183,10 +192,6 @@ function modelSections(cfg: LocalConfigState | null): ModelSection[] {
 
 // ── Context ring ────────────────────────────────────────────────────────────
 
-/** 175600 → "175.6K" (uppercase K, matches the context card). */
-function fmtContext(n: number): string {
-  return formatTokens(n).replace(/k$/, 'K')
-}
 
 function ContextRing({
   usage,
@@ -250,22 +255,23 @@ function ContextRing({
   const canCompress = info.pct >= 5
   const compressOff = !onCompress || disabled || compressing || !canCompress
 
-  // Context card categories (same palette as the app tones): Chat = history estimate,
-  // Files = vault guide + skills, Tools = tool schemas, System = instructions + dynamic,
-  // Memory = memories. Falls back to a single Chat block while the breakdown loads.
+  // Prompt breakdown with the app's budget palette (same segments as the Memory page).
   const seg = breakdown?.segments
   const contextSegments = seg
     ? [
-        { key: 'chat', label: 'Chat', tokens: Math.max(0, estimateTokens), color: TONES.blue },
-        { key: 'files', label: 'Files', tokens: Math.max(0, seg.vaultGuide) + Math.max(0, seg.skills), color: TONES.purple },
-        { key: 'tools', label: 'Tools', tokens: Math.max(0, seg.systemAndTools), color: TONES.orange },
-        { key: 'system', label: 'System', tokens: Math.max(0, seg.instructions) + Math.max(0, seg.dynamic), color: TONES.amber },
-        { key: 'memory', label: 'Memory', tokens: Math.max(0, seg.memories), color: TONES.green },
+        {
+          key: 'system',
+          label: 'System & tools',
+          tokens: Math.max(0, seg.systemAndTools) + Math.max(0, seg.dynamic),
+          color: BUDGET_COLORS.system,
+        },
+        { key: 'vault', label: 'Vault guide', tokens: Math.max(0, seg.vaultGuide), color: BUDGET_COLORS.vaultGuide },
+        { key: 'instructions', label: 'Instructions', tokens: Math.max(0, seg.instructions), color: BUDGET_COLORS.instructions },
+        { key: 'skills', label: 'Skills', tokens: Math.max(0, seg.skills), color: BUDGET_COLORS.skills },
+        { key: 'memories', label: 'Memories', tokens: Math.max(0, seg.memories), color: BUDGET_COLORS.memories },
+        { key: 'history', label: 'History', tokens: Math.max(0, estimateTokens), color: BUDGET_COLORS.history },
       ]
-    : [{ key: 'chat', label: 'Chat', tokens: Math.max(0, info.used), color: TONES.blue }]
-  const safeWin = Math.max(1, info.window)
-  const usedTotal = contextSegments.reduce((n, sgm) => n + sgm.tokens, 0)
-  const freeTokens = Math.max(0, safeWin - usedTotal)
+    : [{ key: 'history', label: 'History', tokens: Math.max(0, info.used), color: BUDGET_COLORS.history }];
 
   return (
     <div ref={rootRef} className="relative flex items-center">
@@ -325,19 +331,20 @@ function ContextRing({
         <div
           data-popup-state="open"
           data-popup-dir="up"
-          className="absolute bottom-full left-1/2 z-50 mb-2 flex w-[300px] flex-col rounded-[16px] border border-[var(--bone-12)] bg-[var(--app-panel)] p-3.5 shadow-[0_12px_32px_var(--popup-shadow-color)]"
-          // marginLeft instead of -translate-x-1/2: the shared rise animation owns `translate`.
-          style={{ marginLeft: -150 }}
+          // Shell = the shared popup tokens (radius / border / panel / shadow); marginLeft instead of
+          // -translate-x-1/2 because the rise animation owns `translate`.
+          className="absolute bottom-full left-1/2 z-50 mb-2 flex w-[288px] flex-col rounded-[var(--menu-radius)] border border-[var(--bone-12)] bg-[var(--app-panel)] p-3 shadow-[0_4px_12px_var(--popup-shadow-color)]"
+          style={{ marginLeft: -144 }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-medium leading-none text-[var(--bone-100)]">Context</span>
+            <span className="text-[13.5px] font-medium leading-none text-[var(--bone-100)]">Context</span>
             <Tooltip
               content={
                 !canCompress
                   ? 'Needs at least 5% of context used.'
                   : compressing
-                    ? 'Compacting…'
-                    : `Summarise older messages. Auto-compress runs at ${threshold}%.`
+                    ? 'Compressing…'
+                    : 'Summarise older messages into a shorter summary.'
               }
             >
               <button
@@ -345,59 +352,54 @@ function ContextRing({
                 onClick={onCompress}
                 disabled={compressOff}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium leading-none transition-opacity duration-150 btn-pop',
-                  'bg-[var(--bone-100)] text-[var(--app-panel)]',
-                  compressOff ? 'cursor-not-allowed opacity-35' : 'hover:opacity-90',
+                  'inline-flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[12.5px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out btn-pop',
+                  compressOff ? 'cursor-not-allowed opacity-35' : 'hover:brightness-110',
                 )}
               >
-                {compressing ? <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} /> : null}
-                {compressing ? 'Compacting…' : 'Compact'}
+                {compressing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                ) : (
+                  <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                )}
+                {compressing ? 'Compressing…' : 'Compact'}
               </button>
             </Tooltip>
           </div>
 
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-[30px] font-medium leading-none tracking-[-0.02em] tabular-nums text-[var(--bone-100)]">
-              {fmtContext(info.used)}
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="text-[22px] font-medium leading-none tracking-[-0.01em] tabular-nums text-[var(--bone-100)]">
+              {formatTokens(info.used)}
             </span>
-            <span className="text-[13px] font-medium leading-none text-[var(--bone-35)]">of {fmtContext(info.window)}</span>
+            <span className="text-[12.5px] font-medium leading-none text-[var(--bone-35)]">
+              of {formatTokens(info.window)} · {Math.round(info.pct)}%
+            </span>
           </div>
 
-          <div className="mt-3.5 flex h-[38px] w-full items-stretch gap-[3px]" role="img" aria-label={`Context usage: ${info.compact}`}>
-            {contextSegments.map(seg => (
-              <Tooltip key={seg.key} content={`${seg.label}: ${fmtContext(seg.tokens)} tokens`} delay={250}>
-                <span
-                  className={cn('h-full min-w-[3px] shrink-0 rounded-[5px]')}
-                  style={{ width: `${Math.min(100, (seg.tokens / safeWin) * 100)}%`, backgroundColor: seg.color }}
-                />
-              </Tooltip>
-            ))}
-            {freeTokens > 0 ? (
-              <span
-                className="h-full min-w-[3px] shrink-0 rounded-[5px] bg-[var(--bone-6)]"
-                style={{ width: `${Math.min(100, (freeTokens / safeWin) * 100)}%` }}
-              />
-            ) : null}
-          </div>
-
-          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-            {contextSegments.map(seg => (
-              <Tooltip key={seg.key} content={`${seg.label}: ${fmtContext(seg.tokens)} tokens`} delay={250}>
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium leading-none text-[var(--bone-90)]">
-                  <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: seg.color }} aria-hidden="true" />
-                  {seg.label}
-                </span>
-              </Tooltip>
-            ))}
-          </div>
+          <BudgetBar
+            className="mt-3"
+            total={info.window}
+            ariaLabel="Context token breakdown"
+            segments={contextSegments}
+          />
 
           {info.tone !== 'ok' ? (
-            <p className={cn('mt-2.5 text-[12px] leading-snug', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
+            <p className={cn('mt-2 text-[12px] leading-snug', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
               {info.tone === 'danger'
                 ? `Auto-compress kicks in at ${threshold}% — older rounds are summarised.`
                 : `Shortening older tool results above ${threshold}%.`}
             </p>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              useStore.getState().openModal({ kind: 'settings', tab: 'models' })
+            }}
+            className="mt-2.5 self-start text-left text-[11.5px] leading-none text-[var(--bone-35)] transition-colors hover:text-[var(--bone-70)]"
+          >
+            Auto-compress at {threshold}%
+          </button>
         </div>
       ) : null}
     </div>
@@ -432,17 +434,21 @@ export function Composer(props: ComposerProps) {
   const plusPresence = usePopupPresence(openMenu === 'plus')
   const [effortOpen, setEffortOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [approvalOpen, setApprovalOpen] = useState(false)
   const [effortPos, setEffortPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
   const [agentPos, setAgentPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
+  const [approvalPos, setApprovalPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
   // Only one floating popup at a time: opening this menu closes any other open popup.
   usePopupLayer(openMenu !== null, () => setOpenMenu(null))
   // Escape closes an open submenu first; with only the main menu open it closes the menu.
   useEscapeClose(openMenu !== null, () => {
-    if (effortOpen || agentOpen) {
+    if (effortOpen || agentOpen || approvalOpen) {
       setEffortOpen(false)
       setAgentOpen(false)
+      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
+      setApprovalPos(null)
     } else {
       setOpenMenu(null)
     }
@@ -463,6 +469,8 @@ export function Composer(props: ComposerProps) {
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
   const agentPreset = useChatStore((s) => s.agentPreset)
   const setAgentPreset = useChatStore((s) => s.setAgentPreset)
+  const approvalOverride = useChatStore((s) => s.approvalOverride)
+  const setApprovalOverride = useChatStore((s) => s.setApprovalOverride)
   const effectivePreset: AgentPresetId = agentPreset ?? vaultAgentPreset
   const replyTo = useChatStore((s) => s.replyTo)
   const setReplyTo = useChatStore((s) => s.setReplyTo)
@@ -517,6 +525,8 @@ export function Composer(props: ComposerProps) {
     const openPicker = () => {
       setEffortOpen(false)
       setAgentOpen(false)
+      setApprovalOpen(false)
+      setApprovalPos(null)
       setOpenMenu('model')
       setModelView('models')
       setQuery('')
@@ -535,8 +545,10 @@ export function Composer(props: ComposerProps) {
     const closeSubs = () => {
       setEffortOpen(false)
       setAgentOpen(false)
+      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
+      setApprovalPos(null)
     }
     window.addEventListener('resize', closeSubs)
     window.addEventListener('scroll', closeSubs, true)
@@ -564,8 +576,10 @@ export function Composer(props: ComposerProps) {
         setOpenMenu(null)
         setEffortOpen(false)
         setAgentOpen(false)
+        setApprovalOpen(false)
         setEffortPos(null)
         setAgentPos(null)
+        setApprovalPos(null)
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -677,29 +691,42 @@ export function Composer(props: ComposerProps) {
     clearSubTimers()
     setEffortOpen(false)
     setAgentOpen(false)
+    setApprovalOpen(false)
     setEffortPos(null)
     setAgentPos(null)
+    setApprovalPos(null)
   }
-  const openSubNow = (which: 'effort' | 'agent', row: HTMLElement) => {
+  const openSubNow = (which: 'effort' | 'agent' | 'approval', row: HTMLElement) => {
     clearSubTimers()
     if (which === 'effort') {
       setEffortPos(placeSubmenu(row, 172, cap.levels.length * 31 + 10))
       setAgentOpen(false)
+      setApprovalOpen(false)
       setAgentPos(null)
+      setApprovalPos(null)
       setEffortOpen(true)
-    } else {
+    } else if (which === 'agent') {
       setAgentPos(placeSubmenu(row, 148, PRESET_IDS.length * 31 + 10))
       setEffortOpen(false)
+      setApprovalOpen(false)
       setEffortPos(null)
+      setApprovalPos(null)
       setAgentOpen(true)
+    } else {
+      setApprovalPos(placeSubmenu(row, 216, (APPROVAL_MODES.length + 1) * 31 + 18))
+      setEffortOpen(false)
+      setAgentOpen(false)
+      setEffortPos(null)
+      setAgentPos(null)
+      setApprovalOpen(true)
     }
   }
-  const submenuEnter = (which: 'effort' | 'agent', row: HTMLElement) => {
+  const submenuEnter = (which: 'effort' | 'agent' | 'approval', row: HTMLElement) => {
     if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
-    if (which === 'effort' ? effortOpen : agentOpen) return
+    if (which === 'effort' ? effortOpen : which === 'agent' ? agentOpen : approvalOpen) return
     if (subOpenTimer.current) clearTimeout(subOpenTimer.current)
-    // Instant switch: with the other submenu already open, hover swaps straight over.
-    if (effortOpen || agentOpen) { openSubNow(which, row); return }
+    // Instant switch: with another submenu already open, hover swaps straight over.
+    if (effortOpen || agentOpen || approvalOpen) { openSubNow(which, row); return }
     subOpenTimer.current = setTimeout(() => {
       subOpenTimer.current = null
       openSubNow(which, row)
@@ -712,8 +739,10 @@ export function Composer(props: ComposerProps) {
       subCloseTimer.current = null
       setEffortOpen(false)
       setAgentOpen(false)
+      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
+      setApprovalPos(null)
     }, 150)
   }
   const submenuStay = () => {
@@ -1239,6 +1268,84 @@ export function Composer(props: ComposerProps) {
                                 </Tooltip>
                               )
                             })}
+                          </div>,
+                          document.body,
+                        )
+                      : null}
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      className={cn(ROW, approvalOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
+                      onMouseEnter={(e) => submenuEnter('approval', e.currentTarget)}
+                      onMouseLeave={submenuLeave}
+                      onClick={(e) => {
+                        if (approvalOpen) { closeSubsNow(); return }
+                        openSubNow('approval', e.currentTarget)
+                      }}
+                    >
+                      <span className="flex-1 font-medium">Approvals</span>
+                      <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
+                        {approvalOverride
+                          ? `${APPROVAL_META[approvalOverride].label} (this chat)`
+                          : APPROVAL_META[(cfg?.shell?.mode ?? 'ask') as ApprovalMode].label}
+                      </span>
+                      <ChevronRight className={ICON} strokeWidth={2} />
+                    </button>
+                    {approvalOpen && approvalPos && typeof document !== 'undefined'
+                      ? createPortal(
+                          <div
+                            data-flowr-model-submenu
+                            data-popup-state="open"
+                            className={cn(PANEL, 'fixed z-[70] w-[216px]')}
+                            style={{ left: approvalPos.left, top: approvalPos.top }}
+                            onMouseEnter={submenuStay}
+                            onMouseLeave={submenuLeave}
+                          >
+                            <span
+                              className="flowr-submenu-bridge"
+                              data-side={approvalPos.side}
+                              aria-hidden="true"
+                            />
+                            {APPROVAL_MODES.map((mode) => {
+                              const effective = approvalOverride ?? ((cfg?.shell?.mode ?? 'ask') as ApprovalMode)
+                              const active = mode === effective
+                              return (
+                                <Tooltip key={mode} content={APPROVAL_META[mode].desc} delay={400} ignoreSuppression>
+                                  <button
+                                    type="button"
+                                    className={ROW}
+                                    onClick={() => {
+                                      setApprovalOverride(mode)
+                                      closeSubsNow()
+                                      setOpenMenu(null)
+                                    }}
+                                  >
+                                    <span className="flex-1">{APPROVAL_META[mode].label}</span>
+                                    {approvalOverride === null && active ? (
+                                      <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Settings</span>
+                                    ) : null}
+                                    {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
+                                  </button>
+                                </Tooltip>
+                              )
+                            })}
+                            <div className="flowr-menu-divider" />
+                            <button
+                              type="button"
+                              className={cn(ROW, approvalOverride === null && 'cursor-default')}
+                              disabled={approvalOverride === null}
+                              onClick={() => {
+                                setApprovalOverride(null)
+                                closeSubsNow()
+                                setOpenMenu(null)
+                              }}
+                            >
+                              <span className="flex-1">Use Settings default</span>
+                              {approvalOverride === null ? (
+                                <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} />
+                              ) : null}
+                            </button>
                           </div>,
                           document.body,
                         )

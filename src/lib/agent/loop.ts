@@ -222,6 +222,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       signal,
       chatId: turn.chatId,
       requestApproval: turn.context?.approved,
+      approvalModeOverride: turn.context?.approvalMode,
       emit,
     }
 

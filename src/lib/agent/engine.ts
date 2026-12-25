@@ -36,6 +36,8 @@ export interface AgentTurn {
     vaultDir?: string
     /** Approval bridge for guarded tools (run_command) — resolves once the user decides. */
     approved?: (req: ApprovalRequest) => Promise<ApprovalDecision>
+    /** Per-chat shell approval mode override (5m.8d) — replaces flowr.yaml `shell.mode` for this turn. */
+    approvalMode?: import('./shell/policy').ShellMode
   }
 }
 
@@ -117,6 +119,8 @@ export interface ToolContext {
   chatId?: string
   requestApproval?: (req: ApprovalRequest) => Promise<ApprovalDecision>
   emit?: (event: AgentEvent) => void
+  /** Per-chat shell approval mode override (5m.8d) — takes precedence over flowr.yaml `shell.mode`. */
+  approvalModeOverride?: import('./shell/policy').ShellMode
 }
 
 /**

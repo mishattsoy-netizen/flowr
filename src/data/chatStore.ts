@@ -219,6 +219,8 @@ function splitQuote(content: string): { quote?: { author: 'you' | 'flowr'; text:
 }
 
 export type ChatAgentPreset = 'light' | 'default' | 'max'
+/** Shell approval mode (Settings → System `shell.mode`); a per-chat override lives in the composer picker. */
+export type ApprovalMode = 'ask' | 'allowlist' | 'auto'
 
 /** Per-chat agent preset override lives in localStorage (never in the vault). */
 function chatPresetStorageKey(mode: string, chatId: string | null): string {
@@ -348,6 +350,8 @@ export interface ChatState {
   vaultAgentPreset: ChatAgentPreset
   /** Per-chat agent preset override (localStorage); null = use the vault preset. */
   agentPreset: ChatAgentPreset | null
+  /** Per-chat shell approval override (5m.8d); null = flowr.yaml `shell.mode`. Resets on chat switch/restart. */
+  approvalOverride: ApprovalMode | null
   /** Real context window reported by the server for the current model (null = default). */
   contextWindow: number | null
   /** Message the composer is currently replying to (quote strip above the input). */
@@ -393,6 +397,7 @@ export interface ChatState {
   setChatSettings: (patch: Partial<ChatDisplaySettings>) => void
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
   setAgentPreset: (preset: ChatAgentPreset | null) => void
+  setApprovalOverride: (mode: ApprovalMode | null) => void
   /** Answer a pending run_command approval (POST /api/ai/chat/approval). */
   resolveApproval: (id: string, decision: ApprovalChoice) => Promise<void>
   /** Persist + show a resolved in-chat card summary (questionnaire / deletion). */
@@ -1103,6 +1108,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     recovery: null,
     vaultAgentPreset: 'default',
     agentPreset: null,
+    approvalOverride: null,
     contextWindow: null,
     replyTo: null,
     autoCompressAt: 0.9,
@@ -1213,6 +1219,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         recovery: null,
         ...newChatModel(st),
         agentPreset: readStoredPreset(chatPresetStorageKey('new', null)),
+        approvalOverride: null,
       })
     },
 
@@ -1243,6 +1250,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         sessions,
         ...newChatModel(st),
         agentPreset: readStoredPreset(chatPresetStorageKey('temp', null)),
+        approvalOverride: null,
       })
     },
 
@@ -1283,6 +1291,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           recovery: null,
           sessions,
           agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
+          approvalOverride: null,
         })
         return
       }
@@ -1316,6 +1325,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           recovery: null,
           sessions: nextSessions,
           agentPreset: readStoredPreset(chatPresetStorageKey('chat', id)),
+          approvalOverride: null,
         })
         const attached = await attachActiveTurn(id)
         if (!attached && get().activeChatId === id) await loadRecoveryFor(id)
@@ -1454,6 +1464,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),
             ...(typeof s.modelSelection?.thinking === 'boolean' ? { thinking: s.modelSelection.thinking } : {}),
             ...(s.agentPreset ? { agentPreset: s.agentPreset } : {}),
+            ...(s.approvalOverride ? { approvalMode: s.approvalOverride } : {}),
             ...(opts?.attachments?.length ? { attachments: opts.attachments.map((a) => ({ id: a.id })) } : {}),
             ...(currentChatId ? { chatId: currentChatId } : {}),
             ...(s.mode === 'temp' ? { isTempChat: true, history } : {}),
@@ -2462,6 +2473,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const key = chatPresetStorageKey(s.mode, s.activeChatId)
       writeStoredPreset(key, preset)
       set({ agentPreset: preset })
+    },
+
+    setApprovalOverride: (mode) => {
+      set({ approvalOverride: mode })
     },
 
     resolveApproval: async (id, decision) => {

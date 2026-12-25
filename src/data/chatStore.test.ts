@@ -199,6 +199,40 @@ describe('chat store helpers', () => {
 // ── send() ──────────────────────────────────────────────────────────────────
 
 describe('send()', () => {
+  it('sends the per-chat approval override and resets it when the chat changes (5m.8d)', async () => {
+    const calls = mockFetch((c) => {
+      if (c.url === '/api/ai/chat') {
+        return sse([
+          { content: 'ok' },
+          { type: 'done', content: '', final: 'ok', model: 'fake · test', toolResults: [], chatId: 'k_approval', chatPath: 'chats/x.md', steps: 1 },
+        ])
+      }
+      if (c.url === '/api/vault/chats') return json({ chats: [summary('k_approval', '2026-12-20T12:00:00.000Z')] })
+      if (c.url.startsWith('/api/vault/chats/')) return json({ error: 'not found' }, 404)
+      return json({ error: 'unexpected' }, 500)
+    })
+
+    useChatStore.getState().newChat()
+    expect(useChatStore.getState().approvalOverride).toBeNull()
+    useChatStore.getState().setApprovalOverride('auto')
+    await useChatStore.getState().send('run it')
+    const first = (calls.find((c) => c.url === '/api/ai/chat')?.body ?? {}) as { approvalMode?: string }
+    expect(first.approvalMode).toBe('auto')
+    expect(useChatStore.getState().approvalOverride).toBe('auto')
+
+    // Switching chats clears the override; the next request falls back to Settings.
+    useChatStore.getState().newChat()
+    expect(useChatStore.getState().approvalOverride).toBeNull()
+    await useChatStore.getState().send('fresh chat')
+    const second = (calls.filter((c) => c.url === '/api/ai/chat')[1]?.body ?? {}) as { approvalMode?: string }
+    expect(second).not.toHaveProperty('approvalMode')
+
+    // Temp chat resets as well.
+    useChatStore.getState().setApprovalOverride('allowlist')
+    useChatStore.getState().startTempChat()
+    expect(useChatStore.getState().approvalOverride).toBeNull()
+  })
+
   it('streams a turn into SSE frames, settles tools and persists the new chat id', async () => {
     const calls = mockFetch((c) => {
       if (c.url === '/api/ai/chat') {

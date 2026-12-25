@@ -379,7 +379,9 @@ async function runPolicyGate(
   }
 
   const cfg = await deps.repo.getConfig()
-  const policy: ShellPolicy = shellPolicyFromConfig(cfg.shell)
+  const basePolicy: ShellPolicy = shellPolicyFromConfig(cfg.shell)
+  // Per-chat override (5m.8d): only the mode changes; allow/deny lists and timeout stay from flowr.yaml.
+  const policy: ShellPolicy = ctx.approvalModeOverride ? { ...basePolicy, mode: ctx.approvalModeOverride } : basePolicy
   const extraRoots = Array.isArray(cfg.files?.roots) ? cfg.files.roots : []
   const work = await resolveAllowedWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined, extraRoots)
   if (!work.ok) return { ok: false, output: JSON.stringify({ error: work.error }) }
