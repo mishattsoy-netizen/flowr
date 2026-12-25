@@ -1255,10 +1255,10 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                 <span
                   key={tag}
                   className={cn(
-                    'group/tag inline-flex h-6 items-center gap-1 rounded-[8px] pl-2 text-[12px] font-medium transition-colors',
+                    'group/tag inline-flex h-6 items-center rounded-[8px] pl-2 text-[12px] font-medium transition-[background-color,color,padding-right] duration-150 ease-out',
                     editingTag === tag
                       ? 'bg-[var(--bone-10)] pr-2 text-[var(--bone-100)]'
-                      : 'bg-[var(--bone-6)] pr-2 text-[var(--bone-70)] hover:pr-1',
+                      : 'bg-[var(--bone-6)] pr-2 text-[var(--bone-70)] group-hover/tag:pr-1.5',
                   )}
                 >
                   {editingTag === tag ? (
@@ -1302,7 +1302,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                           allTags.filter((t) => t !== tag),
                         )
                       }
-                      className="hidden h-4 w-4 items-center justify-center rounded-[4px] text-[var(--bone-35)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] group-hover/tag:inline-flex"
+                      className="pointer-events-none ml-0 flex h-4 w-0 shrink-0 items-center justify-center overflow-hidden rounded-[4px] text-[var(--bone-35)] opacity-0 transition-[width,opacity,margin] duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] group-hover/tag:pointer-events-auto group-hover/tag:ml-1 group-hover/tag:w-4 group-hover/tag:opacity-100"
                     >
                       <X className="h-2.5 w-2.5" strokeWidth={2.5} />
                     </button>
