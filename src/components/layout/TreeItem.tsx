@@ -4,7 +4,7 @@ import { Entity, EntityType, useStore, generateId, AppTask } from '@/data/store'
 import { focusedEntityId } from '@/lib/splitLayout';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
-import { selectSidebarEntity } from '@/lib/sidebarNavigation';
+import { selectSidebarEntity, openEntityInNewTab } from '@/lib/sidebarNavigation';
 import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreVertical, StarOff, Tag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
@@ -950,11 +950,11 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {
-    if (e.button === 1) { // Middle click — add to opened tabs (like a browser background tab)
+    if (e.button === 1) { // Middle click — open in new tab at the front of the header
       e.preventDefault();
       e.stopPropagation();
       if (entity.type !== 'note' && entity.type !== 'canvas') return;
-      useStore.getState().addTab(entity.id);
+      openEntityInNewTab(entity.id);
     }
   };
 

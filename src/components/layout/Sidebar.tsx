@@ -1649,6 +1649,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         clearSelectedSidebarIds();
                                         loadConversation(conv.id);
                                       }}
+                                      onAuxClick={(e) => {
+                                        if (e.button === 1) {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          clearSelectedSidebarIds();
+                                          openChatInNewTab(conv.id);
+                                        }
+                                      }}
+                                      onMouseDown={(e) => {
+                                        if (e.button === 1) e.preventDefault();
+                                      }}
                                     >
                                       {chatEditingId === conv.id ? (
                                         <div className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">

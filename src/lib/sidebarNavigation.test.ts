@@ -54,7 +54,13 @@ import { useStore } from '@/data/store';
 import { useChatTabsStore } from '@/data/chatTabsStore';
 import { useBrowserTabsStore } from '@/data/browserTabsStore';
 import { useLauncherTabsStore } from '@/data/launcherTabsStore';
-import { selectSidebarEntity, selectSidebarChat, selectSidebarMainPage } from './sidebarNavigation';
+import {
+  selectSidebarEntity,
+  selectSidebarChat,
+  selectSidebarMainPage,
+  openEntityInNewTab,
+  openChatInNewTab,
+} from './sidebarNavigation';
 
 const note = (id: string) => ({ id, title: id, type: 'note' as const, parentId: null, lastModified: 0 });
 
@@ -98,6 +104,34 @@ describe('sidebar tab workflow', () => {
     expect(s.openTabIds).toEqual(['a', 'b']);
     expect(useChatTabsStore.getState().openIds).toEqual(['chat-a']);
     expect(s.activeEntityId).toBe('chat');
+  });
+
+  it('middle-click page opens a new tab first in header order; existing tab just focuses at front', () => {
+    openEntityInNewTab('c');
+    let s = useStore.getState();
+    expect(s.openTabIds).toEqual(['a', 'b', 'c']);
+    expect(s.headerTabOrder[0]).toBe('doc:c');
+    expect(s.activeEntityId).toBe('c');
+
+    openEntityInNewTab('b');
+    s = useStore.getState();
+    expect(s.openTabIds).toEqual(['a', 'b', 'c']);
+    expect(s.headerTabOrder[0]).toBe('doc:b');
+    expect(s.activeEntityId).toBe('b');
+  });
+
+  it('middle-click chat opens a new tab first in header order; existing tab focuses at front', () => {
+    openChatInNewTab('chat-x');
+    let s = useStore.getState();
+    expect(useChatTabsStore.getState().openIds).toEqual(['chat-x']);
+    expect(s.headerTabOrder[0]).toBe('chat:chat-x');
+    expect(s.activeEntityId).toBe('chat');
+
+    openChatInNewTab('chat-x');
+    s = useStore.getState();
+    expect(useChatTabsStore.getState().openIds).toEqual(['chat-x']);
+    expect(s.headerTabOrder[0]).toBe('chat:chat-x');
+    expect(chatState.activeChatId).toBe('chat-x');
   });
 
   it('fullscreen: sidebar page replaces the focused document tab', () => {

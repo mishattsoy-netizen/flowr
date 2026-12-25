@@ -29,6 +29,12 @@ type FocusedTab =
   | { kind: 'launcher'; id: string }
   | null
 
+function prependHeaderKey(key: string): void {
+  if (!key) return
+  const st = useStore.getState()
+  useStore.setState({ headerTabOrder: [key, ...st.headerTabOrder.filter((k) => k !== key)] })
+}
+
 function swapHeaderKey(oldKey: string, newKey: string): void {
   if (!oldKey || !newKey || oldKey === newKey) return
   const st = useStore.getState()
@@ -356,6 +362,7 @@ export function openChatInNewTab(chatId: string): void {
   if (!chatId) return
   const st = useStore.getState()
   addChatTab(chatId)
+  prependHeaderKey(chatHeaderKey(chatId))
   if (st.splitViewActive) {
     let col = chatColumn(st)
     if (!col) {
@@ -449,5 +456,11 @@ export function selectSidebarNewChat(kind: 'new' | 'temp'): void {
 /** Explicit manual "open page in new tab" (used by middle-click etc.). */
 export function openEntityInNewTab(entityId: string): void {
   if (!entityId) return
+  if (isMainPageId(entityId)) {
+    selectSidebarMainPage(entityId)
+    return
+  }
   useStore.getState().addTab(entityId)
+  // New tab goes to the very front of the unified header order (focus existing if already open).
+  prependHeaderKey(docHeaderKey(entityId))
 }
