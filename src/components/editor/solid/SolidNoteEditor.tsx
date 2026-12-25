@@ -343,8 +343,9 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const [nowTick, setNowTick] = useState(() => Date.now());
   // Read mode: repeated clicks on the text (trying to edit) pop a small notice at the cursor.
   const readClickRef = useRef({ count: 0, last: 0 });
-  const [readNotice, setReadNotice] = useState<{ left: number; top: number } | null>(null);
+  const [readNotice, setReadNotice] = useState<{ left: number; top: number; phase: 'open' | 'closing' } | null>(null);
   const readNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const readNoticeRemoveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [words, setWords] = useState(0);
   const [titleScrolled, setTitleScrolled] = useState(false);
   const [splitBar, setSplitBar] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -1074,6 +1075,10 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       clearTimeout(readNoticeTimerRef.current);
       readNoticeTimerRef.current = null;
     }
+    if (readNoticeRemoveRef.current) {
+      clearTimeout(readNoticeRemoveRef.current);
+      readNoticeRemoveRef.current = null;
+    }
     setReadNotice(null);
     readClickRef.current = { count: 0, last: 0 };
   }, [isReadMode]);
@@ -1197,16 +1202,26 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           if (t && !t.closest('button, a, input, textarea, [role="button"], .flowr-menu')) {
             const now = performance.now();
             const st = readClickRef.current;
-            st.count = now - st.last < 1200 ? st.count + 1 : 1;
+            st.count = now - st.last < 1500 ? st.count + 1 : 1;
             st.last = now;
-            if (st.count >= 3) {
+            if (st.count >= 4) {
               st.count = 0;
+              if (readNoticeTimerRef.current) clearTimeout(readNoticeTimerRef.current);
+              if (readNoticeRemoveRef.current) clearTimeout(readNoticeRemoveRef.current);
               setReadNotice({
                 left: Math.min(Math.max(8, e.clientX + 12), window.innerWidth - 250),
                 top: Math.min(e.clientY + 20, window.innerHeight - 44),
+                phase: 'open',
               });
-              if (readNoticeTimerRef.current) clearTimeout(readNoticeTimerRef.current);
-              readNoticeTimerRef.current = setTimeout(() => setReadNotice(null), 2200);
+              // Short dwell, then a closing animation before unmounting.
+              readNoticeTimerRef.current = setTimeout(() => {
+                readNoticeTimerRef.current = null;
+                setReadNotice((prev) => (prev ? { ...prev, phase: 'closing' } : prev));
+                readNoticeRemoveRef.current = setTimeout(() => {
+                  readNoticeRemoveRef.current = null;
+                  setReadNotice(null);
+                }, 120);
+              }, 1500);
             }
           }
           return;
@@ -1746,11 +1761,13 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       {isReadMode && readNotice ? (
         <button
           type="button"
+          data-state={readNotice.phase}
           onClick={() => {
+            if (readNotice.phase === 'closing') return;
             setReadMode(entity.id, false);
             setReadNotice(null);
           }}
-          className="fixed z-[160] flex items-center gap-1.5 rounded-[8px] border border-[var(--bone-12)] bg-[var(--app-panel)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--bone-90)] shadow-[0_4px_12px_var(--popup-shadow-color)] transition-colors hover:text-[var(--bone-100)]"
+          className="flowr-read-notice fixed z-[160] flex items-center gap-1.5 rounded-[8px] border border-[var(--bone-12)] bg-[var(--app-panel)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--bone-90)] shadow-[0_4px_12px_var(--popup-shadow-color)] transition-colors hover:text-[var(--bone-100)]"
           style={{ left: readNotice.left, top: readNotice.top }}
         >
           <BookOpen className="h-3.5 w-3.5" strokeWidth={2} />
