@@ -7,10 +7,11 @@ import { EntityPageRenderer } from '@/components/EntityPageRenderer';
 import { ColumnHeader } from './ColumnHeader';
 import { ColumnPlaceholder } from './ColumnPlaceholder';
 import { RightPane } from '@/components/pane/RightPane';
+import { SurfaceProvider } from '@/components/layout/SurfaceContext';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
-const HIDE_THRESHOLD_PCT = 20;
+const HIDE_THRESHOLD_PCT = 25;
 const MIN_COLUMN_PCT = 30;
 const MAX_COLUMN_PCT = 70;
 
@@ -171,6 +172,7 @@ export function SplitViewLayout() {
   // placeholder (New Note / New Canvas + search + recents + drop hint) so you
   // can create or pick something for it, or drag a tree item straight onto it.
   return (
+    <SurfaceProvider id="left">
     <div
       ref={containerRef}
       className={cn(
@@ -292,6 +294,7 @@ export function SplitViewLayout() {
         <RightPane />
       </div>
     </div>
+    </SurfaceProvider>
   );
 }
 

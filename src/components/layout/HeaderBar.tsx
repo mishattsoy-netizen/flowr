@@ -866,7 +866,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   // Desktop split header geometry (matches SplitViewLayout columns pixel-for-pixel; follows live sidebar width)
   const splitContentLeft = Math.max(0, liveW) + 16;
   const splitContentW = Math.max(0, winW - Math.max(0, liveW) - 32);
-  const splitPosClamped = Math.max(33.33, Math.min(66.67, splitViewPosition));
+  // Same 30–70% column range as SplitViewLayout so the split header tracks the columns.
+  const splitPosClamped = Math.max(30, Math.min(70, splitViewPosition));
   const splitLeftColW = Math.max(0, (splitContentW * splitPosClamped) / 100 - 4);
   const splitRightColW = Math.max(0, splitContentW - splitLeftColW - 8);
   const splitLeftNavTrim = Math.min(Math.max(0, navRight - splitContentLeft), Math.max(0, splitLeftColW - 60));

@@ -492,3 +492,4 @@ Flowr's original code is now source-available under Creative Commons Attribution
 - **Split hide threshold raised (2026-12-24)**: `COLLAPSE_THRESHOLD_PX` 180 → 260px — the red hide zone + "Hide" pill appear earlier while shrinking a split column.
 - **Split hide threshold raised again (2026-12-24)**: `COLLAPSE_THRESHOLD_PX` 260 → 360px.
 - **Split limits in percent (2026-12-24)**: normal column range is now 30–70% (`MIN_COLUMN_PCT = 30`, `MAX_COLUMN_PCT = 70`); the red hide zone / "Hide" pill now triggers when the shrinking column drops below 20% of the split container (`HIDE_THRESHOLD_PCT = 20`), replacing the 360px threshold.
+- **Split headers follow 30–70% + hide threshold 25% (2026-12-24)**: `HeaderBar`'s split header geometry clamp updated from hardcoded 33.33–66.67 to 30–70 (matching `SplitViewLayout` columns) so the header tab strips track the resized split columns; hide zone threshold raised from 20% to 25% (`HIDE_THRESHOLD_PCT = 25`).
