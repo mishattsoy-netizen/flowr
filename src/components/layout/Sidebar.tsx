@@ -1325,7 +1325,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                     >
                                       {chatEditingId === conv.id ? (
                                         <div className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
-                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
                                           <input
                                             ref={chatEditInputRef}
                                             value={chatEditTitle}
@@ -1393,7 +1392,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                               </Tooltip>
                                             );
                                           })()}
-                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
                                           {conv.branched ? (
                                             <Tooltip content="Branch chat" delay={400}>
                                               <GitBranch className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
