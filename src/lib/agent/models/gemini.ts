@@ -111,7 +111,7 @@ interface GeminiChunk {
     content?: { role?: string; parts?: GeminiPart[] }
     finishReason?: string
   }>
-  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number }
   modelVersion?: string
   error?: { message?: string; code?: number; status?: string }
 }
@@ -312,7 +312,12 @@ export function gemini(opts: GeminiOptions): ModelClient {
           if (chunk.usageMetadata) {
             const u = chunk.usageMetadata
             if (typeof u.promptTokenCount === 'number' || typeof u.candidatesTokenCount === 'number') {
-              usage = { promptTokens: Number(u.promptTokenCount ?? 0), completionTokens: Number(u.candidatesTokenCount ?? 0) }
+              const cached = Number(u.cachedContentTokenCount ?? 0) || 0
+              usage = {
+                promptTokens: Number(u.promptTokenCount ?? 0),
+                completionTokens: Number(u.candidatesTokenCount ?? 0),
+                ...(cached > 0 ? { cachedPromptTokens: cached } : {}),
+              }
             }
           }
           const cand = chunk.candidates?.[0]

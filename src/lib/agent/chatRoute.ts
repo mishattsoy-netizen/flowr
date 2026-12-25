@@ -888,10 +888,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let aborted = false
           let errored: string | null = null
           let erroredInfo: AgentErrorInfo | null = null
-          let usage: { promptTokens: number; completionTokens: number } | null = null
+          let usage: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null = null
           let planState: PlanState | null = null
           let usageIn = 0
           let usageOut = 0
+          let usageCached = 0
+          let usageFreshIn = 0
           let usageRequests = 0
           let usageRecorded = false
           // Durable per-turn token ledger for Settings → Usage. Provider usage events are summed
@@ -1304,12 +1306,25 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               case 'usage': {
                 const promptTokens = Math.max(0, Number(ev.promptTokens) || 0)
                 const completionTokens = Math.max(0, Number(ev.completionTokens) || 0)
+                const cachedPromptTokens = Math.max(0, Math.min(promptTokens, Number(ev.cachedPromptTokens) || 0))
                 usageIn += promptTokens
                 usageOut += completionTokens
+                usageCached += cachedPromptTokens
+                usageFreshIn += promptTokens - cachedPromptTokens
                 usageRequests += 1
-                usage = { promptTokens, completionTokens }
-                send({ type: 'usage', promptTokens, completionTokens })
-                writeJournal({ type: 'usage', promptTokens, completionTokens })
+                usage = {
+                  promptTokens,
+                  completionTokens,
+                  ...(cachedPromptTokens > 0 ? { cachedPromptTokens } : {}),
+                }
+                const frame = {
+                  type: 'usage' as const,
+                  promptTokens,
+                  completionTokens,
+                  ...(cachedPromptTokens > 0 ? { cachedPromptTokens } : {}),
+                }
+                send(frame)
+                writeJournal(frame)
                 break
               }
               case 'compressed':
@@ -1377,6 +1392,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                       durationMs: Date.now() - turnStartedAt,
                       ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                       ...(usage ? { tokens: usage } : {}),
+                      ...(usageRequests > 0 ? { turnTokens: { fresh: usageFreshIn + usageOut, cached: usageCached } } : {}),
                       contextWindow,
                       model: model.label,
                       error: info,
@@ -1413,6 +1429,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             customStatuses,
           })
           recordUsage(final, true)
+          const turnTokens = usageRequests > 0 ? { fresh: usageFreshIn + usageOut, cached: usageCached } : null
           if (chatId && !isTemp) {
             if (final.trim() || stopped) {
               const turnMeta = formatTurnMeta({
@@ -1420,6 +1437,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 durationMs,
                 ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                 ...(usage ? { tokens: usage } : {}),
+                ...(turnTokens ? { turnTokens } : {}),
                 contextWindow,
                 model: model.label,
                 ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
@@ -1435,6 +1453,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   ...(reasoningFull ? { reasoning: reasoningFull } : {}),
                   durationMs,
                   ...(usage ? { tokens: usage } : {}),
+                  ...(turnTokens ? { turnTokens } : {}),
                   model: model.label,
                   ...(commentaryParts.length ? { commentary: commentaryParts } : {}),
                   ...(finalStatus ? { finalStatus } : {}),
@@ -1515,6 +1534,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             steps,
             turnId,
             ...(usage ? { usage } : {}),
+            ...(turnTokens ? { turnTokens } : {}),
             ...(finalStatus ? { finalStatus } : {}),
             ...(aborted ? { aborted: true, stopped: true } : {}),
           })

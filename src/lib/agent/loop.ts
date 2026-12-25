@@ -732,7 +732,13 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         break
       }
       steps = hop
-      if (res.usage) emit({ type: 'usage', promptTokens: res.usage.promptTokens, completionTokens: res.usage.completionTokens })
+      if (res.usage)
+        emit({
+          type: 'usage',
+          promptTokens: res.usage.promptTokens,
+          completionTokens: res.usage.completionTokens,
+          ...(res.usage.cachedPromptTokens ? { cachedPromptTokens: res.usage.cachedPromptTokens } : {}),
+        })
       const text = res.text ?? ''
       const toolCalls = (isFinalCall ? [] : (res.toolCalls ?? [])).map((c) => {
         let id = c.id

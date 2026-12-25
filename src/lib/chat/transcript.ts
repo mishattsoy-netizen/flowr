@@ -39,7 +39,9 @@ export interface TurnMeta {
   at?: number
   durationMs?: number
   reasoning?: string
-  tokens?: { promptTokens: number; completionTokens: number }
+  tokens?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number }
+  /** Whole-reply fresh/cached token split (live counter + action bar display). */
+  turnTokens?: { fresh: number; cached: number }
   contextWindow?: number
   model?: string
   compressed?: { tokensBefore: number; tokensAfter: number }
@@ -69,7 +71,8 @@ export interface ReplyVariant {
   toolLog?: string
   reasoning?: string
   durationMs?: number
-  tokens?: { promptTokens: number; completionTokens: number }
+  tokens?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number }
+  turnTokens?: { fresh: number; cached: number }
   model?: string
   finalStatus?: string
   stopped?: boolean
@@ -158,6 +161,7 @@ export function variantFromTurn(turn: TranscriptTurn): ReplyVariant {
     ...(m?.reasoning ? { reasoning: m.reasoning } : {}),
     ...(typeof m?.durationMs === 'number' ? { durationMs: m.durationMs } : {}),
     ...(m?.tokens ? { tokens: m.tokens } : {}),
+    ...(m?.turnTokens ? { turnTokens: m.turnTokens } : {}),
     ...(m?.model ? { model: m.model } : {}),
     ...(typeof m?.finalStatus === 'string' && m.finalStatus ? { finalStatus: m.finalStatus } : {}),
     ...(m?.stopped ? { stopped: true } : {}),

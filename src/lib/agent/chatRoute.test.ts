@@ -24,7 +24,7 @@ import { buildTinyPdf } from '@/lib/attachments/pdfFixture'
 // ── harness ─────────────────────────────────────────────────────────────────
 
 type Step =
-  | { text?: string; deltas?: string[]; reasoning?: string[]; toolCalls?: ModelToolCall[]; usage?: { promptTokens: number; completionTokens: number } }
+  | { text?: string; deltas?: string[]; reasoning?: string[]; toolCalls?: ModelToolCall[]; usage?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } }
   | { throws: unknown }
 
 function scriptedModel(steps: Step[], label = 'fake · test') {
@@ -309,6 +309,29 @@ describe('chat route — plain answers and transcripts', () => {
       chatId: final.chatId,
     })
     expect(rows[0].durationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('counts only fresh tokens across hops: cached prompt tokens are excluded from turnTokens and turn meta', async () => {
+    const m = scriptedModel([
+      {
+        toolCalls: [toolCall('c1', 'create_task', { title: 'Fresh tokens task' })],
+        usage: { promptTokens: 50, completionTokens: 5, cachedPromptTokens: 30 },
+      },
+      { text: 'Done.', usage: { promptTokens: 80, completionTokens: 10, cachedPromptTokens: 40 } },
+    ])
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
+    const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'make a task' }))
+    const { frames } = await readSse(res)
+    const usageFrames = frames.filter((f) => f.type === 'usage')
+    expect(usageFrames[0]).toMatchObject({ promptTokens: 50, completionTokens: 5, cachedPromptTokens: 30 })
+    expect(usageFrames[1]).toMatchObject({ promptTokens: 80, completionTokens: 10, cachedPromptTokens: 40 })
+    const doneFrame = frames.find((f) => f.type === 'done') as { chatId?: string; turnTokens?: unknown }
+    expect(doneFrame.turnTokens).toEqual({ fresh: 75, cached: 70 })
+    const saved = await repo.getChat(String(doneFrame.chatId))
+    const turns = parseChatTurns(saved!.body)
+    const last = turns[turns.length - 1]
+    expect(last.meta?.turnTokens).toEqual({ fresh: 75, cached: 70 })
+    expect(last.meta?.tokens).toMatchObject({ promptTokens: 80, completionTokens: 10, cachedPromptTokens: 40 })
   })
 
   it('falls back to estimated tokens when a provider omits usage events', async () => {

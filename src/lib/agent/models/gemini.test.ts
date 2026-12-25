@@ -103,6 +103,20 @@ describe('gemini client — streaming', () => {
     expect(res.model).toBe('gemini-2.0-flash-001')
   })
 
+  it('reports cached prompt tokens from usageMetadata.cachedContentTokenCount', async () => {
+    stubFetch(() =>
+      streamResponse(
+        sse([
+          chunk([{ text: 'ok' }], 'STOP', { promptTokenCount: 200, candidatesTokenCount: 9, cachedContentTokenCount: 150 }),
+        ]),
+      ),
+    )
+    const res = await gemini({ apiKey: KEY, model: 'gemini-2.0-flash' }).chat({
+      messages: [{ role: 'user', content: 'hi' }],
+    })
+    expect(res.usage).toEqual({ promptTokens: 200, completionTokens: 9, cachedPromptTokens: 150 })
+  })
+
   it('converts functionCall parts into tool calls with stringified args and synthesised ids', async () => {
     stubFetch(() =>
       streamResponse(

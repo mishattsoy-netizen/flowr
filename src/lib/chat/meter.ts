@@ -27,6 +27,21 @@ export function meterTone(ratio: number): MeterTone {
 }
 
 /** 850 → "850", 14 200 → "14.2k", 8 192 → "8.2k", 1 200 000 → "1.2M". */
+/**
+ * Fresh tokens of one reply (fresh prompt tokens + completion tokens) — cached prompt tokens
+ * (provider prompt cache hits) are NOT counted. Prefers the accumulated whole-reply split and
+ * falls back to the last model-call usage for older transcripts.
+ */
+export function freshTokensOf(m: {
+  tokens?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
+  turnTokens?: { fresh: number; cached: number } | null
+}): number {
+  if (m.turnTokens) return Math.max(0, Math.round(m.turnTokens.fresh))
+  if (!m.tokens) return 0
+  const cached = Math.max(0, Math.min(m.tokens.promptTokens, m.tokens.cachedPromptTokens ?? 0))
+  return Math.max(0, m.tokens.promptTokens - cached + m.tokens.completionTokens)
+}
+
 export function formatTokens(n: number): string {
   const v = Math.max(0, Math.round(n))
   if (v < 1000) return String(v)

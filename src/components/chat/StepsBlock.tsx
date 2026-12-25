@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatTokens } from '@/lib/chat/meter'
 import type { UiToolCall } from '@/data/chatStore'
 import { phaseStatus, planAllSteps, planCounts, stepIsComplete, type PlanState, type PlanStep, type PlanStepStatus } from '@/lib/agent/plan'
 import {
@@ -382,6 +383,34 @@ function progressFill(
  * (arrow), vertically centered. Label→timer gap 6px, timer→arrow 8px. In `settled` mode the
  * dots shrink/fade out and the label crossfades into the dim final summary while timer freezes.
  */
+/** Live fresh-token counter: visible while streaming, collapses smoothly away once settled. */
+function LiveTokenCount({ tokens, visible }: { tokens?: number; visible: boolean }) {
+  const show = visible && typeof tokens === 'number' && tokens > 0
+  return (
+    <span
+      aria-hidden={!show}
+      className="inline-flex shrink-0 items-center overflow-hidden"
+      style={{
+        maxWidth: show ? 140 : 0,
+        marginLeft: show ? 8 : 0,
+        opacity: show ? 1 : 0,
+        transition:
+          'max-width 280ms cubic-bezier(0.2,0.7,0.2,1), margin-left 280ms cubic-bezier(0.2,0.7,0.2,1), opacity 220ms ease',
+      }}
+    >
+      <span
+        data-live-tokens={tokens ?? 0}
+        className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] leading-none tabular-nums text-[var(--bone-35)]"
+      >
+        <span aria-hidden="true" className="text-[var(--bone-15)]">
+          ·
+        </span>
+        {formatTokens(tokens ?? 0)} tokens
+      </span>
+    </span>
+  )
+}
+
 export function StatusLine({
   label,
   progress,
@@ -392,6 +421,7 @@ export function StatusLine({
   settled,
   frozenMs,
   showTimer,
+  tokens,
   holdMs = STATUS_HOLD_MS,
 }: {
   label: string
@@ -400,6 +430,8 @@ export function StatusLine({
   statusStartedAt?: number
   pct?: number | null
   trailing?: ReactNode
+  /** Fresh tokens accumulated so far in this reply (live counter; hides smoothly on settle). */
+  tokens?: number
   /** Finished state: no shimmer/dots, label is final and dimmed, timer shows frozenMs when provided. */
   settled?: boolean
   frozenMs?: number
@@ -462,6 +494,7 @@ export function StatusLine({
             ) : null}
           </span>
         ) : null}
+        <LiveTokenCount tokens={tokens} visible={!settled} />
         {trailing ? (
           <span className="ml-2 flex shrink-0 items-center">{trailing}</span>
         ) : null}
@@ -862,6 +895,8 @@ interface StepsBlockProps {
   durationMs?: number
   /** One-line final process summary (e.g. "Answered who Elon Musk is"); falls back to "Worked for Xs". */
   finalStatus?: string | null
+  /** Fresh tokens so far (live counter in the status row; cached prompt tokens excluded). */
+  tokens?: number
 }
 
 /**
@@ -880,6 +915,7 @@ export function StepsBlock({
   statusStartedAt,
   durationMs,
   finalStatus,
+  tokens,
 }: StepsBlockProps) {
   const [openAll, setOpenAll] = useState(false)
   // Hold the FIRST live label for ~300ms: fast replies settle before it appears, so no label flash.
@@ -954,6 +990,7 @@ export function StepsBlock({
           statusStartedAt={statusStartedAt}
           frozenMs={!streaming && finalStatus && hasDuration ? durationMs : undefined}
           showTimer={!!streaming || (!!finalStatus && hasDuration)}
+          tokens={tokens}
           trailing={arrowVisible ? <Arrow open={openAll} /> : undefined}
         />
       </button>

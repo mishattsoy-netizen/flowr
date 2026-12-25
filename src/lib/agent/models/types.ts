@@ -45,6 +45,8 @@ export interface ModelToolCall {
 export interface ModelUsage {
   promptTokens: number
   completionTokens: number
+  /** Part of promptTokens served from the provider's prompt cache (cheap reuse, not fresh work). */
+  cachedPromptTokens?: number
 }
 
 /** Reasoning effort levels (superset of what providers accept; mapped per provider). */

@@ -71,7 +71,9 @@ export interface UiVariant {
   tools: UiToolCall[]
   reasoning?: string
   durationMs?: number
-  tokens?: { promptTokens: number; completionTokens: number } | null
+  tokens?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
+  /** Whole-reply fresh/cached token split. */
+  turnTokens?: { fresh: number; cached: number } | null
   model?: string | null
   finalStatus?: string | null
   stopped?: boolean
@@ -97,7 +99,9 @@ export interface UiMessage {
   error?: string | null
   model?: string | null
   streaming?: boolean
-  tokens?: { promptTokens: number; completionTokens: number } | null
+  tokens?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
+  /** Fresh vs cached token split accumulated across every model call of this reply. */
+  turnTokens?: { fresh: number; cached: number } | null
   /** Persisted summary chip (from /compress) replacing the first `covers` turns. */
   summary?: UiSummary
   /** In-loop auto-compression notice for this reply. */
@@ -303,7 +307,7 @@ export interface ChatSessionState {
   remote?: boolean
   /** Context window reported for this session's model. */
   contextWindow?: number | null
-  lastUsage?: { promptTokens: number; completionTokens: number } | null
+  lastUsage?: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
   updatedAt: number
 }
 
@@ -350,7 +354,7 @@ export interface ChatState {
   replyTo: ReplyTarget | null
   /** Auto-compress threshold from flowr.yaml `agent.auto_compress_at` (0..1), for the meter popup. */
   autoCompressAt: number
-  lastUsage: { promptTokens: number; completionTokens: number } | null
+  lastUsage: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
   tempSummary: UiSummary | null
 
   loadConversations: () => Promise<void>
@@ -726,6 +730,7 @@ function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
     ...(v.reasoning ? { reasoning: v.reasoning } : {}),
     ...(typeof v.durationMs === 'number' ? { durationMs: v.durationMs } : {}),
     ...(v.tokens ? { tokens: v.tokens } : {}),
+    ...(v.turnTokens ? { turnTokens: v.turnTokens } : {}),
     ...(v.model ? { model: v.model } : {}),
     ...(typeof v.finalStatus === 'string' && v.finalStatus ? { finalStatus: v.finalStatus } : {}),
     ...(v.stopped ? { stopped: true } : {}),
@@ -744,6 +749,7 @@ function variantFromMessage(m: UiMessage): UiVariant {
     ...(m.reasoning ? { reasoning: m.reasoning } : {}),
     ...(typeof m.durationMs === 'number' ? { durationMs: m.durationMs } : {}),
     ...(m.tokens ? { tokens: m.tokens } : {}),
+    ...(m.turnTokens ? { turnTokens: m.turnTokens } : {}),
     ...(m.model ? { model: m.model } : {}),
     ...(typeof m.finalStatus === 'string' && m.finalStatus ? { finalStatus: m.finalStatus } : {}),
     ...(m.stopped ? { stopped: true } : {}),
@@ -767,6 +773,7 @@ function applyVariantToMessage(m: UiMessage, idx: number): UiMessage {
     reasoning: v.reasoning,
     durationMs: v.durationMs,
     tokens: v.tokens ?? null,
+    turnTokens: v.turnTokens ?? null,
     model: v.model ?? null,
     finalStatus: v.finalStatus ?? null,
     stopped: v.stopped,
@@ -798,6 +805,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(typeof meta?.at === 'number' ? { at: meta.at } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
+    ...(meta?.turnTokens ? { turnTokens: meta.turnTokens } : {}),
     ...(meta?.model ? { model: meta.model } : {}),
     ...(meta?.stopped ? { stopped: true } : {}),
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
@@ -1725,11 +1733,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
               break
             }
             case 'usage': {
+              const promptTokens = Number(frame.promptTokens) || 0
+              const completionTokens = Number(frame.completionTokens) || 0
+              const cached = Math.max(0, Math.min(promptTokens, Number(frame.cachedPromptTokens) || 0))
               const usage = {
-                promptTokens: Number(frame.promptTokens) || 0,
-                completionTokens: Number(frame.completionTokens) || 0,
+                promptTokens,
+                completionTokens,
+                ...(cached > 0 ? { cachedPromptTokens: cached } : {}),
               }
-              patchA((m) => ({ ...m, tokens: usage }))
+              const fresh = promptTokens - cached + completionTokens
+              patchA((m) => ({
+                ...m,
+                tokens: usage,
+                turnTokens: {
+                  fresh: (m.turnTokens?.fresh ?? 0) + fresh,
+                  cached: (m.turnTokens?.cached ?? 0) + cached,
+                },
+              }))
               updateSession(sessionKey, { lastUsage: usage })
               if (sessionKey === chatSessionKey(get())) set({ lastUsage: usage })
               break
@@ -1790,8 +1810,26 @@ export const useChatStore = create<ChatState>()((set, get) => {
               const final = typeof frame.final === 'string' ? frame.final : ''
               const stopped = frame.aborted === true || frame.stopped === true
               const finalStatus = typeof frame.finalStatus === 'string' && frame.finalStatus ? frame.finalStatus : null
+              const doneUsageRaw = frame.usage as
+                | { promptTokens?: unknown; completionTokens?: unknown; cachedPromptTokens?: unknown }
+                | undefined
+              const doneUsage = doneUsageRaw
+                ? {
+                    promptTokens: Number(doneUsageRaw.promptTokens) || 0,
+                    completionTokens: Number(doneUsageRaw.completionTokens) || 0,
+                    ...(Number(doneUsageRaw.cachedPromptTokens) > 0
+                      ? { cachedPromptTokens: Number(doneUsageRaw.cachedPromptTokens) }
+                      : {}),
+                  }
+                : null
+              const doneTurnRaw = frame.turnTokens as { fresh?: unknown; cached?: unknown } | undefined
+              const doneTurnTokens = doneTurnRaw
+                ? { fresh: Number(doneTurnRaw.fresh) || 0, cached: Number(doneTurnRaw.cached) || 0 }
+                : null
               patchA((m) => ({
                 ...denyMessageApprovals(m),
+                ...(doneUsage ? { tokens: doneUsage } : {}),
+                ...(doneTurnTokens ? { turnTokens: doneTurnTokens } : {}),
                 streaming: false,
                 narration: undefined,
                 narrationLive: false,

@@ -3,10 +3,31 @@ import {
   DEFAULT_CONTEXT_WINDOW,
   estimateTokensFromChars,
   formatTokens,
+  freshTokensOf,
   meterInfo,
   meterTone,
   toneColor,
 } from './meter'
+
+describe('freshTokensOf', () => {
+  it('prefers the accumulated whole-reply fresh split and ignores cached prompt tokens', () => {
+    expect(freshTokensOf({ turnTokens: { fresh: 75, cached: 70 } })).toBe(75)
+    expect(
+      freshTokensOf({
+        tokens: { promptTokens: 100, completionTokens: 20, cachedPromptTokens: 60 },
+        turnTokens: { fresh: 60, cached: 60 },
+      }),
+    ).toBe(60)
+  })
+
+  it('falls back to last-call usage minus cached tokens for older transcripts', () => {
+    expect(freshTokensOf({ tokens: { promptTokens: 100, completionTokens: 20 } })).toBe(120)
+    expect(freshTokensOf({ tokens: { promptTokens: 100, completionTokens: 20, cachedPromptTokens: 60 } })).toBe(60)
+    expect(freshTokensOf({ tokens: { promptTokens: 10, completionTokens: 2, cachedPromptTokens: 99 } })).toBe(2)
+    expect(freshTokensOf({ tokens: null })).toBe(0)
+    expect(freshTokensOf({})).toBe(0)
+  })
+})
 
 describe('formatTokens', () => {
   it('formats small and large counts compactly', () => {

@@ -23,7 +23,7 @@ export type JournalEvent =
   | { type: 'plan'; at: number; steps?: PlanStep[]; phases?: PlanPhase[]; explanation?: string; change?: string }
   | { type: 'approval_request'; at: number; id: string; command: string; prefix: string; description?: string; reason?: string; title?: string; note?: string; allowAlways?: boolean }
   | { type: 'approval_resolved'; at: number; id: string; decision: ApprovalDecision }
-  | { type: 'usage'; at: number; promptTokens: number; completionTokens: number }
+  | { type: 'usage'; at: number; promptTokens: number; completionTokens: number; cachedPromptTokens?: number }
   | { type: 'compressed'; at: number; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'error'; at: number; message: string; code?: string }
   | { type: 'done'; at: number; final: string; steps: number; aborted?: boolean; model?: string }
@@ -59,7 +59,7 @@ export interface RecoveredTurn {
   approvals: RecoveredApproval[]
   status: string | null
   error: string | null
-  usage: { promptTokens: number; completionTokens: number } | null
+  usage: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null
   /** Last plan emitted by update_plan in this turn (if any). */
   plan: PlanState | null
   startedAt: number
@@ -133,7 +133,7 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
   let reasoning = ''
   let status: string | null = null
   let error: string | null = null
-  let usage: { promptTokens: number; completionTokens: number } | null = null
+  let usage: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null = null
   let plan: PlanState | null = null
   let aborted = false
   let done = false
@@ -217,7 +217,11 @@ export function reconstructTurn(chatId: string, events: JournalEvent[]): Recover
         break
       }
       case 'usage':
-        usage = { promptTokens: ev.promptTokens, completionTokens: ev.completionTokens }
+        usage = {
+          promptTokens: ev.promptTokens,
+          completionTokens: ev.completionTokens,
+          ...(ev.cachedPromptTokens ? { cachedPromptTokens: ev.cachedPromptTokens } : {}),
+        }
         break
       case 'error':
         error = ev.message

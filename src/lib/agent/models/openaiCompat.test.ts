@@ -80,6 +80,27 @@ describe('openaiCompat — streaming text', () => {
     expect(res.toolCalls).toEqual([])
   })
 
+  it('reports cached prompt tokens from prompt_tokens_details (and DeepSeek cache hits)', async () => {
+    stubFetch(() =>
+      streamResponse(
+        sse([
+          { choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 80 } } },
+        ]),
+      ),
+    )
+    const a = await openaiCompat(base).chat({ messages: [{ role: 'user', content: 'hi' }] })
+    expect(a.usage).toEqual({ promptTokens: 100, completionTokens: 5, cachedPromptTokens: 80 })
+    stubFetch(() =>
+      streamResponse(
+        sse([
+          { choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 40, completion_tokens: 2, prompt_cache_hit_tokens: 30 } },
+        ]),
+      ),
+    )
+    const b = await openaiCompat(base).chat({ messages: [{ role: 'user', content: 'hi' }] })
+    expect(b.usage).toEqual({ promptTokens: 40, completionTokens: 2, cachedPromptTokens: 30 })
+  })
+
   it('skips malformed lines, comments and stops at [DONE] (ignoring later data)', async () => {
     const chunks = [
       ': ping\n\n',

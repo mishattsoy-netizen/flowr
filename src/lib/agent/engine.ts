@@ -55,7 +55,7 @@ export type AgentEvent =
       change?: string
     }
   | { type: 'ui'; action: UiAction }
-  | { type: 'usage'; promptTokens: number; completionTokens: number }
+  | { type: 'usage'; promptTokens: number; completionTokens: number; cachedPromptTokens?: number }
   | { type: 'compressed'; messagesCovered: number; tokensBefore: number; tokensAfter: number }
   | { type: 'done'; text: string; steps: number; aborted?: boolean }
   | {

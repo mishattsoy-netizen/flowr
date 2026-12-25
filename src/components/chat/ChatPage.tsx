@@ -64,7 +64,7 @@ import {
 } from '@/data/chatStore'
 import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
-import { DEFAULT_CONTEXT_WINDOW, formatTokens } from '@/lib/chat/meter'
+import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
 import { CodeSteps } from './CodeSteps'
 import { PromptRail } from './PromptRail'
@@ -427,6 +427,8 @@ function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () =
   const [vote, setVote] = useState<'up' | 'down' | null>(null)
   const now = useNowMinute()
   const isUser = message.role === 'user'
+  const fresh = isUser || message.streaming ? 0 : freshTokensOf(message)
+  const cachedTokens = !isUser && !message.streaming ? (message.turnTokens?.cached ?? 0) : 0
   const variants = !isUser && !message.streaming && message.variants && message.variants.length > 1 ? message.variants : null
   const activeVariant = message.activeVariant ?? 0
   const copy = async () => {
@@ -441,7 +443,8 @@ function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () =
   const btn =
     'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
   return (
-    <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
+    <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
       {typeof message.at === 'number' ? (
         <Tooltip content={exactTime(message.at)} delay={300}>
           <span className="mr-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none text-[var(--bone-35)]">
@@ -556,6 +559,21 @@ function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () =
           </Tooltip>
         </>
       ) : null}
+      </div>
+      {fresh > 0 ? (
+        <Tooltip
+          content={`Tokens this reply — fresh only (${cachedTokens > 0 ? `${formatTokens(cachedTokens)} cached prompt tokens not counted` : 'cached prompt tokens not counted'})`}
+          delay={300}
+        >
+          <span
+            data-token-count={fresh}
+            style={{ animation: 'flowr-token-in 220ms ease-out' }}
+            className="ml-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none tabular-nums text-[var(--bone-35)]"
+          >
+            {formatTokens(fresh)} tokens
+          </span>
+        </Tooltip>
+      ) : null}
     </div>
   )
 }
@@ -660,26 +678,12 @@ function UserEditBubble({ m, onDone }: { m: UiMessage; onDone: () => void }) {
 
 // Memoized so selecting text (which updates ChatPage state) doesn't re-render message DOM and
 // collapse the browser selection before the user can click Reply.
-/** Nearest earlier user prompt for an assistant reply — the code skin's log header (5m.8a). */
-function promptBefore(messages: UiMessage[], index: number): string | undefined {
-  for (let i = index - 1; i >= 0; i--) {
-    const m = messages[i]
-    if (m.summary) continue
-    if (m.role === 'user') {
-      const t = m.content?.trim()
-      if (t) return t
-    }
-  }
-  return undefined
-}
-
 const MessageRow = memo(function MessageRow({
   m,
   settings,
   isLast,
   isLatest,
   agentPreset,
-  prompt,
   onPreviewAttachment,
   editingId,
   onStartEdit,
@@ -687,8 +691,6 @@ const MessageRow = memo(function MessageRow({
 }: {
   m: UiMessage
   settings: ChatDisplaySettings
-  /** Earlier user prompt (code skin header). */
-  prompt?: string
   /** Latest settled reply (delete confirmation + capability switch cards). */
   isLast: boolean
   /** Latest message of any kind — approval cards must render while the reply is still streaming. */
@@ -760,7 +762,6 @@ const MessageRow = memo(function MessageRow({
       {showProcess ? (
         codeSkin ? (
           <CodeSteps
-            prompt={prompt}
             reasoning={settings.showThinking ? m.reasoning : undefined}
             plan={m.plan ?? null}
             tools={m.tools}
@@ -769,7 +770,7 @@ const MessageRow = memo(function MessageRow({
             startedAt={m.startedAt}
             durationMs={m.durationMs}
             finalStatus={m.finalStatus ?? null}
-            tokens={m.tokens ?? null}
+            tokens={freshTokensOf(m)}
           />
         ) : (
           <StepsBlock
@@ -784,6 +785,7 @@ const MessageRow = memo(function MessageRow({
             statusStartedAt={m.statusStartedAt}
             durationMs={m.durationMs}
             finalStatus={m.finalStatus ?? null}
+            tokens={freshTokensOf(m)}
           />
         )
       ) : null}
@@ -2198,7 +2200,6 @@ export default function ChatPage() {
                     isLast={i === messages.length - 1 && !isStreaming && !isCompressing}
                     isLatest={i === messages.length - 1}
                     agentPreset={effectiveAgentPreset}
-                    prompt={promptBefore(messages, i)}
                     onPreviewAttachment={openAttachmentPreview}
                     editingId={editingId}
                     onStartEdit={startEdit}

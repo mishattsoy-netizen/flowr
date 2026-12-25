@@ -37,7 +37,12 @@ interface StreamChunk {
     }
     finish_reason?: string | null
   }>
-  usage?: { prompt_tokens?: number; completion_tokens?: number }
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    prompt_tokens_details?: { cached_tokens?: number } | null
+    prompt_cache_hit_tokens?: number
+  }
   prompt_progress?: { total?: number; processed?: number; progress?: number } | null
 
 }
@@ -171,9 +176,12 @@ export function openaiCompat(opts: OpenAICompatOptions): ModelClient {
           }
           if (chunk.model && !reportedModel) reportedModel = chunk.model
           if (chunk.usage) {
+            const cached =
+              Number(chunk.usage.prompt_tokens_details?.cached_tokens ?? chunk.usage.prompt_cache_hit_tokens) || 0
             usage = {
               promptTokens: Number(chunk.usage.prompt_tokens) || 0,
               completionTokens: Number(chunk.usage.completion_tokens) || 0,
+              ...(cached > 0 ? { cachedPromptTokens: cached } : {}),
             }
           }
           const pp = chunk.prompt_progress
