@@ -298,7 +298,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     <div
       data-tab-preview
       data-popup-state="open"
-      className="pointer-events-none fixed z-[9998]"
+      className="flowr-tab-preview pointer-events-none fixed z-[9998]"
       style={{ left, top, width: CARD_W }}
     >
       {card}

@@ -2080,6 +2080,16 @@ a:focus:not(:focus-visible),
   from { opacity: 1; translate: 0 0; scale: 1; }
   to { opacity: 0; translate: 0 2px; scale: 0.985; }
 }
+/* Hover preview card: drops straight down (no scale, no sideways drift). */
+@keyframes flowr-preview-in {
+  from { opacity: 0; translate: 0 -8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.flowr-tab-preview[data-popup-state="open"] {
+  animation: flowr-preview-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: top center;
+}
+
 [data-popup-state="open"] {
   animation: flowr-float-in var(--popup-dur-in) var(--popup-ease) both;
   transform-origin: var(--popup-origin, top left);
@@ -2103,7 +2113,8 @@ a:focus:not(:focus-visible),
 }
 @media (prefers-reduced-motion: reduce) {
   [data-popup-state="open"],
-  [data-popup-state="closing"] {
+  [data-popup-state="closing"],
+  .flowr-tab-preview[data-popup-state="open"] {
     animation: none;
   }
 }
