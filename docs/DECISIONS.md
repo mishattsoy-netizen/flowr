@@ -493,3 +493,20 @@ Flowr's original code is now source-available under Creative Commons Attribution
 - **Split hide threshold raised again (2026-12-24)**: `COLLAPSE_THRESHOLD_PX` 260 → 360px.
 - **Split limits in percent (2026-12-24)**: normal column range is now 30–70% (`MIN_COLUMN_PCT = 30`, `MAX_COLUMN_PCT = 70`); the red hide zone / "Hide" pill now triggers when the shrinking column drops below 20% of the split container (`HIDE_THRESHOLD_PCT = 20`), replacing the 360px threshold.
 - **Split headers follow 30–70% + hide threshold 25% (2026-12-24)**: `HeaderBar`'s split header geometry clamp updated from hardcoded 33.33–66.67 to 30–70 (matching `SplitViewLayout` columns) so the header tab strips track the resized split columns; hide zone threshold raised from 20% to 25% (`HIDE_THRESHOLD_PCT = 25`).
+
+## 2026-12-25 — Naming audit: vault vs space vs workspace (before Folders/Projects rename)
+
+Three distinct concepts exist in the code and are currently conflated in UI copy:
+
+1. **Vault** = storage root (one Flowr data dir). Lives in `FLOWR_VAULT`, `/api/vault/*` routes, `vaultClient`, `VaultDialog`, `.flowr/.env`, vault switching; used in ~122 files. This is the only thing allowed to be called "Vault".
+2. **Space** = legacy top-level container record (`Space` in `store.types.ts`: id/name/type personal|shared/syncMode/isDefault; `spaces: Space[]`, `activeSpaceId`, `createSpace`, `setActiveSpaceId`, `SpaceSwitcher`, `DeleteAllDataModal`). Tasks carry `spaceId`. The sidebar section header says **"Workspaces"** for these, and `NewSpaceModal` describes them as "A separate vault for its own workspaces…" — wrong vocabulary. Sidebar also falls back to the label `'Vault'` (`activeWorkspace?.name || 'Vault'`) for a space.
+3. **Workspace entity** = entity of `type: 'workspace'` — the top-level folder-like container in the file tree (20+ creation sites, sidebar tree rows, context menu `spaces` id, `task.entityId`, tracker filters, brain/memories links). Also labelled "Workspaces" in sidebar and "New workspace" in `NewSpaceModal`.
+
+Target vocabulary (per user decision): **Folders** (entity containers, nested = subfolders) with an opt-in **Project** badge when tasks are enabled; `Space`/`spaceId`/`activeSpaceId` either folds into folder/project or is renamed; **Vault** stays storage-only. No UI label may call a space/workspace/project a "Vault", and vault UI must not say workspace.
+
+Rename plan:
+- Step 1: fix copy conflicts first (`NewSpaceModal` description, Sidebar `'Vault'` fallback, "Workspaces" section headers, "New workspace") to "Folder"/"Project".
+- Step 2: map `Space` ↔ `workspace` entity: sidebar's `displayWorkspaces` already blends spaces and workspace entities — collapse onto workspace/folder entities, keep `task.entityId` as the project/folder link, migrate `task.spaceId` → folder id where it refers to a space, drop `Space` store fields + `SpaceSwitcher`/`createSpace`/`activeSpaceId` once no consumer remains (tracker filters, TaskInspectorPanel, DeleteAllDataModal, brain maps, ChatMessage mentions).
+- Step 3: rename entity type `workspace` → `folder` (or keep `folder` + flag `project: true`), update `EntityPageRenderer` (folder/workspace now render default until Folder page exists), tracker, brain, mentions, context menus.
+- Keep `/api/vault/*` route namespace untouched (storage).
+
