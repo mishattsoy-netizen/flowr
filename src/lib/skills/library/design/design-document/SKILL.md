@@ -35,7 +35,7 @@ Do not use `editorial` for defaults; documents must look like they were exported
 
 ## Rules
 
-1. Page system via `@page` (A4/Letter), margins ≥ 18mm (0.7in); content column 60–75ch or 2-column with a wider margin column.
+1. Page system via `@page` (A4/Letter), inner padding ≥ 18mm (0.7in); content column 60–75ch or 2-column with a wider margin column. **Full-bleed frame**: `@page { margin: 0 }`; paint the ground on `html, body` (`print-color-adjust: exact`) and give each `.sheet` `width: 210mm; min-height: 297mm; padding: 18mm; box-sizing: border-box; background: var(--ground); break-after: page` — the sheet must reach every paper edge, with padding only inside; never leave a white browser margin frame around a tinted block or set the background only on an inner div.
 2. Running furniture: running header (document title · section) and footer (page number / total) in muted small caps; cover page carries no footer.
 3. Cover: section label → display title → one-sentence deck → rule → date/author muted; one bold move allowed (oversized numeral or full-bleed band).
 4. Reading typography: body 10–11pt with 1.45–1.6 line-height (serif or sans from tokens); headings in the display face; clear 3-level heading hierarchy on the scale.
@@ -45,6 +45,7 @@ Do not use `editorial` for defaults; documents must look like they were exported
 8. Page breaks: `.page { break-after: page }`, keep headings with next block (`break-after: avoid`), no orphan headings at page bottoms.
 9. Print safety: contrast works in grayscale; links show URL text or are described; images ≥ 150dpi equivalent, captioned.
 10. Tone: one idea per section; summary/abstract at the top; closing "next steps" block on the last page.
+11. Scripts & fonts: every font in the stack must cover the text's script — Cyrillic (Russian/Ukrainian) needs a Cyrillic face in the fallback chain (DM Sans/Libertinus are Latin-only; add `"PT Serif"`/`Georgia`/`"Segoe UI"` fallbacks), Czech diacritics need the Latin-extended face; verify in the exported PDF that nothing renders as boxes. Use real `<sub>`/`<sup>` in HTML, not Unicode subscript/superscript glyphs that fallback fonts may lack.
 
 ## Common rationalizations
 
@@ -62,12 +63,14 @@ Do not use `editorial` for defaults; documents must look like they were exported
 - Vertical table lines / zebra + borders at once.
 - Every paragraph boxed as a callout; accent colors used decoratively.
 - No page numbers or running header; content touching page edges.
+- White paper frame showing around a tinted/ground page (browser default page margin or background set only on an inner div) — the page ground must bleed to every edge.
+- Missing glyphs/boxes for Cyrillic or Czech diacritics in the exported PDF.
 
 ## Process
 
 1. Read the design system + `design-foundations`; choose page size and grid.
 2. Outline the document (sections, hierarchy, where the bold move goes).
-3. Build ONE self-contained HTML file with `@page`, page classes and tokens as CSS variables.
+3. Build ONE self-contained HTML file with `@page { margin: 0 }`, full-bleed `.sheet` frames (ground on html/body + sheet padding inside), page classes and tokens as CSS variables.
 4. Fill content: cover → body sections → tables/callouts → closing block.
 5. Export with `export_document` (PDF); open the PDF in the pane and check 3 pages for breaks/contrast.
 6. Run `design-audit`; fix; re-export.

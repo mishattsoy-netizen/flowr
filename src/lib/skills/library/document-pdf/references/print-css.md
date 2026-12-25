@@ -43,7 +43,7 @@ One file, inline CSS, no scripts. Replace the tokens with the design system's va
 
 ## Rules worth knowing
 
-- `@page { size: A4; margin: … }` sets the sheet. Edge, Chrome and chromium all honour it; `size` takes `A4`, `A5`, `letter` or explicit `210mm 297mm`. The margin in `@page` is the white border the browser leaves; design padding inside `body` as well only if the layout needs it.
+- `@page { size: A4; margin: 0 }` for full-bleed designs: the `@page` margin is the white border the browser leaves, so page margin shows as a solid white frame around any tinted block. Paint the ground on `html, body` (`print-color-adjust: exact`) and pad inside each `.sheet` (`width: 210mm; min-height: 297mm; padding: 18mm; box-sizing: border-box; background: var(--paper); break-after: page`). Keep `@page { margin: 18mm }` only for plain white-paper documents with no page fill — then the margin reads as normal paper, not a white padding frame.
 - Page numbers live in `@page` margin boxes (`@bottom-right`, `@bottom-center`, `@top-left`). Current Chrome and Edge render them; older engines ignore them. Verify in the first PDF and drop the rule if the footer is absent — never add scripts for it.
 - `print-color-adjust: exact` makes background colours print. Without it the paper colour, table stripes and accent bars are silently dropped.
 - `break-inside: avoid` on `tr`, `figure`, and any block that must stay whole; `break-after: avoid` on `h1`–`h3` so a heading never sits alone at the bottom of a page; `break-before: page` on a section that must start a new sheet.

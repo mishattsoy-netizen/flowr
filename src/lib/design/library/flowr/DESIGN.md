@@ -46,7 +46,8 @@ Flowr's note editor, taken to print/PDF and HTML: the dark ink canvas (`#141413`
 
 ## Layout & spacing
 - Spacing steps (editor values): 4 · 6 · 8 · 11 · 12 · 14 · 16 · 18 · 22 · 24 · 28
-- Page (PDF/print): 12-column-free single column; margins ≥ 18mm; heading margin-bottom 6px; paragraph 11px; block spacing 24px (`hr`) — keep the editor's rhythm, do not substitute 8px-grid defaults inside prose
+- Page (PDF/print): single column, inner padding ≥ 18mm; heading margin-bottom 6px; paragraph 11px; block spacing 24px (`hr`) — keep the editor's rhythm, do not substitute 8px-grid defaults inside prose
+- **Full-bleed page (no white frame)**: `@page { size: A4; margin: 0 }`, `html, body { margin: 0; background: #141413; print-color-adjust: exact }`, and every sheet is `.sheet { width: 210mm; min-height: 297mm; padding: 18mm; box-sizing: border-box; background: #141413; break-after: page }`. Never leave the browser's default white page margin visible around a tinted block; never put the background only on an inner div.
 - Radii: inline code & chips **5**, cards & pre **12**, panels **16**, sheets **24**; `rounded-full` only dots/avatars
 - Hover rule: paint only (background/border/opacity), never layout or size; 140–200ms ease-out
 
