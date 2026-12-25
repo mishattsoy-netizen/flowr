@@ -51,6 +51,7 @@ import {
   type ChatScrollAnchor,
 } from '@/lib/scrollMemory'
 import { Tooltip } from '@/components/layout/Tooltip'
+import { useSurfaceId } from '@/components/layout/SurfaceContext'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
   useChatStore,
@@ -878,6 +879,7 @@ function chatAnchorFromDom(el: HTMLElement): ChatScrollAnchor | null {
 export default function ChatPage() {
   const mode = useChatStore((s) => s.mode)
   const activeChatId = useChatStore((s) => s.activeChatId)
+  const surfaceId = useSurfaceId()
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
   const agentPresetOverride = useChatStore((s) => s.agentPreset)
   const effectiveAgentPreset: AgentPresetId = agentPresetOverride ?? vaultAgentPreset
@@ -956,7 +958,7 @@ export default function ChatPage() {
   const dividerForChatRef = useRef<string | null>(null)
   const activeChatIdRef = useRef<string | null>(null)
   activeChatIdRef.current = mode === 'chat' ? activeChatId : null
-  chatScrollKeyRef.current = mode === 'chat' && activeChatId ? activeChatId : null
+  chatScrollKeyRef.current = mode === 'chat' && activeChatId ? `${surfaceId}:${activeChatId}` : null
   /** Last time the bottom of a chat was watched: `{ id, at }` — flushed to storage on leave. */
   const lastWatchRef = useRef<{ id: string | null; at: number }>({ id: null, at: 0 })
   const lastSeenWriteRef = useRef(0)
@@ -1317,7 +1319,7 @@ export default function ChatPage() {
     // Return to the spot the reader left in this chat; with no saved spot (or a vanished message)
     // fall through to the default: open at the latest turn.
     const openChatAtDefault = () => {
-      const saved = mode === 'chat' && activeChatId ? getChatScroll(activeChatId) : null
+      const saved = mode === 'chat' && activeChatId ? getChatScroll(`${surfaceId}:${activeChatId}`) : null
       if (saved && restoreChatAnchor(saved)) return
       jumpToLatest()
     }

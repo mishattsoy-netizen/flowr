@@ -51,6 +51,7 @@ import { MediaChrome } from './MediaChrome';
 import { NoteOutlineRail } from './NoteOutlineRail';
 import { parseDelimitedTable, tablePasteToTiptap } from '@/lib/note-editor/tablePaste';
 import { getScrollPosition, saveScrollPosition, settleScroll } from '@/lib/scrollMemory';
+import { useSurfaceId } from '@/components/layout/SurfaceContext';
 
 interface SolidNoteEditorProps {
   entity: Entity;
@@ -119,6 +120,21 @@ function formatDate(date: string | number): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/**
+ * The element that actually scrolls this note. In the main column that is the note's own
+ * OverlayScrollbar; in a split column the column's outer OverlayScrollbar scrolls instead, so walk
+ * up to the nearest scrolling ancestor.
+ */
+function scrollContainerFor(el: HTMLElement): HTMLElement {
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const oy = getComputedStyle(cur).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return cur;
+    cur = cur.parentElement;
+  }
+  return el;
 }
 
 const ScrollWrapper = ({
@@ -205,47 +221,57 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const attachNoteScroller = useCallback((node: HTMLDivElement | null) => {
     setNoteScroller(node);
   }, []);
+  const surfaceId = useSurfaceId();
   // Reading position memory: the editor is rebuilt every time the note is reopened, so the scroll
   // offset is kept in the session scroll memory and re-applied once the content has laid out.
+  // Keyed per surface: the same note in the main column and in a split column keeps two spots.
   const restoringNoteScrollRef = useRef(false);
   const cancelNoteRestoreRef = useRef<(() => void) | null>(null);
   const noteScrollTopRef = useRef(0);
+  const noteScrollKey = `note:${surfaceId}:${entity.id}`;
   useEffect(() => {
     const el = noteScroller;
     if (!el) return;
-    const key = `note:${entity.id}`;
-    noteScrollTopRef.current = el.scrollTop;
+    const scroller = scrollContainerFor(el);
+    const key = noteScrollKey;
+    noteScrollTopRef.current = scroller.scrollTop;
     const onScroll = () => {
-      noteScrollTopRef.current = el.scrollTop;
+      noteScrollTopRef.current = scroller.scrollTop;
       if (restoringNoteScrollRef.current) return;
-      saveScrollPosition(key, el.scrollTop);
+      saveScrollPosition(key, scroller.scrollTop);
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      el.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('scroll', onScroll);
       // Flush the last known offset when the note closes (covers a scroll with no trailing event).
       // While a restore is still settling its own onDone saves the settled spot instead.
       if (!restoringNoteScrollRef.current) saveScrollPosition(key, noteScrollTopRef.current);
     };
-  }, [noteScroller, entity.id]);
+  }, [noteScroller, noteScrollKey]);
   useEffect(() => {
     const el = noteScroller;
     if (!el || isLoading) return;
-    const key = `note:${entity.id}`;
+    const scroller = scrollContainerFor(el);
+    const key = noteScrollKey;
     const saved = getScrollPosition(key);
-    if (!saved) return;
-    const apply = (scroller: HTMLElement) => {
-      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-      const target = Math.min(saved, max);
-      if (Math.abs(scroller.scrollTop - target) > 0.5) scroller.scrollTop = target;
-      return max > 0 && Math.abs(scroller.scrollTop - target) <= 1;
+    if (!saved) {
+      // Split panes reuse one scroll container across tabs: without a saved spot, start at the top
+      // instead of inheriting the previous tab's offset.
+      if (scroller.scrollTop > 0) scroller.scrollTop = 0;
+      return;
+    }
+    const apply = (target: HTMLElement) => {
+      const max = Math.max(0, target.scrollHeight - target.clientHeight);
+      const want = Math.min(saved, max);
+      if (Math.abs(target.scrollTop - want) > 0.5) target.scrollTop = want;
+      return max > 0 && Math.abs(target.scrollTop - want) <= 1;
     };
     let done = false;
     const unlisten = () => {
       window.removeEventListener('wheel', stop, true);
       window.removeEventListener('touchstart', stop, true);
       window.removeEventListener('keydown', stop, true);
-      el.removeEventListener('mousedown', stop);
+      scroller.removeEventListener('mousedown', stop);
     };
     const stop = () => {
       if (done) return;
@@ -256,14 +282,14 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       unlisten();
     };
     restoringNoteScrollRef.current = true;
-    apply(el);
+    apply(scroller);
     // Real input (wheel, touch, typing, grabbing the scrollbar or clicking into the text) wins
     // over the restore so the reader is never dragged back.
     window.addEventListener('wheel', stop, { capture: true, passive: true });
     window.addEventListener('touchstart', stop, { capture: true, passive: true });
     window.addEventListener('keydown', stop, true);
-    el.addEventListener('mousedown', stop);
-    cancelNoteRestoreRef.current = settleScroll(() => el, apply, {
+    scroller.addEventListener('mousedown', stop);
+    cancelNoteRestoreRef.current = settleScroll(() => scroller, apply, {
       maxMs: 700,
       onDone: () => {
         if (done) return;
@@ -272,13 +298,13 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         cancelNoteRestoreRef.current = null;
         unlisten();
         // Keep the settled spot (late layout can move it a little) unless the note had no height yet.
-        if (el.scrollHeight - el.clientHeight > 0) saveScrollPosition(key, el.scrollTop);
+        if (scroller.scrollHeight - scroller.clientHeight > 0) saveScrollPosition(key, scroller.scrollTop);
       },
     });
     return () => {
       stop();
     };
-  }, [noteScroller, isLoading, entity.id]);
+  }, [noteScroller, isLoading, noteScrollKey]);
   const toolbarScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slashMenu, setSlashMenu] = useState<SlashMenuState | null>(null);
   const [mentionMenu, setMentionMenu] = useState<MentionMenuState | null>(null);

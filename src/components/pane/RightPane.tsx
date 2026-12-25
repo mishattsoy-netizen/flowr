@@ -12,6 +12,7 @@ import { SkillViewer } from './SkillViewer'
 import { FileViewer } from './FileViewer'
 import { PaneTabStrip } from './PaneTabStrip'
 import { ColumnPlaceholder } from '@/components/layout/ColumnPlaceholder'
+import { SurfaceProvider } from '@/components/layout/SurfaceContext'
 
 function desktopPathForFile(file: File): string {
   try {
@@ -125,6 +126,7 @@ export function RightPane() {
   }
 
   return (
+    <SurfaceProvider id="right">
     <div
       className="relative flex min-h-0 flex-1 flex-col"
       onDragOver={(e) => {
@@ -186,5 +188,6 @@ export function RightPane() {
         ) : null}
       </div>
     </div>
+    </SurfaceProvider>
   )
 }
