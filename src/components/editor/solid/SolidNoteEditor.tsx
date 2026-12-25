@@ -1138,7 +1138,10 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       {/* Fullscreen only: note actions pinned to the top-right corner. In split they live in the
           tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
       {!splitViewActive ? (
-        <div className="absolute right-6 top-1 z-40 flex items-center gap-1 [-webkit-app-region:no-drag]">
+        <div
+          className="absolute right-6 z-40 flex items-center gap-1 transition-[top] duration-150 ease-out [-webkit-app-region:no-drag]"
+          style={{ top: titleScrolled ? 4 : 40 }}
+        >
           <button
             type="button"
             onClick={() => setReadMode(entity.id, !isReadMode)}
@@ -1198,10 +1201,14 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               {title || 'Untitled'}
             </span>
             <div className="min-w-0 flex-1" />
-            <span className="hidden shrink-0 text-[12px] tabular-nums text-[var(--bone-35)] sm:inline">
-              {words > 0 ? `${words.toLocaleString('en-US')} words · ` : ''}
-              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Couldn’t save' : 'Saved'}
-            </span>
+            {/* Fullscreen shows the words + saved state next to the title in the masthead; the sticky
+                bar leaves its right end free for the top-right action buttons. */}
+            {splitViewActive ? (
+              <span className="shrink-0 text-[12px] tabular-nums text-[var(--bone-35)]">
+                {words > 0 ? `${words.toLocaleString('en-US')} words · ` : ''}
+                {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Couldn’t save' : 'Saved'}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>
