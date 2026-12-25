@@ -1889,29 +1889,15 @@ table:not(.rdp-table) tr:last-child td {
   border-bottom: none !important;
 }
 
-/* Chat tables wider than the thread scroll sideways with a slim, arrow-free scrollbar;
-   inline code in cells never breaks mid-token. The chat fades the hidden side in ChatTable. */
+/* Chat tables scroll sideways with a hidden native scrollbar — ChatTable draws its own handle
+   that fades in on hover and fades the hidden side of the table. */
+.flowr-md-table-scroll {
+  scrollbar-width: none;
+}
 .flowr-md-table-scroll::-webkit-scrollbar {
-  height: 6px;
-  width: 6px;
-}
-.flowr-md-table-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.flowr-md-table-scroll::-webkit-scrollbar-thumb {
-  background-color: var(--bone-15);
-  border-radius: 9999px;
-}
-.flowr-md-table-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: var(--bone-30);
-}
-.flowr-md-table-scroll::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
-}
-.flowr-md-table-scroll::-webkit-scrollbar-corner {
-  background: transparent;
 }
 .flowr-md table:not(.rdp-table) code {
   white-space: nowrap;
@@ -2158,6 +2144,25 @@ a:focus:not(:focus-visible),
 }
 [data-popup-dir="up"][data-popup-state="closing"] {
   animation-name: flowr-float-out-up;
+}
+/* Anchored dropdowns: drop straight down from the trigger — no scale, because scaling from the
+   top-left corner reads as the menu sliding in from the side. */
+@keyframes flowr-drop-in {
+  from { opacity: 0; translate: 0 -6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-drop-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 -4px; }
+}
+[data-popup-motion="drop"][data-popup-state="open"] {
+  animation: flowr-drop-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: top center;
+}
+[data-popup-motion="drop"][data-popup-state="closing"] {
+  animation: flowr-drop-out var(--popup-dur-out) ease-in both;
+  transform-origin: top center;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-popup-state="open"],

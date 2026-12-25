@@ -545,6 +545,10 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
   const minWidth = tableMinWidthPx(extractTableRows(children), widths)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState({ left: false, right: false })
+  const [bar, setBar] = useState({ show: false, canScroll: false, leftPct: 0, widthPct: 100 })
+  const [barHover, setBarHover] = useState(false)
+  const dragRef = useRef<{ startX: number; startScroll: number; trackW: number; scrollW: number } | null>(null)
+
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -552,6 +556,15 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
       const left = el.scrollLeft > 2
       const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
       setFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+      const canScroll = el.scrollWidth > el.clientWidth + 1
+      const widthPct = canScroll ? Math.max(8, (el.clientWidth / el.scrollWidth) * 100) : 100
+      const leftPct = canScroll ? (el.scrollLeft / el.scrollWidth) * 100 : 0
+      setBar((prev) => {
+        const next = { show: prev.show, canScroll, leftPct, widthPct }
+        return prev.canScroll === next.canScroll && Math.abs(prev.leftPct - next.leftPct) < 0.05 && Math.abs(prev.widthPct - next.widthPct) < 0.05
+          ? prev
+          : next
+      })
     }
     update()
     el.addEventListener('scroll', update, { passive: true })
@@ -563,8 +576,55 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
     }
     // Re-measure when the table content changes (streaming rows grow scrollWidth).
   }, [minWidth, widths])
+
+  // The custom scrollbar only appears while the table (or its bottom edge) is hovered.
+  const setShown = (show: boolean) => setBar((prev) => (prev.show === show ? prev : { ...prev, show }))
+
+  const startBarDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current
+    if (!el) return
+    e.preventDefault()
+    e.stopPropagation()
+    const track = (e.currentTarget.parentElement as HTMLElement | null)?.getBoundingClientRect()
+    dragRef.current = {
+      startX: e.clientX,
+      startScroll: el.scrollLeft,
+      trackW: track?.width ?? el.clientWidth,
+      scrollW: el.scrollWidth,
+    }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  const moveBarDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current
+    const el = scrollRef.current
+    if (!d || !el) return
+    const dx = e.clientX - d.startX
+    const maxScroll = d.scrollW - el.clientWidth
+    el.scrollLeft = Math.max(0, Math.min(maxScroll, d.startScroll + (dx / Math.max(1, d.trackW)) * d.scrollW))
+  }
+  const endBarDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragRef.current = null
+    try {
+      ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+    } catch {
+      /* already released */
+    }
+  }
+
   return (
-    <div className="relative mb-6 mt-3.5 max-w-full">
+    <div
+      className="relative mb-6 mt-3.5 max-w-full"
+      onPointerEnter={() => setShown(true)}
+      onPointerLeave={() => {
+        if (!dragRef.current) setShown(false)
+        setBarHover(false)
+      }}
+      onPointerMove={(e) => {
+        // "Close to the scrollbar": the bottom 22px of the table shows the handle too.
+        const r = e.currentTarget.getBoundingClientRect()
+        setShown(e.clientY > r.bottom - 22 || r.top <= e.clientY)
+      }}
+    >
       <div ref={scrollRef} className="flowr-md-table-scroll max-w-full overflow-x-auto">
         <table
           className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]"
@@ -594,6 +654,36 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
           className="pointer-events-none absolute inset-y-0 right-0 w-8 transition-opacity duration-150"
           style={{ background: 'linear-gradient(to left, var(--app-background) 0%, transparent 100%)' }}
         />
+      ) : null}
+      {/* Custom scrollbar: fades in only while the table / its bottom edge is hovered. */}
+      {bar.canScroll ? (
+        <div
+          aria-hidden={!bar.show}
+          className="absolute inset-x-0 bottom-0 h-[10px]"
+          style={{ pointerEvents: bar.show ? 'auto' : 'none' }}
+        >
+          <div
+            role="scrollbar"
+            aria-orientation="horizontal"
+            aria-valuenow={Math.round(bar.leftPct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            onPointerDown={startBarDrag}
+            onPointerMove={moveBarDrag}
+            onPointerUp={endBarDrag}
+            onPointerCancel={endBarDrag}
+            onPointerEnter={() => setBarHover(true)}
+            onPointerLeave={() => setBarHover(false)}
+            className="absolute bottom-[2px] h-[6px] cursor-pointer rounded-full"
+            style={{
+              left: `${bar.leftPct}%`,
+              width: `${bar.widthPct}%`,
+              backgroundColor: barHover ? 'var(--bone-30)' : 'var(--bone-15)',
+              opacity: bar.show ? 1 : 0,
+              transition: 'opacity 180ms ease, background-color 140ms ease',
+            }}
+          />
+        </div>
       ) : null}
     </div>
   )
