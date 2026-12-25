@@ -1210,7 +1210,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
             <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitViewPosition}% - ${isDesktopEnv ? '4px' : '0px'})`, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px' }}>
               {splitViewLeftId === 'chat' && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
               <div className="flex items-end h-full min-w-0 gap-[6px]">
-                {splitViewLeftId && splitViewLeftId !== 'chat' && isMainPageTab(splitViewLeftId) && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 {splitViewLeftId !== 'chat' && (
                   <SplitDocStrip
                     activeId={splitViewLeftId}
@@ -1236,7 +1235,6 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
               <div className="flex items-end h-full min-w-0 gap-[6px] flex-1">
-                {splitViewLeftId && isMainPageTab(splitViewLeftId) && <StaticTabPill tabId={splitViewLeftId} isDesktopEnv={isDesktopEnv} BAR_H={BAR_H} isDragOver={columnDragOver === 'left'} />}
                 <SplitDocStrip
                   activeId={splitViewLeftId}
                   barH={BAR_H}
