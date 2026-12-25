@@ -498,7 +498,40 @@ function computeTableColWidths(rows: string[][]): number[] | null {
     return Math.min(44, Math.max(6.5, maxLen * 0.75 + 4))
   })
   const sum = weights.reduce((a, b) => a + b, 0) || 1
-  return weights.map((w) => (w / sum) * 100)
+  const pcts = weights.map((w) => (w / sum) * 100)
+  // Every column must be wide enough for its longest unbreakable token (inline code / URLs in
+  // cells never wrap mid-token) — the table scrolls sideways instead of squashing columns.
+  const needs = Array.from({ length: cols }, (_, i) => {
+    const longest = Math.max(
+      1,
+      ...rows.map((r) => Math.max(0, ...(r[i] ?? '').split(/\s+/).map((t) => t.replace(/`/g, '').length))),
+    )
+    return Math.min(260, Math.max(56, longest * 8.2 + 30))
+  })
+  const totalNeed = needs.reduce((a, b) => a + b, 0)
+  if (totalNeed > 0) {
+    const shares = needs.map((n) => (n / totalNeed) * 100)
+    const merged = pcts.map((p, i) => Math.max(p, shares[i]))
+    const msum = merged.reduce((a, b) => a + b, 0) || 1
+    return merged.map((w) => (w / msum) * 100)
+  }
+  return pcts
+}
+
+/** Minimum table width (px) so no column is narrower than its longest unbreakable token. */
+function tableMinWidthPx(rows: string[][]): number {
+  if (!rows.length) return 0
+  const cols = Math.max(...rows.map((r) => r.length))
+  if (cols < 2) return 0
+  let total = 0
+  for (let i = 0; i < cols; i += 1) {
+    const longest = Math.max(
+      1,
+      ...rows.map((r) => Math.max(0, ...(r[i] ?? '').split(/\s+/).map((t) => t.replace(/`/g, '').length))),
+    )
+    total += Math.min(260, Math.max(56, longest * 8.2 + 30))
+  }
+  return Math.round(total)
 }
 
 /** Table with content-proportional widths locked on the first complete row (no shifts while rows stream). */
@@ -506,9 +539,15 @@ function ChatTable({ children }: { children?: React.ReactNode }) {
   const widthsRef = useRef<number[] | null>(null)
   if (!widthsRef.current) widthsRef.current = computeTableColWidths(extractTableRows(children))
   const widths = widthsRef.current
+  // Wide tables scroll sideways inside the thread; the min width keeps every column at least as
+  // wide as its longest unbreakable token so cells never squash or overlap.
+  const minWidth = tableMinWidthPx(extractTableRows(children))
   return (
-    <div className="mb-6 mt-3.5 max-w-full">
-      <table className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]">
+    <div className="flowr-md-table-scroll mb-6 mt-3.5 max-w-full overflow-x-auto">
+      <table
+        className="flowr-md-table w-full table-fixed border-collapse text-[14px] leading-[1.5]"
+        style={minWidth ? { minWidth: `max(100%, ${minWidth}px)` } : undefined}
+      >
         {widths ? (
           <colgroup>
             {widths.map((w, i) => (

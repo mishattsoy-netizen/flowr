@@ -1889,6 +1889,16 @@ table:not(.rdp-table) tr:last-child td {
   border-bottom: none !important;
 }
 
+/* Chat tables wider than the thread scroll sideways; inline code in cells never breaks mid-token. */
+.flowr-md-table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bone-15) transparent;
+}
+.flowr-md table:not(.rdp-table) code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
 /* Sidebar Detail Drawer Slide-in Animation */
 @keyframes drawer-slide-in {
   from {
