@@ -13,7 +13,7 @@ import { FadingText } from '@/components/layout/FadingText'
 import { Tooltip } from '@/components/layout/Tooltip'
 import type { ChatSummary } from '@/lib/vault/repo/types'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
-import { chatHeaderKey } from '@/lib/headerTabs'
+import { buildHeaderOrder, chatHeaderKey, parseHeaderKey } from '@/lib/headerTabs'
 
 export interface SessionDot {
   cls: string
@@ -113,6 +113,7 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
   const sessions = useChatStore((s) => s.sessions)
   const openIds = useChatTabsStore((s) => s.openIds)
   const hydrated = useChatTabsStore((s) => s.hydrated)
+  const headerTabOrder = useStore((s) => s.headerTabOrder)
   const interrupted = useInterruptedChatIds()
 
   useEffect(() => {
@@ -160,8 +161,15 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     } else if (mode === 'new') {
       list.push({ key: 'new', kind: 'new', title: 'New chat', active: true, dot: dotFor(undefined, sessions['new'], false) })
     }
-    return list
-  }, [openIds, conversations, activeChatId, mode, sessions, interrupted])
+    // Follow the unified header order for chats too — including draft/temp tabs — so a dragged
+    // "New chat" / temporary tab stays where it was dropped in both fullscreen and split columns.
+    const byKey = new Map(list.map((t) => [t.key, t]))
+    const orderedKeys = buildHeaderOrder(headerTabOrder, [], list.map((t) => t.key))
+      .map((k) => parseHeaderKey(k)?.id)
+      .filter((id): id is string => !!id)
+    const ordered = orderedKeys.map((k) => byKey.get(k)).filter((t): t is SessionTab => !!t)
+    return ordered.length === list.length ? ordered : list
+  }, [openIds, conversations, activeChatId, mode, sessions, interrupted, headerTabOrder])
 
   return { visible: tabs.length >= 2, tabs }
 }
@@ -280,8 +288,8 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
     selector: '[data-session-tab]',
     attr: 'data-session-tab',
     reorder: (from, to) => {
-      if (from === 'new' || from === 'temp') return
-      // Chat columns keep their own order via openIds, synced with the unified header order.
+      // Draft/temp chat tabs are draggable too; reorderHeaderTab keeps their positions in the
+      // unified order (chat preview/draft keys included in the base order).
       useStore.getState().reorderHeaderTab(chatHeaderKey(from), chatHeaderKey(to))
     },
   })
@@ -352,7 +360,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
             <div
               key={tab.key}
               data-session-tab={tab.key}
-              onMouseDown={(e) => { if (tab.kind === 'chat') onTabMouseDown(e, tab.key) }}
+              onMouseDown={(e) => onTabMouseDown(e, tab.key)}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
                 if (wasDragged()) return
