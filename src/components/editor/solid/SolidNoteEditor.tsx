@@ -1196,7 +1196,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         >
           <div
             className={cn(
-              'mx-auto flex h-full w-full max-w-[800px] items-center gap-2.5',
+              'flex h-full w-full items-center gap-2.5',
               splitViewActive ? 'px-8' : 'px-10',
               titleScrolled && 'pointer-events-auto',
             )}
