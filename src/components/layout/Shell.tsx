@@ -17,6 +17,7 @@ import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
+import { useChatStore } from '@/data/chatStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
@@ -249,6 +250,11 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const setTaskPanelWidth = useStore(state => state.setTaskPanelWidth);
 
   const splitViewActive = useStore(state => state.splitViewActive);
+  // Chat settings (incl. the Chat/Code skin) load with the model label; do it in the shell so the
+  // Code-mode docks are correct on any page right after a reload (ChatPage may not be mounted).
+  useEffect(() => {
+    void useChatStore.getState().loadModelLabel().catch(() => {});
+  }, [])
   useEffect(() => {
     if (!hasHydrated) return;
     const st = useStore.getState();
