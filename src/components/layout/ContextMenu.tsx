@@ -6,8 +6,9 @@ import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
 import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
+import { usePopupPresence } from '@/components/ui/menu';
 import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
 
 interface MenuItem {
@@ -67,7 +68,8 @@ function MenuItemsList({
           key={i} 
           item={item} 
           isOpen={openIndex === i}
-          onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+          onOpen={() => setOpenIndex(i)}
+          onClose={() => setOpenIndex((cur) => (cur === i ? null : cur))}
           closeMenu={closeMenu} 
           depth={depth} 
         />
@@ -79,34 +81,86 @@ function MenuItemsList({
 function MenuItemComponent({ 
   item, 
   isOpen,
-  onToggle,
+  onOpen,
+  onClose,
   closeMenu, 
   depth = 0 
 }: { 
   item: MenuItem; 
   isOpen: boolean;
-  onToggle: () => void;
+  onOpen: () => void;
+  onClose: () => void;
   closeMenu: () => void; 
   depth?: number 
 }) {
   const [subMenuPos, setSubMenuPos] = useState({ x: 0, y: 0 });
+  const [flipped, setFlipped] = useState(false);
   const itemRef = useRef<HTMLDivElement>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (openTimerRef.current) { clearTimeout(openTimerRef.current); openTimerRef.current = null; }
+    if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
+  }, []);
+  useEffect(() => clearTimers, [clearTimers]);
+
+  // Escape closes just the open submenu (capture + stopImmediatePropagation so the
+  // parent menu's own Escape handler doesn't also fire on the same key press).
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      clearTimers();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isOpen, onClose, clearTimers]);
+
   if (item.hidden) return null;
 
   if (item.isDivider) {
-    if (item.hidden) return null;
-    return <div className="popup-divider" />;
+    return <div className="flowr-menu-divider" />;
   }
+
+  const placeSubmenu = () => {
+    const rect = itemRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = 180;
+    const flip = rect.right - 4 + width > window.innerWidth - 8;
+    setFlipped(flip);
+    setSubMenuPos({ x: flip ? Math.max(8, rect.left + 4 - width) : rect.right - 4, y: rect.top - 6 });
+  };
+
+  const openNow = () => {
+    clearTimers();
+    placeSubmenu();
+    onOpen();
+  };
+
+  // Hover submenu with intent: a short delay before opening, a longer grace period before
+  // closing so the pointer can travel into the submenu (WCAG 1.4.13 — hoverable/persistent).
+  const handleMouseEnter = () => {
+    if (!item.children) return;
+    if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
+    if (isOpen || openTimerRef.current) return;
+    openTimerRef.current = setTimeout(() => { openTimerRef.current = null; openNow(); }, 90);
+  };
+  const handleMouseLeave = () => {
+    if (!item.children) return;
+    if (openTimerRef.current) { clearTimeout(openTimerRef.current); openTimerRef.current = null; }
+    if (!isOpen || closeTimerRef.current) return;
+    closeTimerRef.current = setTimeout(() => { closeTimerRef.current = null; onClose(); }, 200);
+  };
 
   const handleToggle = (e: React.MouseEvent) => {
     if (item.children && itemRef.current) {
       e.stopPropagation();
-      const rect = itemRef.current.getBoundingClientRect();
-      setSubMenuPos({ 
-        x: rect.right - 4,
-        y: rect.top - 6
-      });
-      onToggle();
+      if (isOpen) { clearTimers(); onClose(); }
+      else openNow();
     } else if (item.onClick) {
       item.onClick();
       if (!item.keepOpen) {
@@ -119,20 +173,28 @@ function MenuItemComponent({
     <div 
       ref={itemRef}
       className="relative flex flex-col w-full"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
       <div
-        role="button"
+        role="menuitem"
+        aria-haspopup={item.children ? 'menu' : undefined}
+        aria-expanded={item.children ? isOpen : undefined}
         tabIndex={0}
         onClick={handleToggle}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === 'Enter' || e.key === ' ' || (item.children && e.key === 'ArrowRight')) {
             e.preventDefault();
-            handleToggle(e as any);
+            handleToggle(e as unknown as React.MouseEvent);
+          } else if (item.children && isOpen && e.key === 'ArrowLeft') {
+            e.preventDefault();
+            clearTimers();
+            onClose();
           }
         }}
         className={cn(
-          "popup-item group w-full flex items-center gap-2 px-3 py-[4px] text-sm",
-          item.danger && "popup-item-danger",
+          "flowr-menu-item group",
+          item.danger && "flowr-menu-item-danger",
           isOpen && "bg-[var(--hover-bg)] text-[var(--bone-100)]",
           item.selected && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
         )}
@@ -151,12 +213,21 @@ function MenuItemComponent({
 
       {item.children && isOpen && (
         <div 
-          className="fixed z-[310] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
+          className="flowr-menu fixed z-[310] min-w-[180px]"
+          data-popup-state="open"
           style={{ 
             left: subMenuPos.x, 
-            top: subMenuPos.y 
-          }}
+            top: subMenuPos.y,
+            '--popup-origin': flipped ? 'top right' : 'top left',
+          } as React.CSSProperties}
+          onMouseEnter={clearTimers}
+          role="menu"
         >
+          <span
+            className="flowr-submenu-bridge"
+            data-side={flipped ? 'left' : 'right'}
+            aria-hidden="true"
+          />
           <MenuItemsList 
             items={item.children} 
             closeMenu={closeMenu} 
@@ -199,6 +270,12 @@ export function ContextMenu() {
   const deleteEntity = useStore(state => state.deleteEntity);
   const ref = useRef<HTMLDivElement>(null);
 
+  // Keep rendering the last menu for its exit animation after the store clears it.
+  const presence = usePopupPresence(!!contextMenu);
+  const lastMenuRef = useRef(contextMenu);
+  if (contextMenu) lastMenuRef.current = contextMenu;
+  const menu = contextMenu ?? lastMenuRef.current;
+
   const [adjustedPos, setAdjustedPos] = useState({ x: 0, y: 0 });
   const [pickerEntityId, setPickerEntityId] = useState<string | null>(null);
   const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
@@ -238,6 +315,19 @@ export function ContextMenu() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [contextMenu, closeContextMenu, showIconPicker]);
 
+  // Escape closes the whole menu — unless an open submenu already consumed the key
+  // (it listens in the capture phase and stops propagation).
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      closeContextMenu();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [contextMenu, closeContextMenu]);
+
   useEffect(() => {
     if (contextMenu && ref.current) {
       const rect = ref.current.getBoundingClientRect();
@@ -263,10 +353,12 @@ export function ContextMenu() {
       setAdjustedPos({ x, y });
     } else if (contextMenu) {
       setAdjustedPos({ x: contextMenu.x, y: contextMenu.y });
-    } else {
+    } else if (!presence.mounted) {
+      // Reset only once the exit animation has finished — zeroing the position mid-close
+      // would remove the data-popup-state attribute and cut the animation off.
       setAdjustedPos({ x: 0, y: 0 });
     }
-  }, [contextMenu]);
+  }, [contextMenu, presence.mounted]);
 
   useEffect(() => {
     if (!contextMenu) {
@@ -275,21 +367,21 @@ export function ContextMenu() {
     }
   }, [contextMenu]);
 
-  if (!contextMenu) return null;
+  if (!presence.mounted || !menu) return null;
 
   // Handle case where entityId might be a sectionId instead of an entityId
   const systemPages = ['dashboard', 'chat', 'tracker'];
-  const entity = entities.find(e => e.id === contextMenu.entityId);
-  const isSectionMenu = contextMenu.source === 'sidebar-section';
-  const isSpacesMenu = contextMenu.source === 'spaces';
-  const isSidebarToggle = contextMenu.source === 'sidebar-toggle';
-  const isSystemMenu = systemPages.includes(contextMenu.entityId as string);
+  const entity = entities.find(e => e.id === menu.entityId);
+  const isSectionMenu = menu.source === 'sidebar-section';
+  const isSpacesMenu = menu.source === 'spaces';
+  const isSidebarToggle = menu.source === 'sidebar-toggle';
+  const isSystemMenu = systemPages.includes(menu.entityId as string);
 
   if (!isSectionMenu && !isSpacesMenu && !isSidebarToggle && !isSystemMenu && !entity) return null;
 
   const getItems = (): MenuItem[] => {
     if (isSectionMenu) {
-      const sectionId = contextMenu.entityId as SidebarSectionId;
+      const sectionId = menu.entityId as SidebarSectionId;
       const settings = sidebarSectionSettings[sectionId];
       
       return [
@@ -423,7 +515,7 @@ export function ContextMenu() {
     }
 
     if (isSystemMenu) {
-      const id = contextMenu.entityId;
+      const id = menu.entityId;
       return [
         {
           icon: <ExternalLink strokeWidth={2} className="w-4 h-4" />,
@@ -468,7 +560,7 @@ export function ContextMenu() {
         icon: <Edit2 strokeWidth={2} className="w-4 h-4" />,
         label: 'Rename',
         kbd: 'R',
-        onClick: () => { setEditingEntityId(entity!.id, contextMenu.source); closeContextMenu(); },
+        onClick: () => { setEditingEntityId(entity!.id, menu.source); closeContextMenu(); },
       },
     ] as MenuItem[]).filter(item => !item.hidden);
 
@@ -557,8 +649,10 @@ export function ContextMenu() {
       {!showIconPicker && (
         <div
           ref={ref}
+          role="menu"
+          data-popup-state={adjustedPos.x === 0 && adjustedPos.y === 0 ? undefined : presence.state}
           className={cn(
-            "fixed z-[300] popup-glass-small min-w-[180px] flex flex-col gap-[2px]",
+            "fixed z-[300] flowr-menu min-w-[180px]",
             adjustedPos.x === 0 && "opacity-0"
           )}
           style={{ 
@@ -581,7 +675,8 @@ export function ContextMenu() {
           {/* Vault options popover */}
           {vaultOptionsPath && (
             <div
-              className="fixed z-[310] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
+              className="fixed z-[310] flowr-menu min-w-[160px]"
+              data-popup-state="open"
               style={{ left: vaultOptionsPos.x, top: vaultOptionsPos.y }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -601,7 +696,7 @@ export function ContextMenu() {
                     }}
                     disabled={v.isDefault}
                     className={cn(
-                      "popup-item flex items-center w-full px-3 py-1.5 text-sm gap-2",
+                      "flowr-menu-item",
                       v.isDefault && "opacity-50 cursor-default",
                     )}
                   >

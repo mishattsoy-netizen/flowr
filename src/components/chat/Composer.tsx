@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowUp,
   Check,
-  ChevronLeft,
   ChevronRight,
   File as FileIcon,
   FileAudio,
@@ -22,7 +21,6 @@ import {
   Plus,
   RefreshCw,
   Reply,
-  Search,
   Settings2,
   Square,
   Star,
@@ -42,8 +40,10 @@ import { isLiveTranscriptionModel } from '@/lib/media/liveCapability'
 import { memoryClient, type MemoryStatusResponse } from '@/data/memoryClient'
 import { BudgetBar, BUDGET_COLORS } from '@/components/memory/BudgetBar'
 import { Tooltip } from '@/components/layout/Tooltip'
-import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
+import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
+
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { MenuBackHeader, MenuSearch, MenuSection, useEscapeClose, usePopupPresence } from '@/components/ui/menu';
 import {
   PASTE_TEXT_CHARS,
   PASTE_TEXT_LINES,
@@ -423,6 +423,11 @@ export function Composer(props: ComposerProps) {
   const { input, onInput, onKeyDown, onSend, onStop, isStreaming, isCompressing, sendDisabled } = props
   const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
   const [modelView, setModelView] = useState<'main' | 'models'>('main')
+  /** Direction of the last replace-view change: 'in' = drilled into a sub view, 'back' = returned. */
+  const [modelViewDir, setModelViewDir] = useState<'in' | 'back'>('in')
+  const modelPresence = usePopupPresence(openMenu === 'model')
+  const plusPresence = usePopupPresence(openMenu === 'plus')
+  useEscapeClose(openMenu !== null, () => setOpenMenu(null))
   const [effortOpen, setEffortOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
   const [effortPos, setEffortPos] = useState<{ left: number; top: number } | null>(null)
@@ -818,8 +823,13 @@ export function Composer(props: ComposerProps) {
             >
               <Plus className={cn('h-4 w-4 transition-transform', openMenu === 'plus' && 'rotate-45')} strokeWidth={2} />
             </button>
-            {openMenu === 'plus' ? (
-              <div className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px]')}>
+            {plusPresence.mounted ? (
+              <div
+                className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px]')}
+                data-popup-state={plusPresence.state}
+                data-popup-dir="up"
+                style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
+              >
                 <button
                   type="button"
                   className={ROW}
@@ -984,11 +994,20 @@ export function Composer(props: ComposerProps) {
             </button>
           </Tooltip>
 
-          {openMenu === 'model' ? (
-            <div className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}>
+          {modelPresence.mounted ? (
+            <div
+              className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}
+              data-popup-state={modelPresence.state}
+              data-popup-dir="up"
+              style={{ '--popup-origin': 'bottom right' } as React.CSSProperties}
+            >
               {modelView === 'main' ? (
-                <>
-                  <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelView('models'); setQuery('') }}>
+                <div
+                  key="view-main"
+                  data-menu-view={modelViewDir === 'back' ? 'back' : undefined}
+                  className="flex flex-col gap-[var(--menu-gap)]"
+                >
+                  <button type="button" className={ROW} onClick={() => { void loadCfg(); setModelViewDir('in'); setModelView('models'); setQuery('') }}>
                     <span className="flex-1 font-medium">Model</span>
                     <Tooltip content={sel.model} delay={400} ignoreSuppression>
                       <span className="max-w-[150px] truncate text-[12.5px] font-normal text-[var(--bone-60)]">{modelName}</span>
@@ -1152,34 +1171,28 @@ export function Composer(props: ComposerProps) {
                     <span className="menu-muted flex-1 font-normal">Model settings</span>
                     <ChevronRight className={ICON} strokeWidth={2} />
                   </button>
-                </>
+                </div>
               ) : (
-                <>
-                  <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
-                    <button
-                      type="button"
-                      aria-label="Back"
-                      onClick={() => { setModelView('main'); setQuery('') }}
-                      className="flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-                    >
-                      <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-                    </button>
-                    <span className="text-[14px] font-medium tracking-wide text-[var(--bone-100)]">Model</span>
-                  </div>
-                  <div className="relative mb-1 px-1">
-                    <Search
-                      className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
-                      strokeWidth={2}
-                    />
-                    <input
-                      autoFocus
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search models"
-                      aria-label="Search models"
-                      className="h-8 w-full rounded-[var(--radius-medium)] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-7 pr-2 text-[13.5px] font-medium text-[var(--bone-100)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)] focus:border-[var(--bone-15)]"
-                    />
-                  </div>
+                <div
+                  key="view-models"
+                  data-menu-view={modelViewDir === 'back' ? 'back' : 'in'}
+                  className="flex flex-col gap-[var(--menu-gap)]"
+                >
+                  <MenuBackHeader
+                    title="Model"
+                    onBack={() => {
+                      setModelViewDir('back')
+                      setModelView('main')
+                      setQuery('')
+                    }}
+                  />
+                  <MenuSearch
+                    autoFocus
+                    value={query}
+                    onChange={(v) => setQuery(v)}
+                    placeholder="Search models"
+                    ariaLabel="Search models"
+                  />
                   <ScrollFade className="max-h-[300px] overflow-y-auto">
                     {filteredSections.length === 0 ? (
                       <p className="px-2.5 py-2.5 text-[13px] leading-relaxed text-[var(--bone-60)]">
@@ -1188,10 +1201,8 @@ export function Composer(props: ComposerProps) {
                     ) : (
                       filteredSections.map((sec, secIdx) => (
                         <div key={sec.key}>
-                          {secIdx > 0 && <div className="mx-2 my-1 h-px bg-[var(--bone-6)]" />}
-                          <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">
-                            {sec.label}
-                          </div>
+                          {secIdx > 0 && <div className="flowr-menu-divider" />}
+                          <MenuSection>{sec.label}</MenuSection>
                           {sec.options.map((o) => {
                             const active = o.provider === sel.provider && o.model === sel.model
                             return (
@@ -1231,7 +1242,7 @@ export function Composer(props: ComposerProps) {
                       Refresh
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : null}

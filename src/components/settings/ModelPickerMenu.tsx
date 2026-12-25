@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronRight, RefreshCw, Search, Star } from 'lucide-react'
+import { Check, ChevronRight, RefreshCw, Star } from 'lucide-react'
 import type { AIProviderId, LocalConfigState } from '@/data/localClient'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 import { ScrollFade } from '@/components/ui/ScrollFade'
+import { MenuSearch, MenuSection, usePresenceValue } from '@/components/ui/menu'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { cn } from '@/lib/utils'
 
@@ -132,6 +133,8 @@ export function ModelPickerSelect({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
+  const presence = usePresenceValue(open ? pos : null)
+  const menuPos = presence.value
   const btnRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -243,29 +246,23 @@ export function ModelPickerSelect({
           strokeWidth={2}
         />
       </button>
-      {open && pos
+      {presence.mounted && menuPos
         ? createPortal(
             <div
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
-              style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
+              data-popup-state={presence.state}
+              style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <div className="flex flex-col" role="listbox" aria-label={ariaLabel}>
-                <div className="relative px-1 pb-1 pt-1">
-                  <Search
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bone-35)]"
-                    strokeWidth={2}
-                  />
-                  <input
-                    ref={inputRef}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search models"
-                    aria-label="Search models"
-                    className="h-8 w-full rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-6)] pl-8 pr-2 text-[13px] font-medium text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)] focus:border-[var(--brand-blue)]"
-                  />
-                </div>
-                <ScrollFade className="max-h-[300px] overflow-y-auto" style={{ maxHeight: Math.max(120, pos.maxHeight - 96) }}>
+                <MenuSearch
+                  inputRef={inputRef}
+                  value={query}
+                  onChange={setQuery}
+                  placeholder="Search models"
+                  ariaLabel="Search models"
+                />
+                <ScrollFade className="max-h-[300px] overflow-y-auto" style={{ maxHeight: Math.max(120, menuPos.maxHeight - 96) }}>
                   {showNone && !q ? (
                     <button type="button" className={ROW} onClick={() => pick('')}>
                       <span className="min-w-0 flex-1 truncate text-[var(--bone-70)]">{noneLabel}</span>
@@ -279,7 +276,7 @@ export function ModelPickerSelect({
                   ) : (
                     filtered.map((sec) => (
                       <div key={sec.key}>
-                        <div className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{sec.label}</div>
+                        <MenuSection>{sec.label}</MenuSection>
                         {sec.options.map((o) => {
                           const active = o.key === value
                           return (

@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Globe, Terminal, LayoutGrid, File, Frame, Search } from 'lucide-react';
+import { MessageCircle, Globe, Terminal, LayoutGrid, File, Frame } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { getEntityIcon } from '@/data/icons';
 import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
 import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip } from '@/components/ui/new-page-chip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { MenuSearch, MenuSection } from '@/components/ui/menu';
 
 interface ColumnPickerPopupProps {
   column: 'left' | 'right';
   anchor: { x: number; y: number };
   onClose: () => void;
+  /** 'closing' plays the exit animation while the parent keeps this mounted for one beat. */
+  popupState?: 'open' | 'closing';
   /** Pane strips only take content pages (notes, canvases, folders) — no Chat / Browser / Launcher rows. */
   contentOnly?: boolean;
 }
@@ -35,7 +38,7 @@ interface Row {
  * coloured chip rows for new pages. Picks what fills this column: open tabs, tools
  * (Chat, Browser, Launcher; Terminal soon) or a new Note/Canvas.
  */
-export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: ColumnPickerPopupProps) {
+export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupState = 'open' }: ColumnPickerPopupProps) {
   const entities = useStore((s) => s.entities);
   const openTabIds = useStore((s) => s.openTabIds);
   const recentEntityIds = useStore((s) => s.recentEntityIds);
@@ -194,9 +197,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: Colu
     }
   };
 
-  const sectionLabel = (text: string) => (
-    <div className="px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[var(--bone-35)]">{text}</div>
-  );
+  const sectionLabel = (text: string) => <MenuSection>{text}</MenuSection>;
 
   const renderRow = (row: Row) => {
     const active = row.idx === activeIndex;
@@ -242,24 +243,21 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly }: Colu
       <div
         role="dialog"
         aria-label="Open in column"
+        data-popup-state={popupState}
         className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
         style={{ left, top: anchor.y }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search field — focused on open, same box as the fullscreen "+" popup */}
-        <div className="relative mb-1">
-          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]" />
-          <input
-            ref={inputRef}
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Open in this column…"
-            aria-label="Open in column"
-            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none transition-colors focus:border-[var(--brand-blue)]"
-          />
-        </div>
+        <MenuSearch
+          inputRef={inputRef}
+          autoFocus
+          value={query}
+          onChange={(v) => setQuery(v)}
+          onKeyDown={onKeyDown}
+          placeholder="Open in this column…"
+          ariaLabel="Open in column"
+        />
 
         <div ref={listRef} className="flex flex-col">
           {q ? (

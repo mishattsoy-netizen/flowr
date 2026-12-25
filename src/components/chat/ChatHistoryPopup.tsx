@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
 import { useChatStore } from '@/data/chatStore';
 import { shortAgo } from '@/lib/chat/timeAgo';
 import { cn } from '@/lib/utils';
 import { useNowMinute } from './useNowMinute';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { MenuMore, MenuSearch } from '@/components/ui/menu';
 
 /** How many recent chats the collapsed popup shows before "All chats…". */
 const MAX_COLLAPSED_ROWS = 5;
@@ -20,7 +20,14 @@ const MAX_COLLAPSED_ROWS = 5;
  * Search appears once there are more than 5 chats; the footer "All chats…" expands the
  * list in place. Picking a row opens that chat in the current pane.
  */
-export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
+export function ChatHistoryPopup({
+  onClose,
+  popupState = 'open',
+}: {
+  onClose: () => void;
+  /** 'closing' plays the exit animation while the parent keeps this mounted for one beat. */
+  popupState?: 'open' | 'closing';
+}) {
   const conversations = useChatStore((s) => s.conversations);
   const activeChatId = useChatStore((s) => s.activeChatId);
   const mode = useChatStore((s) => s.mode);
@@ -107,25 +114,22 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
       ref={rootRef}
       role="dialog"
       aria-label="Chat history"
+      data-popup-state={popupState}
       className="flowr-menu pointer-events-auto absolute left-0 top-[calc(100%+6px)] z-40 w-[300px] [-webkit-app-region:no-drag]"
     >
       {showSearch ? (
-        <div className="relative mb-1">
-          <Search strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--bone-35)]" />
-          <input
-            ref={inputRef}
-            autoFocus
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(0);
-            }}
-            onKeyDown={onKeyDown}
-            placeholder="Search chats…"
-            aria-label="Search chats"
-            className="h-8 w-full rounded-[8px] border border-[var(--bone-6)] bg-[var(--bone-3)] pl-8 pr-2.5 text-[12.5px] text-[var(--bone-100)] placeholder:text-[var(--bone-35)] outline-none transition-colors focus:border-[var(--brand-blue)]"
-          />
-        </div>
+        <MenuSearch
+          inputRef={inputRef}
+          autoFocus
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            setActiveIndex(0);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Search chats…"
+          ariaLabel="Search chats"
+        />
       ) : null}
       <ScrollFade
         className={cn(
@@ -165,13 +169,12 @@ export function ChatHistoryPopup({ onClose }: { onClose: () => void }) {
       </ScrollFade>
       {conversations.length > MAX_COLLAPSED_ROWS ? (
         <div>
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="flowr-menu-item text-[var(--bone-60)]"
-          >
-            <span className="min-w-0 flex-1 truncate">{expanded ? 'Show fewer' : 'All chats…'}</span>
-          </button>
+          <MenuMore
+            expanded={expanded}
+            moreLabel="All chats…"
+            fewerLabel="Show fewer"
+            onToggle={() => setExpanded((v) => !v)}
+          />
         </div>
       ) : null}
     </div>

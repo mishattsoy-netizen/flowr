@@ -26,6 +26,7 @@ import { resolveEntityTabIcon } from '@/lib/tabIcons'
 import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@/lib/tabSizing'
 import { FadingText } from '@/components/layout/FadingText'
 import { ColumnPickerPopup } from '@/components/layout/ColumnPickerPopup'
+import { usePresenceValue } from '@/components/ui/menu'
 import {
   FOCUS_TAB_ID,
   orderedStripTabs,
@@ -249,6 +250,7 @@ export function PaneTabStrip({
   }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [picker, setPicker] = useState<{ x: number; y: number } | null>(null)
+  const pickerPresence = usePresenceValue(picker)
 
   useEffect(() => {
     const el = clipRef.current
@@ -630,8 +632,14 @@ export function PaneTabStrip({
       </div>
 
             {menuEl}
-      {picker ? (
-        <ColumnPickerPopup column="right" anchor={{ x: picker.x, y: picker.y }} contentOnly onClose={() => setPicker(null)} />
+      {pickerPresence.mounted && pickerPresence.value ? (
+        <ColumnPickerPopup
+          column="right"
+          anchor={{ x: pickerPresence.value.x, y: pickerPresence.value.y }}
+          contentOnly
+          popupState={pickerPresence.state}
+          onClose={() => setPicker(null)}
+        />
       ) : null}
     </div>
   )

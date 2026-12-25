@@ -9,6 +9,7 @@ import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
+import { usePresenceValue } from '@/components/ui/menu';
 import { Portal } from '@/components/layout/Portal';
 import { create } from 'zustand';
 
@@ -111,6 +112,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
 
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
   const [columnPicker, setColumnPicker] = useState<{ x: number; y: number } | null>(null);
+  const columnPickerPresence = usePresenceValue(columnPicker);
 
   const columnDragOver = useStore(s => s.columnDragOver);
   const isDragOver = columnDragOver === column;
@@ -482,8 +484,13 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           </div>
         </Portal>
       )}
-      {columnPicker && (
-        <ColumnPickerPopup column={column} anchor={columnPicker} onClose={() => setColumnPicker(null)} />
+      {columnPickerPresence.mounted && columnPickerPresence.value && (
+        <ColumnPickerPopup
+          column={column}
+          anchor={columnPickerPresence.value}
+          popupState={columnPickerPresence.state}
+          onClose={() => setColumnPicker(null)}
+        />
       )}
     </div>
   );

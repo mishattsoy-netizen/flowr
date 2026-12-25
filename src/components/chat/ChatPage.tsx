@@ -52,6 +52,7 @@ import {
 } from '@/lib/scrollMemory'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { useSurfaceId } from '@/components/layout/SurfaceContext'
+import { usePopupPresence } from '@/components/ui/menu'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
   useChatStore,
@@ -982,6 +983,7 @@ export default function ChatPage() {
   /** In-chat search (5k.4): header bar + blue CSS-highlight matches. */
   const [searchOpen, setSearchOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const historyPopup = usePopupPresence(historyOpen)
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const stickyPromptTextRef = useRef<HTMLSpanElement>(null)
@@ -1979,7 +1981,9 @@ export default function ChatPage() {
               </button>
             </Tooltip>
           )}
-          {historyOpen ? <ChatHistoryPopup onClose={() => setHistoryOpen(false)} /> : null}
+          {historyPopup.mounted ? (
+            <ChatHistoryPopup popupState={historyPopup.state} onClose={() => setHistoryOpen(false)} />
+          ) : null}
           {branchedFrom && !searchOpen ? (
             <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>
               <button
