@@ -380,7 +380,19 @@ function ContextRing({
             total={info.window}
             ariaLabel="Context token breakdown"
             segments={contextSegments}
+            legend={false}
           />
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {contextSegments.map(segm => (
+              <Tooltip key={segm.key} content={`${segm.label}: ${formatTokens(segm.tokens)} tokens`} delay={250}>
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--bone-6)] px-2.5 text-[12.5px] font-medium leading-none text-[var(--bone-90)]">
+                  <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: segm.color }} aria-hidden="true" />
+                  {segm.label}
+                </span>
+              </Tooltip>
+            ))}
+          </div>
 
           {info.tone !== 'ok' ? (
             <p className={cn('mt-2 text-[12px] leading-snug', info.tone === 'danger' ? 'text-danger' : 'text-[#D9A441]')}>
