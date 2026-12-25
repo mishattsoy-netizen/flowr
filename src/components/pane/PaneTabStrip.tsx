@@ -10,7 +10,6 @@ import {
   File as FileIcon,
   FileDiff,
   Globe,
-  Lock,
   MoreVertical,
   Pin,
   Plus,
@@ -101,7 +100,6 @@ export function PaneOptionsButton() {
   const tabs = usePaneStore((s) => s.tabs)
   const focus = usePaneStore((s) => s.focus)
   const entities = useStore((s) => s.entities) as unknown as Array<{ id: string; title?: string; type?: string }>
-  const locked = useStore((s) => s.splitViewLocked === 'right')
   const btnRef = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
@@ -139,13 +137,6 @@ export function PaneOptionsButton() {
     setMenu((m) => (m ? null : { x, y }))
   }
 
-  // The store's action only locks columns that hold an entity; the pane can hold viewers/skills too.
-  const toggleRightLock = () => {
-    const st = useStore.getState()
-    if (!st.splitViewActive) return
-    useStore.setState({ splitViewLocked: st.splitViewLocked === 'right' ? null : 'right' })
-  }
-
   const item = (key: string, Icon: LucideIcon, label: string, onClick: () => void, opts?: { danger?: boolean; active?: boolean }) => (
     <button
       key={key}
@@ -179,7 +170,6 @@ export function PaneOptionsButton() {
               <>
               </>
             ) : null}
-            {item('lock', Lock, locked ? 'Unlock column' : 'Lock column', toggleRightLock)}
             {item('reset', RotateCcw, 'Reset ratio', () => useStore.getState().setSplitViewPosition(50))}
             {item('swap', ArrowLeftRight, 'Swap columns', () => useStore.getState().swapColumns())}
             {activeFocus && focus

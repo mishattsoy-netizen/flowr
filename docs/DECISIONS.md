@@ -596,3 +596,6 @@ Rename plan:
 ## 2026-12-25 — Changed-files strip polish: type icons + Review button
 - Per-row icon now comes from a new shared `fileIconFor(path)` in `src/lib/tabIcons.ts` (extensions → FileCode / FileJson / FileText / FileSpreadsheet / FileImage / FileAudio / FileVideo / FileArchive, generic File otherwise; Makefile/.env → FileCode; tested in `src/lib/tabIcons.test.ts`).
 - The row action is now a `FileDiff` icon + `Review` button (no arrow glyph), still opening the diff tab in the workspace pane.
+
+## 2026-12-26 — Removed the column/chat lock feature
+- Deleted `splitViewLocked` / `setSplitViewLocked` entirely: store field + action, radio lock logic in `setColumnEntity` / sidebar navigation / swapColumns, the hover lock buttons in `ColumnHeader` and the (dead) `ColumnControls` in `HeaderBar`, the chat pane "Lock chat pane" button in `ChatPage`, the pane tab-strip menu item, the Sidebar chat-tab hiding when chat was locked, and the blue locked ring in `SplitViewLayout`. Behaviour is now always the unlocked path: sidebar navigation goes to the focused column (skipping the sticky chat column), pickers can replace any column.

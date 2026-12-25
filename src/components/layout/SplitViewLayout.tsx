@@ -27,7 +27,6 @@ export function SplitViewLayout() {
     splitViewLeftId !== 'launcher' &&
     (isPaneSurfaceId(splitViewLeftId) ||
       (!!leftEntity && (leftEntity.type === 'note' || leftEntity.type === 'canvas')));
-  const splitViewLocked = useStore(s => s.splitViewLocked);
   // A wide main page (Memory, Dashboard, Plugins, Tasks) needs at least 50% of the split,
   // whichever column it sits in; shrinking that column into the red hide zone starts at 40%.
   // The persisted position is untouched, so returning to a note / browser / preview tab
@@ -36,7 +35,6 @@ export function SplitViewLayout() {
     splitLeftRange(splitViewLeftId, splitViewRightId);
   const clampLeftPct = (pct: number) => clampSplitLeftPct(pct, splitViewLeftId, splitViewRightId);
   // Locked column indicator: a subtle blue stroke around the whole column (no bottom fade).
-  const LOCKED_RING = 'inset 0 0 0 1px color-mix(in srgb, var(--brand-blue) 50%, transparent)';
 
   const splitViewPosition = useStore(s => s.splitViewPosition);
   const setSplitViewPosition = useStore(s => s.setSplitViewPosition);
@@ -220,7 +218,6 @@ export function SplitViewLayout() {
             columnDragOver === 'left' ? "border-[var(--bone-15)]" : "border-[var(--bone-10)]"
           ) : "bg-[var(--app-background)]"
         )}
-        style={splitViewLocked === 'left' ? { boxShadow: LOCKED_RING } : undefined}
       >
         {columnDragOver === 'left' && (
           <div 
@@ -303,7 +300,6 @@ export function SplitViewLayout() {
             columnDragOver === 'right' ? "border-[var(--bone-15)]" : "border-[var(--bone-10)]"
           ) : "bg-[var(--app-background)]"
         )}
-        style={splitViewLocked === 'right' ? { boxShadow: LOCKED_RING } : undefined}
       >
         {columnDragOver === 'right' && (
           <div 

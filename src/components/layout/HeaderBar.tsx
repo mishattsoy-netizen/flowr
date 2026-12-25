@@ -16,7 +16,7 @@ import {
   ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle, MessageCircleDashed, GitBranch,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeftClose, PanelLeftOpen, Columns2, Shrink,
   File, FileText, Frame, Folder, Search, Plug,
-  MoreVertical, BookOpen, Pencil, Lock
+  MoreVertical, BookOpen, Pencil
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
@@ -194,39 +194,6 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
  * focus immediately, the 3 most recently opened/edited pages, and the New list.
  * Arrow keys move the highlight, Enter runs it, Escape closes.
  */
-/** Per-column control (5l.2): the radio lock, hover-revealed. Swap/back/forward live elsewhere
- *  (swap is a single global split control; chat columns lock from the chat pane's own header). */
-function ColumnControls({ column, isDesktopEnv }: { column: 'left' | 'right'; isDesktopEnv: boolean }) {
-  const colId = useStore(s => (column === 'left' ? s.splitViewLeftId : s.splitViewRightId));
-  const locked = useStore(s => s.splitViewLocked === column);
-  const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
-  if (!colId || colId === 'chat') return null;
-  const btn = cn(
-    'flex items-center justify-center w-8 h-8 rounded-[8px] text-[var(--bone-100)] shrink-0 cursor-pointer transition-[opacity,background-color]',
-    'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
-  );
-  void isDesktopEnv;
-  return (
-    <div
-      className={cn(
-        'flex items-center h-full shrink-0 [-webkit-app-region:no-drag] gap-1 transition-opacity',
-        locked ? 'opacity-100' : 'opacity-0 group-hover/split-header:opacity-100 focus-within:opacity-100',
-      )}
-    >
-      <Tooltip content={locked ? 'Unlock column' : 'Lock column'}>
-        <button
-          aria-label={locked ? 'Unlock column' : 'Lock column'}
-          aria-pressed={locked}
-          onClick={() => setSplitViewLocked(column)}
-          className={cn(btn, locked && 'opacity-100')}
-          style={locked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
-        >
-          <Lock strokeWidth={2} className="w-[18px] h-[18px]" fill={locked ? 'currentColor' : 'none'} />
-        </button>
-      </Tooltip>
-    </div>
-  );
-}
 
 function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: number; y: number }; onClose: () => void; popupState?: "open" | "closing" }) {
   const entities = useStore(s => s.entities);

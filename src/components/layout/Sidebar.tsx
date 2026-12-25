@@ -486,14 +486,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const isGated = tier !== null && tier !== 'pro' && tier !== 'max';
   const isChatTabVisible = useStore(state => state.isChatTabVisible);
   const showChatNav = isChatTabVisible;
-  // Chat pinned in a split column: sidebar drops the Chat tab & chat list (files switch the other column).
-  const chatPaneLocked = useStore(
-    (s) =>
-      s.splitViewActive &&
-      s.splitViewLocked !== null &&
-      (s.splitViewLocked === 'left' ? s.splitViewLeftId : s.splitViewRightId) === 'chat',
-  );
-  const chatNavVisible = showChatNav && !chatPaneLocked;
+  const chatNavVisible = showChatNav;
   const [signOutOpen, setSignOutOpen] = useState(false);
   const cachedDisplayName = useStore(state => state.cachedDisplayName);
   const setCachedDisplayName = useStore(state => state.setCachedDisplayName);

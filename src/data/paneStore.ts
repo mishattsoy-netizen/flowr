@@ -194,7 +194,6 @@ function ensurePaneColumn(): void {
       splitViewLeftId: leftId,
       splitViewRightId: null,
       splitViewPinned: false,
-      splitViewLocked: null,
       splitActiveColumn: 'left',
       ...(leftId === 'chat' ? { splitChatSide: 'left' as const } : {}),
       columnHistory: {

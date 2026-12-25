@@ -5,7 +5,7 @@ import { useTabPreview } from '@/components/layout/TabPreview';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
+import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Globe } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -100,8 +100,6 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const toggleSplitView = useStore(s => s.toggleSplitView);
   const setSplitViewPosition = useStore(s => s.setSplitViewPosition);
   const swapColumns = useStore(s => s.swapColumns);
-  const colLocked = useStore(s => s.splitViewLocked === column);
-  const setSplitViewLocked = useStore(s => s.setSplitViewLocked);
   const splitViewLeftId = useStore(s => s.splitViewLeftId);
   const splitViewRightId = useStore(s => s.splitViewRightId);
   const setColumnEntity = useStore(s => s.setColumnEntity);
@@ -339,24 +337,6 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                     className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] shrink-0 hover:bg-[var(--hover-bg)] z-10 transition-colors"
                   >
                     <RotateCcw strokeWidth={2} className="w-4 h-4" />
-                  </button>
-                </Tooltip>
-              </div>
-            )}
-            {entityId && entityId !== 'chat' && (
-              <div className={cn("flex items-center gap-0.5 transition-opacity", colLocked || isHovered ? "opacity-100" : "opacity-0")}>
-                <Tooltip content={colLocked ? 'Unlock column' : 'Lock column'}>
-                  <button
-                    aria-label={colLocked ? 'Unlock column' : 'Lock column'}
-                    aria-pressed={colLocked}
-                    onClick={e => { e.stopPropagation(); setSplitViewLocked(column); }}
-                    className={cn(
-                      "flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] shrink-0 z-10 transition-opacity",
-                      colLocked ? "" : "text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]"
-                    )}
-                    style={colLocked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
-                  >
-                    <Lock strokeWidth={2} className="w-4 h-4" fill={colLocked ? "currentColor" : "none"} />
                   </button>
                 </Tooltip>
               </div>

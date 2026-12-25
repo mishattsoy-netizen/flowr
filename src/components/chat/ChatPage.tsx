@@ -29,7 +29,6 @@ import {
   History,
   Lightbulb,
   ListTodo,
-  Lock,
   MessageCircle,
   Plus,
   MessageCircleDashed,
@@ -1660,16 +1659,6 @@ export default function ChatPage() {
   const splitViewActive = useStore((s) => s.splitViewActive)
   const splitViewLeftId = useStore((s) => s.splitViewLeftId)
   const splitViewRightId = useStore((s) => s.splitViewRightId)
-  const splitViewLocked = useStore((s) => s.splitViewLocked)
-  const setSplitViewLocked = useStore((s) => s.setSplitViewLocked)
-  const chatSplitColumn: 'left' | 'right' | null = splitViewActive
-    ? splitViewLeftId === 'chat'
-      ? 'left'
-      : splitViewRightId === 'chat'
-        ? 'right'
-        : null
-    : null
-  const chatSplitLocked = chatSplitColumn !== null && splitViewLocked === chatSplitColumn
   /** Fullscreen chat: the header floats over the thread as a transparent gradient (text fades under it). */
   const floatingHeader = !splitViewActive
   const attachmentTokens = attachments.reduce(
@@ -2099,23 +2088,6 @@ export default function ChatPage() {
                 className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </Tooltip>
-          ) : null}
-          {chatSplitColumn ? (
-            <Tooltip content={chatSplitLocked ? 'Unlock chat pane' : 'Lock chat pane'}>
-              <button
-                type="button"
-                aria-label={chatSplitLocked ? 'Unlock chat pane' : 'Lock chat pane'}
-                aria-pressed={chatSplitLocked}
-                onClick={() => setSplitViewLocked(chatSplitColumn)}
-                className={cn(
-                  'flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors',
-                  chatSplitLocked ? '' : 'text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100',
-                )}
-                style={chatSplitLocked ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
-              >
-                <Lock className="h-4 w-4" strokeWidth={2} fill={chatSplitLocked ? 'currentColor' : 'none'} />
               </button>
             </Tooltip>
           ) : null}

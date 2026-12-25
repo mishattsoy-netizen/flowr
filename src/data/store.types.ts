@@ -531,8 +531,6 @@ export interface AppState {
   /** Which split column last received interaction (drives sidebar context in split view). */
   splitActiveColumn: 'left' | 'right';
   splitViewPinned: boolean;
-  /** Radio-style column lock (5l.2): the locked column ignores sidebar nav & picker replacements; the other column reacts. */
-  splitViewLocked: 'left' | 'right' | null;
   /** Per-column back/forward history (ids shown in each column). */
   columnHistory: { left: { stack: string[]; idx: number }; right: { stack: string[]; idx: number } };
   splitViewPosition: number;
@@ -670,7 +668,6 @@ export interface AppState {
   setColumnEntity: (column: 'left' | 'right', entityId: string | null) => void;
   togglePin: () => void;
   swapColumns: () => void;
-  setSplitViewLocked: (column: 'left' | 'right' | null) => void;
   columnBack: (column: 'left' | 'right') => void;
   columnForward: (column: 'left' | 'right') => void;
   exitSplitView: () => void;
