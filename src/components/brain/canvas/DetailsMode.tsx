@@ -619,7 +619,7 @@ export function DetailsMode({
         {isEntity && !isMemory && (
           <div className="flex items-center gap-2.5 h-9">
             <Folder className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-35 shrink-0" strokeWidth={2} />
-            <span className="flex-1 text-[13px] text-[var(--bone-70)]">Workspace</span>
+            <span className="flex-1 text-[13px] text-[var(--bone-70)]">Folder</span>
             <Popover>
               <PopoverTrigger asChild>
                 <button

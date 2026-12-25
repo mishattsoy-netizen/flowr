@@ -29,7 +29,7 @@ export function DeleteSpaceConfirmModal() {
       tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
       title={`Remove workspace "${vault.name}" from Flowr?`}
-      description="This removes the workspace from Flowr’s list only. Files in its vault folder (notes, chats, tasks, memories) are not deleted."
+      description="This removes the group from Flowr’s list only. Files in your vault (notes, chats, tasks, memories) are not deleted."
       onClose={closeModal}
       width={460}
       actions={

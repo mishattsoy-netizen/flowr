@@ -58,7 +58,7 @@ export function WorkspaceDescriptionPopup({
           onPointerDown={e => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[15px] font-semibold text-[var(--bone-100)]">Workspace</h2>
+            <h2 className="text-[15px] font-semibold text-[var(--bone-100)]">Folder</h2>
             <button
               type="button"
               onClick={onCancel}

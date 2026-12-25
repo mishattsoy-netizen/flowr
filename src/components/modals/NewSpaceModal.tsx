@@ -18,7 +18,7 @@ export function NewSpaceModal() {
     const id = createSpace({ name: name.trim(), type: 'personal' });
 
     // 2. Create the corresponding workspace entity in the new space
-    const baseName = 'New workspace';
+    const baseName = 'New folder';
     let wsTitle = baseName;
     let counter = 1;
     while (entities.some(e => e.type === 'workspace' && e.title === wsTitle && e.spaceId === id)) {
@@ -44,7 +44,7 @@ export function NewSpaceModal() {
     <Popup
       icon={<FolderPlus strokeWidth={1.75} />}
       title="New Vault"
-      description="A separate vault for its own workspaces, groups and notes. You can switch between vaults from the sidebar."
+      description="A separate group for its own folders, notes and tasks. You can switch between groups from the sidebar."
       onClose={closeModal}
       width={440}
       actions={

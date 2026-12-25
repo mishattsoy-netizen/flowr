@@ -31,8 +31,8 @@ export function DeleteAllDataModal() {
     <Popup
       tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
-      title="Clear local workspace cache?"
-      description="Clears Flowr’s local workspace cache and saved shortcuts for the selected workspace, then reloads the app. Files in your vault folder (notes, chats, tasks, memories) are kept on disk."
+      title="Clear local folder cache?"
+      description="Clears Flowr’s local folder cache and saved shortcuts for the selected folder, then reloads the app. Files in your vault (notes, chats, tasks, memories) are kept on disk."
       onClose={closeModal}
       width={460}
       actions={
@@ -48,13 +48,13 @@ export function DeleteAllDataModal() {
     >
       <div className="space-y-4">
         <div className="relative">
-          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Workspace to clear</span>
+          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Folder to clear</span>
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="flex h-11 w-full items-center justify-between rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors hover:border-[var(--bone-30)]"
           >
-            <span>{selectedSpace?.name || 'Select a workspace'}</span>
+            <span>{selectedSpace?.name || 'Select a folder'}</span>
             <ChevronRight strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-90')} />
           </button>
           {isOpen && (

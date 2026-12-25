@@ -588,6 +588,31 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const [chatEditTitle, setChatEditTitle] = useState('');
   const [chatConfirmDeleteId, setChatConfirmDeleteId] = useState<string | null>(null);
   const [chatMenuOpenId, setChatMenuOpenId] = useState<string | null>(null);
+
+  // Chat row menu shortcuts (Claude-style): R = Rename, Backspace = Delete while the menu is open.
+  useEffect(() => {
+    if (!chatMenuOpenId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = chatMenuOpenId;
+        setChatEditingId(id);
+        setChatEditTitle(chatConversations.find(c => c.id === id)?.title ?? '');
+        setChatMenuOpenId(null);
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = chatMenuOpenId;
+        if (!requestDeleteChat(id)) setChatConfirmDeleteId(id);
+        setChatMenuOpenId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatMenuOpenId]);
   const [chatMenuPos, setChatMenuPos] = useState({ x: 0, y: 0 });
   const [newPagePopupPos, setNewPagePopupPos] = useState<{ x: number, y: number } | null>(null);
   const newPageCloseTimer = useRef<number | null>(null);
@@ -1870,7 +1895,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         )}
                       >
                         <div className="flex items-center gap-1 group/header-label">
-                          <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Workspaces</span>
+                          <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Folders</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -2131,7 +2156,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                   onClick={() => setIsWorkspacesCollapsed(!isWorkspacesCollapsed)}
                                 >
                                   <div className="flex items-center gap-1 group/header-label">
-                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Workspaces</span>
+                                    <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Folders</span>
                                     <ChevronDown
                                       strokeWidth={2}
                                       className={cn(
@@ -2283,7 +2308,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             </button>
             </Tooltip>
             <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-70)]">
-              {activeWorkspace?.name || 'Vault'}
+              {activeWorkspace?.name || 'Home'}
             </span>
           </>
         )}
@@ -2356,6 +2381,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             >
               <Pencil strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               Rename
+              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-45)]">R</span>
             </button>
             <button
               onClick={() => { if (!requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
@@ -2363,6 +2389,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             >
               <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               Delete
+              <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-45)]">Backspace</span>
             </button>
             {selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
               <button
