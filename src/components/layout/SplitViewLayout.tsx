@@ -12,14 +12,7 @@ import { SurfaceProvider } from '@/components/layout/SurfaceContext';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
-const HIDE_THRESHOLD_PCT = 25;
-const MIN_COLUMN_PCT = 30;
-const MAX_COLUMN_PCT = 70;
-// Main pages (Memory, Dashboard, Plugins, Tasks) need a wider workspace column in split view:
-// 50% minimum, and the red hide zone starts at 40%. Chat and Browser keep the normal minimum.
-const WIDE_MAIN_PAGE_IDS = new Set(['brain', 'dashboard', 'plugins', 'tracker']);
-const WIDE_MAIN_PAGE_MIN_PCT = 50;
-const WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT = 40;
+import { splitLeftRange, SPLIT_MIN_PCT, SPLIT_MAX_PCT, clampSplitLeftPct } from '@/lib/splitLayout';
 const WIDTH_TRANSITION = 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)';
 
 export function SplitViewLayout() {
@@ -37,13 +30,9 @@ export function SplitViewLayout() {
   // whichever column it sits in; shrinking that column into the red hide zone starts at 40%.
   // The persisted position is untouched, so returning to a note / browser / preview tab
   // animates back to the remembered size.
-  const leftIsWideMainPage = !!splitViewLeftId && WIDE_MAIN_PAGE_IDS.has(splitViewLeftId);
-  const rightIsWideMainPage = !!splitViewRightId && WIDE_MAIN_PAGE_IDS.has(splitViewRightId);
-  const minLeftPct = leftIsWideMainPage ? WIDE_MAIN_PAGE_MIN_PCT : MIN_COLUMN_PCT;
-  const maxLeftPct = rightIsWideMainPage ? 100 - WIDE_MAIN_PAGE_MIN_PCT : MAX_COLUMN_PCT;
-  const leftHideThresholdPct = leftIsWideMainPage ? WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT : HIDE_THRESHOLD_PCT;
-  const rightHideThresholdPct = rightIsWideMainPage ? WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT : HIDE_THRESHOLD_PCT;
-  const clampLeftPct = (pct: number) => Math.max(minLeftPct, Math.min(Math.max(minLeftPct, maxLeftPct), pct));
+  const { min: minLeftPct, max: maxLeftPct, leftHideThreshold: leftHideThresholdPct, rightHideThreshold: rightHideThresholdPct } =
+    splitLeftRange(splitViewLeftId, splitViewRightId);
+  const clampLeftPct = (pct: number) => clampSplitLeftPct(pct, splitViewLeftId, splitViewRightId);
   // Locked column indicator: a subtle blue stroke around the whole column (no bottom fade).
   const LOCKED_RING = 'inset 0 0 0 1px color-mix(in srgb, var(--brand-blue) 50%, transparent)';
 
@@ -149,7 +138,7 @@ export function SplitViewLayout() {
       setHideSide(side);
       // Store keeps a valid persisted position for other consumers; the red hide zone and
       // release-to-fullscreen are driven by dragPct/hideSide above.
-      setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
+      setSplitViewPosition(Math.max(SPLIT_MIN_PCT, Math.min(SPLIT_MAX_PCT, pct)));
     };
 
     const stopResize = () => {
@@ -174,7 +163,7 @@ export function SplitViewLayout() {
         return;
       }
       if (pct != null) {
-        setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
+        setSplitViewPosition(Math.max(SPLIT_MIN_PCT, Math.min(SPLIT_MAX_PCT, pct)));
       }
     };
 

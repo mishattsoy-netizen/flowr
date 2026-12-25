@@ -609,8 +609,8 @@ export const useStore = create<AppState>()(
           if (entityId === 'chat' && state.splitViewLocked !== 'left' && state.splitViewLocked !== 'right') {
             set(
               column === 'left'
-                ? { splitViewLeftId: 'chat', splitViewRightId: null, splitChatSide: 'left' }
-                : { splitViewRightId: 'chat', splitViewLeftId: null, splitChatSide: 'right' },
+                ? { splitViewLeftId: 'chat', splitViewRightId: null, splitChatSide: 'left', splitActiveColumn: 'left' as const }
+                : { splitViewRightId: 'chat', splitViewLeftId: null, splitChatSide: 'right', splitActiveColumn: 'right' as const },
             );
           }
           return;
@@ -618,11 +618,11 @@ export const useStore = create<AppState>()(
         const nextHist = { ...state.columnHistory, [column]: pushColHistory(state.columnHistory[column], entityId) };
         if (column === 'left') {
           if (entityId && entityId === state.splitViewRightId) return;
-          set({ splitViewLeftId: entityId, columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'left' as const } : {}) });
+          set({ splitViewLeftId: entityId, splitActiveColumn: 'left', columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'left' as const } : {}) });
           if (entityId) set({ activeEntityId: entityId, activeTabId: entityId });
         } else {
           if (entityId && entityId === state.splitViewLeftId) return;
-          set({ splitViewRightId: entityId, columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'right' as const } : {}) });
+          set({ splitViewRightId: entityId, splitActiveColumn: 'right', columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'right' as const } : {}) });
         }
         // Recompute pinned state
         const next = get();

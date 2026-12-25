@@ -1,6 +1,7 @@
 "use client";
 
 import { Entity, EntityType, useStore, generateId, AppTask } from '@/data/store';
+import { focusedEntityId } from '@/lib/splitLayout';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { selectSidebarEntity } from '@/lib/sidebarNavigation';
@@ -375,6 +376,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   const activeEntityId = useStore(state => state.activeEntityId);
   const splitViewLeftId = useStore(state => state.splitViewLeftId);
   const splitViewRightId = useStore(state => state.splitViewRightId);
+  const focusedId = useStore(state => focusedEntityId(state));
   const collapsedIds = useStore(state => state.collapsedIds);
   const favoriteIds = useStore(state => state.favoriteIds);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);
@@ -895,7 +897,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   };
 
   const isDescendantActive = (parentId: string): boolean => {
-    const activeIds = [activeEntityId, splitViewLeftId, splitViewRightId].filter(Boolean) as string[];
+    const activeIds = [focusedId].filter(Boolean) as string[];
     return activeIds.some(aid => {
       let current = entities.find(e => e.id === aid);
       while (current?.parentId) {
@@ -915,7 +917,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   const isPinned = idOverride?.startsWith('pinned-');
   const isCollapsible = hasChildren && !isPinned && !disableNesting;
   const isCollapsed = collapsedIds.includes(entity.id);
-  const isActive = activeEntityId === entity.id || splitViewLeftId === entity.id || splitViewRightId === entity.id;
+  const isActive = focusedId === entity.id;
 
   const selectedSidebarIds = useStore(state => state.selectedSidebarIds);
   const clearSelectedSidebarIds = useStore(state => state.clearSelectedSidebarIds);

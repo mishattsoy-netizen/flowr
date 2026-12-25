@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { focusedEntityId } from '@/lib/splitLayout';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
 import { useChatStore } from '@/data/chatStore';
@@ -431,6 +432,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const clearTrackerFilterTags = useStore(state => state.clearTrackerFilterTags);
   const clearTrackerFilterEntityIds = useStore(state => state.clearTrackerFilterEntityIds);
   const activeEntityId = useStore(state => state.activeEntityId);
+  const sidebarFocusedId = useStore(state => focusedEntityId(state));
   const pendingMemoryCount = usePendingMemoryCount();
   const favoriteIds = useStore(state => state.favoriteIds);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);
@@ -1198,8 +1200,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   );
 
   const getSmallIcon = (type: EntityType, entity?: Entity, noMargin: boolean = false) => {
-    const isDashboard = activeEntityId === 'dashboard';
-    const isActive = activeEntityId === entity?.id && !isDashboard;
+    const isDashboard = sidebarFocusedId === 'dashboard';
+    const isActive = sidebarFocusedId === entity?.id && !isDashboard;
     const cls = cn("w-[18px] h-[18px] shrink-0 ", isActive ? "text-[var(--bone-100)]" : "text-[var(--bone-70)] group-hover:text-[var(--bone-100)]");
 
     const renderIcon = () => {
@@ -2000,7 +2002,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
-                        activeEntityId === 'dashboard' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
+                        sidebarFocusedId === 'dashboard' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
@@ -2015,7 +2017,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       }}
                       className={cn(
                         "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]",
-                        activeEntityId === 'tracker' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
+                        sidebarFocusedId === 'tracker' && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
                       )}
                     >
                       <div className="w-[16px] shrink-0 flex items-center justify-center">
