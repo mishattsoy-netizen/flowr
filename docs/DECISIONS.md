@@ -552,3 +552,8 @@ Rename plan:
 - **Kept on purpose**: memory `scope.type` stays `global | workspace | folder` — `workspace` matches the top-level folder *name*, `folder` matches a folder *path* prefix, so they are not interchangeable; only UI labels changed ("Top-level folder" / "Folder path"). Task frontmatter `workspace:` key unchanged (vault format).
 - **Project badge**: a folder entity that has at least one task linked via `task.entityId` (directly or on a descendant folder) shows a small `Project` pill on its sidebar row (`TreeItem.tsx`, tooltip "Project — this folder has tasks").
 - **Copy**: sidebar section "Folders"; `NewSpaceModal` title "New Folder"; SpaceSwitcher button "New folder"; TaskInspector assignment label "Folder"; DeleteConfirmModal folder wording; brain card labels "Folder".
+
+## 2026-12-25 — Code-mode dock lives as full-width bottom rows, not inside the right column
+- Per the user's layout call, `RightDock` is no longer rendered by `RightPane`. `Shell` renders it inside the main content area **below** the workspace columns, so the two dock cards (Terminal, Plan & Tasks) are separate rows that span the whole workspace width — under both split columns and also in single-column views (Home, notes, fullscreen chat). Parking the pane/chat content full height and `border`/`rounded` card look come from the same card styling as the columns.
+- Still Code mode only (`chatStore.chatSettings.mode === 'code'`). Shell now calls `loadModelLabel()` on mount so the skin (and therefore the dock) is right on any page right after a reload, not just when ChatPage is mounted.
+- Heights stay fractions of the workspace area height (35 % / 15 % defaults, 12–70 % clamp), collapse/hide/restore and the remember-in-localStorage behaviour are unchanged.

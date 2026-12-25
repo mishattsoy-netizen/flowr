@@ -17,6 +17,8 @@ import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
+import { RightDock } from '@/components/pane/RightDock';
+import { useChatStore } from '@/data/chatStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 
@@ -249,6 +251,13 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   const setTaskPanelWidth = useStore(state => state.setTaskPanelWidth);
 
   const splitViewActive = useStore(state => state.splitViewActive);
+  // Code-mode dock rows (5m.8b) — shown under the workspace columns only while the chat skin is Code.
+  const codeMode = useChatStore((s) => s.chatSettings.mode === 'code');
+  // Chat settings (incl. the Chat/Code skin) load with the model label; do it in the shell so the
+  // dock is right even on Home/notes right after a reload (ChatPage may not be mounted).
+  useEffect(() => {
+    void useChatStore.getState().loadModelLabel().catch(() => {});
+  }, []);
   useEffect(() => {
     if (!hasHydrated) return;
     const st = useStore.getState();
@@ -575,6 +584,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
               "flex-1 flex flex-col h-full overflow-hidden relative min-w-0",
               isDesktop() && !splitViewActive && "bg-[var(--app-background)] border border-[var(--bone-10)] rounded-2xl shadow-sm"
             )}>
+              {/* Code-mode dock rows sit under the columns and span the whole workspace width (5m.8b). */}
               {splitViewActive ? (
                 <ErrorBoundary label="split view" resetKey={activeEntityId ?? 'dashboard'}>
                   <SplitViewLayout />
@@ -589,6 +599,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   </main>
                 </>
               )}
+              {codeMode ? <RightDock /> : null}
             </div>
 
             {/* Right Resizer Handle */}

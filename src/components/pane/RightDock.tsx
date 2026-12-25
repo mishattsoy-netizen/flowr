@@ -426,7 +426,7 @@ export function RightDock() {
   }
 
   return (
-    <div ref={rootRef} className="flex shrink-0 flex-col gap-1.5 border-t border-[var(--bone-6)] bg-[var(--app-background)] p-1.5">
+    <div ref={rootRef} className="flex shrink-0 flex-col gap-1.5 pt-2">
       {visiblePanels.map((id) => renderPanel(id))}
       {hiddenPanels.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1 px-0.5">
