@@ -159,6 +159,9 @@ export const vaultClient = {
     api<{ id: string; path: string }>(`/api/vault/notes/${enc(id)}`, json('PATCH', { parentPath })),
   deleteEntity: (idOrPath: string) => api<{ ok: true }>(`/api/vault/notes/${enc(idOrPath)}`, { method: 'DELETE' }),
 
+  /** Trash a plain file inside the vault (assets/…, documents/…; agent delete card kind "file"). */
+  deleteVaultFile: (path: string) => api<{ ok: true; path: string }>('/api/files/delete', json('POST', { path })),
+
   // canvases
   createCanvas: (input: { id?: string; title: string; parentPath?: string }) =>
     api<CanvasEntity>('/api/vault/canvases', json('POST', input)),

@@ -14,7 +14,7 @@ import { VaultRefPill } from './VaultRefPill'
 import { useCardTimeout } from './useCardTimeout'
 
 export interface DeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file'
   id: string
   title: string
   path?: string
@@ -104,6 +104,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
             else await vaultClient.removeBrainNode(it.id)
           }
           else if (it.kind === 'skill') await vaultClient.skillAction({ action: 'remove', name: it.id })
+          else if (it.kind === 'file') await vaultClient.deleteVaultFile(it.path || it.id)
           else if (it.kind === 'task') await vaultClient.deleteTask(it.id)
           else if (it.kind === 'canvas') await vaultClient.deleteCanvas(it.id)
           else if (it.kind === 'chat') await vaultClient.deleteChat(it.id)

@@ -513,6 +513,35 @@ describe('batch and delete tools', () => {
     expect(isError(await call('delete_vault_items', { items: [{ kind: 'note', title: 'Ghost' }] }))).toBe(true)
   })
 
+  it('delete_vault_items resolves a plain vault file (kind "file") into the confirmation payload and protects internals', async () => {
+    await fs.mkdir(path.join(vaultDir, 'assets', 'qa'), { recursive: true })
+    await fs.writeFile(path.join(vaultDir, 'assets', 'qa', 'temp.html'), '<p>x</p>', 'utf8')
+    const out = await call('delete_vault_items', { items: [{ kind: 'file', path: 'assets/qa/temp.html' }] })
+    const j = JSON.parse(out) as { confirmation: string; items: Array<Record<string, string>>; missing: string[] }
+    expect(j.confirmation).toBe('delete')
+    expect(j.items).toEqual([expect.objectContaining({ kind: 'file', id: 'assets/qa/temp.html', path: 'assets/qa/temp.html', title: 'temp.html' })])
+    expect(j.missing).toEqual([])
+    // Nothing deleted yet (the user confirms in the card).
+    expect((await fs.stat(path.join(vaultDir, 'assets', 'qa', 'temp.html'))).isFile()).toBe(true)
+
+    // Missing file, protected config / Flowr internals, and paths outside the vault are never resolved.
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'file', path: 'assets/qa/nope.html' }] }))).toBe(true)
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'file', path: 'flowr.yaml' }] }))).toBe(true)
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'file', path: '.flowr/state/jobs.json' }] }))).toBe(true)
+    expect(isError(await call('delete_vault_items', { items: [{ kind: 'file' }] }))).toBe(true)
+  })
+
+  it('delete_vault_items with Confirm before deleting off removes a plain file for real', async () => {
+    await fs.mkdir(path.join(vaultDir, 'assets'), { recursive: true })
+    const target = path.join(vaultDir, 'assets', 'throw-away.txt')
+    await fs.writeFile(target, 'bye', 'utf8')
+    await repo.updateConfig({ ui: { confirm_delete: false } })
+    const out = await call('delete_vault_items', { items: [{ kind: 'file', path: 'assets/throw-away.txt' }] })
+    expect(out).toContain('Deleted 1 item: "throw-away.txt" (file).')
+    await expect(fs.stat(target)).rejects.toThrow()
+    await repo.updateConfig({ ui: { confirm_delete: true } })
+  })
+
   it('delete_vault_items deletes immediately when Confirm before deleting is off', async () => {
     const note = await call('create_content', { title: 'No confirm note', content: 'x' })
     const notePath = note.match(/at (\S+)\.$/m)![1]

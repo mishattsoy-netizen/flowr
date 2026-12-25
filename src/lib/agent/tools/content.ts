@@ -5,6 +5,8 @@ import type { VaultRepo } from '@/lib/vault/repo'
 import { blocksToMarkdown } from '@/lib/vault/noteFormat'
 import { randomUUID } from 'node:crypto'
 import { errorResult, safeVaultRel, str, strArray, num } from './util'
+import { resolveFileTarget } from '@/lib/files/access'
+import { trashVaultPath } from '@/lib/vault/trash'
 
 const READ_MAX_CHARS = 100_000
 const SEARCH_LIMIT_DEFAULT = 10
@@ -23,7 +25,7 @@ function pathBase(p: string): string {
 const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
 
 interface ResolvedDeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file'
   id: string
   title: string
   path?: string
@@ -59,7 +61,10 @@ export async function performDeletes(
         else await repo.removeBrainNode(it.id)
       } else if (it.kind === 'task') await repo.deleteTask(it.id)
       else if (it.kind === 'chat') await repo.deleteChat(it.id)
-      else await repo.deleteEntity(it.path || it.id)
+      else if (it.kind === 'file') {
+        const outcome = await trashVaultPath(repo.vaultDir, it.path || it.id)
+        if (outcome === 'missing') throw new Error('File not found.')
+      } else await repo.deleteEntity(it.path || it.id)
       deleted.push(it)
     } catch (err) {
       failed.push({ title: it.title, error: err instanceof Error ? err.message : String(err) })
@@ -265,7 +270,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'delete_vault_items',
       description:
-        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats, memory nodes). NEVER delete by yourself, except when the user turned off "Confirm before deleting" in Settings — then this tool deletes immediately and returns a result saying what was removed (just report it; no card appears and no follow-up message is needed). ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Memory/brain nodes are vault content too: request them with kind "memory" and include the id/path when known. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
+        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats, memory nodes, and plain files inside the vault). NEVER delete by yourself, except when the user turned off "Confirm before deleting" in Settings — then this tool deletes immediately and returns a result saying what was removed (just report it; no card appears and no follow-up message is needed). ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Plain files you created or wrote (e.g. assets/report.html, documents/out.pdf) use kind "file" with their vault path; file tools have no delete and run_command is blocked for vault deletions, so this is the ONLY way to remove a file. Memory/brain nodes are vault content too: request them with kind "memory" and include the id/path when known. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
       parameters: {
         type: 'object',
         required: ['items'],
@@ -275,10 +280,10 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
             items: {
               type: 'object',
               properties: {
-                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat', 'memory'] },
+                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat', 'memory', 'file'] },
                 id: { type: 'string', description: 'Exact item id when known (b_…, t_…, n_…, c_…, k_…).' },
                 title: { type: 'string', description: 'Human title (preferred when you know it).' },
-                path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…, brain/…).' },
+                path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…, brain/…, or for kind "file" the file path, e.g. assets/report.html).' },
               },
               required: ['kind'],
             },
@@ -300,6 +305,27 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           const path = typeof it.path === 'string' ? it.path.trim().replace(/^\/+/, '') : ''
           const title = typeof it.title === 'string' ? it.title.trim() : ''
           const itemId = typeof it.id === 'string' ? it.id.trim() : ''
+          if (kind === 'file') {
+            if (!path) {
+              missing.push('unnamed file')
+              continue
+            }
+            const res = resolveFileTarget(repo.vaultDir, path)
+            if (!res.ok || !res.file.rel) {
+              missing.push(`file ${path}`)
+              continue
+            }
+            const rel = res.file.rel
+            // Protect Flowr internals — config and state folders are never deletable from chat.
+            if (rel === 'flowr.yaml' || rel.startsWith('.flowr/') || rel.startsWith('.git/')) {
+              missing.push(`file ${path} (protected)`)
+              continue
+            }
+            if (!resolved.some((r) => r.kind === 'file' && r.path === rel)) {
+              resolved.push({ kind: 'file', id: rel, title: pathBase(rel), path: rel })
+            }
+            continue
+          }
           if (kind === 'memory' || kind === 'brain') {
             const qId = itemId.toLowerCase()
             const qPath = path.toLowerCase()

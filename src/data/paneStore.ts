@@ -115,9 +115,52 @@ interface PaneStore {
   focusForward: () => void
 }
 
-function ensureSplit(): void {
+/**
+ * Give the pane the right column without displacing the user's view (5m.8 fix).
+ * - Not split yet: enter split with the current view on the LEFT (chat stays chat) and the pane on
+ *   the RIGHT. Never let the split toggle's remembered chat side / last workspace tab rearrange
+ *   the columns — opening a side pane from chat must show chat left + viewer right.
+ * - Split already on with chat in the RIGHT column: the pane lives only on the right, so chat moves
+ *   to the left column and the pane takes the right one.
+ */
+function ensurePaneColumn(): void {
   const m = useStore.getState()
-  if (!m.splitViewActive) m.toggleSplitView()
+  if (!m.splitViewActive) {
+    const raw = m.activeEntityId ?? m.activeTabId ?? 'chat'
+    const leftId = raw === 'browser' ? 'chat' : raw
+    useStore.setState({
+      splitViewActive: true,
+      splitViewLeftId: leftId,
+      splitViewRightId: null,
+      splitViewPinned: false,
+      splitViewLocked: null,
+      splitActiveColumn: 'left',
+      ...(leftId === 'chat' ? { splitChatSide: 'left' as const } : {}),
+      columnHistory: {
+        left: { stack: [leftId], idx: 0 },
+        right: { stack: [], idx: -1 },
+      },
+      splitViewPosition: 50,
+      activeEntityId: leftId,
+      activeTabId: leftId,
+      selectedSidebarIds: [],
+    })
+    return
+  }
+  if (m.splitViewRightId === 'chat') {
+    useStore.setState({
+      splitViewLeftId: 'chat',
+      splitViewRightId: null,
+      splitChatSide: 'left',
+      splitActiveColumn: 'left',
+      columnHistory: {
+        left: { stack: ['chat'], idx: 0 },
+        right: { stack: [], idx: -1 },
+      },
+      activeEntityId: 'chat',
+      activeTabId: 'chat',
+    })
+  }
 }
 
 export const usePaneStore = create<PaneStore>()((set, get) => ({
@@ -187,7 +230,7 @@ export const usePaneStore = create<PaneStore>()((set, get) => ({
     } else {
       set({ focus: focusPush(s.focus, target), activeId: FOCUS_TAB_ID })
     }
-    ensureSplit()
+    ensurePaneColumn()
     get().syncRight()
     persist(get().tabs, get().activeId)
   },

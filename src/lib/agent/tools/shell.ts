@@ -372,7 +372,7 @@ async function runPolicyGate(
     return {
       ok: false,
       output: JSON.stringify({
-        error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — use delete_vault_items so the user can confirm in the chat.`,
+        error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — call delete_vault_items so the user can confirm in the chat (kind "file" for plain files like assets/…).`,
         blocked: true,
       }),
     }
