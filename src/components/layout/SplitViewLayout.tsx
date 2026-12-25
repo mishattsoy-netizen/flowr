@@ -10,7 +10,7 @@ import { RightPane } from '@/components/pane/RightPane';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
-const COLLAPSE_THRESHOLD_PX = 180;
+const COLLAPSE_THRESHOLD_PX = 260;
 const MIN_COLUMN_PCT = 33.33;
 const MAX_COLUMN_PCT = 66.67;
 
