@@ -165,7 +165,7 @@ export function SpaceSwitcher() {
             className="flex items-center w-full px-3 py-2 text-sm hover:bg-[var(--hover-bg)] text-[var(--bone-70)] hover:text-[var(--bone-100)] gap-2"
           >
             <Plus strokeWidth={2} className="w-3.5 h-3.5 shrink-0" />
-            New vault
+            New folder
           </button>
         </div>
       )}

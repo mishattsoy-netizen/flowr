@@ -152,6 +152,11 @@ describe('BrainNodeFrontmatter', () => {
     expect(n.links[1].label).toBe('');
   });
 
+  it('accepts the folder node type and normalizes legacy workspace nodes to folder', () => {
+    expect(BrainNodeFrontmatter.parse({ ...base, type: 'folder' }).type).toBe('folder');
+    expect(BrainNodeFrontmatter.parse({ ...base, type: 'workspace' }).type).toBe('folder');
+  });
+
   it('rejects a link without to, bad side, bad type, bad position', () => {
     expect(() => BrainNodeFrontmatter.parse({ ...base, links: [{ label: 'x' }] })).toThrow();
     expect(() =>

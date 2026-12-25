@@ -22,7 +22,7 @@ Public contract for every file Flowr reads and writes. A vault folder must stay 
 │   └─ logs/
 │
 ├─ notes/                         ← the user tree = the sidebar tree
-│   ├─ Flowr/                     ← top-level folder = workspace
+│   ├─ Flowr/                     ← top-level folder (root row / project)
 │   │   ├─ AI Model Landscape Report.md
 │   │   ├─ Security/…             ← folder = sidebar folder
 │   │   └─ Canvas 1.flowr.json    ← canvas = a .flowr.json file in the same tree
@@ -62,7 +62,7 @@ over this folder — you do not need it to read or write anything here.
                          priority (low|medium|high), due (YYYY-MM-DD), workspace, tags[].
                          Today / Overdue are computed from `due` — never write them as status.
 - chats/*.md             Saved conversations. Append new turns as `## User` / `## Flowr` sections.
-- brain/<brain>/*.md     Memory nodes. Frontmatter: id, type (memory|entity|workspace|section), label,
+- brain/<brain>/*.md     Memory nodes. Frontmatter: id, type (memory|entity|folder|section), label,
                          priority, pinned, position {x,y}, links[{to,label}], ref. Body = the memory text.
 - skills/<name>/SKILL.md Skills and slash commands (Agent Skills format: name + description frontmatter).
 - plugins/<name>/        Flowr plugins (plugin.yaml + plugin.mjs).
@@ -230,7 +230,7 @@ Append-only per exchange. `<!-- tool: … -->` comments are the transcript's too
 ```md
 ---
 id: b_1f0c9d22
-type: memory               # memory | entity | workspace | section
+type: memory               # memory | entity | folder | section (legacy: workspace → folder)
 label: Personal Identity
 priority: 3                # 1–5, higher = more likely kept when the prompt budget is tight
 pinned: true

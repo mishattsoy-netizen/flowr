@@ -12,8 +12,11 @@ Status: in progress (another session is actively editing HeaderBar/store/chatTab
 - Widgets: all `src/components/workspace/widgets/*` are registered in `bento/registry.tsx` and power the Home Dashboard; `FoldersWidget`/`RecentWidget` are registry entries, not SpacePage-only → nothing to remove.
 - Naming audit (vault vs space vs workspace) written to `docs/DECISIONS.md` → "2026-12-25 — Naming audit: vault vs space vs workspace".
 
+- Follow-up rename (done, commit 55d9bd1 + Project badge commit): entity type `workspace` unified into `folder` (top-level = `parentId: null`); brain node type `workspace` → `folder` (legacy vault frontmatter normalized on read); "Project" badge added to sidebar folder rows that have tasks on them or in a subfolder. See DECISIONS.md "2026-12-25 — workspace entity unified into folder".
+- Deliberately NOT renamed (see DECISIONS): memory `scope.type` keeps `global | workspace | folder` (values are vault format; `workspace` = top-level folder *name*, `folder` = folder *path* — different matching rules) — only UI labels changed to "Top-level folder" / "Folder path"; task frontmatter `workspace:` field unchanged (vault format); `VaultRefKind` keeps `'workspace'` as a legacy parse alias so old chat transcripts still render pills; space mentions use a new `'space'` pseudo-type (`flowr:space:<id>`; legacy `flowr:workspace:<id>` space links still switch space).
+
 ## Remaining
-3. Follow-up renames: entity type `workspace` → top-level folder + "Project" badge for folders with tasks; drop remaining `workspace` dashboard strings/context menu entries. See rename hazard below (blocked on: another session is editing Sidebar/store/chatTabsStore; do the pass when it's idle).
+- Nothing from this list. (Remaining naming work is the Space-record fold from DECISIONS.md step 2: `spaces`/`activeSpaceId`/`SpaceSwitcher` still exist as legacy records.)
 
 4. Naming audit (vault vs space vs workspace) — **done**, lives in `docs/DECISIONS.md` ("2026-12-25 — Naming audit: vault vs space vs workspace"). It also contains the 3-step rename plan (fix copy → map Space onto workspace entities → workspace → folder) and the rule that no UI label calls a space/project a "Vault".
 

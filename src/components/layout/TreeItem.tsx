@@ -1046,6 +1046,13 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   };
 
 
+  // Folder with tasks (directly or in a subfolder) reads as a Project.
+  const isProject = useMemo(() => {
+    if (entity.type !== 'folder') return false;
+    const ids = new Set([entity.id, ...getDescendantIds(entities, entity.id)]);
+    return tasks.some(t => !!t.entityId && ids.has(t.entityId));
+  }, [entity.type, entity.id, entities, tasks]);
+
   const isWorkspace = depth === 0 && entity.type === 'folder';
   const isExpanded = isCollapsible && !isCollapsed;
   const blockActive = isActive || isChildActive;
@@ -1130,6 +1137,14 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             )}>
               {stripHtml(entity.title)}
             </span>
+          )}
+
+          {isProject && !isEditing && (
+            <Tooltip content="Project — this folder has tasks">
+              <span className="ml-1.5 shrink-0 rounded-[4px] bg-[var(--bone-10)] px-1.5 py-[1px] text-[10px] font-medium leading-[14px] tracking-wide text-[var(--bone-50)] group-hover:text-[var(--bone-80)]">
+                Project
+              </span>
+            </Tooltip>
           )}
 
           <div className={cn(
