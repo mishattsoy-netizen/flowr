@@ -53,15 +53,15 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 
    Expected: every question answered, or an explicit default recorded: A4, the user's language, no brand means the fallback palette.
 
-2. **Find the house style.** `list_content` on `assets/documents` and `search_content` for earlier reports and one-pagers; reuse their slug style, layout and design system rather than inventing a new look. Expected: an earlier document to match, or a stated decision to start fresh.
+2. **Find the house style.** `list_files` on `assets/documents` and `search_files`/`list_content` for earlier reports and one-pagers; reuse their slug style, layout and design system rather than inventing a new look. Expected: an earlier document to match, or a stated decision to start fresh.
 
 3. **Design the page.** When the design skills are installed: `read_skill({ name: 'design-document' })` for print layout rules, then `list_design_systems` and `read_design_system` for the user's colours and fonts. Use the design tokens as CSS custom properties, never random hex values. When those skills or tools are unavailable, use the fallback: off-white paper, near-black text, one accent colour — never pure `#000` or `#fff` — two local font families, generous margins, numbered pages. Expected: a written list of paper, ink, accent, fonts, margins and page numbering, each colour traced to a token or the fallback.
 
 4. **Write the content before any layout.** Order: title, short summary, sections, tables for comparisons, conclusion or next steps. Create no HTML until the text exists. Expected: complete text with no placeholders ("TODO", "[insert data]", "Lorem ipsum") and nothing invented; a section with no material is flagged to the user, not filled.
 
-5. **Build one self-contained HTML file** at `assets/documents/<slug>/document.html` (lowercase, hyphenated, from the title: `q3-sales-report`) with `create_content({ title: 'document.html', parent_path: 'assets/documents/<slug>', content: html })`. Inline CSS only; `@page { size: A4; margin: 20mm 18mm; }` with the brief's paper size; print rules and page numbers; no `<script>`; local fonts and local images only (copy images into the folder with `copy_asset` from the asset library, or reference an existing vault path). Read `references/print-css.md` with `read_skill({ name: 'document-pdf', file: 'references/print-css.md' })` before writing the first `<style>`. Expected: `list_content` on `assets/documents/<slug>` shows `document.html`, and the page needs nothing from the network to render.
+5. **Build one self-contained HTML file** at `assets/documents/<slug>/document.html` (lowercase, hyphenated, from the title: `q3-sales-report`) with `write_file({ path: 'assets/documents/<slug>/document.html', content: html })` — the HTML is a plain file, NOT a note: `create_content` only writes notes and will not create this file. Inline CSS only; `@page { size: A4; margin: 20mm 18mm; }` with the brief's paper size; print rules and page numbers; no `<script>`; local fonts and local images only (copy images into the folder with `copy_asset` from the asset library, or reference an existing vault path). Read `references/print-css.md` with `read_skill({ name: 'document-pdf', file: 'references/print-css.md' })` before writing the first `<style>`. Expected: `list_content` on `assets/documents/<slug>` shows `document.html`, and the page needs nothing from the network to render.
 
-6. **Write long documents chapter by chapter.** `create_content` with the head, CSS and opening `<body><main>`; then one `update_content({ path, append: '…' })` per chapter, each append one complete section; the last append closes `</main></body></html>`. `update_content({ path, content })` rewrites when a chapter needs restructuring. Never paste a long document into one call. Expected: `read_content` shows the last chapter heading in the file before converting.
+6. **Write long documents chapter by chapter.** `write_file` the head, CSS and opening `<body><main>` ending with a `<!-- next-chapter -->` marker; then one `edit_file({ path: 'assets/documents/<slug>/document.html', old: '<!-- next-chapter -->', new: '…one complete section…\n<!-- next-chapter -->' })` per chapter; the last edit replaces the marker with the closing `</main></body></html>`. Never paste a long document into one call. Expected: `read_content` shows the last chapter heading in the file before converting.
 
 7. **Convert to PDF locally.** Get the folder's absolute path with `pwd` (`workdir` `assets/documents/<slug>`, `description`: "Show the full path of the document folder"). Expected: a path ending in the document folder. Then call `run_command` with that `workdir`, a plain-language `description` ("Convert the report HTML into a PDF file") and absolute paths for the HTML and PDF:
 
@@ -115,7 +115,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - "TODO", "[insert data]" or "Lorem ipsum" in the HTML, or a figure, quote or citation that came from nowhere.
 - `<script>`, a remote stylesheet or an `https://` image in the HTML.
 - Random hex colours for a user who has a design system; pure `#000` or `#fff` for paper or ink.
-- A long document pasted into one `create_content` call.
+- A long document pasted into one `write_file` call.
 - "About six pages" with no `Pages:` line behind it.
 - The HTML deleted after conversion.
 

@@ -432,3 +432,41 @@ describe('path escape rejection', () => {
     expect(isError(await call('read_file', { path: '../../../../../../../../Windows/win.ini' }))).toBe(true)
   })
 })
+
+describe('Flowr-managed tool boundary (create_content vs write_file)', () => {
+  it('write_file refuses Flowr-managed locations and points at the vault tool', async () => {
+    const cases: Array<[string, string]> = [
+      ['notes/a.md', 'create_content'],
+      ['tasks/t.md', 'create_task'],
+      ['chats/c.md', 'chat'],
+      ['memories/m.md', 'create_memory'],
+      ['canvases/board.excalidraw', 'canvas'],
+      ['brain/x.json', 'brain_'],
+      ['flowr.yaml', 'Settings'],
+      ['skills/tdd/SKILL.md', 'create_skill'],
+    ]
+    for (const [p, needle] of cases) {
+      const out = await call('write_file', { path: p, content: 'x' })
+      expect(isError(out), p).toBe(true)
+      expect(errorOf(out), p).toContain(needle)
+    }
+    expect(isError(await call('write_file', { path: '.flowr/state/x.json', content: 'x' }))).toBe(true)
+    // nothing was created on disk
+    expect(fs.existsSync(path.join(vaultDir, 'notes'))).toBe(false)
+  })
+
+  it('edit_file refuses a Flowr-managed note and leaves it untouched', async () => {
+    fs.mkdirSync(path.join(vaultDir, 'notes'), { recursive: true })
+    fs.writeFileSync(path.join(vaultDir, 'notes', 'a.md'), 'hello')
+    const out = await call('edit_file', { path: 'notes/a.md', old: 'hello', new: 'bye' })
+    expect(isError(out)).toBe(true)
+    expect(errorOf(out)).toContain('create_content')
+    expect(fs.readFileSync(path.join(vaultDir, 'notes', 'a.md'), 'utf8')).toBe('hello')
+  })
+
+  it('still allows plain files: assets, documents, other vault folders and skill reference files', async () => {
+    expect(isError(await call('write_file', { path: 'assets/report.html', content: '<p>x</p>' }))).toBe(false)
+    expect(isError(await call('write_file', { path: 'documents/brief.txt', content: 'ok' }))).toBe(false)
+    expect(isError(await call('write_file', { path: 'skills/tdd/references/guide.md', content: 'ref' }))).toBe(false)
+  })
+})

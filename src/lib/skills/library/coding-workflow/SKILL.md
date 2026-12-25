@@ -79,7 +79,7 @@ Small, obvious changes do not need every phase. A one-line fix still needs `veri
 - If a skill does not fit the situation after you read it, say why and move on; do not follow a skill blindly.
 - Locate the project folder first with `list_content` or `search_content`; pass its relative path as `workdir` to `run_command`.
 - Every `run_command` call needs a plain-language `description`; commands are non-interactive. If a command is denied by policy, do not retry it; explain and offer a safe alternative.
-- Edit vault files only through the content tools: `create_content`, `update_content` (read before editing), and `delete_vault_items` (a confirmation card) — never shell `rm`. Use `list_tasks`, `create_task`, and `update_tasks` for follow-ups the user asked to track.
+- Flowr-managed content (notes, canvases, tasks, chats, memories) goes through the vault tools: `create_content`, `update_content` (read before editing), `list_tasks`/`create_task`/`update_tasks`, and `delete_vault_items` (a confirmation card) — never shell `rm` and never `write_file`/`edit_file` for those folders (they refuse them). Project files (code, html, configs, assets) are plain files: read/write them with `read_file` / `write_file` / `edit_file` and `list_files`.
 - Notes you write in the vault use Flowr's note Markdown subset: H1-H3, bold, italic, strike, inline code, lists, tables, fenced code blocks, blockquotes, dividers, links, images, math. Never put YAML frontmatter in a note body.
 - Surface uncertainty early: a question before the work is cheaper than a rewrite after it. Push back when an approach has a concrete downside; name the downside and offer an alternative.
 - Do not widen scope: touch only what the request needs.

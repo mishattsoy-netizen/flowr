@@ -45,6 +45,36 @@ function isNonTextKind(kind: FileKind): boolean {
   return (NON_TEXT_KINDS as readonly string[]).includes(kind)
 }
 
+/**
+ * Flowr-managed locations that the raw file tools must never write (5m.7c tool boundary):
+ * notes, canvases, tasks, chats, memories and brain data belong to the vault tools, and the
+ * vault config / skills definitions have their own tools. Returns the reason or null.
+ */
+function flowrManagedReason(rel: string): string | null {
+  const r = rel.replace(/\\/g, '/').replace(/^\/+/, '')
+  const lower = r.toLowerCase()
+  const top = lower.split('/')[0] ?? ''
+  const owned: Record<string, string> = {
+    notes: 'a Flowr note — use create_content / update_content instead',
+    canvases: 'a Flowr canvas — use the canvas tools instead',
+    tasks: 'a Flowr task — use create_task / update_tasks instead',
+    chats: 'a Flowr chat transcript — the app writes chats, do not edit them by hand',
+    memories: 'a Flowr memory — use create_memory / update_memory / delete_memory instead',
+    brain: 'Flowr brain data — use the brain_* tools instead',
+  }
+  if (owned[top]) return owned[top]
+  if (lower === 'flowr.yaml') return "Flowr's vault config — change it in Settings instead"
+  if (top === '.flowr' || top === '.git') return 'Flowr / git internals'
+  if (/^skills\/[^/]+\/skill\.md$/i.test(r)) return 'a skill definition — use create_skill / update_skill instead'
+  return null
+}
+
+function managedWriteError(display: string, reason: string): string {
+  return errorResult(
+    `${display} is ${reason}. The file tools only write plain files (assets/, documents/, code, scripts, …); Flowr content (notes, canvases, tasks, chats, memories, brain) is written with the vault tools.`,
+  )
+}
+
 function notTextError(display: string, kind: FileKind): string {
   return errorResult(
     `${display} is not a text file (${kind}) — the file tools only work with text. Use the viewer or attachment tools (view_attachment / read_attachment) instead.`,
@@ -143,7 +173,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
     {
       name: 'write_file',
       description:
-        'Create a plain text file (or replace one with overwrite: true) — for assets, skills, code, html, scripts, configs and docs. `path` is vault-relative (e.g. "assets/documents/q3/report.html") or an absolute path inside the vault, your home folder or a folder the user allowed. `content` is the full text to write (at most 200 KB). An existing file is only replaced when overwrite: true is passed. Files OUTSIDE the vault need the user\'s approval (a card is shown before anything is written). Notes and tasks are NOT created here — use create_content/update_content for notes and create_task/update_tasks for tasks. There is no delete or move tool: files are never removed by this tool. Returns a ready-made flowr:file pill for the written file; cite it in your answer.',
+        'Create a plain text file (or replace one with overwrite: true) — for assets, skills, code, html, scripts, configs and docs. `path` is vault-relative (e.g. "assets/documents/q3/report.html") or an absolute path inside the vault, your home folder or a folder the user allowed. `content` is the full text to write (at most 200 KB). An existing file is only replaced when overwrite: true is passed. Files OUTSIDE the vault need the user\'s approval (a card is shown before anything is written). Notes and tasks are NOT created here — use create_content/update_content for notes and create_task/update_tasks for tasks, and the file tools REFUSE Flowr-managed locations (notes/, canvases/, tasks/, chats/, memories/, brain/, flowr.yaml, skills/*/SKILL.md). There is no delete or move tool: files are never removed by this tool. Returns a ready-made flowr:file pill for the written file; cite it in your answer.',
       parameters: {
         type: 'object',
         required: ['path', 'content'],
@@ -181,6 +211,10 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const target = resolveWriteTarget(vaultDir, raw, { roots })
         if (!target.ok) return errorResult(target.error)
         const display = target.inVault && target.rel ? target.rel : target.abs
+        if (target.inVault && target.rel) {
+          const managed = flowrManagedReason(target.rel)
+          if (managed) return managedWriteError(display, managed)
+        }
 
         const exists = fs.existsSync(target.abs)
         if (exists) {
@@ -217,7 +251,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
     {
       name: 'edit_file',
       description:
-        'Change an existing text file with an exact substring replacement (plain text, NOT a regex). `path` is vault-relative or an absolute path inside the vault, your home folder or a folder the user allowed. `old` must match exactly (including whitespace/newlines) and occur once; if it occurs more than once either pass all: true to replace every occurrence or include more surrounding context. `new` replaces it (may be empty to remove the matched text). Only text files: images, PDFs and media are refused. Files OUTSIDE the vault need the user\'s approval. For notes use update_content instead. There is no delete tool. Returns how many replacements were made plus a ready-made flowr:file pill; cite it in your answer.',
+        'Change an existing text file with an exact substring replacement (plain text, NOT a regex). `path` is vault-relative or an absolute path inside the vault, your home folder or a folder the user allowed. `old` must match exactly (including whitespace/newlines) and occur once; if it occurs more than once either pass all: true to replace every occurrence or include more surrounding context. `new` replaces it (may be empty to remove the matched text). Only text files: images, PDFs and media are refused. Files OUTSIDE the vault need the user\'s approval. For notes use update_content instead (edit_file refuses Flowr-managed locations: notes/, canvases/, tasks/, chats/, memories/, brain/, flowr.yaml, skills/*/SKILL.md). There is no delete tool. Returns how many replacements were made plus a ready-made flowr:file pill; cite it in your answer.',
       parameters: {
         type: 'object',
         required: ['path', 'old', 'new'],
@@ -255,6 +289,10 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         if (!res.ok) return errorResult(res.error)
         const file = res.file
         const display = displayPath(file)
+        if (file.inVault && file.rel) {
+          const managed = flowrManagedReason(file.rel)
+          if (managed) return managedWriteError(display, managed)
+        }
         const kind = classifyFile(file.abs)
         if (isNonTextKind(kind)) return notTextError(display, kind)
 
