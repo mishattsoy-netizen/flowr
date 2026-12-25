@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePopupLayer, usePresenceValue } from "@/components/ui/menu";
 import { createPortal } from "react-dom";
 import { ArrowUpDown, Check, ChevronLeft, ChevronRight, SlidersHorizontal, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -172,6 +173,8 @@ export function ModelPickerChatsSection({
   const [page, setPage] = useState(1);
   const [popover, setPopover] = useState<PopoverKind | null>(null);
   const [popPos, setPopPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const popPresence = usePresenceValue(popover ? popPos : null);
+  usePopupLayer(popover !== null, () => setPopover(null));
 
   const filterBtnRef = useRef<HTMLButtonElement | null>(null);
   const sortBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -700,16 +703,17 @@ export function ModelPickerChatsSection({
         </>
       )}
 
-      {popover === "filter" && popPos
+      {popover === "filter" && popPresence.mounted && popPresence.value
         ? createPortal(
             <div
               ref={popRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
-              style={{ left: popPos.left, top: popPos.top, width: popPos.width, maxHeight: popPos.maxHeight }}
+              data-popup-state={popPresence.state}
+              style={{ left: popPresence.value.left, top: popPresence.value.top, width: popPresence.value.width, maxHeight: popPresence.value.maxHeight }}
               role="dialog"
               aria-label="Filter models"
             >
-              <ScrollFade className="flowr-menu-scroll min-h-0 overflow-y-auto" style={{ maxHeight: Math.max(120, popPos.maxHeight - 2) }}>
+              <ScrollFade className="flowr-menu-scroll min-h-0 overflow-y-auto" style={{ maxHeight: Math.max(120, popPresence.value.maxHeight - 2) }}>
                 <FilterHeading>Providers</FilterHeading>
                 {providersPresent.map((id) => (
                   <FilterChoice
@@ -799,12 +803,13 @@ export function ModelPickerChatsSection({
           )
         : null}
 
-      {popover === "sort" && popPos
+      {popover === "sort" && popPresence.mounted && popPresence.value
         ? createPortal(
             <div
               ref={popRef}
+              data-popup-state={popPresence.state}
               className="flowr-menu fixed z-[520] overflow-hidden"
-              style={{ left: popPos.left, top: popPos.top, width: popPos.width, maxHeight: popPos.maxHeight }}
+              style={{ left: popPresence.value.left, top: popPresence.value.top, width: popPresence.value.width, maxHeight: popPresence.value.maxHeight }}
               role="menu"
               aria-label="Sort models"
             >

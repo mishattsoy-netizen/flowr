@@ -1021,7 +1021,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
       const clickedInsideBlock = !!clickedBlockEl;
 
       // Determine if we clicked inside an active popup menu (like block options, slash command, or toolbar)
-      const clickedInsidePopup = !!target.closest('.popup-glass-small') || !!target.closest('.popup-glass');
+      const clickedInsidePopup = !!target.closest('.flowr-menu') || !!target.closest('.popup-glass');
 
       // If clicking entirely outside any block and any popup menu (e.g. empty space), reset state
       if (!clickedInsideBlock && !clickedInsidePopup) {
@@ -2799,7 +2799,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
             onClick={() => setOptionsMenuPos(null)}
           />
           <div
-            className="fixed z-[9999] popup-glass-small min-w-[180px] flex flex-col gap-[2px]"
+            className="fixed z-[9999] flowr-menu min-w-[180px] flex flex-col gap-[2px]"
             style={{
               top: optionsMenuPos.y,
               left: optionsMenuPos.x
@@ -2887,7 +2887,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-[calc(100%+4px)] top-0 z-[10000] popup-glass-small min-w-[140px] flex flex-col gap-[2px]">
+                <div className="absolute right-[calc(100%+4px)] top-0 z-[10000] flowr-menu min-w-[140px] flex flex-col gap-[2px]">
                   <button
                     onClick={() => {
                       openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks });

@@ -92,7 +92,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
   return (
     <div
       ref={menuRef}
-      className="fixed z-[150] popup-glass-small w-[280px] max-h-[300px] flex flex-col overflow-hidden gap-[3px]"
+      className="fixed z-[150] flowr-menu w-[280px] max-h-[300px] flex flex-col overflow-hidden gap-[3px]"
       style={{ left: position.x, top: position.y }}
     >
       <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">

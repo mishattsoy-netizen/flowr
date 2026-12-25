@@ -75,7 +75,7 @@ function priorityMeta(p: number): { label: string; className: string } {
  */
 function TagColorGrid({ color, onPick }: { color: string | null; onPick: (c: string | null) => void }) {
   return (
-    <div className="popup-glass-small flex flex-col gap-2 min-w-[160px] shadow-2xl">
+    <div className="flowr-menu flex flex-col gap-2 min-w-[160px] shadow-2xl">
       <button
         type="button"
         onClick={() => onPick(null)}
@@ -208,7 +208,7 @@ function TagField({
             <span className="truncate">{node.tag_name || (node.tag_color ? 'Color' : 'None')}</span>
           </button>
         </PopoverTrigger>
-        <PopoverContent className="popup-glass-small !w-auto min-w-[200px] !p-1.5 !rounded-[12px] z-[320]" align="end">
+        <PopoverContent className="flowr-menu !w-auto min-w-[200px] !p-1.5 !rounded-[12px] z-[320]" align="end">
           {/* Name field (search-as-you-type over the list below) + color dot,
               which opens the task-style swatch grid in a nested popover. */}
           <div className="flex items-center gap-1.5 mb-2">
@@ -466,7 +466,7 @@ export function DetailsMode({
               </button>
             </PopoverTrigger>
             <PopoverContent
-              className="popup-glass-small !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[140px] z-[320]"
+              className="flowr-menu !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[140px] z-[320]"
               align="end"
               sideOffset={4}
             >
@@ -526,7 +526,7 @@ export function DetailsMode({
                 </button>
               </PopoverTrigger>
               <PopoverContent
-                className="popup-glass-small !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[140px] z-[320]"
+                className="flowr-menu !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[140px] z-[320]"
                 align="end"
                 sideOffset={4}
               >
@@ -630,7 +630,7 @@ export function DetailsMode({
                 </button>
               </PopoverTrigger>
               <PopoverContent
-                className="popup-glass-small !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[180px] max-h-[290px] overflow-y-auto scrollbar-thin z-[320]"
+                className="flowr-menu !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[180px] max-h-[290px] overflow-y-auto scrollbar-thin z-[320]"
                 align="end"
                 sideOffset={4}
               >

@@ -3,6 +3,7 @@
 import { useStore } from '@/data/store';
 import { Plus, X, ExternalLink, File, FileText, Layout, Edit2, Trash2, Link2, Check, ChevronDown, Folder, Frame, ChevronRight } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { createPortal } from 'react-dom';
 import { getEntityIcon } from '@/data/icons';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,10 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
   const [showPageDropdown, setShowPageDropdown] = useState(false);
   const [entitySearch, setEntitySearch] = useState('');
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const pageDropPresence = usePresenceValue(showPageDropdown);
+  const closePageDropdown = () => { setShowPageDropdown(false); setEntitySearch(''); };
+  useEscapeClose(showPageDropdown, closePageDropdown);
+  usePopupLayer(showPageDropdown, closePageDropdown);
   const selectBtnRef = useRef<HTMLButtonElement>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
@@ -252,11 +257,11 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   </span>
                   <ChevronDown className="w-4 h-4 opacity-60 shrink-0" />
                 </button>
-                {showPageDropdown && (
+                {pageDropPresence.mounted && (
                   <>
-                    <div className="fixed inset-0 z-[199]" onClick={() => { setShowPageDropdown(false); setEntitySearch(''); }} />
+                    {showPageDropdown && <div className="fixed inset-0 z-[199]" onClick={closePageDropdown} />}
                     {createPortal(
-                      <div className="z-[200] popup-glass-small flex flex-col" style={dropdownStyle}>
+                      <div data-popup-state={pageDropPresence.state} className="z-[200] flowr-menu flex flex-col" style={dropdownStyle}>
                         <div className="p-1.5 border-b border-[var(--bone-6)]">
                           <input
                             autoFocus
@@ -367,6 +372,9 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
   const [showMenu, setShowMenu] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
+  const ctxPresence = usePresenceValue(showMenu ? menuPos : null);
+  useEscapeClose(showMenu, () => setShowMenu(false));
+  usePopupLayer(showMenu, () => setShowMenu(false));
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -518,13 +526,14 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
       </button>
     )}
 
-      {showMenu && createPortal(
+      {ctxPresence.mounted && ctxPresence.value && createPortal(
         <div
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-[500] popup-glass-small flex flex-col gap-[3px] pointer-events-auto min-w-[100px]"
+          data-popup-state={ctxPresence.state}
+          className="fixed z-[500] flowr-menu pointer-events-auto min-w-[100px]"
           style={{
-            left: `${menuPos.x}px`,
-            top: `${menuPos.y}px`
+            left: `${ctxPresence.value.x}px`,
+            top: `${ctxPresence.value.y}px`
           }}
         >
           {!isInternal && (

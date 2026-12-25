@@ -1500,7 +1500,7 @@ export function BrainCanvasPage() {
         <>
           <div className="fixed inset-0 z-[299]" onClick={() => setNodeContextMenu(null)} onContextMenu={(e) => { e.preventDefault(); setNodeContextMenu(null); }} />
           <div
-            className="fixed z-[300] popup-glass-small min-w-[180px] flex flex-col gap-[2px]"
+            className="fixed z-[300] flowr-menu min-w-[180px] flex flex-col gap-[2px]"
             style={{
               left: Math.max(8, Math.min(nodeContextMenu.x, window.innerWidth - 196)),
               top: Math.max(8, Math.min(nodeContextMenu.y, window.innerHeight - 84)),

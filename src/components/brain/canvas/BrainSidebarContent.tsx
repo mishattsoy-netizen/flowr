@@ -608,7 +608,7 @@ export function BrainSidebarContent() {
       {menu && createPortal(
         <div
           ref={menuRef}
-          className="fixed z-[300] popup-glass-small min-w-[180px] flex flex-col gap-[2px]"
+          className="fixed z-[300] flowr-menu min-w-[180px] flex flex-col gap-[2px]"
           style={{ left: menu.x, top: menu.y }}
           onClick={e => e.stopPropagation()}
         >
@@ -725,7 +725,7 @@ export function BrainSidebarContent() {
       {iconPicker && createPortal(
         <div
           ref={iconPickerRef}
-          className="fixed z-[300] popup-glass-small min-w-[200px]"
+          className="fixed z-[300] flowr-menu min-w-[200px]"
           style={{ left: iconPicker.x, top: iconPicker.y }}
           onClick={e => e.stopPropagation()}
         >

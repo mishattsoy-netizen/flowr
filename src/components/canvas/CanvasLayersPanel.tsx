@@ -1111,7 +1111,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
       {/* Custom Context Menu Portal matching App Default Context Menu */}
       {contextMenu && createPortal(
         <div
-          className="fixed z-[99999] popup-glass-small min-w-[170px] flex flex-col gap-[2px] select-none"
+          className="fixed z-[99999] flowr-menu min-w-[170px] flex flex-col gap-[2px] select-none"
           style={{
             left: contextMenu.x,
             top: contextMenu.y,

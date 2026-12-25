@@ -1831,7 +1831,8 @@ export default function ChatPage() {
   }
 
   const composer = (
-    <div className="w-full">
+    // relative z-30: keeps composer popups above the floating chat header strip (z-20).
+    <div className="relative z-30 w-full">
     <HealthStrip />
     <Composer
       input={input}

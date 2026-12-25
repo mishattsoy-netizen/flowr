@@ -70,7 +70,7 @@ const TILE_LABEL = 'inline-flex w-fit max-w-full items-center gap-2 text-[12px] 
 const TILE_ICON = 'flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[var(--bone-100)] opacity-35';
 const PILL_FILL =
   'flex h-[34px] w-full items-center justify-between gap-2 rounded-[8px] px-3 text-[12.5px] font-medium leading-none border-none outline-none cursor-pointer transition-[filter] hover:brightness-110';
-const MENU = 'popup-glass-small !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[160px] z-[460]';
+const MENU = 'flowr-menu !p-1 !rounded-[12px] flex flex-col gap-[2px] w-auto min-w-[160px] z-[460]';
 const MENU_ITEM =
   'w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer border-none outline-none transition-none';
 const DATE_BTN =
@@ -109,7 +109,7 @@ function DateField({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="popup-glass-small !w-[264px] !p-0 !rounded-[12px] overflow-hidden border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] z-[460]"
+        className="flowr-menu !w-[264px] !p-0 !rounded-[12px] overflow-hidden border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] z-[460]"
         align={align}
         sideOffset={6}
       >
@@ -519,7 +519,7 @@ export function MemoryDialog({
                       <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', tagsOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent className="popup-glass-small !w-[240px] !p-2 !rounded-[12px] z-[460]" align="start" sideOffset={4}>
+                  <PopoverContent className="flowr-menu !w-[240px] !p-2 !rounded-[12px] z-[460]" align="start" sideOffset={4}>
                     <input
                       autoFocus
                       aria-label="Tags"

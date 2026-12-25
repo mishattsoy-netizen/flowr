@@ -377,7 +377,7 @@ export function SelectionToolbar({
     <Portal>
       <div
         ref={toolbarRef}
-        className="fixed z-[5000] popup-glass-small flex items-center gap-0.5"
+        className="fixed z-[5000] flowr-menu flex items-center gap-0.5"
         style={{ top: position.top, left: position.left }}
         onMouseDown={(e) => e.preventDefault()}
       >
@@ -416,7 +416,7 @@ export function SelectionToolbar({
             <Tooltip content="Link"><Link strokeWidth={2} className="w-3.5 h-3.5" /></Tooltip>
           </button>
           {showLinkPopover && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] popup-glass-small min-w-[240px] flex items-center justify-between gap-2">
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu min-w-[240px] flex items-center justify-between gap-2">
               <input
                 ref={linkInputRef}
                 type="text"
@@ -446,7 +446,7 @@ export function SelectionToolbar({
             <Tooltip content="Highlight"><Highlighter strokeWidth={2} className="w-3.5 h-3.5" /></Tooltip>
           </button>
           {showHighlightPicker && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] popup-glass-small flex gap-1.5">
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex gap-1.5">
               {HIGHLIGHT_COLORS.map(c => (
                 <button
                   key={c.name}
@@ -475,7 +475,7 @@ export function SelectionToolbar({
             </Tooltip>
           </button>
           {showColorPicker && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] popup-glass-small flex flex-col gap-2 min-w-[160px]">
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[5001] flowr-menu flex flex-col gap-2 min-w-[160px]">
               <button
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => applyTextColor(undefined)}

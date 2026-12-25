@@ -176,7 +176,7 @@ export function BlockOptionsMenu({
       <>
         <div
           ref={menuRef}
-          className="fixed z-[200] flex flex-col popup-glass-small overflow-hidden min-w-[200px] gap-[3px]"
+          className="fixed z-[200] flex flex-col flowr-menu overflow-hidden min-w-[200px] gap-[3px]"
           style={{ left: adjustedPos.x, top: adjustedPos.y }}
         >
           <button className={cn(btnCls, "justify-between")} onClick={() => setSubMenu('turnInto')}>
@@ -239,7 +239,7 @@ export function BlockOptionsMenu({
 
         {subMenu === 'color' && (
           <div
-            className="fixed z-[201] flex flex-col popup-glass-small overflow-hidden min-w-[160px] py-1.5 px-0 gap-2"
+            className="fixed z-[201] flex flex-col flowr-menu overflow-hidden min-w-[160px] py-1.5 px-0 gap-2"
             style={{ left: adjustedPos.x + 204, top: adjustedPos.y + 36 }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -314,12 +314,12 @@ export function BlockOptionsMenu({
     return (
       <div
         ref={menuRef}
-        // popup-glass-small is also the marker NoteEditor's document-level
-        // mousedown handler checks (`target.closest('.popup-glass-small')`) to
+        // flowr-menu is also the marker NoteEditor's document-level
+        // mousedown handler checks (`target.closest('.flowr-menu')`) to
         // know a click landed inside an active popup rather than empty space.
         // Without it, clicking any "turn into" item closed the whole menu on
         // mousedown — before the button's click/onTurnInto ever fired.
-        className="fixed z-[200] flex flex-col w-72 p-2 rounded-xl popup-glass-small bg-panel border border-[var(--bone-10)] shadow-lg overflow-hidden max-h-[400px]"
+        className="fixed z-[200] flex flex-col w-72 p-2 rounded-xl flowr-menu bg-panel border border-[var(--bone-10)] shadow-lg overflow-hidden max-h-[400px]"
         style={{ left: adjustedPos.x, top: adjustedPos.y }}
       >
         <button

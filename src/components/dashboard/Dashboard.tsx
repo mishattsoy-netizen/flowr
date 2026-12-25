@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { Plus, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SearchFieldButton } from '@/components/ui/search-field';
@@ -309,6 +310,12 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
     ];
   });
   const [showPlusPopup, setShowPlusPopup] = useState(false);
+  const plusPresence = usePresenceValue(showPlusPopup);
+  const sortPresence = usePresenceValue(showSortPicker);
+  usePopupLayer(showPlusPopup, () => setShowPlusPopup(false));
+  usePopupLayer(showSortPicker, () => setShowSortPicker(false));
+  useEscapeClose(showPlusPopup, () => setShowPlusPopup(false));
+  useEscapeClose(showSortPicker, () => setShowSortPicker(false));
   const plusPopupRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -421,10 +428,11 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
             </button>
 
             {/* Quick add popup */}
-            {showPlusPopup && (
+            {plusPresence.mounted && (
               <div
                 ref={plusPopupRef}
-                className="absolute right-0 mt-2 z-[300] popup-glass-small min-w-[196px] flex flex-col gap-0.5 p-1.5"
+                data-popup-state={plusPresence.state}
+                className="absolute right-0 mt-2 z-[300] flowr-menu min-w-[196px]"
               >
                 {NEW_PAGE_KINDS.map(kind => (
                   <NewPageKindRow
@@ -469,8 +477,8 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   {recentSort === 'opened' ? 'Last opened' : 'Last edited'}
                   <ChevronDown className="w-3 h-3" />
                 </button>
-                {showSortPicker && (
-                  <div className="absolute right-0 mt-1 z-[300] popup-glass-small min-w-[140px] flex flex-col gap-[2px]">
+                {sortPresence.mounted && (
+                  <div data-popup-state={sortPresence.state} className="absolute right-0 mt-1 z-[300] flowr-menu min-w-[140px]">
                     {([['opened', 'Last opened'], ['edited', 'Last edited']] as const).map(([val, label]) => (
                       <button
                         key={val}
