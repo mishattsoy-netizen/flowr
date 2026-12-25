@@ -162,16 +162,17 @@ export function useTabReorderDrag(opts: {
         draggedEl.style.transform = `translateX(${dx}px)`
         draggedEl.style.zIndex = '40'
 
-        // Target slot from stable frozen centers. Use the pointer-driven (unclamped) chip center
-        // so a clamped chip can still swap with a narrower neighbour at the strip edge —
-        // matches HeaderBar's document-tab drag.
+        // Hit-test by the dragged chip's CENTER: as soon as its center crosses a neighbour's
+        // center, the target slot changes (weight point = center, unclamped with the pointer).
         const centerX = rects[orig].left + rawDx + width / 2
-        const dc = rects[orig].left + width / 2
         let t = orig
-        if (centerX > dc) {
-          while (t + 1 < rects.length && centerX > rects[t + 1].left + rects[t + 1].width / 2) t++
-        } else if (centerX < dc) {
-          while (t - 1 >= 0 && centerX < rects[t - 1].left + rects[t - 1].width / 2) t--
+        for (let i = orig + 1; i < rects.length; i++) {
+          if (centerX > rects[i].left + rects[i].width / 2) t = i
+          else break
+        }
+        for (let i = orig - 1; i >= 0; i--) {
+          if (centerX < rects[i].left + rects[i].width / 2) t = i
+          else break
         }
         if (t !== target) {
           target = t

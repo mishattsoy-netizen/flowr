@@ -521,6 +521,8 @@ export interface AppState {
   splitViewActive: boolean;
   splitViewLeftId: string | null;
   splitViewRightId: string | null;
+  /** Which side the chat column took in the last split layout (restored when split is reopened). */
+  splitChatSide: 'left' | 'right';
   /** Which split column last received interaction (drives sidebar context in split view). */
   splitActiveColumn: 'left' | 'right';
   splitViewPinned: boolean;

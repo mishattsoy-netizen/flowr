@@ -323,6 +323,7 @@ export const useStore = create<AppState>()(
       splitViewActive: false,
       splitViewLeftId: null,
       splitViewRightId: null,
+      splitChatSide: 'right',
       splitActiveColumn: 'left',
       splitViewPinned: false,
       splitViewLocked: null as 'left' | 'right' | null,
@@ -478,7 +479,8 @@ export const useStore = create<AppState>()(
       toggleSplitView: () => {
         const state = get();
         if (state.splitViewActive) {
-          // Exit split: keep left column entity as active
+          // Exit split: keep left column entity as active; remember the chat column's side so the
+          // next split opens with the exact same left/right layout.
           let nextTabs = [...state.openTabIds];
           if (state.splitViewLeftId && !nextTabs.includes(state.splitViewLeftId)) {
             nextTabs.push(state.splitViewLeftId);
@@ -486,11 +488,22 @@ export const useStore = create<AppState>()(
           if (state.splitViewRightId && !nextTabs.includes(state.splitViewRightId)) {
             nextTabs.push(state.splitViewRightId);
           }
+          const chatSide: 'left' | 'right' = state.splitViewLeftId === 'chat'
+            ? 'left'
+            : state.splitViewRightId === 'chat'
+              ? 'right'
+              : state.splitChatSide;
+          // Keep the sidebar's selected pill on the focused column's entity (what the user was
+          // looking at) instead of always snapping to the left column.
+          const focusedId = state.splitActiveColumn === 'right'
+            ? (state.splitViewRightId ?? state.splitViewLeftId ?? state.activeEntityId)
+            : (state.splitViewLeftId ?? state.splitViewRightId ?? state.activeEntityId);
           set({
             splitViewActive: false,
+            splitChatSide: chatSide,
             openTabIds: nextTabs,
-            activeEntityId: state.splitViewLeftId ?? state.activeEntityId,
-            activeTabId: state.splitViewLeftId ?? state.activeEntityId,
+            activeEntityId: focusedId,
+            activeTabId: focusedId,
             splitViewLeftId: null,
             splitViewRightId: null,
             splitViewPinned: false,
@@ -525,22 +538,20 @@ export const useStore = create<AppState>()(
               if (!nextTabs.includes(id)) nextTabs.push(id);
             }
           } else {
-            // Chat-first default: keep the current view on the left and open the chat pane on the
-            // right; when the current view already is chat it stays left and the right slot shows
-            // the launcher (empty).
-            leftId = state.activeEntityId === 'brain' ? 'brain' : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
-            if (leftId === 'brain' && !nextTabs.includes('brain')) nextTabs.push('brain');
-            const leftEntity = state.entities.find(e => e.id === leftId);
-            if (leftId === 'chat') {
-              rightId = null;
-              isPinned = false;
-            } else if (leftEntity?.pairedEntityId) {
-              rightId = leftEntity.pairedEntityId;
-              isPinned = true;
-            } else {
-              rightId = 'chat';
-              isPinned = false;
+            // Chat-first default: one chat column + one workspace column, arranged on the same side
+            // as the last split layout (splitChatSide). When the current view is chat, pick the last
+            // opened workspace tab for the workspace column instead.
+            const chatSide: 'left' | 'right' = state.splitChatSide === 'left' ? 'left' : 'right';
+            let workspaceId = state.activeEntityId === 'brain'
+              ? 'brain'
+              : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
+            if (workspaceId === 'chat') {
+              workspaceId = [...state.openTabIds].reverse().find((id) => id !== 'chat' && id !== 'brain') ?? 'dashboard';
             }
+            if (workspaceId === 'brain' && !nextTabs.includes('brain')) nextTabs.push('brain');
+            leftId = chatSide === 'left' ? 'chat' : workspaceId;
+            rightId = chatSide === 'left' ? workspaceId : 'chat';
+            isPinned = false;
           }
 
           const isColumnId = (id: string | null) =>
@@ -551,12 +562,24 @@ export const useStore = create<AppState>()(
             return; // Prevent entering split view with two empty columns
           }
 
+          // Focus the split column that holds the view the user was on before toggling, so the
+          // sidebar Home/Chat pill does not flip to the opposite column.
+          const currentViewId = state.activeEntityId === 'brain'
+            ? 'brain'
+            : (state.activeEntityId ?? state.activeTabId);
+          let nextActiveColumn: 'left' | 'right' = state.splitActiveColumn === 'right' ? 'right' : 'left';
+          if (currentViewId && currentViewId === leftId) nextActiveColumn = 'left';
+          else if (currentViewId && currentViewId === rightId) nextActiveColumn = 'right';
+          else if (leftId === 'chat') nextActiveColumn = 'right';
+          else if (rightId === 'chat') nextActiveColumn = 'left';
+
           set({
             splitViewActive: true,
             splitViewLeftId: leftId,
             splitViewRightId: rightId,
             splitViewPinned: isPinned,
             splitViewLocked: null,
+            splitActiveColumn: nextActiveColumn,
             columnHistory: {
               left: pushColHistory({ stack: [], idx: -1 }, leftId),
               right: pushColHistory({ stack: [], idx: -1 }, rightId),
@@ -579,8 +602,8 @@ export const useStore = create<AppState>()(
           if (entityId === 'chat' && state.splitViewLocked !== 'left' && state.splitViewLocked !== 'right') {
             set(
               column === 'left'
-                ? { splitViewLeftId: 'chat', splitViewRightId: null }
-                : { splitViewRightId: 'chat', splitViewLeftId: null },
+                ? { splitViewLeftId: 'chat', splitViewRightId: null, splitChatSide: 'left' }
+                : { splitViewRightId: 'chat', splitViewLeftId: null, splitChatSide: 'right' },
             );
           }
           return;
@@ -588,11 +611,11 @@ export const useStore = create<AppState>()(
         const nextHist = { ...state.columnHistory, [column]: pushColHistory(state.columnHistory[column], entityId) };
         if (column === 'left') {
           if (entityId && entityId === state.splitViewRightId) return;
-          set({ splitViewLeftId: entityId, columnHistory: nextHist });
+          set({ splitViewLeftId: entityId, columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'left' as const } : {}) });
           if (entityId) set({ activeEntityId: entityId, activeTabId: entityId });
         } else {
           if (entityId && entityId === state.splitViewLeftId) return;
-          set({ splitViewRightId: entityId, columnHistory: nextHist });
+          set({ splitViewRightId: entityId, columnHistory: nextHist, ...(entityId === 'chat' ? { splitChatSide: 'right' as const } : {}) });
         }
         // Recompute pinned state
         const next = get();
@@ -630,9 +653,17 @@ export const useStore = create<AppState>()(
       },
       swapColumns: () => {
         const state = get();
+        const nextLeft = state.splitViewRightId;
+        const nextRight = state.splitViewLeftId;
+        const chatSide: 'left' | 'right' = nextLeft === 'chat'
+          ? 'left'
+          : nextRight === 'chat'
+            ? 'right'
+            : state.splitChatSide === 'left' ? 'right' : 'left';
         set({
-          splitViewLeftId: state.splitViewRightId,
-          splitViewRightId: state.splitViewLeftId,
+          splitViewLeftId: nextLeft,
+          splitViewRightId: nextRight,
+          splitChatSide: chatSide,
           splitViewLocked: state.splitViewLocked === 'left' ? 'right' : state.splitViewLocked === 'right' ? 'left' : null,
           columnHistory: { left: state.columnHistory.right, right: state.columnHistory.left },
           activeEntityId: state.splitViewRightId ?? state.activeEntityId,
@@ -4147,6 +4178,7 @@ export const useStore = create<AppState>()(
         // persisting them locally too is consistent with that intent.
         splitViewLeftId: state.splitViewLeftId === 'brain' ? null : state.splitViewLeftId,
         splitViewRightId: state.splitViewRightId === 'brain' ? null : state.splitViewRightId,
+        splitChatSide: state.splitChatSide,
         splitViewPosition: state.splitViewPosition,
         isFullWidth: state.isFullWidth,
         // Always on — Tabs Navigation setting removed.

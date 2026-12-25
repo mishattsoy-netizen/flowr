@@ -685,16 +685,18 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       latestOffsetRef.current = offset;
       setDragOffsetX(offset);
 
-      // target slot from STABLE screen-level centers (measured once at mousedown),
-      // so detection never lags behind a mid-drag reflow or a transition.
+      // target slot from STABLE screen-level centers (measured once at mousedown):
+      // the dragged chip's CENTER crossing a sibling's center switches the target slot.
       const draggedTabCenter = pointerX - di.grabOffset + (di.width / 2);
       const centers = di.screenCenters;
-      const dc = centers[origIndex];
       let t = origIndex;
-      if (draggedTabCenter > dc) {
-        while (t + 1 < centers.length && draggedTabCenter > centers[t + 1]) t++;
-      } else if (draggedTabCenter < dc) {
-        while (t - 1 >= 0 && draggedTabCenter < centers[t - 1]) t--;
+      for (let i = origIndex + 1; i < centers.length; i++) {
+        if (draggedTabCenter > centers[i]) t = i;
+        else break;
+      }
+      for (let i = origIndex - 1; i >= 0; i--) {
+        if (draggedTabCenter < centers[i]) t = i;
+        else break;
       }
       if (t !== di.targetIndex) {
         di.targetIndex = t;
