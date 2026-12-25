@@ -414,7 +414,16 @@ function CompressionPendingCard() {
   )
 }
 
-function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () => void }) {
+function MessageActions({
+  message,
+  onEdit,
+  alwaysVisible = false,
+}: {
+  message: UiMessage
+  onEdit?: () => void
+  /** Last settled reply: its action bar (and token count) stays visible without hovering. */
+  alwaysVisible?: boolean
+}) {
   const setReplyTo = useChatStore((s) => s.setReplyTo)
   const retryVariant = useChatStore((s) => s.retryVariant)
   const switchVariant = useChatStore((s) => s.switchVariant)
@@ -443,8 +452,12 @@ function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () =
   const btn =
     'flex h-8 w-7 items-center justify-center rounded-[8px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]'
   return (
-    <div className="flex items-center gap-0.5">
-      <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
+    <div
+      className={cn(
+        'flex items-center gap-0.5 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100',
+        alwaysVisible ? 'opacity-[1]' : 'opacity-0',
+      )}
+    >
       {typeof message.at === 'number' ? (
         <Tooltip content={exactTime(message.at)} delay={300}>
           <span className="mr-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none text-[var(--bone-35)]">
@@ -557,22 +570,21 @@ function MessageActions({ message, onEdit }: { message: UiMessage; onEdit?: () =
               <ThumbsDown className="h-4 w-4" strokeWidth={2} />
             </button>
           </Tooltip>
+          {fresh > 0 ? (
+            <Tooltip
+              content={`Fresh tokens this reply used, summed over every model call (${cachedTokens > 0 ? `${formatTokens(cachedTokens)} cached prompt tokens excluded` : 'cached prompt tokens excluded'}). The context meter shows the current context size, not total usage.`}
+              delay={300}
+            >
+              <span
+                data-token-count={fresh}
+                style={{ animation: 'flowr-token-in 220ms ease-out' }}
+                className="ml-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none tabular-nums text-[var(--bone-35)]"
+              >
+                {formatTokens(fresh)} tokens
+              </span>
+            </Tooltip>
+          ) : null}
         </>
-      ) : null}
-      </div>
-      {fresh > 0 ? (
-        <Tooltip
-          content={`Tokens this reply — fresh only (${cachedTokens > 0 ? `${formatTokens(cachedTokens)} cached prompt tokens not counted` : 'cached prompt tokens not counted'})`}
-          delay={300}
-        >
-          <span
-            data-token-count={fresh}
-            style={{ animation: 'flowr-token-in 220ms ease-out' }}
-            className="ml-1.5 cursor-default select-none whitespace-nowrap text-[12px] leading-none tabular-nums text-[var(--bone-35)]"
-          >
-            {formatTokens(fresh)} tokens
-          </span>
-        </Tooltip>
       ) : null}
     </div>
   )
@@ -895,7 +907,7 @@ const MessageRow = memo(function MessageRow({
           />
         )
       ) : null}
-      {!m.streaming && m.content ? <MessageActions message={m} /> : null}
+      {!m.streaming && m.content ? <MessageActions message={m} alwaysVisible={isLast} /> : null}
     </div>
   )
 })
