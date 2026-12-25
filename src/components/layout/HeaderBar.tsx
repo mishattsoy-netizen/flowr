@@ -1024,13 +1024,16 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   const cw = mainLayout.widths[fullKey] ?? 0;
                   const cactive = isChatMainView && ct.active;
                   const ChatIcon = ct.kind === 'temp' ? MessageCircleDashed : MessageCircle;
+                  const chatPreviewTarget = cactive ? null : { kind: 'chat' as const, key: ct.key, title: ct.title };
                   return (
                     <div
                       key={fullKey}
                       data-tab-id={fullKey}
                       data-session-tab={ct.key}
                       data-header-tab={fullKey}
-                      onMouseDown={(e) => chatChipDrag.onMouseDown(e, fullKey)}
+                      onMouseEnter={chatPreviewTarget ? (e) => tabPreview.open(chatPreviewTarget, e.currentTarget) : undefined}
+                      onMouseLeave={chatPreviewTarget ? tabPreview.close : undefined}
+                      onMouseDown={(e) => { tabPreview.close(); chatChipDrag.onMouseDown(e, fullKey) }}
                       onAuxClick={(e) => {
                         if (e.button === 1) {
                           e.preventDefault();

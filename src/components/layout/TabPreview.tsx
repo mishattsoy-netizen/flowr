@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { File as FileIcon, FileText, Frame, Folder, Globe } from 'lucide-react'
+import { File as FileIcon, FileText, Frame, Folder, Globe, MessageCircle } from 'lucide-react'
 import { useStore } from '@/data/store'
+import { useChatStore, fetchChatPreview, type ChatPreviewData } from '@/data/chatStore'
 import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview'
 
 /**
@@ -16,6 +17,17 @@ export type TabPreviewTarget =
   | { kind: 'entity'; id: string; title?: string }
   | { kind: 'browser'; title: string; url?: string }
   | { kind: 'file'; title: string; path?: string; preview?: boolean }
+  | { kind: 'chat'; key: string; title: string }
+
+function cleanSnippet(raw: string): string {
+  return (raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_~|-]{1,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 const OPEN_DELAY_MS = 380
 const CARD_W = 300
@@ -102,11 +114,11 @@ function StatCard({
 }) {
   return (
     <div className="pointer-events-none rounded-[14px] border border-[var(--bone-12)] bg-[var(--app-panel)] p-2 shadow-[0_10px_26px_var(--popup-shadow-color)]">
-      <div className="relative h-[168px] overflow-hidden rounded-[10px] border border-[var(--bone-8)] bg-[var(--surface-nested)] px-3.5 py-3">
+      <div className="relative h-[168px] overflow-hidden rounded-[10px] border border-[var(--bone-6)] bg-[var(--surface-nested)] px-3.5 py-3">
         {children}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-b from-transparent to-[var(--surface-nested)]" />
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[12px] font-medium leading-none text-[var(--bone-50)]">
+      <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[12px] font-medium leading-none text-[var(--bone-35)]">
         <span className="flex min-w-0 items-center gap-1.5">
           {icon}
           <span className="truncate">{label}</span>
@@ -123,10 +135,79 @@ function StatCard({
 function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; left: number; top: number }) {
   const entities = useStore((s) => s.entities)
   const blocks = useStore((s) => s.blocks)
+  const chatActiveId = useChatStore((s) => s.activeChatId)
+  const chatMode = useChatStore((s) => s.mode)
+  const chatActiveMessages = useChatStore((s) => s.messages)
+  const chatConversations = useChatStore((s) => s.conversations)
+
+  // Inactive chats: fetch the chat once on hover (cached in chatStore).
+  const [fetched, setFetched] = useState<Record<string, ChatPreviewData | null>>({})
+  const chatKey = target.kind === 'chat' ? target.key : null
+  const chatIsActive =
+    chatKey != null &&
+    ((chatKey === 'new' && chatMode === 'new') ||
+      (chatKey === 'temp' && chatMode === 'temp') ||
+      chatActiveId === chatKey)
+  useEffect(() => {
+    if (!chatKey || chatIsActive || chatKey === 'new' || chatKey === 'temp' || chatKey in fetched) return
+    let alive = true
+    void fetchChatPreview(chatKey).then((data) => {
+      if (alive) setFetched((f) => ({ ...f, [chatKey]: data }))
+    })
+    return () => {
+      alive = false
+    }
+  }, [chatKey, chatIsActive, fetched])
 
   let card: React.ReactNode = null
 
-  if (target.kind === 'entity') {
+  if (target.kind === 'chat') {
+    const conv = chatConversations.find((c) => c.id === target.key)
+    const isActive =
+      (target.key === 'new' && chatMode === 'new') ||
+      (target.key === 'temp' && chatMode === 'temp') ||
+      chatActiveId === target.key
+    const pre = fetched[target.key]
+    const all: Array<{ id: string; role: 'user' | 'assistant'; content: string }> = isActive
+      ? chatActiveMessages.map((m) => ({ id: m.id, role: m.role, content: m.content }))
+      : pre?.messages || []
+    const msgs = all.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-4)
+    const ts = isActive
+      ? (conv?.updated ? Date.parse(conv.updated) || undefined : undefined)
+      : (pre?.updated ?? (conv?.updated ? Date.parse(conv.updated) || undefined : undefined))
+    const kindLabel = target.key === 'temp' ? 'Temporary chat' : target.key === 'new' ? 'New chat' : 'Chat'
+    card = (
+      <StatCard
+        icon={<MessageCircle className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
+        label={kindLabel}
+        right={formatDay(ts)}
+        title={target.title}
+      >
+        {msgs.length === 0 ? (
+          <span className="text-[12px] italic text-[var(--bone-35)]">No messages yet</span>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {msgs.map((m) => (
+              <div key={m.id} className="flex flex-col gap-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--bone-30)]">
+                  {m.role === 'user' ? 'You' : 'Flowr'}
+                </span>
+                <span
+                  className={
+                    m.role === 'user'
+                      ? 'line-clamp-2 text-[12px] font-medium leading-snug text-[var(--bone-90)]'
+                      : 'line-clamp-2 text-[12px] leading-snug text-[var(--bone-60)]'
+                  }
+                >
+                  {cleanSnippet(m.content) || '…'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </StatCard>
+    )
+  } else if (target.kind === 'entity') {
     const entity = entities.find((e) => e.id === target.id)
     const isCanvas = entity?.type === 'canvas'
     const title = entity?.title || target.title || 'Untitled'
@@ -136,7 +217,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     if (entity) {
       card = (
         <StatCard
-          icon={<Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+          icon={<Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
           label={location}
           right={formatDay(entity.lastModified)}
           title={title}
@@ -155,7 +236,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     } else {
       card = (
         <StatCard
-          icon={<FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+          icon={<FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
           label={isCanvas ? 'Canvas' : 'Note'}
           title={title}
         >
@@ -167,18 +248,18 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     const host = hostOf(target.url)
     card = (
       <StatCard
-        icon={<Globe className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+        icon={<Globe className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
         label="Browser"
         right={host}
         title={target.title || host || 'Browser'}
       >
         <div className="flex h-full flex-col items-center justify-center gap-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-5)]">
             <Globe className="h-5 w-5 text-[var(--bone-60)]" strokeWidth={2} />
           </div>
           <div className="max-w-full truncate text-[13px] font-medium text-[var(--bone-90)]">{host || 'Local page'}</div>
           {target.url ? (
-            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-45)]">
+            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-35)]">
               {target.url}
             </div>
           ) : null}
@@ -191,18 +272,18 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     const dir = p.split('/').slice(0, -1).join('/')
     card = (
       <StatCard
-        icon={<FileIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />}
+        icon={<FileIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
         label={target.preview ? 'Preview' : 'File'}
         right={dir ? dir.split('/').pop() : ''}
         title={fileName}
       >
         <div className="flex h-full flex-col items-center justify-center gap-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-4)]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-5)]">
             <FileIcon className="h-5 w-5 text-[var(--bone-60)]" strokeWidth={2} />
           </div>
           <div className="max-w-full truncate text-[13px] font-medium text-[var(--bone-90)]">{fileName}</div>
           {p ? (
-            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-45)]">
+            <div className="line-clamp-2 max-w-full break-all text-center font-mono text-[11px] leading-snug text-[var(--bone-35)]">
               {p}
             </div>
           ) : null}

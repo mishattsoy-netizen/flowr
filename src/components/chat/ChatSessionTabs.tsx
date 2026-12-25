@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTabPreview } from '@/components/layout/TabPreview'
 import { usePopupLayer } from '@/components/ui/menu';
 import { createPortal } from 'react-dom'
 import { ChevronDown, GitBranch, MessageCircle, MessageCircleDashed, Plus, X, type LucideIcon } from 'lucide-react'
@@ -229,6 +230,7 @@ export function closeSessionTab(tab: SessionTab): void {
 
 /** Chat session tab strip (rendered at the top of the chat surface when ≥2 sessions are open). */
 export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab[]; alwaysShow?: boolean }) {
+  const tabPreview = useTabPreview()
   const clipRef = useRef<HTMLDivElement>(null)
   const [clipW, setClipW] = useState(0)
   const [resizing, setResizing] = useState(false)
@@ -366,11 +368,14 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
           const tab = tabs.find((t) => t.key === key)
           if (!tab) return null
           const Icon = iconFor(tab)
+          const previewTarget = tab.active ? null : { kind: 'chat' as const, key: tab.key, title: tab.title }
           return (
             <div
               key={tab.key}
               data-session-tab={tab.key}
-              onMouseDown={(e) => onTabMouseDown(e, tab.key)}
+              onMouseEnter={previewTarget ? (e) => tabPreview.open(previewTarget, e.currentTarget) : undefined}
+              onMouseLeave={previewTarget ? tabPreview.close : undefined}
+              onMouseDown={(e) => { tabPreview.close(); onTabMouseDown(e, tab.key) }}
               onAuxClick={(e) => {
                 if (e.button === 1) {
                   e.preventDefault()
@@ -471,6 +476,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
       </div>
 
             {menuEl}
+            {tabPreview.node}
     </div>
   )
 }

@@ -404,6 +404,33 @@ const sessionTurnIds = new Map<string, string>()
 const backgroundMessages = new Map<string, UiMessage[]>()
 /** Approvals known only to the server (after a refresh) — merged into pendingApprovalsFor. */
 const serverApprovals = new Map<string, UiApproval[]>()
+/** Hover-preview cache: a chat tab preview fetches the chat once, then serves from memory. */
+export interface ChatPreviewData {
+  title: string
+  updated?: number
+  messages: Array<{ id: string; role: 'user' | 'assistant'; content: string }>
+}
+const chatPreviewCache = new Map<string, ChatPreviewData>()
+export async function fetchChatPreview(id: string): Promise<ChatPreviewData | null> {
+  if (id === 'new' || id === 'temp') return null
+  const hit = chatPreviewCache.get(id)
+  if (hit) return hit
+  try {
+    const chat = await vaultClient.getChat(id)
+    if (!chat) return null
+    const msgs = messagesFromChat(chat)
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-4)
+      .map((m) => ({ id: m.id, role: m.role, content: m.content }))
+    const updated = Date.parse((chat as unknown as { updated?: string }).updated || '') || undefined
+    const data: ChatPreviewData = { title: (chat as unknown as { title?: string }).title || '', updated, messages: msgs }
+    chatPreviewCache.set(id, data)
+    return data
+  } catch {
+    return null
+  }
+}
+
 /** Monotonic token for openChat so a slow load can't override a newer navigation. */
 let openChatSeq = 0
 const activePolls = new Map<string, ReturnType<typeof setTimeout>>()
