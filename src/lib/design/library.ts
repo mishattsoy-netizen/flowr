@@ -15,7 +15,7 @@ export interface LibraryDesignSystem {
   name: string
   description: string
   tags: string[]
-  /** True for the default shipped system (editorial). */
+  /** True for the default shipped system (flowr — the note-editor look). */
   default: boolean
 }
 
@@ -124,7 +124,24 @@ export function seedBundledDesignSystems(vaultDir: string, root: string = design
   }
   const seededChanged = seeded.length !== cfg.seeded.length || seeded.some((s, i) => s !== cfg.seeded[i])
   // Ensure the default points at an installed system; install the shipped default if none exist.
+  // Migration: vaults created before 2026-12-26 point at the retired `editorial` default — move
+  // them to the shipped default (flowr, the note-editor look) and drop the untouched bundled
+  // editorial folder (source: bundled).
   let def = cfg.default
+  const shippedDefault = library.find((l) => l.default)?.slug
+  if (def === 'editorial' && shippedDefault && shippedDefault !== 'editorial') {
+    def = shippedDefault
+    const retiredDir = path.join(designRoot(vaultDir), 'editorial')
+    const retiredMd = path.join(retiredDir, 'DESIGN.md')
+    try {
+      if (fs.existsSync(retiredMd)) {
+        const fm = readFrontmatter(retiredMd)
+        if (fm.source === 'bundled') fs.rmSync(retiredDir, { recursive: true, force: true })
+      }
+    } catch {
+      // best effort — a locked folder is left in place
+    }
+  }
   if (!findDesignSystem(vaultDir, def)) {
     const installed = library.find((l) => fs.existsSync(path.join(designRoot(vaultDir), l.slug, 'DESIGN.md')))
     if (installed && !findDesignSystem(vaultDir, def)) def = installed.slug

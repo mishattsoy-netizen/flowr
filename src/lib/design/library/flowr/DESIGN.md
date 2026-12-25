@@ -1,54 +1,72 @@
 ---
 name: Flowr
-description: Flowr's own app look — ink-black canvas, bone text scale, terracotta brand, brand blue for interaction, serif display, radii 8/12/16/24.
-tags: [app, ui, flowr]
+description: Flowr's own look — the note editor made printable. Ink canvas #141413, bone text ramp, DM Sans body + Libertinus Serif headings, exact editor spacing and table grid.
+tags: [app, ui, flowr, document, default]
 source: bundled
+default: true
 ---
 
 # Flowr
 
 ## Identity
-Quiet, dense, instrument-like. Near-black surfaces with a warm bone text ramp, one warm brand terracotta for identity moments and one cool blue for interaction. Borders are thin and low-contrast; hierarchy comes from type weight, spacing and surface steps, not shadows. No translucency or backdrop blur anywhere.
+Flowr's note editor, taken to print/PDF and HTML: the dark ink canvas (`#141413`), the warm bone text ramp, DM Sans body at 16px/1.65 with −0.005em tracking, Libertinus Serif headings at 500 weight, hairline bone borders, and one cool blue for interaction. Gaps, paddings and table rules are the editor's real values — a document in this system should look like it was exported straight out of a Flowr note. No translucency, no blur, no pure white or pure black.
 
 ## Palette roles
-- **app** `#141413` — app background (never pure `#000`)
-- **surface / card** `#1C1B1A` — panels, cards, menus
+- **ground / app** `#141413` — page and canvas background (never pure `#000`)
+- **surface** `#1C1B1A` — inset cards, callouts, pre blocks (`bone-3` `#1B1A19` for code fills)
 - **bone-100** `#E9E9E2` — primary text (warm off-white, never `#FFF`)
-- **bone-70** `#9B9A93` — secondary text, labels
-- **bone-35** `#5E5D59` — captions, metadata, placeholder
-- **bone-10** `#2A2927` — borders, dividers
-- **bone-6** `#222120` — subtle fills, hover wash
-- **brand** `#CC3925` — terracotta: identity, primary action, active marks
+- **bone-90** `#C9C9C1` — table headers, preformatted text
+- **bone-70** `#9B9A93` — secondary text, blockquotes, captions
+- **bone-60** `#84837D` — done/checked text, meta
+- **bone-35** `#5E5D59` — metadata, placeholders, table chrome labels
+- **bone-15** `#3A3936` — blockquote rule, stronger dividers
+- **bone-12** `#2E2D2B` — table outer border, horizontal rules (`hr`)
+- **bone-10** `#2A2927` — table cell dividers (right + bottom of each cell)
+- **bone-6** `#222120` — subtle fills, inline code fill
+- **brand** `#CC3925` — identity, primary action, active marks
 - **brand-deep** `#692D21` — pressed states, warm washes (14 % alpha fills)
-- **brand-blue** `#4DA3FF` — interactive focus, links, drag indicators, selection
+- **brand-blue** `#4DA3FF` — links, focus, checked task boxes, drag indicators
 - **success / warning / danger** `#5BB974` / `#E0A44B` / `#E5484D`
 
-## Typography
-- Display: "Iowan Old Style", Georgia, serif — titles, big numerals, empty-state headlines
-- UI: "Inter", system-ui, sans-serif — 13–14px body, 12px labels, 11px metadata; weights 400/500/600 only
-- Mono: "JetBrains Mono", ui-monospace — paths, commands, code
-- Scale (px): 11 · 12 · 13 · 14 · 15 · 18 · 22 · 28 · 36
+## Typography (exact note-editor values)
+- Body: **DM Sans**, system-ui, sans-serif — `16px`, line-height `1.65`, letter-spacing `-0.005em`, color `bone-100`
+- Headings: **Libertinus Serif** (`--font-display`), weight `500`, color `bone-100`, margin-bottom `6px`
+  - H1: `28px`, line-height `1.22`
+  - H2: `22px`, line-height `1.28`
+  - H3: `18px`, line-height `1.35`
+- Paragraphs: `margin: 0 0 11px` (last child 0)
+- Strong: weight `650`; em italic; links underlined with `bone-30` decoration, `2.5px` offset, ink color (`bone-100`)
+- Inline code: **DM Mono**, `0.88em`, background `bone-6`, border `1px bone-6`, radius `5px`, padding `1px 5px`, color `bone-90`
+- Code blocks (`pre`): margin `14px 0`, padding `13px 16px`, background `bone-3`, border `1px bone-6`, radius `12px`, DM Mono `13px / 1.6`, color `bone-90`
+- Blockquote: margin `14px 0`, padding `2px 0 2px 14px`, left border `2px bone-15`, color `bone-70`
+- Horizontal rule: margin `24px 0`, `1px bone-12`
+- Lists: margin `6px 0 12px`, padding-left `22px`; item margin `4px 0`; nested markers `•` → `◦`
+- Task lists: checkbox `18px`, border `1.7px bone-30`, radius `5px`; checked background `brand-blue` with white tick; checked text `bone-60` with line-through `bone-30`
+- Table type: `14px`, line-height `1.55`
 
-## Layout & radii
-- Spacing steps: 4 · 6 · 8 · 12 · 16 · 24 · 32
-- Radii: **8** (buttons, chips, inputs) · **12** (cards, dock panels) · **16** (large panels) · **24** (sheets, modals); `rounded-full` only for dots and avatars
-- Panels sit edge-to-edge with 8px gaps; resizer gutters are 8px with a 2px line that appears on hover and turns blue (4px) while dragging
+## Layout & spacing
+- Spacing steps (editor values): 4 · 6 · 8 · 11 · 12 · 14 · 16 · 18 · 22 · 24 · 28
+- Page (PDF/print): 12-column-free single column; margins ≥ 18mm; heading margin-bottom 6px; paragraph 11px; block spacing 24px (`hr`) — keep the editor's rhythm, do not substitute 8px-grid defaults inside prose
+- Radii: inline code & chips **5**, cards & pre **12**, panels **16**, sheets **24**; `rounded-full` only dots/avatars
+- Hover rule: paint only (background/border/opacity), never layout or size; 140–200ms ease-out
 
 ## Component recipes
-- **Header controls**: 32×32, radius 8, icon 18px, `opacity 70 → 100` on hover
+- **Table** (editor grid): wrapper margin `18px 0 22px`, `border: 1px solid bone-12`, radius `0`, `overflow-x: auto`; table `width:100%`, `table-layout: fixed`, `border-collapse: separate`, `border-spacing: 0`, font `14px/1.55`; `th, td { padding: 9px 12px; vertical-align: top; text-align: left; border-right: 1px solid bone-10; border-bottom: 1px solid bone-10; min-width: 80px; }`; last column no right border; last row no bottom border; `th { background: bone-3; font-weight: 600; color: bone-90; }`; numbers right-aligned + tabular; horizontal-only variant drops the right border
+- **Callout / note card**: surface `#1C1B1A`, border `1px bone-10`, radius `12px`, padding `12px 16px`, label in small caps `bone-35`
+- **Inline stat**: display numeral in Libertinus, label in DM Sans `12px` `bone-35`
+- **Header controls**: 32×32, radius 8, icon 18px, opacity 70 → 100 on hover
 - **In-tab buttons**: 22px tall, radius 5, 16px icons
-- **Sidebar chips**: 24×24, radius 8
-- **Hover rule**: hover only changes background/border/opacity — never layout or size; use `--color-hover` / `bone-6` wash
 - **Status dot**: 6px circle, pulse while running, emerald when live
-- **Menus/popups over light pages**: opaque `--color-panel`, never `--bone-4`
 - **Focus**: 1px `brand-blue` ring, 2px offset
+- **Popups/menus**: opaque panel color, never near-white translucency
 
 ## Do / Don't
-- Do keep all text on the bone ramp; avoid `#FFFFFF` strokes (dim to `bone-60` at most)
-- Do use brand terracotta for identity / primary actions and blue only for interaction & focus
+- Do reproduce the editor's real numbers for prose, headings and tables — a Flowr document should read like the note editor
+- Do keep all text on the bone ramp; warm ink, never `#FFFFFF` strokes
+- Do use brand terracotta for identity / primary actions and blue only for links, focus and checked tasks
 - Don't use backdrop-blur, glass, neon gradients or pure black/white
-- Don't animate layout properties; transitions are 140–200ms ease-out
-- Don't mix radii families (e.g. 6 and 8 on sibling controls)
+- Don't swap DM Sans/Libertinus for Inter or other defaults
+- Don't replace the table grid with borderless/zebra styles; the bone rule grid is the look
 
 ## Voice
-Plain, direct, lowercase-calm. Labels are nouns ("Settings", "Plan & Tasks"); hints are one short sentence without exclamation marks.
+Plain, direct, lowercase-calm. Labels are nouns ("Plan & Tasks", "Terminal"); hints are one short sentence without exclamation marks. No filler adjectives.

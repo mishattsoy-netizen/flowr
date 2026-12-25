@@ -50,7 +50,7 @@ export const DESIGN_RULES_MAX = 40_000
 export const DESIGN_TOKENS_MAX_BYTES = 80_000
 export const DESIGN_PREVIEW_MAX_BYTES = 200_000
 export const DESIGN_FILES_MAX_BYTES = 600_000
-export const DESIGN_DEFAULT_SLUG = 'editorial'
+export const DESIGN_DEFAULT_SLUG = 'flowr'
 /** Files a design system may ship (DESIGN.md + tokens.json are written by the tools). */
 export const DESIGN_HEADER_FILES = ['DESIGN.md', 'tokens.json'] as const
 

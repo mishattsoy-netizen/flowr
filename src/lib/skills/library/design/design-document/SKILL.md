@@ -16,6 +16,19 @@ Print has different physics: fixed pages, pt/mm, no hover, black-and-white print
 - Also print-friendly HTML handouts.
 - Not for editable Word files (`document-office`) or slide decks (`design-slides`).
 
+## Default look: export of a Flowr note (system `flowr`)
+
+Unless the user picks another system, documents/PDFs use **`design/flowr` — the note editor's own look**, and every number below is the editor's real value (full CSS in the system's `tokens.css` / `DESIGN.md`):
+
+- Ground `#141413`, text `#E9E9E2` (warm bone, never `#FFF`); muted `#9B9A93`; rules `#2E2D2B` (outer/`hr`), `#2A2927` (cell dividers); brand `#CC3925`, links/checks `#4DA3FF`.
+- Body **DM Sans 16px / 1.65**, letter-spacing `-0.005em`; paragraphs `margin-bottom: 11px`.
+- Headings **Libertinus Serif, weight 500**, margin-bottom `6px`: H1 `28px/1.22`, H2 `22px/1.28`, H3 `18px/1.35`.
+- Lists `margin: 6px 0 12px`, padding-left `22px`, item gap `4px`; blockquote `margin 14px`, `padding-left 14px`, `2px` left rule `#3A3936`, color `#9B9A93`; `hr` margin `24px`.
+- Inline code DM Mono `0.88em`, bg `#222120`, radius `5px`, padding `1px 5px`; code block bg `#1B1A19`, border `#222120`, radius `12px`, padding `13px 16px`, `13px/1.6`.
+- Tables: wrapper `margin: 18px 0 22px`, `1px solid #2E2D2B`, radius `0`, overflow-x auto; table `fixed` layout, `14px/1.55`; cells `padding: 9px 12px`, `border-right/bottom: 1px solid #2A2927`, last column/row no border; `th` bg `#1B1A19`, weight `600`, color `#C9C9C1`; numerals right-aligned tabular.
+
+Do not use `editorial` for defaults; documents must look like they were exported straight from a Flowr note (same fonts, tables and gaps).
+
 ## The Iron Law
 
 **Design the page grid first: margins, columns, baseline and running furniture — then content fits the grid.** No element floats off-grid; no page breaks through a heading, table row or callout.

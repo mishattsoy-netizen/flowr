@@ -21,7 +21,7 @@ Any visual deliverable goes through four gates — **system → brief → medium
 
 ## Rules
 
-1. Pick a design system first: `list_design_systems` → `read_design_system` (the user's or the default). If the user supplies or points at a reference, run `design-brief` instead to extract a system.
+1. Pick a design system first: `list_design_systems` → `read_design_system` (the user's or the default — `flowr`, the Flowr note-editor look, is the default for documents/PDF and UI). If the user supplies or points at a reference, run `design-brief` instead to extract a system.
 2. Read `design-foundations` (100 golden rules + red-flag list) before making decisions; read the medium skill below.
 3. Write the brief (`design-brief`): audience, medium, three tone adjectives, one deliberate bold move, reference.
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.

@@ -387,10 +387,10 @@ export const FlowrConfig = z
     /** Design systems (Slice 5q): default slug + which shipped systems were already offered. */
     design: z
       .object({
-        default: z.string().max(80).default('editorial'),
+        default: z.string().max(80).default('flowr'),
         seeded: z.array(z.string()).default([]),
       })
-      .default({ default: 'editorial', seeded: [] }),
+      .default({ default: 'flowr', seeded: [] }),
     mcp: z
       .object({ servers: z.array(z.unknown()).default([]) })
       .default({ servers: [] }),

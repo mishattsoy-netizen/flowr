@@ -52,7 +52,7 @@ export function designTools(repo: VaultRepo): ToolDef[] {
       parameters: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Design system slug (or display name) from list_design_systems, e.g. "editorial".' },
+          name: { type: 'string', description: 'Design system slug (or display name) from list_design_systems, e.g. "flowr".' },
           file: { type: 'string', description: 'Optional file inside design/<slug>/ (e.g. "tokens.css", "preview.html").' },
         },
         required: ['name'],
@@ -125,7 +125,7 @@ export function designTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_design_system',
       description:
-        'Update an existing design system (name, description, tags, tokens, rules, preview_html). Systems the agent created (source: agent) are updated directly; user-owned systems ask the user for approval in a card first; shipped systems (editorial, flowr) are refused — save a copy under a new slug with create_design_system instead.',
+        'Update an existing design system (name, description, tags, tokens, rules, preview_html). Systems the agent created (source: agent) are updated directly; user-owned systems ask the user for approval in a card first; shipped systems (flowr) are refused — save a copy under a new slug with create_design_system instead.',
       parameters: {
         type: 'object',
         properties: {

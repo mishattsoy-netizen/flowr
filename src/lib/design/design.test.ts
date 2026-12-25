@@ -48,26 +48,44 @@ afterEach(async () => {
 })
 
 describe('design library + seeding (5q.2)', () => {
-  it('ships editorial (default) and flowr with DESIGN.md, tokens.json, tokens.css and preview.html', () => {
+  it('ships flowr (default, the note-editor look) with DESIGN.md, tokens.json, tokens.css and preview.html', () => {
     const lib = listLibraryDesignSystems()
-    expect(lib.map((l) => l.slug).sort()).toEqual(['editorial', 'flowr'])
-    expect(lib.find((l) => l.slug === 'editorial')?.default).toBe(true)
-    for (const slug of ['editorial', 'flowr']) {
-      const dir = path.join(process.cwd(), 'src', 'lib', 'design', 'library', slug)
-      for (const f of ['DESIGN.md', 'tokens.json', 'tokens.css', 'preview.html']) {
-        expect(existsSync(path.join(dir, f))).toBe(true)
-      }
+    expect(lib.map((l) => l.slug)).toEqual(['flowr'])
+    expect(lib.find((l) => l.slug === 'flowr')?.default).toBe(true)
+    const dir = path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr')
+    for (const f of ['DESIGN.md', 'tokens.json', 'tokens.css', 'preview.html']) {
+      expect(existsSync(path.join(dir, f))).toBe(true)
     }
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'editorial'))).toBe(false)
   })
 
-  it('initVault seeds both shipped systems, records design.seeded and keeps editorial as default', () => {
+  it('initVault seeds flowr, records design.seeded and keeps it as default', () => {
     const installed = listDesignSystems(vaultDir)
-    expect(installed.map((d) => d.slug).sort()).toEqual(['editorial', 'flowr'])
-    expect(installed.find((d) => d.slug === 'editorial')?.isDefault).toBe(true)
-    expect(installed.find((d) => d.slug === 'flowr')?.source).toBe('bundled')
+    expect(installed.map((d) => d.slug)).toEqual(['flowr'])
+    expect(installed[0].isDefault).toBe(true)
+    expect(installed[0].source).toBe('bundled')
     const cfg = readDesignConfig(vaultDir)
-    expect(cfg.default).toBe('editorial')
-    expect(cfg.seeded.sort()).toEqual(['editorial', 'flowr'])
+    expect(cfg.default).toBe('flowr')
+    expect(cfg.seeded).toEqual(['flowr'])
+  })
+
+  it('migrates an old editorial default to flowr and deletes the retired editorial folder if untouched', async () => {
+    // Simulate an older vault: editorial installed + default + seeded, flowr absent.
+    writeDesignConfig(vaultDir, { default: 'editorial', seeded: ['editorial'] })
+    await fs.rm(path.join(vaultDir, 'design', 'flowr'), { recursive: true, force: true })
+    await fs.rm(path.join(vaultDir, 'design', 'editorial'), { recursive: true, force: true })
+    const edDir = path.join(vaultDir, 'design', 'editorial')
+    await fs.mkdir(edDir, { recursive: true })
+    await fs.writeFile(
+      path.join(edDir, 'DESIGN.md'),
+      ['---', 'name: "Editorial"', 'description: "Warm paper editorial look"', 'source: bundled', '---', '', '# Editorial', ''].join('\n'),
+      'utf8',
+    )
+    expect(seedBundledDesignSystems(vaultDir)).toEqual(['flowr'])
+    const cfg = readDesignConfig(vaultDir)
+    expect(cfg.default).toBe('flowr')
+    expect(findDesignSystem(vaultDir, 'editorial')).toBeNull()
+    expect(findDesignSystem(vaultDir, 'flowr')).not.toBeNull()
   })
 
   it('never re-adds a removed shipped system and never overwrites an existing folder', async () => {
@@ -82,34 +100,35 @@ describe('design library + seeding (5q.2)', () => {
     expect(added.ok).toBe(true)
     expect(findDesignSystem(vaultDir, 'flowr')).not.toBeNull()
     // A user edit survives re-seeding.
-    const edited = updateDesignSystem(vaultDir, 'editorial', { description: 'My edited editorial' })
+    const edited = updateDesignSystem(vaultDir, 'flowr', { description: 'My edited flowr' })
     expect(edited.ok).toBe(true)
     seedBundledDesignSystems(vaultDir)
-    expect(findDesignSystem(vaultDir, 'editorial')?.description).toBe('My edited editorial')
+    expect(findDesignSystem(vaultDir, 'flowr')?.description).toBe('My edited flowr')
   })
 
   it('deleting the default system falls back to the next installed one', async () => {
-    expect(setDefaultDesignSystem(vaultDir, 'flowr').ok).toBe(true)
+    createDesignSystem(vaultDir, { slug: 'studio', name: 'Studio', tokens: VALID_TOKENS, rules: VALID_RULES })
+    expect(setDefaultDesignSystem(vaultDir, 'studio').ok).toBe(true)
+    expect(readDesignConfig(vaultDir).default).toBe('studio')
+    deleteDesignSystem(vaultDir, 'studio')
     expect(readDesignConfig(vaultDir).default).toBe('flowr')
-    deleteDesignSystem(vaultDir, 'flowr')
-    expect(readDesignConfig(vaultDir).default).toBe('editorial')
   })
 })
 
 describe('design store (5q.1)', () => {
   it('lists installed systems with default first and reads DESIGN.md + tokens.json', () => {
     const list = listDesignSystems(vaultDir)
-    expect(list[0].slug).toBe('editorial')
-    const read = readDesignSystem(vaultDir, 'editorial')
+    expect(list[0].slug).toBe('flowr')
+    const read = readDesignSystem(vaultDir, 'flowr')
     expect(read.ok).toBe(true)
     if (read.ok) {
       expect(read.rules).toContain('## Palette roles')
-      expect(read.tokensJson).toContain('"accent"')
+      expect(read.tokensJson).toContain('"brand"')
       expect(read.system.files).toEqual(expect.arrayContaining(['DESIGN.md', 'tokens.json', 'tokens.css', 'preview.html']))
     }
     const file = readDesignSystem(vaultDir, 'flowr', 'preview.html')
     expect(file.ok && file.fileContent).toContain('<!doctype html>')
-    const escape = readDesignSystem(vaultDir, 'flowr', '../editorial/DESIGN.md')
+    const escape = readDesignSystem(vaultDir, 'flowr', '../other-system/DESIGN.md')
     expect(escape.ok).toBe(false)
   })
 
@@ -134,15 +153,16 @@ describe('design store (5q.1)', () => {
   })
 
   it('updates and deletes existing systems; writeDesignConfig round-trips', async () => {
-    const up = updateDesignSystem(vaultDir, 'editorial', { description: 'Changed', tokens: { colors: { ink: '#222' } } })
+    createDesignSystem(vaultDir, { slug: 'noir-print', name: 'Noir', tokens: VALID_TOKENS, rules: VALID_RULES })
+    const up = updateDesignSystem(vaultDir, 'noir-print', { description: 'Changed', tokens: { colors: { ink: '#222' } } })
     expect(up.ok).toBe(true)
-    const read = readDesignSystem(vaultDir, 'editorial')
+    const read = readDesignSystem(vaultDir, 'noir-print')
     expect(read.ok && read.system.description).toBe('Changed')
     expect(read.ok && read.tokensJson).toContain('"ink": "#222"')
-    writeDesignConfig(vaultDir, { default: 'flowr' })
-    expect(readDesignConfig(vaultDir).default).toBe('flowr')
-    expect(deleteDesignSystem(vaultDir, 'editorial').ok).toBe(true)
-    expect(findDesignSystem(vaultDir, 'editorial')).toBeNull()
+    writeDesignConfig(vaultDir, { default: 'noir-print' })
+    expect(readDesignConfig(vaultDir).default).toBe('noir-print')
+    expect(deleteDesignSystem(vaultDir, 'noir-print').ok).toBe(true)
+    expect(findDesignSystem(vaultDir, 'noir-print')).toBeNull()
   })
 
   it('adds a ## Design systems section to the system prompt with the default marker', () => {
@@ -152,8 +172,7 @@ describe('design store (5q.1)', () => {
       toolNames: ['list_design_systems', 'read_design_system'],
     })
     expect(out).toContain('## Design systems')
-    expect(out).toMatch(/- editorial \(default\) — /)
-    expect(out).toMatch(/- flowr — /)
+    expect(out).toMatch(/- flowr \(default\) — /)
     expect(out).toContain('Design: every visual deliverable')
   })
 })
@@ -161,9 +180,8 @@ describe('design store (5q.1)', () => {
 describe('design tools (5q.1)', () => {
   it('list_design_systems / read_design_system expose installed systems', async () => {
     const list = await call('list_design_systems')
-    expect(list).toContain('editorial')
-    expect(list).toContain('(default)')
     expect(list).toContain('flowr')
+    expect(list).toContain('(default)')
     const read = await call('read_design_system', { name: 'flowr' })
     expect(read).toContain('# Design system: Flowr')
     expect(read).toContain('tokens.json')
@@ -186,9 +204,9 @@ describe('design tools (5q.1)', () => {
     expect(upd).toContain('Updated design system')
     expect(findDesignSystem(vaultDir, 'studio')?.description).toBe('Studio v2')
     // Shipped → refused with the "save a copy" hint
-    const shipped = await call('update_design_system', { slug: 'editorial', description: 'nope' })
+    const shipped = await call('update_design_system', { slug: 'flowr', description: 'nope' })
     expect(shipped).toContain('Save a copy under a new slug')
-    expect(findDesignSystem(vaultDir, 'editorial')?.description).not.toBe('nope')
+    expect(findDesignSystem(vaultDir, 'flowr')?.description).not.toBe('nope')
     // User-owned → approval card; denied leaves it untouched, approved applies
     const dir = path.join(vaultDir, 'design', 'user-sys')
     await fs.mkdir(dir, { recursive: true })
