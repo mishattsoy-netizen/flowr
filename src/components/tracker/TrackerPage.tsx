@@ -777,7 +777,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       }}
     >
       {/* Page header — same pattern as Memory / Plugins: display title + one-line subtitle, blue primary on the right */}
-      <header className="flex flex-wrap items-start justify-between gap-4 pl-14 pr-10 pb-4 shrink-0">
+      <header className="flex flex-wrap items-start justify-between gap-4 pl-14 pr-14 pb-4 shrink-0">
         <div className="min-w-0">
           <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Tasks</h1>
           <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
@@ -795,7 +795,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       </header>
 
       {/* Toolbar: search · workspace filter chips · sort · filters */}
-      <div className="flex items-center gap-2 pl-14 pr-10 pb-4 shrink-0 min-w-0">
+      <div className="flex items-center gap-2 pl-14 pr-14 pb-4 shrink-0 min-w-0">
         <SearchField
           size="sm"
           value={query}
