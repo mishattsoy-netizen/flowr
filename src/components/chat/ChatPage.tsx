@@ -909,7 +909,7 @@ const MessageRow = memo(function MessageRow({
           />
         )
       ) : null}
-      {!m.streaming ? <ChangedFilesStrip tools={m.tools} /> : null}
+      {!m.streaming && codeSkin ? <ChangedFilesStrip tools={m.tools} /> : null}
       {!m.streaming && m.content ? <MessageActions message={m} alwaysVisible={isLast} /> : null}
     </div>
   )
