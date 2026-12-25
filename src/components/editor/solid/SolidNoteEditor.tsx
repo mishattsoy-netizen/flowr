@@ -591,8 +591,14 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     };
   }, [entity.id]);
 
+  const pointerSelectingRef = useRef(false);
+
   // Selection toolbar geometry.
   const updateToolbar = useCallback(() => {
+    if (pointerSelectingRef.current) {
+      setToolbarPos(null);
+      return;
+    }
     const ed = editorRef.current;
     if (!ed || !ed.isEditable || readModeRef.current) {
       setToolbarPos(null);
@@ -631,8 +637,51 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
 
   useEffect(() => {
     if (!editor) return;
-    const onSelection = () => updateToolbar();
     const editDom = editor.view.dom as HTMLElement;
+    // The toolbar only shows once the selection is finished: drag-selecting keeps it hidden,
+    // mouseup reveals it; keyboard selection waits for the selection to settle for a beat.
+    let showTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearShowTimer = () => {
+      if (showTimer) {
+        clearTimeout(showTimer);
+        showTimer = null;
+      }
+    };
+    const beginPointer = (e: Event) => {
+      const t = e.target instanceof Node ? e.target : null;
+      if (!t) return;
+      const inNote =
+        editDom.contains(t) || (t instanceof Element && !!t.closest('#note-editor-container'));
+      if (!inNote) return;
+      pointerSelectingRef.current = true;
+      clearShowTimer();
+      setToolbarPos(null);
+    };
+    const endPointer = () => {
+      if (!pointerSelectingRef.current) return;
+      pointerSelectingRef.current = false;
+      clearShowTimer();
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        updateToolbar();
+      }, 0);
+    };
+    const onSelection = () => {
+      if (pointerSelectingRef.current) {
+        clearShowTimer();
+        setToolbarPos(null);
+        return;
+      }
+      clearShowTimer();
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        updateToolbar();
+      }, 90);
+    };
+    window.addEventListener('mousedown', beginPointer, true);
+    window.addEventListener('touchstart', beginPointer, true);
+    window.addEventListener('mouseup', endPointer, true);
+    window.addEventListener('touchend', endPointer, true);
     const hideToolbarForScroll = (e: Event) => {
       const target = e.target instanceof Element ? e.target : null;
       if (target && target !== document.documentElement) {
@@ -681,6 +730,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     }
     document.addEventListener('scroll', hideToolbarForScroll, true);
     return () => {
+      clearShowTimer();
+      window.removeEventListener('mousedown', beginPointer, true);
+      window.removeEventListener('touchstart', beginPointer, true);
+      window.removeEventListener('mouseup', endPointer, true);
+      window.removeEventListener('touchend', endPointer, true);
       editor.off('selectionUpdate', onSelection);
       editor.off('transaction', onSelection);
       window.removeEventListener('resize', hideToolbarForLayout);
