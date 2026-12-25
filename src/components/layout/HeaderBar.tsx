@@ -10,7 +10,7 @@ import { estimateTabWidth, layoutTabs, minTabWidth, type TabLayoutItem } from '@
 import { resolveEntityTabIcon } from '@/lib/tabIcons';
 import { getEntityIcon } from '@/data/icons';
 import {
-  ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle,
+  ArrowLeft, ArrowRight, RotateCw, Home, MessageCircle, MessageCircleDashed, GitBranch,
   ListTodo, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Plus, PanelLeft, Columns2,
   File, FileText, Frame, Folder, Search, Plug,
   MoreVertical, BookOpen, Pencil, Lock
@@ -884,14 +884,14 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     return {
       key: docHeaderKey(id),
       active: isActive,
-      natural: estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: mainHasClose, max: isActive ? 280 : 200 }),
+      natural: estimateTabWidth(stripHtml(meta.title || '').length, { controls, close: mainHasClose, max: 200 }),
       min: minTabWidth({ controls, close: mainHasClose }),
     };
   };
   const chatItemFor = (ct: typeof chatSessionTabs.tabs[number]): TabLayoutItem => ({
     key: chatHeaderKey(ct.key),
     active: isChatMainView && ct.active,
-    natural: estimateTabWidth(ct.title.length, { controls: 0, close: true, max: isChatMainView && ct.active ? 240 : 190 }),
+    natural: estimateTabWidth(ct.title.length, { controls: 0, close: true, max: 190 }),
     min: minTabWidth({ close: true }),
   });
   const unifiedHeaderKeys = buildHeaderOrder(headerTabOrder, visibleTabIds, chatSessionTabs.tabs.map(ct => ct.key));
@@ -990,6 +990,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   if (!ct) return null;
                   const cw = mainLayout.widths[fullKey] ?? 0;
                   const cactive = isChatMainView && ct.active;
+                  const ChatIcon = ct.kind === 'temp' ? MessageCircleDashed : MessageCircle;
                   return (
                     <div
                       key={fullKey}
@@ -997,6 +998,12 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       data-session-tab={ct.key}
                       data-header-tab={fullKey}
                       onMouseDown={(e) => chatChipDrag.onMouseDown(e, fullKey)}
+                      onAuxClick={(e) => {
+                        if (e.button === 1) {
+                          e.preventDefault();
+                          closeSessionTab(ct);
+                        }
+                      }}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('[data-close]')) return;
                         if (chatChipDrag.wasDragged()) return;
@@ -1008,6 +1015,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                         zIndex: cactive ? 20 : 10,
                         flex: '0 0 auto',
                         maxWidth: cw,
+                        transition: clipResizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1)',
                         ...chatChipDrag.styleFor(ct.key, idx),
                       }}
                     >
@@ -1017,22 +1025,26 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                       )} />
                       <div className="relative z-10 w-full h-full flex items-center gap-[6px]" style={{ paddingLeft: 10, paddingRight: 4 }}>
                         {ct.dot ? (
-                          <span className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', ct.dot.cls)} />
+                          <span aria-label={ct.dot.label} className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', ct.dot.cls)} />
                         ) : (
-                          <MessageCircle strokeWidth={2} className={cn('block shrink-0', cactive ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')} style={{ width: 18, height: 18 }} />
+                          <ChatIcon strokeWidth={2} className={cn('block shrink-0', cactive ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')} style={{ width: 18, height: 18 }} />
                         )}
                         <FadingText
                           text={ct.title}
                           className={cn("flex-1 min-w-0 font-normal", cactive ? "text-[var(--bone-100)]" : "text-[var(--bone-60)] group-hover:text-[var(--bone-90)]")}
                           style={{ fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', position: 'relative', top: 0.5 }}
                         />
+                        {ct.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             data-close="true"
                             onMouseDown={e => e.stopPropagation()}
                             onClick={e => { e.stopPropagation(); closeSessionTab(ct); }}
                             aria-label={`Close ${ct.title}`}
-                            className="flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)] opacity-60 hover:opacity-100"
+                            className={cn(
+                              "flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]",
+                              cactive ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 hover:!opacity-100"
+                            )}
                           >
                             <X strokeWidth={2.5} className="block w-4 h-4" />
                           </button>

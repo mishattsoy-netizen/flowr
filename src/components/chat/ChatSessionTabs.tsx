@@ -120,6 +120,16 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     useChatTabsStore.getState().hydrate()
   }, [])
 
+  // Drop stale draft/temp positions once that draft/temp tab is gone, so the next New chat /
+  // Temporary chat opens at the end instead of resurrecting an old dragged position.
+  useEffect(() => {
+    if (!hydrated) return
+    const order = useStore.getState().headerTabOrder
+    if (!order.some((k) => k === 'chat:new' || k === 'chat:temp')) return
+    const next = order.filter((k) => (k !== 'chat:new' || mode === 'new') && (k !== 'chat:temp' || mode === 'temp'))
+    if (next.length !== order.length) useStore.setState({ headerTabOrder: next })
+  }, [mode, hydrated])
+
   // The active conversation is always one of the open session tabs.
   useEffect(() => {
     if (!hydrated) return
@@ -273,10 +283,12 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
   const items: TabLayoutItem[] = tabs.map((t) => ({
     key: t.key,
     active: t.active,
-    natural: estimateTabWidth(t.title.length, { controls: 0, close: true, max: t.active ? 240 : 190 }),
+    // Same max width for active/inactive so activating a tab or creating a draft never resizes
+    // (and shifts) the existing tabs; identical to the fullscreen chat chips.
+    natural: estimateTabWidth(t.title.length, { controls: 0, close: true, max: 190 }),
     min: minTabWidth({ close: true }),
   }))
-  const layout = layoutTabs(Math.max(0, clipW - 72), items, 4)
+  const layout = layoutTabs(Math.max(0, clipW - 78), items, 6)
   const shown = layout.visible
   const hiddenCount = layout.hidden.length
 
@@ -351,7 +363,7 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
 
   return (
     <div className="flex h-full min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag]">
-      <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      <div ref={clipRef} className="flex h-full min-w-0 flex-1 items-center gap-[6px] overflow-hidden">
         {shown.map((key) => {
           const tab = tabs.find((t) => t.key === key)
           if (!tab) return null
@@ -361,71 +373,76 @@ export function ChatSessionTabs({ tabs, alwaysShow = false }: { tabs: SessionTab
               key={tab.key}
               data-session-tab={tab.key}
               onMouseDown={(e) => onTabMouseDown(e, tab.key)}
+              onAuxClick={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault()
+                  close(tab)
+                }
+              }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button[aria-label^="Close"]')) return
                 if (wasDragged()) return
                 activate(tab)
               }}
               style={{
+                height: '100%',
+                zIndex: tab.active ? 20 : 10,
                 maxWidth: layout.widths[tab.key] ?? 0,
                 flex: '0 0 auto',
                 cursor: 'pointer',
-                transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                transition: resizing ? 'none' : 'max-width 200ms cubic-bezier(0.2, 0, 0, 1)',
                 ...tabDragStyle(tab.key, shown.indexOf(tab.key)),
               }}
-              className={cn(
-                'group relative flex h-8 min-w-0 items-center gap-1 rounded-[8px] border border-transparent pl-2.5 pr-[4px] transition-colors',
-                tab.active
-                  ? 'border border-[var(--bone-10)] bg-sidebar'
-                  : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]',
-              )}
+              className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
             >
-              <button
-                type="button"
-                onClick={() => {
-                  if (wasDragged()) return
-                  activate(tab)
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault()
-                    close(tab)
-                  }
-                }}
-                className="flex min-w-0 flex-1 items-center gap-[6px] text-left"
+              <div
+                className={cn(
+                  'absolute inset-x-0 top-[6px] bottom-[6px] rounded-[8px] border border-transparent transition-colors pointer-events-none',
+                  tab.active ? 'border-[var(--bone-10)] bg-sidebar' : 'group-hover:bg-[var(--hover-bg)]',
+                )}
+              />
+              <div
+                className="relative z-10 w-full h-full flex items-center gap-[6px]"
+                style={{ paddingLeft: 10, paddingRight: 4 }}
               >
                 {tab.dot ? (
-                  <Tooltip content={tab.dot.label} delay={400} position="bottom">
-                    <span aria-label={tab.dot.label} className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', tab.dot.cls)} />
-                  </Tooltip>
+                  <span
+                    aria-label={tab.dot.label}
+                    className={cn('block h-[6px] w-[6px] shrink-0 rounded-full mr-1', tab.dot.cls)}
+                  />
                 ) : (
                   <Icon
-                    className={cn('block shrink-0', tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)]')}
+                    className={cn('block shrink-0', tab.active ? 'text-[var(--bone-100)] opacity-90' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
                     style={{ width: 18, height: 18 }}
                     strokeWidth={2}
                   />
                 )}
                 <FadingText
                   text={tab.title}
-                  className={cn('min-w-0 flex-1 font-normal', tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]')}
+                  className={cn(
+                    'min-w-0 flex-1 font-normal',
+                    tab.active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-60)] group-hover:text-[var(--bone-90)]',
+                  )}
                   style={TAB_TEXT_STYLE}
                 />
                 {tab.branched ? <GitBranch className="block h-3 w-3 shrink-0 text-[var(--bone-35)]" strokeWidth={2} /> : null}
-              </button>
-              <button
-                type="button"
-                aria-label={`Close ${tab.title}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  close(tab)
-                }}
-                className={cn(
-                  CTRL_BTN,
-                  tab.active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100',
-                )}
-              >
-                <X strokeWidth={2.5} className="block w-4 h-4" />
-              </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Close ${tab.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      close(tab)
+                    }}
+                    className={cn(
+                      'flex items-center justify-center w-[22px] h-[22px] shrink-0 rounded-[5px] text-[var(--bone-100)] transition-[opacity,background-color] hover:bg-[var(--hover-bg)]',
+                      tab.active ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 hover:!opacity-100',
+                    )}
+                  >
+                    <X strokeWidth={2.5} className="block w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           )
         })}

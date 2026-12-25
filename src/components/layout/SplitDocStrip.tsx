@@ -140,7 +140,7 @@ export function SplitDocStrip({
       natural: estimateTabWidth(stripHtml(title || '').length, {
         controls,
         close: showClose,
-        max: isActive ? 280 : 200,
+        max: 200,
       }),
       min: minTabWidth({ controls, close: showClose }),
     }
