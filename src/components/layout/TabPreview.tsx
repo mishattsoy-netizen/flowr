@@ -126,7 +126,7 @@ function StatCard({
         </span>
         {right ? <span className="shrink-0">{right}</span> : null}
       </div>
-      <div className="mt-1 line-clamp-2 px-0.5 pb-0.5 text-[14.5px] font-medium leading-snug text-[var(--bone-100)]">
+      <div className="mt-[7px] line-clamp-2 px-0.5 pb-0.5 text-[14.5px] font-medium leading-snug text-[var(--bone-100)]">
         {title}
       </div>
     </div>
