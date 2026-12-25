@@ -534,6 +534,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       })),
     [rawChatConversations],
   );
+  const pinnedChats = React.useMemo(() => chatConversations.filter((c) => c.is_favorite), [chatConversations]);
+  const unpinnedChats = React.useMemo(() => chatConversations.filter((c) => !c.is_favorite), [chatConversations]);
   const loadChatConversations = useChatStore(state => state.loadConversations);
   const activeChatId = useChatStore(state => state.activeChatId);
   const chatMode = useChatStore(state => state.mode);
@@ -590,6 +592,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const addTab = useStore(state => state.addTab);
 
   const [isFavoritesCollapsed, setIsFavoritesCollapsed] = useState(false);
+  const [isChatPinnedCollapsed, setIsChatPinnedCollapsed] = useState(false);
   const [isWorkspacesCollapsed, setIsWorkspacesCollapsed] = useState(false);
   const [isUnsortedCollapsed, setIsUnsortedCollapsed] = useState(false);
   const [sectionOrder] = useState(['favorites', 'unsorted', 'spaces']);
@@ -1277,6 +1280,152 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             })()}
           </div>
   );
+
+  const renderChatRow = (conv: (typeof chatConversations)[number]) => {
+                                  const isSelected = selectedSidebarIds.includes(conv.id);
+                                  return (
+                                    <div
+                                      key={conv.id}
+                                      className={cn(
+                                        "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[3px] h-8 border border-transparent",
+                                        isSelected
+                                          ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                                          : (chatSurfaceActive && activeChatId === conv.id && !isTempChat && !pendingNewChat)
+                                            ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                                            : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
+                                      )}
+                                      onClick={(e) => {
+                                        if (e.shiftKey || e.metaKey || e.ctrlKey) {
+                                          e.preventDefault();
+                                          handleShiftClick(conv.id);
+                                          return;
+                                        }
+                                        clearSelectedSidebarIds();
+                                        loadConversation(conv.id);
+                                      }}
+                                      onAuxClick={(e) => {
+                                        if (e.button === 1) {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          clearSelectedSidebarIds();
+                                          openChatInNewTab(conv.id);
+                                        }
+                                      }}
+                                      onMouseDown={(e) => {
+                                        if (e.button === 1) e.preventDefault();
+                                      }}
+                                      onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (!selectedSidebarIds.includes(conv.id)) clearSelectedSidebarIds();
+                                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                        setChatMenuPos({ x: Math.min(e.clientX, rect.right + 4), y: e.clientY });
+                                        setChatMenuOpenId(conv.id);
+                                      }}
+                                    >
+                                      {chatEditingId === conv.id ? (
+                                        <div className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
+                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
+                                          <input
+                                            ref={chatEditInputRef}
+                                            value={chatEditTitle}
+                                            onChange={e => setChatEditTitle(e.target.value)}
+                                            onBlur={() => handleChatRenameSubmit(conv.id)}
+                                            onKeyDown={e => {
+                                              if (e.key === 'Enter') handleChatRenameSubmit(conv.id);
+                                              if (e.key === 'Escape') setChatEditingId(null);
+                                            }}
+                                            onClick={e => e.stopPropagation()}
+                                            className="flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[15px] truncate w-full"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <span className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
+                                          {(() => {
+                                            const sess = chatSessions[conv.id];
+                                            const interrupted = interruptedChatIds.has(conv.id);
+                                            const needsInput = conv.needs_input;
+                                            const errorPending = conv.error_pending;
+                                            const errorLabel = 'Error — open chat to retry or dismiss';
+                                            if (!sess) {
+                                              if (errorPending) {
+                                                return (
+                                                  <Tooltip content={errorLabel} delay={400}>
+                                                    <span aria-label={errorLabel} className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />
+                                                  </Tooltip>
+                                                );
+                                              }
+                                              if (interrupted) {
+                                                return (
+                                                  <Tooltip content="Interrupted reply — open chat to resume or discard" delay={400}>
+                                                    <span aria-label="Interrupted reply — open chat to resume or discard" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
+                                                  </Tooltip>
+                                                );
+                                              }
+                                              if (needsInput) {
+                                                return (
+                                                  <Tooltip content="Needs your input — open chat to respond" delay={400}>
+                                                    <span aria-label="Needs your input — open chat to respond" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
+                                                  </Tooltip>
+                                                );
+                                              }
+                                              return null;
+                                            }
+                                            const dot = sess.error
+                                              ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
+                                              : sess.waitingApproval
+                                                ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
+                                                : sess.isStreaming
+                                                  ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
+                                                  : errorPending
+                                                    ? { cls: 'bg-danger', label: errorLabel }
+                                                    : interrupted
+                                                      ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
+                                                      : needsInput
+                                                        ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
+                                                        : sess.unread
+                                                          ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
+                                                          : null;
+                                            if (!dot) return null;
+                                            return (
+                                              <Tooltip content={dot.label} delay={400}>
+                                                <span aria-label={dot.label} className={cn('relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />
+                                              </Tooltip>
+                                            );
+                                          })()}
+                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
+                                          {conv.branched ? (
+                                            <Tooltip content="Branch chat" delay={400}>
+                                              <GitBranch className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+                                            </Tooltip>
+                                          ) : null}
+                                          <span className="truncate">{stripHtml(conv.title)}</span>
+                                        </span>
+                                      )}
+                                      <div className={cn(
+                                        "sidebar-actions flex items-center gap-1 shrink-0",
+                                        chatMenuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                                      )}>
+                                        <button
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                            setChatMenuPos({ x: rect.right + 4, y: rect.top });
+                                            setChatMenuOpenId(chatMenuOpenId === conv.id ? null : conv.id);
+                                          }}
+                                          className={cn(
+                                            "btn-sidebar-utility",
+                                            chatMenuOpenId === conv.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
+                                          )}
+                                        >
+                                          <MoreVertical strokeWidth={2} className="w-[18px] h-[18px]" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+
+  };
+
   const compactBottomRail = (
         <div className="flex w-full flex-col items-center gap-1 px-3 pb-3 pt-1">
           <RailButton
@@ -1598,7 +1747,36 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       }}
                       className="flex-1 flex flex-col gap-[1px]"
                     >
-                      {Object.entries(groupChatsByDate(chatConversations)).map(([label, convs]) => {
+                      {pinnedChats.length > 0 && (
+                        <div className="flex flex-col gap-[1px]">
+                          <div
+                            onClick={() => setIsChatPinnedCollapsed((v) => !v)}
+                            className="pl-[10px] pr-[4px] py-0 flex items-center justify-between group cursor-pointer select-none rounded-[8px] h-8 text-[var(--bone-30)]"
+                          >
+                            <div className="flex items-center gap-1 group/header-label">
+                              <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Pinned</span>
+                              <ChevronDown
+                                strokeWidth={2}
+                                className={cn(
+                                  "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                  isChatPinnedCollapsed ? "-rotate-90" : "rotate-0"
+                                )}
+                              />
+                            </div>
+                          </div>
+                          <div
+                            className={cn(
+                              "grid transition-all duration-100 ease-out",
+                              !isChatPinnedCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                            )}
+                          >
+                            <div className="overflow-hidden flex flex-col gap-[1px]">
+                              {pinnedChats.map((conv) => renderChatRow(conv))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {Object.entries(groupChatsByDate(unpinnedChats)).map(([label, convs]) => {
                         if (convs.length === 0) return null;
                         const isCollapsed = chatCollapsed[label] ?? false;
                         return (
@@ -1620,141 +1798,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             </div>
                             <div className={cn("grid transition-all duration-100 ease-out", !isCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
                               <div className="overflow-hidden flex flex-col gap-[1px]">
-                                {convs.map(conv => {
-                                  const isSelected = selectedSidebarIds.includes(conv.id);
-                                  return (
-                                    <div
-                                      key={conv.id}
-                                      className={cn(
-                                        "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[3px] h-8 border border-transparent",
-                                        isSelected
-                                          ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                          : (chatSurfaceActive && activeChatId === conv.id && !isTempChat && !pendingNewChat)
-                                            ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                            : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
-                                      )}
-                                      onClick={(e) => {
-                                        if (e.shiftKey || e.metaKey || e.ctrlKey) {
-                                          e.preventDefault();
-                                          handleShiftClick(conv.id);
-                                          return;
-                                        }
-                                        clearSelectedSidebarIds();
-                                        loadConversation(conv.id);
-                                      }}
-                                      onAuxClick={(e) => {
-                                        if (e.button === 1) {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          clearSelectedSidebarIds();
-                                          openChatInNewTab(conv.id);
-                                        }
-                                      }}
-                                      onMouseDown={(e) => {
-                                        if (e.button === 1) e.preventDefault();
-                                      }}
-                                    >
-                                      {chatEditingId === conv.id ? (
-                                        <div className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
-                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
-                                          <input
-                                            ref={chatEditInputRef}
-                                            value={chatEditTitle}
-                                            onChange={e => setChatEditTitle(e.target.value)}
-                                            onBlur={() => handleChatRenameSubmit(conv.id)}
-                                            onKeyDown={e => {
-                                              if (e.key === 'Enter') handleChatRenameSubmit(conv.id);
-                                              if (e.key === 'Escape') setChatEditingId(null);
-                                            }}
-                                            onClick={e => e.stopPropagation()}
-                                            className="flex-1 min-w-0 bg-transparent outline-none text-[var(--bone-100)] border-none p-0 text-[15px] truncate w-full"
-                                          />
-                                        </div>
-                                      ) : (
-                                        <span className="flex-1 text-[15px] tracking-wide truncate flex items-center gap-[6px]">
-                                          {(() => {
-                                            const sess = chatSessions[conv.id];
-                                            const interrupted = interruptedChatIds.has(conv.id);
-                                            const needsInput = conv.needs_input;
-                                            const errorPending = conv.error_pending;
-                                            const errorLabel = 'Error — open chat to retry or dismiss';
-                                            if (!sess) {
-                                              if (errorPending) {
-                                                return (
-                                                  <Tooltip content={errorLabel} delay={400}>
-                                                    <span aria-label={errorLabel} className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-danger" />
-                                                  </Tooltip>
-                                                );
-                                              }
-                                              if (interrupted) {
-                                                return (
-                                                  <Tooltip content="Interrupted reply — open chat to resume or discard" delay={400}>
-                                                    <span aria-label="Interrupted reply — open chat to resume or discard" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
-                                                  </Tooltip>
-                                                );
-                                              }
-                                              if (needsInput) {
-                                                return (
-                                                  <Tooltip content="Needs your input — open chat to respond" delay={400}>
-                                                    <span aria-label="Needs your input — open chat to respond" className="relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full bg-amber-500" />
-                                                  </Tooltip>
-                                                );
-                                              }
-                                              return null;
-                                            }
-                                            const dot = sess.error
-                                              ? { cls: 'bg-danger', label: sess.error.title || 'Needs attention' }
-                                              : sess.waitingApproval
-                                                ? { cls: 'bg-amber-500', label: 'Waiting for your confirmation' }
-                                                : sess.isStreaming
-                                                  ? { cls: 'bg-[var(--brand-blue)] animate-pulse', label: sess.status || 'Working…' }
-                                                  : errorPending
-                                                    ? { cls: 'bg-danger', label: errorLabel }
-                                                    : interrupted
-                                                      ? { cls: 'bg-amber-500', label: 'Interrupted reply — open chat to resume or discard' }
-                                                      : needsInput
-                                                        ? { cls: 'bg-amber-500', label: 'Needs your input — open chat to respond' }
-                                                        : sess.unread
-                                                          ? { cls: 'bg-[var(--bone-100)]', label: 'New reply' }
-                                                          : null;
-                                            if (!dot) return null;
-                                            return (
-                                              <Tooltip content={dot.label} delay={400}>
-                                                <span aria-label={dot.label} className={cn('relative -top-[0.25px] ml-[2px] mr-[7px] h-[6px] w-[6px] shrink-0 rounded-full', dot.cls)} />
-                                              </Tooltip>
-                                            );
-                                          })()}
-                                          {conv.is_favorite && <Star className="w-[18px] h-[18px] fill-[var(--accent)] stroke-[var(--accent)] shrink-0" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
-                                          {conv.branched ? (
-                                            <Tooltip content="Branch chat" delay={400}>
-                                              <GitBranch className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-                                            </Tooltip>
-                                          ) : null}
-                                          <span className="truncate">{stripHtml(conv.title)}</span>
-                                        </span>
-                                      )}
-                                      <div className={cn(
-                                        "sidebar-actions flex items-center gap-1 shrink-0",
-                                        chatMenuOpenId === conv.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                                      )}>
-                                        <button
-                                          onClick={e => {
-                                            e.stopPropagation();
-                                            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                            setChatMenuPos({ x: rect.right + 4, y: rect.top });
-                                            setChatMenuOpenId(chatMenuOpenId === conv.id ? null : conv.id);
-                                          }}
-                                          className={cn(
-                                            "btn-sidebar-utility",
-                                            chatMenuOpenId === conv.id && "!bg-[var(--bone-10)] !text-[var(--bone-100)]"
-                                          )}
-                                        >
-                                          <MoreVertical strokeWidth={2} className="w-[18px] h-[18px]" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
+                                {convs.map(conv => renderChatRow(conv))}
                               </div>
                             </div>
                           </div>
@@ -2408,7 +2452,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               className="popup-item"
             >
               <Star strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
-              {chatConversations.find(c => c.id === chatMenuOpenId)?.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+              {chatConversations.find(c => c.id === chatMenuOpenId)?.is_favorite ? 'Unpin' : 'Pin to sidebar'}
             </button>
             <button
               onClick={() => { if (chatMenuOpenId) { setChatEditingId(chatMenuOpenId); setChatEditTitle(chatConversations.find(c => c.id === chatMenuOpenId)?.title ?? ''); } setChatMenuOpenId(null); }}
