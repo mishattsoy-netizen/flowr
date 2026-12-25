@@ -383,9 +383,11 @@ export function selectSidebarMainPage(pageId: string): void {
     useStore.setState({ openTabIds: cleanedTabs })
     useStore.getState().setColumnEntity(targetCol, pageId)
     // Main page has no tab: workspace header tabs stay unfocused; chat column tabs stay as-is.
-    useStore.setState({ activeEntityId: pageId, activeTabId: null, splitActiveColumn: targetCol })
+    // Do not change splitActiveColumn — opening a page via a sidebar shortcut must not flip the
+    // sidebar's Chat/Home tab.
+    useStore.setState({ activeEntityId: pageId, activeTabId: null })
     pushHistory(pageId)
-    return
+    return;
   }
 
   useStore.setState({
