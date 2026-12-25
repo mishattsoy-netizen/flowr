@@ -129,7 +129,7 @@ describe('pane tab rules', () => {
 
   it('diff targets dedupe by path and title by file name', () => {
     expect(targetKey({ kind: 'diff', path: 'src/App.tsx' })).toBe('diff:src/app.tsx')
-    expect(targetTitle({ kind: 'diff', path: 'assets/documents/report.pdf' })).toBe('report.pdf')
+    expect(targetTitle({ kind: 'diff', path: 'assets/documents/report.pdf' })).toBe('report.pdf · diff')
   })
 
 })

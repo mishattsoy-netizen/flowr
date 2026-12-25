@@ -74,7 +74,7 @@ export function targetTitle(t: PaneTarget, entityTitle?: string | null): string 
     case 'file':
       return t.title || baseName(t.path)
     case 'diff':
-      return t.title || baseName(t.path)
+      return t.title || `${baseName(t.path)} · diff`
   }
 }
 
