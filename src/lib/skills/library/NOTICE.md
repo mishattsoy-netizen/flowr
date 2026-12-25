@@ -5,7 +5,8 @@ Skills in this directory ship with Flowr and are installed into a vault's `skill
 
 ## core — original Flowr text
 
-`flowr-notes`, `deep-research`, `study-plan`, `weekly-review`, `document-pdf` — original Flowr
+`flowr-notes`, `deep-research`, `study-plan`, `weekly-review`, `document-pdf`, `document-office`,
+`import-to-note` — original Flowr
 content written for Flowr's tools, vault and note format; structure follows the same
 superpowers-derived standard as the coding bundle (core principle, when to use, numbered process
 with concrete commands, rules, Common rationalizations, Red flags). No third-party text.

@@ -826,9 +826,9 @@ Scope: `docs/agent-internals-scope.md` §2–§7. Do these in order; each task e
 - [ ] **5m.8c** Step lines open `diff` tabs; Preview = browser tab on the dev server (`open_in_split { kind: 'url' }`).
 - [ ] **5m.8d** Session-scoped approval override: composer picker "this chat" mode sent per chat request (`approvalMode`), resets on restart/chat switch, "(this chat)" hint, Settings stays default. Same value in Chat and Code modes.
 
-### Task 5m.9: Import-to-note — see `docs/code-mode-scope.md` §6
-- [ ] **5m.9a** Tool `convert_markdown({ content, from: 'obsidian' | 'html' | 'plain' })` → `{ markdown, changes[] }` (wikilinks→flowr links when the target exists, embeds→assets, callouts→blockquotes, ==x==→colour span, frontmatter→title/tags, dataview removed, H4–H6, ~sub~/^sup~, footnotes). Tests.
-- [ ] **5m.9b** Core skill `import-to-note` (Obsidian/other .md, .txt, articles via `web_extract`, .html, PDF text layer, images/screenshots via vision or say vision is needed, scanned PDF → say OCR not available); writes a clean note in `notes/` via `create_content`; NOTICE/plan note; tests.
+### Task 5m.9: Import-to-note — see `docs/code-mode-scope.md` §6 ✅ done
+- [x] **5m.9a** Tool `convert_markdown({ content, from: 'obsidian' | 'html' | 'plain' })` → `{ markdown, title?, tags, changes[] }` (`src/lib/import/convert.ts` + `tools/convert.ts`, capability `app`; wikilinks→flowr links when the target exists, embeds→assets, callouts→blockquotes, ==x==→bold, frontmatter→title/tags, inline #tags→tags, dataview removed, H4–H6→H3, ~sub~/^sup~→plain, footnotes→numbered list, code untouched). Tests.
+- [x] **5m.9b** Core skill `import-to-note` (Obsidian/other .md, .txt, articles via `web_extract`, .html, PDF text layer, images/screenshots via vision or say vision is needed, scanned PDF → say OCR not available); writes a clean note in `notes/` via `create_content`, opens it in the pane; NOTICE/plan note; tests.
 
 ## Slice 5q — Design systems, design bundle, Flowr guide & doctor
 

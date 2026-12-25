@@ -86,7 +86,7 @@ describe('GET/POST /api/vault', () => {
       tree: [], tasks: [], chats: [], plugins: [],
     });
     // core + coding bundles are seeded by initVault (5m.3)
-    expect(j.skills).toHaveLength(22);
+    expect(j.skills).toHaveLength(23);
     expect(j.skills.map((s: { name: string }) => s.name)).toEqual(
       expect.arrayContaining(['deep-research', 'flowr-notes', 'tdd', 'coding-workflow']),
     );
@@ -329,10 +329,10 @@ describe('rebuild + flush', () => {
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed One' }));
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed Two' }));
 
-    // 2 notes + flowr.yaml (config is indexed too) + the 21 seeded bundled skills
+    // 2 notes + flowr.yaml (config is indexed too) + the 23 seeded bundled skills
     const rebuilt = await body(await rebuildRoute.POST());
-    expect(rebuilt).toEqual({ indexed: 25, broken: 0 });
-    expect((await body(await rebuildRoute.POST())).indexed).toBe(25);
+    expect(rebuilt).toEqual({ indexed: 26, broken: 0 });
+    expect((await body(await rebuildRoute.POST())).indexed).toBe(26);
 
     const flushed = await body(await flushRoute.POST());
     expect(flushed).toEqual({ ok: true });

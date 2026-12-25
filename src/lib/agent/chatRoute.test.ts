@@ -368,7 +368,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(45)
+    expect(m.toolLists[0]).toHaveLength(46)
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -451,7 +451,7 @@ describe('chat route — plain answers and transcripts', () => {
       { toolCalls: [toolCall('c1', 'create_task', { title: 'Review trading notes', due: '2026-12-21' })] },
       { deltas: ['Task ', 'created.'] },
     ])
-    const { chat } = handlers(m.client)
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
     const res = await chat(
       postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'create a task to review my trading notes tomorrow' }),
     )
@@ -500,7 +500,7 @@ describe('chat route — plain answers and transcripts', () => {
     const existing = await repo.createChat({ title: 'Interrupted', model: 'fake · test' })
     await repo.appendTurn(existing.id, { role: 'user', content: 'Here are my answers to your questions' })
     const m = scriptedModel([{ deltas: ['Hey! How can I help?'] }])
-    const { chat } = handlers(m.client)
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
     await readSse(
       await chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'hey' })),
     )
@@ -545,7 +545,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(45)
+    expect(m.toolLists[0]).toHaveLength(46)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -1254,7 +1254,7 @@ describe('attachment memory across turns (mixed text + image)', () => {
     const txt = await storeAttachment(vaultDir, { name: 'spec.md', bytes: Buffer.from('# Spec\nimportant details') })
     const img = await storeAttachment(vaultDir, { name: 'scene.png', bytes: png })
     const m = scriptedModel([{ text: 'First answer about all files.' }, { text: 'Second answer from memory.' }])
-    const { chat } = handlers(m.client, {}, { getCapabilities: async () => vision })
+    const { chat } = handlers(m.client, { contextWindow: 32000 }, { getCapabilities: async () => vision })
     const r1 = await readSse(await chat(postJson('http://localhost/api/ai/chat', {
       prompt: 'Review the files',
       attachments: [{ id: txt.id }, { id: img.id }],

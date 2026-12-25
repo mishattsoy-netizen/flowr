@@ -17,7 +17,7 @@ import {
 } from './install'
 import { checkSkillStructure } from './structure'
 
-const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-notes', 'study-plan', 'weekly-review']
+const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-notes', 'import-to-note', 'study-plan', 'weekly-review']
 const CODING = [
   'architecture',
   'brainstorming',
