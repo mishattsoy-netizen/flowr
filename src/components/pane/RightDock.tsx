@@ -201,6 +201,9 @@ export function RightDock() {
     })
   }
 
+  // Dock order: Plan & Tasks directly under the workspace cell, Terminal at the very bottom.
+  const DOCK_ORDER: DockPanelId[] = ['plan', 'terminal']
+
   // Drag-resize a panel: dragging its top edge up grows it.
   const startResize = (id: DockPanelId, e: React.MouseEvent) => {
     e.preventDefault()
@@ -223,8 +226,8 @@ export function RightDock() {
     window.addEventListener('mouseup', onUp)
   }
 
-  const hiddenPanels: DockPanelId[] = (['terminal', 'plan'] as DockPanelId[]).filter((id) => dock[id].hidden)
-  const visiblePanels: DockPanelId[] = (['terminal', 'plan'] as DockPanelId[]).filter((id) => !dock[id].hidden)
+  const hiddenPanels: DockPanelId[] = DOCK_ORDER.filter((id) => dock[id].hidden)
+  const visiblePanels: DockPanelId[] = DOCK_ORDER.filter((id) => !dock[id].hidden)
   // No content anywhere and both panels hidden → the restore strip alone is still shown.
   if (visiblePanels.length === 0 && hiddenPanels.length === 0) return null
 
@@ -426,7 +429,7 @@ export function RightDock() {
   }
 
   return (
-    <div ref={rootRef} className="flex shrink-0 flex-col gap-1.5 pt-2">
+    <div ref={rootRef} className="flex shrink-0 flex-col gap-1.5">
       {visiblePanels.map((id) => renderPanel(id))}
       {hiddenPanels.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1 px-0.5">

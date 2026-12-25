@@ -579,12 +579,14 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
 
           {/* 2. Main Content + Right AI Sidebar Wrapper */}
           <div className={cn("flex-1 flex flex-row overflow-hidden relative min-w-0 h-full", isDesktop() && "gap-2")}>
-            {/* Main Content Area */}
+            {/* Workspace column: the workspace cell (chat/columns/page) on top, dock rows beneath it
+                (Plan & Tasks directly under the cell, Terminal at the very bottom) — Code mode only. */}
+            <div className={cn("flex-1 flex flex-col min-h-0 min-w-0 h-full", isDesktop() ? "gap-2" : "gap-1")}>
+            {/* Workspace cell */}
             <div className={cn(
-              "flex-1 flex flex-col h-full overflow-hidden relative min-w-0",
+              "flex-1 flex flex-col min-h-0 overflow-hidden relative min-w-0",
               isDesktop() && !splitViewActive && "bg-[var(--app-background)] border border-[var(--bone-10)] rounded-2xl shadow-sm"
             )}>
-              {/* Code-mode dock rows sit under the columns and span the whole workspace width (5m.8b). */}
               {splitViewActive ? (
                 <ErrorBoundary label="split view" resetKey={activeEntityId ?? 'dashboard'}>
                   <SplitViewLayout />
@@ -599,7 +601,8 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                   </main>
                 </>
               )}
-              {codeMode ? <RightDock /> : null}
+            </div>
+            {codeMode ? <RightDock /> : null}
             </div>
 
             {/* Right Resizer Handle */}
