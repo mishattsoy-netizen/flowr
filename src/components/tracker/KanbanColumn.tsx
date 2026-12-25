@@ -6,7 +6,7 @@ import { OverlayScrollbar } from './OverlayScrollbar';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { Plus, MoreVertical, Trash2, ArrowUpDown, Check } from 'lucide-react';
+import { Plus, MoreVertical, Trash2, ArrowUpDown, Check, GripVertical, Sparkles, Clock, ArrowDownAZ, Flag } from 'lucide-react';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { shouldShowEmptyState } from './dragLogic';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -157,72 +157,48 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
             <div
               ref={sortMenuRef}
               data-popup-state={sortPresence.state}
-              className="fixed flowr-menu z-[9999] min-w-[160px]"
+              className="fixed flowr-menu z-[9999] w-[190px]"
               style={{
-                top: (sortButtonRef.current?.getBoundingClientRect().bottom ?? 0) + 4,
-                left: (sortButtonRef.current?.getBoundingClientRect().right ?? 0) - 160,
+                top: (sortButtonRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
+                left: (sortButtonRef.current?.getBoundingClientRect().right ?? 0) - 190,
               }}
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  setTrackerColumnSortMode(id, 'manual');
-                }}
-                className={cn(
-                  "popup-item flex items-center justify-between gap-3 text-left w-full transition-none",
-                  currentSortMode === 'manual' && "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                )}
-              >
-                <span>Manual sorting</span>
-                {currentSortMode === 'manual' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrackerColumnSortMode(id, 'automatic');
-                }}
-                className={cn(
-                  "popup-item flex items-center justify-between gap-3 text-left w-full transition-none",
-                  currentSortMode === 'automatic' && "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                )}
-              >
-                <span>Auto-sorting</span>
-                {currentSortMode === 'automatic' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrackerColumnSortMode(id, 'recently_added');
-                }}
-                className={cn(
-                  "popup-item flex items-center justify-between gap-3 text-left w-full transition-none",
-                  currentSortMode === 'recently_added' && "bg-[var(--bone-6)] text-[var(--bone-100)] font-semibold"
-                )}
-              >
-                <span>Recently Added</span>
-                {currentSortMode === 'recently_added' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
-              </button>
+              {([
+                { id: 'manual', label: 'Manual', icon: GripVertical },
+                { id: 'automatic', label: 'Smart', icon: Sparkles },
+                { id: 'recently_added', label: 'Recently added', icon: Clock },
+                { id: 'priority', label: 'Priority', icon: Flag },
+                { id: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ },
+              ] as const).map(opt => {
+                const Icon = opt.icon;
+                const on = currentSortMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTrackerColumnSortMode(id, opt.id)}
+                    className="flowr-menu-item"
+                  >
+                    <Icon strokeWidth={2} />
+                    <span className="flex-1">{opt.label}</span>
+                    {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+                  </button>
+                );
+              })}
               {currentSortMode !== 'manual' && (
                 <>
-                  <div className="popup-divider" />
+                  <div className="flowr-menu-divider" />
                   <div
-                    onClick={() => {
-                      toggleTrackerColumnSortLock(id);
-                    }}
-                    className={cn(
-                      "popup-item flex items-center justify-between gap-3 text-left w-full transition-none",
-                      isLocked && "text-[var(--bone-100)]"
-                    )}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleTrackerColumnSortLock(id)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTrackerColumnSortLock(id) } }}
+                    className="flowr-menu-item"
                   >
-                    <span>Lock sorting</span>
+                    <span className="flex-1">Lock sorting</span>
                     <label className="toggle-switch toggle-sm pointer-events-none">
-                      <input
-                        type="checkbox"
-                        className="toggle-input"
-                        checked={!!isLocked}
-                        readOnly
-                      />
+                      <input type="checkbox" className="toggle-input" checked={!!isLocked} readOnly />
                       <span className="toggle-label" />
                     </label>
                   </div>

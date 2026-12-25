@@ -24,7 +24,7 @@ export type EntityType = 'folder' | 'note' | 'canvas' | 'workspace' | 'divider' 
 
 export type SidebarSectionId = 'pinned' | 'unsorted' | 'spaces';
 export type SortMode = 'lastModified' | 'alphabetical' | 'manual';
-export type TrackerSortMode = 'manual' | 'automatic' | 'recently_added';
+export type TrackerSortMode = 'manual' | 'automatic' | 'recently_added' | 'priority' | 'alphabetical';
 
 export interface SidebarSectionSettings {
   sortMode: SortMode;

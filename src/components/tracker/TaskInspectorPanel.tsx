@@ -559,49 +559,25 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </button>
             </PopoverTrigger>
             <PopoverContent className="w-[170px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-              <div className="flowr-menu flex flex-col gap-2 min-w-[160px] shadow-2xl">
-                <button
-                  onClick={() => setColor('')}
-                  className={cn(
-                    "w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium cursor-pointer transition-none",
-                    !color
-                      ? "bg-[var(--bone-6)] text-[var(--bone-100)]"
-                      : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
-                  )}
-                >
-                  <CircleDashed className="w-3.5 h-3.5 shrink-0 text-[var(--bone-40)]" />
-                  <span>None</span>
-                  {!color && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0 ml-auto" />}
+              <div className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+                <button onClick={() => setColor('')} className="flowr-menu-item">
+                  <CircleDashed strokeWidth={2} />
+                  <span className="flex-1">None</span>
+                  {!color && <Check className="flowr-menu-check" strokeWidth={2.4} />}
                 </button>
-                <div className="grid grid-cols-4 gap-2 px-1 pb-0.5 place-items-center">
-                  {COLORS.slice(0, 4).map(c => (
+                <div className="grid grid-cols-4 gap-2 px-2.5 pb-2 pt-1.5 place-items-center">
+                  {COLORS.slice(0, 8).map(c => (
                     <button
                       key={c}
                       onClick={() => setColor(color === c ? '' : c)}
                       className={cn(
-                        "w-7 h-7 rounded-full transition-all cursor-pointer flex items-center justify-center",
-                        color === c ? "scale-110 ring-1 ring-[var(--bone-70)] ring-offset-2 ring-offset-[var(--color-panel)]" : "opacity-50 hover:opacity-100"
+                        "w-6 h-6 rounded-full transition-all cursor-pointer flex items-center justify-center",
+                        color === c ? "scale-110 ring-1 ring-[var(--bone-70)] ring-offset-2 ring-offset-[var(--color-panel)]" : "opacity-55 hover:opacity-100"
                       )}
                       style={{ backgroundColor: c }}
                       title={c}
                     >
-                      {color === c && <Check className="w-3.5 h-3.5 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]" />}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-4 gap-2 px-1 pb-0 place-items-center">
-                  {COLORS.slice(4, 8).map(c => (
-                    <button
-                      key={c}
-                      onClick={() => setColor(color === c ? '' : c)}
-                      className={cn(
-                        "w-7 h-7 rounded-full transition-all cursor-pointer flex items-center justify-center",
-                        color === c ? "scale-110 ring-1 ring-[var(--bone-70)] ring-offset-2 ring-offset-[var(--color-panel)]" : "opacity-50 hover:opacity-100"
-                      )}
-                      style={{ backgroundColor: c }}
-                      title={c}
-                    >
-                      {color === c && <Check className="w-3.5 h-3.5 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]" />}
+                      {color === c && <Check className="w-3 h-3 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]" />}
                     </button>
                   ))}
                 </div>
@@ -657,32 +633,25 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   <ChevronDown className="w-3 h-3 opacity-60 shrink-0 transition-none" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[150px] p-1.5 flex flex-col gap-[2px] bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] z-[202]" align="start">
-                {[
-                  { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', activeClass: 'bg-[var(--tone-blue-soft)] text-blue-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
-                  { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', activeClass: 'bg-[var(--tone-amber-soft)] text-amber-400', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
-                  { id: 'today' as const, label: 'Today', color: 'bg-violet-500', activeClass: 'bg-[var(--tone-purple-soft)] text-violet-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(todayStr); } },
-                  { id: 'overdue' as const, label: 'Overdue', color: 'bg-red-500', activeClass: 'bg-[var(--tone-red-soft)] text-red-400', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
-                  { id: 'done' as const, label: 'Done', color: 'bg-emerald-500', activeClass: 'bg-[var(--tone-green-soft)] text-emerald-400', onClick: () => { setCompleted(true); } },
-                ].map(opt => {
-                  const isActive = (opt.id === 'done' && displayStatus === 'done') || (opt.id !== 'done' && displayStatus === opt.id);
-                  return (
-                    <button key={opt.id} onClick={opt.onClick}
-                      className={cn(
-                        "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer transition-none",
-                        isActive
-                          ? opt.activeClass
-                          : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5">
+              <PopoverContent className="w-[176px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
+                <div className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+                  {[
+                    { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
+                    { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
+                    { id: 'today' as const, label: 'Today', color: 'bg-violet-500', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(todayStr); } },
+                    { id: 'overdue' as const, label: 'Overdue', color: 'bg-red-500', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(yesterdayStr); } },
+                    { id: 'done' as const, label: 'Done', color: 'bg-emerald-500', onClick: () => { setCompleted(true); } },
+                  ].map(opt => {
+                    const isActive = opt.id === displayStatus;
+                    return (
+                      <button key={opt.id} onClick={opt.onClick} className="flowr-menu-item">
                         <span className={cn("w-2 h-2 rounded-full shrink-0", opt.color)} />
-                        <span>{opt.label}</span>
-                      </div>
-                      {isActive && <Check className="w-3.5 h-3.5 shrink-0 ml-2" />}
-                    </button>
-                  );
-                })}
+                        <span className="flex-1">{opt.label}</span>
+                        {isActive && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+                      </button>
+                    );
+                  })}
+                </div>
               </PopoverContent>
             </Popover>
           </div>
@@ -748,21 +717,24 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   );
                 })()}
               </PopoverTrigger>
-              <PopoverContent className="w-[200px] p-1.5 bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] z-[202]" align="start">
-                <button onClick={() => { setEntityId(null); }}
-                  className={cn("w-full px-3 py-1.5 text-left text-xs rounded-[8px] transition-none cursor-pointer", !entityId ? "bg-[var(--bone-10)] text-[var(--bone-100)] font-semibold" : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]")}>None</button>
-                {spaces.map(w => {
-                  const WsIcon = getEntityIcon(w.icon);
-                  return (
-                    <button key={w.id} onClick={() => { setEntityId(w.id); }}
-                      className={cn("w-full px-3 py-1.5 text-left text-xs rounded-[8px] transition-none mt-0.5 cursor-pointer", entityId === w.id ? "bg-[var(--bone-10)] text-[var(--bone-100)] font-semibold" : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]")}>
-                      <div className="flex items-center gap-1.5">
-                        <WsIcon className="w-3 h-3 opacity-60 text-[var(--bone-100)]" />
-                        <span className="truncate">{w.title}</span>
-                      </div>
-                    </button>
-                  );
-                })}
+              <PopoverContent className="w-[196px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
+                <div className="flowr-menu flex max-h-[260px] min-w-[196px] flex-col gap-[2px] overflow-y-auto">
+                  <button onClick={() => { setEntityId(null); }} className="flowr-menu-item">
+                    <span className="flex-1">None</span>
+                    {!entityId && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+                  </button>
+                  {spaces.map(w => {
+                    const WsIcon = getEntityIcon(w.icon);
+                    const on = entityId === w.id;
+                    return (
+                      <button key={w.id} onClick={() => { setEntityId(w.id); }} className="flowr-menu-item">
+                        <WsIcon strokeWidth={2} />
+                        <span className="flex-1 truncate">{w.title}</span>
+                        {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+                      </button>
+                    );
+                  })}
+                </div>
               </PopoverContent>
             </Popover>
             {entityId && entities.some(w => w.id === entityId) && (
@@ -816,21 +788,17 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </span>
             )}
             {isTagDropdownOpen && filteredTags.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1 max-h-[140px] overflow-y-auto scrollbar-thin bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[8px] z-[300] p-1 flex flex-col gap-[1px]">
+              <div className="flowr-menu absolute left-0 right-0 z-[300] mt-1 flex max-h-[160px] flex-col gap-[2px] overflow-y-auto">
                 {filteredTags.map(t => (
                   <button
                     key={t}
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                    }}
-                    onClick={() => {
-                      setTag(t);
-                      setIsTagDropdownOpen(false);
-                    }}
-                    className="w-full px-2.5 py-1.5 text-left text-xs rounded-[6px] hover:bg-[var(--bone-5)] text-[var(--bone-80)] hover:text-[var(--bone-100)] cursor-pointer truncate transition-none border-none outline-none bg-transparent shrink-0"
+                    onMouseDown={(e) => { e.preventDefault(); }}
+                    onClick={() => { setTag(t); setIsTagDropdownOpen(false); }}
+                    className="flowr-menu-item"
                   >
-                    {t}
+                    <span className="flex-1 truncate">{t}</span>
+                    {tag === t && <Check className="flowr-menu-check" strokeWidth={2.4} />}
                   </button>
                 ))}
               </div>

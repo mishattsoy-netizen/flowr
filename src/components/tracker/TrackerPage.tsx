@@ -2,7 +2,12 @@
 
 import { useStore, AppTask, generateId } from '@/data/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Plus } from 'lucide-react';
+import { X, Plus, LayoutGrid, Inbox, Check, ChevronDown, ArrowUpDown, ListFilter, GripVertical, Sparkles, Clock, ArrowDownAZ, Flag, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { SearchField } from '@/components/ui/search-field';
+import { getEntityIcon } from '@/data/icons';
+import { cn } from '@/lib/utils';
+import { MenuSection, useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { preventUnhandled } from '@atlaskit/pragmatic-drag-and-drop/prevent-unhandled';
 import { KanbanColumn } from './KanbanColumn';
@@ -21,10 +26,29 @@ import {
 
 const COLUMN_KEYS = ['todo', 'inProgress', 'today', 'overdue', 'completed'] as const;
 
+// Toolbar chip styling: filter buttons are quiet pills and turn blue while toggled on.
+const CHIP = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] whitespace-nowrap transition-colors';
+const CHIP_ON = 'bg-[var(--brand-blue)] text-white';
+const CHIP_OFF = 'bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]';
+
+type SortMode = 'manual' | 'automatic' | 'recently_added' | 'priority' | 'alphabetical';
+const SORT_MODES: Array<{ id: SortMode; label: string; icon: typeof Flag }> = [
+  { id: 'manual', label: 'Manual', icon: GripVertical },
+  { id: 'automatic', label: 'Smart', icon: Sparkles },
+  { id: 'recently_added', label: 'Recently added', icon: Clock },
+  { id: 'priority', label: 'Priority', icon: Flag },
+  { id: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ },
+];
+const PRIORITY_OPTIONS: Array<{ id: 'high' | 'medium' | 'low'; label: string; icon: typeof Flag }> = [
+  { id: 'high', label: 'High', icon: SignalHigh },
+  { id: 'medium', label: 'Medium', icon: SignalMedium },
+  { id: 'low', label: 'Low', icon: SignalLow },
+];
+
 function buildColumns(
   tasks: AppTask[],
   today: string,
-  sortModes: Record<string, 'manual' | 'automatic' | 'recently_added'>
+  sortModes: Record<string, SortMode>
 ): ColumnItems {
   const getAutomaticTier = (t: AppTask): number => {
     if (t.dueDate) return 1;
@@ -84,10 +108,25 @@ function buildColumns(
     return a.id.localeCompare(b.id);
   };
 
+  const priorityRank = (p: string | null | undefined) => {
+    if (p === 'high') return 3;
+    if (p === 'medium') return 2;
+    if (p === 'low') return 1;
+    return 0;
+  };
+  const sortAlphabetical = (a: AppTask, b: AppTask) => a.title.localeCompare(b.title);
+  const sortPriority = (a: AppTask, b: AppTask) => {
+    const diff = priorityRank(b.priority) - priorityRank(a.priority);
+    if (diff !== 0) return diff;
+    return sortAutomatic(a, b);
+  };
+
   const getSorter = (colId: string) => {
     const mode = sortModes?.[colId] || 'manual';
     if (mode === 'automatic') return sortAutomatic;
     if (mode === 'recently_added') return sortRecentlyAdded;
+    if (mode === 'priority') return sortPriority;
+    if (mode === 'alphabetical') return sortAlphabetical;
     return sortManual;
   };
 
@@ -122,6 +161,30 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const entities = useStore(s => s.entities);
   const hiddenEntityIds = useStore(s => s.hiddenEntityIds);
   const allTasks = useStore(s => s.tasks);
+  // Toolbar state: text query, priority filter, and the two anchored popups.
+  const [query, setQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<Array<'high' | 'medium' | 'low'>>([]);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const sortPresence = usePopupPresence(sortOpen);
+  const filterPresence = usePopupPresence(filterOpen);
+  const sortBtnRef = useRef<HTMLButtonElement>(null);
+  const filterBtnRef = useRef<HTMLButtonElement>(null);
+  useEscapeClose(sortOpen, () => setSortOpen(false));
+  useEscapeClose(filterOpen, () => setFilterOpen(false));
+  usePopupLayer(sortOpen, () => setSortOpen(false));
+  usePopupLayer(filterOpen, () => setFilterOpen(false));
+  useEffect(() => {
+    if (!sortOpen && !filterOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      const el = t as HTMLElement;
+      if (sortOpen && !sortBtnRef.current?.contains(t) && !el.closest?.('[data-tracker-sort-menu]')) setSortOpen(false);
+      if (filterOpen && !filterBtnRef.current?.contains(t) && !el.closest?.('[data-tracker-filter-menu]')) setFilterOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [sortOpen, filterOpen]);
   const tasks = useMemo(() => {
     // 1. Filter by global space (activeSpaceId)
     // If a task doesn't have a spaceId, or its spaceId no longer exists, show it in the current space.
@@ -150,6 +213,21 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       rawTasks = rawTasks.filter(t => t.tag && trackerFilterTags.includes(t.tag));
     }
 
+    // 4. Text query (title / description / tag)
+    const q = query.trim().toLowerCase();
+    if (q) {
+      rawTasks = rawTasks.filter(t =>
+        (t.title || '').toLowerCase().includes(q) ||
+        (t.description || '').toLowerCase().includes(q) ||
+        (t.tag || '').toLowerCase().includes(q)
+      );
+    }
+
+    // 5. Priority multi-select
+    if (priorityFilter.length > 0) {
+      rawTasks = rawTasks.filter(t => !!t.priority && priorityFilter.includes(t.priority));
+    }
+
     // Defensive check: filter out null/undefined, tasks without a valid ID, and duplicates by ID
     const seen = new Set<string>();
     return rawTasks.filter((t): t is AppTask => {
@@ -159,10 +237,11 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       seen.add(t.id);
       return true;
     });
-  }, [allTasks, activeSpaceId, trackerFilterEntityIds, trackerFilterTags]);
+  }, [allTasks, activeSpaceId, trackerFilterEntityIds, trackerFilterTags, query, priorityFilter]);
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const trackerColumnSortModes = useStore(s => s.trackerColumnSortModes);
+  const setTrackerColumnSortMode = useStore(s => s.setTrackerColumnSortMode);
 
   // Derived columns from store — stable when tasks don't change
   const storeColumns = useMemo(
@@ -662,6 +741,27 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     });
   }, [entities, hiddenEntityIds, activeSpaceId, spaces]);
 
+  // Tags present on the current board, for the Filters popup.
+  const tagOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of tasks) { const tag = t.tag?.trim(); if (tag) set.add(tag); }
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }, [tasks]);
+
+  // The Done column has its own default (recently added), so the toolbar's label reflects the
+  // four active columns — they are what you look at while sorting.
+  const activeSortModes = COLUMN_KEYS.filter(k => k !== 'completed').map(k => trackerColumnSortModes?.[k] || 'manual');
+  const globalSort: SortMode | 'mixed' = activeSortModes.every(m => m === activeSortModes[0])
+    ? (activeSortModes[0] as SortMode)
+    : 'mixed';
+  const applySortAll = (mode: SortMode) => {
+    for (const key of COLUMN_KEYS) setTrackerColumnSortMode(key, mode);
+  };
+  const togglePriorityFilter = (p: 'high' | 'medium' | 'low') => {
+    setPriorityFilter(prev => (prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]));
+  };
+  const filterCount = priorityFilter.length + trackerFilterTags.length;
+
   return (
     <div
       ref={boardRef}
@@ -694,53 +794,180 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         </button>
       </header>
 
-      {/* Toolbar: workspace filter chips + active tag filter chips */}
-      <div className="flex items-center gap-2 px-6 pb-4 shrink-0 min-w-0 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); }}
-          className={`h-7 px-2.5 rounded-[8px] text-[13px] shrink-0 transition-colors ${trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0 ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
-        >
-          All
-        </button>
-        {workspaceFilters.length > 0 ? [{ id: '__unsorted__', title: 'Unsorted' }, ...workspaceFilters].map(ws => {
-          const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id;
-          return (
-            <button
-              key={ws.id}
-              type="button"
-              onClick={() => {
-                if (active && trackerFilterTags.length === 0) {
-                  clearTrackerFilterEntityIds();
-                } else {
-                  clearTrackerFilterTags();
-                  setTrackerFilterEntityIds([ws.id]);
-                }
-              }}
-              className={`h-7 px-2.5 rounded-[8px] text-[13px] shrink-0 whitespace-nowrap transition-colors ${active ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-90)]'}`}
-            >
-              {ws.title}
-            </button>
-          );
-        }) : null}
-        {trackerFilterTags.map(tag => (
-          <span
-            key={tag}
-            className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--bone-10)] pl-2.5 pr-1 text-[13px] text-[var(--bone-100)] whitespace-nowrap"
+      {/* Toolbar: search · workspace filter chips · sort · filters */}
+      <div className="flex items-center gap-2 px-6 pb-4 shrink-0 min-w-0">
+        <SearchField
+          size="sm"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search tasks…"
+          aria-label="Search tasks"
+          className="w-[220px] shrink-0"
+        />
+        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); }}
+            className={cn(CHIP, trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0 ? CHIP_ON : CHIP_OFF)}
           >
-            <span className="text-[var(--bone-60)]">#</span>
-            <span>{tag}</span>
-            <button
-              type="button"
-              aria-label={`Clear tag filter ${tag}`}
-              onClick={() => setTrackerFilterTags(trackerFilterTags.filter(t => t !== tag))}
-              className="chip-btn"
-            >
-              <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
-            </button>
-          </span>
-        ))}
+            <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} /> All
+          </button>
+          {workspaceFilters.length > 0 ? [{ id: '__unsorted__', title: 'Unsorted', icon: undefined as string | undefined }, ...workspaceFilters].map(ws => {
+            const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id && trackerFilterTags.length === 0;
+            const WsIcon = ws.id === '__unsorted__' ? Inbox : getEntityIcon((ws as any).icon);
+            return (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => {
+                  if (active) {
+                    clearTrackerFilterEntityIds();
+                    clearTrackerFilterTags();
+                  } else {
+                    clearTrackerFilterTags();
+                    setTrackerFilterEntityIds([ws.id]);
+                  }
+                }}
+                className={cn(CHIP, active ? CHIP_ON : CHIP_OFF)}
+              >
+                <WsIcon className="h-3.5 w-3.5" strokeWidth={2} />
+                {ws.title}
+              </button>
+            );
+          }) : null}
+          {trackerFilterTags.map(tag => (
+            <span key={tag} className={cn(CHIP, CHIP_ON, 'gap-0.5 pl-2.5 pr-1')}>
+              <span className="opacity-70">#</span>
+              <span>{tag}</span>
+              <button
+                type="button"
+                aria-label={`Clear tag filter ${tag}`}
+                onClick={() => setTrackerFilterTags(trackerFilterTags.filter(t => t !== tag))}
+                className="chip-btn !text-white/80 hover:!bg-white/20 hover:!text-white"
+              >
+                <X className="block h-3.5 w-3.5" strokeWidth={2.5} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+          <button
+            ref={sortBtnRef}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={sortOpen}
+            onClick={() => setSortOpen(v => !v)}
+            className={cn(CHIP, CHIP_OFF)}
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={2} />
+            {globalSort === 'mixed' ? 'Sort: mixed' : `Sort: ${SORT_MODES.find(m => m.id === globalSort)?.label ?? 'Manual'}`}
+            <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={2} />
+          </button>
+          <button
+            ref={filterBtnRef}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={filterOpen}
+            onClick={() => setFilterOpen(v => !v)}
+            className={cn(CHIP, filterCount > 0 ? CHIP_ON : CHIP_OFF)}
+          >
+            <ListFilter className="h-3.5 w-3.5" strokeWidth={2} />
+            Filters
+            {filterCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-semibold leading-none">{filterCount}</span>
+            )}
+            <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={2} />
+          </button>
+        </div>
       </div>
+
+      {/* Sort-all popup */}
+      {sortPresence.mounted && typeof document !== 'undefined' && createPortal(
+        <div
+          data-tracker-sort-menu
+          data-popup-state={sortPresence.state}
+          className="fixed flowr-menu z-[9999] w-[228px]"
+          style={{
+            top: (sortBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
+            left: Math.max(8, (sortBtnRef.current?.getBoundingClientRect().right ?? 0) - 228),
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <MenuSection>Sort all columns</MenuSection>
+          {SORT_MODES.map(m => {
+            const Icon = m.icon;
+            const on = globalSort === m.id;
+            return (
+              <button key={m.id} type="button" className="flowr-menu-item" onClick={() => { applySortAll(m.id); setSortOpen(false); }}>
+                <Icon strokeWidth={2} />
+                <span className="flex-1">{m.label}</span>
+                {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+              </button>
+            );
+          })}
+          <div className="flowr-menu-divider" />
+          <div className="px-2.5 pb-1.5 text-[12px] leading-snug text-[var(--bone-50)]">
+            A column header’s sort icon overrides just that column.
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Filters popup: priority + tags */}
+      {filterPresence.mounted && typeof document !== 'undefined' && createPortal(
+        <div
+          data-tracker-filter-menu
+          data-popup-state={filterPresence.state}
+          className="fixed flowr-menu z-[9999] w-[232px]"
+          style={{
+            top: (filterBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
+            left: Math.max(8, (filterBtnRef.current?.getBoundingClientRect().right ?? 0) - 232),
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <MenuSection>Priority</MenuSection>
+          {PRIORITY_OPTIONS.map(p => {
+            const Icon = p.icon;
+            const on = priorityFilter.includes(p.id);
+            return (
+              <button key={p.id} type="button" className="flowr-menu-item" onClick={() => togglePriorityFilter(p.id)}>
+                <Icon strokeWidth={2} />
+                <span className="flex-1">{p.label}</span>
+                {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+              </button>
+            );
+          })}
+          <div className="flowr-menu-divider" />
+          <MenuSection>Tag</MenuSection>
+          {tagOptions.length === 0 ? (
+            <div className="px-2.5 pb-1.5 text-[12px] leading-snug text-[var(--bone-50)]">No tags on this board yet.</div>
+          ) : tagOptions.map(tag => {
+            const on = trackerFilterTags.includes(tag);
+            return (
+              <button
+                key={tag}
+                type="button"
+                className="flowr-menu-item"
+                onClick={() => setTrackerFilterTags(on ? trackerFilterTags.filter(t => t !== tag) : [...trackerFilterTags, tag])}
+              >
+                <span className="text-[var(--bone-50)]">#</span>
+                <span className="flex-1 truncate">{tag}</span>
+                {on && <Check className="flowr-menu-check" strokeWidth={2.4} />}
+              </button>
+            );
+          })}
+          {filterCount > 0 && (
+            <>
+              <div className="flowr-menu-divider" />
+              <button type="button" className="flowr-menu-item" onClick={() => { setPriorityFilter([]); clearTrackerFilterTags(); }}>
+                <X strokeWidth={2} />
+                <span className="flex-1">Clear filters</span>
+              </button>
+            </>
+          )}
+        </div>,
+        document.body
+      )}
       <div className="flex-1 overflow-x-auto min-h-0 pb-0">
         <div className="flex gap-3 h-full min-w-max">
             <div className="w-3 shrink-0" />
