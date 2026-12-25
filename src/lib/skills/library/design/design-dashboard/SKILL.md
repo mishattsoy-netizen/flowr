@@ -1,0 +1,60 @@
+---
+name: design-dashboard
+description: Use when building dashboards, KPI views, charts, tables, analytics pages or data widgets — chart rules, density, layout grid, filters, colorblind-safe encoding
+bundle: design
+source: bundled
+version: 1
+---
+
+# Design Dashboard — Metrics, Charts, Tables
+
+A dashboard answers "what is going on?" in 5 seconds and "why?" in 30. Data density is welcome; clutter is not. Chart and number rules are strict; pair with `design-foundations`.
+
+## When to Use
+
+- Dashboards, analytics pages, KPI strips, report pages with charts, interactive HTML widgets.
+- Tables-heavy pages and filterable lists.
+- Not for a single narrative chart in a document (`design-document`) or slides (`design-slides`).
+
+## The Iron Law
+
+**One dominant number per view, honest charts, no decoration.** Every pixel of color encodes data or status; if it doesn't, remove it.
+
+## Rules
+
+1. Layout grid: KPI strip (3–5 metrics, one lead metric largest) → primary chart (≥ half width) → supporting charts/tables in a 2-column band.
+2. One primary chart per view; secondary charts support it, never compete.
+3. KPI cards: label (small caps/muted) → big tabular numeral (display) → delta with direction word and unit; no icons shouting louder than values.
+4. Charts: 2D only; bar/line/area as the default vocabulary; no 3D, no rainbow pies, pie ≤ 4 slices (prefer bar list), no dual y-axis unless unavoidable.
+5. Color: one sequential ramp family from tokens; categorical palette colorblind-safe (≤ 6 hues); status colors semantic with icon/label.
+6. Direct labeling: label series at line ends / bars; legends only when direct labels don't fit; remove gridline clutter, keep one baseline and subtle horizontal rules.
+7. Axes: units in axis/tooltip headers, sensible number formatting (K/M), truncated y-axis only when clearly marked.
+8. Tables: header rule only, left text / right numerals (tabular), zebra off, compact row height consistent with tokens; overflow scrolls horizontally instead of squashing.
+9. Filters/controls at the top-left above content, visually secondary; active filter visible; no modal blocking.
+10. Density: 12–14px labels, 20–32px row heights; spacing rhythm from tokens; empty and loading states designed (skeletons preserving layout).
+
+## Common rationalizations
+
+| Excuse | Reality |
+|---|---|
+| "More colors make the chart readable." | ≤6 categorical hues, colorblind-safe, direct labels. |
+| "A pie chart shows parts of a whole best." | Only ≤4 slices; otherwise a sorted bar list. |
+| "The dashboard looks empty, add decoration." | Add a useful secondary metric or more whitespace, not ornament. |
+| "Every metric should be big." | One lead metric; the rest are supporting cast. |
+
+## Red flags
+
+- 3D/rainbow pies, 8-slice pies, unlabeled axes, legend-only charts, dual y-axis.
+- Every KPI card identical size with a colored circle icon.
+- Gridline clutter, gradient fills, glow shadows behind charts.
+- Numbers without units; deltas without direction; color-only status encoding.
+- Five-column tables crushed into narrow cards or wrapped mid-token.
+
+## Process
+
+1. Read the design system + foundations; note the numeral font and color roles.
+2. Decide the 5-second takeaway (lead metric + primary chart) and the 30-second story.
+3. Lay out grid zones: header/filters → KPI strip → primary chart → supporting band.
+4. Build charts with token palette; verify colorblind safety and direct labels.
+5. Add empty/loading states; format numbers with units.
+6. Audit (`design-audit`) with the data/chart red flags, open in pane, verify at 1280px and 360px.

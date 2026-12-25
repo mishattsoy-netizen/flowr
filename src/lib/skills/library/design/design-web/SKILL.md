@@ -1,0 +1,59 @@
+---
+name: design-web
+description: Use when building a coded page, landing page, app mockup or HTML invite — layout systems, responsive rules, CSS variables from design tokens, states, accessibility
+bundle: design
+source: bundled
+version: 1
+---
+
+# Design Web — Coded Pages, Landings, App Mockups
+
+You are building one self-contained HTML file (or repo code when asked) styled **only from the chosen design system's tokens** via CSS custom properties. Pair with `design-foundations`; run `design-audit` before delivery.
+
+## When to Use
+
+- Landing pages, marketing pages, app UI mockups, portfolios, HTML invites, documentation pages.
+- Safe HTML email-style invitations that open locally.
+- Not for data-heavy dashboards (`design-dashboard`) or printable PDFs (`design-document`).
+
+## The Iron Law
+
+**Tokens in `:root`, composition from a skeleton, states for every control.** No inline raw hex, no arbitrary px, no default browser styling left untouched. One primary action per view, one bold move per page.
+
+## Rules
+
+1. `:root { --… }` mirrors `tokens.css` (or tokens.json colors/fonts/scale); every rule uses `var(--…)`.
+2. Layout skeleton (pick one, do not invent the default hero): **Split** (copy left, artifact/visual right), **Editorial stack** (label → display title → deck → rule → columns), **Bento** (2–3 sized tiles, one dominant), **Document** (nav rail + measure-capped column).
+3. Type from the scale only; measure ≤ 75ch; display sizes at breakpoints via clamp() from scale steps.
+4. Responsive: one breakpoint set (e.g. 720 / 1080), mobile-first single column, no horizontal scroll at 360px.
+5. States: hover (paint only), focus-visible ring, active, disabled with reason; buttons at most 3 weights.
+6. Semantic HTML (`header/main/section/footer`, real `button`, `a`, `label`); alt text on images; landmarks and headings in order.
+7. Accessibility: contrast ≥ 4.5:1 text, visible focus, keyboard reachable, `prefers-reduced-motion` respected.
+8. Performance/self-containment: inline CSS, system or embedded fonts, no external CDN dependencies; total file lean.
+9. Images: one consistent style, sized boxes to avoid layout shift; no generic stock blobs.
+10. After writing, open in the pane (`open_in_split`) and audit.
+
+## Common rationalizations
+
+| Excuse | Reality |
+|---|---|
+| "Hardcoding a few colors is fine." | Then the system isn't followed and audit fails rule 94. |
+| "Hero + three cards is standard." | It's the generic template; pick a skeleton and a bold move. |
+| "I'll skip mobile, it's a desktop mock." | Rule 99: check at 360px; breakage shows immediately. |
+| "Focus styles hurt the look." | Use `:focus-visible` accent ring; removing focus breaks a11y. |
+
+## Red flags
+
+- Raw hex/rgb values scattered in CSS; Tailwind default indigo or default fonts (Inter with no intent).
+- Purple→blue gradient hero, glassmorphism, emoji icons, rounded-2xl on every card.
+- No hover/focus states; two primary buttons; content touching page edges.
+- Horizontal overflow at 360px; font-size < 12px UI text; lines > 75ch.
+
+## Process
+
+1. Read the design system + `design-foundations`; note palette roles, fonts, scale, radii.
+2. Pick the skeleton and the bold move; sketch section order as a list (hierarchy tiers).
+3. Write `:root` variables from `tokens.css`; build semantic layout HTML.
+4. Style top-down: layout → type scale → spacing rhythm → surfaces/borders → color.
+5. Add states, responsive breakpoints, reduced-motion guard.
+6. Open in pane, run `design-audit`, fix, re-check at 360px and 1280px.

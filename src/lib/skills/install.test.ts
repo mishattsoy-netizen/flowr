@@ -18,6 +18,19 @@ import {
 import { checkSkillStructure } from './structure'
 
 const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-notes', 'import-to-note', 'study-plan', 'weekly-review']
+const DESIGN = [
+  'design-audit',
+  'design-brief',
+  'design-dashboard',
+  'design-diagram',
+  'design-document',
+  'design-foundations',
+  'design-graphics',
+  'design-slides',
+  'design-system-builder',
+  'design-web',
+  'design-workflow',
+]
 const CODING = [
   'architecture',
   'brainstorming',
@@ -55,13 +68,14 @@ afterEach(async () => {
 describe('bundled skills library', () => {
   it('ships the core and coding bundles with valid frontmatter', async () => {
     const lib = listLibrary()
-    expect(lib.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING]))
+    expect(lib.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING, ...DESIGN]))
     const bundles = listLibraryBundles()
     expect(bundles.find((b) => b.bundle === 'core')?.skills.map((s) => s.name)).toEqual(sorted(CORE))
+    expect(bundles.find((b) => b.bundle === 'design')?.skills.map((s) => s.name)).toEqual(sorted(DESIGN))
     expect(bundles.find((b) => b.bundle === 'coding')?.skills.map((s) => s.name)).toEqual(sorted(CODING))
     for (const s of lib) {
       expect(s.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-      expect(s.dir).toBe(s.name)
+      expect(s.dir === s.name || s.dir === `design/${s.name}`).toBe(true)
       expect(s.description.startsWith('Use when')).toBe(true)
       expect(s.description.length).toBeLessThanOrEqual(300)
       expect(s.description).not.toContain(':')
@@ -78,13 +92,27 @@ describe('bundled skills library', () => {
     }
   })
 
+  it('design-foundations ships 100 numbered golden rules and a 60+ red-flag list', async () => {
+    const raw = await fs.readFile(path.join(libraryRoot(), 'design', 'design-foundations', 'SKILL.md'), 'utf8')
+    const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '')
+    const rulesSection = body.slice(body.indexOf('## Golden rules'), body.indexOf('## Red flags'))
+    const nums = [...rulesSection.matchAll(/^(\d+)\.\s+\S/gm)].map((m) => Number(m[1]))
+    expect(nums.length).toBe(100)
+    expect(Math.min(...nums)).toBe(1)
+    expect(Math.max(...nums)).toBe(100)
+    const flagsSection = body.slice(body.indexOf('## Red flags'), body.indexOf('## Common rationalizations'))
+    const flags = flagsSection.split('\n').filter((l) => l.startsWith('- '))
+    expect(flags.length).toBeGreaterThanOrEqual(60)
+  })
+
   it('initVault seeds every default-bundle skill into skills/ and records them in flowr.yaml', async () => {
     const installed = listSkills(vaultDir)
-    expect(installed.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING]))
+    expect(installed.map((s) => s.name)).toEqual(sorted([...CORE, ...CODING, ...DESIGN]))
     expect(installed.every((s) => s.enabled && s.source === 'bundled')).toBe(true)
     const cfg = await repo.getConfig()
-    expect(sorted(cfg.skills.seeded)).toEqual(sorted([...CORE, ...CODING]))
-    expect(DEFAULT_SEED_BUNDLES).toEqual(['core', 'coding'])
+    expect(sorted(cfg.skills.seeded)).toEqual(sorted([...CORE, ...CODING, ...DESIGN]))
+    // instSubdirs: installed design skills land flat under skills/<name>
+    expect(DEFAULT_SEED_BUNDLES).toEqual(['core', 'coding', 'design'])
   })
 
   it('re-seeding is idempotent and never overwrites a user-edited skill or re-adds a removed one', async () => {

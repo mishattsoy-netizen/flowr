@@ -37,7 +37,7 @@ export interface SkillActionOutcome {
 }
 
 /** Bundles seeded into every vault by default. */
-export const DEFAULT_SEED_BUNDLES = ['core', 'coding'];
+export const DEFAULT_SEED_BUNDLES = ['core', 'coding', 'design'];
 
 export function libraryRoot(): string {
   return path.join(process.cwd(), 'src', 'lib', 'skills', 'library');
@@ -70,19 +70,36 @@ export function listLibrary(root: string = libraryRoot()): LibrarySkill[] {
   } catch {
     return out;
   }
-  for (const d of dirs) {
-    if (!d.isDirectory() || d.name.startsWith('.')) continue;
-    const skillMd = path.join(root, d.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
+  const add = (dirRel: string, fallbackName: string) => {
+    const skillMd = path.join(root, dirRel, 'SKILL.md');
+    if (!fs.existsSync(skillMd)) return;
     const fm = readSkillFrontmatter(skillMd);
-    const name = typeof fm.name === 'string' && fm.name.trim() ? fm.name.trim() : d.name;
+    const name = typeof fm.name === 'string' && fm.name.trim() ? fm.name.trim() : fallbackName;
     out.push({
       name,
       description: typeof fm.description === 'string' ? fm.description.trim() : '',
       bundle: typeof fm.bundle === 'string' && fm.bundle.trim() ? fm.bundle.trim() : 'core',
       version: fm.version !== undefined ? String(fm.version) : '1',
-      dir: d.name,
+      dir: dirRel,
     });
+  };
+  for (const d of dirs) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    if (fs.existsSync(path.join(root, d.name, 'SKILL.md'))) {
+      add(d.name, d.name);
+      continue;
+    }
+    // Bundle folder (e.g. library/design/<skill>/SKILL.md): one level of grouping.
+    let subs: fs.Dirent[] = [];
+    try {
+      subs = fs.readdirSync(path.join(root, d.name), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const sub of subs) {
+      if (!sub.isDirectory() || sub.name.startsWith('.')) continue;
+      add(`${d.name}/${sub.name}`, sub.name);
+    }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -95,7 +112,7 @@ export function listLibraryBundles(root: string = libraryRoot()): { bundle: stri
     list.push(s);
     groups.set(s.bundle, list);
   }
-  const order = (b: string) => (b === 'core' ? 0 : b === 'coding' ? 1 : 2);
+  const order = (b: string) => (b === 'core' ? 0 : b === 'coding' ? 1 : b === 'design' ? 2 : 3);
   return [...groups.entries()]
     .map(([bundle, skills]) => ({ bundle, skills }))
     .sort((a, b) => order(a.bundle) - order(b.bundle) || a.bundle.localeCompare(b.bundle));
@@ -213,7 +230,7 @@ export function seedBundledSkills(
   const installed: string[] = [];
   let seededChanged = false;
   for (const s of lib) {
-    const dest = path.join(vaultDir, 'skills', s.dir);
+    const dest = path.join(vaultDir, 'skills', path.basename(s.dir));
     const destMd = path.join(dest, 'SKILL.md');
     const libHash = librarySkillHash(root, s.dir);
     if (!fs.existsSync(destMd)) {
@@ -265,7 +282,7 @@ export async function installSkill(repo: VaultRepo, name: string, root: string =
   const wanted = name.trim().toLowerCase();
   const skill = listLibrary(root).find((s) => s.name.toLowerCase() === wanted || s.dir.toLowerCase() === wanted);
   if (!skill) return { ok: false, installed: [], message: `No library skill named "${name}".` };
-  const dest = path.join(repo.vaultDir, 'skills', skill.dir);
+  const dest = path.join(repo.vaultDir, 'skills', path.basename(skill.dir));
   const already = fs.existsSync(path.join(dest, 'SKILL.md'));
   if (!already) {
     copyDir(path.join(root, skill.dir), dest);
