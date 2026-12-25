@@ -490,7 +490,7 @@ html[data-chat-font="serif"] [data-msg-role="assistant"] .flowr-md pre {
 
 @utility font-mono {
   font-family: var(--font-mono);
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
