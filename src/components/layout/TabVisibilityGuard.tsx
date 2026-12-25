@@ -4,13 +4,29 @@ import { useEffect } from 'react'
 import { useStore } from '@/data/store'
 import { useChatStore } from '@/data/chatStore'
 import { useChatTabsStore } from '@/data/chatTabsStore'
-import { isMainPageId } from '@/lib/headerTabs'
+import { chatHeaderKey, isMainPageId } from '@/lib/headerTabs'
+
+/** Last chat session that was visibly open — lets direct openChat() calls replace the focused
+ *  chat tab instead of piling up a new header tab for every clicked chat. */
+let lastVisibleChatId: string | null = null
+
+function swapHeaderKey(oldKey: string, newKey: string): void {
+  if (!oldKey || !newKey || oldKey === newKey) return
+  const order = useStore.getState().headerTabOrder
+  const i = order.indexOf(oldKey)
+  if (i < 0) return
+  const next = [...order]
+  if (next.includes(newKey)) next.splice(i, 1)
+  else next[i] = newKey
+  useStore.setState({ headerTabOrder: Array.from(new Set(next)) })
+}
 
 /**
  * Invariant: every page/chat surface visible in a workspace or chat column must have a focused,
  * visible header tab. Several entry points (command palette, activity island, health strip,
- * vault refs, branch-from-turn, internal links) can open a chat/document without going through
- * the sidebar tab workflow — this guard reconciles the header tabs after any store change.
+ * vault refs, branch-from-turn, chat history popup, internal links) can open a chat/document
+ * without going through the sidebar tab workflow — this guard reconciles the header tabs after
+ * any store change.
  */
 export function ensureVisibleTabInvariant(): void {
   const st = useStore.getState()
@@ -23,9 +39,24 @@ export function ensureVisibleTabInvariant(): void {
     : st.activeEntityId === 'chat'
 
   if (chatVisible && cs.mode === 'chat' && cs.activeChatId) {
-    if (!useChatTabsStore.getState().openIds.includes(cs.activeChatId)) {
-      useChatTabsStore.getState().add(cs.activeChatId)
+    const cur = cs.activeChatId
+    const liveCts = useChatTabsStore.getState()
+    if (!liveCts.openIds.includes(cur)) {
+      const prev = lastVisibleChatId
+      if (prev && prev !== cur && liveCts.openIds.includes(prev)) {
+        // A chat is already focused and this switch didn't create a new tab explicitly
+        // (e.g. chat history popup / command palette) → replace it, keep tab count stable.
+        liveCts.replaceTab(prev, cur)
+        swapHeaderKey(chatHeaderKey(prev), chatHeaderKey(cur))
+      } else {
+        liveCts.add(cur)
+      }
     }
+    lastVisibleChatId = cur
+  } else if (chatVisible && (cs.mode === 'new' || cs.mode === 'temp')) {
+    lastVisibleChatId = cs.mode
+  } else if (!chatVisible) {
+    lastVisibleChatId = null
   }
 
   if (!st.splitViewActive && st.activeEntityId === 'chat' && st.activeTabId !== null) {
@@ -83,13 +114,9 @@ export function TabVisibilityGuard() {
         ensureVisibleTabInvariant()
       }
     })
-    const unsubChatTabs = useChatTabsStore.subscribe((s, prev) => {
-      if (s.openIds !== prev.openIds) ensureVisibleTabInvariant()
-    })
     return () => {
       unsubStore()
       unsubChat()
-      unsubChatTabs()
     }
   }, [])
 
