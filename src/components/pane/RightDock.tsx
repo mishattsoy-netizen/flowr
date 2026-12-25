@@ -146,6 +146,8 @@ function ClosedBar({
   title: string
   onShow: () => void
 }) {
+  // Hidden docks are a ghost slot: dashed, transparent, dimmed — clearly different from a
+  // collapsed dock (which stays a solid card header with its summary, chevron and ×).
   return (
     <button
       type="button"
@@ -153,12 +155,12 @@ function ClosedBar({
       aria-label={`Show ${title}`}
       data-dock-panel={id}
       data-dock-state="closed"
-      className="group flex h-8 w-full min-w-0 shrink-0 items-center gap-1.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] pl-2.5 pr-2 text-left transition-colors hover:border-[var(--bone-15)]"
+      className="group flex h-8 w-full min-w-0 shrink-0 items-center gap-1.5 rounded-[12px] border border-dashed border-[var(--bone-15)] bg-transparent pl-2.5 pr-2 text-left transition-colors hover:border-[var(--bone-25)] hover:bg-[var(--bone-3)]"
     >
-      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-35)]">{icon}</span>
-      <span className="shrink-0 text-[12.5px] font-medium text-[var(--bone-60)]">{title}</span>
-      <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-30)]">hidden</span>
-      <span className="shrink-0 text-[11.5px] font-medium text-[var(--bone-35)] transition-colors group-hover:text-[var(--bone-70)]">
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-25)]">{icon}</span>
+      <span className="shrink-0 text-[12.5px] font-medium text-[var(--bone-40)]">{title}</span>
+      <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-25)]">hidden</span>
+      <span className="shrink-0 rounded-[6px] px-1.5 py-[3px] text-[11px] font-medium leading-none text-[var(--bone-40)] transition-colors group-hover:text-[var(--bone-90)]">
         Show
       </span>
     </button>
