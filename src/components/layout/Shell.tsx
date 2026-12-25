@@ -22,6 +22,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 import { TaskInspectorPanel } from '../tracker/TaskInspectorPanel';
 import { CommandPalette } from './CommandPalette';
+import { TabVisibilityGuard } from './TabVisibilityGuard';
 import { isMainPageId } from '@/lib/headerTabs';
 import { matchesShortcut } from '@/lib/shortcuts';
 
@@ -667,6 +668,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <SettingsModal key={modal?.kind === 'settings' ? `settings-${modal.tab ?? ''}` : 'settings-none'} />
         <SummaryPreviewModal key="summary-preview" />
         <CommandPalette key="command-palette" />
+        <TabVisibilityGuard />
 
 
 

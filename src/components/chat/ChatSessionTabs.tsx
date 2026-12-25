@@ -136,8 +136,10 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
   useEffect(() => {
     if (!hydrated || conversationsLoading) return
     if (conversations.length === 0 && openIds.length > 0) return
-    useChatTabsStore.getState().prune(new Set(conversations.map((c) => c.id)))
-  }, [hydrated, conversationsLoading, conversations, openIds.length])
+    const keep = new Set(conversations.map((c) => c.id))
+    if (mode === 'chat' && activeChatId) keep.add(activeChatId)
+    useChatTabsStore.getState().prune(keep)
+  }, [hydrated, conversationsLoading, conversations, openIds.length, mode, activeChatId])
 
   const tabs = useMemo<SessionTab[]>(() => {
     const list: SessionTab[] = []
@@ -157,6 +159,19 @@ export function useChatSessionTabs(): { visible: boolean; tabs: SessionTab[] } {
     for (const id of openIds) {
       const conv = conversations.find((c) => c.id === id) as ConvExtras | undefined
       if (conv) pushChat(conv, mode !== 'temp' && activeChatId === id)
+    }
+    // The active chat always has a visible tab, even if the conversation list hasn't caught up.
+    if (mode === 'chat' && activeChatId && !seen.has(activeChatId)) {
+      seen.add(activeChatId)
+      const conv = conversations.find((c) => c.id === activeChatId) as ConvExtras | undefined
+      list.push({
+        key: activeChatId,
+        kind: 'chat',
+        title: stripHtml(conv?.title || 'Untitled chat'),
+        active: true,
+        dot: conv ? dotFor(conv, sessions[conv.id], interrupted.has(conv.id)) : null,
+        branched: !!conv?.branched_from,
+      })
     }
     // Sessions picked from the sidebar are viewed without becoming header tabs — only chats
     // added manually (Open in new tab / chat +) appear in the strip.
