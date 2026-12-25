@@ -294,10 +294,15 @@ function ContextRing({
           shape === 'percent'
             ? 'rounded-[6px]'
             : 'h-8 rounded-[8px] px-1.5 hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]',
+          // A button that opens a popup stays highlighted until that popup closes.
+          open && shape !== 'percent' && 'bg-[var(--bone-10)]',
         )}
       >
         {shape === 'percent' ? (
-          <span className="flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[12.5px] font-medium tabular-nums text-[var(--bone-70)] transition-colors group-hover:bg-[var(--hover-bg)] group-hover:text-[var(--bone-90)]">
+          <span className={cn(
+            'flex h-[22px] min-w-[34px] items-center justify-center rounded-[6px] px-1.5 text-[12.5px] font-medium tabular-nums transition-colors group-hover:text-[var(--bone-90)]',
+            open ? 'bg-[var(--bone-10)] text-[var(--bone-100)]' : 'bg-[var(--bone-6)] text-[var(--bone-70)] group-hover:bg-[var(--hover-bg)]',
+          )}>
             {Math.round(info.pct)}%
           </span>
         ) : shape === 'circle' ? (
