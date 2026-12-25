@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } fr
 import { X, Plus, Pencil, MoreVertical, BookOpen, Star, Link, Copy, Trash2, Download, ChevronRight, FileText, FileCode, Image as ImageIcon, FileJson, Globe, Type } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Entity, EditorBlock, BlockType, BlockStyle, generateId, useStore } from '@/data/store';
+import { requestDelete } from '@/data/deleteActions';
 import { SelectionToolbar } from './SelectionToolbar';
 import { SlashCommandMenu } from './SlashCommandMenu';
 import { MentionMenu } from './MentionMenu';
@@ -3010,7 +3011,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
 
             <button
               onClick={() => {
-                openModal({ kind: 'deleteConfirm', entityId: entity.id });
+                requestDelete({ entityId: entity.id });
                 setOptionsMenuPos(null);
               }}
               className="popup-item-danger flex items-center gap-2 w-full text-left"

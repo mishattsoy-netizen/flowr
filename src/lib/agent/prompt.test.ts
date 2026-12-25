@@ -249,6 +249,15 @@ describe('collectSystemPrompt — stable prefix from a vault', () => {
     expect(out).toContain('About the user:\nMisha, builds Flowr.')
   })
 
+  it('adds the profile name to the context line only when set', async () => {
+    const withName = await collectSystemPrompt({ vaultDir, repo, vaultName: 'Test Vault', userName: '  Misha ' })
+    expect(withName).toContain("The user's name is Misha.")
+    const without = await collectSystemPrompt({ vaultDir, repo, vaultName: 'Test Vault' })
+    expect(without).not.toContain("The user's name is")
+    const blank = await collectSystemPrompt({ vaultDir, repo, userName: '   ' })
+    expect(blank).not.toContain("The user's name is")
+  })
+
   it('tolerates a missing AGENTS.md and stays cache-stable (no date, no brain)', async () => {
     await fs.rm(path.join(vaultDir, 'AGENTS.md'))
     const out = await collectSystemPrompt({ vaultDir, repo, platform: 'Linux' })

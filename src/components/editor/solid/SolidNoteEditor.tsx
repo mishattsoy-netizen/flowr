@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStore, type Entity } from '@/data/store';
+import { requestDelete } from '@/data/deleteActions';
 import { vaultClient } from '@/data/vaultClient';
 import { recordNoteWrite } from '@/data/vaultSync';
 import { markdownToDoc, docToMarkdown } from '@/lib/note-editor/codec';
@@ -1292,7 +1293,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             <button
               type="button"
               onClick={() => {
-                openModal({ kind: 'deleteConfirm', entityId: entity.id });
+                requestDelete({ entityId: entity.id });
                 setOptionsMenuPos(null);
               }}
               className="flowr-menu-item-danger"

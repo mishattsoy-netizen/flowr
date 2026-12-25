@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { requestDelete } from '@/data/deleteActions';
 import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
 import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeft, Pin, FolderOpen, File, MoreVertical, Columns2 } from 'lucide-react';
@@ -495,7 +496,7 @@ export function ContextMenu() {
     items.push({
       icon: <Trash2 strokeWidth={2} className="w-4 h-4" />,
       label: 'Delete',
-      onClick: () => { openModal({ kind: 'deleteConfirm', entityId: entity!.id }); },
+      onClick: () => { requestDelete({ entityId: entity!.id }); closeContextMenu(); },
       danger: true,
     });
 
@@ -505,7 +506,7 @@ export function ContextMenu() {
         icon: <Trash2 strokeWidth={2} className="w-4 h-4" />,
         label: `Delete All (${selectedSidebarIds.length})`,
         onClick: () => {
-          openModal({ kind: 'deleteConfirm', entityIds: [...selectedSidebarIds] });
+          requestDelete({ entityIds: [...selectedSidebarIds] });
           closeContextMenu();
         },
         danger: true,

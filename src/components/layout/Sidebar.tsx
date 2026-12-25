@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { useChatStore } from '@/data/chatStore';
 import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
@@ -2353,7 +2354,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               Rename
             </button>
             <button
-              onClick={() => { setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
+              onClick={() => { if (!requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
               className="popup-item-danger"
             >
               <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
@@ -2362,7 +2363,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             {selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
               <button
                 onClick={() => {
-                  openModal({ kind: 'deleteConfirm', entityIds: [...selectedSidebarIds], isChat: true });
+                  requestDelete({ entityIds: [...selectedSidebarIds], isChat: true });
                   setChatMenuOpenId(null);
                 }}
                 className="popup-item-danger"

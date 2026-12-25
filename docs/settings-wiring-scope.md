@@ -82,7 +82,7 @@ with rollback. Settings pages stop hand-rolling fetch/debounce.
 
 ## Phase B — wire everything that only needs config + a small consumer
 
-### Task B.1: General → Confirm before deleting, When Flowr opens, Your name
+### Task B.1: General → Confirm before deleting, When Flowr opens, Your name ✅ done
 - `ui.confirm_delete` (decision 4b): every delete path respects the flag — UI deletes AND the
   agent's in-chat delete confirmation (`DeleteConfirmCard`): when off, the agent's delete tool
   executes without the card and the follow-up turn just reports what was deleted. Because that

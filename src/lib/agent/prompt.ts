@@ -27,6 +27,8 @@ export interface SystemPromptParts {
   platform?: string
   vaultName?: string
   vaultRoot?: string
+  /** Settings → General → Profile → Your name (system prompt only). */
+  userName?: string
   /** Contents of the vault's AGENTS.md (vault guide). */
   agentsMd?: string | null
   /** Settings → Personalization. */
@@ -175,6 +177,8 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
   const contextLines = [`Platform: ${parts.platform ?? platformName()}`]
   const vaultBits = [parts.vaultName?.trim(), parts.vaultRoot?.trim()].filter((v): v is string => !!v)
   if (vaultBits.length) contextLines.push(`Vault: ${vaultBits.join(' — ')}`)
+  const userName = parts.userName?.trim()
+  if (userName) contextLines.push(`The user's name is ${cap(userName, 120, 'User name')}. Address them by it when it fits naturally.`)
   sections.push(contextLines.join('\n'))
 
   const agents = parts.agentsMd?.trim()
@@ -213,6 +217,7 @@ export interface CollectSystemPromptDeps {
   vaultDir: string
   repo: VaultRepo
   vaultName?: string
+  userName?: string
   personalization?: { instructions?: string; aboutYou?: string } | null
   skills?: SkillsIndexEntry[]
   toolNames?: string[]
@@ -234,6 +239,7 @@ export async function collectSystemPrompt(deps: CollectSystemPromptDeps): Promis
     platform: deps.platform,
     vaultName: deps.vaultName,
     vaultRoot: deps.vaultDir,
+    userName: deps.userName,
     agentsMd,
     personalization: deps.personalization,
     skills: deps.skills,

@@ -2,7 +2,7 @@ import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { buildBrainPromptSection, DEFAULT_BRAIN } from '@/lib/vault/brain'
 import { errorResult, bool, num, str } from './util'
-import { buildDeletePayload } from './content'
+import { buildDeletePayload, formatDeleteResult, performDeletes } from './content'
 
 const NODE_TYPES = ['memory', 'entity', 'workspace', 'section'] as const
 type NodeType = (typeof NODE_TYPES)[number]
@@ -195,9 +195,12 @@ export function brainTools(repo: VaultRepo): ToolDef[] {
         const graph = await repo.getBrainGraph(brainName(args))
         const node = graph.nodes.find((n) => n.id === id)
         if (!node) return errorResult(`Brain node not found: ${id}. Use brain_context to see the current nodes and ids.`)
-        return buildDeletePayload([
-          { kind: 'memory', id: node.id, title: node.label?.trim() || node.id, ...(node.path ? { path: node.path } : {}) },
-        ])
+        const item = { kind: 'memory' as const, id: node.id, title: node.label?.trim() || node.id, ...(node.path ? { path: node.path } : {}) }
+        if ((await repo.getConfig()).ui.confirm_delete === false) {
+          const res = await performDeletes(repo, [item])
+          return formatDeleteResult([item], [], res)
+        }
+        return buildDeletePayload([item])
       },
     },
   ]

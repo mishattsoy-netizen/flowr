@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { requestDeleteChat } from '@/data/deleteActions';
 import { ChevronLeft, Trash2, Pencil, MoreVertical, MessageCircleDashed, Pen, Brain } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { BrainPanel } from '@/components/brain/BrainPanel';
@@ -231,7 +232,7 @@ export function ChatHistoryPanel() {
               Rename
             </button>
             <button
-              onClick={() => { setConfirmDeleteId(menuOpenId); setMenuOpenId(null); }}
+              onClick={() => { if (!requestDeleteChat(menuOpenId)) setConfirmDeleteId(menuOpenId); setMenuOpenId(null); }}
               className="popup-item-danger gap-2.5 text-left text-[13px] tracking-wide"
             >
               <Trash2 strokeWidth={2} className="h-3.5 w-3.5 shrink-0 opacity-80" />

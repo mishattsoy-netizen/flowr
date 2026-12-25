@@ -41,6 +41,52 @@ export function buildDeletePayload(items: ResolvedDeleteItem[], missing: string[
   })
 }
 
+/**
+ * Delete resolved items straight from the agent loop — used only when the user turned
+ * `ui.confirm_delete` off. Mirrors what DeleteConfirmCard does on confirm (same repo calls as
+ * the vault API routes) so the result string reports exactly what was removed.
+ */
+export async function performDeletes(
+  repo: VaultRepo,
+  items: ResolvedDeleteItem[],
+): Promise<{ deleted: ResolvedDeleteItem[]; failed: Array<{ title: string; error: string }> }> {
+  const deleted: ResolvedDeleteItem[] = []
+  const failed: Array<{ title: string; error: string }> = []
+  for (const it of items) {
+    try {
+      if (it.kind === 'memory') {
+        if (it.path?.startsWith('memories/')) await repo.deleteMemory(it.id)
+        else await repo.removeBrainNode(it.id)
+      } else if (it.kind === 'task') await repo.deleteTask(it.id)
+      else if (it.kind === 'chat') await repo.deleteChat(it.id)
+      else await repo.deleteEntity(it.path || it.id)
+      deleted.push(it)
+    } catch (err) {
+      failed.push({ title: it.title, error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  return { deleted, failed }
+}
+
+/** Plain-text tool result for an immediate (unconfirmed) delete. */
+export function formatDeleteResult(
+  items: ResolvedDeleteItem[],
+  missing: string[],
+  res: { deleted: ResolvedDeleteItem[]; failed: Array<{ title: string; error: string }> },
+): string {
+  const parts: string[] = []
+  if (res.deleted.length) {
+    const list = res.deleted.map((d) => `"${d.title}" (${d.kind})`).join(', ')
+    parts.push(`Deleted ${res.deleted.length} item${res.deleted.length === 1 ? '' : 's'}: ${list}.`)
+  }
+  if (missing.length) parts.push(`Not found: ${missing.join(', ')}.`)
+  if (res.failed.length) {
+    parts.push(`Could not delete ${res.failed.map((f) => `"${f.title}" (${f.error})`).join('; ')}.`)
+  }
+  if (!parts.length) parts.push(`Nothing deleted from ${items.length} requested item${items.length === 1 ? '' : 's'}.`)
+  return parts.join(' ')
+}
+
 function stripLeadingFrontmatter(markdown: string): string {
   const match = markdown.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)
   if (!match) return markdown
@@ -219,7 +265,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'delete_vault_items',
       description:
-        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats, memory nodes). NEVER delete by yourself. ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Memory/brain nodes are vault content too: request them with kind "memory" and include the id/path when known. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
+        'Ask the user to confirm deleting vault items (notes, canvases, tasks, chats, memory nodes). NEVER delete by yourself, except when the user turned off "Confirm before deleting" in Settings — then this tool deletes immediately and returns a result saying what was removed (just report it; no card appears and no follow-up message is needed). ALWAYS call this tool whenever the user asks to delete something — including repeated requests after a cancel. Memory/brain nodes are vault content too: request them with kind "memory" and include the id/path when known. Never write "queued for deletion" or "please confirm below" unless you actually called this tool in this turn: the confirmation card only appears when this tool runs. After calling it, END YOUR TURN immediately with one short sentence and wait — do not call any more tools. Never use run_command / shell commands (rm, del, move) to delete or move vault items; that bypasses the confirmation. After the user confirms or cancels, the app sends you a follow-up message.',
       parameters: {
         type: 'object',
         required: ['items'],
@@ -380,6 +426,14 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
 
         if (!resolved.length) {
           return errorResult(`Nothing matched: ${missing.join(', ')}. Use list_content / list_tasks / list_chats / brain_context to find the exact titles.`)
+        }
+        // Settings → General → Confirm before deleting OFF: delete right here, no card, no follow-up turn.
+        const cfg = await repo.getConfig()
+        if (cfg.ui.confirm_delete === false) {
+          const res = await performDeletes(repo, resolved)
+          const text = formatDeleteResult(resolved, missing, res)
+          if (!res.deleted.length && res.failed.length) return errorResult(text)
+          return text
         }
         return buildDeletePayload(resolved, missing)
       },

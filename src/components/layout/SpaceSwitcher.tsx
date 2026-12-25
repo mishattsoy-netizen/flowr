@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore } from '@/data/store';
+import { requestDeleteSpace } from '@/data/deleteActions';
 import { ChevronDown, Plus, Check, MoreVertical, Star, Edit2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect } from 'react';
@@ -109,7 +110,7 @@ export function SpaceSwitcher() {
 
                   <button
                     onClick={() => {
-                      openModal({ kind: 'deleteSpaceConfirm', spaceId: ws.id });
+                      if (!requestDeleteSpace(ws.id)) openModal({ kind: 'deleteSpaceConfirm', spaceId: ws.id });
                       setOptionsOpenFor(null);
                       setOpen(false);
                     }}

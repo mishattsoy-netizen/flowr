@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef } from 'react';
 import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
 import { useStore } from '@/data/store';
+import { loadRuntimeSettings, readLastEntity, rememberLastEntity, resolveStartupEntityId } from '@/data/runtimeSettings';
 import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
 
@@ -83,6 +84,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
   useEffect(() => {
     let cancelled = false;
     let stopSync: (() => void) | undefined;
+    let stopRemember: (() => void) | undefined;
 
     (async () => {
       try {
@@ -91,6 +93,28 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
         console.error('[vault] hydration failed:', err);
       }
       if (cancelled) return;
+      // Settings → General → "When Flowr opens": apply once per page load, after the vault tree exists.
+      try {
+        const rt = await loadRuntimeSettings();
+        const state = useStore.getState();
+        const vaultPath = state.vaultInfo?.path;
+        if (vaultPath && useStore.getState().vaultInfo?.exists) {
+          const valid = new Set<string>(['dashboard', 'chat', 'tracker', 'settings', 'brain', 'plugins']);
+          for (const e of state.entities) valid.add(e.id);
+          const target = resolveStartupEntityId(rt.startupView, readLastEntity(vaultPath), valid);
+          if (target && target !== useStore.getState().activeEntityId) useStore.getState().setActiveEntityId(target);
+          rememberLastEntity(vaultPath, useStore.getState().activeEntityId);
+        }
+      } catch (err) {
+        console.warn('[settings] startup view not applied:', err);
+      }
+      if (cancelled) return;
+      // Remember the last opened page per vault for the "Last opened note" startup option.
+      stopRemember = useStore.subscribe((s, prev) => {
+        if (s.activeEntityId === prev.activeEntityId) return;
+        if (s.activeEntityId === 'dashboard') return;
+        rememberLastEntity(s.vaultInfo?.path, s.activeEntityId);
+      });
       stopSync = startVaultSync();
       if (useStore.getState().vaultInfo?.exists) {
         stopEventsRef.current = startVaultEvents({
@@ -108,6 +132,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
     return () => {
       cancelled = true;
       window.removeEventListener('beforeunload', onBeforeUnload);
+      stopRemember?.();
       stopSync?.();
       stopEventsRef.current?.();
       stopEventsRef.current = null;

@@ -501,6 +501,40 @@ describe('batch and delete tools', () => {
     expect(isError(await call('delete_vault_items', { items: [{ kind: 'note', title: 'Ghost' }] }))).toBe(true)
   })
 
+  it('delete_vault_items deletes immediately when Confirm before deleting is off', async () => {
+    const note = await call('create_content', { title: 'No confirm note', content: 'x' })
+    const notePath = note.match(/at (\S+)\.$/m)![1]
+    await call('create_task', { title: 'No confirm task' })
+    await repo.updateConfig({ ui: { confirm_delete: false } })
+
+    const out = await call('delete_vault_items', {
+      items: [
+        { kind: 'note', path: notePath },
+        { kind: 'task', title: 'No confirm task' },
+        { kind: 'note', title: 'Ghost note' },
+      ],
+    })
+    // Plain text result, not a confirmation payload — the UI shows no delete card.
+    expect(out).not.toContain('"confirmation"')
+    expect(out).toContain('Deleted 2 items: "No confirm note" (note), "No confirm task" (task).')
+    expect(out).toContain('Not found: note Ghost note.')
+    // Items are really gone from disk.
+    expect(isError(await call('read_content', { path: notePath }))).toBe(true)
+    expect(await call('list_tasks')).not.toContain('No confirm task')
+    // The note row is removed from the vault tree too.
+    const tree = await call('list_content', {})
+    expect(tree).not.toContain(notePath)
+
+    // Turning the setting back on restores the confirmation card.
+    await repo.updateConfig({ ui: { confirm_delete: true } })
+    await call('create_task', { title: 'Ask again task' })
+    const payload = JSON.parse(await call('delete_vault_items', { items: [{ kind: 'task', title: 'Ask again task' }] })) as {
+      confirmation: string
+    }
+    expect(payload.confirmation).toBe('delete')
+    expect(await call('list_tasks')).toContain('Ask again task')
+  })
+
   it('delete_vault_items resolves chats (by title or path) into the confirmation card payload', async () => {
     const chat = await repo.createChat({ title: 'Old planning chat' })
     await repo.appendTurn(chat.id, { role: 'user', content: 'plan' })

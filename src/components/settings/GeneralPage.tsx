@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient } from "@/data/localClient";
+import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
 import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select, TextInput } from "./kit";
 import { SEARCH_ENGINES, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
 
-/** Settings → General: name, language, startup behaviour + saved chat card preferences. */
+/** Settings → General: name, startup behaviour, delete confirmation + saved chat card preferences. */
 
 const TIMEOUT_OPTIONS = [
   { value: "1", label: "1 minute" },
@@ -19,8 +20,8 @@ const TIMEOUT_OPTIONS = [
 
 export function GeneralPage() {
   const [name, setName] = useState("");
-  const [language, setLanguage] = useState("en");
-  const [onLaunch, setOnLaunch] = useState("last");
+  const [savedName, setSavedName] = useState("");
+  const [onLaunch, setOnLaunch] = useState<"last" | "home">("last");
   const [confirmDelete, setConfirmDelete] = useState(true);
   const chatSettings = useChatStore((s) => s.chatSettings);
   const setChatSettings = useChatStore((s) => s.setChatSettings);
@@ -32,14 +33,59 @@ export function GeneralPage() {
     void localClient
       .getConfig()
       .then((cfg) => {
+        if (!alive) return;
         const se = cfg?.ui?.browser?.search_engine;
-        if (alive && isSearchEngine(se)) setSearchEngine(se);
+        if (isSearchEngine(se)) setSearchEngine(se);
+        const n = cfg?.profile?.name ?? "";
+        setName(n);
+        setSavedName(n);
+        const view = cfg?.ui?.startup?.view;
+        if (view === "last" || view === "home") setOnLaunch(view);
+        if (typeof cfg?.ui?.confirm_delete === "boolean") setConfirmDelete(cfg.ui.confirm_delete);
+        setStartupViewSetting(view === "home" ? "home" : "last");
+        setConfirmDeleteSetting(cfg?.ui?.confirm_delete !== false);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
+
+  const saveName = async () => {
+    const next = name.trim();
+    if (next === savedName) return;
+    const prev = savedName;
+    setName(next);
+    setSavedName(next);
+    try {
+      await localClient.patchConfig({ profile: { name: next } });
+    } catch {
+      setSavedName(prev);
+    }
+  };
+
+  const saveStartup = async (value: string) => {
+    const next = value === "home" ? "home" : "last";
+    const prev = onLaunch;
+    setOnLaunch(next);
+    try {
+      await localClient.patchConfig({ ui: { startup: { view: next } } });
+      setStartupViewSetting(next);
+    } catch {
+      setOnLaunch(prev);
+    }
+  };
+
+  const saveConfirmDelete = async (value: boolean) => {
+    const prev = confirmDelete;
+    setConfirmDelete(value);
+    try {
+      await localClient.patchConfig({ ui: { confirm_delete: value } });
+      setConfirmDeleteSetting(value);
+    } catch {
+      setConfirmDelete(prev);
+    }
+  };
 
   const saveSearchEngine = async (value: string) => {
     const next: SearchEngineId = isSearchEngine(value) ? value : "duckduckgo";
@@ -81,27 +127,22 @@ export function GeneralPage() {
       <SettingsSection label="Profile">
         <SettingsRow
           title="Your name"
-          description="Shown in the sidebar and used when Flowr talks to you."
+          description="Used when Flowr's AI talks to you — it is added to the assistant's instructions. Not shown in the sidebar."
           control={
             <TextInput
               aria-label="Your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onBlur={() => void saveName()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  setName(savedName);
+                  e.currentTarget.blur();
+                }
+              }}
               placeholder="e.g. Misha"
               className="w-[220px]"
-            />
-          }
-        />
-        <SettingsRow
-          title="Language"
-          description="Language of the app interface."
-          control={
-            <Select
-              ariaLabel="Language"
-              value={language}
-              onChange={setLanguage}
-              options={[{ value: "en", label: "English" }]}
-              className="w-[180px]"
             />
           }
         />
@@ -115,7 +156,7 @@ export function GeneralPage() {
             <Select
               ariaLabel="When Flowr opens"
               value={onLaunch}
-              onChange={setOnLaunch}
+              onChange={(v) => void saveStartup(v)}
               options={[
                 { value: "last", label: "Last opened note" },
                 { value: "home", label: "Home" },
@@ -126,10 +167,15 @@ export function GeneralPage() {
         />
         <SettingsToggleRow
           title="Confirm before deleting"
-          description="Ask before removing notes, canvases, groups or workspaces."
+          description="Ask before removing notes, canvases, groups or workspaces — and before the AI deletes anything."
           checked={confirmDelete}
-          onChange={setConfirmDelete}
+          onChange={(v) => void saveConfirmDelete(v)}
         />
+        {!confirmDelete ? (
+          <div className="px-4 pb-3 text-[12px] leading-relaxed text-danger">
+            Deletes — including those the AI makes — happen immediately, without asking.
+          </div>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection label="Browser">
@@ -181,7 +227,7 @@ export function GeneralPage() {
         {savingChat ? <div className="px-4 pb-3 text-[11.5px] text-[var(--bone-35)]">Saving chat preferences…</div> : null}
       </SettingsSection>
 
-      <SettingsNote>Chat preferences are saved with this vault. Profile and startup options above are a preview.</SettingsNote>
+      <SettingsNote>These preferences are saved with this vault in flowr.yaml.</SettingsNote>
     </SettingsPage>
   );
 }

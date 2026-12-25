@@ -590,6 +590,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             vaultDir,
             repo,
             vaultName: cfg.vault.name,
+            userName: cfg.profile.name,
             personalization: {
               instructions: cfg.personalization.instructions,
               aboutYou: cfg.personalization.about_you,
