@@ -17,7 +17,7 @@ import { MediaViewerModal } from '../modals/MediaViewerModal';
 import { SummaryPreviewModal } from '../modals/SummaryPreviewModal';
 import { PdfExportModal } from '../modals/PdfExportModal';
 import { SplitViewLayout } from './SplitViewLayout';
-import { RightDock } from '@/components/pane/RightDock';
+import { PlanDock, TerminalDock } from '@/components/pane/RightDock';
 import { useChatStore } from '@/data/chatStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 
@@ -602,7 +602,12 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
                 </>
               )}
             </div>
-            {codeMode ? <RightDock /> : null}
+            {codeMode ? (
+              <>
+                {!splitViewActive ? <PlanDock /> : null}
+                <TerminalDock />
+              </>
+            ) : null}
             </div>
 
             {/* Right Resizer Handle */}

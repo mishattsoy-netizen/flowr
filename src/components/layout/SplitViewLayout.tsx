@@ -8,6 +8,8 @@ import { EntityPageRenderer } from '@/components/EntityPageRenderer';
 import { ColumnHeader } from './ColumnHeader';
 import { ColumnPlaceholder } from './ColumnPlaceholder';
 import { RightPane } from '@/components/pane/RightPane';
+import { PlanDock } from '@/components/pane/RightDock';
+import { useChatStore } from '@/data/chatStore';
 import { SurfaceProvider } from '@/components/layout/SurfaceContext';
 import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
@@ -42,6 +44,10 @@ export function SplitViewLayout() {
   const toggleSplitView = useStore(s => s.toggleSplitView);
 
   const isDesktopEnv = isDesktop();
+  // Code-mode Plan & Tasks dock mounts under the workspace (non-chat) column — never under chat.
+  const codeMode = useChatStore(s => s.chatSettings.mode === 'code');
+  const planSide: 'left' | 'right' =
+    splitViewLeftId === 'chat' ? 'right' : splitViewRightId === 'chat' ? 'left' : 'right';
 
   const containerRef = useRef<HTMLDivElement>(null);
   const leftColRef = useRef<HTMLDivElement>(null);
@@ -194,23 +200,26 @@ export function SplitViewLayout() {
         isResizing && "select-none"
       )}
     >
-      {/* ── Left Column ── */}
+      {/* ── Left Column wrapper (width + optional Plan dock under the workspace side) ── */}
+      <div
+        className="flex flex-col min-h-0 gap-2"
+        style={{
+          width: `calc(${clampedPosition}% - ${isDesktopEnv ? '4px' : '0px'})`,
+          // Smooth grow/shrink when the column switches between a wide main page and content.
+          transition: isResizing ? 'none' : WIDTH_TRANSITION,
+        }}
+      >
       <div
         ref={leftColRef}
         onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('left')}
         className={cn(
-          "flex flex-col h-full min-h-0 transition-colors duration-150 overflow-hidden relative",
+          "flex flex-col flex-1 min-h-0 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(
             "bg-[var(--app-background)] border rounded-2xl shadow-sm",
             columnDragOver === 'left' ? "border-[var(--bone-15)]" : "border-[var(--bone-10)]"
           ) : "bg-[var(--app-background)]"
         )}
-        style={{
-          width: `calc(${clampedPosition}% - ${isDesktopEnv ? '4px' : '0px'})`,
-          // Smooth grow/shrink when the column switches between a wide main page and content.
-          transition: isResizing ? 'none' : WIDTH_TRANSITION,
-          ...(splitViewLocked === 'left' ? { boxShadow: LOCKED_RING } : null),
-        }}
+        style={splitViewLocked === 'left' ? { boxShadow: LOCKED_RING } : undefined}
       >
         {columnDragOver === 'left' && (
           <div 
@@ -244,6 +253,8 @@ export function SplitViewLayout() {
             onOpenEntity={(entityId) => setColumnEntity('left', entityId)}
           />
         )}
+      </div>
+      {codeMode && planSide === 'left' ? <PlanDock /> : null}
       </div>
 
       {/* ── Divider ── */}
@@ -279,12 +290,13 @@ export function SplitViewLayout() {
         )}
       </div>
 
-      {/* ── Right Column ── */}
+      {/* ── Right Column wrapper (flex-1 + optional Plan dock under the workspace side) ── */}
+      <div className="flex flex-col flex-1 min-h-0 gap-2">
       <div
         ref={rightColRef}
         onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('right')}
         className={cn(
-          "flex flex-col h-full min-h-0 flex-1 transition-colors duration-150 overflow-hidden relative",
+          "flex flex-col flex-1 min-h-0 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(
             "bg-[var(--app-background)] border rounded-2xl shadow-sm",
             columnDragOver === 'right' ? "border-[var(--bone-15)]" : "border-[var(--bone-10)]"
@@ -309,6 +321,8 @@ export function SplitViewLayout() {
         )}
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
         <RightPane />
+      </div>
+      {codeMode && planSide === 'right' ? <PlanDock /> : null}
       </div>
     </div>
     </SurfaceProvider>

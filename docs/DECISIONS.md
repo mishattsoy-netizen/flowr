@@ -560,3 +560,8 @@ Rename plan:
 
 ## 2026-12-25 — Dock placement: Plan & Tasks under the workspace cell, Terminal at the bottom
 - User decision: layout stays fixed (no customizable dock positions). `Shell` now wraps the workspace cell and the dock in one flex column: the workspace cell (`bg` + rounded border card in single-column desktop, the two column cards in split) comes first, then the **Plan & Tasks** row directly under it, then **Terminal** at the very bottom — both full width of the workspace column (not the right AI panel) and outside the workspace card. Code mode only; collapse/hide/restore/resize and persistence unchanged.
+
+## 2026-12-25 — Dock split: Plan & Tasks under the workspace column only, Terminal full width at the bottom
+- `RightDock.tsx` now exports two independent panels: `PlanDock` and `TerminalDock` (shared `useDockJobs` polling + `usePanelDock` resize/measure hooks; each handles its own hide → restore chip).
+- **Split view (Code mode)**: `PlanDock` mounts inside the **workspace (non-chat) column's** flex wrapper, directly under that column's card, so it never stretches under the chat half (`planSide = left === 'chat' ? 'right' : right === 'chat' ? 'left' : 'right'`; two workspace columns → right column). Columns were wrapped in flex-col wrappers that carry the width/transition; the inner card keeps DnD + locked-ring refs. `TerminalDock` stays a full-width bottom row under the whole workspace cell (both columns + chat half), rendered by `Shell`.
+- **Single-column view**: Shell renders `PlanDock` (under the workspace cell) then `TerminalDock` (bottom), both full width, as before.
