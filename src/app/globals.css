@@ -3513,6 +3513,12 @@ html.sidebar-settling aside.sidebar-resizing .sidebar-morph-compact {
   background-color: var(--brand-blue);
   opacity: 1;
 }
+/* Split-view only: dragged past the collapse threshold — red line signals release-to-hide. */
+.flowr-resizer-line[data-state="danger"] {
+  width: 4px;
+  background-color: var(--color-danger);
+  opacity: 1;
+}
 
 /* Sidebar main tabs: sliding pill + icon-only fallback */
 .sidebar-tab-pill {

@@ -32,10 +32,15 @@ export function SplitViewLayout() {
   const leftColRef = useRef<HTMLDivElement>(null);
   const rightColRef = useRef<HTMLDivElement>(null);
   const isResizingRef = useRef(false);
-  const rafRef = useRef<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const [isDividerHovered, setIsDividerHovered] = useState(false);
   const dividerHoverTimer = useRef<NodeJS.Timeout | null>(null);
+  /** Live drag position (0–100%) — may leave the 33/67 range to reach the hide zone. */
+  const [dragPct, setDragPct] = useState<number | null>(null);
+  /** Column that would be hidden if the divider is dropped now (red "Hide" zone). */
+  const [hideSide, setHideSide] = useState<'left' | 'right' | null>(null);
+  const dragPctRef = useRef<number | null>(null);
+  const hideSideRef = useRef<'left' | 'right' | null>(null);
   
   const columnDragOver = useStore(s => s.columnDragOver);
   const setColumnDragOver = useStore(s => s.setColumnDragOver);
@@ -100,44 +105,52 @@ export function SplitViewLayout() {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isResizingRef.current) return;
       if (!containerRef.current) return;
-      if (rafRef.current) return;
 
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-
-        const rect = containerRef.current!.getBoundingClientRect();
-        const pct = ((e.clientX - rect.left) / rect.width) * 100;
-        const clamped = Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct));
-        setSplitViewPosition(clamped);
-      });
+      // No rAF gate: React/zustand batch per event, and rAF is paused when the window is
+      // occluded/hidden (which would freeze the drag).
+      const rect = containerRef.current.getBoundingClientRect();
+      const rawPct = ((e.clientX - rect.left) / rect.width) * 100;
+      const pct = Math.max(0, Math.min(100, rawPct));
+      const leftPx = (rect.width * pct) / 100;
+      const side: 'left' | 'right' | null =
+        leftPx < COLLAPSE_THRESHOLD_PX
+          ? 'left'
+          : rect.width - leftPx < COLLAPSE_THRESHOLD_PX
+            ? 'right'
+            : null;
+      dragPctRef.current = pct;
+      hideSideRef.current = side;
+      setDragPct(pct);
+      setHideSide(side);
+      // Store keeps a valid persisted position for other consumers; the red hide zone and
+      // release-to-fullscreen are driven by dragPct/hideSide above.
+      setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
     };
 
     const stopResize = () => {
       if (!isResizingRef.current) return;
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
 
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        const leftPx = (rect.width * splitViewPosition) / 100;
-        if (leftPx < COLLAPSE_THRESHOLD_PX || (rect.width - leftPx) < COLLAPSE_THRESHOLD_PX) {
-          isResizingRef.current = false;
-          setIsResizing(false);
-          document.documentElement.classList.remove('flowr-pane-resizing');
-          document.body.style.cursor = '';
-          document.body.style.userSelect = '';
-          toggleSplitView();
-          return;
-        }
-      }
-
+      const side = hideSideRef.current;
+      const pct = dragPctRef.current;
       isResizingRef.current = false;
+      dragPctRef.current = null;
+      hideSideRef.current = null;
+      setDragPct(null);
+      setHideSide(null);
       setIsResizing(false);
       document.documentElement.classList.remove('flowr-pane-resizing');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+      if (side) {
+        // Dropped in the red "Hide" zone: hide that column and give the survivor full screen.
+        const st = useStore.getState();
+        st.setSplitActiveColumn(side === 'left' ? 'right' : 'left');
+        toggleSplitView();
+        return;
+      }
+      if (pct != null) {
+        setSplitViewPosition(Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, pct)));
+      }
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -151,7 +164,9 @@ export function SplitViewLayout() {
     };
   }, [setSplitViewPosition, splitViewPosition, toggleSplitView]);
 
-  const clampedPosition = Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, splitViewPosition));
+  const clampedPosition = dragPct != null
+    ? dragPct
+    : Math.max(MIN_COLUMN_PCT, Math.min(MAX_COLUMN_PCT, splitViewPosition));
 
   // Split view always renders both columns: a column without an entity shows the
   // placeholder (New Note / New Canvas + search + recents + drop hint) so you
@@ -185,6 +200,15 @@ export function SplitViewLayout() {
           <div 
             className="absolute inset-x-0 bottom-0 bg-[var(--bone-5)] pointer-events-none z-50"
             style={{ top: isDesktopEnv ? 0 : 42 }}
+          />
+        )}
+        {hideSide === 'left' && (
+          <div
+            className={cn("pointer-events-none absolute inset-0 z-40", isDesktopEnv && "rounded-2xl")}
+            style={{
+              background: 'color-mix(in srgb, var(--color-danger) 18%, transparent)',
+              boxShadow: 'inset 0 0 0 1px var(--color-danger)',
+            }}
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="left" entityId={splitViewLeftId} />}
@@ -225,8 +249,16 @@ export function SplitViewLayout() {
       >
         <div
           className="flowr-resizer-line"
-          data-state={isResizing ? "drag" : isDividerHovered || !isDesktopEnv ? "hover" : "idle"}
+          data-state={hideSide ? "danger" : isResizing ? "drag" : isDividerHovered || !isDesktopEnv ? "hover" : "idle"}
         />
+        {hideSide && (
+          <div
+            className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap rounded-full px-2 py-[3px] text-[11px] font-semibold leading-none text-white shadow-sm"
+            style={{ background: 'var(--color-danger)' }}
+          >
+            Hide
+          </div>
+        )}
       </div>
 
       {/* ── Right Column ── */}
@@ -246,6 +278,15 @@ export function SplitViewLayout() {
           <div 
             className="absolute inset-x-0 bottom-0 bg-[var(--bone-5)] pointer-events-none z-50"
             style={{ top: isDesktopEnv ? 0 : 42 }}
+          />
+        )}
+        {hideSide === 'right' && (
+          <div
+            className={cn("pointer-events-none absolute inset-0 z-40", isDesktopEnv && "rounded-2xl")}
+            style={{
+              background: 'color-mix(in srgb, var(--color-danger) 18%, transparent)',
+              boxShadow: 'inset 0 0 0 1px var(--color-danger)',
+            }}
           />
         )}
         {!isDesktopEnv && <ColumnHeader column="right" entityId={splitViewRightId} />}
