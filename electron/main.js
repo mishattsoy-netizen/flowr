@@ -592,6 +592,37 @@ async function createWindow() {
   }, 6000);
 }
 
+// Embedded browser runtime settings, pushed from the renderer (browser:set-settings).
+// Permission toggles default off; cookie mode 'allow' | 'block_third_party' | 'block_all'.
+const browserPaneSettings = {
+  cookies: 'allow',
+  permissions: { location: false, camera: false, microphone: false, notifications: false, clipboard: false },
+};
+
+function browserPermissionAllowed(permission, details) {
+  const p = browserPaneSettings.permissions;
+  switch (permission) {
+    case 'geolocation':
+      return p.location === true;
+    case 'notifications':
+      return p.notifications === true;
+    case 'media': {
+      const types = Array.isArray(details && details.mediaTypes) ? details.mediaTypes : [];
+      if (types.length === 0) return p.camera === true || p.microphone === true;
+      if (types.includes('video') && p.camera !== true) return false;
+      if (types.includes('audio') && p.microphone !== true) return false;
+      return true;
+    }
+    case 'clipboard-read':
+    case 'clipboard-sanitized-write':
+      return p.clipboard === true;
+    case 'fullscreen':
+      return true;
+    default:
+      return false;
+  }
+}
+
 // Browser-pane webview guests: popups/new windows go to the system browser, http(s) only.
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'webview') return;
@@ -630,7 +661,41 @@ app.whenReady().then(() => {
     const browserUA = `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
     for (const part of ['persist:flowr-browser', 'flowr-browser-private']) {
       const browserSession = session.fromPartition(part);
-      browserSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+      browserSession.setPermissionRequestHandler((_wc, permission, callback, details) =>
+        callback(browserPermissionAllowed(permission, details)),
+      );
+      try {
+        browserSession.setPermissionCheckHandler((_wc, permission, _origin, details) =>
+          browserPermissionAllowed(permission, details),
+        );
+      } catch (_) {
+        /* older Electron */
+      }
+      // Cookie policy: strip Cookie / Set-Cookie for blocked requests.
+      try {
+        browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
+          const mode = browserPaneSettings.cookies;
+          const site = String((details.requestHeaders && details.requestHeaders['Sec-Fetch-Site']) || '').toLowerCase();
+          if (mode === 'block_all' || (mode === 'block_third_party' && site === 'cross-site')) {
+            const headers = { ...details.requestHeaders };
+            for (const key of Object.keys(headers)) if (key.toLowerCase() === 'cookie') delete headers[key];
+            return callback({ requestHeaders: headers });
+          }
+          callback({ requestHeaders: details.requestHeaders });
+        });
+        browserSession.webRequest.onHeadersReceived((details, callback) => {
+          const mode = browserPaneSettings.cookies;
+          const site = String((details.requestHeaders && details.requestHeaders['Sec-Fetch-Site']) || '').toLowerCase();
+          if (mode === 'block_all' || (mode === 'block_third_party' && site === 'cross-site')) {
+            const headers = { ...details.responseHeaders };
+            for (const key of Object.keys(headers)) if (key.toLowerCase() === 'set-cookie') delete headers[key];
+            return callback({ responseHeaders: headers });
+          }
+          callback({ responseHeaders: details.responseHeaders });
+        });
+      } catch (_) {
+        /* webRequest unavailable */
+      }
       browserSession.setUserAgent(browserUA);
     }
   } catch {
@@ -699,6 +764,44 @@ app.whenReady().then(() => {
     if (typeof targetPath !== 'string' || !targetPath) return false;
     shell.showItemInFolder(targetPath);
     return true;
+  });
+
+  // Embedded browser preferences from the browser pane settings popover.
+  ipcMain.handle('browser:set-settings', async (_event, next) => {
+    if (next && typeof next === 'object') {
+      if (next.cookies === 'allow' || next.cookies === 'block_third_party' || next.cookies === 'block_all') {
+        browserPaneSettings.cookies = next.cookies;
+      }
+      if (next.permissions && typeof next.permissions === 'object') {
+        for (const key of ['location', 'camera', 'microphone', 'notifications', 'clipboard']) {
+          if (typeof next.permissions[key] === 'boolean') {
+            browserPaneSettings.permissions[key] = next.permissions[key];
+          }
+        }
+      }
+    }
+    return { ok: true, settings: browserPaneSettings };
+  });
+
+  // Clear cookies + site data/cache for both embedded-browser partitions.
+  ipcMain.handle('browser:clear-data', async () => {
+    try {
+      const { session } = require('electron');
+      for (const part of ['persist:flowr-browser', 'flowr-browser-private']) {
+        try {
+          const s = session.fromPartition(part);
+          await s.clearStorageData({
+            storages: ['appcache', 'cookies', 'filesystem', 'indexdb', 'localstorage', 'shadercache', 'websql', 'serviceworkers', 'cachestorage'],
+          });
+          await s.clearCache();
+        } catch (_) {
+          /* partition not initialised yet */
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   });
 
   // Native folder picker (first-run wizard, settings). createDirectory lets

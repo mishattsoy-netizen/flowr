@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
   revealItem: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath),
   // Native folder picker → { canceled, path }.
   pickFolder: (opts) => ipcRenderer.invoke('dialog:pickFolder', opts),
+  // Embedded browser preferences (zoom/cookies/permissions) + clearing cookies/site data.
+  browserSetSettings: (settings) => ipcRenderer.invoke('browser:set-settings', settings),
+  browserClearData: () => ipcRenderer.invoke('browser:clear-data'),
 });
 
 contextBridge.exposeInMainWorld('flowrPdf', {
