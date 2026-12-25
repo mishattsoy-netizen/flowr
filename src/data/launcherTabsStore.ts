@@ -62,7 +62,7 @@ export const useLauncherTabsStore = create<LauncherTabsStore>()((set, get) => ({
             seen.add(id)
             tabs.push({ id })
           }
-          tabs = tabs.slice(-8)
+          tabs = tabs.slice(-1)
           if (typeof raw.activeId === 'string' && tabs.some((t) => t.id === raw.activeId)) {
             activeId = raw.activeId
           }
@@ -77,10 +77,19 @@ export const useLauncherTabsStore = create<LauncherTabsStore>()((set, get) => ({
 
   openTab: () => {
     get().hydrate()
+    const cur = get().tabs
+    // A workspace header only ever shows one Launcher tab.
+    if (cur.length > 0) {
+      const tab = cur[0]
+      if (get().activeId !== tab.id || cur.length !== 1) {
+        set({ tabs: [tab], activeId: tab.id })
+        persist([tab], tab.id)
+      }
+      return tab.id
+    }
     const tab: LauncherTab = { id: makeId() }
-    const next = [...get().tabs, tab].slice(-8)
-    set({ tabs: next, activeId: tab.id })
-    persist(next, tab.id)
+    set({ tabs: [tab], activeId: tab.id })
+    persist([tab], tab.id)
     return tab.id
   },
 
