@@ -1187,22 +1187,33 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         )}
         style={splitViewActive && splitBar ? { left: splitBar.left, top: splitBar.top, width: splitBar.width } : undefined}
       >
-        <div
-          className={cn(
-            'flex items-center bg-[var(--app-background)]',
-            splitViewActive ? 'h-10' : 'h-14',
-          )}
-        >
+        <div className="relative">
+          {/* No solid bar: one gradient that starts at the top of the editor and dissolves the
+              scrolling content underneath the small title and the action buttons. */}
+          <div
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute inset-x-0 top-0 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]',
+              splitViewActive ? 'h-14' : 'h-24',
+            )}
+          />
           <div
             className={cn(
-              'flex h-full w-full items-center gap-2.5',
-              splitViewActive ? 'px-8' : 'px-10',
+              'relative flex w-full items-center gap-2.5',
+              splitViewActive ? 'h-10 px-8' : 'h-14 px-10',
               titleScrolled && 'pointer-events-auto',
             )}
           >
             <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
-            <span className="min-w-0 max-w-[45%] truncate text-[13.5px] font-medium text-[var(--bone-100)]">
-              {title || 'Untitled'}
+            {/* Capped width, trimmed with a fade instead of an ellipsis. */}
+            <span className="relative w-[min(45%,420px)] shrink-0">
+              <span className="block overflow-hidden whitespace-nowrap text-[13.5px] font-medium text-[var(--bone-100)]">
+                {title || 'Untitled'}
+              </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--app-background)] to-transparent"
+              />
             </span>
             <div className="min-w-0 flex-1" />
             {/* Fullscreen shows the words + saved state next to the title in the masthead; the sticky
@@ -1215,8 +1226,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             ) : null}
           </div>
         </div>
-        {/* Fade under the bar so scrolled content dissolves instead of hitting a hard edge. */}
-        <div className="pointer-events-none h-5 w-full bg-gradient-to-b from-[var(--app-background)] to-transparent" />
       </div>
 
       <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
