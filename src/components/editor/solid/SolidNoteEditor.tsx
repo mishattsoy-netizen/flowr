@@ -229,6 +229,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const [title, setTitle] = useState(entity.title);
   const titleFocusRef = useRef(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const [addingTag, setAddingTag] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
@@ -343,6 +344,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const [words, setWords] = useState(0);
   const [titleScrolled, setTitleScrolled] = useState(false);
   const [splitBar, setSplitBar] = useState<{ left: number; top: number; width: number } | null>(null);
+  /** Vertical centre of the sidebar Home/Chat slider, relative to the editor root (fullscreen). */
+  const [sliderCenter, setSliderCenter] = useState<number | null>(null);
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -1066,17 +1069,58 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     };
   }, [splitViewActive, titleScrolled, entity.id]);
 
+  // Fullscreen: the sticky title row and the action buttons line up with the sidebar's Home/Chat
+  // slider band. Measured (not hard-coded) so it holds on web and desktop header heights.
+  useEffect(() => {
+    if (splitViewActive) {
+      setSliderCenter(null);
+      return;
+    }
+    let raf = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const measure = () => {
+      const root = rootRef.current;
+      const slider = document.querySelector<HTMLElement>('[data-sidebar-slider]');
+      if (!root || !slider) return;
+      const sr = slider.getBoundingClientRect();
+      const rr = root.getBoundingClientRect();
+      if (sr.width === 0 || sr.height === 0) return;
+      const cy = Math.round(sr.top + sr.height / 2 - rr.top);
+      setSliderCenter((prev) => (prev === cy ? prev : cy));
+    };
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    };
+    schedule();
+    // The sidebar may mount after the note; retry a few times while it settles.
+    timers.push(setTimeout(schedule, 150), setTimeout(schedule, 500), setTimeout(schedule, 1200));
+    const ro = new ResizeObserver(schedule);
+    if (rootRef.current) ro.observe(rootRef.current);
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
+      ro.disconnect();
+      window.removeEventListener('resize', schedule);
+    };
+  }, [splitViewActive, entity.id]);
+
   const allTags = entity.tags ?? [];
   const TAG_LIMIT = 3;
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAG_LIMIT);
   const hiddenTagCount = allTags.length - TAG_LIMIT;
   const MAST_BTN =
     'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
+  const headerCenter = sliderCenter ?? 53;
+  const headerPad = Math.max(0, headerCenter - 28);
+  const fadeSolidPct = Math.round(((headerPad + 56) / (headerPad + 88)) * 100);
   const STICKY_BTN =
     'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 
   return (
     <div
+      ref={rootRef}
       className="note-editor-bg relative flex flex-1 flex-col overflow-hidden"
       onMouseDown={(e) => {
         const ed = editorRef.current;
@@ -1139,7 +1183,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           tab's options popup (ColumnHeader ⋮), so the column stays clean. */}
       {!splitViewActive ? (
         <div
-          className="absolute right-10 top-[37px] z-40 flex items-center gap-1 [-webkit-app-region:no-drag]"
+          className="absolute right-10 z-40 flex items-center gap-1 [-webkit-app-region:no-drag]"
+          style={{ top: headerCenter - 16 }}
         >
           <button
             type="button"
@@ -1187,17 +1232,26 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         )}
         style={splitViewActive && splitBar ? { left: splitBar.left, top: splitBar.top, width: splitBar.width } : undefined}
       >
-        <div className={cn('relative', !splitViewActive && 'pt-[25px]')}>
+        <div
+          className="relative"
+          style={splitViewActive ? undefined : { paddingTop: headerPad }}
+        >
           {/* No solid bar: one gradient that starts at the top of the editor and dissolves the
               scrolling content underneath the small title and the action buttons. */}
           <div
             aria-hidden="true"
             className={cn(
               'pointer-events-none absolute inset-x-0 top-0',
-              splitViewActive
-                ? 'h-14 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]'
-                : 'h-28 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_72%,transparent_100%)]',
+              splitViewActive && 'h-14 bg-[linear-gradient(to_bottom,var(--app-background)_0%,var(--app-background)_56%,transparent_100%)]',
             )}
+            style={
+              splitViewActive
+                ? undefined
+                : {
+                    height: headerPad + 56 + 32,
+                    backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
+                  }
+            }
           />
           <div
             className={cn(
