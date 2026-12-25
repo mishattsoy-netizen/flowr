@@ -66,6 +66,7 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
 import { PromptRail } from './PromptRail'
 import { isDesktop } from '@/lib/env'
@@ -907,6 +908,7 @@ const MessageRow = memo(function MessageRow({
           />
         )
       ) : null}
+      {!m.streaming ? <ChangedFilesStrip tools={m.tools} /> : null}
       {!m.streaming && m.content ? <MessageActions message={m} alwaysVisible={isLast} /> : null}
     </div>
   )
