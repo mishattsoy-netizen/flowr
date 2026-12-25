@@ -1,20 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, ListChecks, Loader2, Square, Terminal } from 'lucide-react'
+import { Check, ChevronRight, ListChecks, Loader2, Minus, Square, Terminal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePaneStore, type DockPanelId, type DockPanelState } from '@/data/paneStore'
-import { useChatStore, type UiMessage } from '@/data/chatStore'
+import { useChatStore, chatSessionKey, type UiMessage } from '@/data/chatStore'
 import { describeCodeStep } from '@/lib/chat/codeLines'
-import { planCounts, type PlanState } from '@/lib/agent/plan'
-import { PlanBlock } from '@/components/chat/StepsBlock'
+import { planCounts, type PlanState, type PlanStep, type PlanStepStatus } from '@/lib/agent/plan'
 
 /**
- * Code-mode dock (5m.8b, layout v4): BOTH panels stacked under the workspace column in split
+ * Code-mode dock (5m.8b, layout v5): BOTH panels stacked under the workspace column in split
  * view — Plan & Tasks first, Terminal at the bottom. Nothing renders in fullscreen (single
- * column). Shown only in Code mode; collapse / hide / heights live in `paneStore.dock`
- * (persisted with the pane tabs). Resize handles mirror the split-mode divider's look
- * (`flowr-resizer-line-h`: 8 px gutter, 2 px hover line, blue 4 px while dragging).
+ * column). Shown only in Code mode; collapse / heights live in `paneStore.dock` (persisted with
+ * the pane tabs). Docks can only be collapsed (no hide). Resize handles mirror the split-mode
+ * divider (`flowr-resizer-line-h`: 8 px gutter, 2 px hover line, blue 4 px while dragging).
+ *
+ * - Plan & Tasks is a dock-native checklist (phases → steps → substeps with status markers), not
+ *   the in-chat plan chip.
+ * - Terminal has two tabs: `Terminal` (this chat's run_command steps) and `Background jobs`
+ *   (background jobs started by THIS chat session — filtered by the chat id, not global).
  */
 
 interface DockJob {
@@ -91,35 +95,109 @@ function latestPlan(messages: UiMessage[]): { plan: PlanState; streaming: boolea
   return null
 }
 
-function PanelHeader({
-  icon,
-  title,
-  summary,
-  open,
-  onToggle,
-}: {
-  icon: React.ReactNode
-  title: string
-  summary: string
-  open: boolean
-  onToggle: () => void
-}) {
-  return (
-    <div className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 pr-1">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:text-[var(--bone-100)]"
+// ── Checklist markers (dock-native, quieter than the chat PlanBlock) ──────────────────────────
+
+function StepMarker({ status, size = 14 }: { status: PlanStepStatus; size?: number }) {
+  const box = size === 14 ? 'h-[14px] w-[14px]' : 'h-[12px] w-[12px]'
+  if (status === 'done') {
+    return (
+      <span
+        className={cn(
+          'mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--bone-20)] text-[var(--bone-55)]',
+          box,
+        )}
       >
-        <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-35)]">{icon}</span>
-        <span className="shrink-0">{title}</span>
-        <span className="min-w-0 flex-1 truncate text-[12px] font-normal text-[var(--bone-35)]">{summary}</span>
-        <ChevronRight
-          className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out', open && 'rotate-90')}
-          strokeWidth={2}
-        />
-      </button>
+        <Check className={size === 14 ? 'h-[9px] w-[9px]' : 'h-[8px] w-[8px]'} strokeWidth={2.5} />
+      </span>
+    )
+  }
+  if (status === 'in_progress') {
+    return (
+      <span className={cn('mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--brand-blue)]', box)}>
+        <span className={cn('rounded-full bg-[var(--brand-blue)]', size === 14 ? 'h-[6px] w-[6px]' : 'h-[5px] w-[5px]')} />
+      </span>
+    )
+  }
+  if (status === 'skipped') {
+    return (
+      <span
+        className={cn(
+          'mt-[2px] flex shrink-0 items-center justify-center rounded-full border border-[var(--bone-15)] text-[var(--bone-25)]',
+          box,
+        )}
+      >
+        <Minus className={size === 14 ? 'h-[9px] w-[9px]' : 'h-[8px] w-[8px]'} strokeWidth={2.5} />
+      </span>
+    )
+  }
+  return <span className={cn('mt-[2px] shrink-0 rounded-full border border-[var(--bone-20)]', box)} />
+}
+
+function stepTextClass(status: PlanStepStatus, small = false): string {
+  return cn(
+    small ? 'text-[11.5px] leading-[17px]' : 'text-[12.5px] leading-[19px]',
+    status === 'done' && 'text-[var(--bone-40)]',
+    status === 'in_progress' && 'font-medium text-[var(--bone-95)]',
+    status === 'pending' && 'text-[var(--bone-65)]',
+    status === 'skipped' && 'text-[var(--bone-30)] line-through',
+  )
+}
+
+function PlanChecklist({ plan }: { plan: PlanState }) {
+  const renderSteps = (steps: PlanStep[], small = false) =>
+    steps.map((s, i) => (
+      <div key={`${s.step}-${i}`} className="flex flex-col">
+        <div className={cn('flex items-start gap-2', small ? 'py-[2px]' : 'py-[3px]')}>
+          <StepMarker status={s.status} size={small ? 12 : 14} />
+          <span className={stepTextClass(s.status, small)}>{s.step}</span>
+        </div>
+        {s.substeps?.length ? (
+          <div className="ml-[6px] flex flex-col gap-0 border-l border-[var(--bone-8)] pl-[13px]">
+            {renderSteps(
+              s.substeps.map((sub) => ({ step: sub.step, status: sub.status })),
+              true,
+            )}
+          </div>
+        ) : null}
+      </div>
+    ))
+
+  return (
+    <div className="flex flex-col">
+      {plan.phases?.length ? (
+        plan.phases.map((phase, pi) => {
+          const done = phase.steps.filter((s) => s.status === 'done' || s.status === 'skipped').length
+          const total = phase.steps.length
+          const phaseStatus: PlanStepStatus = total > 0 && done === total
+            ? 'done'
+            : phase.steps.some((s) => s.status === 'in_progress') || done > 0
+              ? 'in_progress'
+              : 'pending'
+          return (
+            <div key={`${phase.phase}-${pi}`} className={cn(pi > 0 && 'mt-3 border-t border-[var(--bone-6)] pt-2.5')}>
+              <div className="flex items-center gap-2">
+                <StepMarker status={phaseStatus} size={14} />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--bone-90)]">{phase.phase}</span>
+                <span className="shrink-0 text-[11.5px] tabular-nums text-[var(--bone-35)]">
+                  {done}/{total}
+                </span>
+              </div>
+              <div className="ml-[6px] mt-1 flex flex-col border-l border-[var(--bone-8)] pl-[13px]">
+                {renderSteps(phase.steps)}
+              </div>
+            </div>
+          )
+        })
+      ) : plan.steps?.length ? (
+        renderSteps(plan.steps)
+      ) : (
+        <p className="text-[12px] leading-relaxed text-[var(--bone-35)]">The plan is empty.</p>
+      )}
+      {plan.explanation ? (
+        <p className="mt-2.5 border-t border-[var(--bone-6)] pt-2 text-[11.5px] leading-relaxed text-[var(--bone-35)]">
+          {plan.explanation}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -130,6 +208,8 @@ export function WorkspaceDock() {
   const setDockPanel = usePaneStore((s) => s.setDockPanel)
   const messages = useChatStore((s) => s.messages)
   const isStreaming = useChatStore((s) => s.isStreaming)
+  const activeChatId = useChatStore((s) => s.activeChatId)
+  const chatMode = useChatStore((s) => s.mode)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const [colH, setColH] = useState(600)
@@ -139,6 +219,8 @@ export function WorkspaceDock() {
   const [hovered, setHovered] = useState<DockPanelId | null>(null)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [dragging, setDragging] = useState<DockPanelId | null>(null)
+  const [termTab, setTermTab] = useState<'terminal' | 'jobs'>('terminal')
+  const [openJobs, setOpenJobs] = useState<Record<string, boolean>>({})
 
   // Heights are fractions of the parent (the workspace column: column card + docks).
   useEffect(() => {
@@ -179,7 +261,18 @@ export function WorkspaceDock() {
 
   const commands = useMemo(() => collectCommands(messages), [messages])
   const planInfo = useMemo(() => latestPlan(messages), [messages])
-  const runningJobs = jobs.filter((j) => j.status === 'running')
+
+  // Background jobs are tied to the chat session: only this chat's jobs (id match), or the
+  // chat-less ones while the chat is a temp/new session (which never sends a chat id).
+  const sessionKey = chatSessionKey({ mode: chatMode, activeChatId })
+  const sessionJobs = useMemo(
+    () =>
+      sessionKey === 'temp' || sessionKey === 'new'
+        ? jobs.filter((j) => !j.chatId)
+        : jobs.filter((j) => j.chatId === sessionKey),
+    [jobs, sessionKey],
+  )
+  const runningSessionJobs = sessionJobs.filter((j) => j.status === 'running').length
 
   const startResize = (id: DockPanelId, e: React.MouseEvent) => {
     e.preventDefault()
@@ -239,7 +332,7 @@ export function WorkspaceDock() {
   const cardClass =
     'relative flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]'
 
-  // The 8 px gutter above each dock always stays (collapsed or closed), so the gap between the
+  // The 8 px gutter above each dock always stays (collapsed or not), so the gap between the
   // workspace card / plan / terminal never collapses and the resize bar always has its slot.
   const handleGutter = (id: DockPanelId) => {
     const state = dragging === id ? 'drag' : hovered === id ? 'hover' : 'idle'
@@ -257,27 +350,114 @@ export function WorkspaceDock() {
     )
   }
 
-  const renderPanel = (id: DockPanelId, p: DockPanelState) => {
+  // ── Plan & Tasks panel — a dock-native checklist (always here, not the chat chip) ──
+  const renderPlanPanel = (p: DockPanelState) => {
     const heightPx = Math.max(96, Math.round(p.fraction * colH))
-    if (id === 'terminal') {
-      const running = commands.filter((c) => c.running).length
-      const summary =
-        commands.length === 0
-          ? 'no commands yet'
-          : `${commands.length} command${commands.length === 1 ? '' : 's'}${running ? ` · ${running} running` : ''}`
-      return (
-        <div key={id} className="flex shrink-0 flex-col">
-          <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="terminal">
-            <PanelHeader
-              icon={<Terminal className="h-3.5 w-3.5" strokeWidth={2} />}
-              title="Terminal"
-              summary={summary}
-              open={p.open}
-              onToggle={() => setDockPanel('terminal', { open: !p.open })}
-            />
-            {p.open ? (
-              <div className={cn('min-h-0 flex-1 overflow-y-auto', commands.length ? 'border-t border-[var(--bone-6)]' : '')}>
-                {commands.length === 0 ? (
+    const pc = planInfo ? planCounts(planInfo.plan) : null
+    const summary = pc ? `${pc.finished}/${pc.total} done` : 'no plan'
+    return (
+      <div className="flex shrink-0 flex-col">
+        <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="plan">
+          <div className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 pr-2">
+            <button
+              type="button"
+              onClick={() => setDockPanel('plan', { open: !p.open })}
+              aria-expanded={p.open}
+              className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px] font-medium text-[var(--bone-70)] transition-colors hover:text-[var(--bone-100)]"
+            >
+              <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-35)]">
+                <ListChecks className="h-3.5 w-3.5" strokeWidth={2} />
+              </span>
+              <span className="shrink-0">Plan &amp; Tasks</span>
+              <span className="min-w-0 flex-1 truncate text-[12px] font-normal tabular-nums text-[var(--bone-35)]">{summary}</span>
+              <ChevronRight
+                className={cn('h-3.5 w-3.5 shrink-0 text-[var(--bone-35)] transition-transform duration-200 ease-out', p.open && 'rotate-90')}
+                strokeWidth={2}
+              />
+            </button>
+          </div>
+          {p.open ? (
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)] px-3 py-2.5">
+              {planInfo ? (
+                <PlanChecklist plan={planInfo.plan} />
+              ) : (
+                <p className="text-[12px] leading-relaxed text-[var(--bone-35)]">No task plan in this chat.</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
+  // ── Terminal panel — two tabs: Terminal (commands) / Background jobs (this chat) ──
+  const renderTerminalPanel = (p: DockPanelState) => {
+    const heightPx = Math.max(96, Math.round(p.fraction * colH))
+    const running = commands.filter((c) => c.running).length
+    const summary =
+      commands.length === 0
+        ? 'no commands yet'
+        : `${commands.length} command${commands.length === 1 ? '' : 's'}${running ? ` · ${running} running` : ''}`
+    const tabBtn = (id: 'terminal' | 'jobs', label: string, badge?: number) => (
+      <button
+        type="button"
+        onClick={() => setTermTab(id)}
+        aria-pressed={termTab === id}
+        className={cn(
+          'inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2 text-[12px] leading-none transition-colors',
+          termTab === id
+            ? 'bg-[var(--bone-8)] font-medium text-[var(--bone-90)]'
+            : 'text-[var(--bone-35)] hover:text-[var(--bone-70)]',
+        )}
+      >
+        {label}
+        {badge ? (
+          <span
+            className={cn(
+              'min-w-[15px] rounded-full px-1 text-center text-[10.5px] font-semibold tabular-nums leading-[15px]',
+              badge > 0 && id === 'jobs' && runningSessionJobs > 0
+                ? 'bg-emerald-400/15 text-emerald-400'
+                : 'bg-[var(--bone-6)] text-[var(--bone-45)]',
+            )}
+          >
+            {badge}
+          </span>
+        ) : null}
+      </button>
+    )
+    return (
+      <div className="flex shrink-0 flex-col">
+        <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="terminal">
+          <div className="flex h-8 shrink-0 items-center gap-1.5 pl-2.5 pr-2">
+            <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-35)]">
+              <Terminal className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
+            <div className="flex min-w-0 items-center gap-0.5">
+              {tabBtn('terminal', 'Terminal')}
+              {tabBtn('jobs', 'Background jobs', sessionJobs.length || undefined)}
+            </div>
+            {termTab === 'terminal' ? (
+              <span className="min-w-0 flex-1 truncate text-[12px] font-normal text-[var(--bone-35)]">{summary}</span>
+            ) : (
+              <span className="min-w-0 flex-1" />
+            )}
+            <button
+              type="button"
+              onClick={() => setDockPanel('terminal', { open: !p.open })}
+              aria-expanded={p.open}
+              aria-label="Collapse Terminal"
+              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+            >
+              <ChevronRight
+                className={cn('h-3.5 w-3.5 transition-transform duration-200 ease-out', p.open && 'rotate-90')}
+                strokeWidth={2}
+              />
+            </button>
+          </div>
+          {p.open ? (
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)]">
+              {termTab === 'terminal' ? (
+                commands.length === 0 ? (
                   <p className="px-3 py-2.5 text-[12px] leading-relaxed text-[var(--bone-35)]">
                     No commands yet — shell steps from this chat show up here with their output.
                   </p>
@@ -339,90 +519,82 @@ export function WorkspaceDock() {
                       )
                     })}
                   </div>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      )
-    }
-
-    const pc = planInfo ? planCounts(planInfo.plan) : null
-    const summary = [
-      pc ? `Plan ${pc.finished}/${pc.total}` : 'no plan',
-      runningJobs.length ? `${runningJobs.length} running` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ')
-    return (
-      <div key={id} className="flex shrink-0 flex-col">
-        <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="plan">
-          <PanelHeader
-            icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2} />}
-            title="Plan & Tasks"
-            summary={summary}
-            open={p.open}
-            onToggle={() => setDockPanel('plan', { open: !p.open })}
-          />
-          {p.open ? (
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--bone-6)] px-2.5 py-2">
-              {planInfo ? (
-                <div className="[&>div]:!mt-0">
-                  <PlanBlock plan={planInfo.plan} streaming={planInfo.streaming} />
-                </div>
+                )
+              ) : sessionJobs.length === 0 ? (
+                <p className="px-3 py-2.5 text-[12px] leading-relaxed text-[var(--bone-35)]">
+                  No background jobs in this chat — commands started with <span className="font-mono">background: true</span> show up here while they belong to this session.
+                </p>
               ) : (
-                <p className="text-[12px] leading-relaxed text-[var(--bone-35)]">No task plan in this chat.</p>
-              )}
-              {jobs.length > 0 ? (
-                <div className={cn(planInfo && 'mt-2 border-t border-[var(--bone-6)] pt-2')}>
-                  <div className="mb-1 text-[11.5px] font-medium text-[var(--bone-60)]">Background jobs</div>
-                  <div className="flex flex-col gap-0.5">
-                    {jobs.slice(0, 8).map((j) => (
-                      <div key={j.id} className="flex min-w-0 items-center gap-1.5 py-0.5">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'h-[6px] w-[6px] shrink-0 rounded-full',
-                            j.status === 'running' ? 'animate-pulse bg-emerald-400' : 'bg-[var(--bone-15)]',
-                          )}
-                        />
-                        <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-[var(--bone-70)]" title={j.command}>
-                          {j.command}
-                        </span>
-                        <span
-                          className={cn(
-                            'shrink-0 whitespace-nowrap text-[11.5px] tabular-nums',
-                            j.status === 'running'
-                              ? 'text-emerald-400'
-                              : j.exitCode && j.exitCode !== 0
-                                ? 'text-red-400'
-                                : 'text-[var(--bone-35)]',
-                          )}
-                        >
-                          {j.status === 'running'
-                            ? 'running'
-                            : j.status === 'exited'
-                              ? j.exitCode !== null
-                                ? `exit ${j.exitCode}`
-                                : 'exited'
-                              : j.status}
-                        </span>
-                        {j.status === 'running' ? (
+                <div className="flex flex-col gap-0.5 px-2.5 py-1.5">
+                  {sessionJobs.map((j) => {
+                    const open = !!openJobs[j.id]
+                    return (
+                      <div key={j.id}>
+                        <div className="flex min-w-0 items-center gap-1.5 py-0.5">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'h-[6px] w-[6px] shrink-0 rounded-full',
+                              j.status === 'running' ? 'animate-pulse bg-emerald-400' : 'bg-[var(--bone-15)]',
+                            )}
+                          />
                           <button
                             type="button"
-                            onClick={() => void stopJob(j.id)}
-                            disabled={!!stopping[j.id]}
-                            className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-40"
+                            onClick={() => setOpenJobs((s) => ({ ...s, [j.id]: !s[j.id] }))}
+                            className="min-w-0 flex-1 truncate text-left font-mono text-[12px] text-[var(--bone-85)] transition-colors hover:text-[var(--bone-100)]"
+                            title={j.command}
                           >
-                            <Square className="h-2.5 w-2.5" strokeWidth={2.5} fill="currentColor" />
-                            Stop
+                            $ {j.command}
                           </button>
+                          <span
+                            className={cn(
+                              'shrink-0 whitespace-nowrap text-[11.5px] tabular-nums',
+                              j.status === 'running'
+                                ? 'text-emerald-400'
+                                : j.exitCode && j.exitCode !== 0
+                                  ? 'text-red-400'
+                                  : 'text-[var(--bone-35)]',
+                            )}
+                          >
+                            {j.status === 'running'
+                              ? 'running'
+                              : j.status === 'exited'
+                                ? j.exitCode !== null
+                                  ? `exit ${j.exitCode}`
+                                  : 'exited'
+                                : j.status}
+                          </span>
+                          {j.status === 'running' ? (
+                            <button
+                              type="button"
+                              onClick={() => void stopJob(j.id)}
+                              disabled={!!stopping[j.id]}
+                              className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-1.5 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] disabled:opacity-40"
+                            >
+                              <Square className="h-2.5 w-2.5" strokeWidth={2.5} fill="currentColor" />
+                              Stop
+                            </button>
+                          ) : null}
+                        </div>
+                        {open ? (
+                          <div className="mb-1 ml-3 rounded-[8px] bg-[var(--bone-3)] px-2 py-1.5">
+                            {j.workdir ? (
+                              <p className="mb-1 truncate font-mono text-[11px] text-[var(--bone-35)]">{j.workdir}</p>
+                            ) : null}
+                            {j.tail ? (
+                              <pre className="max-h-[160px] overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-[17px] text-[var(--bone-70)]">
+                                {j.tail}
+                              </pre>
+                            ) : (
+                              <p className="text-[11.5px] text-[var(--bone-30)]">No log output yet.</p>
+                            )}
+                          </div>
                         ) : null}
                       </div>
-                    ))}
-                  </div>
+                    )
+                  })}
                 </div>
-              ) : null}
+              )}
             </div>
           ) : null}
         </div>
@@ -430,14 +602,13 @@ export function WorkspaceDock() {
     )
   }
 
-  // Stacked under the workspace column: Plan & Tasks first, Terminal at the bottom. Every slot
-  // (open, collapsed or closed) is preceded by its 8 px gutter so the gaps stay constant.
+  // Stacked under the workspace column: Plan & Tasks first, Terminal at the bottom.
   return (
     <div ref={rootRef} className="flex shrink-0 flex-col">
       {handleGutter('plan')}
-      {renderPanel('plan', dock.plan)}
+      {renderPlanPanel(dock.plan)}
       {handleGutter('terminal')}
-      {renderPanel('terminal', dock.terminal)}
+      {renderTerminalPanel(dock.terminal)}
     </div>
   )
 }
