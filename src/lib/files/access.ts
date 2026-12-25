@@ -12,7 +12,7 @@ export const FILE_TEXT_MAX_CHARS = 400_000
 /** Files bigger than this are refused as text (binary / huge logs). */
 export const FILE_TEXT_MAX_BYTES = 8 * 1024 * 1024
 
-export type FileKind = 'image' | 'pdf' | 'html' | 'audio' | 'video' | 'text' | 'unsupported'
+export type FileKind = 'image' | 'pdf' | 'html' | 'docx' | 'pptx' | 'audio' | 'video' | 'text' | 'unsupported'
 
 const KIND_BY_EXT: Record<string, FileKind> = {}
 function mapExt(kind: FileKind, exts: string[]): void {
@@ -20,6 +20,8 @@ function mapExt(kind: FileKind, exts: string[]): void {
 }
 mapExt('image', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'])
 mapExt('pdf', ['pdf'])
+mapExt('docx', ['docx'])
+mapExt('pptx', ['pptx'])
 mapExt('html', ['html', 'htm'])
 mapExt('audio', ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'opus'])
 mapExt('video', ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'ogv'])
@@ -42,6 +44,8 @@ const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
   bmp: 'image/bmp', avif: 'image/avif', ico: 'image/x-icon',
   pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8',
   mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', aac: 'audio/aac', opus: 'audio/opus',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', m4v: 'video/mp4', ogv: 'video/ogg',
@@ -310,7 +314,7 @@ export function resolveDirTarget(
 }
 
 /** Kinds the file tools never treat as text: media/PDF are for the viewer and attachment tools. */
-export const NON_TEXT_KINDS: readonly FileKind[] = ['image', 'pdf', 'audio', 'video']
+export const NON_TEXT_KINDS: readonly FileKind[] = ['image', 'pdf', 'docx', 'pptx', 'audio', 'video']
 
 /** True for files the file tools may read/edit as text (text and html; html counts as editable text). */
 export function isTextFilePath(abs: string): boolean {

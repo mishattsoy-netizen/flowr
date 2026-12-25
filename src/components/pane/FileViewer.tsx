@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Code2, ExternalLink, File as FileIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FolderOpen } from 'lucide-react'
+import { Portal } from '@/components/layout/Portal'
 
 interface FileInfo {
   name: string
   path: string
-  kind: 'image' | 'pdf' | 'html' | 'audio' | 'video' | 'text' | 'unsupported'
+  kind: 'image' | 'pdf' | 'html' | 'docx' | 'pptx' | 'audio' | 'video' | 'text' | 'unsupported'
   size: number
   mime: string
   inVault: boolean
@@ -15,13 +16,24 @@ interface FileInfo {
   truncated?: boolean
 }
 
+interface PptxSlide {
+  title: string
+  lines: string[]
+}
+
+type OfficePreview =
+  | { state: 'idle' }
+  | { state: 'loading' }
+  | { state: 'ready'; html?: string; slides?: PptxSlide[] }
+  | { state: 'error'; error: string }
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 102.4) / 10} KB`
   return `${Math.round(bytes / (1024 * 102.4)) / 10} MB`
 }
 
-async function openExternally(path: string, app: 'vscode' | 'default'): Promise<void> {
+async function openExternally(path: string, app: 'vscode' | 'default' | 'folder'): Promise<void> {
   try {
     await fetch('/api/files/open', {
       method: 'POST',
@@ -33,9 +45,28 @@ async function openExternally(path: string, app: 'vscode' | 'default'): Promise<
   }
 }
 
+/** Wrap the mammoth HTML fragment in a clean, script-free reading sheet for the sandboxed frame. */
+function docxPreviewDocument(html: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    :root { color-scheme: light; }
+    body { margin: 0 auto; max-width: 760px; padding: 36px 44px 56px; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.65; color: #1f1f1e; background: #fff; }
+    h1, h2, h3 { font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.25; margin: 1.4em 0 0.5em; }
+    h1 { font-size: 26px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
+    p { margin: 0.6em 0; }
+    table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 14px; }
+    th, td { border: 1px solid #d9d7d2; padding: 6px 10px; text-align: left; vertical-align: top; }
+    th { background: #f5f4f0; font-family: "Segoe UI", system-ui, sans-serif; }
+    blockquote { margin: 1em 0; padding: 0.2em 0 0.2em 14px; border-left: 3px solid #d9d7d2; color: #55534e; }
+    ul, ol { padding-left: 22px; } li { margin: 0.25em 0; }
+    code { font-family: Consolas, monospace; font-size: 13px; background: #f5f4f0; padding: 1px 4px; border-radius: 3px; }
+    img { max-width: 100%; }
+  </style></head><body>${html}</body></html>`
+}
+
 /**
- * Read-only file viewer for the split pane (Slice 5m.7a): images, PDF, sandboxed HTML (no scripts),
- * audio/video and plain text/code. External files live under the allowed roots (vault + home).
+ * Read-only file viewer for the split pane: images, PDF, sandboxed HTML (no scripts), Word (.docx)
+ * and PowerPoint (.pptx) previews, audio/video and plain text/code. Header: Copy for text files and
+ * an "Open with" menu (default app / VS Code / show in folder / copy path).
  */
 export function FileViewer({ path }: { path: string }) {
   const [state, setState] = useState<{ loading: boolean; info: FileInfo | null; error: string | null }>({
@@ -43,15 +74,22 @@ export function FileViewer({ path }: { path: string }) {
     info: null,
     error: null,
   })
+  const [office, setOffice] = useState<OfficePreview>({ state: 'idle' })
+  const [copied, setCopied] = useState(false)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     let alive = true
     setState({ loading: true, info: null, error: null })
+    setOffice({ state: 'idle' })
+    setCopied(false)
     void fetch(`/api/files/text?path=${encodeURIComponent(path)}`)
       .then(async (r) => ({ ok: r.ok, status: r.status, data: (await r.json().catch(() => null)) as (FileInfo & { error?: string }) | null }))
       .then(({ ok, data }) => {
         if (!alive) return
-        if (ok && data && !('error' in data) ) setState({ loading: false, info: data, error: null })
+        if (ok && data && !('error' in data)) setState({ loading: false, info: data, error: null })
         else setState({ loading: false, info: null, error: data?.error || 'Could not open this file.' })
       })
       .catch(() => {
@@ -61,6 +99,56 @@ export function FileViewer({ path }: { path: string }) {
       alive = false
     }
   }, [path])
+
+  const kind = state.info?.kind
+  useEffect(() => {
+    if (kind !== 'docx' && kind !== 'pptx') return
+    let alive = true
+    setOffice({ state: 'loading' })
+    const url = `/api/files/${kind}?path=${encodeURIComponent(path)}`
+    void fetch(url)
+      .then(async (r) => ({ ok: r.ok, data: (await r.json().catch(() => null)) as Record<string, unknown> | null }))
+      .then(({ ok, data }) => {
+        if (!alive) return
+        if (ok && data && typeof data.error !== 'string') {
+          if (kind === 'docx') setOffice({ state: 'ready', html: String(data.html ?? '') })
+          else setOffice({ state: 'ready', slides: (data.slides as PptxSlide[]) ?? [] })
+        } else {
+          setOffice({ state: 'error', error: String(data?.error ?? 'Could not preview this file.') })
+        }
+      })
+      .catch(() => {
+        if (alive) setOffice({ state: 'error', error: 'Could not preview this file.' })
+      })
+    return () => {
+      alive = false
+    }
+  }, [kind, path])
+
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: MouseEvent) => {
+      if (menuButtonRef.current && e.target instanceof Node && menuButtonRef.current.contains(e.target)) return
+      setMenu(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null)
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('resize', () => setMenu(null), { once: true })
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+    },
+    [],
+  )
 
   if (state.loading) {
     return <div className="flex min-h-0 flex-1 items-center justify-center text-[13px] text-[var(--bone-35)]">Opening file…</div>
@@ -75,9 +163,41 @@ export function FileViewer({ path }: { path: string }) {
   }
   const info = state.info
   const isTextish = info.kind === 'text'
+
+  const copyText = async () => {
+    try {
+      await navigator.clipboard.writeText(info.text ?? '')
+      setCopied(true)
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => setCopied(false), 1600)
+    } catch {
+      /* clipboard blocked — no visual change */
+    }
+  }
+
+  const openMenu = () => {
+    const r = menuButtonRef.current?.getBoundingClientRect()
+    if (!r) return
+    setMenu({ x: Math.max(8, Math.min(r.right - 208, window.innerWidth - 216)), y: r.bottom + 6 })
+  }
+
+  const menuItem = (label: string, icon: React.ReactNode, action: () => void) => (
+    <button
+      type="button"
+      className="flowr-menu-item flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px]"
+      onClick={() => {
+        setMenu(null)
+        action()
+      }}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-[var(--bone-6)] px-3">
+      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-[var(--bone-6)] px-3">
         <FileIcon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--bone-90)]" title={info.path}>
           {info.name}
@@ -89,22 +209,44 @@ export function FileViewer({ path }: { path: string }) {
         {isTextish ? (
           <button
             type="button"
-            onClick={() => void openExternally(path, 'vscode')}
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-2 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            onClick={() => void copyText()}
+            title={copied ? 'Copied' : 'Copy file content'}
+            aria-label="Copy file content"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
           >
-            <Code2 className="h-3 w-3" strokeWidth={2} />
-            VS Code
+            {copied ? <Check className="h-3 w-3" strokeWidth={2.2} /> : <Copy className="h-3 w-3" strokeWidth={2} />}
           </button>
         ) : null}
         <button
+          ref={menuButtonRef}
           type="button"
-          onClick={() => void openExternally(path, 'default')}
+          onClick={() => (menu ? setMenu(null) : openMenu())}
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
           className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-2 text-[11.5px] font-medium text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
         >
           <ExternalLink className="h-3 w-3" strokeWidth={2} />
-          Open
+          Open with
+          <ChevronDown className="h-3 w-3" strokeWidth={2} />
         </button>
       </div>
+
+      {menu ? (
+        <Portal>
+          <div
+            role="menu"
+            className="flowr-menu fixed z-[200] w-[208px] rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] p-1 shadow-lg"
+            style={{ left: menu.x, top: menu.y }}
+          >
+            {menuItem('Open in default app', <ExternalLink className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'default'))}
+            {menuItem('Open in VS Code', <Code2 className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'vscode'))}
+            {menuItem('Show in folder', <FolderOpen className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'folder'))}
+            {menuItem('Copy path', <Copy className="h-3 w-3" strokeWidth={2} />, () => {
+              void navigator.clipboard.writeText(info.path).catch(() => {})
+            })}
+          </div>
+        </Portal>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {info.kind === 'image' ? (
@@ -121,6 +263,56 @@ export function FileViewer({ path }: { path: string }) {
             sandbox="allow-same-origin"
             className="h-full w-full border-0 bg-white"
           />
+        ) : info.kind === 'docx' ? (
+          office.state === 'ready' && office.html !== undefined ? (
+            <iframe
+              title={info.name}
+              sandbox=""
+              srcDoc={docxPreviewDocument(office.html)}
+              className="h-full w-full border-0 bg-white"
+            />
+          ) : (
+            <PreviewMessage
+              loading={office.state === 'loading'}
+              error={office.state === 'error' ? office.error : null}
+              loadingText="Preparing Word preview…"
+            />
+          )
+        ) : info.kind === 'pptx' ? (
+          office.state === 'ready' && office.slides ? (
+            <div className="h-full overflow-auto px-4 py-4">
+              <div className="mx-auto flex max-w-[720px] flex-col gap-3">
+                {office.slides.length === 0 ? (
+                  <p className="text-[13px] text-[var(--bone-50)]">This presentation has no readable slides.</p>
+                ) : (
+                  office.slides.map((s, i) => (
+                    <div key={i} className="rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-5 py-4">
+                      <div className="mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--bone-35)]">
+                        Slide {i + 1}
+                      </div>
+                      {s.title ? <div className="mb-2 text-[16px] font-semibold text-[var(--bone-95)]">{s.title}</div> : null}
+                      {s.lines.length ? (
+                        <ul className="space-y-1">
+                          {s.lines.map((line, j) => (
+                            <li key={j} className="flex gap-2 text-[13px] leading-relaxed text-[var(--bone-75)]">
+                              <span className="shrink-0 text-[var(--bone-35)]">•</span>
+                              <span className="min-w-0 break-words">{line}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
+            <PreviewMessage
+              loading={office.state === 'loading'}
+              error={office.state === 'error' ? office.error : null}
+              loadingText="Preparing slide preview…"
+            />
+          )
         ) : info.kind === 'audio' ? (
           <div className="flex h-full w-full items-center justify-center p-6">
             <audio controls src={info.url} className="w-full max-w-[460px]" />
@@ -139,10 +331,26 @@ export function FileViewer({ path }: { path: string }) {
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 text-center">
             <p className="text-[13.5px] text-[var(--bone-70)]">No preview for this file type</p>
-            <p className="max-w-[320px] text-[12.5px] text-[var(--bone-35)]">Use “Open” to view it in its default app.</p>
+            <p className="max-w-[320px] text-[12.5px] text-[var(--bone-35)]">Use “Open with” to view it in another app.</p>
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function PreviewMessage({ loading, error, loadingText }: { loading: boolean; error: string | null; loadingText: string }) {
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center text-[13px] text-[var(--bone-35)]">{loadingText}</div>
+    )
+  }
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 text-center">
+      <p className="text-[13.5px] text-[var(--bone-70)]">Could not preview this file</p>
+      <p className="max-w-[360px] break-words text-[12.5px] text-[var(--bone-35)]">
+        {error || 'Use “Open with” to view it in another app.'}
+      </p>
     </div>
   )
 }

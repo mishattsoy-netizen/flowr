@@ -103,6 +103,8 @@ describe('file access policy', () => {
     expect(classifyFile('song.mp3')).toBe('audio')
     expect(classifyFile('src/app.tsx')).toBe('text')
     expect(classifyFile('README.md')).toBe('text')
+    expect(classifyFile('brief.docx')).toBe('docx')
+    expect(classifyFile('deck.pptx')).toBe('pptx')
     expect(classifyFile('archive.zip')).toBe('unsupported')
     expect(mimeFor('report.pdf')).toBe('application/pdf')
     expect(mimeFor('pic.png')).toBe('image/png')
