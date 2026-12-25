@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Code2, Copy, ExternalLink, File as FileIcon, FolderOpen } from 'lucide-react'
 import { Portal } from '@/components/layout/Portal'
+import { isCodeFile } from '@/lib/files/codeFile'
+import { PdfPreview } from './PdfPreview'
 
 interface FileInfo {
   name: string
@@ -78,6 +80,7 @@ export function FileViewer({ path }: { path: string }) {
   const [copied, setCopied] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -128,7 +131,11 @@ export function FileViewer({ path }: { path: string }) {
   useEffect(() => {
     if (!menu) return
     const onDown = (e: MouseEvent) => {
-      if (menuButtonRef.current && e.target instanceof Node && menuButtonRef.current.contains(e.target)) return
+      // Clicks inside the menu must reach the item's onClick — only an outside mousedown closes it.
+      if (e.target instanceof Node) {
+        if (menuButtonRef.current?.contains(e.target)) return
+        if (menuRef.current?.contains(e.target)) return
+      }
       setMenu(null)
     }
     const onKey = (e: KeyboardEvent) => {
@@ -234,12 +241,15 @@ export function FileViewer({ path }: { path: string }) {
       {menu ? (
         <Portal>
           <div
+            ref={menuRef}
             role="menu"
             className="flowr-menu fixed z-[200] w-[208px] rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] p-1 shadow-lg"
             style={{ left: menu.x, top: menu.y }}
           >
             {menuItem('Open in default app', <ExternalLink className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'default'))}
-            {menuItem('Open in VS Code', <Code2 className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'vscode'))}
+            {info.kind === 'text' && isCodeFile(info.name)
+              ? menuItem('Open in VS Code', <Code2 className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'vscode'))
+              : null}
             {menuItem('Show in folder', <FolderOpen className="h-3 w-3" strokeWidth={2} />, () => void openExternally(path, 'folder'))}
             {menuItem('Copy path', <Copy className="h-3 w-3" strokeWidth={2} />, () => {
               void navigator.clipboard.writeText(info.path).catch(() => {})
@@ -255,7 +265,7 @@ export function FileViewer({ path }: { path: string }) {
             <img src={info.url} alt={info.name} className="max-h-full max-w-full object-contain" />
           </div>
         ) : info.kind === 'pdf' ? (
-          <iframe src={info.url} title={info.name} className="h-full w-full border-0 bg-white" />
+          <PdfPreview url={info.url} name={info.name} />
         ) : info.kind === 'html' ? (
           <iframe
             src={info.url}
