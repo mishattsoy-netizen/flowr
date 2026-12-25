@@ -202,6 +202,10 @@ export const vaultClient = {
   skillAction: (body: { action: SkillAction; name?: string; bundle?: string }) =>
     api<SkillActionResponse>('/api/vault/skills', json('POST', body)),
 
+  designAction: (body: { action: 'add' | 'remove' | 'set_default'; slug: string }) =>
+    api<{ ok: true; slug: string; systems: unknown[]; library: unknown[] }>('/api/vault/design', json('POST', body)),
+  getDesignSystems: () => api<{ systems: unknown[]; library: unknown[] }>('/api/vault/design'),
+
   // maintenance
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),
   stats: () => api<VaultStats>('/api/vault/stats'),

@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 import { FlowrConfig } from '../schemas';
 import { seedBundledSkills } from '@/lib/skills/install';
+import { seedBundledDesignSystems } from '@/lib/design/library';
 
 export const AGENTS_MD = `# Flowr vault
 
@@ -99,6 +100,7 @@ const DIRS = [
   'chats',
   'brain/main',
   'skills',
+  'design',
   'plugins',
   'assets',
   '.flowr/cache/web',
@@ -130,6 +132,7 @@ export async function initVault(dir: string): Promise<void> {
   // Bundled skills: copy the library's default bundles (core + coding) into skills/ as plain files.
   try {
     seedBundledSkills(root);
+    seedBundledDesignSystems(root);
   } catch {
     // seeding is best-effort — initVault never fails because of the skills library
   }

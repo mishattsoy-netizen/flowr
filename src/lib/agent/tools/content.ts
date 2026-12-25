@@ -25,7 +25,7 @@ function pathBase(p: string): string {
 const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
 
 interface ResolvedDeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file'
+  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
   id: string
   title: string
   path?: string
@@ -59,6 +59,10 @@ export async function performDeletes(
       if (it.kind === 'memory') {
         if (it.path?.startsWith('memories/')) await repo.deleteMemory(it.id)
         else await repo.removeBrainNode(it.id)
+      } else if (it.kind === 'design') {
+        const { deleteDesignSystem } = await import('@/lib/design/store')
+        const d = deleteDesignSystem(repo.vaultDir, it.id)
+        if (!d.ok) throw new Error(d.error)
       } else if (it.kind === 'task') await repo.deleteTask(it.id)
       else if (it.kind === 'chat') await repo.deleteChat(it.id)
       else if (it.kind === 'file') {

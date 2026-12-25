@@ -56,8 +56,10 @@ describe('registerBuiltinTools', () => {
         'convert_markdown',
         'copy_asset',
         'create_content',
+        'create_design_system',
         'create_skill',
         'create_task',
+        'delete_design_system',
         'delete_skill',
         'delete_vault_items',
         'edit_file',
@@ -65,6 +67,7 @@ describe('registerBuiltinTools', () => {
         'list_assets',
         'list_chats',
         'list_content',
+        'list_design_systems',
         'list_files',
         'list_processes',
         'list_tasks',
@@ -74,6 +77,7 @@ describe('registerBuiltinTools', () => {
         'read_attachment',
         'read_chat',
         'read_content',
+        'read_design_system',
         'read_file',
         'read_skill',
         'request_capability',
@@ -85,13 +89,14 @@ describe('registerBuiltinTools', () => {
         'stop_process',
         'update_content',
         'update_plan',
+        'update_design_system',
         'update_skill',
         'update_tasks',
         'view_attachment',
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(44)
+    expect(builtinTools({ repo })).toHaveLength(49)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -111,6 +116,7 @@ describe('registerBuiltinTools', () => {
       'list_assets',
       'list_chats',
       'list_content',
+      'list_design_systems',
       'list_files',
       'list_processes',
       'list_tasks',
@@ -118,6 +124,7 @@ describe('registerBuiltinTools', () => {
       'read_attachment',
       'read_chat',
       'read_content',
+      'read_design_system',
       'read_file',
       'read_skill',
       'request_capability',

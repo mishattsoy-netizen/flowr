@@ -409,7 +409,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(46)
+    expect(m.toolLists[0]).toHaveLength(51)
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -560,7 +560,7 @@ describe('chat route — plain answers and transcripts', () => {
 
   it('temp chats write nothing to disk and use the client-supplied history', async () => {
     const m = scriptedModel([{ deltas: ['ok'] }])
-    const { chat } = handlers(m.client)
+    const { chat } = handlers(m.client, { contextWindow: 32000 })
     const res = await chat(
       postJson('http://localhost/api/ai/chat', {
         prompt: 'temp question',
@@ -583,10 +583,10 @@ describe('chat route — plain answers and transcripts', () => {
 
   it('honours a per-request maxHops: the last hop is offered no tools', async () => {
     const m = scriptedModel([{ toolCalls: [toolCall('c1', 'list_tasks')] }, { deltas: ['Final without tools'] }])
-    const { chat } = handlers(m.client, { retryDelaysMs: [1, 1] })
+    const { chat } = handlers(m.client, { retryDelaysMs: [1, 1], contextWindow: 32000 })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(46)
+    expect(m.toolLists[0]).toHaveLength(51)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })
@@ -803,7 +803,7 @@ describe('chat route — auto-compress persistence', () => {
       { deltas: ['Answer one'] }, // real answer
       { text: 'Persisted summary of early chat' }, // post-turn persistent compress
     ])
-    const { chat } = handlers(m.client, { contextWindow: 1200 })
+    const { chat } = handlers(m.client, { contextWindow: 1900 })
     const res = await chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'help me now' }))
     const { frames, done } = await readSse(res)
     expect(done).toBe(true)
@@ -831,7 +831,7 @@ describe('chat route — auto-compress persistence', () => {
 
     // next turn: history = persisted summary + turns after the covered prefix (h1/h2 gone from the prompt)
     const m2 = scriptedModel([{ deltas: ['ok'] }])
-    const second = handlers(m2.client)
+    const second = handlers(m2.client, { contextWindow: 32000 })
     await readSse(await second.chat(postJson('http://localhost/api/ai/chat', { chatId: existing.id, prompt: 'next question' })))
     const firstCall = m2.snapshots[0]
     expect(firstCall[1]).toEqual({ role: 'user', content: '[Summary of the earlier conversation]\n\nPersisted summary of early chat' })

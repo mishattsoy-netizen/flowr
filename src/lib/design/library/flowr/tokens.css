@@ -1,0 +1,21 @@
+:root {
+  --fr-app: #141413;
+  --fr-surface: #1C1B1A;
+  --fr-panel: #1F1E1D;
+  --fr-bone-100: #E9E9E2;
+  --fr-bone-70: #9B9A93;
+  --fr-bone-35: #5E5D59;
+  --fr-bone-10: #2A2927;
+  --fr-bone-6: #222120;
+  --fr-brand: #CC3925;
+  --fr-brand-deep: #692D21;
+  --fr-brand-blue: #4DA3FF;
+  --fr-font-display: 'Iowan Old Style', Georgia, serif;
+  --fr-font-body: 'Inter', system-ui, sans-serif;
+  --fr-font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --fr-radius-control: 8px;
+  --fr-radius-card: 12px;
+  --fr-radius-panel: 16px;
+  --fr-radius-sheet: 24px;
+  --fr-hover-bg: rgba(233, 233, 226, 0.06);
+}

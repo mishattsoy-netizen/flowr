@@ -107,6 +107,24 @@ function toolStatusCore(name: string, args?: unknown): string {
       const s = clip(str(a.name), 32)
       return s ? `Preparing to remove skill “${s}”` : 'Preparing skill removal'
     }
+    case 'list_design_systems':
+      return 'Checking design systems'
+    case 'read_design_system': {
+      const s = clip(str(a.name), 32)
+      return s ? `Reading design system “${s}”` : 'Reading a design system'
+    }
+    case 'create_design_system': {
+      const s = clip(str(a.slug) || str(a.name), 32)
+      return s ? `Creating design system “${s}”` : 'Creating a design system'
+    }
+    case 'update_design_system': {
+      const s = clip(str(a.slug), 32)
+      return s ? `Updating design system “${s}”` : 'Updating a design system'
+    }
+    case 'delete_design_system': {
+      const s = clip(str(a.slug), 32)
+      return s ? `Preparing to remove design system “${s}”` : 'Preparing design system removal'
+    }
     case 'create_content': {
       const t = clip(str(a.title), 32)
       return t ? `Writing “${t}”` : 'Writing a note'
@@ -276,6 +294,16 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Updated a skill'
     case 'delete_skill':
       return 'Requested skill removal'
+    case 'list_design_systems':
+      return 'Listed design systems'
+    case 'read_design_system':
+      return 'Read a design system'
+    case 'create_design_system':
+      return 'Created a design system'
+    case 'update_design_system':
+      return 'Updated a design system'
+    case 'delete_design_system':
+      return 'Requested design system removal'
     case 'create_content':
       return 'Wrote a note'
     case 'update_content':
@@ -486,6 +514,7 @@ export function toolKind(name: string): ToolKind {
   if (name.includes('chat')) return 'chat'
   if (name.includes('asset') || name.includes('attachment')) return 'note'
   if (name.includes('skill')) return 'note'
+  if (name.includes('design_system')) return 'note'
   if (name === 'read_file' || name === 'write_file' || name === 'edit_file' || name === 'list_files' || name === 'export_document') return 'note'
   if (name.startsWith('run_') || name.startsWith('shell') || name.startsWith('command') || name.includes('process')) return 'command'
   return 'other'
@@ -643,7 +672,7 @@ export function parseSearchResults(text: string): WebResultItem[] {
 
 // ── Vault references (pills) ────────────────────────────────────────────────
 
-export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat' | 'file'
+export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat' | 'file' | 'design'
 
 export interface VaultRef {
   kind: VaultRefKind

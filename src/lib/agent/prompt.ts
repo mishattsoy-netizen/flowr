@@ -22,6 +22,12 @@ export interface SkillsIndexEntry {
   description: string
 }
 
+export interface DesignSystemsIndexEntry {
+  name: string
+  description: string
+  isDefault: boolean
+}
+
 export interface SystemPromptParts {
   /** Override for tests; defaults from the OS. */
   platform?: string
@@ -34,6 +40,7 @@ export interface SystemPromptParts {
   /** Settings → Personalization. */
   personalization?: { instructions?: string; aboutYou?: string } | null
   skills?: SkillsIndexEntry[]
+  designSystems?: DesignSystemsIndexEntry[]
   /** Names of the tools registered for this turn (the "Available tools" line and the tool-gated rules). */
   toolNames?: string[]
 }
@@ -222,6 +229,19 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
     sections.push(`## Skills\n${header}\n${skillLines.join('\n')}`)
   }
 
+  const designLines = (parts.designSystems ?? [])
+    .filter((d) => d && d.name?.trim())
+    .map((d) => {
+      const desc = (d.description ?? '').trim()
+      const short = desc.length > SKILL_DESCRIPTION_MAX_CHARS ? `${desc.slice(0, SKILL_DESCRIPTION_MAX_CHARS)}…` : desc
+      return `- ${d.name.trim()}${d.isDefault ? ' (default)' : ''}${short ? ` — ${short}` : ''}`
+    })
+  if (designLines.length) {
+    sections.push(
+      `## Design systems\nDesign systems installed in the vault (design/<slug>/). For any visual deliverable read the matching one with read_design_system and follow it — the default applies when the user has no preference.\n${designLines.join('\n')}`,
+    )
+  }
+
   const rules = toolRules(tools)
   sections.push(toolNames.length ? `${rules}\n- Available tools right now: ${toolNames.join(', ')}` : rules)
 
@@ -235,6 +255,7 @@ export interface CollectSystemPromptDeps {
   userName?: string
   personalization?: { instructions?: string; aboutYou?: string } | null
   skills?: SkillsIndexEntry[]
+  designSystems?: DesignSystemsIndexEntry[]
   toolNames?: string[]
   platform?: string
 }
@@ -258,6 +279,7 @@ export async function collectSystemPrompt(deps: CollectSystemPromptDeps): Promis
     agentsMd,
     personalization: deps.personalization,
     skills: deps.skills,
+    designSystems: deps.designSystems,
     toolNames: deps.toolNames,
   })
 }

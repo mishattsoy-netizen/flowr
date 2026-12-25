@@ -8,6 +8,7 @@ import {
   CircleDashed,
   File,
   FileText,
+  Palette,
   Folder,
   LayoutDashboard,
   Layers,
@@ -42,6 +43,7 @@ const KIND_ICON: Record<VaultRefKind, LucideIcon> = {
   plugin: Puzzle,
   chat: MessageSquare,
   file: File,
+  design: Palette,
 }
 
 interface EntityLike {
@@ -108,7 +110,7 @@ export function openVaultRef(kind: VaultRefKind, path?: string, title?: string, 
       st.setActiveEntityId('tracker')
       return
     }
-    if (kind === 'plugin' || kind === 'skill') {
+    if (kind === 'plugin' || kind === 'skill' || kind === 'design') {
       st.openModal({ kind: 'settings', tab: 'plugins' } as never)
       return
     }

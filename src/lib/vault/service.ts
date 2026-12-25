@@ -10,6 +10,7 @@ import { readEnv as readVaultEnv } from './env';
 import { cleanupOrphanAttachments, cleanupTempAttachments } from './attachments';
 import type { VaultEvent } from './watch';
 import { seedBundledSkills } from '@/lib/skills/install';
+import { seedBundledDesignSystems } from '@/lib/design/library';
 
 /**
  * Process-wide vault singleton for the Next server (one writer process owns
@@ -168,6 +169,7 @@ export async function getVault(): Promise<VaultService | null> {
     }
     try {
       seedBundledSkills(dir);
+      seedBundledDesignSystems(dir);
     } catch (err) {
       console.error('[skills] seeding failed:', err instanceof Error ? err.message : err);
     }
