@@ -20,7 +20,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden h-full w-full">
         {/* Fixed Top Buttons */}
-        <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
+        <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
           <div className="flex items-center w-full rounded-[var(--radius-small)] pl-[8px] pr-[3px] h-7">
             <div className="w-[14px] shrink-0 flex items-center justify-center">
               <Plus strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)]" />
@@ -38,7 +38,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
 
         {/* Tree Skeletons */}
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden pt-2">
-          <div className="px-4 mb-6 shrink-0">
+          <div className="px-[10px] mb-6 shrink-0">
             <div className="pl-2 mb-1.5 flex items-center h-6">
               <Skeleton className="h-2 w-16 rounded-sm bg-[var(--bone-5)]" />
             </div>
@@ -50,7 +50,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
             ))}
           </div>
 
-          <div className="px-4 mb-6 shrink-0">
+          <div className="px-[10px] mb-6 shrink-0">
             <div className="pl-2 mb-1.5 flex items-center h-6">
               <Skeleton className="h-2 w-20 rounded-sm bg-[var(--bone-5)]" />
             </div>
@@ -77,7 +77,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden h-full w-full">
         {/* Fixed Top Buttons */}
-        <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
+        <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
           <div className="flex items-center w-full rounded-[var(--radius-small)] pl-[8px] pr-[3px] h-7">
             <div className="w-[14px] shrink-0 flex items-center justify-center">
               <CheckSquare strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)]" />
@@ -100,7 +100,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
         </div>
 
         <div className="flex-1 flex flex-col min-h-0 px-3 pt-3 space-y-7">
-          <div className="space-y-4 px-4">
+          <div className="space-y-4 px-[10px]">
             <Skeleton className="h-2.5 w-16 rounded-sm bg-[var(--bone-5)] uppercase" />
             <div className="space-y-1">
               {[1, 2].map(i => (
@@ -110,7 +110,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
               ))}
             </div>
           </div>
-          <div className="space-y-4 px-4">
+          <div className="space-y-4 px-[10px]">
             <Skeleton className="h-2.5 w-20 rounded-sm bg-[var(--bone-5)] uppercase" />
             <div className="space-y-1 flex flex-wrap gap-2">
               {[1, 2, 3, 4].map(i => (
@@ -128,7 +128,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden h-full w-full">
         {/* Fixed Top Buttons */}
-        <div className="flex flex-col gap-[1px] px-4 pt-1.5 pb-0 shrink-0">
+        <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
           <div className="flex items-center w-full rounded-[var(--radius-small)] pl-[8px] pr-[3px] h-7">
             <div className="w-[14px] shrink-0 flex items-center justify-center">
               <Pen strokeWidth={2} className="w-3.5 h-3.5 text-[var(--bone-70)]" />
@@ -144,7 +144,7 @@ export function SidebarSkeleton({ collapsed, inferredEntityId }: { collapsed?: b
           <div className="h-px bg-transparent -mx-[10px] mt-[10px] mb-0" />
         </div>
 
-        <div className="flex-1 flex flex-col min-h-0 px-4 pt-3 space-y-7">
+        <div className="flex-1 flex flex-col min-h-0 px-[10px] pt-3 space-y-7">
           <div className="space-y-4">
             <Skeleton className="h-2.5 w-20 rounded-sm bg-[var(--bone-5)] uppercase" />
             <div className="space-y-1">
