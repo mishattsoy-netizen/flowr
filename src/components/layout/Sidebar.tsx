@@ -452,6 +452,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const sidebarCtxId = splitViewActive
     ? (((splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat') ? 'chat' : 'home')
     : (sidebarTab === 'chat' ? 'chat' : 'dashboard');
+  /** The chat view itself is focused (not just the Chat sidebar section being open). */
+  const chatViewFocused = splitViewActive ? sidebarCtxId === 'chat' : activeEntityId === 'chat';
+  const chatSurfaceActive = sidebarCtxId === 'chat' && chatViewFocused;
 
   const toggleSidebar = useStore(state => state.toggleSidebar);
   const toggleSidebarPinned = useStore(state => state.toggleSidebarPinned);
@@ -495,6 +498,16 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const cachedDisplayName = useStore(state => state.cachedDisplayName);
   const setCachedDisplayName = useStore(state => state.setCachedDisplayName);
   const sidebarDisplayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || cachedDisplayName || 'Guest';
+
+  useEffect(() => {
+    // Fullscreen: the sidebar follows the viewed tab — chat (or Memory) shows the Chat sidebar;
+    // any other page shows the Home sidebar, so only the focused view is highlighted.
+    // Split view keeps its column-focus pill behavior.
+    if (!splitViewActive) {
+      const next = activeEntityId === 'chat' || activeEntityId === 'brain' ? 'chat' : 'home';
+      if (sidebarTab !== next) useStore.getState().setSidebarTab(next);
+    }
+  }, [splitViewActive, activeEntityId, sidebarTab]);
 
   useEffect(() => {
     if (user) {
@@ -1468,7 +1481,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       // Chat flags (pendingNewChat / isTempChat / activeChatId) stay
                       // set while viewing Memory so returning to Chat restores the last
                       // surface — but only highlight chat rows when chat is active.
-                      const chatSurfaceActive = sidebarCtxId === 'chat';
                       const newChatActive = chatSurfaceActive && pendingNewChat;
                       const tempChatActive = chatSurfaceActive && isTempChat && !pendingNewChat;
                       return (
@@ -1636,7 +1648,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                         "sidebar-item-row group flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[3px] h-8 border border-transparent",
                                         isSelected
                                           ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                                          : (sidebarCtxId === 'chat' && activeChatId === conv.id && !isTempChat && !pendingNewChat)
+                                          : (chatSurfaceActive && activeChatId === conv.id && !isTempChat && !pendingNewChat)
                                             ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
                                             : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]"
                                       )}
