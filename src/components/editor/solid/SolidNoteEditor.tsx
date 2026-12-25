@@ -1204,10 +1204,9 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
               titleScrolled && 'pointer-events-auto',
             )}
           >
-            <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
             {/* Capped width, trimmed with a fade instead of an ellipsis. */}
             <span className="relative w-[min(45%,420px)] shrink-0">
-              <span className="block overflow-hidden whitespace-nowrap text-[13.5px] font-medium text-[var(--bone-100)]">
+              <span className="block overflow-hidden whitespace-nowrap text-[15px] font-medium text-[var(--bone-100)]">
                 {title || 'Untitled'}
               </span>
               <span
