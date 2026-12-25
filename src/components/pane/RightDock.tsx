@@ -135,15 +135,32 @@ function PanelHeader({
   )
 }
 
-function RestoreChip({ label, icon, onRestore }: { label: string; icon: React.ReactNode; onRestore: () => void }) {
+function ClosedBar({
+  id,
+  icon,
+  title,
+  onShow,
+}: {
+  id: DockPanelId
+  icon: React.ReactNode
+  title: string
+  onShow: () => void
+}) {
   return (
     <button
       type="button"
-      onClick={onRestore}
-      className="inline-flex h-[26px] shrink-0 items-center gap-1 rounded-[6px] bg-[var(--bone-6)] px-2 text-[11.5px] font-medium leading-none text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+      onClick={onShow}
+      aria-label={`Show ${title}`}
+      data-dock-panel={id}
+      data-dock-state="closed"
+      className="group flex h-8 w-full min-w-0 shrink-0 items-center gap-1.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] pl-2.5 pr-2 text-left transition-colors hover:border-[var(--bone-15)]"
     >
-      {icon}
-      {label}
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-[var(--bone-35)]">{icon}</span>
+      <span className="shrink-0 text-[12.5px] font-medium text-[var(--bone-60)]">{title}</span>
+      <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--bone-30)]">hidden</span>
+      <span className="shrink-0 text-[11.5px] font-medium text-[var(--bone-35)] transition-colors group-hover:text-[var(--bone-70)]">
+        Show
+      </span>
     </button>
   )
 }
@@ -214,7 +231,8 @@ export function WorkspaceDock() {
     setDragging(id)
     document.documentElement.classList.add('flowr-cursor-row-resize')
     document.body.style.userSelect = 'none'
-    const onMove = (ev: MouseEvent) => setDockPanel(id, { fraction: startFrac + (startY - ev.clientY) / height, open: true })
+    const onMove = (ev: MouseEvent) =>
+      setDockPanel(id, { fraction: startFrac + (startY - ev.clientY) / height, open: true, hidden: false })
     const onUp = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
@@ -260,28 +278,12 @@ export function WorkspaceDock() {
     })
   }
 
-  if (dock.terminal.hidden && dock.plan.hidden) {
-    return (
-      <div ref={rootRef} className="flex shrink-0 items-center gap-1">
-        <RestoreChip
-          label="Plan & Tasks"
-          icon={<ListChecks className="h-3 w-3" strokeWidth={2} />}
-          onRestore={() => reopenDockPanel('plan')}
-        />
-        <RestoreChip
-          label="Terminal"
-          icon={<Terminal className="h-3 w-3" strokeWidth={2} />}
-          onRestore={() => reopenDockPanel('terminal')}
-        />
-      </div>
-    )
-  }
-
   const cardClass =
     'relative flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)]'
 
-  const handleGutter = (id: DockPanelId, open: boolean) => {
-    if (!open) return null
+  // The 8 px gutter above each dock always stays (collapsed or closed), so the gap between the
+  // workspace card / plan / terminal never collapses and the resize bar always has its slot.
+  const handleGutter = (id: DockPanelId) => {
     const state = dragging === id ? 'drag' : hovered === id ? 'hover' : 'idle'
     return (
       <div
@@ -299,18 +301,21 @@ export function WorkspaceDock() {
 
   const renderPanel = (id: DockPanelId, p: DockPanelState) => {
     if (p.hidden) {
-      return (
-        <RestoreChip
+      return id === 'terminal' ? (
+        <ClosedBar
           key={id}
-          label={id === 'terminal' ? 'Terminal' : 'Plan & Tasks'}
-          icon={
-            id === 'terminal' ? (
-              <Terminal className="h-3 w-3" strokeWidth={2} />
-            ) : (
-              <ListChecks className="h-3 w-3" strokeWidth={2} />
-            )
-          }
-          onRestore={() => reopenDockPanel(id)}
+          id="terminal"
+          icon={<Terminal className="h-3.5 w-3.5" strokeWidth={2} />}
+          title="Terminal"
+          onShow={() => reopenDockPanel('terminal')}
+        />
+      ) : (
+        <ClosedBar
+          key={id}
+          id="plan"
+          icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2} />}
+          title="Plan & Tasks"
+          onShow={() => reopenDockPanel('plan')}
         />
       )
     }
@@ -323,7 +328,6 @@ export function WorkspaceDock() {
           : `${commands.length} command${commands.length === 1 ? '' : 's'}${running ? ` · ${running} running` : ''}`
       return (
         <div key={id} className="flex shrink-0 flex-col">
-          {handleGutter('terminal', p.open)}
           <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="terminal">
             <PanelHeader
               icon={<Terminal className="h-3.5 w-3.5" strokeWidth={2} />}
@@ -414,7 +418,6 @@ export function WorkspaceDock() {
       .join(' · ')
     return (
       <div key={id} className="flex shrink-0 flex-col">
-        {handleGutter('plan', p.open)}
         <div className={cardClass} style={p.open ? { height: heightPx } : undefined} data-dock-panel="plan">
           <PanelHeader
             icon={<ListChecks className="h-3.5 w-3.5" strokeWidth={2} />}
@@ -490,10 +493,13 @@ export function WorkspaceDock() {
     )
   }
 
-  // Stacked under the workspace column: Plan & Tasks first, Terminal at the bottom.
+  // Stacked under the workspace column: Plan & Tasks first, Terminal at the bottom. Every slot
+  // (open, collapsed or closed) is preceded by its 8 px gutter so the gaps stay constant.
   return (
     <div ref={rootRef} className="flex shrink-0 flex-col">
+      {handleGutter('plan')}
       {renderPanel('plan', dock.plan)}
+      {handleGutter('terminal')}
       {renderPanel('terminal', dock.terminal)}
     </div>
   )
