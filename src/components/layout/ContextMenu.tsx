@@ -42,7 +42,7 @@ function MenuShortcutKeys({ items, closeMenu }: { items: MenuItem[]; closeMenu: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const key = e.key.toLowerCase();
       const hit = itemsRef.current.find(
         (it) => it.kbd && it.kbd.toLowerCase() === key && !it.hidden && !it.isDivider && it.onClick,
       );
