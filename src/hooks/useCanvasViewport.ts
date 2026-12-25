@@ -38,12 +38,17 @@ export function useCanvasViewport(
   );
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
+  // Which brain the current `viewport` state belongs to. Without this the mirror
+  // effect below wrote the OLD brain's viewport under the NEW brainId on the render where
+  // brainId changes (including null → id while the brain loads), clobbering the stored
+  // pan/zoom before the re-seed effect could read it — opening the canvas reset to 100%.
+  const viewportBrainRef = useRef<string | null>(brainId ?? null);
 
   // Mirror viewport into the store (keyed by brain) so it survives the next
   // remount. Done in an effect, not inside the setViewport updater, to keep
   // the updater pure (StrictMode double-invokes updaters).
   useEffect(() => {
-    if (brainId) setBrainViewport(brainId, viewport);
+    if (brainId && viewportBrainRef.current === brainId) setBrainViewport(brainId, viewport);
   }, [viewport, brainId, setBrainViewport]);
 
   // Re-seed when the brain changes (switching brains) so each brain keeps its
@@ -52,6 +57,7 @@ export function useCanvasViewport(
   // doesn't clobber the seeded value on mount.
   const didMountRef = useRef(false);
   useEffect(() => {
+    viewportBrainRef.current = brainId ?? null;
     if (!didMountRef.current) { didMountRef.current = true; return; }
     setViewport(brainId ? useStore.getState().brainViewportByBrain[brainId] ?? { x: 0, y: 0, scale: 1 } : { x: 0, y: 0, scale: 1 });
   }, [brainId]);

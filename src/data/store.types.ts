@@ -639,6 +639,10 @@ export interface AppState {
   // reset to origin + 100%.
   brainViewportByBrain: Record<string, { x: number; y: number; scale: number }>;
   setBrainViewport: (brainId: string, viewport: { x: number; y: number; scale: number }) => void;
+  // Brain page sub-view (cards / grid / map). Not persisted — session memory so
+  // returning to the Brain lands back on the Map instead of resetting to Cards.
+  memoryView: 'cards' | 'grid' | 'map';
+  setMemoryView: (view: 'cards' | 'grid' | 'map') => void;
   setShowTempNotice: (show: boolean) => void;
 
   // Actions

@@ -381,6 +381,11 @@ export const useStore = create<AppState>()(
         set(s => ({
           brainViewportByBrain: { ...s.brainViewportByBrain, [brainId]: viewport },
         })),
+      // Brain page sub-view (cards / grid / map). Not persisted — session memory so
+      // returning to the Brain from another page lands back on the Map (with its pan/zoom)
+      // instead of always resetting to Cards.
+      memoryView: 'cards',
+      setMemoryView: (view) => set({ memoryView: view }),
       tempChatGreeting: "Write like nobody's listening.",
       isAIAssistantExtended: true,
       isAILoading: false,

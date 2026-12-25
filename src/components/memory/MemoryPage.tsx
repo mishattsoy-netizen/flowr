@@ -266,7 +266,10 @@ export function MemoryPage() {
   const [status, setStatus] = useState<MemoryStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>('cards');
+  // Cards / grid / map is remembered for the session: leaving the Brain and coming back lands
+  // on the same sub-view (so the Map's pan/zoom is right there), not always on Cards.
+  const view = useStore((s) => s.memoryView);
+  const setView = useStore((s) => s.setMemoryView);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [pendingBusy, setPendingBusy] = useState<string | null>(null);
@@ -335,7 +338,7 @@ export function MemoryPage() {
   const openCreate = () => {
     setEditMemory(null);
     setCreating(true);
-    setView((v) => (v === 'map' ? 'cards' : v));
+    if (useStore.getState().memoryView === 'map') setView('cards');
   };
 
   const openEdit = (memory: MemoryRecord) => {
