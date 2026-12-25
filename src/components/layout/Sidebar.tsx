@@ -2,6 +2,7 @@
 
 import { useStore, generateId } from '@/data/store';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
+import { updateAppearance } from '@/data/appearanceSettings';
 import { useChatStore } from '@/data/chatStore';
 import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
@@ -448,7 +449,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const isTabsHeaderVisible = useStore(state => state.isTabsHeaderVisible);
   const { theme: currentTheme, setTheme, resolvedTheme } = useTheme();
   const toggleTheme = useCallback(() => {
-    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+    const next = resolvedTheme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    // Keep Settings → Appearance colour mode in flowr.yaml in step with the sidebar toggle.
+    void updateAppearance({ theme: next });
   }, [resolvedTheme, setTheme]);
   const toggleFavorite = useStore(state => state.toggleFavorite);
   const storeWorkspaces = useStore(state => state.spaces);

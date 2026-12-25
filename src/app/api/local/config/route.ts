@@ -426,8 +426,8 @@ export async function PUT(req: Request): Promise<Response> {
         nextApp.theme = a.theme;
       }
       if (a.accent !== undefined) {
-        if (typeof a.accent !== 'string' || !['blue', 'red', 'green', 'amber', 'purple', 'pink'].includes(a.accent)) {
-          return fail(400, 'ui.appearance.accent must be blue, red, green, amber, purple or pink.');
+        if (typeof a.accent !== 'string' || !['blue', 'violet', 'cyan', 'amber', 'red', 'graphite'].includes(a.accent)) {
+          return fail(400, 'ui.appearance.accent must be blue, violet, cyan, amber, red or graphite.');
         }
         nextApp.accent = a.accent;
       }

@@ -229,7 +229,7 @@ export const FlowrConfig = z
         appearance: z
           .object({
             theme: z.enum(['dark', 'light', 'auto']).default('dark'),
-            accent: z.enum(['blue', 'red', 'green', 'amber', 'purple', 'pink']).default('blue'),
+            accent: z.enum(['blue', 'violet', 'cyan', 'amber', 'red', 'graphite']).default('blue'),
             font: z.enum(['sans', 'serif']).default('sans'),
             sidebar_density: z.enum(['comfortable', 'compact']).default('comfortable'),
             reduce_motion: z.boolean().default(false),

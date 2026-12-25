@@ -100,7 +100,7 @@ with rollback. Settings pages stop hand-rolling fetch/debounce.
 **Test**: route round-trip; delete without confirm when flag off; startup destination.
 **Commit**: `feat(settings): wire General profile, startup and delete confirmation`
 
-### Task B.2: Appearance — accent, font, sidebar density, reduce motion (dark-safe)
+### Task B.2: Appearance — accent, font, sidebar density, reduce motion (dark-safe) ✅ done
 Decision 5b: the settings that work in the current dark theme come first; colour mode + light
 mode are their own task (B.4).
 - New `src/data/appearanceSettings.ts` (same shape as `islandSettings.ts`) → reads

@@ -722,6 +722,32 @@ html[data-interface-size="big"] {
 .sidebar-root span {
   translate: 0 0.7px;
 }
+
+/* Appearance → Sidebar density: compact rows are shorter than the default 32px (h-8) rows.
+   Unlayered rules beat Tailwind's @layer utilities, so no !important is needed. */
+html[data-sidebar-density="compact"] .sidebar-root .sidebar-item-row {
+  height: 28px;
+}
+html[data-sidebar-density="compact"] .sidebar-root .sidebar-item-row svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Appearance → Reduce motion: turn off animations and transitions app-wide (status shimmer,
+   popup/sidebar motion, sliding pills). Kept unlayered so it wins over component transitions. */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion="true"] .shimmer-text::after,
+html[data-reduce-motion="true"] .rec-bar,
+html[data-reduce-motion="true"] .status-dots span {
+  animation: none !important;
+}
 /* Chat rows wrap their title in nested spans — only the outer span should be nudged (no double 1.4px shift). */
 .sidebar-root span span {
   translate: none;

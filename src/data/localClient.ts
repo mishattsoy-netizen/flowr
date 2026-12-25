@@ -101,7 +101,7 @@ export interface LocalConfigState {
     confirm_delete?: boolean
     appearance?: {
       theme?: 'dark' | 'light' | 'auto'
-      accent?: 'blue' | 'red' | 'green' | 'amber' | 'purple' | 'pink'
+      accent?: 'blue' | 'violet' | 'cyan' | 'amber' | 'red' | 'graphite'
       font?: 'sans' | 'serif'
       sidebar_density?: 'comfortable' | 'compact'
       reduce_motion?: boolean

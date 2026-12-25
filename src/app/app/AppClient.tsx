@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } from '@/data/vaultSync';
 import { useStore } from '@/data/store';
 import { loadRuntimeSettings, readLastEntity, rememberLastEntity, resolveStartupEntityId } from '@/data/runtimeSettings';
+import { loadAppearance } from '@/data/appearanceSettings';
 import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
 
@@ -87,6 +88,8 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
     let stopRemember: (() => void) | undefined;
 
     (async () => {
+      // Settings → Appearance (accent, font, density, reduce motion) applies as soon as config lands.
+      void loadAppearance();
       try {
         await hydrateFromVault();
       } catch (err) {
