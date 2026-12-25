@@ -64,10 +64,16 @@ export function ActivityIsland() {
   const mode = useChatStore((s) => s.mode);
   const activeEntityId = useStore((s) => s.activeEntityId);
   const splitViewActive = useStore((s) => s.splitViewActive);
+  const splitActiveColumn = useStore((s) => s.splitActiveColumn);
+  const splitViewLeftId = useStore((s) => s.splitViewLeftId);
+  const splitViewRightId = useStore((s) => s.splitViewRightId);
   /** The chat the user is actually looking at right now (chat view open on it). */
   const viewingChatId = activeEntityId === "chat" && mode === "chat" ? activeChatId : null;
   /** Fullscreen chat has its own status/approval UI — the island only shows outside it (split view keeps it). */
   const hideForChat = activeEntityId === "chat" && !splitViewActive;
+  /** In split view the island lives on the chat sidebar tab only; hide it on the Home tab. */
+  const activeSplitColId = splitActiveColumn === "right" ? splitViewRightId : splitViewLeftId;
+  const hideForSplitSidebar = splitViewActive && activeSplitColId !== "chat";
 
   // Chats whose turn finished in the background while the user was elsewhere.
   const [readyChats, setReadyChats] = useState<Record<string, { title: string; at: number }>>({});
@@ -252,7 +258,7 @@ export function ActivityIsland() {
     [stopChat],
   );
 
-  if (!enabled || hideForChat) return null;
+  if (!enabled || hideForChat || hideForSplitSidebar) return null;
 
   const { shown, more } = topIslandItems(orderedItems, showAll ? orderedItems.length : ROW_LIMIT);
   const top = orderedItems[0] ?? null;
