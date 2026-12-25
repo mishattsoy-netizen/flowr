@@ -966,7 +966,9 @@ describe('chat route — reliability (stop, continue, retry, journal)', () => {
       readEnv: () => ({}),
       sessions,
       memoryReview: null,
-      engineOptions: { retryDelaysMs: [1, 1] },
+      // Roomier context: the system prompt + tools sit close to the default 8192 window, and these
+      // reliability tests assert on the history that reaches the model, not on pruning.
+      engineOptions: { retryDelaysMs: [1, 1], contextWindow: 32000 },
     }
   }
 

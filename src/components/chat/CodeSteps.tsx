@@ -122,8 +122,10 @@ function CodeRow({
       </span>
       <span
         className={cn(
-          'min-w-0 flex-1 truncate text-[var(--bone-90)]',
-          step.mono ? 'font-mono text-[12px]' : 'font-sans text-[13px]',
+          'min-w-0 flex-1 truncate',
+          step.mono
+            ? 'rounded-[4px] bg-[var(--bone-5)] px-1 py-[1px] font-mono text-[12px] text-[var(--bone-50)]'
+            : 'font-sans text-[13px] text-[var(--bone-90)]',
         )}
         title={step.subject}
       >

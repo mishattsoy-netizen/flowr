@@ -96,7 +96,9 @@ function linkToken(label: string, rawTarget: string): StepToken[] {
   return [{ t: 'text', text: `${label} ` }, { t: 'path', text: target }]
 }
 
-function tokenizeLine(line: string): StepToken[] {
+function tokenizeLine(rawLine: string): StepToken[] {
+  // Internal jargon from tool results ("Pill: [name](flowr:file/…)") never reaches the UI.
+  const line = rawLine.replace(/(^|\s)Pill:\s*/g, '$1')
   const tokens: StepToken[] = []
   let last = 0
   TOKEN_RE.lastIndex = 0

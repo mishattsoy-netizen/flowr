@@ -50,3 +50,14 @@ describe('stepTextLines (step citations: pills for Flowr items, mono paths for f
     expect(joined).toEqual(['line one', 'line two'])
   })
 })
+
+describe('stepTextLines: Pill label cleanup', () => {
+  it('drops the internal "Pill:" label from open_in_split results', () => {
+    const lines = stepTextLines('Opened document.pdf in the right side pane (the Focus tab).\nPill: [document.pdf](flowr:file/assets/documents/x/document.pdf)')
+    const joined = lines.map((l) => l.tokens.map((t) => (t.t === 'text' ? t.text : t.t === 'path' ? t.text : t.title)).join(''))
+    expect(joined[0]).toBe('Opened document.pdf in the right side pane (the Focus tab).')
+    expect(joined[1]).toBe('assets/documents/x/document.pdf')
+    expect(lines[1].tokens).toEqual([{ t: 'path', text: 'assets/documents/x/document.pdf' }])
+    expect(stepTextLines('Opened x. Pill: [x](flowr:file/assets/x.pdf)')[0].tokens.some((t) => t.t === 'text' && /Pill:/.test(t.text))).toBe(false)
+  })
+})

@@ -154,7 +154,8 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
           : target.kind === 'preview'
             ? `<${url}>`
             : `[${title}](flowr:file/${target.path})`
-      return `Opened ${title} in the right side pane (${keep ? 'a new tab' : 'the Focus tab'}). Pill: ${pill}`
+      return `Opened ${title} in the right side pane (${keep ? 'a new tab' : 'the Focus tab'}).
+${pill}`
     },
   }
 

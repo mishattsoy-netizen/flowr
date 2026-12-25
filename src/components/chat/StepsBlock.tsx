@@ -652,7 +652,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
                 </span>
               </Tooltip>
             ) : null}
-            {showHint ? <span className="text-[14px] text-[var(--bone-60)]">{hint}</span> : null}
+            {showHint ? <StepText text={hint} className="min-w-0 text-[14px] text-[var(--bone-60)]" /> : null}
             {singleTask ? <VaultRefPill kind="task" title={pills[0].title} status={pills[0].status} /> : null}
             {noteRef ? <VaultRefPill kind="note" title={noteRef.title} path={noteRef.path} /> : null}
             {brainRefs.map((r, i) => (
