@@ -428,7 +428,7 @@ function MissingFile({ path, onRecheck }: { path: string; onRecheck: () => void 
         </div>
         <div className="flex flex-col items-center gap-2">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--bone-90)]">This file isn&apos;t here anymore</p>
-          <p className="max-w-full break-all rounded-[5px] bg-[var(--bone-6)] px-[5.5px] py-[1.5px] font-mono text-[12.5px] leading-relaxed text-[var(--bone-70)] [box-decoration-break:clone]">
+          <p className="max-w-full break-all rounded-[5px] bg-[var(--bone-6)] px-[5.5px] py-[1.5px] font-mono text-[12.5px] font-normal leading-relaxed text-[var(--bone-70)] [box-decoration-break:clone]">
             {path}
           </p>
           <p className="max-w-[360px] text-[12.5px] leading-relaxed text-[var(--bone-35)]">
