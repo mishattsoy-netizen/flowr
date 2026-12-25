@@ -517,9 +517,30 @@ export function TableChrome({ editor }: { editor: Editor }) {
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [settingsMenu, setSettingsMenu] = useState<TableSettingsState | null>(null);
+  const [settingsSubPos, setSettingsSubPos] = useState<{ left: number; top: number } | null>(null);
   // One floating popup at a time — opening a table menu closes any other open popup.
   usePopupLayer(menu !== null, () => setMenu(null));
   usePopupLayer(settingsMenu !== null, () => setSettingsMenu(null));
+
+  // Table settings submenu: anchor to the hovered row, flush with the parent menu (same rule as
+  // every other submenu), clamped inside the viewport.
+  useEffect(() => {
+    const sub = settingsMenu?.sub;
+    if (!sub || !settingsMenu) { setSettingsSubPos(null); return; }
+    const menuEl = settingsMenuRef.current;
+    const row = menuEl?.querySelector<HTMLElement>(`[data-settings-row="${sub}"]`);
+    if (!menuEl || !row) return;
+    const width = 210;
+    const flip = settingsMenu.x + menuEl.offsetWidth - 4 + width > window.innerWidth - 8;
+    const left = flip
+      ? Math.max(8, settingsMenu.x + 4 - width)
+      : settingsMenu.x + menuEl.offsetWidth - 4;
+    const top = Math.max(8, Math.min(
+      settingsMenu.y + row.offsetTop - 4,
+      window.innerHeight - 120,
+    ));
+    setSettingsSubPos({ left, top });
+  }, [settingsMenu]);
   const [tableDrag, setTableDrag] = useState<TableDragState | null>(null);
   const [cornerHot, setCornerHot] = useState(false);
   const [resizeStrip, setResizeStrip] = useState<ResizeStrip | null>(null);
@@ -1866,7 +1887,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
           <div
             ref={menuRef}
             data-popup-state="open"
-            className="flowr-menu flowr-menu-roomy fixed z-[130] w-[210px]"
+            className="flowr-menu fixed z-[130] w-[210px]"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -1921,18 +1942,6 @@ export function TableChrome({ editor }: { editor: Editor }) {
       {settingsMenu
         ? (() => {
             const table = settingsMenu.table;
-            const menuWidth = 196;
-            const subWidth = 168;
-            const subY = clamp(
-              settingsMenu.y + (settingsMenu.sub === 'align' ? 30 : 62),
-              8,
-              Math.max(8, window.innerHeight - 132),
-            );
-            const subX = clamp(
-              settingsMenu.x + menuWidth + 4,
-              8,
-              Math.max(8, window.innerWidth - subWidth - 8),
-            );
             return (
               <div className="pointer-events-auto">
                 <div
@@ -1947,7 +1956,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   role="menu"
                   aria-label="Table settings"
                   data-popup-state="open"
-                  className="flowr-menu flowr-menu-roomy fixed z-[130] w-[210px]"
+                  className="flowr-menu fixed z-[130] w-[210px]"
                   style={{ left: settingsMenu.x, top: settingsMenu.y }}
                   onMouseDown={(e) => e.stopPropagation()}
                 >
@@ -1955,6 +1964,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   <button
                     type="button"
                     role="menuitem"
+                    data-settings-row="align"
                     className="flowr-menu-item"
                     onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'align' } : prev))}
                     onClick={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'align' } : prev))}
@@ -1965,6 +1975,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   <button
                     type="button"
                     role="menuitem"
+                    data-settings-row="borders"
                     className="flowr-menu-item"
                     onMouseEnter={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'borders' } : prev))}
                     onClick={() => setSettingsMenu((prev) => (prev ? { ...prev, sub: 'borders' } : prev))}
@@ -2033,13 +2044,13 @@ export function TableChrome({ editor }: { editor: Editor }) {
                     <span className="flex-1">Delete table</span>
                   </button>
                 </div>
-                {settingsMenu.sub ? (
+                {settingsMenu.sub && settingsSubPos ? (
                   <div
                     role="menu"
                     aria-label={settingsMenu.sub === 'align' ? 'Table alignment' : 'Table borders'}
                     data-popup-state="open"
-                    className="flowr-menu flowr-menu-roomy fixed z-[131] w-[210px]"
-                    style={{ left: subX, top: subY }}
+                    className="flowr-menu fixed z-[131] w-[210px]"
+                    style={{ left: settingsSubPos.left, top: settingsSubPos.top }}
                     onMouseDown={(e) => e.stopPropagation()}
                   >
                     {settingsMenu.sub === 'align'
@@ -2065,7 +2076,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                           >
                             <span className="flex-1">{label}</span>
                             {settingsAlign === value ? (
-                              <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                              <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
                             ) : null}
                           </button>
                         ))
@@ -2091,7 +2102,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                           >
                             <span className="flex-1">{label}</span>
                             {settingsBorder === value ? (
-                              <Check className="h-3.5 w-3.5 text-[#4DA3FF]" strokeWidth={2.4} />
+                              <Check className="flowr-menu-check h-3.5 w-3.5" strokeWidth={2.4} />
                             ) : null}
                           </button>
                         ))}

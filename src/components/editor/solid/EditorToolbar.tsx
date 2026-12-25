@@ -117,7 +117,7 @@ function FloatingMenu({
       />
       <div
         ref={ref}
-        className="flowr-menu flowr-menu-roomy fixed z-[130] overflow-hidden"
+        className="flowr-menu fixed z-[130] overflow-hidden"
         data-popup-state="open"
         style={{ left: pos.left, top: pos.top, width }}
         onMouseDown={(e) => e.stopPropagation()}
@@ -485,6 +485,11 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
         ? 'justify'
         : 'left';
   const anyList = editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList') || editor.isActive('dashedList');
+  // The Lists button shows the list type that is actually active, like every other toolbar button.
+  const ActiveListIcon = editor.isActive('orderedList') ? ListOrdered
+    : editor.isActive('dashedList') ? ListMinus
+    : editor.isActive('taskList') ? ListChecks
+    : List;
 
   const transform =
     position.placement === 'top' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)';
@@ -583,7 +588,7 @@ export function EditorToolbar({ editor, position }: EditorToolbarProps) {
               'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]',
           )}
         >
-          <List className="h-4 w-4" strokeWidth={2.2} />
+          <ActiveListIcon className="h-4 w-4" strokeWidth={2.2} />
           <ChevronDown className="h-3 w-3 opacity-70" strokeWidth={2.2} />
         </button>
         <button

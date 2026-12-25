@@ -2,6 +2,7 @@
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckSquare,
   Code,
@@ -156,17 +157,17 @@ export function SlashMenu({
 
   let lastCategory = '';
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="listbox"
       aria-label="Insert block"
-      className="flowr-menu flowr-menu-roomy fixed z-[140] overflow-hidden"
+      className="flowr-menu fixed z-[140] overflow-hidden"
       data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <ScrollFade className="max-h-[300px] overflow-y-auto flowr-menu-scroll">
+      <ScrollFade className="flex max-h-[300px] flex-col gap-[var(--menu-gap)] overflow-y-auto flowr-menu-scroll">
         {filtered.length === 0 ? (
           <div className="px-3 py-4 text-center text-[12.5px] text-[var(--bone-60)]">
             No matching blocks
@@ -178,9 +179,7 @@ export function SlashMenu({
             return (
               <div key={it.id}>
                 {header ? (
-                  <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--bone-60)]">
-                    {header}
-                  </div>
+                  <div className="flowr-menu-label">{header}</div>
                 ) : null}
                 <button
                   type="button"
@@ -204,7 +203,8 @@ export function SlashMenu({
           })
         )}
       </ScrollFade>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -292,17 +292,17 @@ export function NewMentionMenu({
       ? Math.max(8, state.y - 318)
       : state.y + 8;
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="listbox"
       aria-label="Mention vault item"
-      className="flowr-menu flowr-menu-roomy fixed z-[140] overflow-hidden"
+      className="flowr-menu fixed z-[140] overflow-hidden"
       data-popup-state="open"
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <ScrollFade className="max-h-[280px] overflow-y-auto flowr-menu-scroll">
+      <ScrollFade className="flex max-h-[280px] flex-col gap-[var(--menu-gap)] overflow-y-auto flowr-menu-scroll">
         {items.length === 0 ? (
           <div className="px-3 py-4 text-center text-[12.5px] text-[var(--bone-60)]">
             No matches
@@ -336,6 +336,7 @@ export function NewMentionMenu({
           ))
         )}
       </ScrollFade>
-    </div>
+    </div>,
+    document.body,
   );
 }

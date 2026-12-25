@@ -377,28 +377,39 @@ export function ContextMenu() {
   }, [contextMenu, closeContextMenu, vaultOptionsPath]);
 
   useEffect(() => {
-    if (contextMenu && ref.current) {
-      const rect = ref.current.getBoundingClientRect();
-      const padding = 12;
-      let x = contextMenu.x;
-      let y = contextMenu.y;
+    const el = ref.current;
+    if (contextMenu && el) {
+      // Place from layout size (offsetWidth/Height) — never the animated rect — and re-place
+      // whenever the menu's own height changes (e.g. the vault list arriving after first open),
+      // so a menu that opens upward always sits above its trigger.
+      const place = () => {
+        const width = el.offsetWidth;
+        const height = el.offsetHeight;
+        const padding = 12;
+        let x = contextMenu.x;
+        let y = contextMenu.y;
 
-      // Shift menu upwards if it's the spaces menu (footer trigger)
-      if (contextMenu.source === 'spaces') {
-        y -= (rect.height + padding);
-      }
+        // Shift menu upwards if it's the spaces menu (footer trigger)
+        if (contextMenu.source === 'spaces') {
+          y -= (height + padding);
+        }
 
-      if (x + rect.width > window.innerWidth - padding) {
-        x = window.innerWidth - rect.width - padding;
-      }
-      if (y + rect.height > window.innerHeight - padding) {
-        y = window.innerHeight - rect.height - padding;
-      }
-      if (y < padding) {
-        y = padding;
-      }
-      
-      setAdjustedPos({ x, y });
+        if (x + width > window.innerWidth - padding) {
+          x = window.innerWidth - width - padding;
+        }
+        if (y + height > window.innerHeight - padding) {
+          y = window.innerHeight - height - padding;
+        }
+        if (y < padding) {
+          y = padding;
+        }
+
+        setAdjustedPos((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
+      };
+      place();
+      const ro = new ResizeObserver(place);
+      ro.observe(el);
+      return () => ro.disconnect();
     } else if (contextMenu) {
       setAdjustedPos({ x: contextMenu.x, y: contextMenu.y });
     } else if (!presence.mounted) {

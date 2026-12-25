@@ -2495,7 +2495,7 @@ a:focus:not(:focus-visible),
   /* One selected-checkmark colour for every menu/picker (see .flowr-menu-check). */
   --menu-check: #4DA3FF;
   --menu-item-height: 30px;
-  --menu-item-pad-y: 5px;
+  --menu-item-pad-y: 4px;
   --menu-item-pad-x: 10px;
   --menu-item-gap: 10px;
   --menu-item-radius: 8px;
@@ -2523,7 +2523,7 @@ a:focus:not(:focus-visible),
   gap: var(--menu-item-gap);
   width: 100%;
   min-height: var(--menu-item-height);
-  padding: calc(var(--menu-item-pad-y) + 1px) var(--menu-item-pad-x) var(--menu-item-pad-y);
+  padding: var(--menu-item-pad-y) var(--menu-item-pad-x);
   border-radius: var(--menu-item-radius);
   font-size: var(--menu-item-font-size);
   line-height: 1.25;
@@ -2547,9 +2547,6 @@ a:focus:not(:focus-visible),
   opacity: .65;
 }
 .flowr-menu-item:hover svg, .popup-item:hover svg { opacity: .85; }
-/* Editor popups get a roomier row gap (4px) than the compact default (2px). */
-.flowr-menu.flowr-menu-roomy { --menu-gap: 4px; }
-
 /* Chip button inside a row / tab / card (close X, kebab "…"): always the right-end slot,
    equal 4px inset on every side of the 30px row (22px chip), radius scaled to the inset. */
 .chip-btn {
@@ -2564,8 +2561,9 @@ a:focus:not(:focus-visible),
 }
 .chip-btn:hover, .chip-btn[data-active="true"] { background-color: var(--hover-bg); color: var(--bone-100); }
 /* A chip inside a menu row: row padding-x is 10px, pull by 6px so the chip sits 4px from the edge. */
-/* Also pull 2px vertically so the 30px row keeps the chip inset at 4px top/bottom too. */
-.flowr-menu-item .chip-btn, .flowr-menu-item-danger .chip-btn { margin: -2px -6px -2px auto; }
+/* Chip inside a menu row: row padding-x is 10px, pull 6px so the chip sits 4px from the right edge
+   (row is 30px tall, chip 22px → 4px top/bottom as well). */
+.flowr-menu-item .chip-btn, .flowr-menu-item-danger .chip-btn { margin: 0 -6px 0 auto; }
 
 .flowr-menu-item .menu-muted { color: var(--bone-60); }
 .flowr-menu-item:hover .menu-muted { color: var(--bone-100); }

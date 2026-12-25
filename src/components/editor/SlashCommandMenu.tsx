@@ -155,11 +155,11 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
   return (
     <div
       ref={menuRef}
-      className="fixed z-[150] flowr-menu flowr-menu-roomy w-[280px] max-h-[340px] flex flex-col overflow-hidden"
+      className="fixed z-[150] flowr-menu w-[280px] max-h-[340px] flex flex-col overflow-hidden"
       data-popup-state="open"
       style={{ left: position.x, top: position.y }}
     >
-      <ScrollFade className="flex-1 overflow-y-auto scrollbar-thin">
+      <ScrollFade className="flex flex-1 flex-col gap-[var(--menu-gap)] overflow-y-auto flowr-menu-scroll">
         {groupedCommands.length === 0 && (
           <div className="px-3.5 py-4 text-center text-sm text-muted-foreground">No results</div>
         )}
