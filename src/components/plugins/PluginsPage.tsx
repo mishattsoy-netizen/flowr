@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { usePopupLayer, usePopupPresence } from '@/components/ui/menu'
 import { cn } from "@/lib/utils";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
@@ -94,6 +95,8 @@ const ADD_BUTTON =
 function AddPluginMenu({ onAction }: { onAction: (a: { title: string; description: string }) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const presence = usePopupPresence(open);
+  usePopupLayer(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -127,8 +130,8 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         <Plus className="h-4 w-4" strokeWidth={2} />
         <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-90")} strokeWidth={2} />
       </button>
-      {open ? (
-        <div role="menu" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+      {presence.mounted ? (
+        <div role="menu" data-popup-state={presence.state} className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
           {ADD_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id] ?? Plus;
             return (

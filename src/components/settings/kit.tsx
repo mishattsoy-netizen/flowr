@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ScrollFade } from "@/components/ui/ScrollFade";
+import { usePopupLayer, usePresenceValue } from "@/components/ui/menu";
 import { Check, ChevronRight, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -479,6 +480,9 @@ export function Select({
   const close = useCallback(() => setOpen(false), []);
   useFloatingDismiss(open, close, btnRef, menuRef);
   useEscapeClose(open, close);
+  const presence = usePresenceValue(open ? pos : null);
+  const menuPos = presence.value;
+  usePopupLayer(open, close);
 
   const openMenu = () => {
     if (disabled || !btnRef.current) return;
@@ -557,12 +561,13 @@ export function Select({
           strokeWidth={2}
         />
       </button>
-      {open && pos
+      {presence.mounted && menuPos
         ? createPortal(
             <div
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
-              style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
+              data-popup-state={presence.state}
+              style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <ScrollFade role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {options.map((o, i) => {
@@ -632,6 +637,9 @@ export function RowMenu({
   const close = useCallback(() => setOpen(false), []);
   useFloatingDismiss(open, close, btnRef, menuRef);
   useEscapeClose(open, close);
+  const presence = usePresenceValue(open ? pos : null);
+  const menuPos = presence.value;
+  usePopupLayer(open, close);
 
   const toggle = () => {
     if (open) return close();
@@ -667,12 +675,13 @@ export function RowMenu({
       >
         <MoreVertical className="h-4 w-4" strokeWidth={2} />
       </button>
-      {open && pos
+      {presence.mounted && menuPos
         ? createPortal(
             <div
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
-              style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight }}
+              data-popup-state={presence.state}
+              style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <ScrollFade role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
                 {items.map((it) => (

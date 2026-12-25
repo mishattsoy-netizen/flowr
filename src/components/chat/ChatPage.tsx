@@ -52,7 +52,7 @@ import {
 } from '@/lib/scrollMemory'
 import { Tooltip } from '@/components/layout/Tooltip'
 import { useSurfaceId } from '@/components/layout/SurfaceContext'
-import { usePopupPresence } from '@/components/ui/menu'
+import { usePopupLayer, usePopupPresence } from '@/components/ui/menu'
 import { AIAvatar } from '@/components/assistant/components/AIAvatar'
 import {
   useChatStore,
@@ -984,6 +984,7 @@ export default function ChatPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const historyPopup = usePopupPresence(historyOpen)
+  usePopupLayer(historyOpen, () => setHistoryOpen(false))
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const stickyPromptTextRef = useRef<HTMLSpanElement>(null)

@@ -9,7 +9,7 @@ import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
-import { usePresenceValue } from '@/components/ui/menu';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { Portal } from '@/components/layout/Portal';
 import { create } from 'zustand';
 
@@ -113,6 +113,11 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const [newItemPopup, setNewItemPopup] = useState<{ x: number; y: number } | null>(null);
   const [columnPicker, setColumnPicker] = useState<{ x: number; y: number } | null>(null);
   const columnPickerPresence = usePresenceValue(columnPicker);
+  const newItemPresence = usePresenceValue(newItemPopup);
+  usePopupLayer(newItemPopup !== null, () => setNewItemPopup(null));
+  usePopupLayer(columnPicker !== null, () => setColumnPicker(null));
+  useEscapeClose(newItemPopup !== null, () => setNewItemPopup(null));
+  useEscapeClose(columnPicker !== null, () => setColumnPicker(null));
 
   const columnDragOver = useStore(s => s.columnDragOver);
   const isDragOver = columnDragOver === column;
@@ -450,12 +455,13 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
 
 
       {/* New-item popup */}
-      {newItemPopup && (
+      {newItemPresence.mounted && newItemPresence.value && (
         <Portal>
-          <div className="fixed inset-0 z-[9998]" onClick={() => setNewItemPopup(null)} />
+          {newItemPopup && <div className="fixed inset-0 z-[9998]" onClick={() => setNewItemPopup(null)} />}
           <div
-            className="fixed z-[9999] popup-glass-small min-w-[160px] flex flex-col gap-[2px] [-webkit-app-region:no-drag]"
-            style={{ left: newItemPopup.x, top: newItemPopup.y }}
+            className="fixed z-[9999] flowr-menu min-w-[160px] [-webkit-app-region:no-drag]"
+            data-popup-state={newItemPresence.state}
+            style={{ left: newItemPresence.value.x, top: newItemPresence.value.y }}
           >
             {([
               { type: 'note' as const, label: 'Note', icon: FileText },

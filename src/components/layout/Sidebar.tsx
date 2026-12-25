@@ -18,6 +18,7 @@ import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, P
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { isDesktop } from '@/lib/env';
 import { useDeferredLoading } from '@/hooks/use-deferred-loading';
@@ -627,9 +628,19 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     newPageCloseTimer.current = window.setTimeout(() => {
       setNewPagePopupPos(null);
       newPageCloseTimer.current = null;
-    }, 200);
+    }, 150);
   };
   const [profilePopupPos, setProfilePopupPos] = useState<{ x: number, y?: number, bottom?: number, width: number } | null>(null);
+  // One floating popup at a time: opening any sidebar popup closes the others.
+  usePopupLayer(newPagePopupPos !== null, () => setNewPagePopupPos(null));
+  usePopupLayer(chatMenuOpenId !== null, () => setChatMenuOpenId(null));
+  usePopupLayer(profilePopupPos !== null, () => setProfilePopupPos(null));
+  const newPagePresence = usePresenceValue(newPagePopupPos);
+  const chatMenuPresence = usePresenceValue(chatMenuOpenId ? chatMenuPos : null);
+  const profilePresence = usePresenceValue(profilePopupPos);
+  useEscapeClose(newPagePopupPos !== null, () => setNewPagePopupPos(null));
+  useEscapeClose(chatMenuOpenId !== null, () => setChatMenuOpenId(null));
+  useEscapeClose(profilePopupPos !== null, () => setProfilePopupPos(null));
   const [vaultIconAnchor, setVaultIconAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState<Record<string, boolean>>({});
   const chatEditInputRef = useRef<HTMLInputElement>(null);
@@ -2340,12 +2351,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       {effectiveCollapsed && compactBottomRail}
 
 
-      {chatMenuOpenId && (
+      {chatMenuPresence.mounted && chatMenuPresence.value && (
         <>
-          <div className="fixed inset-0 z-[299]" onClick={() => setChatMenuOpenId(null)} />
+          {chatMenuOpenId && <div className="fixed inset-0 z-[299]" onClick={() => setChatMenuOpenId(null)} />}
           <div
-            className="fixed z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
-            style={{ left: chatMenuPos.x, top: chatMenuPos.y }}
+            className="fixed z-[300] flowr-menu min-w-[160px]"
+            data-popup-state={chatMenuPresence.state}
+            style={{ left: chatMenuPresence.value.x, top: chatMenuPresence.value.y }}
           >
             <button
               onClick={() => {
@@ -2376,7 +2388,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               {chatConversations.find(c => c.id === chatMenuOpenId)?.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
             </button>
             <button
-              onClick={() => { setChatEditingId(chatMenuOpenId); setChatEditTitle(chatConversations.find(c => c.id === chatMenuOpenId)?.title ?? ''); setChatMenuOpenId(null); }}
+              onClick={() => { if (chatMenuOpenId) { setChatEditingId(chatMenuOpenId); setChatEditTitle(chatConversations.find(c => c.id === chatMenuOpenId)?.title ?? ''); } setChatMenuOpenId(null); }}
               className="popup-item"
             >
               <Pencil strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
@@ -2384,14 +2396,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">R</span>
             </button>
             <button
-              onClick={() => { if (!requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
+              onClick={() => { if (chatMenuOpenId && !requestDeleteChat(chatMenuOpenId)) setChatConfirmDeleteId(chatMenuOpenId); setChatMenuOpenId(null); }}
               className="popup-item-danger"
             >
               <Trash2 strokeWidth={2} className="w-[18px] h-[18px] shrink-0" />
               Delete
               <span className="ml-auto pl-3 text-[11px] leading-none text-[var(--bone-35)]">Backspace</span>
             </button>
-            {selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
+            {chatMenuOpenId && selectedSidebarIds.length > 1 && selectedSidebarIds.includes(chatMenuOpenId) && (
               <button
                 onClick={() => {
                   requestDelete({ entityIds: [...selectedSidebarIds], isChat: true });
@@ -2406,10 +2418,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           </div>
         </>
       )}
-      {newPagePopupPos && (
+      {newPagePresence.mounted && newPagePresence.value && (
         <div
-          className="fixed z-[300] popup-glass-small min-w-[196px] flex flex-col gap-0.5 p-1.5"
-          style={{ left: newPagePopupPos.x, top: newPagePopupPos.y }}
+          className="fixed z-[300] flowr-menu min-w-[196px]"
+          data-popup-state={newPagePresence.state}
+          style={{ left: newPagePresence.value.x, top: newPagePresence.value.y }}
           onMouseEnter={keepNewPagePopup}
           onMouseLeave={scheduleCloseNewPagePopup}
         >
@@ -2440,12 +2453,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           onClose={() => setVaultIconAnchor(null)}
         />
       )}
-      {profilePopupPos && (
+      {profilePresence.mounted && profilePresence.value && (
         <>
-          <div className="fixed inset-0 z-[299]" onClick={() => setProfilePopupPos(null)} />
+          {profilePopupPos && <div className="fixed inset-0 z-[299]" onClick={() => setProfilePopupPos(null)} />}
           <div
-            className="fixed z-[300] popup-glass-small flex flex-col gap-[2px]"
-            style={{ left: profilePopupPos.x, bottom: profilePopupPos.bottom, width: profilePopupPos.width }}
+            className="fixed z-[300] flowr-menu"
+            data-popup-state={profilePresence.state}
+            style={{ left: profilePresence.value.x, bottom: profilePresence.value.bottom, width: profilePresence.value.width }}
           >
             {user?.email && (
               <div className="px-3 pt-1 pb-1 text-[12px] font-medium text-[var(--bone-30)] select-none truncate">

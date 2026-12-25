@@ -5,6 +5,7 @@ import { requestDeleteSpace } from '@/data/deleteActions';
 import { ChevronDown, Plus, Check, MoreVertical, Star, Edit2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect } from 'react';
+import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 
 export function SpaceSwitcher() {
   const spaces = useStore(s => s.spaces);
@@ -15,6 +16,10 @@ export function SpaceSwitcher() {
   const [open, setOpen] = useState(false);
   const [optionsOpenFor, setOptionsOpenFor] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const presence = usePopupPresence(open);
+  const closeAll = () => { setOpen(false); setOptionsOpenFor(null); };
+  useEscapeClose(open, closeAll);
+  usePopupLayer(open, closeAll);
 
   const active = spaces.find(w => w.id === activeSpaceId) ?? spaces[0];
 
@@ -41,8 +46,8 @@ export function SpaceSwitcher() {
         />
       </button>
 
-      {open && (
-        <div className="absolute left-3 right-3 top-full mt-1 z-50 bg-panel border border-border rounded-[var(--radius-medium)] shadow-lg py-1 overflow-hidden">
+      {presence.mounted && (
+        <div data-popup-state={presence.state} className="flowr-menu absolute left-3 right-3 top-full mt-1 z-50 overflow-hidden">
           {spaces.map(ws => (
             <div key={ws.id} className="relative">
               <div
@@ -73,7 +78,7 @@ export function SpaceSwitcher() {
 
               {/* Options popover */}
               {optionsOpenFor === ws.id && (
-                <div className="absolute right-0 top-0 z-[60] bg-panel border border-border rounded-[var(--radius-medium)] shadow-lg py-1 min-w-[160px]"
+                <div data-popup-state="open" className="flowr-menu absolute right-0 top-0 z-[60] min-w-[160px]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button

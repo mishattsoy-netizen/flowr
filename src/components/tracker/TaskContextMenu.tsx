@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
 import { TAG_SWATCHES } from '@/lib/palette';
+import { usePopupLayer } from '@/components/ui/menu';
 import { Toggle } from '@/components/ui/Toggle';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { getEntityIcon } from '@/data/icons';
@@ -231,6 +232,8 @@ export function TaskContextMenu({
     };
   }, [menu, close]);
 
+  usePopupLayer(!!menu, close);
+
   if (!menu || typeof document === 'undefined') return null;
 
   // Closes the entire context menu (for top-level actions).
@@ -269,11 +272,8 @@ export function TaskContextMenu({
   return createPortal(
     <div
       ref={ref}
-      className={cn(
-        "fixed popup-glass-small z-[9999] min-w-[180px] flex flex-col gap-[2px] shadow-2xl",
-        "origin-top-left transition-[opacity,transform] duration-100 ease-out",
-        ready ? "opacity-100 scale-100" : "opacity-0 scale-95"
-      )}
+      className={cn("fixed flowr-menu z-[9999] min-w-[180px]", !ready && "opacity-0")}
+      data-popup-state={ready ? "open" : undefined}
       style={{ top: pos.y, left: pos.x }}
       // Stop both: mousedown (so the document outside-click handler doesn't
       // close us) AND click — React portals bubble events to their React parent
@@ -323,7 +323,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'priority' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] shadow-2xl">
-            <div className="popup-glass-small flex flex-col gap-[2px] min-w-[140px]">
+            <div className="flowr-menu min-w-[140px]" data-popup-state="open">
               {(['high', 'medium', 'low'] as const).map(p => (
                 <button
                   key={p}
@@ -389,7 +389,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'moveTo' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[150px] shadow-2xl">
-            <div className="popup-glass-small flex flex-col gap-[2px]">
+            <div className="flowr-menu" data-popup-state="open">
               {MOVE_TARGETS.map(c => {
                 const isCurrent = c.id === commonColumn;
                 return (
@@ -735,7 +735,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'workspace' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
-            <ScrollFade className="popup-glass-small flex flex-col gap-[2px] max-h-[240px] overflow-y-auto scrollbar-thin">
+            <ScrollFade className="flowr-menu max-h-[240px] overflow-y-auto" data-popup-state="open">
               <button
                 onClick={() => actSub(() => {
                   targetIds.forEach(id => updateTask(id, { entityId: null }));
@@ -805,7 +805,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'tag' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
-            <div className="popup-glass-small flex flex-col gap-[2px]">
+            <div className="flowr-menu" data-popup-state="open">
               <input
                 type="text"
                 placeholder="Tag..."
@@ -903,7 +903,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'colorTag' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] shadow-2xl">
-            <div className="popup-glass-small flex flex-col gap-2 min-w-[160px]">
+            <div className="flowr-menu min-w-[160px]" data-popup-state="open">
               <button
                 onClick={() => actSub(() => {
                   targetIds.forEach(id => updateTask(id, { color: '' }));

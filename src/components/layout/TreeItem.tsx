@@ -9,6 +9,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { IconPicker } from './IconPicker';
 import { Tooltip } from './Tooltip';
+import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { attachClosestEdge, type Edge, extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge';
 import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview';
@@ -858,6 +859,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   const [tempTitle, setTempTitle] = React.useState(entity.title);
   const [iconPickerAnchor, setIconPickerAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [plusPopupPos, setPlusPopupPos] = useState<{ x: number; y: number } | null>(null);
+  const plusPresence = usePresenceValue(plusPopupPos);
+  usePopupLayer(plusPopupPos !== null, () => setPlusPopupPos(null));
+  useEscapeClose(plusPopupPos !== null, () => setPlusPopupPos(null));
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = editingEntity?.id === entity.id && editingEntity?.source === 'sidebar';
@@ -1203,12 +1207,13 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       {isFolder && children.length > 0 && !!isExpanded && !isLastChildExpandedFolderWithChildren && (
         <AfterFolderSpacer folderId={entity.id} depth={depth} spaceId={entity.spaceId} />
       )}
-      {plusPopupPos && createPortal(
+      {plusPresence.mounted && plusPresence.value && createPortal(
         <>
-          <div className="fixed inset-0 z-[299]" onClick={(e) => { e.stopPropagation(); setPlusPopupPos(null); }} />
+          {plusPopupPos && <div className="fixed inset-0 z-[299]" onClick={(e) => { e.stopPropagation(); setPlusPopupPos(null); }} />}
           <div
-            className="fixed z-[300] popup-glass-small min-w-[160px] flex flex-col gap-[2px]"
-            style={{ left: plusPopupPos.x, top: plusPopupPos.y }}
+            className="fixed z-[300] flowr-menu min-w-[160px]"
+            data-popup-state={plusPresence.state}
+            style={{ left: plusPresence.value.x, top: plusPresence.value.y }}
             onClick={(e) => e.stopPropagation()}
           >
             {[

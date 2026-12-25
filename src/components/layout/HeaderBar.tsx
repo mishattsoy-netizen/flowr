@@ -21,7 +21,7 @@ import { Tooltip } from './Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
-import { MenuSearch, MenuSection, usePresenceValue } from '@/components/ui/menu';
+import { MenuSearch, MenuSection, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -589,6 +589,9 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const [columnPicker, setColumnPicker] = useState<{ column: 'left' | 'right'; x: number; y: number; contentOnly?: boolean } | null>(null);
   const newTabPresence = usePresenceValue(newItemPopup);
   const columnPickerPresence = usePresenceValue(columnPicker);
+  usePopupLayer(mainMenu !== null, () => setMainMenu(null));
+  usePopupLayer(newItemPopup !== null, () => setNewItemPopup(null));
+  usePopupLayer(columnPicker !== null, () => setColumnPicker(null));
 
   // â”€â”€â”€ Drag-to-reorder (push-aside model) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // The array order is FIXED during drag. The dragged tab is translated to follow

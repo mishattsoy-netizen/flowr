@@ -43,7 +43,7 @@ import { Tooltip } from '@/components/layout/Tooltip'
 import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
 import { ScrollFade } from '@/components/ui/ScrollFade';
-import { MenuBackHeader, MenuSearch, MenuSection, useEscapeClose, usePopupPresence } from '@/components/ui/menu';
+import { MenuBackHeader, MenuSearch, MenuSection, useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import {
   PASTE_TEXT_CHARS,
   PASTE_TEXT_LINES,
@@ -431,6 +431,8 @@ export function Composer(props: ComposerProps) {
   const [agentOpen, setAgentOpen] = useState(false)
   const [effortPos, setEffortPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
   const [agentPos, setAgentPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
+  // Only one floating popup at a time: opening this menu closes any other open popup.
+  usePopupLayer(openMenu !== null, () => setOpenMenu(null))
   // Escape closes an open submenu first; with only the main menu open it closes the menu.
   useEscapeClose(openMenu !== null, () => {
     if (effortOpen || agentOpen) {
@@ -689,6 +691,8 @@ export function Composer(props: ComposerProps) {
     if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
     if (which === 'effort' ? effortOpen : agentOpen) return
     if (subOpenTimer.current) clearTimeout(subOpenTimer.current)
+    // Instant switch: with the other submenu already open, hover swaps straight over.
+    if (effortOpen || agentOpen) { openSubNow(which, row); return }
     subOpenTimer.current = setTimeout(() => {
       subOpenTimer.current = null
       openSubNow(which, row)
@@ -703,7 +707,7 @@ export function Composer(props: ComposerProps) {
       setAgentOpen(false)
       setEffortPos(null)
       setAgentPos(null)
-    }, 200)
+    }, 150)
   }
   const submenuStay = () => {
     if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }

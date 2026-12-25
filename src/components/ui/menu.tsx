@@ -56,6 +56,46 @@ export function usePresenceValue<T>(value: T | null): { mounted: boolean; state:
   return { ...presence, value: value ?? last.current }
 }
 
+// ── One floating popup at a time ─────────────────────────────────────────────
+// Every menu / picker / popover claims the single floating layer while open. Claiming closes
+// whichever other popup held the layer, so two unrelated popups can never be open together.
+type PopupLayerEntry = { close: () => void }
+const popupLayers = new Map<symbol, PopupLayerEntry>()
+
+/** Claims the floating layer, closing any other open popup. Returns the layer id. */
+export function claimPopupLayer(close: () => void): symbol {
+  const others = [...popupLayers.values()]
+  popupLayers.clear()
+  for (const entry of others) {
+    try {
+      entry.close()
+    } catch {
+      /* popup already unmounted */
+    }
+  }
+  const id = Symbol('popup-layer')
+  popupLayers.set(id, { close })
+  return id
+}
+
+export function releasePopupLayer(id: symbol): void {
+  popupLayers.delete(id)
+}
+
+/**
+ * Keeps only one floating popup open: while `open` is true this popup holds the layer, and any
+ * popup that opens later closes it. Use in every menu / picker / popover host.
+ */
+export function usePopupLayer(open: boolean, onClose: () => void): void {
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    if (!open) return
+    const id = claimPopupLayer(() => closeRef.current())
+    return () => releasePopupLayer(id)
+  }, [open])
+}
+
 /** Escape closes the popup (ignores the key when an inner popup already handled it). */
 export function useEscapeClose(open: boolean, onClose: () => void): void {
   const cb = useRef(onClose)
@@ -166,7 +206,7 @@ export function MenuBackHeader({
  */
 export function useHoverSubmenu({
   openDelay = 90,
-  closeDelay = 200,
+  closeDelay = 150,
   onOpen,
   onClose,
 }: {

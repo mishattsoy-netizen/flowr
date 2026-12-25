@@ -8,7 +8,7 @@ import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, C
 import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
-import { usePopupPresence } from '@/components/ui/menu';
+import { usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
 
 interface MenuItem {
@@ -68,6 +68,7 @@ function MenuItemsList({
           key={i} 
           item={item} 
           isOpen={openIndex === i}
+          instantOpen={openIndex !== null}
           onOpen={() => setOpenIndex(i)}
           onClose={() => setOpenIndex((cur) => (cur === i ? null : cur))}
           closeMenu={closeMenu} 
@@ -81,6 +82,7 @@ function MenuItemsList({
 function MenuItemComponent({ 
   item, 
   isOpen,
+  instantOpen = false,
   onOpen,
   onClose,
   closeMenu, 
@@ -88,6 +90,8 @@ function MenuItemComponent({
 }: { 
   item: MenuItem; 
   isOpen: boolean;
+  /** Another submenu in this list is already open: open this one immediately on hover. */
+  instantOpen?: boolean;
   onOpen: () => void;
   onClose: () => void;
   closeMenu: () => void; 
@@ -147,13 +151,15 @@ function MenuItemComponent({
     if (!item.children) return;
     if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
     if (isOpen || openTimerRef.current) return;
+    // Instant switch: once a sibling submenu is showing, moving to another row swaps at once.
+    if (instantOpen) { openNow(); return; }
     openTimerRef.current = setTimeout(() => { openTimerRef.current = null; openNow(); }, 90);
   };
   const handleMouseLeave = () => {
     if (!item.children) return;
     if (openTimerRef.current) { clearTimeout(openTimerRef.current); openTimerRef.current = null; }
     if (!isOpen || closeTimerRef.current) return;
-    closeTimerRef.current = setTimeout(() => { closeTimerRef.current = null; onClose(); }, 200);
+    closeTimerRef.current = setTimeout(() => { closeTimerRef.current = null; onClose(); }, 150);
   };
 
   const handleToggle = (e: React.MouseEvent) => {
@@ -272,6 +278,8 @@ export function ContextMenu() {
 
   // Keep rendering the last menu for its exit animation after the store clears it.
   const presence = usePopupPresence(!!contextMenu);
+  // Only one floating popup may be open: opening this menu closes any other open popup.
+  usePopupLayer(!!contextMenu, closeContextMenu);
   const lastMenuRef = useRef(contextMenu);
   if (contextMenu) lastMenuRef.current = contextMenu;
   const menu = contextMenu ?? lastMenuRef.current;

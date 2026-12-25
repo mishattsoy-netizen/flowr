@@ -11,6 +11,7 @@ import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element
 import { shouldShowEmptyState } from './dragLogic';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 
 const DOT_CLASSES: Record<string, string> = {
   todo: 'bg-blue-500',
@@ -79,6 +80,9 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
 
 
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const sortPresence = usePopupPresence(isSortMenuOpen);
+  useEscapeClose(isSortMenuOpen, () => setIsSortMenuOpen(false));
+  usePopupLayer(isSortMenuOpen, () => setIsSortMenuOpen(false));
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -149,10 +153,11 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
               <ArrowUpDown className="w-3.5 h-3.5" strokeWidth={2.5} />
             </button>
           </Tooltip>
-          {isSortMenuOpen && typeof document !== 'undefined' && createPortal(
+          {sortPresence.mounted && typeof document !== 'undefined' && createPortal(
             <div
               ref={sortMenuRef}
-              className="fixed popup-glass-small z-[9999] min-w-[160px] flex flex-col gap-[3px] shadow-2xl"
+              data-popup-state={sortPresence.state}
+              className="fixed flowr-menu z-[9999] min-w-[160px]"
               style={{
                 top: (sortButtonRef.current?.getBoundingClientRect().bottom ?? 0) + 4,
                 left: (sortButtonRef.current?.getBoundingClientRect().right ?? 0) - 160,
@@ -170,7 +175,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                 )}
               >
                 <span>Manual sorting</span>
-                {currentSortMode === 'manual' && <Check className="w-3.5 h-3.5 shrink-0 text-[var(--bone-60)]" />}
+                {currentSortMode === 'manual' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
               </button>
               <button
                 type="button"
@@ -183,7 +188,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                 )}
               >
                 <span>Auto-sorting</span>
-                {currentSortMode === 'automatic' && <Check className="w-3.5 h-3.5 shrink-0 text-[var(--bone-60)]" />}
+                {currentSortMode === 'automatic' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
               </button>
               <button
                 type="button"
@@ -196,7 +201,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                 )}
               >
                 <span>Recently Added</span>
-                {currentSortMode === 'recently_added' && <Check className="w-3.5 h-3.5 shrink-0 text-[var(--bone-60)]" />}
+                {currentSortMode === 'recently_added' && <Check className="flowr-menu-check w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
               </button>
               {currentSortMode !== 'manual' && (
                 <>
