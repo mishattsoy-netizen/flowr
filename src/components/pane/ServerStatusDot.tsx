@@ -125,7 +125,7 @@ export function ServerStatusDot({ url }: { url: string }) {
         onMouseDown={(e) => e.stopPropagation()}
         className="flex h-[22px] w-[18px] shrink-0 items-center justify-center rounded-[5px] transition-colors hover:bg-[var(--hover-bg)]"
       >
-        <span className={cn('block h-[7px] w-[7px] rounded-full', DOT_CLASS[phase])} />
+        <span className={cn('block h-[6px] w-[6px] rounded-full', DOT_CLASS[phase])} />
       </button>
       {pos
         ? createPortal(
@@ -139,7 +139,7 @@ export function ServerStatusDot({ url }: { url: string }) {
             >
               {/* Status block */}
               <div className="flex items-start gap-2">
-                <span className={cn('mt-[5px] block h-[8px] w-[8px] shrink-0 rounded-full', DOT_CLASS[phase])} />
+                <span className={cn('mt-[5px] block h-[6px] w-[6px] shrink-0 rounded-full', DOT_CLASS[phase])} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] font-medium text-[var(--bone-95)]">
                     {label}
