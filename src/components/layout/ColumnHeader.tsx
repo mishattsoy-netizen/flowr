@@ -5,7 +5,7 @@ import { useTabPreview } from '@/components/layout/TabPreview';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, BookOpen, Pencil, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
+import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Lock, Globe } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -107,8 +107,6 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   const setColumnEntity = useStore(s => s.setColumnEntity);
   const addEntity = useStore(s => s.addEntity);
 
-  const isReadMode = useStore(s => !!s.readModeStates[entityId || '']);
-  const setReadMode = useStore(s => s.setReadMode);
   
   const isSidebarCollapsed = useStore(s => s.isSidebarCollapsed);
   const toggleCommandPalette = useStore(s => s.toggleCommandPalette);
@@ -221,21 +219,6 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
                   <MoreVertical className="w-4 h-4" />
                 </button>
               </Tooltip>
-
-              {entities.find(e => e.id === entityId)?.type === 'note' && (
-                <Tooltip content={isReadMode ? "Switch to Edit Mode" : "Switch to Reading Mode"}>
-                  <button
-                    onClick={e => { e.stopPropagation(); setReadMode(entityId, !isReadMode); }}
-                    className="flex items-center justify-center w-7 h-7 rounded-[var(--radius-medium)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-colors cursor-pointer z-20 shrink-0"
-                  >
-                    {isReadMode ? (
-                      <BookOpen className="w-4 h-4" />
-                    ) : (
-                      <Pencil className="w-4 h-4" />
-                    )}
-                  </button>
-                </Tooltip>
-              )}
             </div>
           )}
 
