@@ -217,7 +217,7 @@ export function SplitViewLayout() {
           <div className="flex-1 min-h-0 flex">
             <EntityPageRenderer entityId={splitViewLeftId} />
           </div>
-        ) : splitViewLeftId ? (
+        ) : splitViewLeftId && splitViewLeftId !== 'launcher' ? (
           <OverlayScrollbar className="flex-1 min-h-0" thumbOffsetRight={0} thumbRightClass="right-0">
             <EntityPageRenderer entityId={splitViewLeftId} />
           </OverlayScrollbar>

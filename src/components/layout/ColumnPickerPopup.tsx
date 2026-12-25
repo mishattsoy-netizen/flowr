@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Globe, Terminal, LayoutGrid, File, Frame } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { useBrowserTabsStore } from '@/data/browserTabsStore';
+import { useLauncherTabsStore } from '@/data/launcherTabsStore';
 import { getEntityIcon } from '@/data/icons';
 import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
@@ -85,12 +86,16 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
       onClose();
       return;
     }
-    useStore.getState().setColumnEntity(column, id);
+    useStore.getState().setColumnEntity(column, id === null ? 'launcher' : id);
     if (id) {
       const st = useStore.getState();
       if (!st.openTabIds.includes(id)) useStore.setState({ openTabIds: [...st.openTabIds, id] });
       useStore.getState().setActiveEntityId(id);
     } else {
+      // Launcher selected: open a new launcher tab in this workspace header.
+      const lt = useLauncherTabsStore.getState();
+      lt.hydrate();
+      lt.openTab();
       const st = useStore.getState();
       const other = column === 'left' ? st.splitViewRightId : st.splitViewLeftId;
       if (other) useStore.getState().setActiveEntityId(other);

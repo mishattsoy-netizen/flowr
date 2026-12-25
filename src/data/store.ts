@@ -487,8 +487,8 @@ export const useStore = create<AppState>()(
           if (state.splitViewRightId && !nextTabs.includes(state.splitViewRightId)) {
             nextTabs.push(state.splitViewRightId);
           }
-          // Browser is split-only: never carry it into the fullscreen tab list.
-          nextTabs = nextTabs.filter((id) => id !== 'browser');
+          // Browser + Launcher are split-only: never carry them into the fullscreen tab list.
+          nextTabs = nextTabs.filter((id) => id !== 'browser' && id !== 'launcher');
           const chatSide: 'left' | 'right' = state.splitViewLeftId === 'chat'
             ? 'left'
             : state.splitViewRightId === 'chat'
@@ -499,7 +499,7 @@ export const useStore = create<AppState>()(
           let focusedId = state.splitActiveColumn === 'right'
             ? (state.splitViewRightId ?? state.splitViewLeftId ?? state.activeEntityId)
             : (state.splitViewLeftId ?? state.splitViewRightId ?? state.activeEntityId);
-          if (focusedId === 'browser') {
+          if (focusedId === 'browser' || focusedId === 'launcher') {
             const docFallback = [...nextTabs].reverse().find((id) =>
               state.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
             );

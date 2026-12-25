@@ -60,7 +60,7 @@ export function RightPane() {
       // Chat-first split default: the toggle sets right = 'chat' when the left column isn't chat.
       // Keep that chat column even if the right pane still has persisted tabs (opening split from
       // Home shows a workspace column + a chat column, not two workspace columns).
-      if (main.splitViewRightId === 'chat') return
+      if (main.splitViewRightId === 'chat' || main.splitViewRightId === 'launcher') return;
       if (pane.hasContent()) {
         // Toggle split on: restore the pane's own active tab (ignore the toggle's default right id).
         // Cross-pane rule: if the restored active entity is what the left column shows, pick another tab.
@@ -89,6 +89,8 @@ export function RightPane() {
     // External changes to splitViewRightId (context menu, column picker, sidebar drops) → open a tab.
     // Read the latest value from the store (not the render closure) so effect re-runs never act on stale state.
     const currentRight = useStore.getState().splitViewRightId
+    // Launcher column: keep it showing the launcher placeholder, don't turn it into a pane target.
+    if (currentRight === 'launcher') return
     const desired = pane.desiredEntityId()
     if (currentRight && currentRight !== desired) {
       if (isPaneSurfaceId(currentRight)) {
@@ -108,6 +110,7 @@ export function RightPane() {
 
   const activeTab: PaneTab | null = activeId === FOCUS_TAB_ID ? null : (tabs.find((t) => t.id === activeId) ?? null)
   const activeTarget: PaneTarget | null = activeId === FOCUS_TAB_ID ? (focus?.target ?? null) : (activeTab?.target ?? null)
+  const isLauncherColumn = rightId === 'launcher'
   const surfaceId = rightId === 'chat' ? 'chat' : !activeTarget && rightId && isPaneSurfaceId(rightId) ? rightId : null
 
   const handleDrop = (e: React.DragEvent) => {
@@ -144,7 +147,15 @@ export function RightPane() {
 
       {/* ── Content ── */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {surfaceId ? (
+        {isLauncherColumn ? (
+          <ColumnPlaceholder
+            column="right"
+            onOpenEntity={(id) => {
+              if (isPaneSurfaceId(id)) useStore.setState({ splitViewRightId: id })
+              else usePaneStore.getState().openEntity(id, { keep: true })
+            }}
+          />
+        ) : surfaceId ? (
           <div className="flex min-h-0 flex-1">
             <EntityPageRenderer entityId={surfaceId} />
           </div>

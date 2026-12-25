@@ -250,7 +250,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
   useEffect(() => {
     // Browser is a split-only column surface — if persisted state (or an old exit) leaves it as
     // the fullscreen active entity, fall back to the last open note/canvas or Home.
-    if (splitViewActive || activeEntityId !== 'browser') return;
+    if (splitViewActive || (activeEntityId !== 'browser' && activeEntityId !== 'launcher')) return;
     const st = useStore.getState();
     const docFallback = [...st.openTabIds].reverse().find((id) =>
       st.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
@@ -259,7 +259,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
     useStore.setState({
       activeEntityId: fallback,
       activeTabId: fallback,
-      openTabIds: st.openTabIds.filter((id) => id !== 'browser'),
+      openTabIds: st.openTabIds.filter((id) => id !== 'browser' && id !== 'launcher'),
     });
   }, [splitViewActive, activeEntityId]);
 

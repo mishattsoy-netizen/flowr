@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, File, Globe, MoreVertical, Plus, X } from 'lucide-react'
+import { ChevronDown, File, Globe, LayoutGrid, MoreVertical, Plus, X } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
 import { useStore } from '@/data/store'
 import { usePaneStore } from '@/data/paneStore'
 import { useBrowserTabsStore, browserTabLabel } from '@/data/browserTabsStore'
+import { useLauncherTabsStore } from '@/data/launcherTabsStore'
 import { targetTitle, targetKey, FOCUS_TAB_ID } from '@/lib/pane/tabs'
 import { pageIconColor } from '@/lib/entityColors'
 import { resolveEntityTabIcon } from '@/lib/tabIcons'
@@ -45,7 +46,7 @@ export function SplitDocStrip({
   showBrowserTabs = false,
 }: {
   activeId: string | null
-  onActivate: (id: string) => void
+  onActivate: (id: string | null) => void
   onNewTab?: (x: number, y: number) => void
   barH?: number
   reserveControls?: number
@@ -63,11 +64,18 @@ export function SplitDocStrip({
   const paneFocus = usePaneStore((s) => s.focus)
   const browserTabs = useBrowserTabsStore((s) => s.tabs)
   const browserActiveId = useBrowserTabsStore((s) => s.activeId)
+  const launcherTabs = useLauncherTabsStore((s) => s.tabs)
+  const launcherActiveId = useLauncherTabsStore((s) => s.activeId)
 
   useEffect(() => {
     const s = useBrowserTabsStore.getState()
     s.hydrate()
     if (activeId === 'browser' && useBrowserTabsStore.getState().tabs.length === 0) s.openTab()
+  }, [activeId])
+  useEffect(() => {
+    const s = useLauncherTabsStore.getState()
+    s.hydrate()
+    if (activeId === 'launcher' && useLauncherTabsStore.getState().tabs.length === 0) s.openTab()
   }, [activeId])
 
   const clipRef = useRef<HTMLDivElement>(null)
@@ -148,7 +156,7 @@ export function SplitDocStrip({
 
   type StripEntry = {
     key: string
-    kind: 'doc' | 'browser' | 'preview'
+    kind: 'doc' | 'browser' | 'launcher' | 'preview'
     id: string
     title: string
     Icon: React.ComponentType<{ strokeWidth?: number; className?: string; style?: React.CSSProperties }> | null
@@ -179,6 +187,16 @@ export function SplitDocStrip({
     Icon: Globe,
     active: activeId === 'browser' && browserActiveId === t.id,
   }))
+  // Launcher tabs: split-only workspace column launcher placeholder; each pick in the + popup
+  // opens a new launcher tab.
+  const launcherEntries: StripEntry[] = launcherTabs.map((t) => ({
+    key: `ltab:${t.id}`,
+    kind: 'launcher' as const,
+    id: t.id,
+    title: 'Launcher',
+    Icon: LayoutGrid,
+    active: activeId === 'launcher' && launcherActiveId === t.id,
+  }))
   // Right-pane preview tabs: browser previews + file previews, each with its own tab in the
   // workspace header (split mode only). File tabs use a file icon + filename.
   const previewEntries: StripEntry[] = showBrowserTabs
@@ -191,7 +209,7 @@ export function SplitDocStrip({
             id: t.id,
             title: targetTitle(t.target, null),
             Icon: t.target.kind === 'file' ? File : Globe,
-            active: paneActiveId === t.id,
+            active: activeId !== 'launcher' && paneActiveId === t.id,
           })),
         // Any transient Focus file/preview target also gets a visible tab chip.
         ...(paneFocus &&
@@ -204,13 +222,13 @@ export function SplitDocStrip({
                 id: FOCUS_TAB_ID,
                 title: targetTitle(paneFocus.target, null),
                 Icon: paneFocus.target.kind === 'file' ? File : Globe,
-                active: paneActiveId === FOCUS_TAB_ID,
+                active: activeId !== 'launcher' && paneActiveId === FOCUS_TAB_ID,
               },
             ]
           : []),
       ]
     : []
-  const entries: StripEntry[] = [...docEntries, ...browserEntries, ...previewEntries]
+  const entries: StripEntry[] = [...docEntries, ...browserEntries, ...launcherEntries, ...previewEntries]
   const entriesByKey = new Map(entries.map((e) => [e.key, e]))
   const showClose = entries.length > 0
 
@@ -238,17 +256,25 @@ export function SplitDocStrip({
     reorder: (from, to) => {
       const fromBrowser = from.startsWith('btab:')
       const toBrowser = to.startsWith('btab:')
+      const fromLauncher = from.startsWith('ltab:')
+      const toLauncher = to.startsWith('ltab:')
       const fromPane = from.startsWith('pane:')
       const toPane = to.startsWith('pane:')
       if (fromBrowser && toBrowser) {
         useBrowserTabsStore.getState().reorderTab(from.slice(5), to.slice(5))
+      } else if (fromLauncher && toLauncher) {
+        useLauncherTabsStore.getState().reorderTab(from.slice(5), to.slice(5))
       } else if (fromPane && toPane) {
         usePaneStore.getState().reorderTab(from.slice(5), to.slice(5))
-      } else if (!fromBrowser && !toBrowser && !fromPane && !toPane) {
+      } else if (!fromBrowser && !toBrowser && !fromLauncher && !toLauncher && !fromPane && !toPane) {
         useStore.getState().reorderHeaderTab(docHeaderKey(from), docHeaderKey(to))
       }
     },
   })
+
+  const closeLauncherTab = (id: string) => {
+    useLauncherTabsStore.getState().closeTab(id)
+  }
 
   const closeBrowserTab = (id: string) => {
     const s = useBrowserTabsStore.getState()
@@ -306,10 +332,15 @@ export function SplitDocStrip({
                     aria-selected={active}
                     className="flowr-menu-item min-w-0 flex-1"
                     onClick={() => {
-                      if (kind === 'preview') usePaneStore.getState().activate(id)
-                      else if (kind === 'browser') {
+                      if (kind === 'preview') {
+                        usePaneStore.getState().activate(id)
+                        if (activeId === 'launcher') onActivate(null)
+                      } else if (kind === 'browser') {
                         useBrowserTabsStore.getState().activate(id)
                         onActivate('browser')
+                      } else if (kind === 'launcher') {
+                        useLauncherTabsStore.getState().activate(id)
+                        onActivate('launcher')
                       } else onActivate(id)
                       setMenu(null)
                     }}
@@ -323,6 +354,7 @@ export function SplitDocStrip({
                     onClick={() => {
                       if (kind === 'preview') usePaneStore.getState().closeTab(id)
                       else if (kind === 'browser') closeBrowserTab(id)
+                      else if (kind === 'launcher') closeLauncherTab(id)
                       else removeTab(id)
                     }}
                     className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
@@ -356,10 +388,15 @@ export function SplitDocStrip({
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest('[data-close], button[aria-label="Tab options"]')) return
                   if (wasDragged()) return
-                  if (kind === 'preview') usePaneStore.getState().activate(id)
-                  else if (kind === 'browser') {
+                  if (kind === 'preview') {
+                    usePaneStore.getState().activate(id)
+                    if (activeId === 'launcher') onActivate(null)
+                  } else if (kind === 'browser') {
                     useBrowserTabsStore.getState().activate(id)
                     onActivate('browser')
+                  } else if (kind === 'launcher') {
+                    useLauncherTabsStore.getState().activate(id)
+                    onActivate('launcher')
                   } else onActivate(id)
                 }}
                 className="relative flex min-w-0 [-webkit-app-region:no-drag] cursor-pointer select-none group"
@@ -419,6 +456,7 @@ export function SplitDocStrip({
                           e.stopPropagation()
                           if (kind === 'preview') usePaneStore.getState().closeTab(id)
                           else if (kind === 'browser') closeBrowserTab(id)
+                          else if (kind === 'launcher') closeLauncherTab(id)
                           else removeTab(id)
                         }}
                         aria-label={`Close ${stripHtml(title || '')}`}
