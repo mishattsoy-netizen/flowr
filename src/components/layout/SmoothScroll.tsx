@@ -4,24 +4,29 @@ import { useEffect } from 'react';
 import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
 
 /**
- * One tuning block for the app-wide wheel glide (chat, notes, Memory, Plugins, Settings, sidebar —
- * every scrollable ancestor goes through this single handler).
- *  - WHEEL_GAIN: how much one wheel tick accelerates the glide (bigger = faster scroll).
- *  - FRICTION: per-frame damping (lower = more resistance / stops sooner; higher = longer float).
- *  - MAX_VELOCITY: px per frame cap.
- *  - MIN_VELOCITY: where the glide stops.
+ * App-wide wheel scrolling (chat, notes, Memory, Plugins, Settings, sidebar — every scrollable
+ * ancestor goes through this single handler).
+ *
+ * Smooth but NOT inertial: wheel ticks accumulate into a target position and the view eases toward
+ * it (each frame closes a fixed fraction of the gap). Once the wheel stops the motion settles
+ * within a few frames and stops — it never keeps coasting past where the wheel asked it to go.
+ *
+ *  - STEP: how far one unit of wheel delta moves the target (1 = native-like distance).
+ *  - EASE: fraction of the remaining gap closed per 16.7ms frame (higher = snappier, lower = smoother).
+ *  - SETTLE_PX: when the gap is below this the animation ends and snaps to the target.
  */
-const WHEEL_GAIN = 0.034;
-const FRICTION = 0.98;
-const MAX_VELOCITY = 24;
-const MIN_VELOCITY = 0.1;
+const STEP = 1;
+const EASE = 0.24;
+const SETTLE_PX = 0.5;
 
 export function SmoothScroll() {
   useEffect(() => {
     let targetNode: HTMLElement | null = null;
     let currentY = 0;
-    let velocity = 0;
+    let targetY = 0;
+    let maxScroll = 0;
     let rafId: number | null = null;
+    let lastFrame = 0;
     // High-precision devices (trackpads, smooth mouse wheels) are detected per
     // gesture, not per event -- see smoothScrollGesture.ts for why.
     const isHighPrecisionGesture = createHighPrecisionGestureDetector();
@@ -48,87 +53,59 @@ export function SmoothScroll() {
       return null;
     };
 
-    let maxScroll = 0;
-    let frames = 0;
+    const clamp = (y: number) => Math.max(0, Math.min(maxScroll, y));
 
-    const update = () => {
+    const update = (now: number) => {
       if (!targetNode) {
         rafId = null;
         return;
       }
+      // Frame-rate independent easing: 60fps uses EASE as-is, 120fps uses less per frame.
+      const dt = lastFrame ? Math.min(48, now - lastFrame) : 16.7;
+      lastFrame = now;
+      const t = 1 - Math.pow(1 - EASE, dt / 16.7);
 
-      // Apply velocity
-      currentY += velocity;
-      
-      // Apply friction/resistance (0.96 = light glide; lower means more resistance)
-      velocity *= FRICTION;
-
-      // scrollHeight/clientHeight are re-read every 30 frames (not every frame) so the glide loop
-      // does not force a layout read on each tick of a long list.
-      if (++frames % 30 === 0) maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
-
-      // Bounce/clamp at edges
-      if (currentY < 0) {
-        currentY = 0;
-        velocity = 0;
-      } else if (currentY > maxScroll) {
-        currentY = maxScroll;
-        velocity = 0;
-      }
-
-      targetNode.scrollTop = currentY;
-
-      // Stop loop if velocity is tiny
-      if (Math.abs(velocity) < MIN_VELOCITY) {
-        velocity = 0;
+      const gap = targetY - currentY;
+      if (Math.abs(gap) < SETTLE_PX) {
+        currentY = targetY;
+        targetNode.scrollTop = currentY;
         rafId = null;
+        lastFrame = 0;
         return;
       }
-
+      // Exponential approach toward the target — no velocity memory, so motion stops as soon as
+      // the accumulated wheel distance has been covered.
+      currentY += gap * t;
+      targetNode.scrollTop = currentY;
       rafId = requestAnimationFrame(update);
     };
 
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 
-      // Cheap checks first: trackpad gestures bypass the custom smooth scroll
+      // Cheap checks first: trackpad gestures bypass the custom smoothing
       // entirely -- they have native OS momentum. Only chunky mouse wheels
       // (integer deltas >= 50 for a whole gesture) get hijacked below.
       if (isHighPrecisionGesture(e.deltaY, performance.now())) {
         return; // Let the native OS handle the scroll
       }
 
-      // Runs only for hijacked (mouse-wheel) gestures: walking the DOM with
-      // getComputedStyle forces synchronous layout, so it must not run for
-      // natively-handled trackpad events (up to 120/sec).
       const scrollable = getScrollableParent(e.target as HTMLElement);
       if (!scrollable) return;
 
       e.preventDefault();
-      
-      // FIX (teleport-back bug): resync the currentY mirror at the start of
-      // EVERY gesture, not only when the scroll target changes. External
-      // scroll changes (dragging the ScrollArea thumb, its own onWheel,
-      // anchor jumps, programmatic scrollTo) moved the DOM directly but left
-      // this stale `currentY` behind, so the first wheel tick after such a
-      // change forced scrollTop back to the old mirrored position -- the
-      // "teleport back to where the drag started" bug. !rafId means no
-      // momentum glide is running, i.e. a fresh gesture, so this is the
-      // correct moment to trust the real DOM position again.
+
+      // A fresh gesture: trust the real DOM position again (external scrolls — thumb drags,
+      // anchor jumps, programmatic scrollTo — moved the DOM behind our mirror).
       if (scrollable !== targetNode || !rafId) {
         targetNode = scrollable;
         currentY = targetNode.scrollTop;
-        velocity = 0;
+        targetY = currentY;
         maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
-        frames = 0;
       }
 
-      // Slightly lighter glide than before: a bit more travel per wheel tick and higher cap.
       const rawDelta = Math.max(-100, Math.min(100, e.deltaY));
-      
-      velocity += rawDelta * WHEEL_GAIN;
-
-      velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, velocity));
+      targetY = clamp(targetY + rawDelta * STEP);
 
       if (!rafId) {
         rafId = requestAnimationFrame(update);
