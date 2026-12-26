@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect } from 'react';
 import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
@@ -10,7 +10,7 @@ export function SmoothScroll() {
     let velocity = 0;
     let rafId: number | null = null;
     // High-precision devices (trackpads, smooth mouse wheels) are detected per
-    // gesture, not per event — see smoothScrollGesture.ts for why.
+    // gesture, not per event -- see smoothScrollGesture.ts for why.
     const isHighPrecisionGesture = createHighPrecisionGestureDetector();
 
     const getScrollableParent = (node: HTMLElement | null): HTMLElement | null => {
@@ -64,7 +64,7 @@ export function SmoothScroll() {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 
       // Cheap checks first: trackpad gestures bypass the custom smooth scroll
-      // entirely — they have native OS momentum. Only chunky mouse wheels
+      // entirely -- they have native OS momentum. Only chunky mouse wheels
       // (integer deltas >= 50 for a whole gesture) get hijacked below.
       if (isHighPrecisionGesture(e.deltaY, performance.now())) {
         return; // Let the native OS handle the scroll
@@ -78,7 +78,16 @@ export function SmoothScroll() {
 
       e.preventDefault();
       
-      if (scrollable !== targetNode) {
+      // FIX (teleport-back bug): resync the currentY mirror at the start of
+      // EVERY gesture, not only when the scroll target changes. External
+      // scroll changes (dragging the ScrollArea thumb, its own onWheel,
+      // anchor jumps, programmatic scrollTo) moved the DOM directly but left
+      // this stale `currentY` behind, so the first wheel tick after such a
+      // change forced scrollTop back to the old mirrored position -- the
+      // "teleport back to where the drag started" bug. !rafId means no
+      // momentum glide is running, i.e. a fresh gesture, so this is the
+      // correct moment to trust the real DOM position again.
+      if (scrollable !== targetNode || !rafId) {
         targetNode = scrollable;
         currentY = targetNode.scrollTop;
         velocity = 0;
@@ -105,5 +114,3 @@ export function SmoothScroll() {
 
   return null;
 }
-
-
