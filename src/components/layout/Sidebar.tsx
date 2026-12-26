@@ -770,8 +770,10 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   );
   const unsortedEntitiesBase = useMemo(
     () => sortEntities(
+      // Unsorted holds only loose content. Folders (any kind) live in the
+      // Folders section — a folder with no parent is a top-level folder there.
       entities.filter(e =>
-        (e.type === 'note' || e.type === 'canvas' || e.type === 'folder') &&
+        (e.type === 'note' || e.type === 'canvas') &&
         (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
         isEntityVisible(e)
       ),
