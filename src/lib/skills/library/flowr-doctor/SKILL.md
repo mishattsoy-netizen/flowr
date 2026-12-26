@@ -3,7 +3,8 @@ name: flowr-doctor
 description: Use when Flowr itself is broken or misbehaving — errors, invalid settings, missing skills/folders, stuck replies, cache or index problems — diagnose with flowr_health and repair safely
 bundle: core
 source: bundled
-version: 1
+version: 2
+vital: true
 ---
 
 # Flowr doctor

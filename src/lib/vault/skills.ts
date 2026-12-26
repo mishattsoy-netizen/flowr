@@ -14,8 +14,10 @@ export interface SkillInfo {
   source: 'bundled' | 'user' | 'agent';
   /** Optional library group from frontmatter `bundle` (e.g. coding, design). */
   bundle: string | null;
-  /** False when the skill name or folder is listed in flowr.yaml skills.disabled. */
+  /** False when the skill name or folder is listed in flowr.yaml skills.disabled (vital skills are always true). */
   enabled: boolean;
+  /** Vital skills (flowr-guide, flowr-doctor, profile-keeper, design-workflow, design-curator) are always on and cannot be hidden or removed. */
+  vital: boolean;
   /** Extra files inside the skill folder (relative to the folder; SKILL.md excluded), sorted. */
   files: string[];
 }
@@ -83,6 +85,7 @@ export function listSkills(vaultDir: string): SkillInfo[] {
     const sourceRaw = typeof fm.source === 'string' ? fm.source.trim().toLowerCase() : '';
     const source: SkillInfo['source'] = sourceRaw === 'bundled' || sourceRaw === 'agent' ? sourceRaw : 'user';
     const bundleRaw = typeof fm.bundle === 'string' ? fm.bundle.trim() : '';
+    const vital = fm.vital === true;
     const files: string[] = [];
     collectFiles(dirAbs, '', files);
     out.push({
@@ -92,7 +95,8 @@ export function listSkills(vaultDir: string): SkillInfo[] {
       path: `skills/${d.name}/SKILL.md`,
       source,
       bundle: bundleRaw || null,
-      enabled: !disabled.has(name.toLowerCase()) && !disabled.has(d.name.toLowerCase()),
+      enabled: vital || (!disabled.has(name.toLowerCase()) && !disabled.has(d.name.toLowerCase())),
+      vital,
       files: files.filter((f) => f !== 'SKILL.md').sort(),
     });
   }

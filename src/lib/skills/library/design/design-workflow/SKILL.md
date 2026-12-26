@@ -3,7 +3,8 @@ name: design-workflow
 description: Use when the user asks for any visual deliverable (page, dashboard, document, slide, poster, social image, diagram, mockup) — routes through system, brief, medium skill and audit
 bundle: design
 source: bundled
-version: 6
+version: 7
+vital: true
 ---
 
 # Design Workflow — Router and Gates

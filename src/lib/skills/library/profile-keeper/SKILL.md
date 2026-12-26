@@ -3,7 +3,8 @@ name: profile-keeper
 description: Use when a user starts or continues an ongoing project, business, hobby, school subject, freelance job or other recurring topic — keep its context profile current
 bundle: core
 source: bundled
-version: 1
+version: 2
+vital: true
 ---
 
 # Profile keeper

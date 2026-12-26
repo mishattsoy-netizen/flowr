@@ -3,7 +3,8 @@ name: flowr-guide
 description: Use when the user asks how Flowr works, what a feature does, where a setting lives, or how to do something in the app
 bundle: core
 source: bundled
-version: 1
+version: 2
+vital: true
 ---
 
 # Flowr guide

@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { VaultRepo } from '@/lib/vault/repo';
+import { listSkills } from '@/lib/vault/skills';
 
 /**
  * Bundled skills library: seeding, install, remove, enable/disable.
@@ -26,6 +27,8 @@ export interface LibrarySkill {
   /** Library group from frontmatter `bundle`: core | coding | … */
   bundle: string;
   version: string;
+  /** Vital skills are always on and cannot be hidden or removed by the user. */
+  vital: boolean;
   /** Folder name inside the library. */
   dir: string;
 }
@@ -79,6 +82,7 @@ export function listLibrary(root: string = libraryRoot()): LibrarySkill[] {
       name,
       description: typeof fm.description === 'string' ? fm.description.trim() : '',
       bundle: typeof fm.bundle === 'string' && fm.bundle.trim() ? fm.bundle.trim() : 'core',
+    vital: fm.vital === true,
       version: fm.version !== undefined ? String(fm.version) : '1',
       dir: dirRel,
     });
@@ -316,6 +320,12 @@ export async function installBundle(repo: VaultRepo, bundle: string, root: strin
 /** Remove an installed skill's folder. The name stays in skills.seeded, so it is not re-seeded. */
 export async function removeSkill(repo: VaultRepo, name: string): Promise<SkillActionOutcome> {
   const wanted = name.trim().toLowerCase();
+  const vitalHit = listSkills(repo.vaultDir).find(
+    (s) => s.vital && (s.name.toLowerCase() === wanted || s.dir.toLowerCase() === wanted),
+  );
+  if (vitalHit) {
+    return { ok: false, message: `"${vitalHit.name}" is a vital skill — it is always on and cannot be removed.` };
+  }
   const dir = path.join(repo.vaultDir, 'skills');
   let target: string | null = null;
   let canonical = name.trim();
@@ -353,6 +363,12 @@ export async function removeSkill(repo: VaultRepo, name: string): Promise<SkillA
 export async function setSkillEnabled(repo: VaultRepo, name: string, enabled: boolean): Promise<SkillActionOutcome> {
   const wanted = name.trim();
   if (!wanted) return { ok: false, message: 'A skill name is required.' };
+  const vitalHit = listSkills(repo.vaultDir).find(
+    (s) => s.vital && (s.name.toLowerCase() === wanted.toLowerCase() || s.dir.toLowerCase() === wanted.toLowerCase()),
+  );
+  if (vitalHit && !enabled) {
+    return { ok: false, message: `"${vitalHit.name}" is a vital skill — it is always on and cannot be hidden.` };
+  }
   const cfg = await repo.getConfig();
   const cur = cfg.skills.disabled;
   const has = cur.some((n) => n.toLowerCase() === wanted.toLowerCase());

@@ -34,6 +34,7 @@ export interface LocalSkillInfo {
   source?: 'bundled' | 'user' | 'agent';
   bundle?: string | null;
   enabled?: boolean;
+  vital?: boolean;
   files?: string[];
 }
 
@@ -43,7 +44,18 @@ export interface LibrarySkillInfo {
   description: string;
   bundle: string;
   version: string;
+  vital?: boolean;
   dir: string;
+}
+
+/** A skill's SKILL.md text (GET /api/vault/skills/file). */
+export interface SkillContentInfo {
+  name: string;
+  description: string;
+  path: string;
+  source: 'vault' | 'library';
+  vital: boolean;
+  content: string;
 }
 
 export interface LibraryBundleInfo {
@@ -246,6 +258,8 @@ export const vaultClient = {
   skillLibrary: () => api<{ bundles: LibraryBundleInfo[]; skills: LibrarySkillInfo[] }>('/api/vault/skills/library'),
   skillAction: (body: { action: SkillAction; name?: string; bundle?: string }) =>
     api<SkillActionResponse>('/api/vault/skills', json('POST', body)),
+  skillContent: (name: string, file = 'SKILL.md') =>
+    api<SkillContentInfo>(`/api/vault/skills/file?name=${encodeURIComponent(name)}&file=${encodeURIComponent(file)}`),
 
   designAction: (body: { action: DesignAction; slug: string }) =>
     api<{ ok: true; slug: string; systems: DesignSystemInfo[]; library: DesignLibraryInfo[] }>(

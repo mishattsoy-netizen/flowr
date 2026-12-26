@@ -38,6 +38,7 @@ import {
   type ProfileAction,
   type ProfileInfo,
   type SkillAction,
+  type SkillContentInfo,
 } from "@/data/vaultClient";
 
 /**
@@ -233,13 +234,16 @@ function InstalledSkillCard({
   busy,
   onToggle,
   onRemove,
+  onOpen,
 }: {
   skill: LocalSkillInfo;
   busy: boolean;
   onToggle: (skill: LocalSkillInfo, enabled: boolean) => void;
   onRemove: (skill: LocalSkillInfo) => void;
+  onOpen: () => void;
 }) {
-  const enabled = skill.enabled !== false;
+  const vital = skill.vital === true;
+  const enabled = vital || skill.enabled !== false;
   const Icon = BUNDLE_ICON[skill.bundle ?? ""] ?? BookOpen;
   return (
     <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
@@ -257,32 +261,44 @@ function InstalledSkillCard({
           <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
           <div className="mt-1 flex min-w-0 items-center gap-1.5">
             <Badge>{skillBadge(skill)}</Badge>
+            {vital ? <Badge>Vital</Badge> : null}
             <span className="truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{skill.name}</span>
             {!enabled ? <span className="shrink-0 text-[11px] leading-none text-[var(--bone-35)]">· hidden</span> : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Tooltip content={enabled ? "Shown to the agent — click to hide" : "Hidden from the agent — click to show"}>
+          <Tooltip content={vital ? "Vital skill — always on, can't be hidden" : enabled ? "Shown to the agent — click to hide" : "Hidden from the agent — click to show"}>
             <span className="inline-flex">
-              <Toggle size="sm" checked={enabled} disabled={busy} onChange={(v) => onToggle(skill, v)} />
+              <Toggle size="sm" checked={enabled} disabled={busy || vital} onChange={(v) => onToggle(skill, v)} />
             </span>
           </Tooltip>
-          <Tooltip content="Remove skill">
-            <button
-              type="button"
-              aria-label={`Remove ${skill.name}`}
-              disabled={busy}
-              onClick={() => onRemove(skill)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50"
-            >
-              <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
-            </button>
-          </Tooltip>
+          {vital ? null : (
+            <Tooltip content="Remove skill">
+              <button
+                type="button"
+                aria-label={`Remove ${skill.name}`}
+                disabled={busy}
+                onClick={() => onRemove(skill)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </div>
       <p className={cn("mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)] transition-opacity duration-150", !enabled && "opacity-60")}>
         {skill.description || "No description — the agent only sees the name."}
       </p>
+      <div className="mt-3.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] leading-none text-[var(--bone-35)]">
+          {vital ? "Always on" : enabled ? "Shown to the agent" : "Hidden from the agent"}
+        </span>
+        <button type="button" onClick={onOpen} className={SECONDARY_BUTTON}>
+          <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+          View
+        </button>
+      </div>
     </div>
   );
 }
@@ -292,11 +308,13 @@ function LibrarySkillCard({
   busy,
   pending,
   onAdd,
+  onOpen,
 }: {
   skill: LibrarySkillInfo;
   busy: boolean;
   pending: boolean;
   onAdd: () => void;
+  onOpen: () => void;
 }) {
   const Icon = BUNDLE_ICON[skill.bundle] ?? BookOpen;
   return (
@@ -309,12 +327,17 @@ function LibrarySkillCard({
           <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{titleFromSlug(skill.name)}</div>
           <div className="mt-1 flex min-w-0 items-center gap-1.5">
             <Badge>{BUNDLE_BADGE[skill.bundle] ?? "From library"}</Badge>
+            {skill.vital ? <Badge>Vital</Badge> : null}
             <span className="truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{skill.name}</span>
           </div>
         </div>
       </div>
       <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{skill.description}</p>
-      <div className="mt-4 flex justify-end">
+      <div className="mt-4 flex items-center justify-end gap-1.5">
+        <button type="button" onClick={onOpen} className={SECONDARY_BUTTON}>
+          <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+          View
+        </button>
         <button type="button" disabled={busy} onClick={onAdd} className={ADD_BUTTON}>
           <Plus className="h-3.5 w-3.5" strokeWidth={2} />
           {pending ? "Adding…" : "Add"}
@@ -547,6 +570,8 @@ export function PluginsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<LocalSkillInfo | null>(null);
+  const [viewingSkill, setViewingSkill] = useState<SkillContentInfo | null>(null);
+  const [skillViewBusy, setSkillViewBusy] = useState<string | null>(null);
 
   const [designSystems, setDesignSystems] = useState<DesignSystemInfo[] | null>(null);
   const [designLibrary, setDesignLibrary] = useState<DesignLibraryInfo[] | null>(null);
@@ -633,6 +658,19 @@ export function PluginsPage() {
       return false;
     } finally {
       setProfileBusy(null);
+    }
+  }, []);
+
+  const openSkill = useCallback(async (name: string) => {
+    setSkillViewBusy(name);
+    setActionError(null);
+    try {
+      const res = await vaultClient.skillContent(name);
+      setViewingSkill(res);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Couldn't open the skill.");
+    } finally {
+      setSkillViewBusy(null);
     }
   }, []);
 
@@ -890,9 +928,10 @@ export function PluginsPage() {
                           <InstalledSkillCard
                             key={skill.dir || skill.name}
                             skill={skill}
-                            busy={busy !== null}
+                            busy={busy !== null || skillViewBusy === skill.name}
                             onToggle={toggleSkill}
                             onRemove={setRemoving}
+                            onOpen={() => void openSkill(skill.name)}
                           />
                         ))}
                         {g.available.map((skill) => (
@@ -902,6 +941,7 @@ export function PluginsPage() {
                             busy={busy !== null}
                             pending={busy === `skill:${skill.name}`}
                             onAdd={() => void run(`skill:${skill.name}`, { action: "add", name: skill.name })}
+                            onOpen={() => void openSkill(skill.name)}
                           />
                         ))}
                       </div>
@@ -1035,7 +1075,9 @@ export function PluginsPage() {
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
-          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Design systems
+          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand.{" "}
+          <strong className="font-medium text-[var(--bone-90)]">Vital</strong> skills (Flowr guide, Flowr doctor,
+          profile keeper, design workflow, design curator) are always on and cannot be hidden or removed. Design systems
           live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
           document, PDF and page unless you ask for another. Profiles are context dossiers for ongoing projects in{" "}
           <span className="font-mono text-[11px]">profiles/</span> — the agent keeps them current and reads one before
@@ -1071,6 +1113,35 @@ export function PluginsPage() {
           }
           onClose={() => setConnectorSoon(null)}
           width={440}
+        />
+      ) : null}
+
+      {viewingSkill ? (
+        <Popup
+          icon={<BookOpen strokeWidth={1.75} />}
+          title={titleFromSlug(viewingSkill.name)}
+          description={
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[11px] text-[var(--bone-35)]">{viewingSkill.path}</span>
+                {viewingSkill.vital ? <Badge>Vital</Badge> : null}
+                {viewingSkill.source === "library" ? <Badge>From library</Badge> : null}
+              </div>
+              {viewingSkill.description ? (
+                <p className="text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{viewingSkill.description}</p>
+              ) : null}
+              <div className="max-h-[48vh] overflow-y-auto whitespace-pre-wrap rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-3.5 text-[12.5px] leading-[1.6] text-[var(--bone-90)]">
+                {viewingSkill.content || "This skill file is empty."}
+              </div>
+            </div>
+          }
+          actions={
+            <PopupButton variant="primary" onClick={() => setViewingSkill(null)}>
+              Close
+            </PopupButton>
+          }
+          onClose={() => setViewingSkill(null)}
+          width={680}
         />
       ) : null}
 
