@@ -1,13 +1,13 @@
 import type { TreeEntry } from '@/lib/vault/repo';
 import type { TaskEntity } from '@/lib/vault/repo';
 import type { CanvasFile } from '@/lib/vault/canvasFormat';
-import type { AppTask, EditorBlock, Entity, SubTask } from '@/data/store.types';
+import type { AppTask, Entity, SubTask } from '@/data/store.types';
 import type { CanvasEntity } from './vaultClient';
 import { slugify } from '@/lib/vault/schemas';
 
 /**
  * Pure mappers between vault files (TreeEntry / TaskEntity / CanvasEntity) and
- * the store's shapes (Entity / AppTask / EditorBlock). No I/O in here.
+ * the store's shapes (Entity / AppTask). No I/O in here.
  */
 
 export const folderEntityId = (path: string) => `folder:${path}`;
@@ -124,19 +124,6 @@ export function canvasBackgroundOf(entity: Entity): CanvasFile['background'] {
   if (entity.canvasPatternOpacity !== undefined) bg.patternOpacity = entity.canvasPatternOpacity;
   if (entity.canvasPatternColor !== undefined) bg.patternColor = entity.canvasPatternColor;
   return bg;
-}
-
-/** Excalidraw-style opaque elements → store canvas blocks (canvasId tags them to their canvas). */
-export function sceneToBlocks(entityId: string, elements: Record<string, unknown>[]): EditorBlock[] {
-  return elements.map((el) => ({ ...el, canvasId: entityId }) as unknown as EditorBlock);
-}
-
-/** Store canvas blocks → vault elements (canvasId is the file link, not scene data). */
-export function blocksToElements(blocks: EditorBlock[]): Record<string, unknown>[] {
-  return blocks.map((b) => {
-    const { canvasId: _canvasId, ...rest } = b as unknown as Record<string, unknown>;
-    return rest;
-  });
 }
 
 export function canvasEntityToStoreEntity(c: CanvasEntity, base: Entity): Entity {

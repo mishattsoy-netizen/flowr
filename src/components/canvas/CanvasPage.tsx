@@ -26,21 +26,18 @@ import { FlowPreview } from './FlowPreview';
 import { buildArrowBlock } from '@/lib/canvas/arrowCreate';
 import { resolveArrowStroke, constrainToAngle } from '@/lib/canvas/arrowDraw';
 import { exportCanvasToPng, copyCanvasToClipboard } from '@/lib/canvasExport';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
+import { useCanvasEngine } from '@/data/canvasEngine';
+import { CanvasEngineContext } from './CanvasEngineContext';
 // Cloud sharing / canvas sync / Supabase were removed in the fork; local stubs
 // keep the legacy custom canvas page compiling until it is replaced (Slice 3.3).
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
 import { computeBlocksBoundingBox, computeCenteredViewport } from '@/lib/canvas/canvasBounds';
-const copyShareLinkToClipboard = async (..._a: any[]): Promise<any> => false;
 import { Tooltip } from '@/components/layout/Tooltip';
-const loadCanvasBlocks = async (..._a: any[]): Promise<any[]> => [];
-const subscribeCanvasBlocks = (
-  _id: string,
-  _get: () => any[],
-  _onUpdate: (updated: any[]) => void
-): (() => void) => () => undefined;
-const flushPendingCanvasUpserts = async (..._a: any[]): Promise<void> => undefined;
+// Cloud sharing was removed from the fork; the Share button keeps compiling against this stub.
+const copyShareLinkToClipboard = async (..._a: any[]): Promise<any> => false;
 import { useDragState, activeDragOffsets } from '@/lib/canvasDragState';
 const supabase: any = null;
 import { cn } from '@/lib/utils';
@@ -196,12 +193,15 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     handle: HandlePosition;
   } | null>(null);
 
-  const blocks = useStore(s => s.blocks);
-  const addCanvasBlock = useStore(s => s.addCanvasBlock);
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const updateCanvasBlocks = useStore(s => s.updateCanvasBlocks);
-  const deleteCanvasBlock = useStore(s => s.deleteCanvasBlock);
-  const duplicateBlocks = useStore(s => s.duplicateBlocks);
+  // Whiteboard S1: canvas shapes live in this canvas's engine store (per-canvas, undo marks,
+  // v2 persistence), no longer in the global zustand blocks array.
+  const engine = getCanvasEngine(entity.id);
+  const blocks = useCanvasEngine(entity.id, s => s.blocks);
+  const addCanvasBlock = useCanvasEngine(entity.id, s => s.addCanvasBlock);
+  const updateCanvasBlock = useCanvasEngine(entity.id, s => s.updateCanvasBlock);
+  const updateCanvasBlocks = useCanvasEngine(entity.id, s => s.updateCanvasBlocks);
+  const deleteCanvasBlock = useCanvasEngine(entity.id, s => s.deleteCanvasBlock);
+  const duplicateBlocks = useCanvasEngine(entity.id, s => s.duplicateBlocks);
 
   const pageBlocks = useMemo(
     () => blocks.filter(b => b.canvasId === entity.id).sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
@@ -226,7 +226,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     return overlays;
   }, [pageBlocks]);
 
-  const history = useCanvasHistory(pageBlocks);
+  const history = useCanvasHistory(engine);
 
   // Arrow-key nudge: many keydowns move the selection by 1-10px each, but they should collapse
   // into a single undo step per "burst" rather than one step per keypress. Debounce the history
@@ -236,7 +236,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (nudgeHistoryTimerRef.current) clearTimeout(nudgeHistoryTimerRef.current);
     nudgeHistoryTimerRef.current = setTimeout(() => {
       nudgeHistoryTimerRef.current = null;
-      history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+      history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
     }, 500);
   }, [history, entity.id]);
   useEffect(() => () => {
@@ -247,7 +247,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const multiSelect = useCanvasMultiSelect(pageBlocks);
   const { markedIds: eraserMarkedIds, handleEraserDown } = useEraser({
     canvasId: entity.id,
-    onCommit: () => history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id)),
+    onCommit: () => history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id)),
   });
 
   // Sections (frames), used to render each one's members inside a clipped wrapper layer.
@@ -278,7 +278,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     hoveredFrameRef.current = null;
     setHoveredFrameId(null);
 
-    const currentBlocks = useStore.getState().blocks;
+    const currentBlocks = engine.getState().blocks;
     const canvasBlocks = currentBlocks.filter(x => x.canvasId === entity.id);
 
     // Drop-into-frame: fully-inside containment test, no nesting (frames can't join frames).
@@ -305,10 +305,10 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     }
 
     if (batch.length > 0) {
-      useStore.getState().updateCanvasBlocks(batch);
+      engine.getState().updateCanvasBlocks(batch);
     }
 
-    const updatedBlocks = useStore.getState().blocks;
+    const updatedBlocks = engine.getState().blocks;
     history.push(updatedBlocks.filter(x => x.canvasId === entity.id));
   }, [selectedIds, entity.id, history]);
 
@@ -317,7 +317,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   // No nesting, so first match wins (no innermost-area scan needed).
   const handleDragMove = useCallback((dx: number, dy: number, _e: PointerEvent) => {
     const currentHovered = hoveredFrameRef.current;
-    const allBlocks = useStore.getState().blocks;
+    const allBlocks = engine.getState().blocks;
     const frames = allBlocks.filter(b => b.canvasId === entity.id && b.type === 'frame');
 
     let found: string | null = null;
@@ -360,6 +360,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   }, [duplicateBlocks]);
 
   const { startDrag } = useDrag({
+    canvasId: entity.id,
     viewportRef,
     blocks: pageBlocks,
     selectedIds,
@@ -387,7 +388,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
 
     const tool = activeTool === 'arrow' || activeTool === 'line' ? activeTool : 'arrow';
     const first = currentPath[0], last = currentPath[currentPath.length - 1];
-    const liveBlocks = useStore.getState().blocks.filter(b => b.canvasId === entity.id);
+    const liveBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
 
     // Pending side-dot bindings (mode 1) captured on dot click win over free-point classification.
     const pendingStart = pendingStartBindingRef.current;
@@ -418,7 +419,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     });
     clear();
     setHoverBindTargetIdFromDrag(null);
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }, [activeTool, activeStyle, addCanvasBlock, entity.id, history, setHoverBindTargetIdFromDrag]);
 
   // Switching tools away from arrow/line mid-stroke commits what's been drawn so far,
@@ -445,7 +446,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   });
 
   const handleDoubleClickBlock = useCallback((blockId: string, altKey?: boolean) => {
-    const block = useStore.getState().blocks.find(b => b.id === blockId);
+    const block = engine.getState().blocks.find(b => b.id === blockId);
     if (!block) return;
     if (block.shapeKind === 'arrow' || block.shapeKind === 'line' || block.shapeKind === 'freedraw') {
       // Alt+double-click (or freedraw, which has no meaningful label position) is the
@@ -458,7 +459,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         setActiveTool('select');
         return;
       }
-      const existing = getBoundText(blockId, useStore.getState().blocks);
+      const existing = getBoundText(blockId, engine.getState().blocks);
       if (existing) { setEditingTextId(existing.id); return; }
       const id = generateId();
       addCanvasBlock({
@@ -467,7 +468,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         canvasStyleExt: { stroke: 'var(--bone-100)' },
       });
       setEditingTextId(id);
-      history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+      history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
     }
   }, [addCanvasBlock, entity.id, history]);
 
@@ -485,7 +486,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     setSelectedIds(new Set([id]));
     setEditingTextId(id);
     setActiveTool('select');
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }, [addCanvasBlock, entity.id, history]);
 
   const selectedBlocks = useMemo(
@@ -555,7 +556,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (selectedBlocks.length === 0) return;
     const newIds = duplicateBlocks(selectedBlocks.map(b => b.id), { dx: 20, dy: 20 });
     setSelectedIds(new Set(newIds));
-    history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [selectedBlocks, duplicateBlocks, entity.id, history]);
 
   const handleLayerOrder = useCallback((direction: 'front' | 'back') => {
@@ -572,7 +573,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     });
 
     updateCanvasBlocks(batchUpdates);
-    history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [selectedBlocks, pageBlocks, updateCanvasBlocks, entity.id, history]);
 
   const handleQuickColor = useCallback((fillColor: string, opacity: number) => {
@@ -591,19 +592,19 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       });
     });
     updateCanvasBlocks(batchUpdates);
-    history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [selectedBlocks, updateCanvasBlocks, entity.id, history]);
 
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
     selectedIds.forEach(id => deleteCanvasBlock(id));
     setSelectedIds(new Set());
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }, [selectedIds, deleteCanvasBlock, entity.id, history]);
 
   // Template literal for history push reused in group resize
   const commitHistory = useCallback(() => {
-    history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [history, entity.id]);
 
   const handleGroupResizeStart = useCallback((handle: HandlePosition, e: React.PointerEvent) => {
@@ -1019,7 +1020,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     const handleGlobalMove = (e: MouseEvent) => {
       if (!useFlowState.getState().isDrawing) return;
       const { x, y } = screenToCanvas(e.clientX, e.clientY);
-      const liveBlocks = useStore.getState().blocks.filter(b => b.canvasId === entity.id);
+      const liveBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
       const target = findBindableBlockAt([x, y], liveBlocks);
 
       if (target) {
@@ -1093,49 +1094,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     };
   }, []);
 
-  // Cloud sync: load remote blocks and subscribe to realtime updates
-  useEffect(() => {
-    if (!cloudSyncEnabled) return;
-    let isMounted = true;
-
-    loadCanvasBlocks(entity.id).then(remoteBlocks => {
-      if (!isMounted || remoteBlocks.length === 0) return;
-      const others = useStore.getState().blocks.filter(b => b.canvasId !== entity.id);
-      useStore.setState({ blocks: [...others, ...remoteBlocks] });
-      // Re-center on the authoritative remote blocks (they may differ from
-      // locally-persisted ones that the first auto-center used).
-      hasCenteredCanvasIdRef.current = null;
-    });
-
-    const unsub = subscribeCanvasBlocks(
-      entity.id,
-      () => useStore.getState().blocks.filter(b => b.canvasId === entity.id),
-      (updated) => {
-        const others = useStore.getState().blocks.filter(b => b.canvasId !== entity.id);
-        useStore.setState({ blocks: [...others, ...updated] });
-      }
-    );
-
-    // A debounced block edit (e.g. a waypoint drag committed just before the tab closes/reloads)
-    // can still be waiting out its 300ms delay when the page tears down — the pending write is
-    // simply dropped, and the edit appears to "revert" on the next load. Flush on both signals:
-    // `visibilitychange` fires for tab switches/backgrounding (mobile-safe), `pagehide` covers
-    // navigation/refresh/close that doesn't go through a visibility change first.
-    const handleFlush = () => flushPendingCanvasUpserts();
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') handleFlush();
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handleFlush);
-
-    return () => {
-      isMounted = false;
-      unsub();
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handleFlush);
-    };
-  }, [entity.id, cloudSyncEnabled]);
-
   // Live cursors: subscribe to broadcast cursor events from other users
   useEffect(() => {
     if (!cloudSyncEnabled || !supabase) return;
@@ -1183,28 +1141,18 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   }, []);
 
   function handleUndo() {
-    const prev = history.undo();
-    if (prev) {
-      const currentBlocks = useStore.getState().blocks;
-      const others = currentBlocks.filter(b => b.canvasId !== entity.id);
-      useStore.setState({ blocks: [...others, ...prev] });
-    }
+    history.undo();
   }
 
   function handleRedo() {
-    const next = history.redo();
-    if (next) {
-      const currentBlocks = useStore.getState().blocks;
-      const others = currentBlocks.filter(b => b.canvasId !== entity.id);
-      useStore.setState({ blocks: [...others, ...next] });
-    }
+    history.redo();
   }
 
   function handleGroup() {
     if (selectedIds.size < 2) return;
     const groupId = generateId();
     selectedIds.forEach(id => updateCanvasBlock(id, { groupId }));
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }
 
   function handleUngroup() {
@@ -1212,7 +1160,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       const b = blocks.find(x => x.id === id);
       if (b?.groupId) updateCanvasBlock(id, { groupId: undefined });
     });
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }
 
   function alignBlocks(axis: 'left' | 'centerH' | 'right' | 'top' | 'centerV' | 'bottom') {
@@ -1233,7 +1181,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         case 'bottom': updateCanvasBlock(b.id, { y: maxBottom - (b.height ?? 0) }); break;
       }
     });
-    history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }
 
   function distributeBlocks(axis: 'horizontal' | 'vertical') {
@@ -1284,7 +1232,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
 
     if (batch.length > 0) {
       updateCanvasBlocks(batch);
-      history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+      history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
     }
   }
 
@@ -1379,7 +1327,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         pendingStartBindingRef.current = null;
         pendingEndBindingRef.current = null;
         setDrawing(true);
-        const liveBlocks = useStore.getState().blocks.filter(b => b.canvasId === entity.id);
+        const liveBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
         const target = findBindableBlockAt([x, y], liveBlocks);
         let startPt: [number, number] = [x, y];
         if (target) {
@@ -1404,7 +1352,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         // Auto-finish: clicking inside a bindable block's bind zone (inside or near its
         // outline) ends the stroke there, classified via the same 3-mode logic as any
         // other free-point release.
-        const liveBlocks = useStore.getState().blocks.filter(b => b.canvasId === entity.id);
+        const liveBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
         const target = findBindableBlockAt([x, y], liveBlocks);
         if (target) {
           const r = resolveBindingAt([x, y], target);
@@ -1494,7 +1442,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             },
           });
           setSelectedIds(new Set([newBlockId]));
-          history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+          history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
         } else if (!isPoint) {
           const newBlockId = generateId();
           // A shape drawn fully inside a section joins it immediately (same rule as
@@ -1504,7 +1452,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
           const bh = isLineish ? 0 : Math.max(finalH, 20);
           let parentId: string | undefined;
           if (!isLineish) {
-            const frames = useStore.getState().blocks.filter(b => b.canvasId === entity.id && b.type === 'frame');
+            const frames = engine.getState().blocks.filter(b => b.canvasId === entity.id && b.type === 'frame');
             for (const f of frames) {
               const fx = f.x ?? 0, fy = f.y ?? 0, fw = f.width ?? 0, fh = f.height ?? 0;
               if (finalX >= fx && finalY >= fy && finalX + bw <= fx + fw && finalY + bh <= fy + fh) { parentId = f.id; break; }
@@ -1529,7 +1477,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             },
           });
           setSelectedIds(new Set([newBlockId]));
-          history.push(useStore.getState().blocks.filter(b => b.canvasId === entity.id));
+          history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
         }
 
         setDrawingShape(null);
@@ -1693,6 +1641,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   ), [activeTool, viewport, snapWithObjects, snapForResize, selectedIds, handleDragCommit, handleBlockContextMenu, hoveredFrameId, handleDragMove, hoverBindTargetId, hoverBindDotSide, editingTextId, commitFlowConnection, eraserMarkedIds]);
 
   return (
+    <CanvasEngineContext.Provider value={entity.id}>
     <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]">
       <CanvasToolbar
         activeTool={activeTool}
@@ -1743,7 +1692,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             onPointerMove={(e) => {
               if (activeTool === 'arrow' || activeTool === 'line') {
                 const { x, y } = screenToCanvas(e.clientX, e.clientY);
-                const liveBlocks = useStore.getState().blocks.filter(b => b.canvasId === entity.id);
+                const liveBlocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
                 const target = findBindableBlockAt([x, y], liveBlocks);
                 setHoverBindTargetId(prev => (target?.id ?? null) === prev ? prev : (target?.id ?? null));
                 const dotSide = target ? nearestBindDotSide([x, y], target) : null;
@@ -1789,7 +1738,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   snapWithObjects={snapWithObjects}
                   updateCanvasBlocks={updateCanvasBlocks}
                   onSelect={selectBlock}
-                  onCommit={() => history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id))}
+                  onCommit={() => history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id))}
                   onContextMenu={handleBlockContextMenu}
                   onDoubleClick={handleDoubleClickBlock}
                   markedIds={eraserMarkedIds}
@@ -2033,7 +1982,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                 });
                 setMediaPopover(null);
                 setActiveTool('select');
-                history.push(useStore.getState().blocks.filter(x => x.canvasId === entity.id));
+                history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
               }}
               onClose={() => setMediaPopover(null)}
             />
@@ -2239,5 +2188,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         )}
       </div>
     </div>
+    </CanvasEngineContext.Provider>
   );
 }

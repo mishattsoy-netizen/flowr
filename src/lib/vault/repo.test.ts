@@ -200,17 +200,30 @@ describe('notes and canvases', () => {
     const canvas = await repo.createCanvas({ title: 'Map', parentPath: 'notes/Flowr' });
     expect(canvas.path).toBe('notes/Flowr/map.flowr.json');
     const initial = parseCanvas(await read(canvas.path));
-    expect(initial).toMatchObject({ formatVersion: 1, id: canvas.id, title: 'Map', scene: { elements: [], files: {} } });
+    expect(initial).toMatchObject({
+      formatVersion: 2,
+      id: canvas.id,
+      title: 'Map',
+      scene: {
+        activePageId: `${canvas.id}:page-1`,
+        pages: [{ id: `${canvas.id}:page-1`, name: 'Page 1', shapes: [], bindings: [] }],
+        camera: { x: 0, y: 0, scale: 1 },
+      },
+    });
 
+    const shape = { id: 'e1', type: 'shape', shapeKind: 'rect', x: 10, y: 20, custom: { keep: true } };
     const upd = await repo.updateCanvas(canvas.id, {
       title: 'System Map',
-      elements: [{ id: 'e1', type: 'rectangle', x: 10, y: 20, custom: { keep: true } }],
+      pages: [{ id: `${canvas.id}:page-1`, name: 'Page 1', shapes: [shape], bindings: [] }],
+      activePageId: `${canvas.id}:page-1`,
+      camera: { x: 5, y: 6, scale: 1.5 },
       background: { pattern: 'grid' },
     });
     expect(upd.path).toBe('notes/Flowr/system-map.flowr.json');
     expect(await exists(canvas.path)).toBe(false);
     const ent = await repo.getEntity(canvas.id);
-    expect(ent && 'scene' in ent && ent.scene.elements[0]).toEqual({ id: 'e1', type: 'rectangle', x: 10, y: 20, custom: { keep: true } });
+    expect(ent && 'scene' in ent && ent.scene.pages[0].shapes[0]).toEqual(shape);
+    expect(ent && 'scene' in ent && ent.scene.camera).toEqual({ x: 5, y: 6, scale: 1.5 });
     expect(ent && 'background' in ent && ent.background.pattern).toBe('grid');
   });
 

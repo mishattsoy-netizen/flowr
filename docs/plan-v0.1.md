@@ -392,12 +392,13 @@ Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model l
 
 **Verify:** type in a note → `.md` file updates within ~1.5 s with correct markdown; edit the md in VS Code → editor shows the change (or the toast when dirty). **Commit** `feat(editor): persist notes as markdown files`.
 
-### Task 3.3: Canvas = whiteboard (tldraw-style chrome) on Flowr's own engine ↔ `.flowr.json` 🟡 scoped, S1 pending — full spec in `docs/whiteboard-scope.md`
+### Task 3.3: Canvas = whiteboard (tldraw-style chrome) on Flowr's own engine ↔ `.flowr.json` 🔶 S1 done (2026-12-26), S2 next — full spec in `docs/whiteboard-scope.md`
 
 **Engine decision (2026-12-26): Option B — own engine.** Decision #19 (fork Excalidraw) is dead and the tldraw SDK is rejected (not MIT: production needs a licence key, hobby/trial keep the watermark, usage telemetry). We rebuild the existing custom canvas on tldraw's *architecture* — one store, shape records, transactions, per-shape history marks, bindings as records, tools as state machines — keeping Flowr's own `.flowr.json` canvas format (v2, pages in the scene). The capability matrix (status of every tool/behaviour, Excalidraw + tldraw as references) is **`docs/whiteboard-scope.md` §4** — that file is the checklist; this entry only tracks slices.
 
 **Slices** (each: tsc clean, tests, manual verify, one commit):
 
+- **S1 — engine core + format v2 ✅ done** (tests: `src/lib/canvas/engine/*.test.ts`, `canvasFormat.test.ts`, `vaultSync.hydrateCanvas.test.ts`; live-checked on `Flowr-Test/notes/qa-canvas-v1.flowr.json`: legacy v1 loads, shapes render, create/delete/undo, file rewritten as v2 with `pages` + `bindings` records). Follow-ups kept for S2/S7: viewport → `camera` persistence, page ops in history, page-switcher UI.
 - **S1 — engine core + format v2.** `src/lib/canvas/engine/` (records, store, transactions, history marks, selection, camera, bindings, pages in the model) + `adapter.ts` CanvasFile v2 ⇄ store (+ one-time v1 migration). Port `CanvasPage` reads/writes to the store. Delete `src/lib/canvas/flowrFile.ts` (Excalidraw element mapper) and the `state.blocks` canvas slice (`AppState.blocks`, `addCanvasBlock`/`updateCanvasBlock`/`removeCanvasBlocks`, canvas sync guards). `src/lib/geometry/*` stays shared with Brain Map — do not change its exports.
 - **S2 — chrome v2.** Bottom pill toolbar (tools + zoom + undo/redo + Ask AI slot), contextual style bar above selection, shape picker grid, text-size menu, pen presets popover, save-state dot.
 - **S3 — shape set.** Sticky notes (create, edit, grow, colours, clone handle), full geo set (hexagon, parallelogram, cylinder, document, speech bubble, cloud, triangle, star, block arrows, pill…), switch geo type keeping size/text, click-to-create.

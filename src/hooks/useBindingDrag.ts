@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { useStore, EditorBlock } from '@/data/store';
+import { EditorBlock } from '@/data/store';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import { findBindableBlockAt, resolveBindingAt } from '@/lib/canvas/classifyBinding';
 import { blockOutlineKind } from '@/lib/geometry/binding';
 import { nearestPointOnOutline, getCornerRadius } from '@/lib/geometry/outline';
@@ -34,7 +35,7 @@ export function useBindingDrag({
 
     const move = (ev: PointerEvent) => {
       const p = toCanvas(ev);
-      const live = useStore.getState().blocks.filter(b => b.canvasId === entityId && b.id !== blockId);
+      const live = getCanvasEngine(entityId).getState().blocks.filter(b => b.canvasId === entityId && b.id !== blockId);
       const target = findBindableBlockAt(p, live);
       setHoverBindTargetId(target?.id ?? null, target, p);
 
@@ -45,7 +46,7 @@ export function useBindingDrag({
       const hoverBinding = resolved?.binding ?? undefined;
       const previewPt = resolved?.previewPt ?? p;
 
-      const block = useStore.getState().blocks.find(b => b.id === blockId);
+      const block = getCanvasEngine(entityId).getState().blocks.find(b => b.id === blockId);
       if (!block) return;
 
       // Imperatively update the SVG path DOM and handle dots for 120fps smooth drag without store stutter
@@ -77,7 +78,7 @@ export function useBindingDrag({
         const paths = buildArrowPaths(blockCopy, resolvedPtsCopy, getBlockRect);
         // The label and its mask are React-rendered from the store, which this gesture doesn't
         // touch until pointerup — without this they'd stay put and snap over on drop.
-        syncArrowLabelDom(blockId, computeRenderPoints(blockCopy, resolvedPtsCopy, getBlockRect), useStore.getState().blocks);
+        syncArrowLabelDom(blockId, computeRenderPoints(blockCopy, resolvedPtsCopy, getBlockRect), getCanvasEngine(entityId).getState().blocks);
 
         const hitboxPath = gEl.querySelector(`path[data-connection-hitbox="${blockId}"]`);
         if (hitboxPath) hitboxPath.setAttribute('d', paths.line);
@@ -154,9 +155,9 @@ export function useBindingDrag({
       setHoverBindTargetId(null);
 
       const p = toCanvas(ev);
-      const live = useStore.getState().blocks.filter(b => b.canvasId === entityId && b.id !== blockId);
+      const live = getCanvasEngine(entityId).getState().blocks.filter(b => b.canvasId === entityId && b.id !== blockId);
       const target = findBindableBlockAt(p, live);
-      const block = useStore.getState().blocks.find(b => b.id === blockId);
+      const block = getCanvasEngine(entityId).getState().blocks.find(b => b.id === blockId);
 
       if (block) {
         if (target) {
@@ -164,21 +165,21 @@ export function useBindingDrag({
           if (binding) {
             const wasAlreadyBound = end === 'start' ? !!block.startBinding : !!block.endBinding;
             const pts = dropEndpointForBinding(block.points ?? [], end, wasAlreadyBound);
-            useStore.getState().updateCanvasBlock(blockId, end === 'start' ? { startBinding: binding, points: pts } : { endBinding: binding, points: pts });
+            getCanvasEngine(entityId).getState().updateCanvasBlock(blockId, end === 'start' ? { startBinding: binding, points: pts } : { endBinding: binding, points: pts });
           }
         } else {
           // Free endpoint release: commit free point
           const previewPt = p;
           if (end === 'start') {
             const pts = [previewPt, ...(block.startBinding ? (block.points ?? []) : (block.points ?? []).slice(1))];
-            useStore.getState().updateCanvasBlock(blockId, { startBinding: undefined, points: pts });
+            getCanvasEngine(entityId).getState().updateCanvasBlock(blockId, { startBinding: undefined, points: pts });
           } else {
             const pts = block.endBinding ? (block.points ?? []) : (block.points ?? []).slice(0, -1);
-            useStore.getState().updateCanvasBlock(blockId, { endBinding: undefined, points: [...pts, previewPt] });
+            getCanvasEngine(entityId).getState().updateCanvasBlock(blockId, { endBinding: undefined, points: [...pts, previewPt] });
           }
         }
       }
-      history.push(useStore.getState().blocks.filter(b => b.canvasId === entityId));
+      history.push(getCanvasEngine(entityId).getState().blocks.filter(b => b.canvasId === entityId));
     };
 
     document.addEventListener('pointermove', move);

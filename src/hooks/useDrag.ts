@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import { useStore } from '@/data/store';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import type { EditorBlock } from '@/data/store';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
@@ -9,6 +9,8 @@ import { activeDragOffsets } from '@/lib/canvasDragState';
 import { canvasNodesForBlock } from '@/lib/canvas/canvasDom';
 
 interface DragOptions {
+  /** Canvas entity id — the drag hook reads/writes its engine store. */
+  canvasId: string;
   viewportRef: React.MutableRefObject<{ x: number; y: number; scale: number }>;
   blocks: EditorBlock[];
   selectedIds: Set<string>;
@@ -29,6 +31,7 @@ interface DragOptions {
 }
 
 export function useDrag({
+  canvasId,
   viewportRef,
   blocks,
   selectedIds,
@@ -56,7 +59,7 @@ export function useDrag({
     const scale = viewportRef.current.scale;
 
     // Retrieve absolute latest, synchronous positions of blocks directly from Zustand store
-    let latestBlocks = useStore.getState().blocks;
+    let latestBlocks = getCanvasEngine(canvasId).getState().blocks;
     const currentPrimaryBlock = latestBlocks.find(x => x.id === primaryBlock.id) || primaryBlock;
 
     // Identify all elements to drag as a group using the latest selection state
@@ -515,7 +518,7 @@ export function useDrag({
       if (!isDraggingRef.current) return;
       applyTransform();
     });
-  }, [viewportRef]);
+  }, [viewportRef, canvasId]);
 
   return { startDrag, isDragging: isDraggingRef.current };
 }

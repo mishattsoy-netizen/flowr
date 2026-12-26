@@ -1,7 +1,8 @@
 "use client";
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useStore, type EditorBlock } from '@/data/store';
+import type { EditorBlock } from '@/data/store';
+import { useCanvasStore } from '../CanvasEngineContext';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { buildArrowPaths, computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
@@ -67,8 +68,8 @@ const POSITION_MAP: Record<HandlePosition, number> = {
 };
 
 export function VectorPath({ block, selected, editing, activeTool, viewportScale, viewport, selectedPointIndex, onSelect, onBindingDragStart, onDoubleClick, onDragStart, onPointSelect, showIndividualSelection = true, erasing, setHoverBindTargetId }: VectorPathProps) {
-  const allBlocks = useStore(s => s.blocks);
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
+  const allBlocks = useCanvasStore(s => s.blocks);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
   const canvasBlocks = useMemo(() => allBlocks.filter(b => b.canvasId === block.canvasId), [allBlocks, block.canvasId]);
 
   const getBlockRect = useCallback((blockId: string) => {

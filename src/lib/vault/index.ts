@@ -163,8 +163,9 @@ export function docFromFile(rel: string, raw: string, mtime: number): DocInput |
     }
     case 'canvas': {
       const c = parseCanvas(raw, rel);
-      const body = c.scene.elements
-        .map((el) => (el.type === 'text' && typeof el.text === 'string' ? el.text : ''))
+      const body = c.scene.pages
+        .flatMap((page) => page.shapes)
+        .map((el) => (el.type === 'text' && typeof el.content === 'string' ? el.content : ''))
         .filter(Boolean)
         .join('\n');
       return { ...base, id: c.id, title: c.title, tags: [], updated: mtime, body };

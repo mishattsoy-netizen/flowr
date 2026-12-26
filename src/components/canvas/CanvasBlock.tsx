@@ -1,6 +1,7 @@
 "use client";
 
-import { EditorBlock, useStore, generateId } from '@/data/store';
+import { EditorBlock, generateId } from '@/data/store';
+import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
 import { useEscapeClose, usePopupLayer } from '@/components/ui/menu';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
@@ -58,9 +59,10 @@ const ROTATE_CURSORS: Record<'nw' | 'ne' | 'se' | 'sw', string> = {
 
 export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedIds, onSelect, onCommit, snapWithObjects, snapForResize, onContextMenu, hoveredFrameId, onDragMove, bindHighlight, bindHoverDotSide, onSideDotDown, forceEditing, onEditingEnded, onRequestLabelEdit, erasing }: CanvasBlockProps) {
 
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const updateCanvasBlocks = useStore(s => s.updateCanvasBlocks);
-  const deleteCanvasBlock = useStore(s => s.deleteCanvasBlock);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
+  const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
+  const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
+  const engine = useCanvasEngineApi();
 
 
   const [isDraggingLocal, setIsDraggingLocal] = useState(false);
@@ -142,6 +144,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
   }, [block?.id, isDraggingLocal, isResizing, isEditing, updateCanvasBlock, isNoteBlock]);
 
   const { startDrag } = useDrag({
+    canvasId: block.canvasId ?? '',
     viewportRef,
     blocks: [],
     selectedIds: selectedIds || new Set(),
@@ -157,7 +160,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
     // stays on the originals (matching CanvasPage's group-overlay drag path), so no onSelect call.
     onAltDuplicate: (ids) => {
       if (ids.length === 0) return;
-      useStore.getState().duplicateBlocks(ids, { dx: 0, dy: 0 });
+      engine.getState().duplicateBlocks(ids, { dx: 0, dy: 0 });
     },
   });
 
@@ -165,7 +168,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
   // A bound label is a text block whose containerId points at a shape or arrow; its
   // position/size are derived from the container every render rather than stored on
   // itself, so moving/resizing the container automatically carries the label along.
-  const allBlocksForLabel = useStore(s => s.blocks);
+  const allBlocksForLabel = useCanvasStore(s => s.blocks);
   const isBoundLabel = block?.type === 'text' && !!block?.containerId;
   const labelContainer = isBoundLabel ? allBlocksForLabel.find(b => b.id === block.containerId) : undefined;
   const isArrowContainer = !!labelContainer?.points && ['arrow', 'line'].includes(labelContainer?.shapeKind || '');
@@ -253,7 +256,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
     // Arrows bound to THIS block: their endpoints slide along the outline as it resizes,
     // so re-resolve them against the live geometry every frame (same resolution + path
     // code as the React renderer, so mid-resize and post-commit visuals are identical).
-    const resizeBlocks = useStore.getState().blocks;
+    const resizeBlocks = engine.getState().blocks;
     const boundArrowBlocks = resizeBlocks.filter(b =>
       (b.shapeKind === 'arrow' || b.shapeKind === 'line') &&
       (b.startBinding?.blockId === block.id || b.endBinding?.blockId === block.id)
@@ -606,11 +609,11 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
       // Double-clicking a shape creates-or-edits its bound (centered, wrapping) label,
       // exactly like Excalidraw — replaces the old plain in-shape textarea.
       e.stopPropagation();
-      const blocks = useStore.getState().blocks;
+      const blocks = engine.getState().blocks;
       const existing = getBoundText(block.id, blocks);
       if (existing) { onRequestLabelEdit?.(existing.id); return; }
       const id = generateId();
-      useStore.getState().addCanvasBlock({
+      engine.getState().addCanvasBlock({
         id, type: 'text', content: '', canvasId: block.canvasId, containerId: block.id,
         x: (block.x ?? 0) + (block.width ?? 0) / 2, y: (block.y ?? 0) + (block.height ?? 0) / 2,
         width: 20, height: 26, fontSize: 20, textAlign: 'center',
@@ -1018,8 +1021,8 @@ function BoundTextLabel({ block, isEditing, isChip, onStartEdit, onEndEdit }: {
   onStartEdit: () => void;
   onEndEdit: () => void;
 }) {
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const deleteCanvasBlock = useStore(s => s.deleteCanvasBlock);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
+  const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fontSize = block.fontSize ?? (isChip ? 16 : 20);
   const color = block.canvasStyleExt?.stroke || 'var(--bone-100)';

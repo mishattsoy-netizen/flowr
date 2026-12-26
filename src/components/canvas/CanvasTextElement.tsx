@@ -1,6 +1,7 @@
 "use client";
 import React, { useLayoutEffect, useRef } from 'react';
-import { useStore, type EditorBlock } from '@/data/store';
+import type { EditorBlock } from '@/data/store';
+import { useCanvasStore } from './CanvasEngineContext';
 import { cn } from '@/lib/utils';
 
 export const TEXT_FONT_FAMILY = 'inherit'; // app font
@@ -38,8 +39,8 @@ interface Props {
 }
 
 export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: Props) {
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const deleteCanvasBlock = useStore(s => s.deleteCanvasBlock);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
+  const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fontSize = block.fontSize ?? DEFAULT_FONT_SIZE;
   const color = block.canvasStyleExt?.stroke || 'var(--bone-90)';

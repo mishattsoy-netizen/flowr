@@ -170,16 +170,21 @@ describe('canvas routes', () => {
     const created = await body(await canvasesRoute.POST(req('/api/vault/canvases', 'POST', { title: 'Board', parentPath: 'notes/Flowr' })));
     expect(created.path).toBe('notes/Flowr/board.flowr.json');
 
+    const pageId = `${created.id}:page-1`;
     const patched = await body(
       await canvasIdRoute.PATCH(
         req(`/api/vault/canvases/${created.id}`, 'PATCH', {
-          elements: [{ id: 'e1', type: 'rectangle', x: 1, y: 2 }],
+          pages: [{ id: pageId, name: 'Page 1', shapes: [{ id: 'e1', type: 'shape', shapeKind: 'rect', x: 1, y: 2 }], bindings: [] }],
+          activePageId: pageId,
+          camera: { x: 1, y: 2, scale: 1.5 },
           background: { pattern: 'dots' },
         }),
         ctx(created.id),
       ),
     );
-    expect(patched.scene.elements).toHaveLength(1);
+    expect(patched.scene.pages[0].shapes).toHaveLength(1);
+    expect(patched.scene.activePageId).toBe(pageId);
+    expect(patched.scene.camera).toEqual({ x: 1, y: 2, scale: 1.5 });
     expect(patched.background.pattern).toBe('dots');
 
     const got = await body(await canvasIdRoute.GET(req(`/api/vault/canvases/${created.id}`, 'GET'), ctx(created.id)));

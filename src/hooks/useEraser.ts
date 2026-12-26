@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useStore, type EditorBlock } from '@/data/store';
+import type { EditorBlock } from '@/data/store';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import { blockOutlineKind } from '@/lib/geometry/binding';
 import { isPointInsideShape, distanceToOutline } from '@/lib/geometry/outline';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
@@ -37,7 +38,7 @@ export function useEraser({ canvasId, onCommit }: { canvasId: string; onCommit: 
     const marked = new Set<string>();
     const mark = (ev: PointerEvent) => {
       const p = toCanvas(ev);
-      const blocks = useStore.getState().blocks.filter(b => b.canvasId === canvasId && !b.canvasStyleExt?.locked);
+      const blocks = getCanvasEngine(canvasId).getState().blocks.filter(b => b.canvasId === canvasId && !b.canvasStyleExt?.locked);
       for (const b of blocks) {
         if (!marked.has(b.id) && hitTestBlock(p, b, blocks, 8)) {
           marked.add(b.id); // labels erase individually; container→label deletion is handled by the store cascade
@@ -48,7 +49,7 @@ export function useEraser({ canvasId, onCommit }: { canvasId: string; onCommit: 
     const up = () => {
       cleanup();
       if (marked.size > 0) {
-        const del = useStore.getState().deleteCanvasBlock;
+        const del = getCanvasEngine(canvasId).getState().deleteCanvasBlock;
         marked.forEach(id => del(id));
         onCommit(); // single history push for the whole gesture
       }

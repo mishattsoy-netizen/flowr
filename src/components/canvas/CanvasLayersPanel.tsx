@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopupLayer, usePresenceValue } from '@/components/ui/menu';
-import { useStore } from '@/data/store';
+import { useCanvasStore } from './CanvasEngineContext';
 import { EditorBlock } from '@/data/store.types';
 import { cn } from '@/lib/utils';
 import { moveSelectionInZOrder } from '@/lib/canvas/zOrder';
@@ -162,13 +162,13 @@ if (typeof window !== 'undefined') {
 }
 
 export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
-  const blocks = useStore(s => s.blocks);
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const updateCanvasBlocks = useStore(s => s.updateCanvasBlocks);
-  const deleteCanvasBlock = useStore(s => s.deleteCanvasBlock);
-  const duplicateBlocks = useStore(s => s.duplicateBlocks);
-  const groupBlocks = useStore(s => s.groupBlocks);
-  const ungroupBlocks = useStore(s => s.ungroupBlocks);
+  const blocks = useCanvasStore(s => s.blocks);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
+  const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
+  const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
+  const duplicateBlocks = useCanvasStore(s => s.duplicateBlocks);
+  const groupBlocks = useCanvasStore(s => s.groupBlocks);
+  const ungroupBlocks = useCanvasStore(s => s.ungroupBlocks);
 
   const [tab, setTab] = useState<'layers' | 'assets'>('layers');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());

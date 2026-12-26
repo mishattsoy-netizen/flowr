@@ -1,4 +1,4 @@
-import type { CanvasFile } from '@/lib/vault/canvasFormat';
+import type { CanvasFile, CanvasUpdatePatch } from '@/lib/vault/canvasFormat';
 import type { FlowrConfig } from '@/lib/vault/schemas';
 import type { VaultEvent } from '@/lib/vault/watch';
 import type {
@@ -277,7 +277,7 @@ export const vaultClient = {
   createCanvas: (input: { id?: string; title: string; parentPath?: string }) =>
     api<CanvasEntity>('/api/vault/canvases', json('POST', input)),
   getCanvas: (id: string) => api<CanvasEntity>(`/api/vault/canvases/${enc(id)}`),
-  updateCanvas: (id: string, patch: { title?: string; elements?: Record<string, unknown>[]; background?: CanvasFile['background'] }) =>
+  updateCanvas: (id: string, patch: CanvasUpdatePatch) =>
     api<CanvasEntity>(`/api/vault/canvases/${enc(id)}`, json('PATCH', patch)),
   deleteCanvas: (id: string) => api<{ ok: true }>(`/api/vault/canvases/${enc(id)}`, { method: 'DELETE' }),
 

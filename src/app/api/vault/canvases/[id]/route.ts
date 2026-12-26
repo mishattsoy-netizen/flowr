@@ -1,6 +1,6 @@
 import { getVault } from '@/lib/vault/service';
 import { fromError, noVault, ok, readJson, type IdContext } from '@/lib/vault/http';
-import type { CanvasFile } from '@/lib/vault/canvasFormat';
+import type { CanvasUpdatePatch } from '@/lib/vault/canvasFormat';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
   if (!svc) return noVault();
   const { id } = await ctx.params;
   try {
-    const body = await readJson<{ title?: string; elements?: Record<string, unknown>[]; background?: CanvasFile['background'] }>(req);
+    const body = await readJson<CanvasUpdatePatch>(req);
     return ok(await svc.repo.updateCanvas(id, body));
   } catch (err) {
     return fromError(err);

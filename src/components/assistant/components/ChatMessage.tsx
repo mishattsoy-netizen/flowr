@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo, useState, useRef, useEffect, useMemo, useCallback, createContext, useContext } from 'react';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import { useTheme } from '@/components/ThemeProvider';
 import { Layout, Copy, ThumbsUp, ThumbsDown, RotateCcw, Paperclip, CornerUpLeft, FileText, File, ClipboardCopy, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, Check, ExternalLink, Folder, Frame, Hash, Globe, Telescope, Image as ImageIcon } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '../../ui/popover';
@@ -600,9 +601,6 @@ const ApplyNoteCard = ({ content }: { content: string }) => {
 };
 
 const ApplyCanvasCard = ({ content }: { content: string }) => {
-  const blocks = useStore(state => state.blocks);
-  const addCanvasBlock = useStore(state => state.addCanvasBlock);
-  const updateCanvasBlock = useStore(state => state.updateCanvasBlock);
   const activeEntityId = useStore(state => state.activeEntityId);
   const entities = useStore(state => state.entities);
   const addEntity = useStore(state => state.addEntity);
@@ -628,11 +626,12 @@ const ApplyCanvasCard = ({ content }: { content: string }) => {
 
         items.forEach((item: any) => {
           if (item.id) {
-            const exists = blocks.some(b => b.id === item.id);
+            const targetEngine = getCanvasEngine(targetCanvasId || '').getState();
+            const exists = targetEngine.blocks.some(b => b.id === item.id);
             if (exists) {
-              updateCanvasBlock(item.id, item);
+              targetEngine.updateCanvasBlock(item.id, item);
             } else {
-              addCanvasBlock({
+              targetEngine.addCanvasBlock({
                 id: item.id,
                 type: item.type || 'shape',
                 shapeKind: item.shapeKind || (item.type === 'connection' ? undefined : 'rect'),

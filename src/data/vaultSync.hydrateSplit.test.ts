@@ -46,7 +46,6 @@ describe('hydrateFromVault keeps the split layout (5m.8 fix)', () => {
     useStore.setState({
       entities: [] as never,
       tasks: [] as never,
-      blocks: [] as never,
       favoriteIds: [],
       recentEntityIds: [],
       openTabIds: ['chat'],

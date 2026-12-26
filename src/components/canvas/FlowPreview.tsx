@@ -1,7 +1,8 @@
 "use client";
 import React, { useMemo } from 'react';
 import { useFlowState } from '@/hooks/useFlowState';
-import { useStore, type EditorBlock } from '@/data/store';
+import type { EditorBlock } from '@/data/store';
+import { useCanvasStore } from './CanvasEngineContext';
 import type { ArrowBinding, CanvasStyleExt } from '@/data/store.types';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { buildArrowPaths } from '@/lib/geometry/arrowPath';
@@ -36,7 +37,7 @@ export const FlowPreview = ({ canvasId, activeStyle, activeTool, startBindingRef
   const isDrawing = useFlowState(s => s.isDrawing);
   const currentPath = useFlowState(s => s.currentPath);
   const mouse = useFlowState(s => s.mousePosition);
-  const allBlocks = useStore(s => s.blocks);
+  const allBlocks = useCanvasStore(s => s.blocks);
 
   const canvasBlocks = useMemo(
     () => allBlocks.filter(b => b.canvasId === canvasId),

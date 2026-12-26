@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { File as FileIcon, FileText, Frame, Folder, Globe, MessageCircle } from 'lucide-react'
 import { useStore } from '@/data/store'
+import { useCanvasEngine } from '@/data/canvasEngine'
 import { useChatStore, fetchChatPreview, type ChatPreviewData } from '@/data/chatStore'
 import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview'
 
@@ -135,7 +136,6 @@ function StatCard({
 
 function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; left: number; top: number }) {
   const entities = useStore((s) => s.entities)
-  const blocks = useStore((s) => s.blocks)
   const chatActiveId = useChatStore((s) => s.activeChatId)
   const chatMode = useChatStore((s) => s.mode)
   const chatActiveMessages = useChatStore((s) => s.messages)
@@ -224,7 +224,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
           title={title}
         >
           {isCanvas ? (
-            <CanvasMiniPreview canvasBlocks={blocks.filter((b) => b.canvasId === entity.id)} />
+            <CanvasTabPreview canvasId={entity.id} />
           ) : (
             <NoteBlockPreview
               blocks={(Array.isArray(entity.content) ? entity.content : []).filter(
@@ -305,4 +305,10 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
     </div>,
     document.body,
   )
+}
+
+/** Tab preview canvas thumbnail — reads the per-canvas engine store (whiteboard S1). */
+function CanvasTabPreview({ canvasId }: { canvasId: string }) {
+  const blocks = useCanvasEngine(canvasId, (s) => s.blocks)
+  return <CanvasMiniPreview canvasBlocks={blocks} />
 }

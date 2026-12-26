@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useStore } from "@/data/store";
+import { useCanvasStore } from './CanvasEngineContext';
 import { Tooltip } from "@/components/layout/Tooltip";
 import { TAG_SWATCHES } from "@/lib/palette";
 
@@ -143,7 +143,7 @@ export function ColorPickerPopover({
   const satRef = useRef<HTMLDivElement>(null);
 
   // Canvas blocks for extracted used colors
-  const blocks = useStore((state) => state.blocks);
+  const blocks = useCanvasStore((state) => state.blocks);
 
   const canvasColors = Array.from(
     new Set(

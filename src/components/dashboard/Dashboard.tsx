@@ -8,6 +8,7 @@ import { SearchFieldButton } from '@/components/ui/search-field';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
 import { useStore, Entity, generateId } from '@/data/store';
 import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview';
+import { useCanvasEngine } from '@/data/canvasEngine';
 import { SmartTaskStackWidget } from '@/components/workspace/widgets/SmartTaskStackWidget';
 import { ShortcutsWidget } from '@/components/workspace/widgets/ShortcutsWidget';
 import { loadBentoLayout, saveBentoLayout, loadBentoLayoutSync } from '@/lib/bentoLocal';
@@ -46,7 +47,6 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   // Recents state
   const recentEntityIds = useStore(state => state.recentEntityIds);
   const entities = useStore(state => state.entities);
-  const allBlocks = useStore(state => state.blocks);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);
   const isFullWidth = useStore(state => state.isFullWidth);
   const [recentSort, setRecentSort] = useState<'opened' | 'edited'>('opened');
@@ -313,7 +313,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                       {isNote ? (
                         <NoteBlockPreview blocks={(Array.isArray(entity.content) ? entity.content : []).filter(b => !['shape','frame','column'].includes(b.type))} />
                       ) : (
-                        <CanvasMiniPreview canvasBlocks={allBlocks.filter(b => b.canvasId === entity.id)} />
+                        <LiveCanvasMiniPreview canvasId={entity.id} />
                       )}
                       {isNote && (
                         <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-b from-transparent to-[var(--surface-nested)] group-hover:to-[var(--surface-nested-hover)] transition-colors duration-200" />
@@ -360,4 +360,10 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
       </div>
     </div>
   );
+}
+
+/** Dashboard recent-card canvas preview — reads the canvas engine store (whiteboard S1). */
+function LiveCanvasMiniPreview({ canvasId }: { canvasId: string }) {
+  const blocks = useCanvasEngine(canvasId, (s) => s.blocks);
+  return <CanvasMiniPreview canvasBlocks={blocks} />;
 }

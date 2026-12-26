@@ -1,7 +1,7 @@
 import { promises as fs, readdirSync } from 'node:fs';
 import { parseMd, serializeMd } from '../frontmatter';
 import { NoteFrontmatter, newId } from '../schemas';
-import { parseCanvas, serializeCanvas, type CanvasFile } from '../canvasFormat';
+import { legacyPageId, parseCanvas, serializeCanvas, type CanvasFile, type CanvasUpdatePatch } from '../canvasFormat';
 import { blocksToMarkdown, markdownToBlocks } from '../noteFormat';
 import { docFromFile } from '../index';
 import { trashVaultPath } from '../trash';
@@ -98,12 +98,18 @@ export function notesOps(ctx: RepoContext) {
   async function createCanvas(input: { id?: string; title: string; parentPath?: string }): Promise<CanvasEntity> {
     const parent = normalizeParent(input.parentPath, 'notes');
     const rel = await uniquePath(ctx, parent, input.title, '.flowr.json');
+    const id = input.id ?? newId('c');
+    const pageId = legacyPageId(id);
     const file: CanvasFile = {
-      formatVersion: 1,
-      id: input.id ?? newId('c'),
+      formatVersion: 2,
+      id,
       title: input.title,
       background: {},
-      scene: { elements: [], appState: {}, files: {} },
+      scene: {
+        pages: [{ id: pageId, name: 'Page 1', shapes: [], bindings: [] }],
+        activePageId: pageId,
+        camera: { x: 0, y: 0, scale: 1 },
+      },
     };
     const raw = serializeCanvas(file);
     await ctx.writer.write(rel, raw);
@@ -147,7 +153,7 @@ export function notesOps(ctx: RepoContext) {
     return { id, title: next.title, path: target, icon: next.icon, tags: next.tags, created: next.created, updated: now, blocks, markdown: bodyText };
   }
 
-  async function updateCanvas(id: string, patch: { title?: string; elements?: Record<string, unknown>[]; background?: CanvasFile['background'] }): Promise<CanvasEntity> {
+  async function updateCanvas(id: string, patch: CanvasUpdatePatch): Promise<CanvasEntity> {
     const doc = await findDoc(ctx, id, ['canvas']);
     if (!doc) throw new Error(`canvas not found: ${id}`);
     const c = parseCanvas((await readText(ctx, doc.path))!, doc.path);
@@ -155,7 +161,11 @@ export function notesOps(ctx: RepoContext) {
       ...c,
       title: patch.title ?? c.title,
       background: patch.background ? { ...c.background, ...patch.background } : c.background,
-      scene: patch.elements ? { ...c.scene, elements: patch.elements } : c.scene,
+      scene: {
+        pages: patch.pages ?? c.scene.pages,
+        activePageId: patch.activePageId ?? c.scene.activePageId,
+        camera: patch.camera ?? c.scene.camera,
+      },
     };
     const content = serializeCanvas(next);
     let target = doc.path;

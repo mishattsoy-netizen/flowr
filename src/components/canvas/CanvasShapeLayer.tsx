@@ -1,6 +1,7 @@
 "use client";
 
-import { EditorBlock, CanvasStyleExt, useStore } from '@/data/store';
+import { EditorBlock, CanvasStyleExt } from '@/data/store';
+import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
 import { useMemo, useRef, useEffect } from 'react';
 import { useDrag } from '@/hooks/useDrag';
 import { activeDragOffsets } from '@/lib/canvasDragState';
@@ -85,7 +86,7 @@ function ShapeEl({ block, isSelected, activeTool, onPointerDown, onContextMenu }
 }
 
 export function CanvasShapeLayer({ blocks: initialBlocks, selectedIds, viewport, activeTool, updateCanvasBlocks, onSelect, onCommit, snapWithObjects, onContextMenu, onDoubleClick, markedIds }: Props) {
-  const liveBlocks = useStore(s => s.blocks);
+  const liveBlocks = useCanvasStore(s => s.blocks);
   const shapes = useMemo(() => {
     const initialIds = new Set(initialBlocks.map(b => b.id));
     return liveBlocks
@@ -98,7 +99,9 @@ export function CanvasShapeLayer({ blocks: initialBlocks, selectedIds, viewport,
     viewportRef.current = viewport;
   }, [viewport]);
 
+  const engineApi = useCanvasEngineApi();
   const { startDrag } = useDrag({
+    canvasId: engineApi.getState().id,
     viewportRef,
     blocks: initialBlocks,
     selectedIds,

@@ -1,6 +1,7 @@
 "use client";
 
-import { useStore, EditorBlock } from "@/data/store";
+import type { EditorBlock } from "@/data/store";
+import { useCanvasStore } from './CanvasEngineContext';
 import {
   Layers,
   Trash2,
@@ -23,10 +24,10 @@ interface LayersPanelProps {
 }
 
 export function LayersPanel({ canvasId, selectedBlockId, onSelect }: LayersPanelProps) {
-  const allBlocks = useStore(state => state.blocks);
+  const allBlocks = useCanvasStore(state => state.blocks);
   const blocks = useMemo(() => allBlocks.filter(b => b.canvasId === canvasId), [allBlocks, canvasId]);
-  const updateBlock = useStore(state => state.updateCanvasBlock);
-  const deleteBlock = useStore(state => state.deleteCanvasBlock);
+  const updateBlock = useCanvasStore(state => state.updateCanvasBlock);
+  const deleteBlock = useCanvasStore(state => state.deleteCanvasBlock);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);

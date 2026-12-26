@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **scoped, slice 1 pending**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1 shipped (engine core + format v2) — S2 next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,17 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 shipped same day)
+
+**S1 (engine core + format v2) shipped.** `src/lib/canvas/engine/` now holds the document model
+(`records.ts` pages + binding records, `history.ts` shape-level marks with coalescing, `store.ts`
+per-canvas zustand vanilla engine, `adapter.ts` CanvasFile v2 ⇄ engine, `v1Elements.ts` legacy
+mapper, `registry.ts` one engine per open canvas). The canvas UI reads/writes the per-canvas
+engine via `CanvasEngineContext` (`useCanvasStore` / `useCanvasEngineApi`); the global zustand
+canvas-block slice (`state.blocks`, `addCanvasBlock` …) is gone, `flowrFile.ts` (Excalidraw
+mapper) is deleted, `.flowr.json` is **format v2** (`scene.pages[]` of Flowr shape records +
+`bindings[]` + `activePageId` + `camera`), legacy v1 files upgrade on read. Not yet wired:
+camera persistence from the viewport, page-switcher UI, undo of page ops.
 
 The old custom canvas is live and not a stub. Numbers: **9.7k LOC** components
 (`src/components/canvas/**`), **3.7k LOC** geometry/canvas libs (`src/lib/geometry/**`,
@@ -293,19 +303,19 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
 | Undo / redo (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) + bottom-bar buttons | T E | ✅ | `useCanvasHistory` |
-| Granularity: one history mark per user action | T E | 🟡 | full-array snapshots now; typing/drag coalescing needs engine marks |
-| Per-shape history marks (only changed shapes stored) | T | ❌ | |
-| Undo covers pages, style changes, bindings, z-order | T E | 🟡 | rebuild in S1 |
+| Granularity: one history mark per user action | T E | ✅ | `mark()` diffs since the last mark; same-key marks merge (nudge burst) (S1) |
+| Per-shape history marks (only changed shapes stored) | T | ✅ | `engine/history.ts`, 200 deep, keyed coalescing (S1) |
+| Undo covers pages, style changes, bindings, z-order | T E | 🟡 | style/bindings/z-order yes (shape marks); page add/remove/rename not undoable yet |
 | History depth | T E | 🟡 | 100 entries |
 | Redo stack cleared on new action | T E | ✅ | |
 
 ### O. Pages
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Multiple pages per canvas file, page switcher ("Page 1 ▾" top-left) | T F | ❌ | |
+| Multiple pages per canvas file, page switcher ("Page 1 ▾" top-left) | T F | 🟡 | file format + engine support pages (S1); no UI yet (S7) |
 | Add / rename / delete / duplicate page | T | ❌ | |
 | Move shapes between pages (cut → switch → paste) | T | ❌ | |
-| Pages in the data model + undoable page ops | T | ❌ | model from S1, UI in S7 |
+| Pages in the data model + undoable page ops | T | 🟡 | model + engine ops (`addPage`/`renamePage`/`removePage`/`duplicatePage`) shipped S1; UI S7; page ops not in history yet |
 
 ### P. Discovery & help
 | Capability | Ref | Status | Notes |
@@ -377,9 +387,9 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 ### U. Persistence & format
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| `.flowr.json` round-trip (load → edit → save → reload identical) | F | ✅ | `flowrFile.ts` + 79-line round-trip test |
-| Adapter maps to **native Flowr records** (not Excalidraw element schema) | F | ❌ | Format v2 in S1 |
-| Pages inside the file | T | ❌ | `CanvasFile.scene.pages` |
+| `.flowr.json` round-trip (load → edit → save → reload identical) | F | ✅ | adapter + canvasFormat tests; live-checked on a legacy v1 QA canvas (S1) |
+| Adapter maps to **native Flowr records** (not Excalidraw element schema) | F | ✅ | Format v2, `engine/adapter.ts` (S1) |
+| Pages inside the file | T | ✅ | `CanvasFile.scene.pages` + `bindings[]` (S1) |
 | External edit arrives via vault sync → reload if clean, toast if dirty | F | 🟡 | canvas fingerprint sync exists; toast verify |
 | Assets under `assets/canvas/<sha1>.<ext>` (never base64 in JSON) | F | 🟡 | verify image insertion path |
 | Autosave debounce + flush on blur/tab close/PUT failure retry | F | 🟡 | verify; add save-state dot |

@@ -153,14 +153,21 @@ describe('rebuildFromVault', () => {
     await write(
       'notes/ws/Canvas.flowr.json',
       serializeCanvas({
-        formatVersion: 1,
+        formatVersion: 2,
         id: 'c_canvas1',
         title: 'System Map',
         background: {},
         scene: {
-          elements: [{ id: 'txt1', type: 'text', text: 'brainstorm nodes' }],
-          appState: {},
-          files: {},
+          pages: [
+            {
+              id: 'c_canvas1:page-1',
+              name: 'Page 1',
+              shapes: [{ id: 'txt1', type: 'text', content: 'brainstorm nodes' }],
+              bindings: [],
+            },
+          ],
+          activePageId: 'c_canvas1:page-1',
+          camera: { x: 0, y: 0, scale: 1 },
         },
       }),
     );

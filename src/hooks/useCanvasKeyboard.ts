@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useStore, EditorBlock } from '@/data/store';
+import { EditorBlock } from '@/data/store';
+import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import type { CanvasTool } from '@/components/canvas/CanvasToolbar';
 
 export interface UseCanvasKeyboardArgs {
@@ -54,7 +55,7 @@ export function useCanvasKeyboard({
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
 
       if (e.ctrlKey || e.metaKey) {
-        if (e.key === 'z') { e.preventDefault(); handleUndo(); return; }
+        if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo(); return; }
         if (e.key === 'y' || (e.shiftKey && e.key === 'z')) { e.preventDefault(); handleRedo(); return; }
         if (e.key === 'g') {
           e.preventDefault();
@@ -91,7 +92,7 @@ export function useCanvasKeyboard({
         const step = e.shiftKey ? 10 : 1;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
-        const updates = useStore.getState().blocks
+        const updates = getCanvasEngine(entityId).getState().blocks
           .filter(b => selectedIds.has(b.id))
           .map(b => {
             const isLinear = b.type === 'shape' && ['arrow', 'line', 'freedraw'].includes(b.shapeKind ?? '');
@@ -126,7 +127,7 @@ export function useCanvasKeyboard({
         case 'delete': case 'backspace':
           selectedIds.forEach(id => deleteCanvasBlock(id));
           setSelectedIds(new Set());
-          history.push(useStore.getState().blocks.filter(b => b.canvasId === entityId));
+          history.push(getCanvasEngine(entityId).getState().blocks.filter(b => b.canvasId === entityId));
           break;
       }
     };

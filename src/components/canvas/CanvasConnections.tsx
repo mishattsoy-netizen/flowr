@@ -1,5 +1,6 @@
 "use client";
-import { useStore, type EditorBlock } from "@/data/store";
+import type { EditorBlock } from "@/data/store";
+import { useCanvasStore } from './CanvasEngineContext';
 import { useMemo } from "react";
 import { VectorPath } from "./edges/VectorPath";
 import { byZIndexAscending } from '@/lib/canvas/zOrder';
@@ -27,7 +28,7 @@ interface CanvasConnectionsProps {
 }
 
 export function CanvasConnections({ canvasId, selectedIds, onSelect, editingBlockId, selectedPointIndex, onDoubleClick, onPointSelect, onBindingDragStart, onDragStart, activeTool, viewportScale, viewport, markedIds, setHoverBindTargetId }: CanvasConnectionsProps) {
-  const allBlocks = useStore(s => s.blocks);
+  const allBlocks = useCanvasStore(s => s.blocks);
   const blocks = useMemo(() => allBlocks.filter(b => b.canvasId === canvasId), [allBlocks, canvasId]);
 
   // ALL linear shapes render here, bound or not. A single render site matters: binding and

@@ -457,7 +457,6 @@ export interface DeletedPageInfo {
 export interface AppState {
   entities: Entity[];
   tasks: AppTask[];
-  blocks: EditorBlock[];
   gracePeriodEndsAt: number | null;
 
   /** True once the vault bootstrap has been applied to the store. */
@@ -706,14 +705,6 @@ export interface AppState {
   updateTagInEntity: (id: string, oldTag: string, newTag: string) => void;
   setTagsForEntity: (id: string, tags: string[]) => void;
   addEmptyTag: (id: string) => void;
-  addCanvasBlock: (block: EditorBlock) => void;
-  updateCanvasBlock: (id: string, updates: Partial<EditorBlock>) => void;
-  updateCanvasBlocks: (updates: { id: string; updates: Partial<EditorBlock> }[]) => void;
-  deleteCanvasBlock: (id: string) => void;
-  replaceCanvasBlocks: (canvasId: string, blocks: EditorBlock[]) => void;
-  moveCanvasFrame: (frameId: string, deltaX: number, deltaY: number) => void;
-  /** @deprecated Use moveCanvasFrame instead. */
-  moveCanvasSection: (sectionId: string, deltaX: number, deltaY: number) => void;
   toggleFavorite: (id: string) => void;
   toggleCollapsed: (id: string) => void;
   addTask: (task: Partial<AppTask> & { title: string }) => Promise<{ error: any }>;
@@ -734,12 +725,6 @@ export interface AppState {
   updateWidgetLayout: (entityId: string, layout: WidgetConfig[]) => void;
   sortEntities: (criteria: 'title' | 'lastModified') => void;
   sortTasks: (criteria: 'title' | 'dueDate') => void;
-  // Frame & Group actions
-  groupBlocks: (ids: string[]) => string;
-  ungroupBlocks: (groupId: string) => void;
-  duplicateBlocks: (ids: string[], offset?: { dx: number; dy: number }) => string[];
-
-  updateBlockPosition: (id: string, x: number, y: number) => void;
   setEntities: (entities: Entity[]) => void;
   setTasks: (tasks: AppTask[]) => void;
   setSyncMode: (entityId: string, mode: SyncMode) => Promise<void>;

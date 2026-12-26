@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
-import { useStore, EditorBlock, CanvasStyleExt } from '@/data/store';
+import { EditorBlock, CanvasStyleExt } from '@/data/store';
+import { useCanvasStore } from './CanvasEngineContext';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { useDragState } from '@/lib/canvasDragState';
@@ -706,9 +707,9 @@ export function CanvasStylePanel({
   exportFormat, onExportFormatChange,
   fileName, onFileNameChange,
 }: Props) {
-  const blocks = useStore(s => s.blocks);
-  const updateCanvasBlock = useStore(s => s.updateCanvasBlock);
-  const updateCanvasBlocks = useStore(s => s.updateCanvasBlocks);
+  const blocks = useCanvasStore(s => s.blocks);
+  const updateCanvasBlock = useCanvasStore(s => s.updateCanvasBlock);
+  const updateCanvasBlocks = useCanvasStore(s => s.updateCanvasBlocks);
   const [activePicker, setActivePicker] = useState<'bg' | 'pattern' | 'fill' | 'border' | null>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const [pickerPos, setPickerPos] = useState({ top: 0, left: 0 });

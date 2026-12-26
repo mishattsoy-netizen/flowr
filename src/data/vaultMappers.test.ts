@@ -5,14 +5,12 @@ import {
   appTaskDiff,
   appTaskToCreateInput,
   applyCanvasBackground,
-  blocksToElements,
   buildTaskBody,
   canvasBackgroundOf,
   folderEntityId,
   folderPathOf,
   parentPathOf,
   parseTaskBody,
-  sceneToBlocks,
   taskToAppTask,
   treeToEntities,
 } from './vaultMappers';
@@ -113,16 +111,6 @@ describe('canvas mappers', () => {
     expect(canvasBackgroundOf(base)).toEqual({});
   });
 
-  it('tags elements with canvasId for the store and strips it again for the file', () => {
-    const elements = [
-      { id: 'rect-1', type: 'rectangle', x: 10, y: 20, custom: { keep: [1, 2] } },
-      { id: 'arrow-1', type: 'arrow', points: [[0, 0], [5, 5]] },
-    ];
-    const blocks = sceneToBlocks('c_abc', elements);
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toMatchObject({ id: 'rect-1', canvasId: 'c_abc', x: 10 });
-    expect(blocksToElements(blocks)).toEqual(elements);
-  });
 });
 
 const taskEntity = (over: Partial<TaskEntity> = {}): TaskEntity => ({
