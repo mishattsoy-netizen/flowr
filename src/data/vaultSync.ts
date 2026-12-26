@@ -320,6 +320,7 @@ async function flushCanvas(id: string): Promise<void> {
     patch.background = canvasBackgroundOf(e);
   }
   const engine = peekCanvasEngine(id);
+  const flushedRevision = engine ? engine.getState().revision : 0;
   const scene = engine ? scenePatchFromDocument(engine.getState().toDocument()) : null;
   const fp = scene ? JSON.stringify(scene) : (prevCanvasFingerprints.get(id) ?? '');
   if (scene && prevCanvasFingerprints.get(id) !== fp) {
@@ -335,6 +336,7 @@ async function flushCanvas(id: string): Promise<void> {
   applyPathToEntity(id, res.path);
   prevCanvasFingerprints.set(id, fp);
   prevEntities.set(id, { ...e, filePath: res.path });
+  if (engine && patch.pages) engine.getState().setSavedRevision(flushedRevision);
   // Edited again while the write was in flight → schedule another flush.
   const live = peekCanvasEngine(id);
   if (live && JSON.stringify(scenePatchFromDocument(live.getState().toDocument())) !== fp) {

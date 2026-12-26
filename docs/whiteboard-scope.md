@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1 shipped (engine core + format v2) — S2 next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1 + S2 shipped (engine core + format v2 + chrome v2) — S3 next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,20 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 shipped same day)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 + S2 shipped same day)
+
+**S2 (chrome v2) shipped.** One floating bottom pill (`CanvasToolbar`) holds tools + shape
+picker (`▾` grid) + pen presets (`▾` popover: Thin/Medium/Bold with live line preview) + zoom ·
+undo/redo + **Ask AI** (opens Flowr chat until the board agent tools land in S8). The old bottom-left
+zoom/history bar (`CanvasBottomBar`) and the dead Share button are gone. New `CanvasContextBar`:
+contextual style bar that floats above the selection (and flips below near the top edge) with
+colour (fill + stroke swatches), stroke weight, text size menu (S 16 / M 20 / L 28 / XL 36 /
+Custom), lock, duplicate, bring to front, send to back, style-panel toggle, delete. It and its
+popovers portal to `<body>` (`ScreenLayer` / `AnchoredPopover` in `canvasChrome.tsx`) so they
+paint above the floating Layers / style panels. Save-state dot in the top-right strip (blue =
+pending vault write, green = saved; `engine.revision === engine.savedRevision`). aria-labels +
+`aria-pressed` / `aria-haspopup` on all canvas chrome. Active tool tile = blue-tinted
+(`--tone-blue-soft` + `--brand-blue` hairline).
 
 **S1 (engine core + format v2) shipped.** `src/lib/canvas/engine/` now holds the document model
 (`records.ts` pages + binding records, `history.ts` shape-level marks with coalescing, `store.ts`
@@ -116,20 +129,20 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Edge auto-scroll while dragging near viewport edge | T | ❌ | |
 | Minimap | E | ⏭ | cheap once culling exists |
 | Zen / view-only mode | E | ❌ | read-only canvas entity |
-| Save-state indicator (saving / saved dot) | F | ❌ | no save state UI today |
+| Save-state indicator (saving / saved dot) | F | ✅ | top-right strip dot: blue pending / green saved (S2) |
 
 ### B. Toolbar & tools
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Floating bottom pill toolbar, one centred bar (tools + zoom + undo/redo + Ask AI) | F T | 🟡 | tool strip and zoom/undo bar exist separately; needs one pill |
-| Active tool = blue-tinted tile, tooltip + shortcut | F T | ✅ | |
+| Floating bottom pill toolbar, one centred bar (tools + zoom + undo/redo + Ask AI) | F T | ✅ | `CanvasToolbar` (S2) — the single bottom pill |
+| Active tool = blue-tinted tile, tooltip + shortcut | F T | ✅ | blue-soft tile + brand-blue hairline (S2) |
 | Select (V) · Hand (H) · Space pan | T E | ✅ | |
 | Rectangle (R) · Ellipse (O) · Diamond (D) | T E | ✅ | |
 | Arrow (A) · Line (L) | T E | ✅ | |
 | Draw / pen (P) | T E | ✅ | freedraw; see G for quality |
 | Text (T) | T E | ✅ | |
 | Sticky note | T E | ❌ | no note tool; see F |
-| Shape picker ▾ grid (full geo set) | T E | ❌ | only 3 geo shapes, no picker |
+| Shape picker ▾ grid (full geo set) | T E | 🟡 | grid popover on the shape tool ▾ (S2); only 3 geo shapes until S3 |
 | Click-to-create at default size (shape tool click, no drag) | T | ❌ | drag-only today |
 | Eraser (E) | T E | ✅ | |
 | Highlighter | T | ❌ | |
@@ -137,7 +150,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Image / media (I) | T E | ✅ | image + video |
 | Frame / section (F) | T E | ✅ | |
 | Tool lock (Q — keep tool after drawing) | T E | ❌ | |
-| Pen presets popover above the pen tool (pencil, marker, highlighter, brush) with live preview | F | ❌ | only stroke-width presets exist |
+| Pen presets popover above the pen tool (pencil, marker, highlighter, brush) with live preview | F | 🟡 | pen ▾ popover with Thin/Medium/Bold live stroke preview (S2); pencil/marker/highlighter/brush styles come with S3/G |
 | Command palette (Ctrl+/) canvas actions | E F | 🟡 | palette only has "New canvas" |
 
 ### C. Selection & manipulation
@@ -267,8 +280,8 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Rotation | T E | ✅ | |
 | Font size, text align, text colour | T E | ✅ | |
 | Colour picker palette (fill + stroke swatches, custom colour) | T E | ✅ | `ColorPickerPopover` (554 LOC) |
-| **Contextual style bar floating above the selection** (the tldraw feel) | F T | ❌ | today: permanent right side panel |
-| Shape-type dropdown inside the style bar | F T | ❌ | |
+| **Contextual style bar floating above the selection** (the tldraw feel) | F T | ✅ | `CanvasContextBar` (S2): colour fill+stroke, weight, text size (+custom), lock, duplicate, z-order, style-panel toggle, delete — portal layer above the panels |
+| Shape-type dropdown inside the style bar | F T | ❌ | arrives with switch-geo-type in S3 |
 | Copy styles / paste styles (Ctrl+Alt+C / V) | E | ❌ | |
 | Draw-tool defaults remembered: last used style becomes next shape's style | T E | 🟡 | verify per-tool defaults |
 | Canvas background colour + pattern (none/grid/dots) + opacity | F E | ✅ | |
@@ -333,7 +346,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Selection chrome: resize + rotate handles, group box | T E | ✅ | |
 | Hover highlight on shapes | T | 🟡 | bind dots only |
 | Shape enter/exit animation, tool tile transition | T | ❌ | CSS, cheap in S2 |
-| Cursor, focus ring and keyboard accessibility on all chrome | T E | ❌ | audit in S2 |
+| Cursor, focus ring and keyboard accessibility on all chrome | T E | 🟡 | aria-label + aria-pressed/haspopup/expanded on all S2 chrome; focus-ring audit still open |
 | Multi-pointer / touch gestures (pinch zoom, two-finger pan) | T E | 🟡 | ctrl+wheel pinch is desktop-only |
 
 ### R. Keyboard map (target)

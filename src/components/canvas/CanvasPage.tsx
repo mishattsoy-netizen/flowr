@@ -4,14 +4,15 @@ import { Entity, useStore, generateId, EditorBlock, CanvasStyleExt } from '@/dat
 import { Copy, ArrowUp, ArrowDown, Trash2, PanelRight, Layers, Magnet, Download, Check } from 'lucide-react';
 import { computeGroupBounds } from '@/lib/frameLayout';
 import { CanvasBlock } from './CanvasBlock';
-import { CanvasToolbar, CanvasTool } from './CanvasToolbar';
+import { CanvasToolbar, CanvasTool, CanvasGeoTool } from './CanvasToolbar';
+import { CanvasContextBar } from './CanvasContextBar';
+import { ScreenLayer } from './canvasChrome';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
 import { CanvasConnections } from './CanvasConnections';
 import { CanvasShapeLayer } from './CanvasShapeLayer';
 import { MultiSelectionBox } from './MultiSelectionBox';
 import { MediaUploadPopover } from './MediaUploadPopover';
-import { CanvasBottomBar } from './CanvasBottomBar';
 import { useCanvasHistory } from '@/hooks/useCanvasHistory';
 import { useCanvasViewport, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from '@/hooks/useCanvasViewport';
 import { useCanvasKeyboard } from '@/hooks/useCanvasKeyboard';
@@ -36,8 +37,6 @@ import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
 import { computeBlocksBoundingBox, computeCenteredViewport } from '@/lib/canvas/canvasBounds';
 import { Tooltip } from '@/components/layout/Tooltip';
-// Cloud sharing was removed from the fork; the Share button keeps compiling against this stub.
-const copyShareLinkToClipboard = async (..._a: any[]): Promise<any> => false;
 import { useDragState, activeDragOffsets } from '@/lib/canvasDragState';
 const supabase: any = null;
 import { cn } from '@/lib/utils';
@@ -61,7 +60,10 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const hoveredFrameRef = useRef<string | null>(null);
   const updateEntityMeta = useStore(s => s.updateEntityMeta);
 
-  const [showFloatingToolbar, setShowFloatingToolbar] = useState(false);
+  const [shapeTool, setShapeTool] = useState<CanvasGeoTool>('rect');
+  useEffect(() => {
+    if (activeTool === 'rect' || activeTool === 'ellipse' || activeTool === 'diamond') setShapeTool(activeTool);
+  }, [activeTool]);
   const [canvasBgColor, setCanvasBgColorState] = useState<string>(entity?.canvasBgColor || 'default');
   const [canvasBgOpacity, setCanvasBgOpacityState] = useState<number>(entity?.canvasBgOpacity ?? 1);
   const [canvasPattern, setCanvasPatternState] = useState<'none' | 'grid' | 'dots'>(entity?.canvasPattern || 'grid');
@@ -197,6 +199,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   // v2 persistence), no longer in the global zustand blocks array.
   const engine = getCanvasEngine(entity.id);
   const blocks = useCanvasEngine(entity.id, s => s.blocks);
+  const saved = useCanvasEngine(entity.id, s => s.hydrated && s.revision === s.savedRevision);
   const addCanvasBlock = useCanvasEngine(entity.id, s => s.addCanvasBlock);
   const updateCanvasBlock = useCanvasEngine(entity.id, s => s.updateCanvasBlock);
   const updateCanvasBlocks = useCanvasEngine(entity.id, s => s.updateCanvasBlocks);
@@ -594,6 +597,43 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     updateCanvasBlocks(batchUpdates);
     history.push(engine.getState().blocks.filter(x => x.canvasId === entity.id));
   }, [selectedBlocks, updateCanvasBlocks, entity.id, history]);
+
+  const applyStrokeWidth = useCallback((width: number) => {
+    setActiveStyle(prev => ({ ...prev, strokeWidth: width }));
+    if (selectedBlocks.length === 0) return;
+    updateCanvasBlocks(selectedBlocks.map(b => ({
+      id: b.id,
+      updates: { canvasStyleExt: { ...(b.canvasStyleExt ?? {}), strokeWidth: width } },
+    })));
+    history.push(engine.getState().blocks);
+  }, [selectedBlocks, updateCanvasBlocks, history, engine]);
+
+  const applyFontSize = useCallback((size: number) => {
+    const texts = selectedBlocks.filter(b => b.type === 'text');
+    if (texts.length === 0) return;
+    texts.forEach(b => updateCanvasBlock(b.id, { fontSize: size }));
+    history.push(engine.getState().blocks);
+  }, [selectedBlocks, updateCanvasBlock, history, engine]);
+
+  const handleContextStroke = useCallback((color: string) => {
+    if (selectedBlocks.length === 0) return;
+    updateCanvasBlocks(selectedBlocks.map(b => ({
+      id: b.id,
+      updates: { canvasStyleExt: { ...(b.canvasStyleExt ?? {}), stroke: color } },
+    })));
+    setActiveStyle(prev => ({ ...prev, stroke: color }));
+    history.push(engine.getState().blocks);
+  }, [selectedBlocks, updateCanvasBlocks, history, engine]);
+
+  const handleToggleLock = useCallback(() => {
+    if (selectedBlocks.length === 0) return;
+    const lock = !selectedBlocks.every(b => b.canvasStyleExt?.locked);
+    updateCanvasBlocks(selectedBlocks.map(b => ({
+      id: b.id,
+      updates: { canvasStyleExt: { ...(b.canvasStyleExt ?? {}), locked: lock } },
+    })));
+    history.push(engine.getState().blocks);
+  }, [selectedBlocks, updateCanvasBlocks, history, engine]);
 
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
@@ -1247,8 +1287,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
 
     if (mediaPopover) { setMediaPopover(null); return; }
 
-    setShowFloatingToolbar(false);
-
     // Ignore background click handler if clicking a block (only in selection/move mode)
     const isSelectionTool = activeTool === 'select' || activeTool === 'move';
     if (
@@ -1533,7 +1571,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   };
 
   function selectBlock(id: string, addToSelection: boolean) {
-    setShowFloatingToolbar(false);
     const block = blocks.find(b => b.id === id);
     if (addToSelection) {
       // When shift-clicking a group member, add/toggle the entire group
@@ -1588,7 +1625,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (!selectedIds.has(blockId)) {
       setSelectedIds(new Set([blockId]));
     }
-    setShowFloatingToolbar(true);
   }, [selectedIds]);
 
   // Shared render path for a single CanvasBlock — used both by the top-level layer and by
@@ -1646,6 +1682,26 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       <CanvasToolbar
         activeTool={activeTool}
         setActiveTool={setActiveTool}
+        shapeTool={shapeTool}
+        strokeWidth={activeStyle.strokeWidth ?? 2}
+        strokeColor={activeStyle.stroke}
+        onStrokeWidthChange={applyStrokeWidth}
+        viewportScale={viewport.scale}
+        onZoomIn={() => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) }))}
+        onZoomOut={() => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) }))}
+        onZoomReset={() => {
+          const rect = canvasContainerRef.current?.getBoundingClientRect();
+          const w = rect?.width || window.innerWidth;
+          const h = rect?.height || window.innerHeight;
+          const centered = computeCenteredViewport(pageBlocks, pageBlocks, w, h, 1.0);
+          if (centered) setViewport(centered);
+          else setViewport({ x: 0, y: 0, scale: 1.0 });
+        }}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onAskAi={() => useStore.getState().setActiveEntityId('chat')}
       />
 
       <div className="flex-1 relative overflow-hidden">
@@ -1883,88 +1939,38 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   onRotateStart={handleGroupRotateStart}
                 />
 
-                {selectionBoundingBox && activeTool === 'select' && showFloatingToolbar && (
-                  <div
-                    className="absolute pointer-events-none z-[5001] flex justify-center"
-                    style={{
-                      left: selectionBoundingBox.x + selectionBoundingBox.w / 2,
-                      top: selectionBoundingBox.y - 12,
-                      transform: `translate(-50%, -100%) scale(${1 / viewport.scale})`,
-                      transformOrigin: 'bottom center',
-                    }}
-                  >
-                    <div
-                      className="flex items-center gap-1.5 bg-panel/95 backdrop-blur-xl border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.3)] rounded-full px-2.5 py-1.5 pointer-events-auto select-none"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onMouseDown={(e) => e.stopPropagation()}
-                    >
-                      {/* Quick Colors */}
-                      <div className="flex items-center gap-1 pr-1.5 border-r border-border/30">
-                        {[
-                          { label: 'None', value: 'transparent', opacity: 0 },
-                          { label: 'Accent', value: '#D9A441', opacity: 0.15 },
-                          { label: 'Blue', value: '#2A78D6', opacity: 0.15 },
-                          { label: 'Purple', value: '#8B5CF6', opacity: 0.15 },
-                          { label: 'Green', value: '#22C55E', opacity: 0.15 },
-                          { label: 'Red', value: '#CC3925', opacity: 0.15 },
-                        ].map(col => (
-                          <button
-                            key={col.value}
-                            title={col.label}
-                            onClick={() => handleQuickColor(col.value, col.opacity)}
-                            className="w-4 h-4 rounded-full border border-[var(--bone-15)] hover:border-[var(--bone-60)] transition-none"
-                            style={{
-                              background: col.value === 'transparent' ? 'transparent' : col.value,
-                              boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.15)',
-                            }}
-                          />
-                        ))}
-                      </div>
-
-                      {/* Duplicate */}
-                      <Tooltip content="Duplicate (Ctrl+D)" position="top" delay={300}>
-                        <button
-                          onClick={handleDuplicateSelection}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] active:bg-[var(--bone-15)] transition-none"
-                        >
-                          <span className="opacity-60 group-hover:opacity-100"><Copy className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
-                        </button>
-                      </Tooltip>
-
-                      {/* Bring to Front */}
-                      <Tooltip content="Bring to Front" position="top" delay={300}>
-                        <button
-                          onClick={() => handleLayerOrder('front')}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] active:bg-[var(--bone-15)] transition-none"
-                        >
-                          <span className="opacity-60 group-hover:opacity-100"><ArrowUp className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
-                        </button>
-                      </Tooltip>
-
-                      {/* Send to Back */}
-                      <Tooltip content="Send to Back" position="top" delay={300}>
-                        <button
-                          onClick={() => handleLayerOrder('back')}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full text-[var(--bone-60)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] active:bg-[var(--bone-15)] transition-none"
-                        >
-                          <span className="opacity-60 group-hover:opacity-100"><ArrowDown className="w-3.5 h-3.5 text-[var(--bone-100)]" /></span>
-                        </button>
-                      </Tooltip>
-
-                      <div className="w-px h-3.5 bg-border/30 mx-0.5" />
-
-                      {/* Delete */}
-                      <Tooltip content="Delete (Delete/Backspace)" position="top" delay={300}>
-                        <button
-                          onClick={handleDeleteSelection}
-                          className="group w-6 h-6 flex items-center justify-center rounded-full danger-soft transition-none"
-                        >
-                          <span className="opacity-70 group-hover:opacity-100"><Trash2 className="w-3.5 h-3.5 text-[var(--color-danger)]" /></span>
-                        </button>
-                      </Tooltip>
-                    </div>
-                  </div>
-                )}
+                {selectionBoundingBox && selectedBlocks.length > 0 && activeTool === 'select'
+                  && !editingTextId && !editingBlockId && selectedPointIndex == null && !drawingShape && (() => {
+                  // Portal to <body>: inside the scaled canvas subtree the bar would paint under the
+                  // floating Layers / style panels. Screen coords come from the canvas container rect.
+                  const container = canvasContainerRef.current?.getBoundingClientRect();
+                  const cLeft = container?.left ?? 0;
+                  const cTop = container?.top ?? 0;
+                  const scale = viewport.scale;
+                  const rawLeft = cLeft + viewport.x + (selectionBoundingBox.x + selectionBoundingBox.w / 2) * scale;
+                  const topScreen = cTop + viewport.y + selectionBoundingBox.y * scale;
+                  const bottomScreen = cTop + viewport.y + (selectionBoundingBox.y + selectionBoundingBox.h) * scale;
+                  const placement: 'above' | 'below' = topScreen - 16 - 44 < 56 ? 'below' : 'above';
+                  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+                  const left = Math.max(180, Math.min(viewportW - 180, rawLeft));
+                  return (
+                    <ScreenLayer left={left} top={placement === 'below' ? bottomScreen + 12 : topScreen - 12} placement={placement}>
+                      <CanvasContextBar
+                        selected={selectedBlocks}
+                        styleOpen={showStylePanel}
+                        onFill={handleQuickColor}
+                        onStroke={handleContextStroke}
+                        onStrokeWidth={applyStrokeWidth}
+                        onFontSize={applyFontSize}
+                        onToggleLock={handleToggleLock}
+                        onDuplicate={handleDuplicateSelection}
+                        onLayerOrder={handleLayerOrder}
+                        onDelete={handleDeleteSelection}
+                        onToggleStyle={() => setShowStylePanel(v => !v)}
+                      />
+                    </ScreenLayer>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1988,27 +1994,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             />
           )}
 
-          {/* Floating Canvas Controls (Zoom and Undo/Redo) in the bottom left */}
-          <CanvasBottomBar
-            viewportScale={viewport.scale}
-            minZoom={MIN_ZOOM}
-            maxZoom={MAX_ZOOM}
-            zoomStep={ZOOM_STEP}
-            onZoomReset={() => {
-              const rect = canvasContainerRef.current?.getBoundingClientRect();
-              const w = rect?.width || window.innerWidth;
-              const h = rect?.height || window.innerHeight;
-              const centered = computeCenteredViewport(pageBlocks, pageBlocks, w, h, 1.0);
-              if (centered) setViewport(centered);
-              else setViewport({ x: 0, y: 0, scale: 1.0 });
-            }}
-            onZoomIn={() => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) }))}
-            onZoomOut={() => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) }))}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            canUndo={history.canUndo}
-            canRedo={history.canRedo}
-          />
         </div>
 
         {/* Floating Toolbar above the Right Sidebar */}
@@ -2018,9 +2003,26 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-[4px] flex-1">
+            {/* Save state dot — blue while a vault write is pending, green once the file is written */}
+            <Tooltip content={saved ? 'All changes saved' : 'Saving…'} position="bottom" delay={300}>
+              <span
+                role="status"
+                aria-label={saved ? 'All changes saved' : 'Saving changes'}
+                data-save-state={saved ? 'saved' : 'saving'}
+                className="flex h-[30px] w-[18px] flex-shrink-0 items-center justify-center"
+              >
+                <span className={cn(
+                  'h-[7px] w-[7px] rounded-full transition-colors duration-200',
+                  saved ? 'bg-[var(--tone-green)]' : 'bg-[var(--brand-blue)]',
+                )} />
+              </span>
+            </Tooltip>
+
             {/* Toggle Right Sidebar */}
             <Tooltip content="Toggle style sidebar" position="bottom" delay={300}>
               <button
+                aria-label="Style panel"
+                aria-pressed={showStylePanel}
                 onClick={() => setShowStylePanel(!showStylePanel)}
                 className={cn(
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
@@ -2036,6 +2038,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             {/* Toggle Left Sidebar (Layers) */}
             <Tooltip content="Layers panel" position="bottom" delay={300}>
               <button
+                aria-label="Layers panel"
+                aria-pressed={showLayers}
                 onClick={() => setShowLayers(!showLayers)}
                 className={cn(
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
@@ -2051,6 +2055,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             {/* Toggle Snapping */}
             <Tooltip content={snapEnabled ? "Snapping is ON (aligns blocks to each other)" : "Snapping is OFF (smooth movement)"} position="bottom" delay={300}>
               <button
+                aria-label="Snap to objects"
+                aria-pressed={snapEnabled}
                 onClick={() => setSnapEnabled(!snapEnabled)}
                 className={cn(
                   "group w-[32px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out cursor-pointer",
@@ -2066,6 +2072,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             {/* Export PNG */}
             <Tooltip content={exportSuccess ? "Exported!" : "Export PNG (2x)"} position="bottom" delay={300}>
               <button
+                aria-label="Export PNG"
                 onClick={async () => {
                   if (exportSuccess) return;
                   const el = document.getElementById('canvas-viewport-export');
@@ -2098,6 +2105,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             {/* Copy to Clipboard */}
             <Tooltip content={copySuccess ? "Copied!" : "Copy to clipboard (2x)"} position="bottom" delay={300}>
               <button
+                aria-label="Copy board as image"
                 onClick={async () => {
                   if (copySuccess) return;
                   const el = document.getElementById('canvas-viewport-export');
@@ -2128,13 +2136,6 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
             </Tooltip>
           </div>
 
-          {/* Share Button */}
-          <button
-            onClick={() => copyShareLinkToClipboard(entity.id)}
-            className="h-[30px] px-3 rounded-[var(--radius-small)] bg-[var(--bone-15)] text-[var(--bone-100)] hover:bg-[var(--bone-25)] hover:text-[var(--bone-100)] text-[11px] font-bold tracking-wide transition-all duration-150 ease-in-out active:bg-[var(--bone-30)] cursor-pointer"
-          >
-            Share
-          </button>
         </div>
 
         {showStylePanel && (

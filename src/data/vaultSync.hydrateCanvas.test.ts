@@ -124,6 +124,9 @@ describe('hydrateFromVault → canvas engine (whiteboard S1)', () => {
       expect('elements' in patch).toBe(false);
       const pages = patch.pages as { shapes: { id: string }[] }[];
       expect(pages[0].shapes.map((s) => s.id)).toEqual(['S1', 'A1', 'S2']);
+      // The save dot clears only after the write landed: flushed revision === current revision.
+      expect(engine.getState().savedRevision).toBe(engine.getState().revision);
+      expect(engine.getState().savedRevision).toBeGreaterThan(0);
     } finally {
       stop();
     }

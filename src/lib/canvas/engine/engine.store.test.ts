@@ -257,6 +257,19 @@ describe('engine: hydrate & security of document shape', () => {
     expect(engine.getState().canUndo).toBe(false);
   });
 
+  it('tracks save state: hydrate starts saved, mutations diverge, setSavedRevision confirms', () => {
+    const engine = engineWith([shape('a')]);
+    expect(engine.getState().savedRevision).toBe(engine.getState().revision);
+    engine.getState().updateCanvasBlock('a', { x: 9 });
+    expect(engine.getState().revision).toBeGreaterThan(engine.getState().savedRevision);
+    const flushed = engine.getState().revision;
+    engine.getState().setSavedRevision(flushed);
+    expect(engine.getState().savedRevision).toBe(engine.getState().revision);
+    engine.getState().mark();
+    engine.getState().undo(); // history does not make the document dirty
+    expect(engine.getState().revision).toBeGreaterThan(engine.getState().savedRevision);
+  });
+
   it('toDocument returns pages, active page and camera', () => {
     const engine = engineWith([shape('a')], 'c9');
     engine.getState().setCamera({ scale: 2 });

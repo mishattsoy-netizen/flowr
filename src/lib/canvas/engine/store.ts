@@ -36,12 +36,16 @@ export interface CanvasEngineState {
   camera: CanvasCamera;
   /** Bumps on every document mutation (blocks, pages, background, camera). */
   revision: number;
+  /** Revision last confirmed written to the vault file — `revision === savedRevision` = saved. */
+  savedRevision: number;
   canUndo: boolean;
   canRedo: boolean;
 
   // document lifecycle
   hydrate(doc: CanvasDocument): void;
   toDocument(): CanvasDocument;
+  /** Called by vault sync after the file write succeeded. */
+  setSavedRevision(revision: number): void;
   setBackground(patch: CanvasBackground): void;
   setCamera(patch: Partial<CanvasCamera>): void;
 
@@ -183,6 +187,7 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
       blocks: initPages.find((p) => p.id === initialDoc.activePageId)?.shapes ?? initPages[0].shapes,
       camera: initialDoc.camera ?? { ...DEFAULT_CAMERA },
       revision: 0,
+      savedRevision: 0,
       canUndo: false,
       canRedo: false,
 
@@ -202,6 +207,7 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
         if (current.hydrated && JSON.stringify(documentOf(current)) === JSON.stringify(next)) return;
         history.clear();
         baseline = snapshotPages(pages);
+        const nextRevision = current.revision + 1;
         set({
           hydrated: true,
           background: next.background,
@@ -209,10 +215,15 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
           activePageId,
           blocks: pages.find((p) => p.id === activePageId)?.shapes ?? pages[0].shapes,
           camera: next.camera,
-          revision: current.revision + 1,
+          revision: nextRevision,
+          savedRevision: nextRevision,
           canUndo: false,
           canRedo: false,
         });
+      },
+
+      setSavedRevision(rev) {
+        set((s) => ({ savedRevision: Math.max(s.savedRevision, rev) }));
       },
 
       toDocument() {

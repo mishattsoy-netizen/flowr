@@ -1,117 +1,286 @@
-"use client";
+'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   MousePointer2, Hand, Square, Circle, Diamond,
-  MoveUpRight, Minus, Pencil, Type, Image,
-  Frame, Layers, Download, Share2, Undo2, Redo2, Magnet, Eraser
+  MoveUpRight, Minus, Pencil, Type, Image as ImageIcon,
+  Frame, Eraser, Undo2, Redo2, ChevronDown, Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Tooltip } from '@/components/layout/Tooltip';
+import { AIAvatar } from '@/components/assistant/components/AIAvatar';
+import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
+import { AnchoredPopover, ChromeButton, ChromeDivider } from './canvasChrome';
 
 export type CanvasTool =
   | 'select' | 'move'
   | 'rect' | 'ellipse' | 'diamond' | 'arrow' | 'line' | 'freedraw'
   | 'text' | 'image' | 'frame' | 'eraser';
 
-interface CanvasToolbarProps {
+export type CanvasGeoTool = 'rect' | 'ellipse' | 'diamond';
+
+export const GEO_TOOLS: { id: CanvasGeoTool; Icon: typeof Square; label: string; shortcut: string }[] = [
+  { id: 'rect', Icon: Square, label: 'Rectangle', shortcut: 'R' },
+  { id: 'ellipse', Icon: Circle, label: 'Ellipse', shortcut: 'O' },
+  { id: 'diamond', Icon: Diamond, label: 'Diamond', shortcut: 'D' },
+];
+
+const PEN_LABELS: Record<string, string> = { thin: 'Thin', medium: 'Medium', bold: 'Bold' };
+
+export interface CanvasToolbarProps {
   activeTool: CanvasTool;
   setActiveTool: (tool: CanvasTool) => void;
+  /** Last-used geo shape — the shape button draws this until the picker changes it. */
+  shapeTool: CanvasGeoTool;
+  /** Current pen / stroke width preset (shared with the style panel's Weight control). */
+  strokeWidth: number;
+  strokeColor?: string;
+  onStrokeWidthChange: (width: number) => void;
+  /** Zoom + history live in the same bottom pill (whiteboard S2). */
+  viewportScale: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomReset: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onAskAi: () => void;
 }
 
-type ToolDef = { id: CanvasTool; icon: React.ReactNode; shortcut: string; label: string };
-
-const NAV_TOOLS: ToolDef[] = [
-  { id: 'select', icon: <MousePointer2 className="w-4 h-4 text-[var(--bone-100)]" />, shortcut: 'V', label: 'Select' },
-  { id: 'move',   icon: <Hand className="w-4 h-4 text-[var(--bone-100)]" />,          shortcut: 'H', label: 'Pan' },
-];
-
-const SHAPE_TOOLS: ToolDef[] = [
-  { id: 'rect',     icon: <Square className="w-4 h-4 text-[var(--bone-100)]" />,       shortcut: 'R', label: 'Rectangle' },
-  { id: 'ellipse',  icon: <Circle className="w-4 h-4 text-[var(--bone-100)]" />,       shortcut: 'O', label: 'Ellipse' },
-  { id: 'diamond',  icon: <Diamond className="w-4 h-4 text-[var(--bone-100)]" />,      shortcut: 'D', label: 'Diamond' },
-  { id: 'arrow',    icon: <MoveUpRight className="w-4 h-4 text-[var(--bone-100)]" />,  shortcut: 'A', label: 'Arrow' },
-  { id: 'line',     icon: <Minus className="w-4 h-4 text-[var(--bone-100)]" />,        shortcut: 'L', label: 'Line' },
-  { id: 'freedraw', icon: <Pencil className="w-4 h-4 text-[var(--bone-100)]" />,       shortcut: 'P', label: 'Freedraw' },
-];
-
-const CONTENT_TOOLS: ToolDef[] = [
-  { id: 'text',    icon: <Type className="w-4 h-4 text-[var(--bone-100)]" />,              shortcut: 'T', label: 'Text' },
-  { id: 'image',   icon: <Image className="w-4 h-4 text-[var(--bone-100)]" />,             shortcut: 'I', label: 'Image' },
-  { id: 'frame', icon: <Frame className="w-4 h-4 text-[var(--bone-100)]" />,               shortcut: 'F', label: 'Section' },
-];
-
-const ERASER_TOOLS: ToolDef[] = [
-  { id: 'eraser', icon: <Eraser className="w-4 h-4 text-[var(--bone-100)]" />,             shortcut: 'E', label: 'Eraser' },
-];
-
-function ToolGroup({ tools, activeTool, setActiveTool }: {
-  tools: ToolDef[]; activeTool: CanvasTool; setActiveTool: (t: CanvasTool) => void;
-}) {
-  return (
-    <>
-      {tools.map(t => (
-        <Tooltip key={t.id} content={`${t.label} (${t.shortcut})`} position="top" delay={300}>
-          <button
-            onClick={() => setActiveTool(t.id)}
-            className={cn(
-              "group w-[34px] h-[30px] rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out",
-              activeTool === t.id
-                ? "bg-[var(--bone-12)] text-[var(--bone-100)] font-semibold"
-                : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-            )}
-          >
-            <span className={activeTool === t.id ? "" : "opacity-60 group-hover:opacity-100"}>{t.icon}</span>
-          </button>
-        </Tooltip>
-      ))}
-    </>
-  );
-}
-
-function VSep() {
-  return <div className="w-px h-[18px] bg-border/30 mx-[3px]" />;
-}
-
-function TbBtn({ onClick, active, title, children }: {
-  onClick: () => void; active?: boolean; title: string; children: React.ReactNode;
-}) {
-  return (
-    <Tooltip content={title} position="top" delay={300}>
-      <button
-        onClick={onClick}
-        className={cn(
-          "group w-7 h-7 rounded-[var(--radius-small)] flex items-center justify-center transition-all duration-150 ease-in-out",
-          active
-            ? "bg-[var(--bone-12)] text-[var(--bone-100)]"
-            : "bg-transparent text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
-        )}
-      >
-        <span className={active ? "" : "opacity-60 group-hover:opacity-100"}>{children}</span>
-      </button>
-    </Tooltip>
-  );
-}
-
+/**
+ * The ONE floating bottom toolbar pill (whiteboard S2): tools · shape picker · pen presets ·
+ * zoom · undo/redo · Ask AI. Everything that used to be three separate floating bars.
+ */
 export function CanvasToolbar({
-  activeTool, setActiveTool,
+  activeTool, setActiveTool, shapeTool,
+  strokeWidth, strokeColor, onStrokeWidthChange,
+  viewportScale, onZoomIn, onZoomOut, onZoomReset, onUndo, onRedo, canUndo, canRedo,
+  onAskAi,
 }: CanvasToolbarProps) {
+  const [menu, setMenu] = useState<'shape' | 'pen' | null>(null);
+  const shapeAnchorRef = useRef<HTMLButtonElement>(null);
+  const penAnchorRef = useRef<HTMLButtonElement>(null);
+
+  const geoActive = activeTool === 'rect' || activeTool === 'ellipse' || activeTool === 'diamond';
+  const currentGeo = geoActive ? (activeTool as CanvasGeoTool) : shapeTool;
+  const ActiveGeoIcon = GEO_TOOLS.find((g) => g.id === currentGeo)?.Icon ?? Square;
+  const penPreset = strokeWidthToPreset(strokeWidth);
+
   return (
-    <>
-      {/* Floating Toolbar (bottom center) */}
-      <div 
-        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[2000] flex items-center bg-panel border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[11px] p-[5px] gap-[4px] select-none canvas-floating-panel"
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <ToolGroup tools={NAV_TOOLS}     activeTool={activeTool} setActiveTool={setActiveTool} />
-        <VSep />
-        <ToolGroup tools={SHAPE_TOOLS}   activeTool={activeTool} setActiveTool={setActiveTool} />
-        <VSep />
-        <ToolGroup tools={CONTENT_TOOLS} activeTool={activeTool} setActiveTool={setActiveTool} />
-        <VSep />
-        <ToolGroup tools={ERASER_TOOLS} activeTool={activeTool} setActiveTool={setActiveTool} />
+    <div
+      role="toolbar"
+      aria-label="Canvas tools"
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[2000] flex items-center max-w-[calc(100vw-24px)] bg-panel border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[13px] p-[5px] gap-[2px] select-none canvas-floating-panel"
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      {/* Navigate */}
+      <ChromeButton label="Select (V)" active={activeTool === 'select'} onClick={() => setActiveTool('select')}>
+        <MousePointer2 className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Pan (H)" active={activeTool === 'move'} onClick={() => setActiveTool('move')}>
+        <Hand className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+
+      <ChromeDivider />
+
+      {/* Shape tool with picker ▾ */}
+      <div className="flex items-center">
+        <ChromeButton
+          label={`${GEO_TOOLS.find((g) => g.id === currentGeo)?.label ?? 'Shape'} (${GEO_TOOLS.find((g) => g.id === currentGeo)?.shortcut ?? 'R'})`}
+          active={geoActive}
+          onClick={() => setActiveTool(currentGeo)}
+          className="rounded-r-[5px]"
+        >
+          <ActiveGeoIcon className="w-4 h-4 text-[var(--bone-100)]" />
+        </ChromeButton>
+        <button
+          ref={shapeAnchorRef}
+          type="button"
+          aria-label="Shape picker"
+          aria-haspopup="menu"
+          aria-expanded={menu === 'shape'}
+          onClick={() => setMenu((m) => (m === 'shape' ? null : 'shape'))}
+          className={cn(
+            'flex h-[30px] w-[16px] items-center justify-center rounded-l-[5px] cursor-pointer',
+            'transition-[background-color,color] duration-150 ease-in-out',
+            menu === 'shape' || geoActive
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
+              : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+          )}
+        >
+          <ChevronDown className="w-3 h-3" />
+        </button>
       </div>
-    </>
+
+      <ChromeButton label="Arrow (A)" active={activeTool === 'arrow'} onClick={() => setActiveTool('arrow')}>
+        <MoveUpRight className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Line (L)" active={activeTool === 'line'} onClick={() => setActiveTool('line')}>
+        <Minus className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+
+      {/* Pen tool with presets ▾ */}
+      <div className="flex items-center">
+        <ChromeButton
+          label="Draw (P)"
+          active={activeTool === 'freedraw'}
+          onClick={() => setActiveTool('freedraw')}
+          className="rounded-r-[5px]"
+        >
+          <Pencil className="w-4 h-4 text-[var(--bone-100)]" />
+        </ChromeButton>
+        <button
+          ref={penAnchorRef}
+          type="button"
+          aria-label="Pen presets"
+          aria-haspopup="menu"
+          aria-expanded={menu === 'pen'}
+          onClick={() => setMenu((m) => (m === 'pen' ? null : 'pen'))}
+          className={cn(
+            'flex h-[30px] w-[16px] items-center justify-center rounded-l-[5px] cursor-pointer',
+            'transition-[background-color,color] duration-150 ease-in-out',
+            menu === 'pen' || activeTool === 'freedraw'
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
+              : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+          )}
+        >
+          <ChevronDown className="w-3 h-3" />
+        </button>
+      </div>
+
+      <ChromeDivider />
+
+      <ChromeButton label="Text (T)" active={activeTool === 'text'} onClick={() => setActiveTool('text')}>
+        <Type className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Image (I)" active={activeTool === 'image'} onClick={() => setActiveTool('image')}>
+        <ImageIcon className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Section (F)" active={activeTool === 'frame'} onClick={() => setActiveTool('frame')}>
+        <Frame className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+
+      <ChromeDivider />
+
+      <ChromeButton label="Eraser (E)" active={activeTool === 'eraser'} onClick={() => setActiveTool('eraser')}>
+        <Eraser className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+
+      <ChromeDivider />
+
+      {/* Zoom */}
+      <ChromeButton label="Zoom out" onClick={onZoomOut}>
+        <Minus className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <button
+        type="button"
+        onClick={onZoomReset}
+        aria-label={`Zoom ${Math.round(viewportScale * 100)} percent, reset to 100%`}
+        className="h-[30px] min-w-[48px] px-1.5 flex items-center justify-center text-[11px] font-semibold tabular-nums text-[var(--bone-90)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] rounded-[8px] cursor-pointer transition-colors duration-150 ease-in-out"
+      >
+        {Math.round(viewportScale * 100)}%
+      </button>
+      <ChromeButton label="Zoom in" onClick={onZoomIn}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bone-100)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </ChromeButton>
+
+      <ChromeDivider />
+
+      {/* History */}
+      <ChromeButton label="Undo (Ctrl+Z)" onClick={onUndo} disabled={!canUndo}>
+        <Undo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Redo (Ctrl+Y)" onClick={onRedo} disabled={!canRedo}>
+        <Redo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+      </ChromeButton>
+
+      <ChromeDivider />
+
+      {/* Ask AI (tool wiring lands with the canvas agent tools, S8) */}
+      <button
+        type="button"
+        onClick={onAskAi}
+        aria-label="Ask AI about this board"
+        className="ml-0.5 flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--bone-12)] bg-[var(--bone-6)] px-2.5 text-[12px] font-medium text-[var(--bone-100)] cursor-pointer transition-[background-color,border-color] duration-150 ease-in-out hover:border-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)]"
+      >
+        <AIAvatar className="w-4 h-4" />
+        Ask AI
+      </button>
+
+      {/* Shape picker grid */}
+      <AnchoredPopover
+        anchor={shapeAnchorRef.current}
+        open={menu === 'shape'}
+        onClose={() => setMenu(null)}
+        label="Shapes"
+        align="center"
+      >
+        <div className="flowr-menu-label">Shapes</div>
+        <div className="grid grid-cols-3 gap-1 p-1 pt-0">
+          {GEO_TOOLS.map(({ id, Icon, label, shortcut }) => {
+            const selected = currentGeo === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                aria-label={`${label} (${shortcut})`}
+                title={label}
+                onClick={() => {
+                  setActiveTool(id);
+                  setMenu(null);
+                }}
+                className={cn(
+                  'flex h-[40px] w-[42px] items-center justify-center rounded-[8px] border cursor-pointer',
+                  'transition-[background-color,border-color,color] duration-150 ease-in-out',
+                  selected
+                    ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
+                    : 'border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                )}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+        </div>
+      </AnchoredPopover>
+
+      {/* Pen presets (stroke width presets with a live preview line) */}
+      <AnchoredPopover
+        anchor={penAnchorRef.current}
+        open={menu === 'pen'}
+        onClose={() => setMenu(null)}
+        label="Pen presets"
+        align="center"
+      >
+        <div className="flowr-menu-label">Pen</div>
+        {STROKE_WIDTH_PRESETS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            role="menuitemradio"
+            aria-checked={penPreset === p.key}
+            onClick={() => {
+              onStrokeWidthChange(p.width);
+              setMenu(null);
+            }}
+            className="flowr-menu-item justify-between"
+          >
+            <span className="flex items-center gap-2.5">
+              <svg width="34" height="14" viewBox="0 0 34 14" fill="none" style={{ width: 34, height: 14, opacity: 1, flexShrink: 0 }}>
+                <line x1="3" y1="7" x2="31" y2="7" stroke={strokeColor && strokeColor !== 'transparent' ? strokeColor : 'var(--bone-100)'} strokeWidth={p.width} strokeLinecap="round" />
+              </svg>
+              <span>{PEN_LABELS[p.key]}</span>
+            </span>
+            {penPreset === p.key && <Check className="flowr-menu-check" />}
+          </button>
+        ))}
+      </AnchoredPopover>
+    </div>
   );
 }
