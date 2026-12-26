@@ -158,6 +158,7 @@ Pages may embed blocks in a later phase via a `block` placeholder; MVP keeps the
 ### E. Pages / IP (Interactive Pages)
 - **Entity registry** `src/lib/entities/types.ts`: note = blue file icon, canvas = purple grid, interactive = amber sparkle (same icon + colour in New Page popup, sidebar row, tab, page header, empty workspace, preset cards). Interactive is no longer "Soon".
 - **Creation:** New Page popup → Interactive creates the page entity immediately, opens split mode (chat left, IP workspace right) and selects the new page. Empty `code` → right pane shows the dimmed "Ask the agent to create anything…" + preset cards (Dashboard · Calendar · Landing · Study page · Blank). Clicking a preset writes the consistent template (page shell + sections) immediately, sets the title, and tells the agent via workspace (`template: "dashboard"`); it does not auto-send a chat message.
+- **Pages section** in the sidebar above Notes (amber sparkle icon; Notes tree stays plain notes).
 - **Page shell** injected by Flowr when the page lacks it: centered `max-width 960px` (1040 wide variant), padding 24px (16 on narrow), section rhythm 28px, heading scale 28/20/16/14, container queries at 640/960, `overflow-x: hidden`, theme from `theme` param (`auto` follows app; `light`/`dark`; `brand` for landing pages — final call in final questions). Pages are validated and probed at 380/640/960 pane widths.
 - **Indexing:** every `.page.html` — created via `create_page` or written by `write_file`/`edit_file` — gets the Flowr meta block, is indexed as a page entity and appears in the sidebar (never as a file preview). One-time migration for old `.page.html` files without meta. The old `open_in_split` on a `.page.html` route must open the page renderer, not the file preview.
 - **Editing from chat:** `update_page` prefers `edits:[{find,replace}]` with `base_version`; full rewrite requires a fresh version. Edits never touch `.flowr/page-state/<id>.json`. Agent edits via workspace-aware follow-ups; SSE pushes `file_changed` so the open tab updates live.
@@ -171,7 +172,7 @@ Pages may embed blocks in a later phase via a `block` placeholder; MVP keeps the
 - Canvas joins the same shape later (`canvas_state` / node tools); the embedded browser gets its own tools (`browser_navigate/click/type/screenshot/read_dom`) and the same `workspace.active.kind = 'browser'`.
 
 ### G. Interaction: selection, pickers, sendPrompt
-- New `present_choices` tool (kept separate from `ask_user`): `{ title, description?, mode: 'single'|'multi', options:[{ id, title, description?, preview?: { kind:'block', block } | { kind:'widget', widget_code, surface? } }], submitLabel? }`. Flowr renders selectable cards (local selection only, no message per click); **one Submit** sends the selected ids/labels + optional note as a single turn; Cancel sends nothing. `ask_user` stays for plain text questions/forms.
+- New `present_choices` tool (kept separate from `ask_user`; owner approved): `{ title, description?, mode: 'single'|'multi', options:[{ id, title, description?, preview?: { kind:'block', block } | { kind:'widget', widget_code, surface? } }], submitLabel? }`. Flowr renders selectable cards (local selection only, no message per click); **one Submit** sends the selected ids/labels + optional note as a single turn; Cancel sends nothing. `ask_user` stays for plain text questions/forms.
 - Inside widgets/pages: `sendPrompt(text)` only from a trusted user gesture (`event.isTrusted`), rate-limited (1 per 1.5s), visible action buttons only; never on load; pages open in the chat and send once.
 - Selecting options inside a quiz/tracker widget is local state; a "Send" / "Discuss with AI" button is the only thing that calls `sendPrompt`.
 
@@ -189,16 +190,18 @@ Pages may embed blocks in a later phase via a `block` placeholder; MVP keeps the
 - Sandbox/CSP unchanged (`allow-scripts`, `default-src 'none'`, no same-origin). Bridges: widget storage for `framed`/`canvas` widgets only (per widget id, ≤60 KB, reset button in menu); pages keep `page.storage`. Rate/size caps; links confirmed; vault reads fenced as untrusted content; `sendPrompt` requires gesture; no network; PNG export runs locally.
 - Deleting a chat removes its widget-state files.
 
-## Final verification questions (owner — answer with codes like 1a 2b)
+## Final decisions (owner, 2026-12-27 — all option "a"; plan is FINAL)
 
-1. **Preset cards in an empty IP workspace:** (a) Dashboard · Calendar · Landing · Study page · Blank (recommended) · (b) those five + Tracker and Quiz · (c) other list (say which).
-2. **Landing/brand pages theme:** (a) pages follow the app theme by default, with `theme: 'brand'` only when requested (landing pages may carry their own light/dark look) (recommended) · (b) landing pages always their own brand theme; dashboards/study always follow app · (c) everything always follows the app theme.
-3. **New dependencies for PNG capture + eval/screenshots:** (a) allow two small free MIT tools: `html-to-image` (lazy-loaded, PNG for framed HTML) and Playwright (dev-only, eval/screenshot tests) (recommended) · (b) zero new deps: own SVG→canvas + Electron offscreen only, manual visual checks · (c) `html-to-image` only, no Playwright.
-4. **Where Interactive Pages live in the sidebar:** (a) dedicated "Pages" section above Notes with the amber sparkle icon, notes tree stays plain notes (recommended) · (b) keep inside the Notes tree with amber icon · (c) both: Pages section + also listed in Notes tree.
-5. **Ask-user vs visual choices:** (a) new `present_choices` tool for visual option cards, `ask_user` stays for plain questions/forms (recommended) · (b) extend `ask_user` with optional visual previews · (c) widgets with a Submit button only, no new tool.
-6. **Block MVP list:** (a) chart, table, kpis, comparison/pricing, timeline, checklist, calendar, quiz, calculator, flow/schematic (10) (recommended) · (b) drop calendar + flow, add kanban + progress/gauge · (c) other (say which).
-7. **PNG background for Copy as image / Download PNG:** (a) follow the app theme surface + 12px padding (shareable) with a "transparent" option in the menu (recommended) · (b) transparent by default · (c) always theme surface, no transparent option.
-8. **Agent-updated page while open:** (a) auto-refresh the open page when the agent saves (state rehydrates from page.storage) (recommended) · (b) show a subtle "Updated — Reload" pill and refresh only on click · (c) auto-refresh only if the page is not focused, otherwise show the pill.
+1. **IP presets:** Dashboard · Calendar · Landing · Study page · Blank. Instant consistent starter template, then agent refines from chat.
+2. **Theme:** all pages follow the app theme by default; `theme: 'brand'` only when requested (landing pages may carry their own light/dark look).
+3. **Dependencies:** allow `html-to-image` (MIT, lazy-loaded — PNG for framed HTML) and Playwright (dev-only — eval/screenshot harness).
+4. **Sidebar:** Interactive Pages get a dedicated **Pages** section above Notes with the amber sparkle icon; the Notes tree stays plain notes.
+5. **Ask vs choices:** new `present_choices` tool for visual option cards (single/multi, submit once); `ask_user` stays for plain questions/forms.
+6. **Block MVP (10):** chart, table, kpis, comparison/pricing, timeline, checklist, calendar, quiz, calculator, flow/schematic.
+7. **PNG background:** app theme surface + 12px padding by default, with a "transparent" option in the three-dot menu.
+8. **Agent-updated open page:** auto-refresh when the agent saves; state rehydrates from `page.storage`.
+
+No open questions remain — build order below is the source of truth.
 
 ## Build order (revised)
 
