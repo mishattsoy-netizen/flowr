@@ -1697,8 +1697,8 @@ export default function ChatPage() {
   const splitViewActive = useStore((s) => s.splitViewActive)
   const splitViewLeftId = useStore((s) => s.splitViewLeftId)
   const splitViewRightId = useStore((s) => s.splitViewRightId)
-  /** Fullscreen chat: the header floats over the thread as a transparent gradient (text fades under it). */
-  const floatingHeader = !splitViewActive
+  /** Chat has no inner header bar: the header floats over the thread as a transparent gradient in both modes. */
+  const floatingHeader = true
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -2002,50 +2002,23 @@ export default function ChatPage() {
         <div className={cn('flex w-full min-w-0 items-center justify-between gap-3', floatingHeader && 'pointer-events-auto')}>
         <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
           {searchBar}
-          {searchOpen ? null : canEditTitle ? (
-            editingTitle ? (
-              <input
-                ref={titleInputRef}
-                value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                onBlur={saveTitle}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveTitle()
-                  if (e.key === 'Escape') setEditingTitle(false)
-                }}
-                className="h-8 w-[260px] rounded-[8px] border border-[var(--brand-blue)] bg-transparent pl-3 pr-2 text-[14px] font-medium tracking-wide text-[var(--bone-100)] outline-none"
-              />
-            ) : (
-              <Tooltip content="Click: chat history · Double-click: rename" delay={500} ignoreSuppression>
-                <button
-                  type="button"
-                  data-chat-history-trigger
-                  aria-expanded={historyOpen}
-                  onClick={() => setHistoryOpen((o) => !o)}
-                  onDoubleClick={() => {
-                    if (!activeConv) return
-                    setHistoryOpen(false)
-                    setTitleDraft(activeConv.title)
-                    setEditingTitle(true)
-                  }}
-                  className="flex max-w-[300px] items-center gap-2 rounded-[8px] border border-[var(--bone-12)] pl-3 pr-2 py-1 text-left text-[14px] font-medium tracking-wide text-[var(--bone-100)] transition-colors hover:border-[var(--bone-30)] focus-visible:border-[var(--brand-blue)] focus-visible:outline-none"
-                >
-                  <span className="truncate">{title}</span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
-                </button>
-              </Tooltip>
-            )
-          ) : (
+          {searchOpen ? null : (
             <Tooltip content="Chat history" delay={500} ignoreSuppression>
               <button
                 type="button"
                 data-chat-history-trigger
                 aria-expanded={historyOpen}
                 onClick={() => setHistoryOpen((o) => !o)}
-                className="flex items-center gap-2 rounded-[8px] border border-[var(--bone-12)] pl-3 pr-2 py-1 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:border-[var(--bone-30)] hover:text-[var(--bone-100)]"
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:bg-[var(--hover-bg)]',
+                  historyOpen
+                    ? 'bg-[var(--bone-10)] text-[var(--bone-100)]'
+                    : 'text-[var(--bone-90)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                )}
               >
-                <span className="truncate max-w-[300px]">{title}</span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
+                <History className="h-4 w-4 shrink-0" strokeWidth={2} />
+                History
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2} />
               </button>
             </Tooltip>
           )}
@@ -2067,68 +2040,55 @@ export default function ChatPage() {
             </Tooltip>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Tooltip content="New chat">
-            <button
-              type="button"
-              aria-label="New chat"
-              onClick={startNewChat}
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
-          <Tooltip content={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}>
-            <button
-              type="button"
-              aria-label={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}
-              aria-pressed={mode === 'temp'}
-              onClick={toggleTempChat}
-              className={cn(
-                'flex h-7 w-7 items-center justify-center rounded-[8px] transition-colors',
-                mode === 'temp' ? '' : 'text-[var(--bone-100)] opacity-60 hover:bg-[var(--hover-bg)] hover:opacity-100',
-              )}
-              style={mode === 'temp' ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' } : undefined}
-            >
-              <MessageCircleDashed className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </Tooltip>
-          {!empty && !searchOpen && isLongChat(messages) ? (
-            <Tooltip content="Search in chat (Ctrl+F)">
+        <div className="flex shrink-0 items-center gap-0.5">
+          {empty ? (
+            <Tooltip content={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}>
               <button
                 type="button"
-                aria-label="Search in chat"
-                onClick={openSearch}
-                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
+                aria-label={mode === 'temp' ? 'Exit temporary chat' : 'Temporary chat'}
+                aria-pressed={mode === 'temp'}
+                onClick={toggleTempChat}
+                className="flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors"
+                style={
+                  mode === 'temp'
+                    ? { color: 'var(--brand-blue)', background: 'color-mix(in srgb, var(--brand-blue) 14%, transparent)' }
+                    : undefined
+                }
               >
-                <Search className="h-4 w-4" strokeWidth={2} />
+                <MessageCircleDashed
+                  className={cn('h-4 w-4', mode !== 'temp' && 'text-[var(--bone-90)]')}
+                  strokeWidth={2}
+                />
               </button>
             </Tooltip>
-          ) : null}
-          {mode === 'temp' && !empty ? (
-            <Tooltip content="Clear chat">
-              <button
-                type="button"
-                aria-label="Clear chat"
-                onClick={() => startTempChat()}
-                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
-              >
-                <Eraser className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </Tooltip>
-          ) : null}
-          {!empty ? (
-            <Tooltip content="Export transcript (.md)">
-              <button
-                type="button"
-                aria-label="Export transcript"
-                onClick={exportTranscript}
-                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-100)] opacity-60 transition-colors hover:bg-[var(--hover-bg)] hover:opacity-100"
-              >
-                <Download className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </Tooltip>
-          ) : null}
+          ) : (
+            <>
+              {!searchOpen && isLongChat(messages) ? (
+                <Tooltip content="Search in chat (Ctrl+F)">
+                  <button
+                    type="button"
+                    aria-label="Search in chat"
+                    onClick={openSearch}
+                    className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                  >
+                    <Search className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                </Tooltip>
+              ) : null}
+              {mode === 'temp' ? (
+                <Tooltip content="Clear chat">
+                  <button
+                    type="button"
+                    aria-label="Clear chat"
+                    onClick={() => startTempChat()}
+                    className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                  >
+                    <Eraser className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                </Tooltip>
+              ) : null}
+            </>
+          )}
         </div>
         </div>
       </div>
