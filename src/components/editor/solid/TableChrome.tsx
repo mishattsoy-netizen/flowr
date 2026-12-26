@@ -1503,7 +1503,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
   // Whole-table settings handle: sits a few px left of the top-left row drag handle.
   const topRowRect = tableEl.rows[0]?.getBoundingClientRect() ?? wrapperRect;
   const topRowHandleTop = clamp(topRowRect.top + topRowRect.height / 2 - 16, 2, window.innerHeight - 34);
-  const settingsButtonLeft = Math.max(2, rowHandleLeft - 25);
+  const settingsButtonLeft = Math.max(2, rowHandleLeft - 20);
   const settingsButtonTop = topRowHandleTop + 2;
   const settingsOpenForTable = settingsMenu?.table === tableEl;
   const showSettingsButton = (cornerHot || settingsOpenForTable) && !isDragging;
