@@ -511,6 +511,10 @@ export async function PUT(req: Request): Promise<Response> {
         }
         nextUsage.warn_pct = u.warn_pct;
       }
+      if (u.warn !== undefined) {
+        if (typeof u.warn !== 'boolean') return fail(400, 'usage.warn must be a boolean.');
+        nextUsage.warn = u.warn;
+      }
       if (Object.keys(nextUsage).length > 0) patch.usage = nextUsage;
     }
     if (body.updates !== undefined) {

@@ -325,8 +325,10 @@ export const FlowrConfig = z
       .object({
         budget: z.number().min(0).max(1_000_000).nullable().default(null),
         warn_pct: z.number().int().min(1).max(100).default(80),
+        /** Show the spend-budget warning on the Usage page. */
+        warn: z.boolean().default(true),
       })
-      .default({ budget: null, warn_pct: 80 }),
+      .default({ budget: null, warn_pct: 80, warn: true }),
     /** Settings → About → updates (read by the Electron updater). */
     updates: z
       .object({

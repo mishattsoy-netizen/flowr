@@ -87,7 +87,7 @@ export interface LocalConfigState {
   personalization: { instructions: string; about_you: string };
   profile?: { name: string };
   notifications?: { desktop: boolean; task_reminders: boolean; reminder_lead_min: 0 | 15 | 60 | 1440; notify_on_ai_finish: boolean; notify_on_approval: boolean; notify_on_error: boolean };
-  usage?: { budget: number | null; warn_pct: number };
+  usage?: { budget: number | null; warn_pct: number; warn: boolean };
   updates?: { auto: boolean; channel: 'stable' | 'beta' | 'alpha' };
   skills?: { disabled: string[]; seeded: string[] };
   memory: {
@@ -286,7 +286,7 @@ export const localClient = {
     personalization?: Partial<LocalConfigState['personalization']>;
     profile?: { name?: string };
     notifications?: Partial<NonNullable<LocalConfigState['notifications']>>;
-    usage?: { budget?: number | null; warn_pct?: number };
+    usage?: { budget?: number | null; warn_pct?: number; warn?: boolean };
     updates?: Partial<NonNullable<LocalConfigState['updates']>>;
     memory?: Partial<LocalConfigState['memory']>;
     ui?: {

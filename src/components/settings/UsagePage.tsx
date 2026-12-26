@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { peekLocalConfigCache, fetchFullConfigShared, type ModelPricingState } from "@/data/localClient";
+import { localClient, peekLocalConfigCache, fetchFullConfigShared, type ModelPricingState } from "@/data/localClient";
 import { estimateUsageCost, summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
-import { Segmented, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
+import { Segmented, SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, TextInput } from "./kit";
 import { Tooltip } from "@/components/layout/Tooltip";
 
 /**
@@ -47,22 +47,6 @@ function providerName(id: string): string {
   return id;
 }
 
-function loadPref(key: string): string | null {
-  try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
-  } catch {
-    return null;
-  }
-}
-
-function savePref(key: string, value: string) {
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
-  } catch {
-    /* prefs are best-effort */
-  }
-}
-
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-4 py-3.5">
@@ -85,18 +69,90 @@ export function UsagePage() {
     for (const [key, meta] of Object.entries(peekLocalConfigCache()?.modelMeta ?? {})) out[key] = meta.pricing ?? null;
     return out;
   });
-  const [budget, setBudget] = useState(() => loadPref("flowr.usage.budget") ?? "10");
-  const [warn, setWarn] = useState(() => {
-    const v = loadPref("flowr.usage.warn");
-    return v === null ? true : v === "1";
+  // Budget + warning live in flowr.yaml (`usage.budget`, `usage.warn_pct`, `usage.warn`).
+  const cachedUsage = peekLocalConfigCache()?.usage;
+  const [budget, setBudget] = useState(() => {
+    const b = cachedUsage?.budget;
+    return typeof b === "number" && b > 0 ? String(b) : "";
   });
+  const [savedBudget, setSavedBudget] = useState<number | null>(cachedUsage?.budget ?? null);
+  const [warn, setWarn] = useState(() => cachedUsage?.warn !== false);
+  const [warnPct, setWarnPct] = useState(() => cachedUsage?.warn_pct ?? 80);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [resetConfirm, setResetConfirm] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const configLoaded = useRef(false);
 
   useEffect(() => {
-    savePref("flowr.usage.budget", budget);
-  }, [budget]);
-  useEffect(() => {
-    savePref("flowr.usage.warn", warn ? "1" : "0");
-  }, [warn]);
+    let alive = true;
+    void localClient
+      .getConfig({ base: true })
+      .then((cfg) => {
+        if (!alive) return;
+        const u = cfg?.usage;
+        if (u) {
+          setWarnPct(u.warn_pct ?? 80);
+          if (!configLoaded.current) {
+            setWarn(u.warn !== false);
+            setSavedBudget(u.budget);
+            setBudget(typeof u.budget === "number" && u.budget > 0 ? String(u.budget) : "");
+          }
+        }
+        configLoaded.current = true;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const commitBudget = async (raw: string) => {
+    const parsed = raw.trim() === "" ? null : Number(raw);
+    const next = parsed !== null && Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : null;
+    if (next === savedBudget) return;
+    const prev = savedBudget;
+    setSavedBudget(next);
+    setSaveError(null);
+    try {
+      await localClient.patchConfig({ usage: { budget: next } });
+    } catch {
+      setSavedBudget(prev);
+      setSaveError("Could not save the spend budget — check that the vault is writable.");
+    }
+  };
+
+  const toggleWarn = async (v: boolean) => {
+    setWarn(v);
+    setSaveError(null);
+    try {
+      await localClient.patchConfig({ usage: { warn: v } });
+    } catch {
+      setWarn(!v);
+      setSaveError("Could not save the warning setting.");
+    }
+  };
+
+  const resetUsage = async () => {
+    if (resetting) return;
+    setResetting(true);
+    setSaveError(null);
+    try {
+      const res = await fetch("/api/vault/usage", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "reset" }),
+      });
+      const j = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(j?.error || `Reset failed (${res.status})`);
+      setRecords([]);
+      setResetConfirm(false);
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Could not reset usage history.");
+    } finally {
+      setResetting(false);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -162,7 +218,7 @@ export function UsagePage() {
   const maxDay = Math.max(1, ...data.map((d) => d.inTok + d.outTok));
   const dense = data.length > 12;
   const hasRangeUsage = totals.requests > 0 || totals.tokensIn > 0 || totals.tokensOut > 0;
-  const budgetNum = Number(budget);
+  const budgetNum = savedBudget !== null ? savedBudget : Number(budget);
   const spent = quota?.ok && typeof quota.totalUsage === "number" ? quota.totalUsage : null;
   const budgetPct = spent !== null && Number.isFinite(budgetNum) && budgetNum > 0 ? Math.min(100, (spent / budgetNum) * 100) : null;
   const quotaTotal = quota?.ok ? (quota.totalCredits ?? 0) : 0;
@@ -373,7 +429,7 @@ export function UsagePage() {
       </SettingsSection>
 
       <SettingsSection label="Budget">
-        {warn && budgetPct !== null && budgetPct >= 80 ? (
+        {warn && budgetPct !== null && budgetPct >= warnPct ? (
           <div className="mx-4 mb-3 mt-4 flex items-center gap-2 rounded-[10px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3 py-2 text-[12.5px] text-danger">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             {budgetPct >= 100 ? "Spend budget reached." : `You have used ${Math.round(budgetPct)}% of your spend budget.`}
@@ -394,18 +450,51 @@ export function UsagePage() {
               <TextInput
                 aria-label="Spend budget in dollars"
                 inputMode="decimal"
+                placeholder="None"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value.replace(/[^0-9.]/g, ""))}
+                onBlur={(e) => void commitBudget(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                }}
                 className="w-[84px] text-right tabular-nums"
               />
             </div>
           }
         />
         <SettingsToggleRow
-          title="Warn me at 80%"
-          description="Show a quiet warning on this page when OpenRouter usage reaches 80% of the budget."
+          title={`Warn me at ${warnPct}%`}
+          description={`Show a quiet warning on this page when OpenRouter usage reaches ${warnPct}% of the budget.`}
           checked={warn}
-          onChange={setWarn}
+          onChange={(v) => void toggleWarn(v)}
+        />
+        {saveError ? (
+          <SettingsNote>
+            <span className="text-[#CC3925]">{saveError}</span>
+          </SettingsNote>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection label="History">
+        <SettingsRow
+          title="Reset usage history"
+          description="Clears the local token and request history recorded for this vault. A backup copy stays in .flowr/state/backups; OpenRouter account usage is not affected."
+          control={
+            resetConfirm ? (
+              <>
+                <SettingsButton variant="secondary" disabled={resetting} onClick={() => setResetConfirm(false)}>
+                  Cancel
+                </SettingsButton>
+                <SettingsButton variant="danger" disabled={resetting} onClick={() => void resetUsage()}>
+                  {resetting ? "Resetting…" : "Reset usage"}
+                </SettingsButton>
+              </>
+            ) : (
+              <SettingsButton variant="secondary" onClick={() => setResetConfirm(true)}>
+                Reset usage
+              </SettingsButton>
+            )
+          }
         />
       </SettingsSection>
 
