@@ -139,6 +139,24 @@ describe('chat store helpers', () => {
     ])
   })
 
+  it('messagesFromTranscript flags hidden synthetic prompts (card confirmations) and keeps resolved cards', () => {
+    const body = [
+      TURN('user', 'delete that note'),
+      TURN('assistant', 'Which items?'),
+      '<!-- card: {"id":"del-1","kind":"delete","status":"deleted","at":1,"items":[{"kind":"note","title":"X"}]} -->',
+      TURN('user', 'Confirmed: delete "X".', '<!-- turn: {"at":2,"hidden":true} -->'),
+      TURN('assistant', 'Deleted.'),
+    ].join('\n\n')
+    const msgs = messagesFromTranscript({ body })
+    expect(msgs.map((m) => `${m.role}:${m.content}:${m.hidden ? 'hidden' : 'shown'}`)).toEqual([
+      'user:delete that note:shown',
+      'assistant:Which items?:shown',
+      'user:Confirmed: delete "X".:hidden',
+      'assistant:Deleted.:shown',
+    ])
+    expect(msgs[1].toolCards?.map((c) => c.id)).toEqual(['del-1'])
+  })
+
   it('messagesFromTranscript keeps truncated args as text and ignores malformed lines', () => {
     const body = TURN('assistant', 'hi', '<!-- tool: read_content {"path":"aaaa…" → ok -->\n<!-- tool: weird line -->')
     const msgs = messagesFromTranscript({ body })

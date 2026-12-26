@@ -388,6 +388,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     const mode: 'normal' | 'continue' | 'retry' =
       body.mode === 'continue' ? 'continue' : body.mode === 'retry' ? 'retry' : 'normal'
     let prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    // Synthetic prompts sent via send(..., { hideUser: true }) (card confirmations, answers): stored in the
+    // transcript for the model, but marked so the UI never renders them as user bubbles after a reload.
+    const hiddenPrompt = body.hiddenPrompt === true
     const typedPrompt = prompt
     const hasRawAttachments = Array.isArray(body.attachments) && body.attachments.length > 0
     if (!prompt && !hasRawAttachments && mode === 'normal') return sseError('prompt is required.')
@@ -756,7 +759,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               const afterUser = await repo.appendTurn(chatId, {
                 role: 'user',
                 content: typedPrompt,
-                meta: formatTurnMeta({ at: Date.now(), ...(attachments.length ? { attachments } : {}) }),
+                meta: formatTurnMeta({
+                  at: Date.now(),
+                  ...(hiddenPrompt ? { hidden: true } : {}),
+                  ...(attachments.length ? { attachments } : {}),
+                }),
               })
               chatPath = afterUser.path
             }

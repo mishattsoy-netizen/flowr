@@ -1191,7 +1191,7 @@ export default function ChatPage() {
   }
   // Prompt rail + jump keys: scroll to a user prompt and pause the send-anchor so the jump sticks.
   const promptList = useMemo(
-    () => messages.filter((m) => m.role === 'user' && m.content.trim()).map((m) => ({ id: m.id, text: m.content })),
+    () => messages.filter((m) => m.role === 'user' && !m.hidden && m.content.trim()).map((m) => ({ id: m.id, text: m.content })),
     [messages],
   )
   const jumpToPrompt = useCallback((id: string, opts?: { instant?: boolean }) => {
@@ -1362,7 +1362,7 @@ export default function ChatPage() {
     const el = scrollRef.current
     if (!el) return
     const chatKey = `${activeChatId ?? mode}`
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user' && !m.hidden)
     const freePad = (scroller: HTMLDivElement) => {
       const withoutPad = scroller.scrollHeight - spacerHRef.current
       return scroller.scrollTop + scroller.clientHeight - withoutPad + 1
@@ -1905,6 +1905,7 @@ export default function ChatPage() {
     if (mode === 'temp') useChatStore.getState().newChat()
     else startTempChat()
   }
+  const shownMessages = useMemo(() => messages.filter((m) => !(m.role === 'user' && m.hidden)), [messages])
   const exportTranscript = () => {
     const lines: string[] = [`# ${title}`, '']
     for (const m of messages) {
@@ -2244,7 +2245,7 @@ export default function ChatPage() {
             style={{ paddingTop: headerPad + headerRowH + 24 }}
           >
             <div ref={contentRef} className="flex flex-col gap-6">
-              {messages.map((m, i) => (
+              {shownMessages.map((m, i) => (
                 <Fragment key={m.id}>
                 {i === newSinceIndex ? (
                   <div className="flex items-center gap-3" aria-label="New since you left">

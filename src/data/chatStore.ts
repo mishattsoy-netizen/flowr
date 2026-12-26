@@ -108,6 +108,9 @@ export interface UiMessage {
   turnTokens?: { fresh: number; cached: number } | null
   /** Persisted summary chip (from /compress) replacing the first `covers` turns. */
   summary?: UiSummary
+  /** Synthetic user prompt (card confirmation, questionnaire answers, …): kept in the transcript for
+   *  the model but never rendered as a user bubble. */
+  hidden?: boolean
   /** In-loop auto-compression notice for this reply. */
   contextCompressed?: { tokensBefore: number; tokensAfter: number }
   /** Streamed reasoning text (5.9b), shown in the collapsible Thinking block. */
@@ -820,6 +823,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...(meta?.error ? { error: meta.error.message, errorInfo: meta.error } : {}),
     ...(meta?.errorDismissed ? { errorDismissed: true } : {}),
     ...(meta?.attachments?.length ? { attachments: meta.attachments } : {}),
+    ...(meta?.hidden ? { hidden: true } : {}),
     ...(Array.isArray(meta?.commentary) && meta.commentary.length ? { commentary: meta.commentary.join('\n\n') } : {}),
 
     ...(typeof meta?.finalStatus === 'string' && meta.finalStatus ? { finalStatus: meta.finalStatus } : {}),
@@ -1510,6 +1514,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
             ...(s.modelSelection?.provider ? { provider: s.modelSelection.provider } : {}),
             ...(s.modelSelection?.model ? { model: s.modelSelection.model } : {}),
             ...(mode !== 'normal' ? { mode } : {}),
+            ...(hideUser && promptForModel.trim() ? { hiddenPrompt: true } : {}),
             ...(opts?.partialText ? { partialText: opts.partialText } : {}),
             ...(opts?.variant ? { variant: true } : {}),
             ...(s.modelSelection?.effort ? { effort: s.modelSelection.effort } : {}),

@@ -55,6 +55,9 @@ export interface TurnMeta {
   attachments?: AttachmentMeta[]
   /** Short pre-tool commentary lines from the assistant (kept separate from the final answer). */
   commentary?: string[]
+  /** Synthetic user prompt (card confirmation, questionnaire answers, …): kept in the transcript so the
+   *  model still sees it as context, but never rendered as a user bubble in the UI. */
+  hidden?: boolean
   /** One-line final process summary shown frozen above the finished reply. */
   finalStatus?: string
   /** Alternate replies of an assistant turn (Slice 5k.6); the active one is mirrored into the turn. */
