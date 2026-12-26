@@ -118,9 +118,10 @@ describe('registerBuiltinTools', () => {
         'telegram_send',
         'telegram_send_file',
         'connector_fetch',
+        'workspace_state',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(73)
+    expect(builtinTools({ repo })).toHaveLength(74)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -164,6 +165,7 @@ describe('registerBuiltinTools', () => {
       'vault_inspect',
       'vault_list',
       'view_attachment',
+      'workspace_state',
     ])
   })
 })

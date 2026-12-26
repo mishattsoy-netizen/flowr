@@ -60,6 +60,7 @@ import { attachmentManifestBlock, attachmentTwinBlock } from '@/lib/attachments/
 import { renderPdfPageImages } from '@/lib/attachments/pdfPages';
 import { ensureImageTwins } from './imageTwin';
 import { describeViewRow, type ViewContext } from './viewContext'
+import { setChatViewContext } from './workspaceState'
 
 /**
  * Chat route core (task 5.8): POST /api/ai/chat (SSE) and
@@ -635,6 +636,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               /* non-fatal */
             }
           }
+          // Workspace awareness: remember what the user is looking at for workspace_state mid-turn.
+          if (chat && viewContext && viewContext.kind !== 'chat') setChatViewContext(chat.id, viewContext)
           const historyLimit = cfg.agent.history_messages > 0 ? cfg.agent.history_messages : 30
           let history: ChatMessage[] = []
           let turnPrompt = prompt
@@ -744,6 +747,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               modelId: cfg.model.model,
               ...(surface === 'telegram' ? { channel: 'telegram' } : {}),
             })
+            if (viewContext && viewContext.kind !== 'chat') setChatViewContext(chat.id, viewContext)
             chatId = chat.id
             chatPath = chat.path
           } else if (!isTemp && chat && typeof repo.setChatModel === 'function') {
@@ -1328,6 +1332,33 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                       width: disp.width,
                       ...(disp.height ? { height: disp.height } : {}),
                     })
+                  }
+                }
+                // Let the open Page view / note reload live after the agent edits it (own writes are watcher-suppressed).
+                if (ev.ok && (ev.name === 'create_page' || ev.name === 'update_page')) {
+                  const detail = typeof ev.detail === 'string' ? ev.detail : ''
+                  const a = (toolArgs.get(ev.id) ?? {}) as Record<string, unknown>
+                  const pid = /p_[0-9a-f]{8}/.exec(detail)?.[0] ?? (typeof a.id === 'string' ? /p_[0-9a-f]{8}/.exec(a.id)?.[0] : undefined)
+                  const ppath = /([^\s"']+\.page\.html)/.exec(detail)?.[1] ?? (typeof a.path === 'string' ? a.path : undefined)
+                  if (pid || ppath) {
+                    try {
+                      vault.emit({ type: 'file_changed', path: ppath ?? '', id: pid ?? null, kind: 'page' })
+                    } catch {
+                      /* non-fatal */
+                    }
+                  }
+                }
+                if (ev.ok && (ev.name === 'update_content' || ev.name === 'create_content')) {
+                  const detail = typeof ev.detail === 'string' ? ev.detail : ''
+                  const a = (toolArgs.get(ev.id) ?? {}) as Record<string, unknown>
+                  const nid = /n_[0-9a-f]{8}/.exec(detail)?.[0] ?? (typeof a.id === 'string' ? /n_[0-9a-f]{8}/.exec(a.id)?.[0] : undefined)
+                  const npath = /([^\s"']+\.md)/.exec(detail)?.[1]
+                  if (nid) {
+                    try {
+                      vault.emit({ type: 'file_changed', path: npath ?? '', id: nid, kind: 'note' })
+                    } catch {
+                      /* non-fatal */
+                    }
                   }
                 }
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))

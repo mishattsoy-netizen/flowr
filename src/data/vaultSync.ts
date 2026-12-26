@@ -640,6 +640,12 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
     notifyWindowEvent('flowr:brain-updated');
     return;
   }
+  if (kind === 'page') {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('flowr:page-updated', { detail: { id: e.id } }));
+    }
+    return;
+  }
   if (kind === 'note' && e.id) {
     const note = await vaultClient.getNote(e.id).catch(() => null);
     if (!note) return;

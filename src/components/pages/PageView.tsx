@@ -48,6 +48,20 @@ export function PageView({ entityId, title }: { entityId: string; title?: string
     }
   }, [entityId])
 
+  // Live refresh: when the agent updates this page (create_page/update_page), reload it in place.
+  useEffect(() => {
+    const onPageUpdated = (ev: Event) => {
+      const id = (ev as CustomEvent<{ id?: string | null }>).detail?.id
+      if (id && id !== entityId) return
+      void vaultClient
+        .getPage(entityId)
+        .then((page) => setState({ status: 'ready', code: page.code, title: page.title, version: page.version }))
+        .catch(() => {})
+    }
+    window.addEventListener('flowr:page-updated', onPageUpdated)
+    return () => window.removeEventListener('flowr:page-updated', onPageUpdated)
+  }, [entityId])
+
   const applyPreset = async (preset: PagePreset) => {
     if (state.status !== 'ready' || picking) return
     setPicking(preset.id)
