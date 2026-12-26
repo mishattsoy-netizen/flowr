@@ -595,9 +595,9 @@ export function BrainCanvasPage() {
   const handleSaveWorkspaceDescription = useCallback(async (title: string, description: string) => {
     if (!wsDescEdit) return;
     try {
-      // Local + cloud entity update (standalone helper — safe if store action missing after HMR)
-      const { applyWorkspaceDescription } = await import('@/data/workspaceDescription');
-      applyWorkspaceDescription(
+      // Local entity update (standalone helper — safe if store action missing after HMR)
+      const { applyFolderDescription } = await import('@/data/folderDescription');
+      applyFolderDescription(
         () => useStore.getState().entities,
         (mapEntity) => {
           useStore.setState(s => ({

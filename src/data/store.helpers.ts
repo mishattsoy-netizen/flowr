@@ -71,9 +71,9 @@ export function getDescendantIds(entities: Entity[], parentId: string): string[]
 export function getSyncModeCascade(
   entities: Entity[],
   tasks: AppTask[],
-  workspaceId: string
+  folderId: string
 ): { entityIds: string[]; taskIds: string[] } {
-  const entityIds = [workspaceId, ...getDescendantIds(entities, workspaceId)];
+  const entityIds = [folderId, ...getDescendantIds(entities, folderId)];
   const entitySet = new Set(entityIds);
   const taskIds = tasks
     .filter(t => t.entityId && entitySet.has(t.entityId))
@@ -88,7 +88,7 @@ export function getSyncModeCascade(
  * ancestor exists (e.g. the entity itself is a root, or is orphaned).
  * (`collection` is a retired legacy type kept for old stored data.)
  */
-export function findWorkspaceRoot(entities: Entity[], startParentId: string | null): Entity | null {
+export function findTopFolderRoot(entities: Entity[], startParentId: string | null): Entity | null {
   let current: Entity | null = startParentId ? (entities.find(e => e.id === startParentId) ?? null) : null;
   while (current) {
     if ((current.type === 'folder' && !current.parentId) || (current.type as string) === 'collection') {

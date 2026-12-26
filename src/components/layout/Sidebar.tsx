@@ -136,11 +136,11 @@ function RailDivider() {
   return <div className="my-1 h-px w-10 shrink-0 rounded-full bg-[var(--bone-15)]" aria-hidden="true" />;
 }
 
-function TrackerWorkspaceItem({
+function TrackerFolderItem({
   ws,
   allTasks,
-  collapsedTrackerWorkspaces,
-  setCollapsedTrackerWorkspaces,
+  collapsedTrackerFolders,
+  setCollapsedTrackerFolders,
   trackerFilterEntityIds,
   trackerFilterTags,
   toggleTrackerFilterEntityId,
@@ -152,8 +152,8 @@ function TrackerWorkspaceItem({
 }: {
   ws: Entity;
   allTasks: AppTask[];
-  collapsedTrackerWorkspaces: Record<string, boolean>;
-  setCollapsedTrackerWorkspaces: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  collapsedTrackerFolders: Record<string, boolean>;
+  setCollapsedTrackerFolders: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   trackerFilterEntityIds: string[];
   trackerFilterTags: string[];
   toggleTrackerFilterEntityId: (id: string) => void;
@@ -249,7 +249,7 @@ function TrackerWorkspaceItem({
       .map(t => t.tag!.trim())
   )).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const hasTags = wsTags.length > 0;
-  const isCollapsed = collapsedTrackerWorkspaces[ws.id] ?? false;
+  const isCollapsed = collapsedTrackerFolders[ws.id] ?? false;
   const isActive = trackerFilterEntityIds.includes(ws.id) && trackerFilterTags.length === 0;
 
   return (
@@ -292,7 +292,7 @@ function TrackerWorkspaceItem({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setCollapsedTrackerWorkspaces(prev => ({ ...prev, [ws.id]: !isCollapsed }));
+                setCollapsedTrackerFolders(prev => ({ ...prev, [ws.id]: !isCollapsed }));
               }}
               onPointerDown={(e) => e.stopPropagation()}
               className="sidebar-actions absolute btn-sidebar-utility opacity-0 group-hover:opacity-100"
@@ -418,7 +418,7 @@ function TrackerWorkspaceItem({
 export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId, resizing }: { forceFull?: boolean, initialEntityId?: string, resizing?: boolean }) {
   const entities = useStore(state => state.entities);
   const collapsedIds = useStore(state => state.collapsedIds);
-  const [collapsedTrackerWorkspaces, setCollapsedTrackerWorkspaces] = useState<Record<string, boolean>>({});
+  const [collapsedTrackerFolders, setCollapsedTrackerFolders] = useState<Record<string, boolean>>({});
   const trackerFilterTags = useStore(state => state.trackerFilterTags);
   const setTrackerFilterTags = useStore(state => state.setTrackerFilterTags);
   const toggleTrackerFilterTag = useStore(state => state.toggleTrackerFilterTag);
@@ -580,7 +580,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
   const [isFavoritesCollapsed, setIsFavoritesCollapsed] = useState(false);
   const [isChatPinnedCollapsed, setIsChatPinnedCollapsed] = useState(false);
-  const [isWorkspacesCollapsed, setIsWorkspacesCollapsed] = useState(false);
+  const [isFoldersCollapsed, setIsFoldersCollapsed] = useState(false);
   const [isUnsortedCollapsed, setIsUnsortedCollapsed] = useState(false);
   const [sectionOrder] = useState(['favorites', 'unsorted', 'spaces']);
   const [chatEditingId, setChatEditingId] = useState<string | null>(null);
@@ -760,7 +760,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     return [...entities].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999));
   };
 
-  const spacesBase = useMemo(
+  const foldersBase = useMemo(
     () => sortEntities(entities.filter(e => e.type === 'folder' && !e.parentId && isEntityVisible(e)), 'spaces'),
     [entities, isEntityVisible, sidebarSectionSettings]
   );
@@ -782,7 +782,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     [entities, isEntityVisible, sidebarSectionSettings]
   );
 
-  const displayWorkspaces = spacesBase;
+  const displayFolders = foldersBase;
   const displayFavorites = favoriteEntitiesBase;
   const displayUnsorted = unsortedEntitiesBase;
 
@@ -850,7 +850,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const entity = entities.find(e => e.id === entityId);
           if (!entity) return;
 
-          const isDraggingWorkspace = isRootFolder(entity);
+          const isDraggingRootFolder = isRootFolder(entity);
 
           // Look up overEntity early so the edge calculation can check the target type.
           let overEntity = entities.find(e => e.id === overId);
@@ -930,7 +930,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const collapsedIds = useStore.getState().collapsedIds;
           const isOverFolder = overEntity && overEntity.type === 'folder';
           const isOverExpanded = isOverFolder && !collapsedIds.includes(overId);
-          if (edge === 'bottom' && isOverExpanded && !isDraggingWorkspace) {
+          if (edge === 'bottom' && isOverExpanded && !isDraggingRootFolder) {
             const folderChildren = entities
               .filter(e => e.parentId === overId && !hiddenEntityIds.includes(e.id))
               .sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999));
@@ -947,7 +947,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           // expanded children, redirect the top edge to "nest inside that sibling"
           // (at the end of its children) — same visual logic as the gap after its
           // expanded children.
-          if (edge === 'top' && overEntity && !isDraggingWorkspace) {
+          if (edge === 'top' && overEntity && !isDraggingRootFolder) {
             const siblings = getSortedSiblings(overEntity);
             const idx = siblings.findIndex(e => e.id === overEntity!.id);
             if (idx > 0) {
@@ -1817,7 +1817,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       )}
                     </button>
                     {(() => {
-                      const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
+                      const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !foldersBase.some(ws => ws.id === t.entityId)));
                       const unsortedCount = unsortedTasks.length;
                       if (unsortedCount === 0) return null;
                       return (
@@ -1855,7 +1855,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   >
                     <div className="flex flex-col gap-[1px]">
                       {(() => {
-                        const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
+                        const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !foldersBase.some(ws => ws.id === t.entityId)));
                         const unsortedTags = Array.from(new Set(unsortedTasks.filter(t => t.tag && t.tag.trim()).map(t => t.tag!.trim()))).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
                         const hasUnsortedTags = unsortedTags.length > 0;
                         if (!hasUnsortedTags) return null;
@@ -1951,13 +1951,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         </div>
                       </div>
                       <DroppableZone id="tracker-spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
-                        {spacesBase.map(ws => (
-                          <TrackerWorkspaceItem
+                        {foldersBase.map(ws => (
+                          <TrackerFolderItem
                             key={ws.id}
                             ws={ws}
                             allTasks={allTasks}
-                            collapsedTrackerWorkspaces={collapsedTrackerWorkspaces}
-                            setCollapsedTrackerWorkspaces={setCollapsedTrackerWorkspaces}
+                            collapsedTrackerFolders={collapsedTrackerFolders}
+                            setCollapsedTrackerFolders={setCollapsedTrackerFolders}
                             trackerFilterEntityIds={trackerFilterEntityIds}
                             trackerFilterTags={trackerFilterTags}
                             toggleTrackerFilterEntityId={toggleTrackerFilterEntityId}
@@ -2189,7 +2189,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                       ? "text-[var(--bone-100)]"
                                       : "text-[var(--bone-30)]"
                                   )}
-                                  onClick={() => setIsWorkspacesCollapsed(!isWorkspacesCollapsed)}
+                                  onClick={() => setIsFoldersCollapsed(!isFoldersCollapsed)}
                                 >
                                   <div className="flex items-center gap-1 group/header-label">
                                     <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Folders</span>
@@ -2197,7 +2197,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                       strokeWidth={2}
                                       className={cn(
                                         "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                        isWorkspacesCollapsed ? "-rotate-90" : "rotate-0"
+                                        isFoldersCollapsed ? "-rotate-90" : "rotate-0"
                                       )}
                                     />
                                   </div>
@@ -2247,7 +2247,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                 <div
                                   className={cn(
                                     "grid transition-all duration-100 ease-out",
-                                    !isWorkspacesCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                                    !isFoldersCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                                   )}
                                 >
                                   <div className="overflow-hidden">
@@ -2255,16 +2255,16 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                       className=""
                                     >
                                       <DroppableZone id="spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
-                                        {displayWorkspaces.map(workspace => (
-                                          <TreeItem key={workspace.id} entity={workspace} depth={0} isMultiSelected={selectedSidebarIds.includes(workspace.id)} onShiftClick={handleShiftClick} />
+                                        {displayFolders.map(folder => (
+                                          <TreeItem key={folder.id} entity={folder} depth={0} isMultiSelected={selectedSidebarIds.includes(folder.id)} onShiftClick={handleShiftClick} />
                                         ))}
                                         {(() => {
-                                          const lastWorkspace = displayWorkspaces[displayWorkspaces.length - 1];
-                                          if (!lastWorkspace) return null;
-                                          const hasChildren = entities.some(e => e.parentId === lastWorkspace.id);
-                                          const isExpanded = !collapsedIds.includes(lastWorkspace.id);
+                                          const lastFolder = displayFolders[displayFolders.length - 1];
+                                          if (!lastFolder) return null;
+                                          const hasChildren = entities.some(e => e.parentId === lastFolder.id);
+                                          const isExpanded = !collapsedIds.includes(lastFolder.id);
                                           if (!hasChildren || !isExpanded) return null;
-                                          return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} />;
+                                          return <AfterFolderSpacer folderId={lastFolder.id} depth={0} />;
                                         })()}
                                       </DroppableZone>
                                     </div>
@@ -2277,9 +2277,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         })}
                       </>
                       {(() => {
-                        const lastWorkspace = displayWorkspaces[displayWorkspaces.length - 1];
-                        if (!lastWorkspace) return null;
-                        return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} fillRemainingSpace />;
+                        const lastFolder = displayFolders[displayFolders.length - 1];
+                        if (!lastFolder) return null;
+                        return <AfterFolderSpacer folderId={lastFolder.id} depth={0} fillRemainingSpace />;
                       })()}
                     </div>
                   </ScrollArea>

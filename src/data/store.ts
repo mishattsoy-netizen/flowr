@@ -34,30 +34,27 @@ export { getSyncModeCascade } from './store.helpers';
 // Internal type imports (used within this file's store implementation)
 import type {
   Entity, EditorBlock, AIMessage,
-  AppState, WidgetConfig, AppTask, TaskAttachment, BotMode, PendingModeWrite,
+  AppState, WidgetConfig, AppTask, BotMode, PendingModeWrite,
 } from './store.types';
 // Legacy SQLite row mappers are stubbed below (electron SQLite mirror removed).
 
 import {
-  generateId, getDescendantIds, getAllDescendants, findWorkspaceRoot, validateNoteContent,
-  robustParseJSON, markdownToBlocks, blocksToMarkdown, getClientTime, getSyncModeCascade,
+  generateId, getDescendantIds, getAllDescendants, findTopFolderRoot,
+  markdownToBlocks, getClientTime, getSyncModeCascade,
   resolveAttachmentsForVision
 } from './store.helpers';
 import { newId } from '@/lib/vault/schemas';
 
 // ---------------------------------------------------------------------------
-// TEMP (Slice 0 fork-clean): cloud persistence was removed with the Supabase
-// code. These local no-ops keep the legacy store actions compiling until the
-// data layer is rewritten on the vault API (Slice 2, Task 2.3). Delete then.
+// Legacy cloud persistence is gone (local-only vault app). Most of the old
+// store actions still call deletes/pushes; those stay as local no-ops so the
+// actions compile. The vault sync layer (vaultSync.ts) is the real writer.
 // ---------------------------------------------------------------------------
 const isSupabaseEnabled = false;
 const supabase: any = { auth: { getSession: async () => ({ data: { session: null } }) } };
 const noopAsync = async (..._args: any[]): Promise<any> => undefined;
-const upsertEntity = noopAsync;
 const deleteEntityFromDB = noopAsync;
-const upsertTask = noopAsync;
 const deleteTaskFromDB = noopAsync;
-const clearAllDataFromCloud = noopAsync;
 const fetchConversations = async (..._a: any[]): Promise<any[]> => [];
 const createConversation = async (..._a: any[]): Promise<any> => ({ id: 'local-chat' });
 const updateConversationTitle = noopAsync;
@@ -67,8 +64,6 @@ const fetchMessages = async (..._a: any[]): Promise<any[]> => [];
 const insertMessage = noopAsync;
 const upsertCanvasBlock = (..._a: any[]): void => undefined;
 const deleteCanvasBlockFromDB = (..._a: any[]): void => undefined;
-const entityToSQLiteRow = (x: any) => x;
-const taskToSQLiteRow = (x: any) => x;
 const markForPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const clearPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const saveEntity = async (_e: any): Promise<void> => undefined;
@@ -97,8 +92,6 @@ function migrateBlock(block: any): any {
 
 // ─── Store ─────── (types/constants/helpers moved to store.types.ts / store.constants.ts / store.helpers.ts) ───
 
-const oneDayMs = 24 * 60 * 60 * 1000;
-const initialTime = Date.now();
 
 const DEFAULT_DASHBOARD_LAYOUT: WidgetConfig[] = [
   { id: 'w-upcoming', type: 'upcoming-tasks', size: 'M' },
@@ -2705,8 +2698,8 @@ export const useStore = create<AppState>()(
         const finalParentId = entity.parentId ?? null;
 
         // Inherit sync mode from the entity's nearest top-level folder ancestor.
-        const workspaceRoot = findWorkspaceRoot(get().entities, entity.parentId ?? null);
-        const defaultSyncMode: import('./store.types').SyncMode = workspaceRoot ? workspaceRoot.syncMode : 'cloud-only';
+        const folderRoot = findTopFolderRoot(get().entities, entity.parentId ?? null);
+        const defaultSyncMode: import('./store.types').SyncMode = folderRoot ? folderRoot.syncMode : 'cloud-only';
 
         const finalEntity = {
           ...entity,
@@ -2850,8 +2843,8 @@ export const useStore = create<AppState>()(
         const prevEntity = state.entities.find(e => e.id === id);
         const finalParentIdForLookup = newParentId;
 
-        const prevRoot = prevEntity ? findWorkspaceRoot(state.entities, prevEntity.parentId ?? null) : null;
-        const nextRoot = findWorkspaceRoot(state.entities, finalParentIdForLookup);
+        const prevRoot = prevEntity ? findTopFolderRoot(state.entities, prevEntity.parentId ?? null) : null;
+        const nextRoot = findTopFolderRoot(state.entities, finalParentIdForLookup);
         const rootChanged = (prevRoot?.id ?? null) !== (nextRoot?.id ?? null);
         const destinationSyncMode = rootChanged ? (nextRoot ? nextRoot.syncMode : undefined) : undefined;
 
@@ -2913,13 +2906,13 @@ export const useStore = create<AppState>()(
         }
       },
 
-      updateWorkspaceDescription: (id, title, description) => {
-        // Implementation lives in workspaceDescription.ts so UI can call it
+      updateFolderDescription: (id, title, description) => {
+        // Implementation lives in folderDescription.ts so UI can call it
         // even if this action is missing after HMR of a long-lived store.
         // Dynamic import avoided here — static import at top would risk cycle with persist.
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { applyWorkspaceDescription } = require('@/data/workspaceDescription') as typeof import('@/data/workspaceDescription');
-        applyWorkspaceDescription(
+        const { applyFolderDescription } = require('@/data/folderDescription') as typeof import('@/data/folderDescription');
+        applyFolderDescription(
           () => get().entities,
           (mapEntity) => {
             set((state) => ({

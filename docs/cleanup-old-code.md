@@ -17,6 +17,11 @@ Status: in progress (another session is actively editing HeaderBar/store/chatTab
 
 - Space-record fold (done): `Space`/`SpaceType`, `spaces[]`, `activeSpaceId`, `setSpaces`/`setActiveSpaceId`/`createSpace`/`updateSpace`/`deleteSpace`/`deleteAllSpaceData`, `spaceId` on `Entity`/`AppTask`, and the `SpaceSwitcher` / `DeleteSpaceConfirmModal` / `NewSpaceModal` components are gone. "Clear local folder cache" (`DeleteAllDataModal`) now calls `clearLocalCache()` (drops `flowr-storage` + reloads; vault files untouched). The sidebar header shows "Home" with the default folder icon (the per-space icon picker is gone); vault switching stays on the real vault list. Chat session keys keep the `_vault` suffix and shortcuts keep the `vault:` key prefix so existing sessions/shortcuts still resolve.
 
+- Dead store stubs (`upsertEntity`, `upsertTask`, `clearAllDataFromCloud`, `entityToSQLiteRow`, `taskToSQLiteRow`, unused imports/locals) removed; call-wired no-op stubs stay (legacy actions still reference them).
+- Naming pass: `findTopFolderRoot`, `folderDescription.ts`/`applyFolderDescription`/`updateFolderDescription`, Sidebar/TreeItem folder locals. Kept on purpose (saved keys / vault format): sidebar section id `'spaces'`, context-menu source `'spaces'` (vault menu), memory `scope.type`, task `workspace:` field, legacy `VaultRefKind`.
+- Folder context menu → "Hide in task filters" / "Show in task filters" (root folders; shown by default; persisted in `hiddenTaskFilterFolderIds`). Folder/Project page deferred to v2 (see DECISIONS).
+- Live check passed in a real browser against the Flowr-Test vault: Unsorted = notes only, Folders = folders only, Tracker chips default to all folders, hide/show toggle works and survives reload.
+
 ## Remaining
 - Nothing from this list. Legacy `persist` migrations in `store.ts` still mention `spaces`/`spaceId` on purpose (they transform ancient untyped localStorage payloads; those keys are simply ignored now).
 

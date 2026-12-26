@@ -557,11 +557,11 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const isDragWS = dragType === 'folder' && source.data.parentId == null;
         if (isDragWS && depth > 0) return false;
 
-        // Root-folder targets for regular items are handled by isRegularOnWorkspace
+        // Root-folder targets for regular items are handled by isRegularOnRootFolder
         // logic in getData — skip depth constraint so getData can compute the right redirect.
-        const isTargetWorkspaceRow = depth === 0 && entity.type === 'folder';
-        const isDragWorkspace = source.data.entityType === 'folder' && source.data.parentId == null;
-        if (isTargetWorkspaceRow && !isDragWorkspace) {
+        const isTargetRootFolderRow = depth === 0 && entity.type === 'folder';
+        const isDragRootFolder = source.data.entityType === 'folder' && source.data.parentId == null;
+        if (isTargetRootFolderRow && !isDragRootFolder) {
           return true;
         }
 
@@ -578,13 +578,13 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const dragId = source.data.id as string;
         const dragEntityId = dragId.startsWith('pinned-') ? dragId.replace('pinned-', '') : dragId;
         const dragEntity = entities.find(e => e.id === dragEntityId);
-        const isDraggingWorkspace = isRootFolder(dragEntity);
+        const isDraggingRootFolder = isRootFolder(dragEntity);
 
         const isTargetDescendant = dragEntityId ? getDescendantIds(entities, dragEntityId).includes(entity.id) : false;
         const canInsertIn =
           isFolder &&
           !disableNesting &&
-          !isDraggingWorkspace &&
+          !isDraggingRootFolder &&
           dragEntityId !== myId &&
           !isTargetDescendant;
 
@@ -595,11 +595,11 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         const isExpanded = isCollapsible && !isCollapsed;
 
         let edge: Edge | null = null;
-        const isTargetWorkspace = depth === 0 && entity.type === 'folder';
-        const isDragWorkspace = isRootFolder(dragEntity);
-        const isRegularOnWorkspace = isTargetWorkspace && !isDragWorkspace;
+        const isTargetRootFolder = depth === 0 && entity.type === 'folder';
+        const isDragRootFolder = isRootFolder(dragEntity);
+        const isRegularOnRootFolder = isTargetRootFolder && !isDragRootFolder;
 
-        if (isRegularOnWorkspace) {
+        if (isRegularOnRootFolder) {
           const topThreshold = rect.height * 0.3;
           const bottomThreshold = rect.height * 0.7;
 
@@ -644,7 +644,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         let redirectedDepth = depth;
         let originalEdge = edge;
 
-        if (edge === 'top' && !isDraggingWorkspace) {
+        if (edge === 'top' && !isDraggingRootFolder) {
           const siblings = getSortedSiblings(entity);
           const redirected = getRedirectedTarget(
             entities,
@@ -678,7 +678,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         }
 
         let isAfterFolder = false;
-        if (edge === 'bottom' && !isDraggingWorkspace) {
+        if (edge === 'bottom' && !isDraggingRootFolder) {
           const parentId = redirectedEntity.parentId;
           if (parentId) {
             const siblingsList = getSortedSiblings(redirectedEntity);
@@ -779,9 +779,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
         }
 
         let isBlockNesting = false;
-        if (isDraggingWorkspace) {
+        if (isDraggingRootFolder) {
           isBlockNesting = true;
-        } else if (redirectedDepth === 0 && !isDraggingWorkspace && edge !== null) {
+        } else if (redirectedDepth === 0 && !isDraggingRootFolder && edge !== null) {
           isBlockNesting = true; // Bug 3 fix: Regular items cannot be placed at depth 0 as siblings
         } else if (dragEntityId === targetEntityId || isTargetDescendantResolved) {
           isBlockNesting = true;
@@ -1046,7 +1046,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     return tasks.some(t => !!t.entityId && ids.has(t.entityId));
   }, [entity.type, entity.id, entities, tasks]);
 
-  const isWorkspace = depth === 0 && entity.type === 'folder';
+  const isRootFolderRow = depth === 0 && entity.type === 'folder';
   const isExpanded = isCollapsible && !isCollapsed;
   const blockActive = isActive || isChildActive;
 
@@ -1066,8 +1066,8 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       ref={elementRef}
       style={style}
       className={cn(
-        isWorkspace && "rounded-[7px] ",
-        isWorkspace && isExpanded && "group/workspace",
+        isRootFolderRow && "rounded-[7px] ",
+        isRootFolderRow && isExpanded && "group/workspace",
         "relative group/treeitem flex flex-col gap-[1px]",
         isOver && "z-20"
       )}
@@ -1091,7 +1091,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 : isDraggingLocal
                   ? "text-[var(--bone-70)] bg-transparent"
                   : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
-            isWorkspace && !isActive && !isDraggingLocal && "group-hover/workspace:text-[var(--bone-100)]",
+            isRootFolderRow && !isActive && !isDraggingLocal && "group-hover/workspace:text-[var(--bone-100)]",
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[15px]",
           )}

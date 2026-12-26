@@ -1,11 +1,11 @@
 import type { Entity } from './store.types'
 
 /**
- * Update a workspace entity's title + description (max 500 chars).
+ * Update a folder entity's title + description (max 500 chars).
  * Standalone so UI can call it without depending on a store action that may be
  * missing after HMR of a long-lived zustand persist instance.
  */
-export function applyWorkspaceDescription(
+export function applyFolderDescription(
   getEntities: () => Entity[],
   setEntities: (mapEntity: (e: Entity) => Entity) => void,
   id: string,
