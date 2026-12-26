@@ -102,7 +102,8 @@ const BRIDGE_SCRIPT = `<script>
       read: function(id){ return call('vault.notes.read', String(id)); }
     },
     tasks: { list: function(){ return call('vault.tasks.list', null); } },
-    search: function(q){ return call('vault.search', String(q == null ? '' : q)); }
+    search: function(q){ return call('vault.search', String(q == null ? '' : q)); },
+    image: function(path){ return call('vault.image', String(path == null ? '' : path)); }
   };
   window.flowrBridgeVersion = ${BRIDGE_VERSION};
   function sendSize(){
@@ -215,8 +216,9 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
 
   const handleBridge = useCallback(
     async (kind: string, payload: unknown): Promise<unknown> => {
-      if (mode !== 'page' || !pageId) throw new Error('not available in chat widgets')
-      const pid = encodeURIComponent(pageId)
+      const pageOnly = kind.startsWith('storage.')
+      if (pageOnly && (mode !== 'page' || !pageId)) throw new Error('not available in chat widgets')
+      const pid = pageId ? encodeURIComponent(pageId) : ''
       const stateUrl = `/api/vault/pages/${pid}/state`
       const loadState = async (): Promise<Record<string, unknown>> => {
         const r = await fetch(stateUrl)
@@ -264,6 +266,14 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
         const j = (await r.json()) as { tasks?: Array<{ id: string; title: string; status?: string; due?: string }> }
         return (j.tasks ?? []).map((t) => ({ id: t.id, title: t.title, status: t.status ?? '', due: t.due ?? '' }))
       }
+      if (kind === 'vault.image') {
+        const p = String(payload ?? '').trim()
+        if (!p) throw new Error('path is required')
+        const r = await fetch(`/api/vault/asset?path=${encodeURIComponent(p)}`)
+        const j = (await r.json()) as { dataUrl?: string; error?: string }
+        if (!r.ok || !j.dataUrl) throw new Error(j.error || 'image unavailable')
+        return j.dataUrl
+      }
       if (kind === 'vault.search') {
         const q = String(payload ?? '').toLowerCase()
         if (!q) return []
@@ -297,7 +307,7 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
       }
       if (type === 'sendPrompt') {
         const text = typeof d.text === 'string' ? d.text.trim().slice(0, 4000) : ''
-        if (text && mode === 'widget' && onSendPrompt) onSendPrompt(text)
+        if (text && onSendPrompt) onSendPrompt(text)
         return
       }
       if (type === 'openLink') {

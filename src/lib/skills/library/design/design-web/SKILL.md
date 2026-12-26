@@ -68,3 +68,6 @@ You are building one self-contained HTML file (or repo code when asked) styled *
 - Both run in a sandboxed iframe with **no network**: use only CSS variables (`--text-primary`, `--text-secondary`, `--text-muted`, `--surface`, `--surface-2`, `--border`, `--accent`, `--danger`, `--success`, `--warning`, `--radius`, `--font-sans`, `--font-mono`) so light and dark both work; flat style, weights 400/500, sentence case, no emoji, no fixed positioning, no nested scrolling.
 - Bridge: widgets get `sendPrompt(text)` + `openLink(url)`; pages get `page.storage.get/set/delete/list` and read-only `vault.notes.list/read`, `vault.tasks.list`, `vault.search`. Render bridge data with `textContent`, never `innerHTML`.
 - Alternate short text, widget, text — never stack widgets back to back; the visual contains no prose answer.
+
+- Images: load vault images with `const src = await vault.image('assets/photo.jpg'); img.src = src` — the sandbox has no network, so never use remote URLs. Design-system fonts are injected automatically; use the font-family names from `tokens.css`.
+- Design options: render 2–3 options side by side in one widget/page and give each a button calling `sendPrompt('Use option A: <name>')`; then wait for the user's pick (pages: `sendPrompt` opens the chat and sends it).
