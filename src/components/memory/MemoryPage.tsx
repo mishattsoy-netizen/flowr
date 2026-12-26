@@ -6,6 +6,8 @@ import {
   Archive,
   BookOpen,
   Brain,
+  ChevronRight,
+  Sparkles,
   Check,
   LayoutGrid,
   LayoutList,
@@ -24,6 +26,8 @@ import { Popup, PopupButton } from '@/components/ui/popup';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { useStore } from '@/data/store';
+import { useChatStore } from '@/data/chatStore';
+import { useComposerDraft } from '@/data/composerDraft';
 import { vaultClient, designFileUrl, type DesignSystemInfo } from '@/data/vaultClient';
 import {
   memoryClient,
@@ -324,6 +328,23 @@ export function MemoryPage() {
   const [error, setError] = useState<string | null>(null);
   // Memories / Designs tab is local UI state — always opens on Memories.
   const [tab, setTab] = useState<MemoryTab>('memories');
+  const [addOpen, setAddOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!addOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) setAddOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); setAddOpen(false); }
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [addOpen]);
   const [profileCount, setProfileCount] = useState(0);
   useEffect(() => {
     const onCount = (e: Event) => {
@@ -629,13 +650,17 @@ export function MemoryPage() {
     return list.filter((d) => `${d.name}\n${d.description ?? ''}\n${(d.tags ?? []).join(' ')}`.toLowerCase().includes(q));
   }, [designs, q]);
 
-  // One blue action button whose label + behaviour follows the active tab.
+  // Profiles / Designs: straight to a fresh chat with a preset prompt in the composer.
+  const startChatWithPrompt = (prompt: string) => {
+    useChatStore.getState().newChat();
+    useStore.getState().setActiveEntityId('chat');
+    useComposerDraft.getState().requestDraft(prompt);
+  };
   const primaryLabel = tab === 'memories' ? 'New memory' : tab === 'profiles' ? 'New profile' : 'New design system';
   const primaryAction = () => {
     if (tab === 'memories') { openCreate(); return; }
-    if (tab === 'profiles') { window.dispatchEvent(new Event('flowr:new-profile')); return; }
-    useStore.getState().setActiveEntityId('plugins');
-    window.dispatchEvent(new CustomEvent('flowr:plugins-tab', { detail: 'design' }));
+    if (tab === 'profiles') { startChatWithPrompt('Create new profile: '); return; }
+    startChatWithPrompt('Create new design system: ');
   };
 
   const toolbar = (
@@ -663,14 +688,55 @@ export function MemoryPage() {
           </Tooltip>
         </>
       )}
-      <button
-        type="button"
-        onClick={primaryAction}
-        className="btn-pop inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
-      >
-        <Plus className="h-4 w-4" strokeWidth={2} />
-        {primaryLabel}
-      </button>
+      {tab === 'memories' ? (
+        <div ref={addMenuRef} className="relative shrink-0">
+          <button
+            type="button"
+            aria-label="Add memory"
+            aria-haspopup="menu"
+            aria-expanded={addOpen}
+            onClick={() => setAddOpen((v) => !v)}
+            className={cn(
+              'btn-pop inline-flex h-8 shrink-0 items-center justify-center gap-0.5 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]',
+              addOpen && 'brightness-110',
+            )}
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-150', addOpen && 'rotate-90')} strokeWidth={2} />
+          </button>
+          {addOpen ? (
+            <div role="menu" data-popup-state="open" data-popup-motion="drop" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAddOpen(false); openCreate(); }}
+                className="flowr-menu-item"
+              >
+                <Plus className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                Add memory
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAddOpen(false); startChatWithPrompt('Create a new memory about: '); }}
+                className="flowr-menu-item"
+              >
+                <Sparkles className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                Create with AI
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={primaryAction}
+          className="btn-pop inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2} />
+          {primaryLabel}
+        </button>
+      )}
     </div>
   );
 
