@@ -2566,26 +2566,12 @@ a:focus:not(:focus-visible),
 }
 
 /* Settings window scroll container — quiet custom scrollbar, no scroll anchoring jitter */
+/* Settings-style page scrollers (Memory, Plugins, Settings) use the app-wide 4px scrollbar — same
+   width, colours and flush-right position as the chat/note overlay thumb — and reserve no gutter
+   so their content lines up with the other pages. */
 .flowr-settings-scroll {
   overflow-anchor: none;
-  scrollbar-gutter: stable;
-}
-.flowr-settings-scroll::-webkit-scrollbar {
-  width: 10px;
-}
-.flowr-settings-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.flowr-settings-scroll::-webkit-scrollbar-thumb {
-  background: var(--bone-15);
-  border-radius: 9999px;
-  border: 3px solid transparent;
-  background-clip: padding-box;
-}
-.flowr-settings-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--bone-30);
-  border: 3px solid transparent;
-  background-clip: padding-box;
+  scrollbar-gutter: auto;
 }
 
 /* Floating menu / select list scrollbar — same 4px track as the command palette, flush with the
