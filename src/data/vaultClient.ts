@@ -55,6 +55,22 @@ export type SkillAction = 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable'
 
 export type DesignAction = 'add' | 'remove' | 'set_default';
 
+export type ProfileAction = 'archive' | 'restore' | 'remove';
+
+/** Context profile in the vault (profiles/<slug>/PROFILE.md). */
+export interface ProfileInfo {
+  slug: string;
+  name: string;
+  description: string;
+  tags: string[];
+  status: 'active' | 'archived';
+  created: string | null;
+  updated: string | null;
+  path: string;
+  chars: number;
+  body: string;
+}
+
 /** Installed design system in the vault (design/<slug>/). */
 export interface DesignSystemInfo {
   slug: string;
@@ -211,7 +227,7 @@ export const vaultClient = {
   // brain / memory nodes
   removeBrainNode: (id: string) =>
     api<{ ok: true }>('/api/vault/brain', json('POST', { action: 'remove_node', node_id: id })),
-  createChat: (input: { title?: string; model?: string; provider?: string; modelId?: string; workspace?: string } = {}) =>
+  createChat: (input: { title?: string; model?: string; provider?: string; modelId?: string } = {}) =>
     api<ChatEntity>('/api/vault/chats', json('POST', input)),
   getChat: (id: string) => api<ChatEntity>(`/api/vault/chats/${enc(id)}`),
   appendTurn: (id: string, turn: { role: 'user' | 'assistant'; content: string; toolLog?: string }) =>
@@ -237,6 +253,11 @@ export const vaultClient = {
       json('POST', body),
     ),
   getDesignSystems: () => api<{ systems: DesignSystemInfo[]; library: DesignLibraryInfo[] }>('/api/vault/design'),
+
+  // profiles (Plugins → Profiles + agent profile tools)
+  listProfiles: () => api<{ profiles: ProfileInfo[] }>('/api/vault/profiles'),
+  profileAction: (body: { action: ProfileAction; slug: string }) =>
+    api<{ ok: true; slug: string; profiles: ProfileInfo[] }>('/api/vault/profiles', json('POST', body)),
 
   // maintenance
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),

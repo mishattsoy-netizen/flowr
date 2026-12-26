@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
   BookOpen,
   Check,
   ChevronRight,
   Code,
+  Eye,
   LayoutGrid,
   Palette,
   Plug,
   Plus,
+  RotateCcw,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu'
 import { cn } from "@/lib/utils";
@@ -31,6 +35,8 @@ import {
   type LibraryBundleInfo,
   type LibrarySkillInfo,
   type LocalSkillInfo,
+  type ProfileAction,
+  type ProfileInfo,
   type SkillAction,
 } from "@/data/vaultClient";
 
@@ -40,7 +46,7 @@ import {
  * add from the bundled library, remove); connectors are still a preview catalog.
  */
 
-type Filter = "all" | "connector" | "skill" | "design";
+type Filter = "all" | "connector" | "skill" | "design" | "profile";
 
 /** Segmented tab label: icon on the left, name, count on the right. */
 function FilterTab({ icon: Icon, label, count }: { icon: typeof Plug; label: string; count?: number }) {
@@ -453,6 +459,82 @@ function LibraryDesignCard({
   );
 }
 
+const SECONDARY_BUTTON =
+  "inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-transparent px-2.5 text-[11.5px] font-medium leading-none text-[var(--bone-90)] " +
+  "transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50";
+
+function formatProfileDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function ProfileCard({
+  profile,
+  busy,
+  onView,
+  onArchive,
+  onRemove,
+}: {
+  profile: ProfileInfo;
+  busy: boolean;
+  onView: () => void;
+  onArchive: () => void;
+  onRemove: () => void;
+}) {
+  const archived = profile.status === "archived";
+  const updated = formatProfileDate(profile.updated);
+  return (
+    <div
+      className={cn(
+        "flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)]",
+        archived && "opacity-70",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{profile.name}</span>
+            {archived ? <Badge>Archived</Badge> : null}
+          </div>
+          <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">profiles/{profile.slug}</div>
+        </div>
+        <Tooltip content="Remove profile">
+          <button
+            type="button"
+            aria-label={`Remove profile ${profile.name}`}
+            disabled={busy}
+            onClick={onRemove}
+            className={ICON_BUTTON}
+          >
+            <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
+          </button>
+        </Tooltip>
+      </div>
+      <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
+        {profile.description || "No description."}
+      </p>
+      <DesignTags tags={profile.tags} />
+      <div className="mt-3.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] leading-none text-[var(--bone-35)]">
+          {updated ? `Updated ${updated}` : `${profile.chars.toLocaleString()} chars`}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={onView} className={SECONDARY_BUTTON}>
+            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+            View
+          </button>
+          <button type="button" disabled={busy} onClick={onArchive} className={SECONDARY_BUTTON}>
+            {archived ? <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />}
+            {archived ? "Restore" : "Archive"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -471,6 +553,12 @@ export function PluginsPage() {
   const [designError, setDesignError] = useState<string | null>(null);
   const [designBusy, setDesignBusy] = useState<string | null>(null);
   const [removingDesign, setRemovingDesign] = useState<DesignSystemInfo | null>(null);
+
+  const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileBusy, setProfileBusy] = useState<string | null>(null);
+  const [removingProfile, setRemovingProfile] = useState<ProfileInfo | null>(null);
+  const [viewingProfile, setViewingProfile] = useState<ProfileInfo | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -512,6 +600,40 @@ export function PluginsPage() {
     return () => {
       alive = false;
     };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const p = await vaultClient.listProfiles();
+        if (!alive) return;
+        setProfiles(p.profiles);
+        setProfileError(null);
+      } catch (e) {
+        if (!alive) return;
+        setProfileError(e instanceof Error ? e.message : "Couldn't load profiles.");
+        setProfiles([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const runProfile = useCallback(async (slug: string, action: ProfileAction) => {
+    setProfileBusy(slug);
+    setProfileError(null);
+    try {
+      const res = await vaultClient.profileAction({ action, slug });
+      setProfiles(res.profiles);
+      return true;
+    } catch (e) {
+      setProfileError(e instanceof Error ? e.message : "Something went wrong.");
+      return false;
+    } finally {
+      setProfileBusy(null);
+    }
   }, []);
 
   const runDesign = useCallback(async (slug: string, action: DesignAction) => {
@@ -605,16 +727,24 @@ export function PluginsPage() {
     [designLibrary, q],
   );
 
+  const shownProfiles = useMemo(
+    () => (profiles ?? []).filter((p) => matchesQuery(q, p.name, p.slug, p.description, p.status, ...p.tags)),
+    [profiles, q],
+  );
+
   const showSkills = filter === "all" || filter === "skill";
   const showDesign = filter === "all" || filter === "design";
+  const showProfiles = filter === "all" || filter === "profile";
   const showConnectors = filter === "all" || filter === "connector";
   const skillsLoading = showSkills && installed === null;
   const designLoading = showDesign && designSystems === null;
+  const profilesLoading = showProfiles && profiles === null;
   const emptySearch =
     q.length > 0 &&
     !(showConnectors && shownConnectors.length > 0) &&
     !(showSkills && (groups.length > 0 || skillsLoading)) &&
-    !(showDesign && (designLoading || shownDesignInstalled.length > 0 || shownDesignLibrary.length > 0));
+    !(showDesign && (designLoading || shownDesignInstalled.length > 0 || shownDesignLibrary.length > 0)) &&
+    !(showProfiles && (profilesLoading || shownProfiles.length > 0));
 
   const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
 
@@ -626,8 +756,11 @@ export function PluginsPage() {
   const designAvailableCount = (designLibrary ?? []).filter((d) => !d.installed).length;
   const designTotal =
     designSystems === null ? undefined : (designSystems?.length ?? 0) + designAvailableCount;
+  const profileTotal = profiles === null ? undefined : profiles.length;
   const allTotal =
-    skillTotal === undefined || designTotal === undefined ? undefined : CONNECTORS.length + skillTotal + designTotal;
+    skillTotal === undefined || designTotal === undefined || profileTotal === undefined
+      ? undefined
+      : CONNECTORS.length + skillTotal + designTotal + profileTotal;
 
   const filterOptions = useMemo(
     () => [
@@ -635,8 +768,9 @@ export function PluginsPage() {
       { value: "connector" as Filter, label: <FilterTab icon={Plug} label="Connectors" count={CONNECTORS.length} /> },
       { value: "skill" as Filter, label: <FilterTab icon={BookOpen} label="Skills" count={skillTotal} /> },
       { value: "design" as Filter, label: <FilterTab icon={Palette} label="Design" count={designTotal} /> },
+      { value: "profile" as Filter, label: <FilterTab icon={Users} label="Profiles" count={profileTotal} /> },
     ],
-    [allTotal, skillTotal, designTotal],
+    [allTotal, skillTotal, designTotal, profileTotal],
   );
 
   const toggleSkill = useCallback(
@@ -645,6 +779,13 @@ export function PluginsPage() {
     },
     [run],
   );
+
+  const confirmRemoveProfile = useCallback(async () => {
+    if (!removingProfile) return;
+    const target = removingProfile;
+    const done = await runProfile(target.slug, "remove");
+    if (done) setRemovingProfile(null);
+  }, [removingProfile, runProfile]);
 
   const confirmRemoveDesign = useCallback(async () => {
     if (!removingDesign) return;
@@ -667,7 +808,7 @@ export function PluginsPage() {
         <header>
           <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
           <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-            Skills that give Flowr new abilities, design systems for documents and UI, and connectors to your apps and accounts.
+            Skills that give Flowr new abilities, design systems for documents and UI, profiles that remember your projects, and connectors to your apps and accounts.
           </p>
         </header>
 
@@ -677,7 +818,7 @@ export function PluginsPage() {
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search skills, design and connectors…"
+            placeholder="Search skills, design, profiles and connectors…"
             aria-label="Search plugins"
             className="min-w-[150px] flex-1"
           />
@@ -838,6 +979,45 @@ export function PluginsPage() {
           )
         ) : null}
 
+        {/* Profiles — per-topic context dossiers */}
+        {showProfiles ? (
+          <section className="mt-8">
+            <div className="mb-3 flex items-baseline justify-between px-4">
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Profiles</div>
+              <div className="text-[12px] text-[var(--bone-35)]">
+                {(profiles ?? []).length} total · context for ongoing projects
+              </div>
+            </div>
+            {profileError ? (
+              <div role="alert" className="danger-soft mx-4 mb-3 inline-flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[12px]">
+                {profileError}
+              </div>
+            ) : null}
+            {profiles === null ? (
+              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading profiles…</div>
+            ) : shownProfiles.length === 0 ? (
+              <div className="mx-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
+                {q
+                  ? "No profiles match this search."
+                  : "No profiles yet. When you start talking about a project, business, hobby, school subject or freelance job that will come back, Flowr keeps a context profile for it in profiles/ — then it remembers the details without bloating memory."}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {shownProfiles.map((p) => (
+                  <ProfileCard
+                    key={p.slug}
+                    profile={p}
+                    busy={profileBusy !== null}
+                    onView={() => setViewingProfile(p)}
+                    onArchive={() => void runProfile(p.slug, p.status === "archived" ? "restore" : "archive")}
+                    onRemove={() => setRemovingProfile(p)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
+
         {/* Connectors (preview) */}
         {showConnectors && shownConnectors.length > 0 ? (
           <section className="mt-8">
@@ -857,8 +1037,10 @@ export function PluginsPage() {
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
           <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Design systems
           live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
-          document, PDF and page unless you ask for another. Solid cards are installed; dashed cards are in Flowr&apos;s
-          library and can be added. Connectors are a preview and arrive in a later build.
+          document, PDF and page unless you ask for another. Profiles are context dossiers for ongoing projects in{" "}
+          <span className="font-mono text-[11px]">profiles/</span> — the agent keeps them current and reads one before
+          working on its topic. Solid cards are installed; dashed cards are in Flowr&apos;s library and can be added.
+          Connectors are a preview and arrive in a later build.
         </p>
       </div>
 
@@ -888,6 +1070,65 @@ export function PluginsPage() {
             </PopupButton>
           }
           onClose={() => setConnectorSoon(null)}
+          width={440}
+        />
+      ) : null}
+
+      {viewingProfile ? (
+        <Popup
+          icon={<Users strokeWidth={1.75} />}
+          title={viewingProfile.name}
+          description={
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[11px] text-[var(--bone-35)]">profiles/{viewingProfile.slug}</span>
+                {viewingProfile.status === "archived" ? <Badge>Archived</Badge> : null}
+                {formatProfileDate(viewingProfile.updated) ? (
+                  <span className="text-[11px] text-[var(--bone-35)]">
+                    Updated {formatProfileDate(viewingProfile.updated)}
+                  </span>
+                ) : null}
+              </div>
+              {viewingProfile.description ? (
+                <p className="text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{viewingProfile.description}</p>
+              ) : null}
+              <div className="max-h-[46vh] overflow-y-auto whitespace-pre-wrap rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-3.5 text-[12.5px] leading-[1.6] text-[var(--bone-90)]">
+                {viewingProfile.body || "This profile has no body yet."}
+              </div>
+            </div>
+          }
+          actions={
+            <PopupButton variant="primary" onClick={() => setViewingProfile(null)}>
+              Close
+            </PopupButton>
+          }
+          onClose={() => setViewingProfile(null)}
+          width={620}
+        />
+      ) : null}
+
+      {removingProfile ? (
+        <Popup
+          tone="danger"
+          icon={<Trash2 strokeWidth={1.75} />}
+          title={`Remove “${removingProfile.name}”?`}
+          description={
+            <>
+              This deletes <span className="font-mono text-[12px]">profiles/{removingProfile.slug}</span> from your
+              vault. Archive it instead if you might come back to this project.
+            </>
+          }
+          actions={
+            <>
+              <PopupButton onClick={() => setRemovingProfile(null)} disabled={profileBusy !== null}>
+                Cancel
+              </PopupButton>
+              <PopupButton variant="danger" onClick={() => void confirmRemoveProfile()} disabled={profileBusy !== null}>
+                {profileBusy ? "Removing…" : "Remove"}
+              </PopupButton>
+            </>
+          }
+          onClose={() => setRemovingProfile(null)}
           width={440}
         />
       ) : null}

@@ -101,6 +101,7 @@ const DIRS = [
   'brain/main',
   'skills',
   'design',
+  'profiles',
   'plugins',
   'assets',
   '.flowr/cache/web',

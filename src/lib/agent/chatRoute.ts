@@ -1,4 +1,5 @@
 import { designSystemsIndex } from '@/lib/design/store'
+import { profilesIndex } from '@/lib/profiles/store'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -601,6 +602,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             },
             skills: listEnabledSkills(vaultDir),
             designSystems: designSystemsIndex(vaultDir),
+            profiles: profilesIndex(vaultDir),
             toolNames: registry.names(),
           })
           const viewRow = describeViewRow(viewContext)

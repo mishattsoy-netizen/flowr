@@ -28,6 +28,13 @@ export interface DesignSystemsIndexEntry {
   isDefault: boolean
 }
 
+export interface ProfilesIndexEntry {
+  slug: string
+  name: string
+  description: string
+  updated?: string | null
+}
+
 export interface SystemPromptParts {
   /** Override for tests; defaults from the OS. */
   platform?: string
@@ -41,6 +48,7 @@ export interface SystemPromptParts {
   personalization?: { instructions?: string; aboutYou?: string } | null
   skills?: SkillsIndexEntry[]
   designSystems?: DesignSystemsIndexEntry[]
+  profiles?: ProfilesIndexEntry[]
   /** Names of the tools registered for this turn (the "Available tools" line and the tool-gated rules). */
   toolNames?: string[]
 }
@@ -120,6 +128,11 @@ function gatedRules(tools: Set<string>): string[] {
   if (tools.has('create_memory')) {
     rules.push(
       '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
+    )
+  }
+  if (tools.has('read_profile')) {
+    rules.push(
+      '- Profiles: ongoing projects and topics get a context dossier in profiles/<slug>/PROFILE.md (list_profiles / read_profile / create_profile / update_profile / archive_profile). When the user starts or continues something durable — an app, business, hobby, school subject, freelance job, personal project — create or update its profile automatically without being asked, read the profile before working on that topic, and keep it concise and current (rewrite and merge, never append a log; archive stale ones). A one-off question is not a profile; something that will come back is. Profiles are not memories: memory = durable facts about the user across everything, a profile = the working dossier of one project/topic. Never store secrets.',
     )
   }
   if (tools.has('list_design_systems')) {
@@ -242,6 +255,19 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
     )
   }
 
+  const profileLines = (parts.profiles ?? [])
+    .filter((p) => p && p.name?.trim())
+    .map((p) => {
+      const desc = (p.description ?? '').trim()
+      const short = desc.length > SKILL_DESCRIPTION_MAX_CHARS ? `${desc.slice(0, SKILL_DESCRIPTION_MAX_CHARS)}…` : desc
+      return `- ${p.name.trim()} (${p.slug})${short ? ` — ${short}` : ''}`
+    })
+  if (profileLines.length) {
+    sections.push(
+      `## Profiles\nContext dossiers for ongoing projects and topics (profiles/<slug>/PROFILE.md). When the user mentions one of these, read_profile it before answering; keep the matching profile current with update_profile when durable facts change. Profiles are not memory: memory holds user-wide facts, profiles hold per-topic context.\n${profileLines.join('\n')}`,
+    )
+  }
+
   const rules = toolRules(tools)
   sections.push(toolNames.length ? `${rules}\n- Available tools right now: ${toolNames.join(', ')}` : rules)
 
@@ -256,6 +282,7 @@ export interface CollectSystemPromptDeps {
   personalization?: { instructions?: string; aboutYou?: string } | null
   skills?: SkillsIndexEntry[]
   designSystems?: DesignSystemsIndexEntry[]
+  profiles?: ProfilesIndexEntry[]
   toolNames?: string[]
   platform?: string
 }
@@ -280,6 +307,7 @@ export async function collectSystemPrompt(deps: CollectSystemPromptDeps): Promis
     personalization: deps.personalization,
     skills: deps.skills,
     designSystems: deps.designSystems,
+    profiles: deps.profiles,
     toolNames: deps.toolNames,
   })
 }

@@ -55,8 +55,10 @@ describe('registerBuiltinTools', () => {
         'close_split',
         'convert_markdown',
         'copy_asset',
+        'archive_profile',
         'create_content',
         'create_design_system',
+        'create_profile',
         'create_skill',
         'create_task',
         'delete_design_system',
@@ -71,6 +73,7 @@ describe('registerBuiltinTools', () => {
         'list_design_systems',
         'list_files',
         'list_processes',
+        'list_profiles',
         'list_tasks',
         'list_vault_assets',
         'media_transcribe',
@@ -80,6 +83,7 @@ describe('registerBuiltinTools', () => {
         'read_content',
         'read_design_system',
         'read_file',
+        'read_profile',
         'read_skill',
         'request_capability',
         'run_command',
@@ -91,13 +95,14 @@ describe('registerBuiltinTools', () => {
         'update_content',
         'update_plan',
         'update_design_system',
+        'update_profile',
         'update_skill',
         'update_tasks',
         'view_attachment',
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(50)
+    expect(builtinTools({ repo })).toHaveLength(55)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -120,6 +125,7 @@ describe('registerBuiltinTools', () => {
       'list_design_systems',
       'list_files',
       'list_processes',
+      'list_profiles',
       'list_tasks',
       'list_vault_assets',
       'read_attachment',
@@ -127,6 +133,7 @@ describe('registerBuiltinTools', () => {
       'read_content',
       'read_design_system',
       'read_file',
+      'read_profile',
       'read_skill',
       'request_capability',
       'search_assets',
@@ -268,7 +275,7 @@ describe('task tools', () => {
       title: 'Study maturita maths',
       priority: 'high',
       due: '2027-05-20',
-      workspace: 'School',
+      folder: 'School',
       tags: ['school'],
     })
     expect(created).toBe('Created task "Study maturita maths" — status todo.')
@@ -278,7 +285,7 @@ describe('task tools', () => {
     expect(list).toContain('- [ ] Study maturita maths')
     expect(list).toContain('priority=high')
     expect(list).toContain('due=2027-05-20')
-    expect(list).toContain('workspace=School')
+    expect(list).toContain('folder=School')
     expect(list).toContain('tags=school')
     expect(list).not.toContain('id=')
     expect(list).not.toContain('path=')

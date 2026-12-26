@@ -268,3 +268,16 @@ describe('collectSystemPrompt — stable prefix from a vault', () => {
     expect(SKILL_DESCRIPTION_MAX_CHARS).toBeGreaterThan(0)
   })
 })
+
+describe('profiles section', () => {
+  it('injects the profile index and the profile rule when profile tools exist', () => {
+    const prompt = buildSystemPrompt({
+      profiles: [{ slug: 'flowr-local', name: 'Flowr Local', description: 'Electron + Next.js vault app' }],
+      toolNames: ['read_profile', 'update_profile'],
+    })
+    expect(prompt).toContain('## Profiles')
+    expect(prompt).toContain('- Flowr Local (flowr-local) — Electron + Next.js vault app')
+    expect(prompt).toContain('Profiles are not memories')
+    expect(prompt).toContain('create or update its profile automatically')
+  })
+})

@@ -107,6 +107,24 @@ function toolStatusCore(name: string, args?: unknown): string {
       const s = clip(str(a.name), 32)
       return s ? `Preparing to remove skill “${s}”` : 'Preparing skill removal'
     }
+    case 'list_profiles':
+      return 'Checking profiles'
+    case 'read_profile': {
+      const s = clip(str(a.name), 32)
+      return s ? `Reading profile “${s}”` : 'Reading a profile'
+    }
+    case 'create_profile': {
+      const s = clip(str(a.name), 32)
+      return s ? `Creating profile “${s}”` : 'Creating a profile'
+    }
+    case 'update_profile': {
+      const s = clip(str(a.name), 32)
+      return s ? `Updating profile “${s}”` : 'Updating a profile'
+    }
+    case 'archive_profile': {
+      const s = clip(str(a.name), 32)
+      return a.restore === true ? (s ? `Restoring profile “${s}”` : 'Restoring a profile') : s ? `Archiving profile “${s}”` : 'Archiving a profile'
+    }
     case 'list_design_systems':
       return 'Checking design systems'
     case 'read_design_system': {
@@ -294,6 +312,16 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Updated a skill'
     case 'delete_skill':
       return 'Requested skill removal'
+    case 'list_profiles':
+      return 'Listed profiles'
+    case 'read_profile':
+      return 'Read a profile'
+    case 'create_profile':
+      return 'Created a profile'
+    case 'update_profile':
+      return 'Updated a profile'
+    case 'archive_profile':
+      return a.restore === true ? 'Restored a profile' : 'Archived a profile'
     case 'list_design_systems':
       return 'Listed design systems'
     case 'read_design_system':
@@ -376,6 +404,12 @@ export function toolArgHint(name: string, args?: unknown): string {
     case 'update_skill':
     case 'delete_skill':
       return clip(str(a.name), 52)
+    case 'list_profiles':
+    case 'read_profile':
+    case 'create_profile':
+    case 'update_profile':
+    case 'archive_profile':
+      return clip(str(a.name), 52)
     case 'create_content':
       return clip(str(a.title), 52)
     case 'create_task':
@@ -455,6 +489,9 @@ export function showsRawData(name: string): boolean {
     'read_skill',
     'create_skill',
     'update_skill',
+    'create_profile',
+    'update_profile',
+    'archive_profile',
     'list_content',
     'search_content',
     'list_tasks',
@@ -672,7 +709,7 @@ export function parseSearchResults(text: string): WebResultItem[] {
 
 // ── Vault references (pills) ────────────────────────────────────────────────
 
-export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'workspace' | 'skill' | 'plugin' | 'chat' | 'file' | 'design'
+export type VaultRefKind = 'note' | 'task' | 'canvas' | 'folder' | 'brain' | 'skill' | 'plugin' | 'chat' | 'file' | 'design'
 
 export interface VaultRef {
   kind: VaultRefKind
@@ -684,7 +721,7 @@ export interface VaultRef {
 
 function refKind(k: string): VaultRefKind | null {
   const n = k.toLowerCase()
-  if (n === 'note' || n === 'canvas' || n === 'folder' || n === 'workspace' || n === 'skill' || n === 'plugin') return n
+  if (n === 'note' || n === 'canvas' || n === 'folder' || n === 'skill' || n === 'plugin') return n
   if (n === 'brain' || n === 'memory') return 'brain'
   if (n === 'task') return 'task'
   if (n === 'chat' || n === 'conversation') return 'chat'
