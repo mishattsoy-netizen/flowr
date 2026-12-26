@@ -604,6 +604,46 @@ function HistoryNoticeChip({ icon, label, title }: { icon: ReactNode; label: str
   )
 }
 
+/**
+ * Pre-tool commentary from the model. Short asides stay a quiet single line; long drafts (the
+ * model writing a full report before calling a tool) collapse into a disclosure and render as
+ * proper markdown when expanded instead of dumping raw dimmed markdown above the answer.
+ */
+function CommentaryNotes({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const trimmed = text.trim()
+  if (trimmed.length <= 180 && !trimmed.includes(String.fromCharCode(10))) {
+    return (
+      <div className="max-w-full whitespace-pre-wrap break-words text-[14px] leading-[1.6] text-[var(--bone-60)]">
+        {trimmed}
+      </div>
+    )
+  }
+  const words = trimmed.split(/\s+/).filter(Boolean).length
+  return (
+    <div className="max-w-full">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-[6px] py-0.5 text-[13px] leading-none text-[var(--bone-60)] transition-colors hover:text-[var(--bone-100)]"
+      >
+        <ChevronRight
+          strokeWidth={2}
+          className={cn('h-3.5 w-3.5 transition-transform duration-150 ease-out', open && 'rotate-90')}
+        />
+        <span>Working notes</span>
+        <span className="text-[var(--bone-35)]">· {words} words</span>
+      </button>
+      {open ? (
+        <div className="mt-1.5 max-h-[340px] overflow-y-auto border-l border-[var(--bone-10)] pl-3 pr-1">
+          <ChatMarkdown text={trimmed} className="flowr-md-quiet !max-w-full text-[14px] leading-[1.6]" />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function AssistantMarkdown({ id, text, live, streaming }: { id: string; text: string; live: boolean; streaming: boolean }) {
   const shown = useSmoothText(id, text, live)
   // Keep streaming treatment (partial-markdown handling + new-word fade) active while the
@@ -803,11 +843,7 @@ const MessageRow = memo(function MessageRow({
           />
         )
       ) : null}
-      {m.commentary ? (
-        <div className="max-w-full whitespace-pre-wrap break-words text-[14px] leading-[1.6] text-[var(--bone-60)]">
-          {m.commentary}
-        </div>
-      ) : null}
+      {m.commentary ? <CommentaryNotes text={m.commentary} /> : null}
       {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {settings.toolCards === 'keep' && (m.toolCards?.length ?? 0) > 0 ? (
         <div className="flex flex-col items-start gap-1.5">

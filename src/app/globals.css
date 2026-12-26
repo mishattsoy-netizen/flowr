@@ -1889,6 +1889,12 @@ table:not(.rdp-table) tr:last-child td {
   border-bottom: none !important;
 }
 
+
+/* Working notes (pre-tool commentary) when expanded: same markdown, quieter ink */
+.flowr-md-quiet { color: var(--bone-70); }
+.flowr-md-quiet :is(h1, h2, h3, h4, h5, h6, strong, th) { color: var(--bone-90); }
+.flowr-md-quiet code { color: var(--bone-90); }
+
 /* Chat tables scroll sideways with a hidden native scrollbar — ChatTable draws its own handle
    that fades in on hover and fades the hidden side of the table. */
 .flowr-md-table-scroll {
