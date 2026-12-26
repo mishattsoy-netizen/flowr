@@ -24,6 +24,8 @@ export interface UseCanvasKeyboardArgs {
   handleDuplicateSelection: () => void;
   /** Sticky notes: Tab / Shift+Tab jumps to a new note beside the selected one. Return false to let Tab through. */
   onStickyTab?: (dir: 1 | -1) => boolean;
+  /** Flowchart keyboard (S4): Ctrl+Arrow spawns a connected node ('extend'), Alt+Arrow hops to the connected node in that direction ('navigate'). Return true when handled. */
+  onFlowchartArrow?: (key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', mode: 'extend' | 'navigate') => boolean;
 }
 
 // All window-level keydown/keyup handling for the canvas: undo/redo, group/ungroup,
@@ -51,9 +53,12 @@ export function useCanvasKeyboard({
   handleUngroup,
   handleDuplicateSelection,
   onStickyTab,
+  onFlowchartArrow,
 }: UseCanvasKeyboardArgs) {
   const onStickyTabRef = useRef(onStickyTab);
   onStickyTabRef.current = onStickyTab;
+  const onFlowchartArrowRef = useRef(onFlowchartArrow);
+  onFlowchartArrowRef.current = onFlowchartArrow;
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -94,6 +99,19 @@ export function useCanvasKeyboard({
           setSelectedIds(new Set());
         }
         return;
+      }
+
+      // Flowchart keyboard (S4): Ctrl+Arrow adds a connected node, Alt+Arrow hops between
+      // connected nodes. Runs before nudge so the modifier keys don't just move the selection.
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && (e.ctrlKey || e.metaKey || e.altKey)) {
+        const mode = e.altKey ? 'navigate' : 'extend';
+        const handled = onFlowchartArrowRef.current?.(e.key as 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', mode) === true;
+        // Swallow the combo whenever something is selected — even with no connected node —
+        // so Alt+Arrow never triggers the browser's back/forward history.
+        if (handled || selectedIds.size > 0) {
+          e.preventDefault();
+          return;
+        }
       }
 
       // Arrow-key nudge: 1px, or 10px with Shift. Skipped entirely if nothing is selected.

@@ -278,7 +278,7 @@ export function VectorPath({ block, selected, editing, activeTool, viewportScale
         if (endHeadEl && paths.endHead) endHeadEl.setAttribute('d', paths.endHead.d);
 
         // 3. Update ghost midpoint dot if present
-        if (resolvedPtsCopy.length === 2 && block.pathMode !== 'elbow') {
+        if (resolvedPtsCopy.length === 2) {
           const [sx, sy] = resolvedPtsCopy[0];
           const [ex, ey] = resolvedPtsCopy[1];
           const midX = (sx + ex) / 2;
@@ -835,12 +835,13 @@ export function VectorPath({ block, selected, editing, activeTool, viewportScale
       {/* Ghost midpoint handle: a 2-point arrow (whether free, one end bound, or both ends
           bound — resolvedPts is always the full path including bound endpoints) shows one
           dimmed handle between its two points when selected. Clicking/dragging it inserts a
-          real 3rd waypoint there (Excalidraw-style). Not shown in elbow mode, which ignores
-          manual waypoints entirely. Insert index depends on whether the start is bound: a
+          real 3rd waypoint there (Excalidraw-style). In elbow mode (S4) this is the
+          mid-segment bend handle: the inserted waypoint makes the route bend through it.
+          Insert index depends on whether the start is bound: a
           bound start means `points` excludes it, so the new point is the first entry (index 0);
           a free/unbound start means `points[0]` IS the start point, so the new point goes after
           it (index 1). */}
-      {selected && !editing && resolvedPts.length === 2 && block.pathMode !== 'elbow' && (() => {
+      {selected && !editing && resolvedPts.length === 2 && (() => {
         const [sx, sy] = resolvedPts[0];
         const [ex, ey] = resolvedPts[1];
         const mid: [number, number] = [(sx + ex) / 2, (sy + ey) / 2];

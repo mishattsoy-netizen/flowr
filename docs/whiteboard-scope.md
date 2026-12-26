@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1 + S2 + S3 shipped — S4 (connectors v2) next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1–S4 shipped — S5 (text v2) next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,23 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 + S2 + S3 shipped)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S4 shipped)
+
+**S4 (connectors v2) shipped.** Arrow tool = tldraw-style two-point: click start → click end, or
+drag and release; the arrow commits immediately either way (binding targets resolved at both
+ends). Line tool keeps Click-and-Flow multi-point strokes (double-click the last point / click a
+shape / Enter / right-click / tool switch finishes). **Elbow routes honour interior waypoints**:
+`computeElbowPoints` routes orthogonally through each interior point (two points still give the
+classic midpoint Z), `computeElbowWithStubs` lets manual waypoints win over automatic stubs, and
+`visibleWaypointIndices` exposes every point — so an elbow arrow's middle handle is a draggable
+mid-segment bend (also works on straight and curved arrows via the same ghost midpoint handle,
+removed the elbow exclusion in VectorPath). **Flowchart keyboard**: Ctrl+Arrow on a selected node
+adds a 160×100 rect 72 px away in that direction joined by an elbow arrow pinned to the facing
+sides (start/end side-centre bindings), selects the new node; Alt+Arrow hops the selection to
+the connected node in that direction (nearest arrow binding); the combo is swallowed whenever
+something is selected so Alt+Arrow never triggers browser back/forward. Still open from the S4
+list: snap-kind record (center / edge / edge-point / none) and binding arrows to lines/free
+points.
 
 **S3 (shape set) shipped.** `src/lib/canvas/geoShapes.ts` = the single source for the geo set:
 `GEO_SHAPES` (19 kinds: rect, ellipse, diamond, pill, triangle, pentagon, hexagon, octagon, star,
@@ -251,17 +267,17 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
 | Line & arrow tool: drag to draw | T E | ✅ | |
-| Click-click (two-point) line/arrow draw | T E | ❌ | drag only |
+| Click-click (two-point) line/arrow draw | T E | ✅ | arrow: click-click or drag-release commits a 2-point arrow (S4); line keeps Click-and-Flow multi-point (Enter / double-click / click on shape finishes) |
 | Bind start/end to shapes; stay attached when shapes move; re-bind by dragging endpoint | T E | ✅ | `binding.ts` + `useBindingDrag`; 4 side handles + dots |
-| Bind to lines/free points, precise snap kinds (center / edge / edge-point / none) | T | 🟡 | `ArrowBinding.side`, focus, gap; no snap-kind record |
+| Bind to lines/free points, precise snap kinds (center / edge / edge-point / none) | T | 🟡 | `ArrowBinding.side`, focus, gap, fixedPoint (side pins now saved in v2 binding records); still no snap-kind record and lines are not bind targets yet — carried past S4 |
 | Routing: straight, curved (arc), elbow | T E | ✅ | `pathMode: elbow \| curved` + straight |
-| Arc bend handle (middle handle drags curvature) | T | 🟡 | middle-waypoint edit is a 36-line stub (`waypointEdit.ts`) |
-| Elbow: draggable blue mid-segment waypoint handles | F T | 🟡 | geometry exists; handles/stub incomplete |
+| Arc bend handle (middle handle drags curvature) | T | ✅ | ghost midpoint handle on any selected 2-point arrow: drag inserts a real bend waypoint, curved routes bend through it (S4; elbow too) |
+| Elbow: draggable blue mid-segment waypoint handles | F T | ✅ | S4: elbow routes orthogonally through interior waypoints; midpoint handle inserts/drags the bend; verified on a bound flowchart arrow (waypoint committed to `points`) |
 | Arrowheads: none, arrow, triangle, filled triangle, circle, diamond, reverse triangle, per end | T E | ✅ | 7 types `ArrowheadType` |
 | Arrow label: inline editor + bound label moves with arrow | T E | ✅ | bound text (`boundText.ts`) |
 | Arrow toolbar when an arrow is selected (style, colour, width/dash, head, snap mode, lock) | F T | ✅ | via `CanvasStylePanel` |
 | Arrow colour / width / dash | T E | ✅ | |
-| Flowchart keyboard: Ctrl+arrow adds a connected node, Alt+arrow moves between connected nodes | E | ❌ | |
+| Flowchart keyboard: Ctrl+arrow adds a connected node, Alt+arrow moves between connected nodes | E | ✅ | S4: Ctrl+Arrow → 160×100 rect 72 px away + side-pinned elbow arrow, selects new node; Alt+Arrow hops to the connected node in that direction; combo swallowed so no browser history |
 
 ### I. Frames & groups
 | Capability | Ref | Status | Notes |

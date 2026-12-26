@@ -29,11 +29,11 @@ describe('visibleWaypointIndices', () => {
     expect(visibleWaypointIndices(4, undefined)).toEqual([0, 1, 2, 3]);
   });
 
-  it('shows only the two ends in elbow mode, by TRUE index (the W2 bug)', () => {
-    // The returned values must be indices into the full points array, not positions in a
-    // compacted copy — committing against a compacted copy is what deleted interior points.
-    expect(visibleWaypointIndices(5, 'elbow')).toEqual([0, 4]);
-    expect(visibleWaypointIndices(3, 'elbow')).toEqual([0, 2]);
+  it('shows every point in elbow mode too, by TRUE index (the W2 bug + S4 mid-segment handles)', () => {
+    // Elbow routes now honour interior waypoints (S4), so they are draggable handles, not
+    // hidden data. Indices are still TRUE indices into the full points array.
+    expect(visibleWaypointIndices(5, 'elbow')).toEqual([0, 1, 2, 3, 4]);
+    expect(visibleWaypointIndices(3, 'elbow')).toEqual([0, 1, 2]);
   });
 
   it('does not compact elbow paths that have 2 or fewer points', () => {

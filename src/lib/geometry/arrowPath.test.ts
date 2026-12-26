@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeElbowWithStubs, computeRenderPoints, buildArrowPaths } from './arrowPath';
+import { computeElbowPoints, computeElbowWithStubs, computeRenderPoints, buildArrowPaths } from './arrowPath';
 
 describe('arrowPath elbow with stubs and round corners', () => {
   const getBlockRect = (id: string) => {
@@ -161,5 +161,48 @@ describe('arrowhead line trimming', () => {
 
     const elbowPaths = buildArrowPaths(elbowBlock, pts);
     expect(elbowPaths.line).not.toContain('200.0 200.0');
+  });
+});
+
+describe('elbow mid-segment waypoints (S4)', () => {
+  const getBlockRect = (id: string) => {
+    if (id === 'a') return { x: 0, y: 0, width: 100, height: 60 };
+    if (id === 'b') return { x: 500, y: 300, width: 100, height: 60 };
+    return null;
+  };
+
+  it('two points still give the classic Z bend at the dominant mid', () => {
+    expect(computeElbowPoints([[0, 0], [200, 100]])).toEqual([[0, 0], [100, 0], [100, 100], [200, 100]]);
+    expect(computeElbowPoints([[0, 0], [100, 200]])).toEqual([[0, 0], [0, 100], [100, 100], [100, 200]]);
+    expect(computeElbowPoints([[0, 0], [0, 50]])).toEqual([[0, 0], [0, 50]]);
+  });
+
+  it('an interior waypoint bends the route through it, orthogonally', () => {
+    const route = computeElbowPoints([[0, 0], [200, 200], [400, 200]]);
+    // starts and ends at the real ends, goes through the handle, every leg axis-aligned
+    expect(route[0]).toEqual([0, 0]);
+    expect(route[route.length - 1]).toEqual([400, 200]);
+    expect(route).toContainEqual([200, 200]);
+    for (let i = 1; i < route.length; i++) {
+      const [ax, ay] = route[i - 1];
+      const [bx, by] = route[i];
+      expect(ax === bx || ay === by).toBe(true);
+    }
+  });
+
+  it('manual waypoints win over stub routing for bound elbow arrows', () => {
+    const block = {
+      pathMode: 'elbow' as const,
+      startBinding: { blockId: 'a', focus: 0.5, gap: 4 },
+      endBinding: { blockId: 'b', focus: 0.5, gap: 4 },
+    };
+    const pts: [number, number][] = [[100, 30], [150, 260], [500, 330]];
+    const routed = computeElbowWithStubs(block, pts, getBlockRect);
+    expect(routed[0]).toEqual([100, 30]);
+    expect(routed[routed.length - 1]).toEqual([500, 330]);
+    expect(routed).toContainEqual([150, 260]);
+    // with only two points the stub route (not the simple Z) is used, as before
+    const stubs = computeElbowWithStubs(block, [[100, 30], [500, 330]], getBlockRect);
+    expect(stubs.length).toBeGreaterThanOrEqual(3);
   });
 });

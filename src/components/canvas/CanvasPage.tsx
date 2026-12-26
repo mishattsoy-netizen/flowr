@@ -25,7 +25,7 @@ import { useFlowState } from '@/hooks/useFlowState';
 import { useEraser } from '@/hooks/useEraser';
 import { FlowPreview } from './FlowPreview';
 import { buildArrowBlock } from '@/lib/canvas/arrowCreate';
-import { resolveArrowStroke, constrainToAngle } from '@/lib/canvas/arrowDraw';
+import { resolveArrowStroke, constrainToAngle, buildArrowCreationFields } from '@/lib/canvas/arrowDraw';
 import { exportCanvasToPng, copyCanvasToClipboard } from '@/lib/canvasExport';
 import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import { useCanvasEngine } from '@/data/canvasEngine';
@@ -677,6 +677,79 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     history.push(engine.getState().blocks);
   }, [selectedBlocks, updateCanvasBlock, history, engine]);
 
+  /** Flowchart keyboard (S4): Ctrl+Arrow adds a connected node, Alt+Arrow hops to a connected one. */
+  const handleFlowchartArrow = useCallback((key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', mode: 'extend' | 'navigate'): boolean => {
+    if (selectedBlocks.length !== 1) return false;
+    const cur = selectedBlocks[0];
+    if (cur.type === 'shape' && ['arrow', 'line', 'freedraw'].includes(cur.shapeKind ?? '')) return false;
+    const dir = key === 'ArrowRight' ? { dx: 1, dy: 0, from: 'right' as const, to: 'left' as const }
+      : key === 'ArrowLeft' ? { dx: -1, dy: 0, from: 'left' as const, to: 'right' as const }
+      : key === 'ArrowDown' ? { dx: 0, dy: 1, from: 'bottom' as const, to: 'top' as const }
+      : { dx: 0, dy: -1, from: 'top' as const, to: 'bottom' as const };
+    const cw = cur.width ?? 160, ch = cur.height ?? 100;
+    const cx = (cur.x ?? 0) + cw / 2, cy = (cur.y ?? 0) + ch / 2;
+    const all = engine.getState().blocks.filter(b => b.canvasId === entity.id);
+
+    if (mode === 'navigate') {
+      const targets: EditorBlock[] = [];
+      for (const b of all) {
+        if (b.type !== 'shape' || !['arrow', 'line'].includes(b.shapeKind ?? '')) continue;
+        const otherId = b.startBinding?.blockId === cur.id ? b.endBinding?.blockId
+          : b.endBinding?.blockId === cur.id ? b.startBinding?.blockId : undefined;
+        if (!otherId || otherId === cur.id) continue;
+        const target = all.find(x => x.id === otherId);
+        if (target) targets.push(target);
+      }
+      let best: EditorBlock | null = null, bestScore = -Infinity;
+      for (const target of targets) {
+        const tx = (target.x ?? 0) + (target.width ?? 160) / 2 - cx;
+        const ty = (target.y ?? 0) + (target.height ?? 100) / 2 - cy;
+        const along = tx * dir.dx + ty * dir.dy;
+        const across = Math.abs(tx * dir.dy - ty * dir.dx);
+        if (along <= 0) continue;
+        const score = along - across * 1.5;
+        if (score > bestScore) { bestScore = score; best = target; }
+      }
+      if (!best) return false;
+      setSelectedIds(new Set([best.id]));
+      setActiveTool('select');
+      return true;
+    }
+
+    // extend: a new 160×100 node 72px away in that direction, joined by a side-pinned elbow arrow.
+    const NW = 160, NH = 100, GAP = 72;
+    const nx = cx + dir.dx * (cw / 2 + GAP + NW / 2) - NW / 2;
+    const ny = cy + dir.dy * (ch / 2 + GAP + NH / 2) - NH / 2;
+    const nodeId = generateId();
+    const nodeStyle = {
+      ...activeStyle,
+      fill: activeStyle.fill && activeStyle.fill !== 'transparent' ? activeStyle.fill : '#e8e8e1',
+      fillOpacity: activeStyle.fillOpacity ?? 1,
+      stroke: activeStyle.stroke && activeStyle.stroke !== 'transparent' ? activeStyle.stroke : '#2a2a28',
+      strokeWidth: activeStyle.strokeWidth || 2,
+      strokeStyle: activeStyle.strokeStyle ?? 'solid',
+      roundCorners: true,
+      opacity: 1,
+    };
+    const created: EditorBlock = {
+      id: nodeId, type: 'shape', shapeKind: 'rect', content: '', canvasId: entity.id,
+      x: nx, y: ny, width: NW, height: NH, canvasStyleExt: nodeStyle,
+    };
+    const arrowFields = buildArrowCreationFields({ ...activeStyle, pathMode: 'elbow' }, 'arrow');
+    addCanvasBlock(created);
+    addCanvasBlock({
+      id: generateId(), type: 'shape', content: '', canvasId: entity.id, shapeKind: 'arrow',
+      x: 0, y: 0, width: 0, height: 0, points: [],
+      startBinding: sideCenterBinding(cur, dir.from),
+      endBinding: sideCenterBinding(created, dir.to),
+      ...arrowFields,
+    });
+    setSelectedIds(new Set([nodeId]));
+    setActiveTool('select');
+    history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
+    return true;
+  }, [selectedBlocks, engine, entity.id, activeStyle, addCanvasBlock, history]);
+
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
     selectedIds.forEach(id => deleteCanvasBlock(id));
@@ -1096,6 +1169,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     handleUngroup,
     handleDuplicateSelection,
     onStickyTab: handleStickyTab,
+    onFlowchartArrow: handleFlowchartArrow,
   });
 
   // Active Click-and-Flow dynamic path engine tracker
@@ -1421,6 +1495,27 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         }
         addPoint(startPt);
         useFlowState.getState().updateMouse({ x: startPt[0], y: startPt[1] });
+        if (activeTool === 'arrow') {
+          // Two-point drag: releasing after >6px finishes the arrow. A no-move release leaves
+          // the stroke waiting for its second click (click-click), same arrow either way.
+          const downX = e.clientX, downY = e.clientY;
+          const onUp = (ev: PointerEvent) => {
+            if (!useFlowState.getState().isDrawing) return;
+            if (Math.hypot(ev.clientX - downX, ev.clientY - downY) < 6) return;
+            const { x: ux, y: uy } = screenToCanvas(ev.clientX, ev.clientY);
+            const blocks = engine.getState().blocks.filter(b => b.canvasId === entity.id);
+            const target = findBindableBlockAt([ux, uy], blocks);
+            if (target) {
+              const r = resolveBindingAt([ux, uy], target);
+              pendingEndBindingRef.current = r.binding;
+              useFlowState.getState().addPoint(r.previewPt);
+            } else {
+              useFlowState.getState().addPoint([ux, uy]);
+            }
+            commitFlowConnection();
+          };
+          document.addEventListener('pointerup', onUp, { once: true });
+        }
       } else {
         // Clicking on top of the just-placed point (effectively a double-click on it, since
         // the first click already dropped a point there) finishes the stroke instead of
@@ -1447,6 +1542,9 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         }
         addPoint([x, y]);
         useFlowState.getState().updateMouse({ x, y });
+        // Arrow: the second click completes the 2-point arrow (click-click). Lines keep the
+        // Click-and-Flow multi-point stroke (Enter / double-click / click on a shape finishes).
+        if (activeTool === 'arrow') commitFlowConnection();
       }
       return;
     }

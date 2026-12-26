@@ -117,15 +117,8 @@ export function pathStartDirection(d: string): [number, number] | null {
   return [dx / dist, dy / dist];
 }
 
-/**
- * Orthogonal (elbow) route between the path's endpoints: a Z-shaped run of axis-aligned
- * segments bending at the midpoint of the dominant axis. Manual waypoints are ignored in
- * elbow mode (matching Excalidraw, where elbow arrows own their routing).
- */
-export function computeElbowPoints(pts: [number, number][]): [number, number][] {
-  if (pts.length < 2) return pts;
-  const [sx, sy] = pts[0];
-  const [tx, ty] = pts[pts.length - 1];
+/** Orthogonal Z between two points: axis-aligned, bending at the midpoint of the dominant axis. */
+function elbowPair([sx, sy]: [number, number], [tx, ty]: [number, number]): [number, number][] {
   if (sx === tx || sy === ty) return [[sx, sy], [tx, ty]]; // already axis-aligned
   if (Math.abs(tx - sx) >= Math.abs(ty - sy)) {
     const mx = (sx + tx) / 2;
@@ -133,6 +126,23 @@ export function computeElbowPoints(pts: [number, number][]): [number, number][] 
   }
   const my = (sy + ty) / 2;
   return [[sx, sy], [sx, my], [tx, my], [tx, ty]];
+}
+
+/**
+ * Orthogonal (elbow) route through the path's points.
+ * Two points → the classic Z bend at the midpoint of the dominant axis. Interior points
+ * (S4 mid-segment handles) are honoured: each leg is routed as its own Z, so dragging a
+ * handle shifts the bend without losing the orthogonal look.
+ */
+export function computeElbowPoints(pts: [number, number][]): [number, number][] {
+  if (pts.length < 2) return pts;
+  if (pts.length === 2) return elbowPair(pts[0], pts[1]);
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const seg = elbowPair(pts[i], pts[i + 1]);
+    out.push(...(i === 0 ? seg : seg.slice(1)));
+  }
+  return out;
 }
 
 /** Map a perimeter focus value (0-1) to the shape side it falls on. */
@@ -158,6 +168,10 @@ export function computeElbowWithStubs(
   getBlockRect: (blockId: string) => { x: number; y: number; width: number; height: number } | null,
 ): [number, number][] {
   if (pts.length < 2) return pts;
+
+  // Manual interior waypoints (S4 elbow mid-segment handles) take precedence over the
+  // automatic stub route: route orthogonally through them.
+  if (pts.length > 2) return computeElbowPoints(pts);
 
   const startB = block.startBinding;
   const endB = block.endBinding;

@@ -25,12 +25,14 @@ export function dropEndpointForBinding(
 /**
  * Which entries of `block.points` get a draggable handle, as TRUE indices into that array.
  *
- * Elbow mode owns its own routing and ignores manual waypoints, so it shows only the two
- * ends. Returning indices rather than a compacted copy of the points is the whole point:
+ * Returning indices rather than a compacted copy of the points is the whole point:
  * a drag must commit against the full array, and a compacted copy silently dropped every
- * interior point on commit.
+ * interior point on commit. Since S4 elbow arrows route THROUGH interior waypoints
+ * (mid-segment handles), elbow mode no longer hides them.
  */
 export function visibleWaypointIndices(pointCount: number, pathMode: string | undefined): number[] {
-  if (pathMode === 'elbow' && pointCount > 2) return [0, pointCount - 1];
+  // S4: elbow routes honour interior waypoints, so in every mode all points get a handle
+  // (the interior points of an elbow arrow are its draggable mid-segment bends).
+  void pathMode;
   return Array.from({ length: pointCount }, (_, i) => i);
 }
