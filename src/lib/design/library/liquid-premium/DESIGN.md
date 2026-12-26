@@ -1,9 +1,9 @@
 ---
 name: Liquid Premium
-description: Premium minimal Apple-like look — #F5F5F7 field, frosted white panels, ink #1D1D1F, SF-style sans, big 18-22px radii, restrained #0071E3 blue and one spacious layout.
+description: "Premium minimal Apple-like look — #F5F5F7 field, frosted white panels, ink #1D1D1F, SF-style sans, big 18-22px radii, restrained #0071E3 blue and one spacious layout."
 tags: [premium, minimal, apple, glass, sans]
 source: bundled
-version: 1
+version: 2
 ---
 
 # Liquid Premium — Premium system

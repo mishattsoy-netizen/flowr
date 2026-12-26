@@ -53,6 +53,35 @@ export interface LibraryBundleInfo {
 
 export type SkillAction = 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable';
 
+export type DesignAction = 'add' | 'remove' | 'set_default';
+
+/** Installed design system in the vault (design/<slug>/). */
+export interface DesignSystemInfo {
+  slug: string;
+  name: string;
+  description: string;
+  tags: string[];
+  source: string;
+  isDefault: boolean;
+  files: string[];
+  path: string;
+}
+
+/** Shipped design system in Flowr's library, with its install state. */
+export interface DesignLibraryInfo {
+  slug: string;
+  name: string;
+  description: string;
+  tags: string[];
+  default: boolean;
+  installed: boolean;
+}
+
+/** URL of a design system preview file (installed vault copy, falling back to the shipped library). */
+export function designFileUrl(slug: string, file = 'preview.html'): string {
+  return `/api/vault/design/files/${encodeURIComponent(slug)}/${file.split('/').map(encodeURIComponent).join('/')}`;
+}
+
 export interface SkillActionResponse {
   ok: boolean;
   installed?: string[];
@@ -202,9 +231,12 @@ export const vaultClient = {
   skillAction: (body: { action: SkillAction; name?: string; bundle?: string }) =>
     api<SkillActionResponse>('/api/vault/skills', json('POST', body)),
 
-  designAction: (body: { action: 'add' | 'remove' | 'set_default'; slug: string }) =>
-    api<{ ok: true; slug: string; systems: unknown[]; library: unknown[] }>('/api/vault/design', json('POST', body)),
-  getDesignSystems: () => api<{ systems: unknown[]; library: unknown[] }>('/api/vault/design'),
+  designAction: (body: { action: DesignAction; slug: string }) =>
+    api<{ ok: true; slug: string; systems: DesignSystemInfo[]; library: DesignLibraryInfo[] }>(
+      '/api/vault/design',
+      json('POST', body),
+    ),
+  getDesignSystems: () => api<{ systems: DesignSystemInfo[]; library: DesignLibraryInfo[] }>('/api/vault/design'),
 
   // maintenance
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),

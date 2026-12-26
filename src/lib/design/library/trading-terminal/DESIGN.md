@@ -1,9 +1,9 @@
 ---
 name: Trading Terminal
-description: Dark market-terminal look — TradingView-style #131722 canvas, #1E222D panels, teal/red up-down, dense tabular numerals, chart-first finance reports.
+description: "Dark market-terminal look — TradingView-style #131722 canvas, #1E222D panels, teal/red up-down, dense tabular numerals, chart-first finance reports."
 tags: [trading, stocks, crypto, charts, dark, terminal, finance, green-red]
 source: bundled
-version: 1
+version: 2
 ---
 
 # Trading Terminal — Dark Charts & Markets

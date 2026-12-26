@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
+  Check,
   ChevronRight,
   Code,
+  Palette,
   Plug,
   Plus,
   Trash2,
@@ -20,7 +22,11 @@ import { Tooltip } from "@/components/layout/Tooltip";
 import { BrandIcon } from "./BrandIcon";
 import { PLUGIN_CATALOG, type PluginCatalogItem } from "./pluginCatalog";
 import {
+  designFileUrl,
   vaultClient,
+  type DesignAction,
+  type DesignLibraryInfo,
+  type DesignSystemInfo,
   type LibraryBundleInfo,
   type LibrarySkillInfo,
   type LocalSkillInfo,
@@ -33,12 +39,13 @@ import {
  * add from the bundled library, remove); connectors are still a preview catalog.
  */
 
-type Filter = "all" | "connector" | "skill";
+type Filter = "all" | "connector" | "skill" | "design";
 
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "all", label: "All" },
   { value: "connector", label: "Connectors" },
   { value: "skill", label: "Skills" },
+  { value: "design", label: "Design" },
 ];
 
 const CONNECTORS = PLUGIN_CATALOG.filter((it) => it.kind === "connector");
@@ -304,6 +311,141 @@ function LibrarySkillCard({
   );
 }
 
+
+const ICON_BUTTON =
+  "inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out " +
+  "hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] " +
+  "disabled:pointer-events-none disabled:opacity-50";
+
+function DesignPreviewTile({ slug, hasPreview }: { slug: string; hasPreview: boolean }) {
+  return (
+    <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-[var(--bone-10)] bg-[var(--bone-3)]">
+      {hasPreview ? (
+        <iframe
+          src={designFileUrl(slug)}
+          title={`${slug} preview`}
+          aria-hidden="true"
+          tabIndex={-1}
+          loading="lazy"
+          sandbox="allow-same-origin"
+          className="pointer-events-none origin-top-left border-0"
+          style={{ width: 720, height: 290, transform: "scale(0.61)" }}
+        />
+      ) : (
+        <div className="flex h-full items-center justify-center text-[var(--bone-35)]">
+          <Palette className="h-7 w-7" strokeWidth={1.5} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DesignTags({ tags }: { tags: string[] }) {
+  if (!tags.length) return null;
+  return (
+    <div className="mt-2.5 flex flex-wrap gap-1">
+      {tags.slice(0, 4).map((t) => (
+        <span key={t} className="rounded-[5px] bg-[var(--bone-6)] px-1.5 py-0.5 text-[10.5px] leading-none text-[var(--bone-60)]">
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function InstalledDesignCard({
+  system,
+  busy,
+  onSetDefault,
+  onRemove,
+}: {
+  system: DesignSystemInfo;
+  busy: boolean;
+  onSetDefault: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors duration-150 ease-out hover:border-[var(--bone-15)]">
+      <DesignPreviewTile slug={system.slug} hasPreview={system.files.includes("preview.html")} />
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{system.name}</span>
+              {system.isDefault ? <Badge>Default</Badge> : null}
+              {system.source !== "bundled" ? <Badge>Yours</Badge> : null}
+            </div>
+            <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">design/{system.slug}</div>
+          </div>
+          <Tooltip content="Remove design system">
+            <button
+              type="button"
+              aria-label={`Remove design system ${system.name}`}
+              disabled={busy}
+              onClick={onRemove}
+              className={ICON_BUTTON}
+            >
+              <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
+            </button>
+          </Tooltip>
+        </div>
+        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
+          {system.description || "No description."}
+        </p>
+        <DesignTags tags={system.tags} />
+        <div className="mt-3.5 flex min-h-7 items-center justify-end">
+          {system.isDefault ? (
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] leading-none text-[var(--bone-60)]">
+              <Check className="h-3.5 w-3.5" strokeWidth={2} />
+              Default for new work
+            </span>
+          ) : (
+            <button type="button" disabled={busy} onClick={onSetDefault} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
+              Set default
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LibraryDesignCard({
+  item,
+  busy,
+  onAdd,
+}: {
+  item: DesignLibraryInfo;
+  busy: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] transition-colors duration-150 ease-out hover:border-[var(--bone-20)]">
+      <DesignPreviewTile slug={item.slug} hasPreview />
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</span>
+              <Badge>From library</Badge>
+              {item.default ? <Badge>Flowr default</Badge> : null}
+            </div>
+            <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{item.slug}</div>
+          </div>
+        </div>
+        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
+        <DesignTags tags={item.tags} />
+        <div className="mt-3.5 flex min-h-7 items-center justify-end">
+          <button type="button" disabled={busy} onClick={onAdd} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+            {busy ? "Adding…" : "Add"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -316,6 +458,12 @@ export function PluginsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<LocalSkillInfo | null>(null);
+
+  const [designSystems, setDesignSystems] = useState<DesignSystemInfo[] | null>(null);
+  const [designLibrary, setDesignLibrary] = useState<DesignLibraryInfo[] | null>(null);
+  const [designError, setDesignError] = useState<string | null>(null);
+  const [designBusy, setDesignBusy] = useState<string | null>(null);
+  const [removingDesign, setRemovingDesign] = useState<DesignSystemInfo | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -336,6 +484,43 @@ export function PluginsPage() {
     return () => {
       alive = false;
     };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const d = await vaultClient.getDesignSystems();
+        if (!alive) return;
+        setDesignSystems(d.systems);
+        setDesignLibrary(d.library);
+        setDesignError(null);
+      } catch (e) {
+        if (!alive) return;
+        setDesignError(e instanceof Error ? e.message : "Couldn't load design systems.");
+        setDesignSystems([]);
+        setDesignLibrary([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const runDesign = useCallback(async (slug: string, action: DesignAction) => {
+    setDesignBusy(slug);
+    setDesignError(null);
+    try {
+      const res = await vaultClient.designAction({ action, slug });
+      setDesignSystems(res.systems);
+      setDesignLibrary(res.library);
+      return true;
+    } catch (e) {
+      setDesignError(e instanceof Error ? e.message : "Something went wrong.");
+      return false;
+    } finally {
+      setDesignBusy(null);
+    }
   }, []);
 
   const run = useCallback(async (key: string, body: { action: SkillAction; name?: string; bundle?: string }) => {
@@ -401,13 +586,28 @@ export function PluginsPage() {
     [q],
   );
 
-  const showSkills = filter !== "connector";
-  const showConnectors = filter !== "skill";
+  const shownDesignInstalled = useMemo(
+    () => (designSystems ?? []).filter((d) => matchesQuery(q, d.name, d.slug, d.description, d.source, ...d.tags)),
+    [designSystems, q],
+  );
+  const shownDesignLibrary = useMemo(
+    () =>
+      (designLibrary ?? []).filter(
+        (d) => !d.installed && matchesQuery(q, d.name, d.slug, d.description, ...d.tags),
+      ),
+    [designLibrary, q],
+  );
+
+  const showSkills = filter === "all" || filter === "skill";
+  const showDesign = filter === "all" || filter === "design";
+  const showConnectors = filter === "all" || filter === "connector";
   const skillsLoading = showSkills && installed === null;
+  const designLoading = showDesign && designSystems === null;
   const emptySearch =
     q.length > 0 &&
     !(showConnectors && shownConnectors.length > 0) &&
-    !(showSkills && (groups.length > 0 || skillsLoading));
+    !(showSkills && (groups.length > 0 || skillsLoading)) &&
+    !(showDesign && (designLoading || shownDesignInstalled.length > 0 || shownDesignLibrary.length > 0));
 
   const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
 
@@ -417,6 +617,13 @@ export function PluginsPage() {
     },
     [run],
   );
+
+  const confirmRemoveDesign = useCallback(async () => {
+    if (!removingDesign) return;
+    const target = removingDesign;
+    const done = await runDesign(target.slug, "remove");
+    if (done) setRemovingDesign(null);
+  }, [removingDesign, runDesign]);
 
   const confirmRemove = useCallback(async () => {
     if (!removing) return;
@@ -432,7 +639,7 @@ export function PluginsPage() {
         <header>
           <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
           <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-            Skills that give Flowr new abilities, and connectors to your apps and accounts.
+            Skills that give Flowr new abilities, design systems for documents and UI, and connectors to your apps and accounts.
           </p>
         </header>
 
@@ -442,7 +649,7 @@ export function PluginsPage() {
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search skills and connectors…"
+            placeholder="Search skills, design and connectors…"
             aria-label="Search plugins"
             className="min-w-0 flex-1"
           />
@@ -553,6 +760,56 @@ export function PluginsPage() {
           ) : null
         ) : null}
 
+        {/* Design systems — installed cards with live preview, then addable library cards */}
+        {showDesign ? (
+          designSystems === null ? (
+            <section className="mt-8">
+              <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Design systems</div>
+              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading design systems…</div>
+            </section>
+          ) : (
+            <section className="mt-8">
+              <div className="mb-3 flex items-baseline justify-between px-4">
+                <div className="text-[17px] font-semibold text-[var(--bone-90)]">Design systems</div>
+                <div className="text-[12px] text-[var(--bone-35)]">
+                  {(designSystems ?? []).length} installed
+                  {shownDesignLibrary.length > 0 ? ` · ${shownDesignLibrary.length} available` : ""}
+                </div>
+              </div>
+              {designError ? (
+                <div role="alert" className="danger-soft mx-4 mb-3 inline-flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[12px]">
+                  {designError}
+                </div>
+              ) : null}
+              {shownDesignInstalled.length === 0 && shownDesignLibrary.length === 0 ? (
+                <div className="mx-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5 text-[12.5px] text-[var(--bone-60)]">
+                  {q ? "No design systems match this search." : "No design systems yet — add one from Flowr's library below."}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {shownDesignInstalled.map((d) => (
+                    <InstalledDesignCard
+                      key={d.slug}
+                      system={d}
+                      busy={designBusy !== null}
+                      onSetDefault={() => void runDesign(d.slug, "set_default")}
+                      onRemove={() => setRemovingDesign(d)}
+                    />
+                  ))}
+                  {shownDesignLibrary.map((d) => (
+                    <LibraryDesignCard
+                      key={d.slug}
+                      item={d}
+                      busy={designBusy === d.slug}
+                      onAdd={() => void runDesign(d.slug, "add")}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )
+        ) : null}
+
         {/* Connectors (preview) */}
         {showConnectors && shownConnectors.length > 0 ? (
           <section className="mt-8">
@@ -570,9 +827,10 @@ export function PluginsPage() {
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
-          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Solid cards are
-          installed; dashed cards are in Flowr&apos;s library and can be added. Connectors are a preview and arrive in a
-          later build.
+          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Design systems
+          live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
+          document, PDF and page unless you ask for another. Solid cards are installed; dashed cards are in Flowr&apos;s
+          library and can be added. Connectors are a preview and arrive in a later build.
         </p>
       </div>
 
@@ -602,6 +860,35 @@ export function PluginsPage() {
             </PopupButton>
           }
           onClose={() => setConnectorSoon(null)}
+          width={440}
+        />
+      ) : null}
+
+      {removingDesign ? (
+        <Popup
+          tone="danger"
+          icon={<Trash2 strokeWidth={1.75} />}
+          title={`Remove “${removingDesign.name}”?`}
+          description={
+            <>
+              This deletes <span className="font-mono text-[12px]">design/{removingDesign.slug}</span> from your vault.
+              {removingDesign.isDefault
+                ? " It is the default system — Flowr will fall back to another installed system."
+                : ""}{" "}
+              You can add it back from the library later.
+            </>
+          }
+          actions={
+            <>
+              <PopupButton onClick={() => setRemovingDesign(null)} disabled={designBusy !== null}>
+                Cancel
+              </PopupButton>
+              <PopupButton variant="danger" onClick={() => void confirmRemoveDesign()} disabled={designBusy !== null}>
+                {designBusy ? "Removing…" : "Remove"}
+              </PopupButton>
+            </>
+          }
+          onClose={() => setRemovingDesign(null)}
           width={440}
         />
       ) : null}

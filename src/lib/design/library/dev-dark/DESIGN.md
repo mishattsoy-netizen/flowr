@@ -1,9 +1,9 @@
 ---
 name: Dev Dark
-description: Technical dark documentation look — #0D1117 canvas, #161B22 panels, #30363D borders, blue links, mono-first labels and code — GitHub-like developer aesthetic.
+description: "Technical dark documentation look — #0D1117 canvas, #161B22 panels, #30363D borders, blue links, mono-first labels and code — GitHub-like developer aesthetic."
 tags: [dark, technical, github, blue, mono, code]
 source: bundled
-version: 1
+version: 2
 ---
 
 # Dev Dark — Dark system
