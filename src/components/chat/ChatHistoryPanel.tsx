@@ -2,7 +2,7 @@
 
 import { useStore } from '@/data/store';
 import { requestDeleteChat } from '@/data/deleteActions';
-import { ChevronLeft, Trash2, Pencil, MoreVertical, MessageCircleDashed, Pen , Send} from 'lucide-react';
+import { ChevronLeft, Trash2, Pencil, MoreVertical, Pen , Send} from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import type { ChatConversation } from '@/data/store.types';
@@ -32,12 +32,10 @@ export function ChatHistoryPanel() {
   const chatConversations = useStore(s => s.chatConversations);
   const activeChatId = useStore(s => s.activeChatId);
   const startNewChat = useStore(s => s.startNewChat);
-  const startTempChat = useStore(s => s.startTempChat);
   const loadConversation = useStore(s => s.loadConversation);
   const loadChatConversations = useStore(s => s.loadChatConversations);
   const deleteChatConversation = useStore(s => s.deleteChatConversation);
   const renameChatConversation = useStore(s => s.renameChatConversation);
-  const isTempChat = useStore(s => s.isTempChat);
   const pendingNewChat = useStore(s => s.pendingNewChat);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -107,16 +105,6 @@ export function ChatHistoryPanel() {
             >
               <Pen className="w-3.5 h-3.5" />
               New Chat
-            </button>
-            <button
-              onClick={() => startTempChat()}
-              className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                isTempChat ? "bg-[var(--bone-10)] text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-hover"
-              )}
-            >
-              <MessageCircleDashed className="w-3.5 h-3.5" />
-              Temp
             </button>
           </div>
 

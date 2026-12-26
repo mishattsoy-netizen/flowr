@@ -19,7 +19,7 @@ import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -562,9 +562,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   };
   const startNewChat = () => {
     selectSidebarNewChat('new');
-  };
-  const startTempChat = () => {
-    selectSidebarNewChat('temp');
   };
   const deleteChatConversation = (id: string) => {
     void useChatStore.getState().removeChat(id);
@@ -1199,7 +1196,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   {onChat ? (
                     <>
                       <RailButton label="New chat" icon={Plus} onClick={() => { clearSelectedSidebarIds(); startNewChat(); }} />
-                      <RailButton label="Temp chat" icon={MessageCircleDashed} onClick={() => { clearSelectedSidebarIds(); startTempChat(); }} />
                       <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { selectSidebarMainPage('brain'); clearSelectedSidebarIds(); }} />
                     </>
                   ) : onTracker && false ? (
@@ -1576,7 +1572,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       // set while viewing Memory so returning to Chat restores the last
                       // surface — but only highlight chat rows when chat is active.
                       const newChatActive = chatSurfaceActive && pendingNewChat;
-                      const tempChatActive = chatSurfaceActive && isTempChat && !pendingNewChat;
                       return (
                         <>
                     <button
@@ -1595,21 +1590,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">New Chat</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        clearSelectedSidebarIds();
-                        startTempChat();
-                      }}
-                      className={cn(
-                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent ",
-                        tempChatActive
-                          ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
-                          : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-                      )}
-                    >
-                      <MessageCircleDashed strokeWidth={2} className="w-[18px] h-[18px]" />
-                      <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">Temp Chat</span>
                     </button>
                     <button
                       data-tour-id="brain-toggle"

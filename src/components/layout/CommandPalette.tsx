@@ -10,7 +10,7 @@ import { Tooltip } from './Tooltip';
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
-  MessageCircle, MessageCircleDashed, Settings2, LibraryBig, Home, Plug, FolderPlus,
+  MessageCircle, Settings2, LibraryBig, Home, Plug, FolderPlus,
 } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 
@@ -219,7 +219,6 @@ export function CommandPalette() {
       { id: 'vault-create', label: 'Create vault', description: 'New vault setup dialog', color: ACTION_COLORS.vault as string | undefined, Icon: FolderPlus as IconType, shortcut: '/vault', aliases: ['new vault', 'create vault'], run: () => { openModal({ kind: 'newVault' }); close(); } },
       { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: undefined as string | undefined, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
       { id: 'chat', label: 'Go to chat', description: 'Chat page', color: undefined as string | undefined, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },
-      { id: 'temp', label: 'Temporary chat', description: 'New temp chat — nothing is saved', color: undefined as string | undefined, Icon: MessageCircleDashed as IconType, shortcut: '/temp', aliases: ['temp chat', 'temporary'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); useChatStore.getState().startTempChat(); st.setActiveEntityId('chat'); close(); } },
       { id: 'memory', label: 'Open memory', description: 'Memory & brain', color: undefined as string | undefined, Icon: LibraryBig as IconType, shortcut: '/memory', aliases: ['brain'], run: () => { setActiveEntityId('brain'); close(); } },
       { id: 'plugins', label: 'Open plugins', description: 'Plugins & skills', color: undefined as string | undefined, Icon: Plug as IconType, shortcut: '/plugins', aliases: ['skills'], run: () => { setActiveEntityId('plugins'); close(); } },
       { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: undefined as string | undefined, Icon: Home as IconType, shortcut: '/dashboard', aliases: [], run: () => { setActiveEntityId('dashboard'); close(); } },
