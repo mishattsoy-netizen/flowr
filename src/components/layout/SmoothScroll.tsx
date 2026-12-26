@@ -16,7 +16,7 @@ import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
  *  - SETTLE_PX: when the gap is below this the animation ends and snaps to the target.
  */
 const STEP = 1;
-const EASE = 0.24;
+const EASE = 0.32;
 const SETTLE_PX = 0.5;
 
 export function SmoothScroll() {
