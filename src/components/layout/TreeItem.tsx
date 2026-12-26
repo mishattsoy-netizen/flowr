@@ -1143,14 +1143,15 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
 
           <div className={cn(
             "sidebar-actions flex items-center gap-1 shrink-0",
-            contextMenu?.entityId === entity.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            // Keep the row actions visible while this item's popup (+ new… / options menu) is open.
+            contextMenu?.entityId === entity.id || plusPopupPos ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           )}>
             {entity.type === 'folder' && (
               <button
                 onClick={handlePlusClick}
                 className={cn(
                   "btn-sidebar-utility",
-                  plusPopupPos && isActive && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
+                  plusPopupPos && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                 )}
               >
                 <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
