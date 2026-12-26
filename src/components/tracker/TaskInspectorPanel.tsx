@@ -559,7 +559,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </button>
             </PopoverTrigger>
             <PopoverContent className="w-[170px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-              <div className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+              <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
                 <button onClick={() => setColor('')} className="flowr-menu-item">
                   <CircleDashed strokeWidth={2} />
                   <span className="flex-1">None</span>
@@ -634,7 +634,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-[176px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-                <div className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+                <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
                   {[
                     { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
                     { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
@@ -718,7 +718,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 })()}
               </PopoverTrigger>
               <PopoverContent className="w-[196px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-                <div className="flowr-menu flex max-h-[260px] min-w-[196px] flex-col gap-[2px] overflow-y-auto">
+                <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex max-h-[260px] min-w-[196px] flex-col gap-[2px] overflow-y-auto">
                   <button onClick={() => { setEntityId(null); }} className="flowr-menu-item">
                     <span className="flex-1">None</span>
                     {!entityId && <Check className="flowr-menu-check" strokeWidth={2.4} />}
@@ -788,7 +788,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </span>
             )}
             {isTagDropdownOpen && filteredTags.length > 0 && (
-              <div className="flowr-menu absolute left-0 right-0 z-[300] mt-1 flex max-h-[160px] flex-col gap-[2px] overflow-y-auto">
+              <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu absolute left-0 right-0 z-[300] mt-1 flex max-h-[160px] flex-col gap-[2px] overflow-y-auto">
                 {filteredTags.map(t => (
                   <button
                     key={t}
@@ -953,24 +953,24 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       </div>
 
       {/* Footer */}
-      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-6 py-3">
+      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-5 py-2.5">
         {isEditing ? (
           <button onClick={handleDelete}
-            className="flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] font-medium text-[var(--bone-50)] transition-colors hover:bg-[var(--tone-red-soft)] hover:text-red-400 cursor-pointer">
-            <Trash2 strokeWidth={2.5} className="w-4 h-4 shrink-0" />
+            className="btn-danger flex items-center gap-1.5 rounded-[var(--radius-regular)] px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer">
+            <Trash2 strokeWidth={2.5} className="h-4 w-4 shrink-0" />
             <span>Delete</span>
           </button>
         ) : <div />}
         <div className="flex items-center gap-2">
           {!completed && (
             <button onClick={() => { setCompleted(true); setStatus('done'); }}
-              className="flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tone-green-soft)] px-3 text-[13px] font-medium text-emerald-400 transition-colors hover:bg-[var(--tone-green-strong)] cursor-pointer">
-              <Check strokeWidth={2.5} className="w-4 h-4 shrink-0" />
+              className="btn-pop flex items-center gap-1.5 rounded-[var(--radius-regular)] bg-[var(--brand-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 cursor-pointer">
+              <Check strokeWidth={2.5} className="h-4 w-4 shrink-0" />
               <span>Complete</span>
             </button>
           )}
           <button onClick={closePanel}
-            className="h-8 rounded-[8px] bg-[var(--bone-8)] px-3.5 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-12)] hover:text-[var(--bone-100)] cursor-pointer">
+            className="rounded-[var(--radius-regular)] border border-[var(--bone-15)] bg-[var(--bone-6)] px-5 py-2.5 text-sm font-semibold text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-12)] cursor-pointer">
             Done
           </button>
         </div>
@@ -1049,7 +1049,7 @@ export function TaskInspectorPanel() {
   const headerHeight = isDesktopEnv ? 38 : 42;
 
   return (
-    <div className="h-full w-full flex flex-col bg-sidebar overflow-hidden tracking-wider">
+    <div className="h-full w-full flex flex-col bg-sidebar overflow-hidden">
       {/* Panel Header */}
       <div 
         className="flex items-center justify-between px-3 border-b border-[var(--bone-6)] shrink-0"
