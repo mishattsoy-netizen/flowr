@@ -5,14 +5,16 @@ import {
   AlertCircle,
   Archive,
   BookOpen,
+  Brain,
   Check,
   LayoutGrid,
   LayoutList,
-  Map as MapIcon,
+  Palette,
   Pencil,
   Plus,
   Settings,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -21,8 +23,8 @@ import { Segmented, Select } from '@/components/settings/kit';
 import { Popup, PopupButton } from '@/components/ui/popup';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
-import { BrainCanvasPage } from '@/components/brain/canvas/BrainCanvasPage';
 import { useStore } from '@/data/store';
+import { vaultClient, designFileUrl, type DesignSystemInfo } from '@/data/vaultClient';
 import {
   memoryClient,
   formatMemoryTokens,
@@ -37,13 +39,67 @@ import { MemoryDialog, type MemoryDialogInput } from './MemoryDialog';
 import { MemorySettingsPanel } from './MemorySettingsPanel';
 import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
 import { groupColor } from './memoryUi';
+import { ProfilesPanel } from './ProfilesPanel';
 
-type View = 'cards' | 'grid' | 'map';
-const VIEWS: Array<{ value: View; label: string; icon: React.ReactNode }> = [
-  { value: 'cards', label: 'Cards', icon: <LayoutList className="h-3.5 w-3.5" strokeWidth={2} /> },
-  { value: 'grid', label: 'Grid', icon: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} /> },
-  { value: 'map', label: 'Map', icon: <MapIcon className="h-3.5 w-3.5" strokeWidth={2} /> },
-];
+type MemoryTab = 'memories' | 'profiles' | 'designs';
+
+/** Segmented tab label — same pattern as the Plugins tabs: icon, name, dimmed count. */
+function MemoryTabLabel({ icon: Icon, label, count }: { icon: typeof Brain; label: string; count: number }) {
+  return (
+    <span className="flex w-full items-center justify-center gap-1.5">
+      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      <span className="truncate">{label}</span>
+      <span className="shrink-0 text-[11px] leading-none tabular-nums text-[var(--bone-35)]">{count}</span>
+    </span>
+  );
+}
+
+function DesignCard({ system }: { system: DesignSystemInfo }) {
+  const hasPreview = system.files.includes('preview.html');
+  return (
+    <article className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors hover:border-[var(--bone-15)]">
+      <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-[var(--bone-10)] bg-[var(--bone-3)]">
+        {hasPreview ? (
+          <iframe
+            src={designFileUrl(system.slug)}
+            title={`${system.slug} preview`}
+            aria-hidden="true"
+            tabIndex={-1}
+            loading="lazy"
+            sandbox="allow-same-origin"
+            className="pointer-events-none origin-top-left border-0"
+            style={{ width: 720, height: 290, transform: 'scale(0.61)' }}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-[var(--bone-35)]">
+            <Palette className="h-7 w-7" strokeWidth={1.5} />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{system.name}</span>
+          {system.isDefault ? (
+            <span className="inline-flex h-[18px] shrink-0 items-center whitespace-nowrap rounded-[5px] bg-[var(--bone-6)] px-1.5 text-[10.5px] font-medium uppercase leading-none tracking-[0.04em] text-[var(--bone-60)]">
+              Default
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">design/{system.slug}</div>
+        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{system.description || 'No description.'}</p>
+        {system.tags.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1">
+            {system.tags.slice(0, 4).map((t) => (
+              <span key={t} className="rounded-[5px] bg-[var(--bone-6)] px-1.5 py-0.5 text-[10.5px] leading-none text-[var(--bone-60)]">
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
 
 const OP_LABELS: Record<MemoryProposal['op'], string> = {
   create: 'New memory',
@@ -266,10 +322,20 @@ export function MemoryPage() {
   const [status, setStatus] = useState<MemoryStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Cards / grid / map is remembered for the session: leaving the Brain and coming back lands
-  // on the same sub-view (so the Map's pan/zoom is right there), not always on Cards.
-  const view = useStore((s) => s.memoryView);
-  const setView = useStore((s) => s.setMemoryView);
+  // Memories / Designs tab is local UI state — always opens on Memories.
+  const [tab, setTab] = useState<MemoryTab>('memories');
+  const [profileCount, setProfileCount] = useState(0);
+  useEffect(() => {
+    const onCount = (e: Event) => {
+      const n = (e as CustomEvent).detail;
+      if (typeof n === 'number') setProfileCount(n);
+    };
+    window.addEventListener('flowr:profiles-updated', onCount);
+    void vaultClient.listProfiles().then((p) => setProfileCount(p.profiles.length)).catch(() => {});
+    return () => window.removeEventListener('flowr:profiles-updated', onCount);
+  }, []);
+  const [designs, setDesigns] = useState<DesignSystemInfo[] | null>(null);
+  const [designError, setDesignError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [pendingBusy, setPendingBusy] = useState<string | null>(null);
@@ -305,6 +371,26 @@ export function MemoryPage() {
     void refresh();
   }, [refresh]);
 
+  // Installed design systems (vault design/<slug>/) — listed on the Designs tab.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await vaultClient.getDesignSystems();
+        if (!alive) return;
+        setDesigns(res.systems);
+        setDesignError(null);
+      } catch (e) {
+        if (!alive) return;
+        setDesigns([]);
+        setDesignError(e instanceof Error ? e.message : "Couldn't load designs.");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // External writes (chat tool saves, background review finishing, other pages) and focus refresh the page.
   useEffect(() => {
     const onUpdated = () => {
@@ -338,7 +424,6 @@ export function MemoryPage() {
   const openCreate = () => {
     setEditMemory(null);
     setCreating(true);
-    if (useStore.getState().memoryView === 'map') setView('cards');
   };
 
   const openEdit = (memory: MemoryRecord) => {
@@ -499,7 +584,7 @@ export function MemoryPage() {
   const perMemoryLimit = data?.settings.per_memory_tokens ?? status?.budget.perMemory ?? 300;
   const personalization = status?.personalization;
   const fromYouHasContent = !!(personalization?.about_you?.trim() || personalization?.instructions?.trim());
-  const showFromYou = !q && view !== 'map';
+  const showFromYou = !q;
 
   const budget = status?.budget;
   const budgetPresetLabel =
@@ -532,62 +617,58 @@ export function MemoryPage() {
     </header>
   );
 
+  const tabOptions: Array<{ value: MemoryTab; label: React.ReactNode }> = [
+    { value: 'memories', label: <MemoryTabLabel icon={Brain} label="Memories" count={memories.length} /> },
+    { value: 'profiles', label: <MemoryTabLabel icon={Users} label="Profiles" count={profileCount} /> },
+    { value: 'designs', label: <MemoryTabLabel icon={Palette} label="Designs" count={designs?.length ?? 0} /> },
+  ];
+
+  // One blue action button whose label + behaviour follows the active tab.
+  const primaryLabel = tab === 'memories' ? 'New memory' : tab === 'profiles' ? 'New profile' : 'New design system';
+  const primaryAction = () => {
+    if (tab === 'memories') { openCreate(); return; }
+    if (tab === 'profiles') { window.dispatchEvent(new Event('flowr:new-profile')); return; }
+    useStore.getState().setActiveEntityId('plugins');
+    window.dispatchEvent(new CustomEvent('flowr:plugins-tab', { detail: 'design' }));
+  };
+
   const toolbar = (
     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-      <SearchField
-        size="sm"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search memories…"
-        aria-label="Search memories"
-        className="min-w-0 flex-1"
-      />
-      <Segmented<View> ariaLabel="Memory view" value={view} onChange={setView} options={VIEWS} />
-      <Tooltip content="Memory settings">
-        <button
-          type="button"
-          aria-label="Memory settings"
-          onClick={() => setSettingsOpen(true)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-15)] hover:text-[var(--bone-100)]"
-        >
-          <Settings className="h-4 w-4" strokeWidth={2} />
-        </button>
-      </Tooltip>
+      {tab === 'memories' && (
+        <SearchField
+          size="sm"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search memories…"
+          aria-label="Search memories"
+          className="min-w-0 flex-1"
+        />
+      )}
+      <Segmented<MemoryTab> ariaLabel="Memory view" value={tab} onChange={setTab} options={tabOptions} />
+      {tab === 'memories' && (
+        <>
+          <Tooltip content="Memory settings">
+            <button
+              type="button"
+              aria-label="Memory settings"
+              onClick={() => setSettingsOpen(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-10)] text-[var(--bone-70)] transition-colors hover:bg-[var(--bone-15)] hover:text-[var(--bone-100)]"
+            >
+              <Settings className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </Tooltip>
+        </>
+      )}
       <button
         type="button"
-        onClick={openCreate}
+        onClick={primaryAction}
         className="btn-pop inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[var(--brand-blue)] px-2.5 text-[13.5px] font-medium text-white transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)]"
       >
         <Plus className="h-4 w-4" strokeWidth={2} />
-        New memory
+        {primaryLabel}
       </button>
     </div>
   );
-
-  if (view === 'map' && data) {
-    return (
-      <div className="flex h-full min-h-0 w-full flex-col bg-background">
-        <div className="shrink-0">
-          <div className="mx-auto w-full max-w-[1080px] px-10 pb-4 pt-7">
-            {header}
-            {toolbar}
-          </div>
-        </div>
-        <div className="min-h-0 flex-1">
-          <BrainCanvasPage />
-        </div>
-        {settingsOpen && (
-          <MemorySettingsPanel
-            settings={data.settings}
-            status={status}
-            groups={data.groups}
-            onClose={() => setSettingsOpen(false)}
-            onChanged={refresh}
-          />
-        )}
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-background">
@@ -596,6 +677,52 @@ export function MemoryPage() {
           {header}
           {toolbar}
 
+          {tab === 'profiles' ? (
+            <div className="mt-6">
+              <ProfilesPanel />
+            </div>
+          ) : tab === 'designs' ? (
+            <>
+              {designError && (
+                <div className="mt-5 flex items-start gap-2 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#CC3925]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                  {designError}
+                </div>
+              )}
+              {designs === null ? (
+                <div className="mt-10 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-10 text-center text-[13px] text-[var(--bone-60)]">
+                  Loading designs…
+                </div>
+              ) : (
+                <section className="mt-6">
+                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Designs</h2>
+                    <span className="text-[12px] font-normal text-[var(--bone-35)]">
+                      {designs.length} {designs.length === 1 ? 'design system' : 'design systems'} · manage in Plugins → Design
+                    </span>
+                  </div>
+                  {designs.length === 0 ? (
+                    <div className="rounded-[16px] border border-[var(--bone-6)] bg-[var(--bone-2)] px-5 py-10 text-center">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
+                        <Palette className="h-4 w-4" strokeWidth={2} />
+                      </div>
+                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-90)]">No designs yet</div>
+                      <div className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
+                        Install a design system in Plugins → Design to reuse its tokens and rules in documents, slides and pages.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-3">
+                      {designs.map((d) => (
+                        <DesignCard key={d.slug} system={d} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+            </>
+          ) : (
+            <>
           {error && (
             <div className="mt-5 flex items-start justify-between gap-3 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#CC3925]">
               <span className="flex items-start gap-2">
@@ -808,33 +935,18 @@ export function MemoryPage() {
                       </span>
                     </h2>
                   </div>
-                  {view === 'grid' ? (
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                      {items.map((m) => (
-                        <MemoryCard
-                          key={m.id}
-                          memory={m}
-                          perMemoryLimit={perMemoryLimit}
-                          view="grid"
-                          onOpen={openEdit}
-                          onRequestDelete={setDeleteTarget}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-2.5">
-                      {items.map((m) => (
-                        <MemoryCard
-                          key={m.id}
-                          memory={m}
-                          perMemoryLimit={perMemoryLimit}
-                          view="cards"
-                          onOpen={openEdit}
-                          onRequestDelete={setDeleteTarget}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  <div className="grid grid-cols-3 gap-3">
+                    {items.map((m) => (
+                      <MemoryCard
+                        key={m.id}
+                        memory={m}
+                        perMemoryLimit={perMemoryLimit}
+                        view="grid"
+                        onOpen={openEdit}
+                        onRequestDelete={setDeleteTarget}
+                      />
+                    ))}
+                  </div>
                 </section>
               ))}
 
@@ -909,6 +1021,8 @@ export function MemoryPage() {
               )}
             </>
           ) : null}
+            </>
+          )}
         </div>
       </div>
 

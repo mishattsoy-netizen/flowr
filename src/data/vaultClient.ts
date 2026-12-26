@@ -67,7 +67,7 @@ export type SkillAction = 'add' | 'add_bundle' | 'remove' | 'enable' | 'disable'
 
 export type DesignAction = 'add' | 'remove' | 'set_default';
 
-export type ProfileAction = 'archive' | 'restore' | 'remove';
+export type ProfileAction = 'archive' | 'restore' | 'remove' | 'create';
 
 export type MaintenanceCategoryId = 'empty_notes' | 'duplicate_notes' | 'stale_notes' | 'unused_assets' | 'old_chats' | 'old_tasks';
 

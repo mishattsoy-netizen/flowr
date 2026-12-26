@@ -1,6 +1,6 @@
 import { getVault } from '@/lib/vault/service'
 import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http'
-import { deleteProfile, listProfiles, readProfile, setProfileArchived } from '@/lib/profiles/store'
+import { createProfile, deleteProfile, listProfiles, readProfile, setProfileArchived } from '@/lib/profiles/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +46,17 @@ export async function POST(req: Request): Promise<Response> {
     const body = await readJson<{ action?: unknown; slug?: unknown }>(req)
     const action = typeof body.action === 'string' ? body.action.trim() : ''
     const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
+    if (action === 'create') {
+      // "New profile" button: create a fresh blank profile with a unique slug.
+      const existing = listProfiles(svc.vaultDir, { includeArchived: true }).map((p) => p.slug)
+      let n = 1
+      let next = 'new-profile'
+      while (existing.includes(next)) { n += 1; next = `new-profile-${n}` }
+      const name = n === 1 ? 'New profile' : `New profile ${n}`
+      const created = createProfile(svc.vaultDir, { name, slug: next, description: '', body: `# ${name}\n\n` })
+      if (!created.ok) return fail(400, created.error)
+      return ok({ ok: true, slug: created.profile.slug, profiles: listWithBodies(svc.vaultDir) })
+    }
     if (!slug) return fail(400, 'slug is required')
     let res: { ok: true } | { ok: false; error: string }
     switch (action) {
