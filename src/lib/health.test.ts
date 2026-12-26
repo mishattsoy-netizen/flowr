@@ -20,6 +20,7 @@ describe('health interrupted turns', () => {
       vaultDir,
       repo,
       subscribe: () => () => {},
+      emit: () => {},
       close: async () => {
         await repo.close();
       },

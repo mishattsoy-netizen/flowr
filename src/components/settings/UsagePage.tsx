@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { localClient, peekLocalConfigCache, fetchFullConfigShared, type ModelPricingState } from "@/data/localClient";
 import { estimateUsageCost, summarizeUsage, type ProviderQuota, type UsageRange, type UsageRecord } from "@/lib/usage";
@@ -229,6 +229,24 @@ export function UsagePage() {
     <SettingsPage
       title="Usage"
       lead="How much you use AI models. Local models are free; cloud token counts come from providers where reported. Cost is an estimate at current model prices."
+      actions={
+        resetConfirm ? (
+          <div className="flex items-center gap-1.5">
+            <SettingsButton variant="secondary" disabled={resetting} onClick={() => setResetConfirm(false)}>
+              Cancel
+            </SettingsButton>
+            <SettingsButton variant="danger" disabled={resetting} onClick={() => void resetUsage()}>
+              <RotateCcw className={cn("h-3.5 w-3.5", resetting && "animate-spin")} strokeWidth={2} />
+              {resetting ? "Resetting…" : "Reset usage"}
+            </SettingsButton>
+          </div>
+        ) : (
+          <SettingsButton variant="secondary" onClick={() => setResetConfirm(true)}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+            Reset usage
+          </SettingsButton>
+        )
+      }
     >
       {error ? (
         <div className="flex items-center gap-2 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-danger">
@@ -473,29 +491,6 @@ export function UsagePage() {
             <span className="text-[#CC3925]">{saveError}</span>
           </SettingsNote>
         ) : null}
-      </SettingsSection>
-
-      <SettingsSection label="History">
-        <SettingsRow
-          title="Reset usage history"
-          description="Clears the local token and request history recorded for this vault. A backup copy stays in .flowr/state/backups; OpenRouter account usage is not affected."
-          control={
-            resetConfirm ? (
-              <>
-                <SettingsButton variant="secondary" disabled={resetting} onClick={() => setResetConfirm(false)}>
-                  Cancel
-                </SettingsButton>
-                <SettingsButton variant="danger" disabled={resetting} onClick={() => void resetUsage()}>
-                  {resetting ? "Resetting…" : "Reset usage"}
-                </SettingsButton>
-              </>
-            ) : (
-              <SettingsButton variant="secondary" onClick={() => setResetConfirm(true)}>
-                Reset usage
-              </SettingsButton>
-            )
-          }
-        />
       </SettingsSection>
 
       <SettingsNote>

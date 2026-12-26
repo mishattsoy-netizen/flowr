@@ -25,7 +25,7 @@ async function makeRepo(dir: string, opts: { debounceMs?: number } = {}): Promis
   return repo
 }
 function svc(dir: string, repo: VaultRepo): VaultService {
-  return { vaultDir: dir, repo, subscribe: () => () => {}, close: async () => {} }
+  return { vaultDir: dir, repo, subscribe: () => () => {}, emit: () => {}, close: async () => {} }
 }
 
 afterEach(async () => {
