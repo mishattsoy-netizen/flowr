@@ -17,6 +17,8 @@ describe('chatSettingsFromConfig', () => {
       toolDisplay: 'extended',
       processAfter: 'hide',
       contextBar: 'circle',
+      contextBarCodeOnly: true,
+      showWorkingNotes: false,
       toolCards: 'keep',
       toolCardTimeoutMin: 3,
       mode: 'chat',
@@ -28,6 +30,8 @@ describe('chatSettingsFromConfig', () => {
       toolDisplay: 'compact',
       processAfter: 'collapse',
       contextBar: 'linear',
+      contextBarCodeOnly: true,
+      showWorkingNotes: false,
       toolCards: 'keep',
       toolCardTimeoutMin: 3,
       mode: 'chat',
@@ -53,5 +57,15 @@ describe('chatSettingsFromConfig', () => {
     expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: 999 } }).toolCardTimeoutMin).toBe(120)
     expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: -5 } }).toolCardTimeoutMin).toBe(3)
     expect(chatSettingsFromConfig({ chat: { tool_card_timeout_min: '3' } }).toolCardTimeoutMin).toBe(3)
+  })
+
+  it('maps context meter off / code-only and working notes', () => {
+    expect(DEFAULT_CHAT_SETTINGS.contextBarCodeOnly).toBe(true)
+    expect(DEFAULT_CHAT_SETTINGS.showWorkingNotes).toBe(false)
+    expect(chatSettingsFromConfig({ chat: { context_bar: 'off' } }).contextBar).toBe('off')
+    expect(chatSettingsFromConfig({ chat: { context_bar: 'bogus' } }).contextBar).toBe('linear')
+    expect(chatSettingsFromConfig({ chat: { context_bar_code_only: false } }).contextBarCodeOnly).toBe(false)
+    expect(chatSettingsFromConfig({ chat: { show_working_notes: true } }).showWorkingNotes).toBe(true)
+    expect(chatSettingsFromConfig({}).showWorkingNotes).toBe(false)
   })
 })

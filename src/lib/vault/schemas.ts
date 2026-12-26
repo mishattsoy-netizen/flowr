@@ -236,7 +236,12 @@ export const FlowrConfig = z
             tool_display: z.enum(['compact', 'extended']).default('compact'),
             process_after: z.enum(['show', 'collapse', 'hide']).default('show'),
             /** Context meter style above the composer: linear (default), circle, or a percentage pill. */
-            context_bar: z.enum(['linear', 'circle', 'percent']).default('linear'),
+            /** Context meter style: off hides it completely. */
+            context_bar: z.enum(['off', 'linear', 'circle', 'percent']).default('linear'),
+            /** Show the context meter only while the process style is Code (default on). */
+            context_bar_code_only: z.boolean().default(true),
+            /** Show the model's "Working notes" asides in chat (hidden by default). */
+            show_working_notes: z.boolean().default(false),
             /** Resolved in-chat card history: keep compact summaries or hide automatically. */
             tool_cards: z.enum(['keep', 'hide']).default('keep'),
             /** Minutes before pending question/delete/approval cards auto-cancel (0 = wait forever). */
@@ -244,7 +249,7 @@ export const FlowrConfig = z
             /** Process rendering skin (5m.8a): chat = tucked readable steps, code = technical log. */
             mode: z.enum(['chat', 'code']).default('chat'),
           })
-          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' }),
+          .default({ show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', context_bar_code_only: true, show_working_notes: false, tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' }),
         /** Sidebar activity island (live runs, approvals, questions, errors). */
         activity_island: z.boolean().default(true),
         /** Which view Flowr opens after the vault loads. */
@@ -287,7 +292,7 @@ export const FlowrConfig = z
           .default({ search_engine: 'duckduckgo' }),
       })
       .default({
-        chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' },
+        chat: { show_thinking: true, tool_display: 'compact', process_after: 'show', context_bar: 'linear', context_bar_code_only: true, show_working_notes: false, tool_cards: 'keep', tool_card_timeout_min: 3, mode: 'chat' },
         activity_island: true,
         startup: { view: 'last' },
         confirm_delete: true,

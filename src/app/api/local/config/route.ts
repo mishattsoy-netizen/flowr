@@ -394,7 +394,9 @@ export async function PUT(req: Request): Promise<Response> {
       if (typeof chat.show_thinking === 'boolean') next.show_thinking = chat.show_thinking;
       if (chat.tool_display === 'compact' || chat.tool_display === 'extended') next.tool_display = chat.tool_display;
       if (chat.process_after === 'show' || chat.process_after === 'collapse' || chat.process_after === 'hide') next.process_after = chat.process_after;
-      if (chat.context_bar === 'linear' || chat.context_bar === 'circle' || chat.context_bar === 'percent') next.context_bar = chat.context_bar;
+      if (chat.context_bar === 'off' || chat.context_bar === 'linear' || chat.context_bar === 'circle' || chat.context_bar === 'percent') next.context_bar = chat.context_bar;
+      if (typeof chat.context_bar_code_only === 'boolean') next.context_bar_code_only = chat.context_bar_code_only;
+      if (typeof chat.show_working_notes === 'boolean') next.show_working_notes = chat.show_working_notes;
       if (chat.tool_cards === 'keep' || chat.tool_cards === 'hide') next.tool_cards = chat.tool_cards;
       if (chat.tool_card_timeout_min !== undefined) {
         if (typeof chat.tool_card_timeout_min !== 'number' || !Number.isFinite(chat.tool_card_timeout_min)) {

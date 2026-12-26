@@ -356,6 +356,8 @@ describe('config and env', () => {
         tool_display: 'compact',
         process_after: 'show',
         context_bar: 'linear',
+        context_bar_code_only: true,
+        show_working_notes: false,
         tool_cards: 'keep',
         tool_card_timeout_min: 3,
         mode: 'chat',

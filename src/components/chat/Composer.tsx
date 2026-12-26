@@ -513,6 +513,8 @@ export function Composer(props: ComposerProps) {
 
   const selection = useChatStore((s) => s.modelSelection)
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
+  const contextBarCodeOnly = useChatStore((s) => s.chatSettings.contextBarCodeOnly)
+  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
@@ -1162,8 +1164,8 @@ export function Composer(props: ComposerProps) {
           onCompress={props.onCompress}
           compressing={isCompressing}
           disabled={isStreaming}
-          shape={contextBarShape}
-          visible={hasMessages}
+          shape={contextBarShape === 'off' ? 'linear' : contextBarShape}
+          visible={hasMessages && contextBarShape !== 'off' && (!contextBarCodeOnly || chatProcessMode === 'code')}
         />
         {effectivePreset === 'light' ? (
           <Tooltip content="This chat runs the Light agent — no shell, plugins or MCP." delay={400}>

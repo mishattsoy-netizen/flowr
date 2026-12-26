@@ -7,12 +7,17 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?([/?#]|$)/i;
 /** Search engines offered in Settings → General (the address bar fallback for plain phrases). */
 export const SEARCH_ENGINES = {
-  duckduckgo: { label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
-  google: { label: 'Google', url: 'https://www.google.com/search?q=' },
-  brave: { label: 'Brave Search', url: 'https://search.brave.com/search?q=' },
-  bing: { label: 'Bing', url: 'https://www.bing.com/search?q=' },
-  startpage: { label: 'Startpage', url: 'https://www.startpage.com/sp/search?query=' },
+  duckduckgo: { label: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=', home: 'https://duckduckgo.com/' },
+  google: { label: 'Google', url: 'https://www.google.com/search?q=', home: 'https://www.google.com/' },
+  brave: { label: 'Brave Search', url: 'https://search.brave.com/search?q=', home: 'https://search.brave.com/' },
+  bing: { label: 'Bing', url: 'https://www.bing.com/search?q=', home: 'https://www.bing.com/' },
+  startpage: { label: 'Startpage', url: 'https://www.startpage.com/sp/search?query=', home: 'https://www.startpage.com/' },
 } as const;
+
+/** Home page for a new browser tab — follows the search engine chosen in Settings → General. */
+export function engineHome(engine: SearchEngineId): string {
+  return (SEARCH_ENGINES[engine] ?? SEARCH_ENGINES.duckduckgo).home;
+}
 
 export type SearchEngineId = keyof typeof SEARCH_ENGINES;
 

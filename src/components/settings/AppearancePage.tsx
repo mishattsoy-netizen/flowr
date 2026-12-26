@@ -12,7 +12,7 @@ import {
   type AppearanceAccent,
   type AppearanceSettings,
 } from "@/data/appearanceSettings";
-import { AlignJustify, Check, Circle, Feather, FileText, Minus, Percent, Rows3, Type } from "lucide-react";
+import { AlignJustify, Check, Circle, EyeOff, Feather, FileText, Minus, Percent, Rows3, Type } from "lucide-react";
 import { PAGE_ICON_COLORS } from "@/lib/entityColors";
 import { Tooltip } from "@/components/layout/Tooltip";
 import { cn } from "@/lib/utils";
@@ -36,12 +36,17 @@ const ACCENTS = (Object.keys(ACCENT_COLORS) as AppearanceAccent[]).map((id) => (
   swatch: ACCENT_COLORS[id],
 }));
 
+type ContextBarStyle = "off" | "linear" | "circle" | "percent";
+
+function toContextBar(v: unknown): ContextBarStyle {
+  return v === "off" || v === "circle" || v === "percent" ? v : "linear";
+}
+
 export function AppearancePage() {
   const [appearance, setAppearance] = useState<AppearanceSettings>(() => getAppearance());
-  const [contextBar, setContextBar] = useState<"linear" | "circle" | "percent">(() => {
-    const cb = peekLocalConfigCache()?.ui?.chat?.context_bar;
-    return cb === "circle" || cb === "percent" ? cb : "linear";
-  });
+  const [contextBar, setContextBar] = useState<ContextBarStyle>(() => toContextBar(peekLocalConfigCache()?.ui?.chat?.context_bar));
+  const [contextBarCodeOnly, setContextBarCodeOnly] = useState<boolean>(() => peekLocalConfigCache()?.ui?.chat?.context_bar_code_only !== false);
+  const [workingNotes, setWorkingNotes] = useState<boolean>(() => peekLocalConfigCache()?.ui?.chat?.show_working_notes === true);
   const [zoomAvailable, setZoomAvailable] = useState(false);
 
   useEffect(() => {
@@ -61,7 +66,9 @@ export function AppearancePage() {
       try {
         const c = await localClient.getConfig({ base: true });
         if (!alive) return;
-        setContextBar(c.ui?.chat.context_bar === "circle" ? "circle" : c.ui?.chat.context_bar === "percent" ? "percent" : "linear");
+        setContextBar(toContextBar(c.ui?.chat.context_bar));
+        setContextBarCodeOnly(c.ui?.chat?.context_bar_code_only !== false);
+        setWorkingNotes(c.ui?.chat?.show_working_notes === true);
       } catch {
         /* keep default */
       }
@@ -78,11 +85,31 @@ export function AppearancePage() {
     if (!ok) setAppearance(getAppearance());
   };
 
-  const saveContextBar = async (v: "linear" | "circle" | "percent") => {
+  const saveContextBar = async (v: ContextBarStyle) => {
     setContextBar(v);
     useChatStore.getState().setChatSettings({ contextBar: v });
     try {
       await localClient.patchConfig({ ui: { chat: { context_bar: v } } } as never);
+    } catch {
+      /* optimistic */
+    }
+  };
+
+  const saveContextBarCodeOnly = async (v: boolean) => {
+    setContextBarCodeOnly(v);
+    useChatStore.getState().setChatSettings({ contextBarCodeOnly: v });
+    try {
+      await localClient.patchConfig({ ui: { chat: { context_bar_code_only: v } } } as never);
+    } catch {
+      /* optimistic */
+    }
+  };
+
+  const saveWorkingNotes = async (v: boolean) => {
+    setWorkingNotes(v);
+    useChatStore.getState().setChatSettings({ showWorkingNotes: v });
+    try {
+      await localClient.patchConfig({ ui: { chat: { show_working_notes: v } } } as never);
     } catch {
       /* optimistic */
     }
@@ -162,19 +189,32 @@ export function AppearancePage() {
       <SettingsSection label="Chat">
         <SettingsRow
           title="Context meter"
-          description="How context usage is shown in the message bar: a bar, a ring, or a percentage pill."
+          description="How context usage is shown in the message bar: a bar, a ring, a percentage pill, or off."
           control={
             <Segmented
               ariaLabel="Context meter shape"
               value={contextBar}
-              onChange={(v) => void saveContextBar(v)}
+              onChange={(v) => void saveContextBar(toContextBar(v))}
               options={[
                 { value: "linear", label: "Linear", icon: <Minus className="h-3.5 w-3.5" strokeWidth={2} /> },
                 { value: "circle", label: "Circular", icon: <Circle className="h-3.5 w-3.5" strokeWidth={2} /> },
                 { value: "percent", label: "Percentage", icon: <Percent className="h-3.5 w-3.5" strokeWidth={2} /> },
+                { value: "off", label: "Off", icon: <EyeOff className="h-3.5 w-3.5" strokeWidth={2} /> },
               ]}
             />
           }
+        />
+        <SettingsToggleRow
+          title="Show in Code mode only"
+          description="Keep the context meter hidden in Chat process style and show it only while the process style is Code."
+          checked={contextBarCodeOnly}
+          onChange={(v) => void saveContextBarCodeOnly(v)}
+        />
+        <SettingsToggleRow
+          title="Working notes"
+          description="Show the model's short notes before it uses tools in chat. Hidden by default."
+          checked={workingNotes}
+          onChange={(v) => void saveWorkingNotes(v)}
         />
       </SettingsSection>
 

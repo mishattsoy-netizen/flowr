@@ -846,7 +846,7 @@ const MessageRow = memo(function MessageRow({
           />
         )
       ) : null}
-      {m.commentary ? <CommentaryNotes text={m.commentary} /> : null}
+      {m.commentary && settings.showWorkingNotes ? <CommentaryNotes text={m.commentary} /> : null}
       {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {settings.toolCards === 'keep' && (m.toolCards?.length ?? 0) > 0 ? (
         <div className="flex flex-col items-start gap-1.5">

@@ -171,8 +171,12 @@ export interface ChatDisplaySettings {
   showThinking: boolean
   toolDisplay: 'compact' | 'extended'
   processAfter: 'show' | 'collapse' | 'hide'
-  /** Context meter style in the composer: linear (default), circle, or percentage pill. */
-  contextBar: 'linear' | 'circle' | 'percent'
+  /** Context meter style in the composer: linear (default), circle, percentage pill, or off. */
+  contextBar: 'off' | 'linear' | 'circle' | 'percent'
+  /** Show the context meter only while the process style is Code. */
+  contextBarCodeOnly: boolean
+  /** Show the model's "Working notes" asides in chat (hidden by default). */
+  showWorkingNotes: boolean
   /** Resolved in-chat tool cards in history: keep compact summaries or hide automatically. */
   toolCards: 'keep' | 'hide'
   /** Minutes before pending question/delete/approval cards auto-cancel. 0 = keep waiting indefinitely. */
@@ -266,6 +270,8 @@ export const DEFAULT_CHAT_SETTINGS: ChatDisplaySettings = {
   toolDisplay: 'compact',
   processAfter: 'show',
   contextBar: 'linear',
+  contextBarCodeOnly: true,
+  showWorkingNotes: false,
   toolCards: 'keep',
   toolCardTimeoutMin: 3,
   mode: 'chat',
@@ -283,7 +289,16 @@ export function chatSettingsFromConfig(raw: unknown): ChatDisplaySettings {
     showThinking: typeof chat.show_thinking === 'boolean' ? chat.show_thinking : DEFAULT_CHAT_SETTINGS.showThinking,
     toolDisplay: chat.tool_display === 'extended' ? 'extended' : 'compact',
     processAfter: chat.process_after === 'collapse' || chat.process_after === 'hide' ? chat.process_after : 'show',
-    contextBar: chat.context_bar === 'circle' ? 'circle' : chat.context_bar === 'percent' ? 'percent' : 'linear',
+    contextBar:
+      chat.context_bar === 'off'
+        ? 'off'
+        : chat.context_bar === 'circle'
+          ? 'circle'
+          : chat.context_bar === 'percent'
+            ? 'percent'
+            : 'linear',
+    contextBarCodeOnly: typeof chat.context_bar_code_only === 'boolean' ? chat.context_bar_code_only : DEFAULT_CHAT_SETTINGS.contextBarCodeOnly,
+    showWorkingNotes: typeof chat.show_working_notes === 'boolean' ? chat.show_working_notes : DEFAULT_CHAT_SETTINGS.showWorkingNotes,
     toolCards: chat.tool_cards === 'hide' ? 'hide' : 'keep',
     toolCardTimeoutMin: timeout,
     mode: chat.mode === 'code' ? 'code' : 'chat',

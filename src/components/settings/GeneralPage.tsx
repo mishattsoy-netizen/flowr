@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useChatStore, type ChatDisplaySettings } from "@/data/chatStore";
 import { localClient, peekLocalConfigCache } from "@/data/localClient";
+import { setBrowserSearchEngine } from "@/data/browserSearchEngine";
 import { setConfirmDeleteSetting, setStartupViewSetting } from "@/data/runtimeSettings";
 import { SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Segmented, Select, TextInput } from "./kit";
 import { Code, MessageCircle } from "lucide-react";
@@ -95,6 +96,7 @@ export function GeneralPage() {
   const saveSearchEngine = async (value: string) => {
     const next: SearchEngineId = isSearchEngine(value) ? value : "duckduckgo";
     setSearchEngine(next);
+    setBrowserSearchEngine(next);
     try {
       await localClient.patchConfig({ ui: { browser: { search_engine: next } } });
     } catch {

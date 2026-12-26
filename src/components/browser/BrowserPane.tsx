@@ -6,7 +6,8 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, RotateCw, X, ExternalLink, Globe, AlertTriangle, Shield, ShieldCheck, MoreVertical, Minus, Plus, Trash2, MapPin, Camera, Mic, Bell, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/layout/Tooltip";
-import { normalizeAddress, prettyUrl, isWebUrl, isSearchEngine, type SearchEngineId } from "@/lib/browser/address";
+import { normalizeAddress, prettyUrl, isWebUrl, isSearchEngine, engineHome, type SearchEngineId } from "@/lib/browser/address";
+import { getBrowserSearchEngine, setBrowserSearchEngine } from "@/data/browserSearchEngine";
 import { useBrowserTabsStore } from "@/data/browserTabsStore";
 import { originOf, useServerStatus } from '@/data/serverStatus';
 import { useBrowserSettingsStore, type BrowserCookieMode, type BrowserPermissions } from "@/data/browserSettingsStore";
@@ -19,7 +20,6 @@ import { useBrowserSettingsStore, type BrowserCookieMode, type BrowserPermission
 
 const STORAGE_KEY = 'flowr.browser.url';
 const PRIVATE_KEY = 'flowr.browser.private';
-const DEFAULT_URL = 'https://duckduckgo.com/';
 /** Persistent session for normal browsing, in-memory session for Safe browsing (no saved logins). */
 const PARTITION_PERSISTENT = 'persist:flowr-browser';
 const PARTITION_PRIVATE = 'flowr-browser-private';
@@ -56,7 +56,8 @@ function initialUrl(preferred?: string): string {
   } catch {
     /* storage unavailable */
   }
-  return DEFAULT_URL;
+  // New tab: open the home page of the search engine chosen in Settings → General.
+  return engineHome(getBrowserSearchEngine());
 }
 
 export function BrowserPane({
@@ -85,7 +86,7 @@ export function BrowserPane({
       return false;
     }
   });
-  const [engine, setEngine] = useState<SearchEngineId>('duckduckgo');
+  const [engine, setEngine] = useState<SearchEngineId>(() => getBrowserSearchEngine());
   const currentRef = useRef(start);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FlowrWebview | null>(null);
@@ -118,13 +119,16 @@ export function BrowserPane({
   }, [start]);
 
   // Search engine choice comes from Settings → General (flowr.yaml ui.browser.search_engine).
+  // `scope=base` is instant (no provider probes) and keeps the address bar in sync.
   useEffect(() => {
     let alive = true;
-    void fetch('/api/local/config')
+    void fetch('/api/local/config?scope=base')
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { ui?: { browser?: { search_engine?: unknown } } } | null) => {
         const se = d?.ui?.browser?.search_engine;
-        if (alive && isSearchEngine(se)) setEngine(se);
+        if (!alive || !isSearchEngine(se)) return;
+        setBrowserSearchEngine(se);
+        setEngine(se);
       })
       .catch(() => {});
     return () => {

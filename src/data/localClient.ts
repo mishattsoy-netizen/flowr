@@ -104,7 +104,9 @@ export interface LocalConfigState {
       show_thinking: boolean
       tool_display: 'compact' | 'extended'
       process_after: 'show' | 'collapse' | 'hide'
-      context_bar?: 'linear' | 'circle' | 'percent'
+      context_bar?: 'off' | 'linear' | 'circle' | 'percent'
+      context_bar_code_only?: boolean
+      show_working_notes?: boolean
       tool_cards?: 'keep' | 'hide'
       tool_card_timeout_min?: number
     }

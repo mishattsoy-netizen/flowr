@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeAddress, isWebUrl, prettyUrl } from './address';
+import { normalizeAddress, isWebUrl, prettyUrl, engineHome, SEARCH_ENGINES } from './address';
 
 describe('normalizeAddress', () => {
   it('keeps explicit URLs', () => {
@@ -41,5 +41,15 @@ describe('isWebUrl / prettyUrl', () => {
   it('shortens display form', () => {
     expect(prettyUrl('https://example.com/')).toBe('example.com');
     expect(prettyUrl('https://example.com/a?b=1#c')).toBe('example.com/a?b=1#c');
+  });
+});
+
+describe('engineHome', () => {
+  it('returns the home page of the chosen engine (new tab default)', () => {
+    expect(engineHome('google')).toBe('https://www.google.com/');
+    expect(engineHome('duckduckgo')).toBe('https://duckduckgo.com/');
+    for (const id of Object.keys(SEARCH_ENGINES) as Array<keyof typeof SEARCH_ENGINES>) {
+      expect(isWebUrl(engineHome(id))).toBe(true);
+    }
   });
 });

@@ -8,6 +8,7 @@ import { loadRuntimeSettings, readLastEntity, rememberLastEntity, resolveStartup
 import { getAppearance, loadAppearance, updateAppearance } from '@/data/appearanceSettings';
 import { loadNotificationSettings } from '@/data/notificationSettings';
 import { NotificationWatchers } from '@/data/notificationWatchers';
+import { loadBrowserSearchEngine } from '@/data/browserSearchEngine';
 import { zoomForEvent } from '@/lib/zoom';
 import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
@@ -95,6 +96,8 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       void loadAppearance();
       // Settings → Notifications (desktop alerts, task reminders, AI finished) for the watchers below.
       void loadNotificationSettings();
+      // Settings → General → Browser search engine: new browser tabs open the matching home page.
+      void loadBrowserSearchEngine();
       try {
         await hydrateFromVault();
       } catch (err) {
