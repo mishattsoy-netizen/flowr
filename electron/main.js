@@ -18,6 +18,12 @@ const { spawnSync } = require('child_process');
 // Must match PAGE_MARGIN_MM in src/components/modals/PdfExportModal.tsx.
 const PAGE_MARGIN_MM_EXPORT = 15;
 
+// Windows toast notifications / taskbar identity: must match electron-builder appId so packaged
+// builds attribute notifications to "Flowr" instead of the generic Electron host.
+if (process.platform === 'win32') {
+  try { app.setAppUserModelId('com.flowr.app'); } catch (_) { /* older Windows */ }
+}
+
 // Configure autoUpdater
 autoUpdater.autoDownload = true;
 // Update preferences (Settings → About) pushed from the renderer via `updater:configure`.
@@ -775,7 +781,13 @@ app.whenReady().then(() => {
       if (!Notification.isSupported()) return { shown: false };
       const title = String(opts && opts.title ? opts.title : 'Flowr').slice(0, 120);
       const body = String(opts && opts.body ? opts.body : '').slice(0, 400);
-      const n = new Notification({ title, body, silent: !!(opts && opts.silent) });
+      // Flowr icon instead of the default Electron icon (Windows + macOS).
+      const iconCandidates = [
+        path.join(__dirname, '../icons/icon.png'),
+        path.join(process.resourcesPath || '', 'icons/icon.png'),
+      ];
+      const iconPath = iconCandidates.find((p) => { try { return fs.existsSync(p); } catch (_) { return false; } });
+      const n = new Notification({ title, body, silent: !!(opts && opts.silent), ...(iconPath ? { icon: iconPath } : {}) });
       n.on('click', () => {
         try {
           if (mainWindow) {

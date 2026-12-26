@@ -95,6 +95,7 @@
     ],
     "files": [
       "electron/**/*",
+      "icons/icon.png",
       "package.json",
       ".next/standalone/**/*",
       "!node_modules/**/*",
