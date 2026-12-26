@@ -1,4 +1,5 @@
 import { designSystemsIndex } from '@/lib/design/store'
+import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
 import { profilesIndex } from '@/lib/profiles/store'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
@@ -921,7 +922,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let erroredInfo: AgentErrorInfo | null = null
           let usage: { promptTokens: number; completionTokens: number; cachedPromptTokens?: number } | null = null
           let planState: PlanState | null = null
-          const widgets: Array<{ id: string; title: string; code: string }> = []
+          const widgets: Array<{ id: string; title: string; code: string; surface?: 'framed' | 'bare' | 'canvas'; width?: 'compact' | 'wide' | 'full'; height?: number }> = []
           let usageIn = 0
           let usageOut = 0
           let usageCached = 0
@@ -1308,9 +1309,24 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               }
               case 'tool_result':
                 if (ev.name === 'render_widget' && ev.ok) {
-                  const wArgs = toolArgs.get(ev.id) as { title?: unknown; widget_code?: unknown } | undefined
+                  const wArgs = toolArgs.get(ev.id) as
+                    | { title?: unknown; widget_code?: unknown; surface?: unknown; width?: unknown; height?: unknown }
+                    | undefined
                   if (wArgs && typeof wArgs.widget_code === 'string' && wArgs.widget_code.trim()) {
-                    widgets.push({ id: ev.id, title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget', code: wArgs.widget_code })
+                    const disp = normalizeWidgetDisplay({
+                      surface: wArgs.surface,
+                      width: wArgs.width,
+                      height: wArgs.height,
+                      code: wArgs.widget_code,
+                    })
+                    widgets.push({
+                      id: ev.id,
+                      title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget',
+                      code: wArgs.widget_code,
+                      surface: disp.surface,
+                      width: disp.width,
+                      ...(disp.height ? { height: disp.height } : {}),
+                    })
                   }
                 }
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))

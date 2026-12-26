@@ -1,90 +1,28 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Minus, Plus, Maximize } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
+import { widgetDocumentCss } from '@/lib/widgets/style'
+import type { WidgetSurface } from '@/lib/widgets/surface'
 
 /**
  * Shared sandboxed renderer for inline chat widgets and interactive pages (Slice 5g.1/5g.2).
  * The iframe runs with `sandbox="allow-scripts"` (NO allow-same-origin): it cannot touch the
  * app DOM, storage or files. CSP blocks all network access; the only channel is the small
  * versioned postMessage bridge (sendPrompt, openLink, page.storage, read-only vault reads).
+ *
+ * Widget sizing (Visuals v2): height is measured from the `#flowr-root` content wrapper inside the
+ * frame — never documentElement.scrollHeight — so setting the iframe height can never feed back into
+ * the measurement (the old "widgets grow forever" loop). Height is clamped 48–720px (canvas surfaces
+ * are fixed by the caller), debounced and ignores sub-2px jitter. Theme changes update CSS variables
+ * in place through postMessage so interactive state survives light/dark switches.
  */
 
 const BRIDGE_VERSION = 1
 const MAX_WIDGET_HEIGHT = 720
-const MIN_WIDGET_HEIGHT = 64
-
-const LIGHT_VARS: Record<string, string> = {
-  '--text-primary': '#141414',
-  '--text-secondary': '#4a4a4a',
-  '--text-muted': '#7a7a7a',
-  '--surface': '#ffffff',
-  '--surface-2': '#f4f4f4',
-  '--border': '#e4e4e4',
-  '--accent': '#2563eb',
-  '--danger': '#d93025',
-  '--success': '#188038',
-  '--warning': '#b06000',
-  '--radius': '10px',
-  '--font-sans': 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  '--font-mono': 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
-}
-
-const DARK_VARS: Record<string, string> = {
-  '--text-primary': '#f2f2f2',
-  '--text-secondary': '#c8c8c8',
-  '--text-muted': '#9a9a9a',
-  '--surface': '#1b1b1b',
-  '--surface-2': '#252525',
-  '--border': '#383838',
-  '--accent': '#6aa4ff',
-  '--danger': '#ff6b6b',
-  '--success': '#4ade80',
-  '--warning': '#fbbf24',
-  '--radius': '10px',
-  '--font-sans': 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  '--font-mono': 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
-}
-
-/** Defaults injected for chat widgets: the frame draws the card, so the widget body is padded and flat. */
-const WIDGET_CSS = `
-html { background: transparent; }
-body { padding: 12px 14px 14px; overflow-x: hidden; font-size: 13px; line-height: 1.45; }
-h1, h2, h3, h4 { margin: 0 0 6px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; }
-h1 { font-size: 15px; } h2 { font-size: 14px; } h3 { font-size: 13px; } h4 { font-size: 12px; }
-p { margin: 0 0 8px; } p:last-child { margin-bottom: 0; }
-small, .muted { color: var(--text-muted); font-size: 11.5px; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th, td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
-th { color: var(--text-muted); font-weight: 500; font-size: 11px; }
-button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) - 3px); padding: 4px 9px; font-size: 12px; }
-button:hover { border-color: var(--text-muted); }
-input, select, textarea { background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) - 3px); padding: 4px 8px; font-size: 12px; }
-svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-`.trim()
-
-function baseCss(dark: boolean, tokensCss: string, mode: 'widget' | 'page'): string {
-  const vars = dark ? DARK_VARS : LIGHT_VARS
-  const rootVars = Object.entries(vars)
-    .map(([k, v]) => `${k}: ${v};`)
-    .join(' ')
-  return `
-:root { ${rootVars} color-scheme: ${dark ? 'dark' : 'light'}; }
-html, body { margin: 0; padding: 0; background: transparent; }
-body { font-family: var(--font-sans); color: var(--text-primary); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-*, *::before, *::after { box-sizing: border-box; }
-svg { max-width: 100%; }
-button, input, select, textarea { font: inherit; color: inherit; }
-${tokensCss}
-${mode === 'widget' ? WIDGET_CSS : ''}
-`.trim()
-}
+const MIN_WIDGET_HEIGHT = 48
 
 const BRIDGE_SCRIPT = `<script>
 (function(){
@@ -99,7 +37,17 @@ const BRIDGE_SCRIPT = `<script>
   }
   window.addEventListener('message', function(e){
     var d = e.data;
-    if (!d || d.source !== 'flowr-host' || d.type !== 'bridge-result') return;
+    if (!d || d.source !== 'flowr-host') return;
+    if (d.type === 'theme') {
+      try { document.documentElement.setAttribute('data-theme', d.dark ? 'dark' : 'light'); } catch (err) {}
+      return;
+    }
+    if (d.type === 'ping') {
+      parent.postMessage({ source: 'flowr-page', type: 'ready' }, '*');
+      sendSizeNow();
+      return;
+    }
+    if (d.type !== 'bridge-result') return;
     var p = pending[d.id];
     if (!p) return;
     delete pending[d.id];
@@ -130,27 +78,37 @@ const BRIDGE_SCRIPT = `<script>
   };
   window.flowrBridgeVersion = ${BRIDGE_VERSION};
   var lastH = 0, sizeTimer = 0;
+  function rootEl(){ return document.getElementById('flowr-root') || document.body; }
   function sendSizeNow(){
     try {
-      var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
-      if (Math.abs(h - lastH) < 2) return;
+      var el = rootEl();
+      if (!el) return;
+      var h = Math.ceil(el.getBoundingClientRect().height);
+      if (!h || Math.abs(h - lastH) < 2) return;
       lastH = h;
       parent.postMessage({ source: 'flowr-page', type: 'resize', height: h }, '*');
     } catch (e) {}
   }
   function sendSize(){ clearTimeout(sizeTimer); sizeTimer = setTimeout(sendSizeNow, 70); }
-  window.addEventListener('load', function(){
+  function measure(){
     sendSizeNow();
-    setTimeout(sendSizeNow, 120);
+    setTimeout(sendSizeNow, 150);
     if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(sendSizeNow); } catch (e) {} }
+    try {
+      Array.prototype.forEach.call(document.images || [], function(img){
+        if (!img.complete) img.addEventListener('load', sendSizeNow, { once: true });
+      });
+    } catch (e) {}
     if (window.ResizeObserver) {
       try {
         var ro = new ResizeObserver(sendSize);
-        ro.observe(document.documentElement);
+        ro.observe(rootEl());
         if (document.body) ro.observe(document.body);
       } catch (e) {}
     }
-  });
+  }
+  if (document.readyState === 'complete') measure();
+  else window.addEventListener('load', measure);
   window.addEventListener('resize', sendSize);
   window.addEventListener('error', function(e){
     parent.postMessage({ source: 'flowr-page', type: 'error', message: String((e && e.message) || 'script error') }, '*');
@@ -162,23 +120,36 @@ const BRIDGE_SCRIPT = `<script>
 const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">`
 
 /** Wrap widget code / inject CSP + tokens + bridge into a full page document. */
-export function buildSrcDoc(code: string, opts: { mode: 'widget' | 'page'; dark: boolean; tokensCss: string }): string {
-  const head = `${CSP}\n<style id="flowr-tokens">\n${baseCss(opts.dark, opts.tokensCss, opts.mode)}\n</style>\n${BRIDGE_SCRIPT}`
+export function buildSrcDoc(
+  code: string,
+  opts: { mode: 'widget' | 'page'; dark: boolean; tokensCss: string; surface?: WidgetSurface },
+): string {
+  const themeAttr = `data-theme="${opts.dark ? 'dark' : 'light'}"`
+  const head = `${CSP}\n<style id="flowr-tokens">\n${widgetDocumentCss({ tokensCss: opts.tokensCss, mode: opts.mode, surface: opts.surface })}\n</style>\n${BRIDGE_SCRIPT}`
   const trimmed = code.trim()
   if (opts.mode === 'page' && /<html[\s>]/i.test(trimmed)) {
     let out = trimmed.replace(/<meta[^>]+Content-Security-Policy[^>]*>/gi, '')
+    const withTheme = out.replace(/<html([^>]*)>/i, (m, attrs: string) => {
+      const cleaned = attrs.replace(/\sdata-theme="[^"]*"/gi, '')
+      return `<html${cleaned} ${themeAttr}>`
+    })
+    out = withTheme
     if (/<head[^>]*>/i.test(out)) return out.replace(/<head[^>]*>/i, (m) => `${m}\n${head}`)
     return out.replace(/<html[^>]*>/i, (m) => `${m}\n<head>\n<meta charset="utf-8">\n${head}\n</head>`)
   }
-  const body = /^\s*<svg[\s>]/i.test(trimmed) ? `<div style="display:inline-block;max-width:100%">${trimmed}</div>` : trimmed
+  const body = /^\s*<svg[\s>]/i.test(trimmed)
+    ? `<div style="display:block;max-width:100%">${trimmed}</div>`
+    : trimmed
   return `<!DOCTYPE html>
-<html>
+<html ${themeAttr}>
 <head>
 <meta charset="utf-8">
 ${head}
 </head>
 <body>
+<div id="flowr-root">
 ${body}
+</div>
 </body>
 </html>`
 }
@@ -222,6 +193,8 @@ function prefersDark(): boolean {
   return false
 }
 
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
 export interface SandboxedFrameProps {
   code: string
   title?: string
@@ -231,17 +204,36 @@ export interface SandboxedFrameProps {
   /** Chat widgets only: sendPrompt(text) → chat composer/send. */
   onSendPrompt?: (text: string) => void
   className?: string
+  /** Widget surface: framed (app card, 12px padding), bare (transparent floating), canvas (fixed stage). */
+  surface?: WidgetSurface
+  /** Fixed height for canvas surfaces (px). */
+  fixedHeight?: number
 }
 
-export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, className }: SandboxedFrameProps) {
+export function SandboxedFrame({
+  code,
+  title,
+  mode,
+  pageId,
+  onSendPrompt,
+  className,
+  surface = 'framed',
+  fixedHeight,
+}: SandboxedFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const [height, setHeight] = useState(mode === 'widget' ? 96 : 0)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const initialDarkRef = useRef<boolean>(prefersDark())
+  const [height, setHeight] = useState(mode === 'widget' ? (surface === 'canvas' ? fixedHeight ?? 360 : 96) : 0)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [mounted, setMounted] = useState(false)
+  const [zoom, setZoom] = useState(1)
   const tokensCss = useDesignTokens()
-  // Track the app's light/dark theme so widgets re-render with matching tokens.
-  const [dark, setDark] = useState<boolean>(() => prefersDark())
+  const [dark, setDark] = useState<boolean>(() => initialDarkRef.current)
+  const zoomable = mode === 'widget' && surface === 'bare' && /<svg[\s>]/i.test(code)
+
+  // Track the app's light/dark theme (sent to the frame by postMessage — no reload).
   useEffect(() => {
     const html = document.documentElement
     const obs = new MutationObserver(() => setDark(prefersDark()))
@@ -249,16 +241,87 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
     if (document.body) obs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
     return () => obs.disconnect()
   }, [])
-  const srcDoc = useMemo(() => buildSrcDoc(code, { mode, dark, tokensCss }), [code, mode, dark, tokensCss])
+
+  const srcDoc = useMemo(
+    () => buildSrcDoc(code, { mode, dark: initialDarkRef.current, tokensCss, surface }),
+    [code, mode, tokensCss, surface],
+  )
+
+  // Rebuild when code/surface changes; reset frame state.
   useEffect(() => {
     setReady(false)
     setError(null)
-    if (mode === 'widget') setHeight(96)
-  }, [code, mode])
+    setZoom(1)
+    if (mode === 'widget') setHeight(surface === 'canvas' ? fixedHeight ?? 360 : 96)
+  }, [code, mode, surface, fixedHeight])
+
+  // Lazy-mount widgets a bit before they scroll into view.
+  useEffect(() => {
+    if (mode !== 'widget') {
+      setMounted(true)
+      return
+    }
+    if (mounted) return
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setMounted(true)
+      return
+    }
+    let cancelled = false
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!cancelled && entries.some((e) => e.isIntersecting)) {
+          setMounted(true)
+          obs.disconnect()
+        }
+      },
+      { rootMargin: '350px 0px' },
+    )
+    obs.observe(el)
+    // Safety net: never leave a widget stuck on its skeleton if the observer stays silent.
+    const fallback = setTimeout(() => {
+      if (!cancelled) setMounted(true)
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(fallback)
+      obs.disconnect()
+    }
+  }, [mode, mounted])
+
+  const postTheme = useCallback((isDark: boolean) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage({ source: 'flowr-host', type: 'theme', dark: isDark }, '*')
+    } catch {
+      /* iframe not ready yet — the initial srcDoc already carries the theme */
+    }
+  }, [])
+
+  // Tell the frame we are listening (covers a ready message sent before React attached its listener).
+  const pingFrame = useCallback(() => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage({ source: 'flowr-host', type: 'ping' }, '*')
+    } catch {
+      /* iframe not mounted yet */
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mounted || ready) return
+    const timers = [0, 150, 500, 1200].map((ms) => setTimeout(pingFrame, ms))
+    return () => timers.forEach(clearTimeout)
+  }, [mounted, ready, srcDoc, pingFrame])
+
+  useEffect(() => {
+    postTheme(dark)
+  }, [dark, ready, postTheme])
 
   const reply = useCallback((win: MessageEventSource | null, id: unknown, ok: boolean, value?: unknown, err?: string) => {
     try {
-      ;(win as Window | null)?.postMessage({ source: 'flowr-host', type: 'bridge-result', id, ok, ...(ok ? { value } : { error: err || 'failed' }) }, '*')
+      ;(win as Window | null)?.postMessage(
+        { source: 'flowr-host', type: 'bridge-result', id, ok, ...(ok ? { value } : { error: err || 'failed' }) },
+        '*',
+      )
     } catch {
       /* iframe gone */
     }
@@ -277,7 +340,11 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
         return j.state && typeof j.state === 'object' ? j.state : {}
       }
       const saveState = async (state: Record<string, unknown>) => {
-        const r = await fetch(stateUrl, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state }) })
+        const r = await fetch(stateUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state }),
+        })
         if (!r.ok) throw new Error('state save failed')
       }
       if (kind === 'storage.list') return loadState()
@@ -346,15 +413,19 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
       const type = String(d.type ?? '')
       if (type === 'ready') {
         setReady(true)
+        postTheme(dark)
         return
       }
       if (type === 'resize') {
-        if (mode === 'widget') {
+        if (mode === 'widget' && surface !== 'canvas') {
           const h = Number(d.height)
           if (Number.isFinite(h)) {
             const next = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.ceil(h) + 2))
             if (resizeTimer.current) clearTimeout(resizeTimer.current)
-            resizeTimer.current = setTimeout(() => setHeight((prev) => (Math.abs(prev - next) < 2 ? prev : next)), 60)
+            resizeTimer.current = setTimeout(() => {
+              // Only ever grow by what the content wrapper reported; a fixed height never feeds back in.
+              setHeight((prev) => (Math.abs(prev - next) < 2 ? prev : next))
+            }, 60)
           }
         }
         return
@@ -389,59 +460,137 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [handleBridge, mode, onSendPrompt, reply])
+  }, [dark, handleBridge, mode, surface, onSendPrompt, postTheme, reply])
+
+  if (mode === 'page') {
+    if (error) {
+      return (
+        <div className={cn('rounded-[10px] border border-[var(--bone-15)] bg-[var(--bone-5)] px-3 py-2.5 text-[12.5px] text-[var(--bone-60)]', className)}>
+          Page unavailable{title ? ` (${title})` : ''} — {error}
+        </div>
+      )
+    }
+    return (
+      <div className={cn('flex h-full w-full flex-1 flex-col overflow-hidden', className)}>
+        <iframe
+          ref={iframeRef}
+          title={title || 'Interactive page'}
+          sandbox="allow-scripts"
+          srcDoc={srcDoc}
+          referrerPolicy="no-referrer"
+          onLoad={() => {
+            postTheme(dark)
+            pingFrame()
+          }}
+          className="h-full min-h-[420px] w-full flex-1 border-0 bg-transparent"
+        />
+      </div>
+    )
+  }
+
+  const isCanvas = surface === 'canvas'
+  const stageHeight = isCanvas ? fixedHeight ?? 360 : Math.min(MAX_WIDGET_HEIGHT, height)
+  const visualHeight = Math.round(stageHeight * zoom)
 
   if (error) {
     return (
       <div
         className={cn(
-          mode === 'widget'
-            ? 'flex w-full items-start gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-5)] px-3 py-3 text-[12px] leading-relaxed text-[var(--bone-55)]'
-            : 'rounded-[10px] border border-[var(--bone-15)] bg-[var(--bone-5)] px-3 py-2.5 text-[12.5px] text-[var(--bone-60)]',
+          'flex w-full items-start gap-2 text-[12px] leading-relaxed text-[var(--bone-55)]',
+          surface === 'framed' ? 'rounded-[14px] border border-[var(--bone-10)] bg-[var(--bone-5)] px-3 py-3' : 'px-3 py-2',
           className,
         )}
       >
-        {mode === 'widget' ? <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-hidden /> : null}
+        <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-hidden />
         <span>
-          {mode === 'widget' ? 'This visual could not be displayed' : `Page unavailable${title ? ` (${title})` : ''}`}
+          This visual could not be displayed
           <span className="text-[var(--bone-40)]"> — {error}</span>
         </span>
       </div>
     )
   }
 
-  if (mode === 'widget') {
-    return (
-      <div className={cn('relative w-full overflow-hidden bg-transparent', className)} style={{ height }}>
-        {!ready ? (
-          <div className="absolute inset-0 flex flex-col gap-2 px-3.5 py-3" aria-hidden>
-            <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-8)]" />
-            <div className="h-16 w-full animate-pulse rounded-[8px] bg-[var(--bone-5)]" />
-          </div>
-        ) : null}
-        <iframe
-          ref={iframeRef}
-          title={title || 'Widget'}
-          sandbox="allow-scripts"
-          srcDoc={srcDoc}
-          referrerPolicy="no-referrer"
-          className={cn('block w-full border-0 bg-transparent transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
-          style={{ height }}
-        />
-      </div>
-    )
-  }
+  const shellClass =
+    surface === 'bare'
+      ? 'relative w-full overflow-hidden bg-transparent'
+      : surface === 'canvas'
+        ? 'relative w-full overflow-hidden rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
+        : 'relative w-full overflow-hidden rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
 
   return (
-    <div className={cn('flex h-full w-full flex-1 flex-col overflow-hidden', className)}>
-      <iframe
-        ref={iframeRef}
-        title={title || 'Interactive page'}
-        sandbox="allow-scripts"
-        srcDoc={srcDoc}
-        referrerPolicy="no-referrer"
-        className="h-full min-h-[420px] w-full flex-1 border-0 bg-transparent"
-      />
+    <div ref={containerRef} className={cn(shellClass, className)} style={{ height: visualHeight }}>
+      {!ready ? (
+        <div className="absolute inset-0 flex flex-col gap-2 px-3.5 py-3" aria-hidden>
+          <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-8)]" />
+          <div className="h-16 w-full animate-pulse rounded-[8px] bg-[var(--bone-5)]" />
+        </div>
+      ) : null}
+      {mounted ? (
+        <div style={{ height: visualHeight, overflow: zoom > 1 ? 'auto' : 'hidden' }}>
+          <iframe
+            ref={iframeRef}
+            title={title || 'Widget'}
+            sandbox="allow-scripts"
+            srcDoc={srcDoc}
+            referrerPolicy="no-referrer"
+            onLoad={() => {
+              postTheme(dark)
+              pingFrame()
+            }}
+            className={cn('block border-0 bg-transparent transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
+            style={
+              zoom === 1
+                ? { height: stageHeight, width: '100%' }
+                : { height: stageHeight, width: `${100 / zoom}%`, transform: `scale(${zoom})`, transformOrigin: 'top left' }
+            }
+          />
+        </div>
+      ) : null}
+      {zoomable ? (
+        <div className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 rounded-[7px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-0.5 opacity-0 transition-opacity duration-150 group-hover/widget:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)] disabled:opacity-35"
+            disabled={ZOOM_STEPS.findIndex((z) => z >= zoom) <= 0}
+            onClick={() => {
+              const i = ZOOM_STEPS.findIndex((z) => z >= zoom)
+              setZoom(ZOOM_STEPS[Math.max(0, i - 1)])
+            }}
+          >
+            <Minus className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom"
+            title="Fit"
+            className="flex h-[22px] items-center justify-center rounded-[5px] px-1 font-mono text-[10.5px] text-[var(--bone-55)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
+            onClick={() => setZoom(1)}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)] disabled:opacity-35"
+            disabled={ZOOM_STEPS.findIndex((z) => z >= zoom) >= ZOOM_STEPS.length - 1}
+            onClick={() => {
+              const i = ZOOM_STEPS.findIndex((z) => z >= zoom)
+              setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, i + 1)])
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Fit to width"
+            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
+            onClick={() => setZoom(1)}
+          >
+            <Maximize className="h-3 w-3" strokeWidth={2} />
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

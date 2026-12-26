@@ -10,6 +10,7 @@ import { parseChatTurns, type ReplyVariant, type TranscriptTurn } from '@/lib/ch
 import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
 import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/lib/agent/errors'
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
+import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
@@ -62,11 +63,14 @@ export interface UiApproval {
   sending?: boolean
 }
 
-/** Inline chat widget rendered by render_widget (Slice 5g.3). */
+/** Inline chat widget rendered by render_widget (Visuals v2: surface/width/height drive the layout). */
 export interface UiWidget {
   id: string
   title: string
   code: string
+  surface?: 'framed' | 'bare' | 'canvas'
+  width?: 'compact' | 'wide' | 'full'
+  height?: number
 }
 
 export interface UiSummary {
@@ -1780,16 +1784,20 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     : t,
                 ),
                 ...(() => {
-                  // render_widget succeeded → show the visual in the chat right away (Slice 5g.3).
+                  // render_widget succeeded → show the visual in the chat right away (Visuals v2).
                   if (frame.name !== 'render_widget' || frame.ok === false) return {}
                   const tool = m.tools.find((t) => t.id === frame.id)
-                  const wArgs = (tool?.args ?? {}) as { title?: unknown; widget_code?: unknown }
+                  const wArgs = (tool?.args ?? {}) as { title?: unknown; widget_code?: unknown; surface?: unknown; width?: unknown; height?: unknown }
                   if (typeof wArgs.widget_code !== 'string' || !wArgs.widget_code.trim()) return {}
                   if ((m.widgets ?? []).some((w) => w.id === String(frame.id))) return {}
-                  const widget = {
+                  const disp = normalizeWidgetDisplay({ surface: wArgs.surface, width: wArgs.width, height: wArgs.height, code: wArgs.widget_code })
+                  const widget: UiWidget = {
                     id: String(frame.id),
                     title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget',
                     code: wArgs.widget_code,
+                    surface: disp.surface,
+                    width: disp.width,
+                    ...(disp.height ? { height: disp.height } : {}),
                   }
                   return { widgets: [...(m.widgets ?? []), widget] }
                 })(),

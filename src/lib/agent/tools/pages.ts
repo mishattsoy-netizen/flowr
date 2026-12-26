@@ -1,6 +1,7 @@
 import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { errorResult, str, strArray } from './util'
+import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
 
 /** Max widget source sent to the chat renderer (5g security baseline). */
 export const MAX_WIDGET_CHARS = 100_000
@@ -20,13 +21,16 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'render_widget',
       description:
-        'Render an inline HTML or SVG widget in the chat (mockup, chart, diagram, small working tool, dashboard). Use it when the user asks to see/show/draw/chart/mock up something visual or when a visual explains the answer better than text. widget_code is an SVG starting with <svg or an HTML fragment (no DOCTYPE/html/head/body needed); style only with the provided CSS variables (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono) so light/dark works; flat style, no gradients/shadows, no emoji, no fixed positioning, no nested scrolling, no network requests. Inside a widget, window.sendPrompt(text) sends a message to the chat on a user click, and window.openLink(url) opens a link. The frame draws the app card (title + actions) and adds 12px body padding, so do NOT draw an outer card/border/background/title header or page chrome — start directly with the visual. Keep it compact (≤ ~520px tall, no nested scrollbars): 13px body, 11–12px labels, headings ≤ 15px, flat tokens only (no gradients/shadows/emoji), CSS grid/flex, one focused visual; read the design-dashboard or design-web skill first so it looks like a polished Flowr dashboard. The visual appears in the chat automatically — never paste the code in your answer. One short sentence before the call, explanations in normal text, never stack widgets back to back.',
+        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click; window.openLink(url) opens links. Read the design-dashboard or design-web skill before building a visual so it matches Flowr. Never paste the code in your answer; one short sentence before the call, never stack widgets back to back.',
       parameters: {
         type: 'object',
         required: ['title', 'widget_code'],
         properties: {
-          title: { type: 'string', description: 'Short snake_case id, e.g. "budget_chart".' },
-          widget_code: { type: 'string', description: 'SVG (starts with <svg) or an HTML fragment.' },
+          title: { type: 'string', description: 'Short snake_case id, e.g. "budget_chart". Used in the hover menu and as the page title when saved.' },
+          widget_code: { type: 'string', description: 'SVG (starts with <svg) or an HTML fragment (no doctype/html/head/body).' },
+          surface: { type: 'string', enum: ['auto', 'framed', 'bare', 'canvas'], description: 'Visual presentation: auto (inferred), framed app widget, bare transparent floating visual, canvas fixed stage.' },
+          width: { type: 'string', enum: ['compact', 'wide', 'full'], description: 'Layout width inside the chat: compact ≤380px, wide ≤680px (default), full column.' },
+          height: { type: 'number', description: 'Fixed height in px for canvas surfaces (240–560).' },
         },
       },
       parallelSafe: false,
@@ -40,7 +44,9 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         if (!/^\s*(?:<svg[\s>]|<[a-z!/])/i.test(code)) {
           return errorResult('widget_code must be an SVG starting with <svg or an HTML fragment.')
         }
-        return `Widget "${title}" rendered (${code.length} chars). It is now visible in the chat — do not repeat its code in your answer; continue with a short explanation.`
+        const display = normalizeWidgetDisplay({ surface: args.surface, width: args.width, height: args.height, code })
+        const shown = display.surface === 'canvas' ? `${display.surface} ${display.height}px tall` : display.surface
+        return `Widget "${title}" rendered as ${shown} (${display.width}, ${code.length} chars). It is now visible in the chat — do not repeat its code in your answer; continue with a short explanation.`
       },
     },
     {

@@ -39,6 +39,9 @@ export interface WidgetRecord {
   id: string
   title: string
   code: string
+  surface?: 'framed' | 'bare' | 'canvas'
+  width?: 'compact' | 'wide' | 'full'
+  height?: number
 }
 
 export interface TurnMeta {
