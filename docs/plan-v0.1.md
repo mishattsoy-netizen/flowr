@@ -392,37 +392,22 @@ Layout: two sections — **AI models** rows: Ollama (URL, Detect button, model l
 
 **Verify:** type in a note → `.md` file updates within ~1.5 s with correct markdown; edit the md in VS Code → editor shows the change (or the toast when dirty). **Commit** `feat(editor): persist notes as markdown files`.
 
-### Task 3.3: Canvas = whiteboard (tldraw-style chrome) ↔ `.flowr.json` ⏸ scoped, not started — superseded by `docs/whiteboard-scope.md` (Excalidraw fork dropped)
+### Task 3.3: Canvas = whiteboard (tldraw-style chrome) on Flowr's own engine ↔ `.flowr.json` 🟡 scoped, S1 pending — full spec in `docs/whiteboard-scope.md`
 
-**Decision #19:** fork Excalidraw (MIT) and replace its UI with Flowr's, instead of embedding the npm package or finishing the old custom canvas.
+**Engine decision (2026-12-26): Option B — own engine.** Decision #19 (fork Excalidraw) is dead and the tldraw SDK is rejected (not MIT: production needs a licence key, hobby/trial keep the watermark, usage telemetry). We rebuild the existing custom canvas on tldraw's *architecture* — one store, shape records, transactions, per-shape history marks, bindings as records, tools as state machines — keeping Flowr's own `.flowr.json` canvas format (v2, pages in the scene). The capability matrix (status of every tool/behaviour, Excalidraw + tldraw as references) is **`docs/whiteboard-scope.md` §4** — that file is the checklist; this entry only tracks slices.
 
-**Step 1 — vendor the fork** (do this in a scratch clone, then copy in):
-```bash
-git clone --depth 1 https://github.com/excalidraw/excalidraw <scratch>/excalidraw
-# record: git -C <scratch>/excalidraw rev-parse HEAD  → pinned SHA
-# copy packages/element, packages/math, packages/common, packages/utils, packages/excalidraw → vendor/excalidraw/packages/
-# copy LICENSE → vendor/excalidraw/LICENSE ; write vendor/excalidraw/README.flowr.md (upstream URL, SHA, date, what Flowr changed)
-```
-- Root `package.json`: add `"workspaces": ["vendor/excalidraw/packages/*"]`; rename the vendored packages to `@flowr/canvas-*` (element/math/common/utils/canvas) and fix internal imports; install the fork's runtime deps from its package.json files (roughjs, perfect-freehand, points-on-curve, jotai, pako, clsx, open-color, …) — list them in `docs/ARCHITECTURE.md` approved-deps table; `next.config.ts` → `transpilePackages: ['@flowr/canvas', …]`.
-- Delete from the vendored copy: `excalidraw-app/` (their app), examples, dev-docs, sentry/analytics/tracking, tests that need their app harness (keep small unit tests that run under our vitest if they pass cheaply; otherwise drop).
+**Slices** (each: tsc clean, tests, manual verify, one commit):
 
-**Step 2 — strip + replace UI inside the fork**
-- Remove the default top-right `App-menu` / main menu entries (save/export to excalidraw.com, socials, help links); remove their welcome screen.
-- Render Flowr's canvas chrome **inside the fork** instead: top row (canvas title → rename via vault PATCH; save-state dot synced from the persistence layer; zoom − % + using their action manager; "Reveal file" button via `flowrDesktop.revealItem`); keep their bottom-left zoom/undo/redo controls only if restyled cost is high — otherwise delete and expose the same actions from Flowr's row.
-- Map their CSS variables + hard-coded tokens to Flowr tokens (`design/DESIGN.md`): `--color-primary*`, `--island-bg-color`, `--color-surface-*`, `--input-bg-color`, font stack; light + dark via their `theme` prop driven by Flowr's ThemeProvider. Keep this in `vendor/excalidraw/packages/excalidraw/css/flowr-theme.css` + a thin `src/components/canvas/ExcalidrawCanvas.tsx` wrapper.
-- Restyle (component edits inside the fork, not CSS hacks): toolbar island, left properties panel, context menu, text editor fonts.
+- **S1 — engine core + format v2.** `src/lib/canvas/engine/` (records, store, transactions, history marks, selection, camera, bindings, pages in the model) + `adapter.ts` CanvasFile v2 ⇄ store (+ one-time v1 migration). Port `CanvasPage` reads/writes to the store. Delete `src/lib/canvas/flowrFile.ts` (Excalidraw element mapper) and the `state.blocks` canvas slice (`AppState.blocks`, `addCanvasBlock`/`updateCanvasBlock`/`removeCanvasBlocks`, canvas sync guards). `src/lib/geometry/*` stays shared with Brain Map — do not change its exports.
+- **S2 — chrome v2.** Bottom pill toolbar (tools + zoom + undo/redo + Ask AI slot), contextual style bar above selection, shape picker grid, text-size menu, pen presets popover, save-state dot.
+- **S3 — shape set.** Sticky notes (create, edit, grow, colours, clone handle), full geo set (hexagon, parallelogram, cylinder, document, speech bubble, cloud, triangle, star, block arrows, pill…), switch geo type keeping size/text, click-to-create.
+- **S4 — connectors v2.** Arc bend handle + elbow mid-segment waypoint handles, click-click line/arrow draw, snap kinds, bind to lines, flowchart keyboard (Ctrl+arrow / Alt+arrow).
+- **S5 — text v2.** Fixed-width text, font family, vertical align, auto-size/grow, hyperlink.
+- **S6 — editing UX.** Select-all, focused + nested groups, grid and gap snapping, tool lock, internal copy/cut/paste + cross-canvas, plain-text paste, image paste, file drop, zoom-to-fit, locked shapes not hit-testable.
+- **S7 — pages & navigation.** Page switcher + add/rename/duplicate/delete, move shapes between pages, find in canvas, shortcuts sheet, minimap, read-only mode, canvas command-palette actions.
+- **S8 — AI.** Board read/write agent tools (outline, create/update/delete, connect, arrange, export) + "Ask AI" pill, registered in the tool registry with approval cards.
 
-**Step 3 — persistence**
-- `src/components/canvas/CanvasPage.tsx` (new, thin) mounts the forked component with `initialData` from `GET /api/vault/canvases/:id`, debounced `PUT /api/vault/canvases/:id { background, scene }` (1 s) → `lib/vault/canvasFormat.ts` → `.flowr.json`. Nothing goes into the zustand store.
-- Images dropped/pasted: on change, `scene.files[id]` (dataURL) → save bytes via `POST /api/vault/assets` → `assets/canvas/<sha1>.<ext>`; replace with `{mimeType, assetPath}` in the file; loader resolves `assetPath` back to a URL on open. External edits arrive via SSE like notes (reload if unchanged, toast if dirty).
-
-**Step 4 — delete the old custom canvas (dead under decision #19; stays in the old repo)**
-- `src/components/canvas/**` (old CanvasPage, CanvasBlock, layers, preview, resize, edges, export dialogs…) — replaced by the new thin `CanvasPage.tsx` + wrapper.
-- `src/lib/canvas/**` except anything the Brain canvas uses — check first: `grep -rn "lib/canvas\|lib/geometry" src/components/brain src/hooks` and keep exactly what Brain graph imports; `src/lib/geometry/**` ditto; `src/lib/canvasExport.ts`; `src/hooks/useBindingDrag.ts`, `useCanvasHistory.ts`, `useDrag.ts` if canvas-only.
-- Store: canvas block slice (`AppState.blocks`, `addCanvasBlock`/`updateCanvasBlock`/`removeCanvasBlocks`, canvas sync guards) — remove the slice entirely.
-
-**Verify:** draw rect/ellipse/arrow bound to shapes/freedraw/text/frame/group; add an image; reload app → identical scene from `.flowr.json`; image lives in `assets/canvas/`; external edit reloads; PNG/SVG export works from the restyled menu; Flowr dark + light palette applied; no reference to old canvas modules remains (`grep`). **Commit** `feat(canvas): forked Excalidraw with Flowr chrome and vault persistence`.
-
+**Verify (whole task):** every row of `docs/whiteboard-scope.md` §4 the slices claim is ✅; v1 canvas files load unchanged; Brain graph still renders; `grep -rn "flowrFile" src` empty. **Commits** per slice, e.g. `feat(canvas): engine core + .flowr.json v2 adapter`.
 ### Task 3.4: Tasks ↔ `tasks/*.md` ✅ done
 
 **Files:** `src/components/tracker/TrackerPage.tsx` (+ `TaskCard`, `TaskInspectorPanel`), `src/app/api/vault/tasks/*`.

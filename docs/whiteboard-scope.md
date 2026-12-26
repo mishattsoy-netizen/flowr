@@ -1,82 +1,431 @@
-# Flowr Whiteboard — scope (v0.1+)
+# Flowr Canvas (whiteboard) — master scope
 
-> Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). Supersedes the
-> "fork Excalidraw" decision (#19) for the canvas engine. Status: **scoped, not started**.
+> Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
+> Engine: **Option B — own engine** (locked, see below). Status: **scoped, slice 1 pending**.
+> References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
+> Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
+> and behaviour**, never code.
+>
+> **How to use this file:** §4 is the master checklist. Every capability has a status.
+> A slice is done when its rows flip to ✅ and nothing regressed. Use §4 to compare what is
+> wrong with the canvas at any time.
 
-## Goal
+---
 
-A dark, minimal infinite whiteboard that feels like tldraw / Claude's Whiteboard:
-floating pill toolbars, contextual style bar above the selection, blue drag handles for
-shapes and connectors, inline text in shapes, and an "Ask AI" pill that can read and
-write the board. Built on Flowr's design system (surfaces, hover, radius, medium weights).
+## 1. Engine decision — own engine (Option B)
 
-## Engine decision (open before build)
+- **tldraw SDK rejected**: not MIT. Production needs a licence key (100-day trial, paid commercial,
+  or hobby licence for non-commercial). Hobby/trial builds keep the "made with tldraw" watermark,
+  phone home (SDK version, licence status, full page URL), and commercial use needs a paid deal.
+  Flowr is an open-source local-first tool — we will not tie it to a licence key, a watermark or
+  telemetry.
+- **Excalidraw fork rejected** (old decision #19): MIT, but its UX is not the tldraw feel and a
+  fork is a maintenance tax on every upstream bump.
+- **Decision**: keep and rebuild our own engine, copying tldraw's *architecture* — one store,
+  shape records, transactions, per-shape history marks, bindings as first-class records, tools as
+  state machines — and keeping the tldraw-style chrome from the original spec.
+- The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-Reference: https://github.com/tldraw/tldraw — open-source React whiteboard SDK.
+## 2. What already exists (verified 2026-12-26, main @ b07a027)
 
-- **Option A — tldraw SDK.** Fastest to the tldraw feel (camera, arrow binding with elbow
-  routing + mid-segment handles, shape geometry, undo/redo, export). **Licence caveat:**
-  tldraw is not MIT — the free tier shows a watermark and a commercial licence is required
-  to remove it / for paid products. Flowr is MIT and portfolio-facing: verify the current
-  licence terms and pick the watermark-on or licence path before adopting. Pin the version.
-- **Option B — own canvas engine, tldraw-style chrome.** Keep the existing custom canvas
-  geometry and rebuild the toolbars/interactions after this spec. More work, no licence
-  question, full design control.
-- Either way: the vault file stays Flowr's `.flowr.json` canvas format — a thin adapter
-  maps engine state ⇄ `CanvasFile` (elements, appState/viewport, background).
+The old custom canvas is live and not a stub. Numbers: **9.7k LOC** components
+(`src/components/canvas/**`), **3.7k LOC** geometry/canvas libs (`src/lib/geometry/**`,
+`src/lib/canvas/**`), **1.4k LOC** hooks (`useCanvas*`, `useDrag`, `useBindingDrag`, `useEraser`).
 
-## Feature inventory (from the reference screenshots)
+Working today: pan/zoom with cursor-anchored ctrl+wheel, 11 tools + space pan, rect/ellipse/
+diamond/line/arrow/freedraw + text/image/video/frame, arrow binding to shapes (4 side handles),
+elbow + curved routing, 7 arrowhead types, bound arrow labels, inline rich-text editing (bold/
+italic/underline/strike/H1–H3/lists/align), style side panel (fill, stroke, opacity, dash, width
+presets, corners, rotation, flip, arrowheads, font size S/M/L/XL + custom), align/distribute,
+z-order + layers panel, groups, frames, multi-select + marquee, snap-to-objects guides, resize +
+rotate + alt-drag duplicate, arrow-key nudge, lock, eraser, undo/redo, export PNG/JPG/SVG +
+scale, copy PNG to clipboard, `.flowr.json` round-trip (`lib/canvas/flowrFile.ts`, Excalidraw
+element schema) and vault persistence.
 
-### Canvas & chrome
-- [ ] Infinite canvas, dark grid/dot background, pan (hand / space / wheel) + zoom (ctrl+wheel, pinch).
-- [ ] Top-left "Page 1 ▾" page switcher (pages inside one whiteboard file).
-- [ ] Top-right: version history (clock), comments toggle, **Export** dropdown (PNG / SVG / copy).
-- [ ] Expand / side-panel toggle in the tab bar; whiteboard is a normal note-type entity in a tab.
+Known structural problems (the reason for the rewrite):
+1. Canvas blocks live in the **global zustand store** (`state.blocks`, tagged by `canvasId`);
+   interactions spread over ~10 hooks inside a 2,243-line `CanvasPage.tsx` and a 2,358-line
+   `CanvasStylePanel.tsx`.
+2. **History** is a naive full-array snapshot, 100 deep, in-memory only (`useCanvasHistory`).
+3. **Style is a permanent side panel**, not the contextual bar above the selection (the
+   tldraw feel); there is no shape picker, no sticky notes, no pages, no zoom-to-fit, no
+   internal copy/paste, no select-all.
+4. `lib/canvas/flowrFile.ts` maps to Excalidraw's element schema — dead weight once the engine
+   is ours.
+5. `lib/vault/canvasFormat.ts` still documents "decision #19: forked Excalidraw scene".
 
-### Bottom floating toolbar (pill, dark, centred)
-- [ ] Select (pointer) · Hand · Text (T) · Note/sticky · Pen/brush · Shape picker (square ▾) · Colour/style picker · Sticker/emoji (smiley) · **Ask AI** pill (replaces "Ask Claude").
-- [ ] Tool presets popover above the pen (e.g. pencil, marker, highlighter, brush, eraser) with a live visual preview.
-- [ ] Active tool = blue-tinted tile.
+## 3. Target architecture
 
-### Shapes
-- [ ] Shape picker grid: rectangle (rounded), ellipse, diamond, hexagon, parallelogram, cylinder, document/note, speech bubble, cloud, arrow/line, person, text.
-- [ ] Drag to draw, resize via corner/edge handles, rotate handle; rounded default corners.
-- [ ] Default fill: light grey card on dark board; text auto-contrast.
-- [ ] Double-click / Enter → inline text editing (contenteditable) inside the shape; text wraps with overflow fade/clamp as in reference.
-- [ ] Multi-select: marquee, shift-click, selection bounding box with handles, group move.
-- [ ] Lock (padlock), duplicate, delete, z-order (forward/back).
+```
+src/lib/canvas/engine/            ← pure TS, no React, no zustand
+  records.ts      CanvasShape | CanvasBinding | CanvasPage | asset ref
+  store.ts        single store per open board: shapes/bindings/pages/selection/camera + listeners
+  transactions.ts begin/run/abort; history marks (per-shape id sets); coalescing for typing/drag
+  history.ts      undo/redo over marks; page ops undoable
+  geometry.ts     bounds, hit-test, handles, rotation, outline, culling (reuse lib/geometry/*)
+  binding.ts      arrow↔shape binding records, focus/gap/side, snap kinds, rebind on move
+  routing.ts      straight / curved / elbow + waypoint mid-segment editors (reuse connectorGeometry)
+  selection.ts    ids, bounds, marquee, group focus (layer), select-all, adjacent selection
+  tools/          state machines: select(idle|pointing|translating|resizing|rotating|editing),
+                  hand, geo, draw, arrow, line, text, note, frame, eraser, image, laser(⏭)
+src/components/canvas/            ← pure views + chrome, render from store only
+  CanvasView.tsx (was CanvasPage), ShapeView, ArrowView, TextEditor, selection overlays
+  chrome/: ToolbarPill, StyleBar, ShapePicker, PenPresets, ZoomControls, PageMenu, AskAiPill
+  panels/: Layers, Style, Export
+src/lib/canvas/adapter.ts         CanvasFile v2 ⇄ engine store (round-trip tested)
+```
 
-### Contextual style bar (floating above selection)
-- [ ] Shape-type dropdown (switch between the shapes above, keeps size/text).
-- [ ] Text style: "Body 16 ▾" menu — Small 14, Body 16, Large 28, Extra large 48, Huge 96, Custom › — plus Bold / Italic / Underline.
-- [ ] Colour swatch + chevron (fill palette; stroke palette for lines/arrows).
-- [ ] Alignment, bulleted / numbered list, link (URL popover with check), lock, comment marker.
-- [ ] All popovers in Flowr's menu style (12px shell, 8px rows, hover-bg highlight).
+- **Persistence**: debounce 600 ms → `PUT /api/vault/canvases/:id`; SSE external edits reload;
+  images → `assets/canvas/<sha1>.<ext>`; save-state dot in the tab/header.
+- **Rendering**: DOM per shape (what we have), with viewport culling by bounds. A `<canvas>`
+  renderer is out of scope; target is smooth at ~500 shapes, usable at 1,000.
+- **Migration path**: build `engine/` alongside; port tools one by one; store blocks slice
+  (`AppState.blocks`, `addCanvasBlock`/`updateCanvasBlock`/`removeCanvasBlocks`) removed at the
+  end of S1. `src/lib/geometry/*` stays shared with Brain Map — do not break its imports.
+- **Format v2** (`scene: { pages: [{ id, name, shapes[], bindings[] }], camera, background }`,
+  elements are now Flowr records, not opaque Excalidraw). v1 files load through a one-time
+  migration. Pages exist in the model from day one even though the page-switcher UI ships in S7.
 
-### Connectors / arrows
-- [ ] Four blue drag handles on a selected shape (top / right / bottom / left) → drag to another shape to connect.
-- [ ] Arrowhead styles (dropdown), arrow colour, stroke width / dash, snap mode (normal / straight / elbow).
-- [ ] Elbow routing around shapes (reuse Flowr's brain connector router), with **draggable blue mid-segment handles** to reshape individual bends (tldraw-style waypoints).
-- [ ] Arrow label editor popover (icon + input + ✓) shown inline on the connector.
-- [ ] Arrow toolbar when an arrow is selected: style dropdown, colour, width/dash, arrowhead, snap, lock, comment.
+## 4. Capability matrix
 
-### AI ("Ask AI" pill)
-- [ ] Pill button in the bottom toolbar opens the chat/AI panel scoped to the board.
-- [ ] Agent tools over the board: read board outline, add/update/delete shapes, connect shapes, arrange layout (registers with the Slice 5 tool registry).
+Status: ✅ shipped and behaves per spec · 🟡 partial or below spec · ❌ missing · ⏭ deferred.
+Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference spec.
 
-### Comments (optional v0.2)
-- [ ] Thread markers on shapes and a side list ("Tab 1", "New tab…" tabbed panel shows the reference is an artifact-style panel: keep as comments / AI tabs).
+### A. Canvas & camera
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Infinite canvas, pan (hand tool, space-drag, wheel/trackpad) | T E | ✅ | `useCanvasViewport`, space in `useCanvasKeyboard` |
+| Zoom at cursor (ctrl/cmd+wheel, pinch) | T E | ✅ | |
+| Zoom limits | T E | 🟡 | 10%–400% now → widen to 5%–800% |
+| Zoom controls − / 100% / + | T E | ✅ | `CanvasBottomBar` |
+| Zoom to fit all (Shift+1) | T E | ❌ | |
+| Zoom to fit selection (Shift+2 / Shift+3) | T E | ❌ | |
+| Background none / grid / dots | F | ✅ | `canvasPattern` |
+| Grid/dot scale adapts to zoom | T | 🟡 | verify; grid is fixed px |
+| Grid-mode snapping toggle (Ctrl+') | E | ❌ | |
+| Edge auto-scroll while dragging near viewport edge | T | ❌ | |
+| Minimap | E | ⏭ | cheap once culling exists |
+| Zen / view-only mode | E | ❌ | read-only canvas entity |
+| Save-state indicator (saving / saved dot) | F | ❌ | no save state UI today |
 
-## Non-goals for the first cut
+### B. Toolbar & tools
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Floating bottom pill toolbar, one centred bar (tools + zoom + undo/redo + Ask AI) | F T | 🟡 | tool strip and zoom/undo bar exist separately; needs one pill |
+| Active tool = blue-tinted tile, tooltip + shortcut | F T | ✅ | |
+| Select (V) · Hand (H) · Space pan | T E | ✅ | |
+| Rectangle (R) · Ellipse (O) · Diamond (D) | T E | ✅ | |
+| Arrow (A) · Line (L) | T E | ✅ | |
+| Draw / pen (P) | T E | ✅ | freedraw; see G for quality |
+| Text (T) | T E | ✅ | |
+| Sticky note | T E | ❌ | no note tool; see F |
+| Shape picker ▾ grid (full geo set) | T E | ❌ | only 3 geo shapes, no picker |
+| Click-to-create at default size (shape tool click, no drag) | T | ❌ | drag-only today |
+| Eraser (E) | T E | ✅ | |
+| Highlighter | T | ❌ | |
+| Laser pointer | E T | ⏭ | nice-to-have |
+| Image / media (I) | T E | ✅ | image + video |
+| Frame / section (F) | T E | ✅ | |
+| Tool lock (Q — keep tool after drawing) | T E | ❌ | |
+| Pen presets popover above the pen tool (pencil, marker, highlighter, brush) with live preview | F | ❌ | only stroke-width presets exist |
+| Command palette (Ctrl+/) canvas actions | E F | 🟡 | palette only has "New canvas" |
 
-- Real-time multiplayer, cloud sync, embeds/video/audio, laser pointer, min-map beyond zoom controls,
-  library of assets, handwriting recognition.
+### C. Selection & manipulation
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Click select, Shift-click add/remove | T E | ✅ | |
+| Marquee select | T E | ✅ | |
+| Select all (Ctrl+A) | T E | ❌ | |
+| Multi-select bounding box, group move | T E | ✅ | |
+| Resize handles (corners + edges) | T E | ✅ | |
+| Aspect-ratio lock (Shift resize, lock field) | T E | ✅ | `aspectRatioLocked`, Shift in `useDrag` |
+| Rotate handle + group rotate | T E | ✅ | |
+| Alt-drag duplicate | T E | ✅ | |
+| Arrow-key nudge 1px / Shift 10px | T E | ✅ | |
+| Group (Ctrl+G) / ungroup (Ctrl+Shift+G) | T E | ✅ | |
+| Nested groups | T | ❌ | single level |
+| Focused groups — double-click enters, Esc exits, click picks inside | T E | 🟡 | click-inside-when-selected exists; no focus layer/Esc semantics |
+| Smart duplicate-move locked to one axis (Shift) | T | ❌ | |
+| Snap to objects: translation + resize guides | T E | ✅ | `useCanvasSnap` |
+| Snap to grid | E | ❌ | |
+| Gap snapping (equal spacing / adjacent) | T | ❌ | |
+| Snap guides drawn | T E | ✅ | |
+| Lock / unlock shape (Ctrl+Shift+L) | T E | ✅ | |
+| Locked shapes cannot be selected or dragged from canvas | T | ❌ | lock exists but hit-test still catches them |
+| Shape hyperlink (Ctrl+K, link popover, shows on hover) | T E | ❌ | |
+| Cursor per tool / handle (grab, resize, rotate) | T E | 🟡 | verify all handles |
 
-## Deliverables
+### D. Geo shapes
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Rectangle (rounded default), ellipse, diamond | T E | ✅ | |
+| full geo set: oval/pill, triangle, pentagon, hexagon, octagon, star, rhombus ×2, trapezoid, block arrows ×4, cloud, heart, x-box, check-box | T | ❌ | our spec (F) also wants cylinder, document, speech bubble, cloud, parallelogram |
+| Label inside any geo, auto-contrast, wrap | T E | 🟡 | bound text works; overflow grow/clamp ❌ |
+| Switch geo type of a selected shape, keeping size + text | T | ❌ | |
+| Checkbox toggle by clicking the label (x-box/check-box) | T | ⏭ | |
+| Text auto-resize when label outgrows the shape (growY) | T | ❌ | |
+| Click / double-click enters label editing | T E | ✅ | |
+| Dynamic resize mode (shape vs scale) | T | ⏭ | |
 
-1. Engine spike (Option A vs B) with licence check + a throwaway board wired to `.flowr.json`.
-2. Adapter: `.flowr.json` scene ⇄ engine store (round-trip test).
-3. Chrome per this spec: bottom toolbar, style bar, shape picker, text size menu, pen presets.
-4. Connectors with elbow router + waypoint handles + label popover.
-5. Export (PNG/SVG) and pages.
-6. Agent tools + "Ask AI" pill (with Slice 5).
+### E. Text
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Text tool click → auto-size text | T E | ✅ | |
+| Text tool drag → fixed-width text box | T E | ❌ | |
+| Double-click / Enter to edit, Esc to commit | T E | ✅ | |
+| Inline rich text: bold, italic, underline, strike, H1–H3, bullet/numbered list, align | T E | ✅ | `CanvasTextToolbar` |
+| Font size presets S/M/L/XL + custom | T E | ✅ | `CanvasStylePanel` |
+| Font family choice (draw / sans / serif / mono, or hand / normal / code) | T E | ❌ | one font today |
+| Vertical alignment | T | ❌ | |
+| Auto-size ↔ fixed-width toggle (W / Alt+W) | T E | ❌ | |
+| Empty text deleted on blur | T E | 🟡 | verify |
+| Hyperlink on text (Ctrl+K) | T E | ❌ | |
+| Link inside rich text | T | ❌ | |
+| Scale text with shape (font scale factor) | T | 🟡 | text stays same size on shape resize |
+
+### F. Sticky notes (new shape type)
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Note tool: click places a note, typing starts immediately | T E | ❌ | |
+| Auto-size note to content (grow, wrap at width) | T | ❌ | |
+| Note palette colours, dark-aware | T E | ❌ | |
+| Clone handles (drag copy handle) | T | ❌ | |
+| Adjacent snapping between notes | T | ❌ | |
+| Tab / Shift+Tab to move between notes | T | ❌ | |
+
+### G. Draw / pen
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Freehand stroke with smoothing (perfect-freehand-class) | T E | 🟡 | polyline points + `splines.ts`; no pressure taper |
+| Pen/stylus pressure support (pointer events `pressure`) | T E | ❌ | |
+| Stroke width presets thin/medium/bold | T E | ✅ | `strokePresets.ts` (2 / 3.5 / 6) |
+| Stroke colour, dash, opacity | T E | ✅ | |
+| Eraser: object erase (click + drag mark) | T E | ✅ | `useEraser` |
+| Eraser: partial stroke erase | E | ❌ | |
+| Draw shape auto-close + line snap | T | ❌ | |
+| Highlighter strokes (wide, multiply) | T E | ❌ | |
+| Touch / pen multi-pointer drawing | T E | ❌ | |
+
+### H. Arrows, lines & connectors
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Line & arrow tool: drag to draw | T E | ✅ | |
+| Click-click (two-point) line/arrow draw | T E | ❌ | drag only |
+| Bind start/end to shapes; stay attached when shapes move; re-bind by dragging endpoint | T E | ✅ | `binding.ts` + `useBindingDrag`; 4 side handles + dots |
+| Bind to lines/free points, precise snap kinds (center / edge / edge-point / none) | T | 🟡 | `ArrowBinding.side`, focus, gap; no snap-kind record |
+| Routing: straight, curved (arc), elbow | T E | ✅ | `pathMode: elbow \| curved` + straight |
+| Arc bend handle (middle handle drags curvature) | T | 🟡 | middle-waypoint edit is a 36-line stub (`waypointEdit.ts`) |
+| Elbow: draggable blue mid-segment waypoint handles | F T | 🟡 | geometry exists; handles/stub incomplete |
+| Arrowheads: none, arrow, triangle, filled triangle, circle, diamond, reverse triangle, per end | T E | ✅ | 7 types `ArrowheadType` |
+| Arrow label: inline editor + bound label moves with arrow | T E | ✅ | bound text (`boundText.ts`) |
+| Arrow toolbar when an arrow is selected (style, colour, width/dash, head, snap mode, lock) | F T | ✅ | via `CanvasStylePanel` |
+| Arrow colour / width / dash | T E | ✅ | |
+| Flowchart keyboard: Ctrl+arrow adds a connected node, Alt+arrow moves between connected nodes | E | ❌ | |
+
+### I. Frames & groups
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Frame/section: drag to create, title header, rename | T E | ✅ | |
+| Frame colour + background | T | 🟡 | pattern/background via style panel; verify |
+| Moving a frame moves its children; dropping a shape in a frame adopts it | T E | 🟡 | verify both directions |
+| Frame clips children (children outside bounds hidden/clipped) | T | ❌ | |
+| Fit frame to content | T | ❌ | |
+| Wrap selection in frame | E | ❌ | |
+| Export selection / frame only | E | 🟡 | export is whole-canvas; format+scale ✅ |
+| Groups: create/ungroup, bounds, move, resize, rotate | T E | ✅ | single level |
+
+### J. Images & media
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Insert image from file picker / media popover | T E | ✅ | `MediaUploadPopover` |
+| Image resize, aspect lock | T E | ✅ | |
+| Image crop | E | ❌ | |
+| Paste image from clipboard onto canvas | T E | ❌ | |
+| Drag & drop files onto canvas (image, text, .md, .flowr.json?) | T E | ❌ | |
+| Video block (Flowr extra: local video playback in canvas) | F | ✅ | keep |
+| Web embed / bookmark / embeddable URL | T E | ⏭ | |
+| Shape/sticker library (Excalidraw libraries, own stickers) | E F | ⏭ | |
+
+### K. Styling
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Fill, fill opacity, stroke, stroke opacity | T E | ✅ | `CanvasStylePanel` |
+| Stroke width presets thin / medium / bold | T E | ✅ | |
+| Stroke style solid / dashed / dotted | T E | ✅ | |
+| Shape opacity | T E | ✅ | |
+| Corner radius preset (sharp / round) | T E | ✅ | `roundCorners` |
+| Rotation | T E | ✅ | |
+| Font size, text align, text colour | T E | ✅ | |
+| Colour picker palette (fill + stroke swatches, custom colour) | T E | ✅ | `ColorPickerPopover` (554 LOC) |
+| **Contextual style bar floating above the selection** (the tldraw feel) | F T | ❌ | today: permanent right side panel |
+| Shape-type dropdown inside the style bar | F T | ❌ | |
+| Copy styles / paste styles (Ctrl+Alt+C / V) | E | ❌ | |
+| Draw-tool defaults remembered: last used style becomes next shape's style | T E | 🟡 | verify per-tool defaults |
+| Canvas background colour + pattern (none/grid/dots) + opacity | F E | ✅ | |
+| Light/dark theme tokens (no hard-coded colours in canvas chrome) | F | 🟡 | audit in S2 |
+
+### L. Arrange
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Bring forward / backward, to front / to back (Ctrl+] / [ , Shift variants) | T E | ✅ | `zOrder.ts`, layers panel |
+| Layers panel (list, reorder, select, lock, hide) | F T | ✅ | `CanvasLayersPanel` (1,240 LOC) |
+| Align left/center/right/top/middle/bottom | T E | ✅ | |
+| Distribute horizontally / vertically | T E | ✅ | |
+| Flip horizontal / vertical | E T | ✅ | `flipH`, `flipV` |
+| Duplicate (Ctrl+D) | T E | ✅ | |
+| Delete (Del / Backspace) — arrows too, bound labels go with them | T E | ✅ | |
+| Lock | T E | ✅ | |
+
+### M. Clipboard, import/export
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Copy / cut / paste selection (Ctrl+C/X/V) inside a board; pasted at cursor, +offset, bindings inside the copied set remapped | T E | ❌ | no internal clipboard at all |
+| Copy between canvases / tabs | T E | ❌ | |
+| Plain-text paste → text shape at cursor | T E | ❌ | |
+| Paste URL/link onto a shape → hyperlink | T | ❌ | |
+| Copy selection as PNG to clipboard (2×) | E F | ✅ | `copyCanvasToClipboard` |
+| Export PNG / JPG / SVG + scale | E F | ✅ | style panel export block (`format: png\|jpg\|svg`, `scale`) |
+| Export selection only / transparent background / with-or-without grid | T E | ❌ | |
+| Export whole board JSON (`.flowr.json` copy/import) | T E | ⏭ | file already in vault |
+| Paste Mermaid → editable shapes | E | ⏭ | |
+
+### N. History
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Undo / redo (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) + bottom-bar buttons | T E | ✅ | `useCanvasHistory` |
+| Granularity: one history mark per user action | T E | 🟡 | full-array snapshots now; typing/drag coalescing needs engine marks |
+| Per-shape history marks (only changed shapes stored) | T | ❌ | |
+| Undo covers pages, style changes, bindings, z-order | T E | 🟡 | rebuild in S1 |
+| History depth | T E | 🟡 | 100 entries |
+| Redo stack cleared on new action | T E | ✅ | |
+
+### O. Pages
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Multiple pages per canvas file, page switcher ("Page 1 ▾" top-left) | T F | ❌ | |
+| Add / rename / delete / duplicate page | T | ❌ | |
+| Move shapes between pages (cut → switch → paste) | T | ❌ | |
+| Pages in the data model + undoable page ops | T | ❌ | model from S1, UI in S7 |
+
+### P. Discovery & help
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Command palette: canvas-scoped actions (zoom fit, export, group, align…) | E | 🟡 | global palette has "New canvas" only |
+| Find text in canvas (Ctrl+F) | E | ❌ | |
+| Keyboard shortcuts sheet (?) | E T | ❌ | |
+| Right-click shape context menu | T E | ✅ | duplicate / z-order / lock / delete set |
+| Right-click canvas context menu (select all, paste, zoom fit, add page) | T | 🟡 | verify |
+
+### Q. Feedback & polish
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Snap guides + hover bind dots | F T | ✅ | |
+| Selection chrome: resize + rotate handles, group box | T E | ✅ | |
+| Hover highlight on shapes | T | 🟡 | bind dots only |
+| Shape enter/exit animation, tool tile transition | T | ❌ | CSS, cheap in S2 |
+| Cursor, focus ring and keyboard accessibility on all chrome | T E | ❌ | audit in S2 |
+| Multi-pointer / touch gestures (pinch zoom, two-finger pan) | T E | 🟡 | ctrl+wheel pinch is desktop-only |
+
+### R. Keyboard map (target)
+| Key | Action | Status |
+|---|---|---|
+| V / H / R / O / D / A / L / P / T / I / F / E | tools | ✅ |
+| Space (hold) | pan | ✅ |
+| Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | undo / redo | ✅ |
+| Ctrl+G / Ctrl+Shift+G | group / ungroup | ✅ |
+| Ctrl+D | duplicate | ✅ |
+| Delete / Backspace | delete | ✅ |
+| Arrows / Shift+Arrows | nudge | ✅ |
+| Ctrl+A | select all | ❌ |
+| Ctrl+C / X / V | copy / cut / paste | ❌ |
+| Ctrl+] [ / +Shift | z-order | 🟡 verify |
+| Ctrl+Shift+L | lock | 🟡 verify |
+| Ctrl+Alt+C / V | copy / paste style | ❌ |
+| Ctrl+K | hyperlink | ❌ |
+| Shift+1 / 2 / 3 | zoom fit / selection | ❌ |
+| Ctrl+0 / + / - | zoom | 🟡 buttons yes, keys verify |
+| Ctrl+/ or Ctrl+Shift+P | command palette | ✅ (global) |
+| Ctrl+F | find in canvas | ❌ |
+| Q | tool lock | ❌ |
+| W / Alt+W | auto-size / fixed text | ❌ |
+| ? | shortcuts sheet | ❌ |
+| Ctrl+Shift+E | export dialog | 🟡 verify |
+| Shift+H / Shift+V | flip | 🟡 verify |
+| Shift+Alt+arrows / Alt+H/V | align / distribute | ❌ keys |
+| Ctrl+Shift+arrows | align | ❌ |
+| Ctrl+arrow / Alt+arrow | flowchart add / navigate | ❌ |
+
+### S. AI & agent
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| "Ask AI" pill in the toolbar → chat scoped to the board | F | ❌ | |
+| Agent reads board: outline (pages, shapes, text, connectors) into context | F | ❌ | no canvas tools in `src/lib/agent/tools/` |
+| Agent writes board: create / update / delete shapes, text, notes | F | ❌ | |
+| Agent connects shapes (arrow with bindings, label) | F | ❌ | |
+| Agent arranges: auto-layout / align / move / z-order | F | ❌ | |
+| Agent exports (PNG/SVG to file) | F | ❌ | |
+| Agent tools register in the Slice 5 tool registry with approval cards | F | ❌ | |
+
+### T. Collaboration & versioning
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| Comments with thread markers + side panel | F T | ⏭ | v0.2 |
+| Version history snapshots (clock icon top-right) | F T | ⏭ | v0.2 |
+| Real-time multiplayer / cursors / presence | T E | ⏭ | non-goal, local-first |
+| Shared links / E2E collaboration | E | ⏭ | non-goal |
+
+### U. Persistence & format
+| Capability | Ref | Status | Notes |
+|---|---|---|---|
+| `.flowr.json` round-trip (load → edit → save → reload identical) | F | ✅ | `flowrFile.ts` + 79-line round-trip test |
+| Adapter maps to **native Flowr records** (not Excalidraw element schema) | F | ❌ | Format v2 in S1 |
+| Pages inside the file | T | ❌ | `CanvasFile.scene.pages` |
+| External edit arrives via vault sync → reload if clean, toast if dirty | F | 🟡 | canvas fingerprint sync exists; toast verify |
+| Assets under `assets/canvas/<sha1>.<ext>` (never base64 in JSON) | F | 🟡 | verify image insertion path |
+| Autosave debounce + flush on blur/tab close/PUT failure retry | F | 🟡 | verify; add save-state dot |
+| Cell/space naming in canvas code vs "vault" vocabulary | — | 🟡 | pass in S1 |
+
+## 5. Biggest gaps today (ranked)
+
+1. **Engine/state layer** — zustand global blocks, naive history, 2.2k-line page, no transactions.
+2. **Chrome** — no contextual style bar above selection; no shape picker; toolbar split in two bars; no save-state dot.
+3. **Missing shapes** — no sticky notes; geo set is 3 shapes; no shape switching.
+4. **Pages** — absent from model and UI.
+5. **Clipboard** — no internal copy/cut/paste, no image paste, no file drop, no text paste.
+6. **Text** — fixed-width text, font family, auto-size/grow, links.
+7. **Connectors** — arc bend handle + elbow waypoint handles are stubs; no flowchart keyboard.
+8. **Navigation** — zoom-to-fit, select-all, find, shortcuts sheet, tool lock.
+9. **Snapping** — no grid snap, no gap snapping, locked shapes still hit-testable.
+10. **AI** — nothing on the board side yet.
+
+## 6. Slice plan (Option B)
+
+Each slice ends with: `tsc` clean, tests, a manual verify pass, one commit.
+
+- **S1 — Engine core + Format v2.** `src/lib/canvas/engine/` (records, store, transactions, history
+  marks, selection, camera, binding records, pages in the model) + `adapter.ts` (CanvasFile v2 ⇄
+  store, v1 migration) + port the existing canvas component to read/write the store; drop
+  `state.blocks` canvas slice; delete `flowrFile.ts`; update `canvasFormat.ts` comment.
+  *Verify:* open today's canvases → identical render; move/resize/rotate/undo/redo; reload; external
+  edit reload; round-trip test; Brain Map untouched.
+- **S2 — Chrome v2.** Bottom pill toolbar (tools, zoom, undo/redo, Ask AI slot), contextual style
+  bar above selection, shape picker grid, text-size menu, pen presets popover, save-state dot,
+  hover/hover-tile polish, accessibility pass.
+- **S3 — Shape set.** Sticky notes (create, edit, grow, colours, clone handle, figure tab nav),
+  full geo set (hexagon, parallelogram, cylinder, document, speech bubble, cloud, triangle, star,
+  block arrows, pill…), switch-geo-type, click-to-create.
+- **S4 — Connectors v2.** Arc bend + elbow waypoint handles, click-click draw, snap kinds,
+  bind to lines, flowchart keyboard, re-bind behaviour.
+- **S5 — Text v2.** Fixed-width text, font family, vertical align, auto-size/grow, hyperlink.
+- **S6 — Editing UX.** Select-all, focus groups, nested groups, grid + gap snapping, tool lock,
+  internal copy/cut/paste (+ cross-canvas), plain-text paste, image paste, file drop, zoom-to-fit.
+- **S7 — Pages & navigation.** Page switcher, add/rename/duplicate/delete, move shapes between
+  pages, find in canvas, shortcuts sheet, minimap, read-only mode, command palette actions.
+- **S8 — AI.** Board read/write agent tools + "Ask AI" pill + export tools; register in the tool
+  registry with approval cards.
+
+## 7. Non-goals (first cut)
+
+Real-time multiplayer, cloud sync, shared links, E2E collaboration, embeds/video/audio beyond the
+existing video block, laser pointer, handwriting recognition, Mermaid import, libraries, minimap
+(until S7), comments + version history (v0.2).
