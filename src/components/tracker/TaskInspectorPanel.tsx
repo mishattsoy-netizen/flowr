@@ -965,7 +965,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       </div>
 
       {/* Footer */}
-      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar p-4">
         {isEditing ? (
           <button onClick={handleDelete}
             className="btn-danger flex h-10 items-center gap-1.5 rounded-[var(--radius-regular)] px-4 text-sm font-semibold transition-colors cursor-pointer">
