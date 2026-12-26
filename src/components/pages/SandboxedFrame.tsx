@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Minus, Plus, Maximize } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { vaultClient } from '@/data/vaultClient'
 import { widgetDocumentCss } from '@/lib/widgets/style'
@@ -193,8 +192,6 @@ function prefersDark(): boolean {
   return false
 }
 
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2]
-
 export interface SandboxedFrameProps {
   code: string
   title?: string
@@ -228,10 +225,8 @@ export function SandboxedFrame({
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
-  const [zoom, setZoom] = useState(1)
   const tokensCss = useDesignTokens()
   const [dark, setDark] = useState<boolean>(() => initialDarkRef.current)
-  const zoomable = mode === 'widget' && surface === 'bare' && /<svg[\s>]/i.test(code)
 
   // Track the app's light/dark theme (sent to the frame by postMessage — no reload).
   useEffect(() => {
@@ -251,7 +246,6 @@ export function SandboxedFrame({
   useEffect(() => {
     setReady(false)
     setError(null)
-    setZoom(1)
     if (mode === 'widget') setHeight(surface === 'canvas' ? fixedHeight ?? 360 : 96)
   }, [code, mode, surface, fixedHeight])
 
@@ -490,9 +484,6 @@ export function SandboxedFrame({
 
   const isCanvas = surface === 'canvas'
   const stageHeight = isCanvas ? fixedHeight ?? 360 : Math.min(MAX_WIDGET_HEIGHT, height)
-  const visualHeight = Math.round(stageHeight * zoom)
-  // When zoomed in past 100% the stage grows; keep the on-screen box capped and scroll inside it.
-  const boxHeight = Math.min(MAX_WIDGET_HEIGHT, visualHeight)
 
   if (error) {
     return (
@@ -520,7 +511,7 @@ export function SandboxedFrame({
         : 'relative w-full overflow-hidden rounded-[14px] border border-[var(--bone-10)] bg-[var(--surface-nested)]'
 
   return (
-    <div ref={containerRef} className={cn(shellClass, className)} style={{ height: boxHeight }}>
+    <div ref={containerRef} className={cn(shellClass, className)} style={{ height: stageHeight }}>
       {!ready ? (
         <div className="absolute inset-0 flex flex-col gap-2 px-3.5 py-3" aria-hidden>
           <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-8)]" />
@@ -528,78 +519,20 @@ export function SandboxedFrame({
         </div>
       ) : null}
       {mounted ? (
-        <div style={{ height: boxHeight, overflow: zoom === 1 ? 'hidden' : 'auto' }}>
-          {/* Inner stage keeps the original layout width and is scaled as a whole: zoom NEVER reflows the widget. */}
-          <div
-            style={{
-              width: `${zoom * 100}%`,
-              height: visualHeight,
-              margin: zoom < 1 ? '0 auto' : undefined,
+        <div style={{ height: stageHeight, overflow: 'hidden' }}>
+          <iframe
+            ref={iframeRef}
+            title={title || 'Widget'}
+            sandbox="allow-scripts"
+            srcDoc={srcDoc}
+            referrerPolicy="no-referrer"
+            onLoad={() => {
+              postTheme(dark)
+              pingFrame()
             }}
-          >
-            <iframe
-              ref={iframeRef}
-              title={title || 'Widget'}
-              sandbox="allow-scripts"
-              srcDoc={srcDoc}
-              referrerPolicy="no-referrer"
-              onLoad={() => {
-                postTheme(dark)
-                pingFrame()
-              }}
-              className={cn('block border-0 bg-transparent transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
-              style={
-                zoom === 1
-                  ? { height: stageHeight, width: '100%' }
-                  : { height: stageHeight, width: `${100 / zoom}%`, transform: `scale(${zoom})`, transformOrigin: 'top left' }
-              }
-            />
-          </div>
-        </div>
-      ) : null}
-      {zoomable ? (
-        <div className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 rounded-[7px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-0.5 opacity-0 transition-opacity duration-150 group-hover/widget:opacity-100 focus-within:opacity-100">
-          <button
-            type="button"
-            aria-label="Zoom out"
-            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)] disabled:opacity-35"
-            disabled={ZOOM_STEPS.findIndex((z) => z >= zoom) <= 0}
-            onClick={() => {
-              const i = ZOOM_STEPS.findIndex((z) => z >= zoom)
-              setZoom(ZOOM_STEPS[Math.max(0, i - 1)])
-            }}
-          >
-            <Minus className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            aria-label="Reset zoom"
-            title="Fit"
-            className="flex h-[22px] items-center justify-center rounded-[5px] px-1 font-mono text-[10.5px] text-[var(--bone-55)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
-            onClick={() => setZoom(1)}
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)] disabled:opacity-35"
-            disabled={ZOOM_STEPS.findIndex((z) => z >= zoom) >= ZOOM_STEPS.length - 1}
-            onClick={() => {
-              const i = ZOOM_STEPS.findIndex((z) => z >= zoom)
-              setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, i + 1)])
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            aria-label="Fit to width"
-            className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--bone-60)] hover:bg-[var(--bone-8)] hover:text-[var(--bone-100)]"
-            onClick={() => setZoom(1)}
-          >
-            <Maximize className="h-3 w-3" strokeWidth={2} />
-          </button>
+            className={cn('block border-0 bg-transparent transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
+            style={{ height: stageHeight, width: '100%' }}
+          />
         </div>
       ) : null}
     </div>
