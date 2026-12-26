@@ -80,6 +80,21 @@ describe('tab sizing (fluid, smart widths)', () => {
     expect(zero.hidden).toEqual(['b'])
   })
 
+  it('icon-only minimum (chars: 0) keeps more tabs visible in narrow strips', () => {
+    const oneChar = minTabWidth({ close: true })
+    const iconOnly = minTabWidth({ close: true, chars: 0 })
+    expect(iconOnly).toBeLessThan(oneChar)
+    const items = [
+      item('active', 160, 60, true),
+      ...['a', 'b', 'c', 'd'].map((k) => item(k, 200, iconOnly)),
+    ]
+    const width = 160 + 6 + 3 * (iconOnly + 6) + 4 // room for active + 3 icon-only tabs
+    const wide = layoutTabs(width, items, 6)
+    expect(wide.visible).toHaveLength(4)
+    const narrow = layoutTabs(width, items.map((i) => ({ ...i, min: oneChar })), 6)
+    expect(narrow.visible.length).toBeLessThan(wide.visible.length)
+  })
+
   it('keeps item order in visible even when active sits in the middle', () => {
     const items = [item('x', 80, 60), item('act', 150, 90, true), item('y', 80, 60)]
     const r = layoutTabs(600, items, 6)

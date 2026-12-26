@@ -31,9 +31,12 @@ export function estimateTabWidth(
   return Math.min(max, Math.ceil(raw))
 }
 
-/** Minimum width of a tab: icon + controls + ONE character of title ("…" should never be needed). */
-export function minTabWidth(opts: { controls?: number; close?: boolean } = {}): number {
-  return estimateTabWidth(TAB_MIN_CHARS, { ...opts, max: Number.MAX_SAFE_INTEGER })
+/** Minimum width of a tab: icon + controls + ONE character of title ("…" should never be needed).
+ *  `chars: 0` — icon-only minimum for tight strips (split workspace header) so more tabs stay visible
+ *  before they collapse into the "More tabs" menu. */
+export function minTabWidth(opts: { controls?: number; close?: boolean; chars?: number } = {}): number {
+  const { chars = TAB_MIN_CHARS, ...rest } = opts
+  return estimateTabWidth(chars, { ...rest, max: Number.MAX_SAFE_INTEGER })
 }
 
 export interface TabLayoutItem {

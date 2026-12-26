@@ -254,15 +254,18 @@ export function SplitDocStrip({
     return {
       key: entry.key,
       active: entry.active,
+      // Workspace strip is a narrow column: the active tab is capped tighter and inactive tabs can
+      // shrink to an icon-only minimum, so several tabs stay visible before the "More tabs" menu.
       natural: estimateTabWidth(stripHtml(entry.title || '').length, {
         controls,
         close: showClose,
-        max: 200,
+        max: entry.active ? 160 : 200,
       }),
-      min: minTabWidth({ controls, close: showClose }),
+      min: minTabWidth({ controls, close: showClose, chars: 0 }),
     }
   })
-  const layout = layoutTabs(Math.max(0, clipW - (reserveControls + (onNewTab ? 38 : 0))), items, GAP)
+  // The + button is a sibling outside the measured clip, so only the overflow button is reserved.
+  const layout = layoutTabs(Math.max(0, clipW - reserveControls), items, GAP)
   const shown = layout.visible
   const hiddenIds = layout.hidden
 
