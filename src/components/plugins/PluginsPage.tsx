@@ -45,11 +45,9 @@ type Filter = "all" | "connector" | "skill" | "design";
 /** Segmented tab label: icon on the left, name, count on the right. */
 function FilterTab({ icon: Icon, label, count }: { icon: typeof Plug; label: string; count?: number }) {
   return (
-    <span className="flex w-full items-center justify-between gap-2">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-        <span className="truncate">{label}</span>
-      </span>
+    <span className="flex w-full items-center justify-center gap-1.5">
+      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+      <span className="truncate">{label}</span>
       {typeof count === "number" ? (
         <span className="shrink-0 text-[11px] leading-none tabular-nums text-[var(--bone-35)]">{count}</span>
       ) : null}
