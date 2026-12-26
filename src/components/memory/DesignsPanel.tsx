@@ -168,7 +168,7 @@ export function InstalledDesignCard({
               aria-label={`Remove design system ${system.name}`}
               disabled={busy}
               onClick={onRemove}
-              className={cn(ICON_BUTTON, 'hover:bg-[rgba(229,72,77,0.15)] hover:text-[#CC3925]')}
+              className={cn(ICON_BUTTON, 'delete-hover')}
             >
               <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
             </button>
