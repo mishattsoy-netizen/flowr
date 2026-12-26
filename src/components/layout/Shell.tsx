@@ -271,6 +271,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         eid === 'tracker' ||
         eid === 'plugins' ||
         eid === 'brain' ||
+        eid === 'routines' ||
         st.entities.some((e) => e.id === eid && (e.type === 'note' || e.type === 'canvas' || e.type === 'page')));
     if (valid) return;
 

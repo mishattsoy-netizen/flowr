@@ -1,6 +1,17 @@
 import type { UpdateNotePatch, UpdateTaskPatch, TreeEntry } from '@/lib/vault/repo';
 import type { VaultEvent } from '@/lib/vault/watch';
 import type { AppState, AppTask, EditorBlock, Entity } from '@/data/store.types';
+import type { CanvasUpdatePatch } from '@/lib/vault/canvasFormat';
+import { documentFromCanvasFile, scenePatchFromDocument } from '@/lib/canvas/engine/adapter';
+import {
+  canvasEngineIds,
+  getCanvasEngine,
+  hydrateCanvasEngine,
+  onCanvasEngineChange,
+  peekCanvasEngine,
+  remapCanvasEngine,
+  removeCanvasEngine,
+} from '@/lib/canvas/engine/registry';
 import { newId } from '@/lib/vault/schemas';
 import { useStore } from './store';
 import {
@@ -13,14 +24,12 @@ import {
   appTaskDiff,
   appTaskToCreateInput,
   applyCanvasBackground,
-  blocksToElements,
   buildTaskBody,
   canvasBackgroundOf,
   folderEntityId,
   folderPathForTitle,
   folderPathOf,
   parentPathOf,
-  sceneToBlocks,
   taskToAppTask,
   treeToEntities,
 } from './vaultMappers';
@@ -36,16 +45,16 @@ import {
  */
 
 const WRITE_DEBOUNCE_MS = 800;
-const SYSTEM_ENTITY_IDS = new Set(['dashboard', 'chat', 'tracker', 'settings', 'brain']);
+const SYSTEM_ENTITY_IDS = new Set(['dashboard', 'chat', 'tracker', 'settings', 'brain', 'routines']);
 
 let hydrating = false;
 let ownWriteDepth = 0;
 let unsubscribeStore: (() => void) | null = null;
 let unsubscribeEvents: (() => void) | null = null;
+let unsubscribeEngines: (() => void) | null = null;
 
 let prevEntities = new Map<string, Entity>();
 let prevTasks = new Map<string, AppTask>();
-let prevBlocksRef: EditorBlock[] | null = null;
 let prevCanvasFingerprints = new Map<string, string>();
 
 const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> | void }>();
@@ -85,14 +94,7 @@ function resetSnapshots(): void {
   const state = useStore.getState();
   prevEntities = new Map(state.entities.map((e) => [e.id, e]));
   prevTasks = new Map(state.tasks.map((t) => [t.id, t]));
-  prevBlocksRef = state.blocks;
   prevCanvasFingerprints = new Map();
-  for (const b of state.blocks) {
-    if (!b.canvasId) continue;
-    const list = state.blocks.filter((x) => x.canvasId === b.canvasId);
-    prevCanvasFingerprints.set(b.canvasId, JSON.stringify(list));
-    void b;
-  }
 }
 
 type StorePatch = Partial<AppState> | ((state: AppState) => Partial<AppState>);
@@ -134,17 +136,22 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       }
     });
 
-    // canvas scenes (opaque elements) → store blocks tagged with canvasId
+    // canvas documents → per-canvas engine stores (v2 files; legacy v1 files are upgraded by parseCanvas)
     const canvases = entities.filter((e) => e.type === 'canvas');
     const scenes = await Promise.all(canvases.map((c) => vaultClient.getCanvas(c.id).catch(() => null)));
-    const blocks: EditorBlock[] = [];
+    const liveCanvasIds = new Set<string>();
     scenes.forEach((scene, i) => {
       const ent = canvases[i];
       if (!scene) return;
       const idx = entities.findIndex((e) => e.id === ent.id);
       if (idx !== -1) entities[idx] = applyCanvasBackground(ent, scene.background);
-      blocks.push(...sceneToBlocks(ent.id, scene.scene.elements));
+      const engine = hydrateCanvasEngine(documentFromCanvasFile(scene));
+      liveCanvasIds.add(ent.id);
+      prevCanvasFingerprints.set(ent.id, JSON.stringify(scenePatchFromDocument(engine.getState().toDocument())));
     });
+    for (const existing of canvasEngineIds()) {
+      if (!liveCanvasIds.has(existing)) removeCanvasEngine(existing);
+    }
 
     const current = useStore.getState();
     const idSet = new Set(entities.map((e) => e.id));
@@ -163,7 +170,6 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
     useStore.setState({
       entities,
       tasks,
-      blocks,
       vaultInfo: boot.vault,
       vaultReady: true,
       favoriteIds: current.favoriteIds.filter((id) => idSet.has(id)),
@@ -191,6 +197,7 @@ const vaultIdFor = (prefix: 'n' | 'c' | 't', id: string): string =>
   new RegExp(`^${prefix}_[0-9a-f]{8}$`).test(id) ? id : newId(prefix);
 
 function remapEntityId(oldId: string, nextId: string): void {
+  remapCanvasEngine(oldId, nextId);
   const swap = (id: string | null): string | null => (id === oldId ? nextId : id);
   setStoreQuietly((s) => ({
     entities: s.entities.map((e) => ({
@@ -198,7 +205,6 @@ function remapEntityId(oldId: string, nextId: string): void {
       id: e.id === oldId ? nextId : e.id,
       parentId: e.parentId === oldId ? nextId : e.parentId,
     })),
-    blocks: s.blocks.map((b) => (b.canvasId === oldId ? { ...b, canvasId: nextId } : b)),
     openTabIds: s.openTabIds.map((t) => (t === oldId ? nextId : t)),
     activeTabId: swap(s.activeTabId),
     activeEntityId: swap(s.activeEntityId),
@@ -308,15 +314,19 @@ async function flushCanvas(id: string): Promise<void> {
   const e = state.entities.find((x) => x.id === id);
   const prev = prevEntities.get(id);
   if (!e || !prev || e.type !== 'canvas') return;
-  const patch: { title?: string; elements?: Record<string, unknown>[]; background?: ReturnType<typeof canvasBackgroundOf> } = {};
+  const patch: CanvasUpdatePatch = {};
   if (e.title !== prev.title) patch.title = e.title;
-  if (e.title !== prev.title || JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev))) {
-    const bg = canvasBackgroundOf(e);
-    if (JSON.stringify(bg) !== JSON.stringify(canvasBackgroundOf(prev))) patch.background = bg;
+  if (JSON.stringify(canvasBackgroundOf(e)) !== JSON.stringify(canvasBackgroundOf(prev))) {
+    patch.background = canvasBackgroundOf(e);
   }
-  const blocks = state.blocks.filter((b) => b.canvasId === id);
-  const fp = JSON.stringify(blocks);
-  if (prevCanvasFingerprints.get(id) !== fp) patch.elements = blocksToElements(blocks);
+  const engine = peekCanvasEngine(id);
+  const scene = engine ? scenePatchFromDocument(engine.getState().toDocument()) : null;
+  const fp = scene ? JSON.stringify(scene) : (prevCanvasFingerprints.get(id) ?? '');
+  if (scene && prevCanvasFingerprints.get(id) !== fp) {
+    patch.pages = scene.pages;
+    patch.activePageId = scene.activePageId;
+    patch.camera = scene.camera;
+  }
   if (Object.keys(patch).length === 0) {
     prevEntities.set(id, e);
     return;
@@ -324,10 +334,12 @@ async function flushCanvas(id: string): Promise<void> {
   const res = await vaultClient.updateCanvas(id, patch);
   applyPathToEntity(id, res.path);
   prevCanvasFingerprints.set(id, fp);
-  const sent = { ...e, filePath: res.path };
-  prevEntities.set(id, sent);
-  const latestBlocks = useStore.getState().blocks.filter((b) => b.canvasId === id);
-  if (JSON.stringify(latestBlocks) !== fp) schedule(`canvas:${id}`, () => flushCanvas(id));
+  prevEntities.set(id, { ...e, filePath: res.path });
+  // Edited again while the write was in flight → schedule another flush.
+  const live = peekCanvasEngine(id);
+  if (live && JSON.stringify(scenePatchFromDocument(live.getState().toDocument())) !== fp) {
+    schedule(`canvas:${id}`, () => flushCanvas(id));
+  }
 }
 
 async function flushTask(id: string): Promise<void> {
@@ -373,8 +385,9 @@ async function createEntityInVault(e: Entity, entitiesById: Map<string, Entity>)
     }
     applyPathToEntity(vaultId, res.path);
     prevEntities.set(vaultId, { ...e, id: vaultId, filePath: res.path });
-    const blocks = useStore.getState().blocks.filter((b) => b.canvasId === vaultId);
-    prevCanvasFingerprints.set(vaultId, JSON.stringify(blocks));
+    const engine = getCanvasEngine(vaultId);
+    if (engine.getState().blocks.length === 0) engine.getState().hydrate(documentFromCanvasFile(res));
+    prevCanvasFingerprints.set(vaultId, JSON.stringify(scenePatchFromDocument(engine.getState().toDocument())));
   }
 }
 
@@ -533,35 +546,10 @@ function diffTasks(tasks: AppTask[]): void {
   }
 }
 
-function diffCanvasBlocks(blocks: EditorBlock[]): void {
-  const byCanvas = new Map<string, EditorBlock[]>();
-  for (const b of blocks) {
-    if (!b.canvasId) continue;
-    const list = byCanvas.get(b.canvasId) ?? [];
-    list.push(b);
-    byCanvas.set(b.canvasId, list);
-  }
-  const ids = new Set([...byCanvas.keys(), ...prevCanvasFingerprints.keys()]);
-  for (const id of ids) {
-    const fp = JSON.stringify(byCanvas.get(id) ?? []);
-    if (prevCanvasFingerprints.get(id) === fp) continue;
-    if (!byCanvas.has(id)) {
-      // blocks were cleared (e.g. canvas deleted) — drop the fingerprint, flushCanvas handles the rest
-      prevCanvasFingerprints.set(id, fp);
-      continue;
-    }
-    schedule(`canvas:${id}`, () => flushCanvas(id), 400);
-  }
-}
-
 function diffState(): void {
   const state = useStore.getState();
   diffEntities(state.entities);
   diffTasks(state.tasks);
-  if (state.blocks !== prevBlocksRef) {
-    prevBlocksRef = state.blocks;
-    diffCanvasBlocks(state.blocks);
-  }
 }
 
 /** Mirror every store content change back to the vault. Returns a stop function. */
@@ -572,9 +560,17 @@ export function startVaultSync(): () => void {
     if (hydrating || ownWriteDepth > 0) return;
     diffState();
   });
+  unsubscribeEngines?.();
+  unsubscribeEngines = onCanvasEngineChange((id) => {
+    const state = useStore.getState();
+    if (!state.entities.some((e) => e.id === id && e.type === 'canvas')) return;
+    schedule(`canvas:${id}`, () => flushCanvas(id), 400);
+  });
   return () => {
     unsubscribeStore?.();
     unsubscribeStore = null;
+    unsubscribeEngines?.();
+    unsubscribeEngines = null;
     for (const p of pending.values()) clearTimeout(p.timer);
     pending.clear();
   };
@@ -664,10 +660,8 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
     };
     const ent = applyCanvasBackground(base, c.background);
     applyRemoteEntity(ent, parentDir(c.path));
-    const newBlocks = sceneToBlocks(c.id, c.scene.elements);
-    const fp = JSON.stringify(newBlocks);
-    prevCanvasFingerprints.set(c.id, fp);
-    setStoreQuietly((s) => ({ blocks: [...s.blocks.filter((b) => b.canvasId !== c.id), ...newBlocks] }));
+    const engine = hydrateCanvasEngine(documentFromCanvasFile(c));
+    prevCanvasFingerprints.set(c.id, JSON.stringify(scenePatchFromDocument(engine.getState().toDocument())));
   } else if (kind === 'task' && e.id) {
     const t = await vaultClient.getTask(e.id).catch(() => null);
     if (!t) return;
@@ -730,6 +724,7 @@ function handleFileRemoved(e: Extract<VaultEvent, { type: 'file_removed' }>): vo
     cancel(`canvas:${rid}`);
     prevEntities.delete(rid);
     prevCanvasFingerprints.delete(rid);
+    removeCanvasEngine(rid);
   }
   // Any removed page that is currently open (tab, active view or split column) becomes a tombstone
   // so the workspace shows "This page was deleted" instead of a generic empty state.
@@ -752,7 +747,6 @@ function handleFileRemoved(e: Extract<VaultEvent, { type: 'file_removed' }>): vo
     const removedActive = state.activeEntityId && removedIds.has(state.activeEntityId) && tombstoneIds(tombstones).has(state.activeEntityId);
     return {
       entities: s.entities.filter((ent) => !removedIds.has(ent.id) && ent.filePath !== path && !(ent.filePath && ent.filePath.startsWith(`${path}/`))),
-      blocks: s.blocks.filter((b) => !(b.canvasId && removedIds.has(b.canvasId))),
       favoriteIds: s.favoriteIds.filter((fid) => !removedIds.has(fid)),
       recentEntityIds: s.recentEntityIds.filter((rid) => !removedIds.has(rid)),
       openTabIds: removedActive ? s.openTabIds : s.openTabIds.filter((tid) => !removedIds.has(tid)),

@@ -9,6 +9,7 @@ import { PageView } from './pages/PageView';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
 import { MemoryPage } from '@/components/memory/MemoryPage';
+import { RoutinesPage } from '@/components/routines/RoutinesPage';
 import { PluginsPage } from '@/components/plugins/PluginsPage'
 import { BrowserWorkspace } from '@/components/browser/BrowserPane';
 
@@ -47,6 +48,10 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
 
   if (entityId === 'brain') {
     return <MemoryPage />;
+  }
+
+  if (entityId === 'routines') {
+    return <RoutinesPage />;
   }
 
   if (entityId === 'plugins') {

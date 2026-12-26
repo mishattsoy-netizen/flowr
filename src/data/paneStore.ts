@@ -27,7 +27,7 @@ import {
 const STORAGE_KEY = 'flowr.rightPane.v1'
 
 /** Main surfaces that are never pane document tabs (they render as column surfaces instead). */
-const SURFACE_ENTITY_IDS = new Set(['chat', 'tracker', 'dashboard', 'plugins', 'browser', 'brain'])
+const SURFACE_ENTITY_IDS = new Set(['chat', 'tracker', 'dashboard', 'plugins', 'browser', 'brain', 'routines'])
 export function isPaneSurfaceId(id: string | null | undefined): boolean {
   return !!id && SURFACE_ENTITY_IDS.has(id)
 }
@@ -39,6 +39,7 @@ const PSEUDO_TITLES: Record<string, string> = {
   tracker: 'Tasks',
   dashboard: 'Home',
   plugins: 'Plugins',
+  routines: 'Routines',
 }
 
 /** Code-mode dock panels stacked under the workspace column in split view (5m.8b). */

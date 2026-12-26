@@ -34,7 +34,7 @@ const TAB_TEXT_STYLE: React.CSSProperties = {
   top: 0.5,
 }
 const GAP = 6
-const OPTIONS_HIDDEN = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins'])
+const OPTIONS_HIDDEN = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins', 'routines'])
 
 /**
  * Document tab strip for a split-mode workspace column. Shows every open document tab (same

@@ -39,7 +39,7 @@ import { Tooltip } from '@/components/layout/Tooltip'
 import { useTabReorderDrag } from '@/lib/useTabReorderDrag'
 
 /** Pseudo entities that have no entity header controls. */
-const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins'])
+const NO_ENTITY_CONTROLS = new Set(['dashboard', 'chat', 'tracker', 'brain', 'plugins', 'routines'])
 
 /** Header button look (shared with HeaderBar): 28px box, 8px radius, soft hover. */
 export const BAR_BTN =

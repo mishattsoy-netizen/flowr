@@ -1,6 +1,7 @@
 import {
   AppWindow,
   BookOpen,
+  Clock,
   File,
   FileArchive,
   FileAudio,
@@ -47,6 +48,8 @@ export function entityTypeIcon(type?: string): LucideIcon {
       return ListTodo
     case 'plugins':
       return Plug
+    case 'routines':
+      return Clock
     case 'dashboard':
     case 'home':
       return Home
@@ -66,6 +69,7 @@ export const PSEUDO_ENTITY_ICONS: Record<string, LucideIcon> = {
   plugins: Plug,
   browser: Globe,
   brain: Sparkles,
+  routines: Clock,
 }
 
 /** Resolve the icon for an entity tab: custom icon → pseudo entity → entity type → generic file. */

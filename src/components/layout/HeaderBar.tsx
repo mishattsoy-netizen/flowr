@@ -87,7 +87,7 @@ const TabEntityControls = ({ entityId }: { entityId: string; compact?: boolean }
   const openContextMenu = useStore(s => s.openContextMenu);
   const contextMenu = useStore(s => s.contextMenu);
 
-  if (!entityId || ['dashboard', 'chat', 'tracker', 'brain', 'plugins'].includes(entityId)) return null;
+  if (!entityId || ['dashboard', 'chat', 'tracker', 'brain', 'plugins', 'routines'].includes(entityId)) return null;
   const ent = entities.find(e => e.id === entityId);
   if (!ent) return null;
   const isOptionsOpen = contextMenu?.entityId === entityId && contextMenu?.source === 'tab';
@@ -130,6 +130,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
     }
     if (id === 'tracker') return { title: 'Tasks', Icon: resolveEntityTabIcon('tracker'), entity: undefined as any };
     if (id === 'plugins') return { title: 'Plugins', Icon: resolveEntityTabIcon('plugins'), entity: undefined as any };
+    if (id === 'routines') return { title: 'Routines', Icon: resolveEntityTabIcon('routines'), entity: undefined as any };
     const entity = entities.find(e => e.id === id);
     if (entity) {
       const Icon = resolveEntityTabIcon(id, entity, !!readModeStates[id]);
@@ -144,7 +145,7 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
   };
 
   const { title, Icon, entity } = getTabMeta(tabId);
-  if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker' && tabId !== 'plugins') return null;
+  if (!title && tabId !== 'dashboard' && tabId !== 'chat' && tabId !== 'tracker' && tabId !== 'plugins' && tabId !== 'routines') return null;
   const color = pageIconColor(entity);
 
   return (
@@ -813,6 +814,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     if (id === 'chat') return [{ id: 'chat', title: 'Chat', icon: 'MessageCircle' }];
     if (id === 'tracker') return [{ id: 'tracker', title: 'Tasks', icon: 'ListTodo' }];
     if (id === 'plugins') return [{ id: 'plugins', title: 'Plugins', icon: 'Plug' }];
+    if (id === 'routines') return [{ id: 'routines', title: 'Routines', icon: 'Clock' }];
     const entity = entities.find(e => e.id === id);
     if (!entity) return [];
     const parts: any[] = [{ id: entity.id, title: entity.title, icon: entity.icon }];
@@ -825,7 +827,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   };
 
   /** Main pages live in the sidebar nav — they never appear as tabs in the strip. */
-  const isMainPageTab = (id: string) => id === 'dashboard' || id === 'chat' || id === 'tracker' || id === 'plugins';
+  const isMainPageTab = (id: string) => id === 'dashboard' || id === 'chat' || id === 'tracker' || id === 'plugins' || id === 'routines';
   const visibleTabIds = openTabIds.filter(id => !isMainPageTab(id));
 
   const readModeStates = useStore(s => s.readModeStates);
@@ -837,6 +839,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     else if (tabId === 'chat') title = isTempChat ? 'Temporary Chat' : 'Chat';
     else if (tabId === 'tracker') title = 'Tasks';
     else if (tabId === 'plugins') title = 'Plugins';
+    else if (tabId === 'routines') title = 'Routines';
     else if (!entity && deletedPages[tabId]) title = deletedPages[tabId].title;
     const deleted = deletedPages[tabId];
     Icon = entity
@@ -1148,7 +1151,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
                         <div className="flex items-center gap-1 shrink-0">
                           {(() => {
-                            const hasOptions = !!tabId && !!entities.find(e => e.id === tabId) && !['dashboard', 'chat', 'tracker', 'brain', 'plugins'].includes(tabId);
+                            const hasOptions = !!tabId && !!entities.find(e => e.id === tabId) && !['dashboard', 'chat', 'tracker', 'brain', 'plugins', 'routines'].includes(tabId);
                             return (
                               <div
                                 className="flex items-center justify-center overflow-hidden shrink-0 transition-[width,opacity] duration-200 ease-out"

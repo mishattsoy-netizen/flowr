@@ -1182,7 +1182,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           <div className="flex flex-col items-center gap-1 w-full px-3 mt-1 mb-0.5 flex-none">
             {(() => {
               const eff = storeHydrated ? activeEntityId : inferredEntityId;
-              const onChat = eff === 'chat' || eff === 'brain';
+              const onChat = eff === 'chat' || eff === 'brain' || eff === 'routines';
               const onTracker = eff === 'tracker';
               return (
                 <>
@@ -1197,6 +1197,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     <>
                       <RailButton label="New chat" icon={Plus} onClick={() => { clearSelectedSidebarIds(); startNewChat(); }} />
                       <RailButton label="Memory" icon={LibraryBig} active={eff === 'brain'} onClick={() => { selectSidebarMainPage('brain'); clearSelectedSidebarIds(); }} />
+                      <RailButton label="Routines" icon={Clock} active={eff === 'routines'} onClick={() => { selectSidebarMainPage('routines'); clearSelectedSidebarIds(); }} />
                     </>
                   ) : onTracker && false ? (
                     <>
@@ -1482,7 +1483,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 // Pill index must mirror the tab rendering below: Home (index 0, Tasks lives
                 // inside it) and — when visible — Chat (index 1).
                 const getTabForId = (id: string | null) => {
-                  if (chatNavVisible && (id === 'chat' || id === 'brain')) return 1;
+                  if (chatNavVisible && (id === 'chat' || id === 'brain' || id === 'routines')) return 1;
                   return 0;
                 };
                 const effectiveEntityId = storeHydrated ? activeEntityId : inferredEntityId;
@@ -1621,6 +1622,24 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         ) : null}
                       </span>
                     </button>
+                    <button
+                      data-tour-id="routines-toggle"
+                      onClick={() => {
+                        clearSelectedSidebarIds();
+                        selectSidebarMainPage('routines');
+                      }}
+                      className={cn(
+                        "sidebar-item-row flex items-center w-full cursor-pointer select-none rounded-[8px] pl-[10px] pr-[4px] h-8 group border border-transparent",
+                        activeEntityId === 'routines'
+                          ? "bg-[var(--bone-10)] text-[var(--bone-100)]"
+                          : "text-[var(--bone-70)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
+                      )}
+                    >
+                      <Clock strokeWidth={2} className="w-[18px] h-[18px]" />
+                      <span className="ml-[7px] flex flex-1 items-center justify-between gap-[6px] text-left text-[15px] tracking-wide">
+                        Routines
+                      </span>
+                    </button>
                         </>
                       );
                     })()}
@@ -1664,7 +1683,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         />
                       </div>
                       <h3 className="text-[14px] font-semibold text-[var(--bone-100)] mb-1">
-                        {activeEntityId === 'brain' ? "Memory is part of Pro" : "Flowr AI is part of Pro"}
+                        {activeEntityId === 'brain' ? "Memory is part of Pro" : activeEntityId === 'routines' ? "Routines is part of Pro" : "Flowr AI is part of Pro"}
                       </h3>
                       <p className="text-[11.5px] text-[var(--bone-60)] leading-relaxed mb-4 max-w-[190px]">
                         Upgrade to bring AI capabilities into your workspace.

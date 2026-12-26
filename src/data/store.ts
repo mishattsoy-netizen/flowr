@@ -3,9 +3,6 @@ import { persist } from 'zustand/middleware';
 // Cloud persistence (Supabase sync / chat / canvas sync) was removed in the fork.
 // Local no-op stubs for the legacy calls live right below the imports and go away
 // when the data layer moves to the vault API (Slice 2).
-import { generateGroupId } from '@/lib/groupUtils';
-import { resolvePoints } from '@/lib/geometry/resolvePoints';
-import { nextZIndex, byZIndexAscending } from '@/lib/canvas/zOrder';
 import {
   buildHeaderOrder,
   chatKeysFromHeaderOrder,
@@ -62,8 +59,6 @@ const updateConversationFavorite = noopAsync;
 const deleteConversationFromDB = noopAsync;
 const fetchMessages = async (..._a: any[]): Promise<any[]> => [];
 const insertMessage = noopAsync;
-const upsertCanvasBlock = (..._a: any[]): void => undefined;
-const deleteCanvasBlockFromDB = (..._a: any[]): void => undefined;
 const markForPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const clearPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const saveEntity = async (_e: any): Promise<void> => undefined;
@@ -104,7 +99,7 @@ const DEFAULT_DASHBOARD_LAYOUT: WidgetConfig[] = [
 // System surfaces that are not note/entity-scoped chat sessions.
 // Include 'brain' (the Memory page) so temp/new chat while on Memory shares the
 // same bucket as the chat page (not a separate sid keyed by "brain").
-const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain', 'plugins'];
+const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain', 'plugins', 'routines'];
 
 // ── Split v2 column history (5l.2) ─────────────────────────────────────────────
 export type ColumnHist = { stack: string[]; idx: number };
@@ -169,7 +164,6 @@ export const useStore = create<AppState>()(
     (set, get) => ({
       entities: [],
       tasks: [],
-      blocks: [],
       vaultReady: false,
       vaultInfo: null,
       isChatHistoryLoading: false,
@@ -464,20 +458,20 @@ export const useStore = create<AppState>()(
             // as the last split layout (splitChatSide). When the current view is chat, pick the last
             // opened workspace tab for the workspace column instead.
             const chatSide: 'left' | 'right' = state.splitChatSide === 'left' ? 'left' : 'right';
-            let workspaceId = state.activeEntityId === 'brain'
-              ? 'brain'
+            let workspaceId = state.activeEntityId === 'brain' || state.activeEntityId === 'routines'
+              ? state.activeEntityId
               : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
             if (workspaceId === 'chat') {
-              workspaceId = [...state.openTabIds].reverse().find((id) => id !== 'chat' && id !== 'brain') ?? 'dashboard';
+              workspaceId = [...state.openTabIds].reverse().find((id) => id !== 'chat' && id !== 'brain' && id !== 'routines') ?? 'dashboard';
             }
-            if (workspaceId === 'brain' && !nextTabs.includes('brain')) nextTabs.push('brain');
+            if ((workspaceId === 'brain' || workspaceId === 'routines') && !nextTabs.includes(workspaceId)) nextTabs.push(workspaceId);
             leftId = chatSide === 'left' ? 'chat' : workspaceId;
             rightId = chatSide === 'left' ? workspaceId : 'chat';
             isPinned = false;
           }
 
           const isColumnId = (id: string | null) =>
-            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || id === 'chat' || state.entities.some(e => e.id === id));
+            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || id === 'routines' || id === 'chat' || state.entities.some(e => e.id === id));
           const leftIsReal = isColumnId(leftId);
           const rightIsReal = isColumnId(rightId);
           if (!leftIsReal && !rightIsReal) {
@@ -486,8 +480,8 @@ export const useStore = create<AppState>()(
 
           // Focus the split column that holds the view the user was on before toggling, so the
           // sidebar Home/Chat pill does not flip to the opposite column.
-          const currentViewId = state.activeEntityId === 'brain'
-            ? 'brain'
+          const currentViewId = state.activeEntityId === 'brain' || state.activeEntityId === 'routines'
+            ? state.activeEntityId
             : (state.activeEntityId ?? state.activeTabId);
           let nextActiveColumn: 'left' | 'right' = state.splitActiveColumn === 'right' ? 'right' : 'left';
           if (currentViewId && currentViewId === leftId) nextActiveColumn = 'left';
@@ -2203,7 +2197,7 @@ export const useStore = create<AppState>()(
 
         // Update Recent Entities (exclude dashboard)
         let nextRecent = [...state.recentEntityIds];
-        if (id && id !== 'dashboard' && id !== 'brain' && id !== 'tracker') {
+        if (id && id !== 'dashboard' && id !== 'brain' && id !== 'tracker' && id !== 'routines') {
           nextRecent = [id, ...nextRecent.filter(rid => rid !== id)].slice(0, 10);
           
         }
@@ -2244,12 +2238,12 @@ export const useStore = create<AppState>()(
         }
 
         // Memory / Brain page: a full-width page like Chat/Tasks (single column).
-        if (id === 'brain') {
+        if (id === 'brain' || id === 'routines') {
           // Main pages never get tabs; all header tabs unfocus.
           set({
             openTabIds: nextTabs,
             activeTabId: null,
-            activeEntityId: 'brain',
+            activeEntityId: id,
             recentEntityIds: nextRecent,
             splitViewActive: false,
             splitViewLeftId: null,
@@ -2258,7 +2252,7 @@ export const useStore = create<AppState>()(
             columnHistory: emptyColumnHistory(),
           });
           const newHistory = state.navigationHistory.slice(0, state.historyIndex + 1);
-          newHistory.push('brain');
+          newHistory.push(id);
           set({ navigationHistory: newHistory, historyIndex: newHistory.length - 1 });
           return;
         }
@@ -2969,291 +2963,6 @@ export const useStore = create<AppState>()(
 
       addEmptyTag: (id: string) => set((state) => ({ entities: state.entities.map(e => e.id === id ? { ...e, tags: [...(e.tags ?? []), ''], lastModified: Date.now() } : e) })),
 
-      addCanvasBlock: (block: EditorBlock) => {
-        // New elements land on top of whatever else is on this canvas — matches every drawing
-        // tool's convention. Scoped to canvasId: a block's zIndex only competes against siblings
-        // on the same canvas, never across canvases.
-        const withZ = block.zIndex != null ? block : {
-          ...block,
-          zIndex: nextZIndex(get().blocks.filter(b => b.canvasId === block.canvasId)),
-        };
-        set((state) => ({
-          blocks: [...state.blocks, withZ]
-        }));
-        const canvas = get().entities.find(e => e.id === withZ.canvasId);
-        if (canvas && canvas.syncMode !== 'local-only') {
-          upsertCanvasBlock(withZ, undefined);
-        }
-      },
-      updateCanvasBlock: (id: string, updates: Partial<EditorBlock>) => {
-        set((state) => ({
-          blocks: state.blocks.map(b => b.id === id ? { ...b, ...updates } : b)
-        }));
-        const block = get().blocks.find(b => b.id === id);
-        if (block && block.canvasId) {
-          const canvas = get().entities.find(e => e.id === block.canvasId);
-          if (canvas && canvas.syncMode !== 'local-only') {
-            upsertCanvasBlock(block, undefined);
-          }
-        }
-      },
-      updateCanvasBlocks: (batch: { id: string; updates: Partial<EditorBlock> }[]) => {
-        set((state) => {
-          const map = new Map(batch.map(u => [u.id, u.updates]));
-          return {
-            blocks: state.blocks.map(b => {
-              const up = map.get(b.id);
-              return up ? { ...b, ...up } : b;
-            })
-          };
-        });
-        batch.forEach(({ id }) => {
-          const block = get().blocks.find(b => b.id === id);
-          if (block && block.canvasId) {
-            const canvas = get().entities.find(e => e.id === block.canvasId);
-            if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(block, undefined);
-            }
-          }
-        });
-      },
-      deleteCanvasBlock: (id: string) => {
-        const block = get().blocks.find(b => b.id === id);
-        const all = get().blocks;
-        const dependents = all.filter(b =>
-          b.startBinding?.blockId === id || b.endBinding?.blockId === id
-        );
-        const rewritten = new Map<string, Partial<EditorBlock>>();
-        for (const dep of dependents) {
-          const resolved = resolvePoints(dep, all);
-          const upd: Partial<EditorBlock> = {};
-          if (dep.startBinding?.blockId === id) {
-            upd.startBinding = undefined;
-            if (resolved.length > 0) upd.points = [resolved[0], ...(dep.points ?? [])];
-          }
-          if (dep.endBinding?.blockId === id) {
-            upd.endBinding = undefined;
-            const base = (upd.points ?? dep.points ?? []);
-            if (resolved.length > 1) upd.points = [...base, resolved[resolved.length - 1]];
-          }
-          rewritten.set(dep.id, upd);
-        }
-        // Deleting a container (shape/arrow) also deletes its bound label, if any.
-        const boundLabel = all.find(b => b.type === 'text' && b.containerId === id);
-        set((state) => ({
-          blocks: state.blocks
-            .filter(b => b.id !== id && b.id !== boundLabel?.id)
-            .map(b => rewritten.has(b.id) ? { ...b, ...rewritten.get(b.id) } : b)
-        }));
-        rewritten.forEach((_upd, depId) => {
-          const dep = get().blocks.find(b => b.id === depId);
-          if (dep && dep.canvasId) {
-            const canvas = get().entities.find(e => e.id === dep.canvasId);
-            if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(dep, undefined);
-            }
-          }
-        });
-        if (block && block.canvasId) {
-          const canvas = get().entities.find(e => e.id === block.canvasId);
-          if (canvas && canvas.syncMode !== 'local-only') {
-            deleteCanvasBlockFromDB(id);
-          }
-        }
-        if (boundLabel && boundLabel.canvasId) {
-          const labelCanvas = get().entities.find(e => e.id === boundLabel.canvasId);
-          if (labelCanvas && labelCanvas.syncMode !== 'local-only') {
-            deleteCanvasBlockFromDB(boundLabel.id);
-          }
-        }
-      },
-      replaceCanvasBlocks: (canvasId: string, blocks: EditorBlock[]) => {
-        const existing = get().blocks.filter(b => b.canvasId === canvasId);
-        const incoming = blocks.map(b => ({ ...b, canvasId }));
-
-        // Skip the write if the incoming set is structurally equal to what's already
-        // there — this is what prevents an external .flowr edit that merely echoes
-        // back the current state (e.g. a round-trip re-save) from looping back into
-        // another local-file write.
-        const normalize = (list: EditorBlock[]) =>
-          JSON.stringify(
-            [...list]
-              .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-              .map(b => ({ ...b, canvasId: undefined }))
-          );
-        if (normalize(existing) === normalize(incoming)) {
-          return;
-        }
-
-        set((state) => ({
-          blocks: [...state.blocks.filter(b => b.canvasId !== canvasId), ...incoming]
-        }));
-      },
-      moveCanvasFrame: (frameId: string, deltaX: number, deltaY: number) => {
-        set((state) => ({
-          blocks: state.blocks.map(b => {
-            if (b.id === frameId) {
-              return { ...b, x: (b.x || 0) + deltaX, y: (b.y || 0) + deltaY };
-            }
-            if (b.parentId === frameId) {
-              return { ...b, x: (b.x || 0) + deltaX, y: (b.y || 0) + deltaY };
-            }
-            return b;
-          })
-        }));
-
-        const frameBlock = get().blocks.find(b => b.id === frameId);
-        if (frameBlock && frameBlock.canvasId) {
-          const canvas = get().entities.find(e => e.id === frameBlock.canvasId);
-          if (canvas && canvas.syncMode !== 'local-only') {
-            upsertCanvasBlock(frameBlock, undefined);
-
-            const childBlocks = get().blocks.filter(b => b.parentId === frameId);
-            childBlocks.forEach(b => {
-              upsertCanvasBlock(b, undefined);
-            });
-          }
-        }
-      },
-      moveCanvasSection: (sectionId: string, deltaX: number, deltaY: number) => {
-        get().moveCanvasFrame(sectionId, deltaX, deltaY);
-      },
-
-      // ─── Frame & Group actions ────────────────────────────────
-
-      groupBlocks: (ids: string[]) => {
-        const groupId = generateGroupId();
-        set((s) => ({
-          blocks: s.blocks.map((b) =>
-            ids.includes(b.id) ? { ...b, groupId } : b,
-          ),
-        }));
-        // Persist each updated block
-        ids.forEach((id) => {
-          const block = get().blocks.find((b) => b.id === id);
-          if (block && block.canvasId) {
-            const canvas = get().entities.find((e) => e.id === block.canvasId);
-            if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(block, undefined);
-            }
-          }
-        });
-        return groupId;
-      },
-
-      ungroupBlocks: (groupId: string) => {
-        const members = get().blocks.filter((b) => b.groupId === groupId);
-        set((s) => ({
-          blocks: s.blocks.map((b) =>
-            b.groupId === groupId
-              ? (({ groupId: _g, ...rest }) => rest)(b)
-              : b,
-          ),
-        }));
-        // Persist each updated block
-        members.forEach((b) => {
-          if (b.canvasId) {
-            const canvas = get().entities.find((e) => e.id === b.canvasId);
-            if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(b, undefined);
-            }
-          }
-        });
-      },
-
-      // Clones the given blocks (plus each one's bound label, Task 7) into new blocks with
-      // fresh ids, remapping every internal relationship — containerId, groupId, parentId
-      // (section/frame membership, Task 8), and startBinding/endBinding (Tasks 3-5) — so the
-      // copies form a self-consistent island. Bindings whose target lies OUTSIDE the copied
-      // set are dropped (the original binding target isn't being duplicated, so pointing a
-      // clone's binding at it would make two arrows share one endpoint unexpectedly).
-      // Returns the top-level (non-label) new ids, in the same order as `ids`.
-      duplicateBlocks: (ids: string[], offset?: { dx: number; dy: number }) => {
-        const state = get();
-        const dx = offset?.dx ?? 0;
-        const dy = offset?.dy ?? 0;
-        const idSet = new Set(ids);
-
-        // Source set = requested blocks + each one's bound label (labels aren't independently
-        // selectable, so they wouldn't otherwise be included).
-        const src: EditorBlock[] = [];
-        const seen = new Set<string>();
-        ids.forEach((id) => {
-          const b = state.blocks.find((x) => x.id === id);
-          if (b && !seen.has(b.id)) { seen.add(b.id); src.push(b); }
-        });
-        // Everything appended past this index is a bound label, not an independently ordered block.
-        const requestedCount = src.length;
-        state.blocks.forEach((b) => {
-          if (b.type === 'text' && b.containerId && idSet.has(b.containerId) && !seen.has(b.id)) {
-            seen.add(b.id);
-            src.push(b);
-          }
-        });
-
-        const idMap = new Map<string, string>(src.map((b) => [b.id, generateId()]));
-        const groupIdMap = new Map<string, string>();
-        src.forEach((b) => {
-          if (b.groupId && !groupIdMap.has(b.groupId)) {
-            groupIdMap.set(b.groupId, generateGroupId());
-          }
-        });
-        const remapBinding = (bd?: import('./store.types').ArrowBinding) =>
-          bd && idMap.has(bd.blockId) ? { ...bd, blockId: idMap.get(bd.blockId)! } : undefined;
-
-        // Clones land on top, like any newly created block — spreading `...b` would otherwise
-        // inherit the original's exact zIndex, and an Alt-drag clone tied with its original can
-        // never be reordered relative to it (swapping two equal values is a visual no-op).
-        // The counter is per canvasId and advances within this batch, so N clones get N distinct
-        // ascending values rather than all sharing one stale "next".
-        // Values are handed out in the SOURCES' z-order, not in `ids`/selection order, so the
-        // clones keep the sources' relative stacking (duplicating a front block and a back block
-        // must not flip which one paints on top). Bound labels aren't z-ordered against shapes —
-        // the shape layer sorts only `type === 'shape'` — so they keep their existing position at
-        // the tail and just take whatever comes next.
-        const nextZByCanvas = new Map<string, number>();
-        const takeZIndex = (canvasId: string | undefined) => {
-          const key = canvasId ?? '';
-          const z = nextZByCanvas.get(key)
-            ?? nextZIndex(state.blocks.filter((x) => (x.canvasId ?? '') === key));
-          nextZByCanvas.set(key, z + 1);
-          return z;
-        };
-        const zBySourceId = new Map<string, number>();
-        [
-          ...src.slice(0, requestedCount).sort(byZIndexAscending),
-          ...src.slice(requestedCount),
-        ].forEach((b) => zBySourceId.set(b.id, takeZIndex(b.canvasId)));
-
-        const clones: EditorBlock[] = src.map((b) => ({
-          ...b,
-          id: idMap.get(b.id)!,
-          zIndex: zBySourceId.get(b.id)!,
-          x: (b.x ?? 0) + dx,
-          y: (b.y ?? 0) + dy,
-          points: b.points ? b.points.map(([px, py]) => [px + dx, py + dy] as [number, number]) : b.points,
-          containerId: b.containerId ? (idMap.get(b.containerId) ?? b.containerId) : undefined,
-          groupId: b.groupId ? groupIdMap.get(b.groupId) : undefined,
-          parentId: b.parentId && idMap.has(b.parentId) ? idMap.get(b.parentId) : b.parentId,
-          startBinding: remapBinding(b.startBinding),
-          endBinding: remapBinding(b.endBinding),
-        }));
-
-        set((s) => ({ blocks: [...s.blocks, ...clones] }));
-
-        clones.forEach((clone) => {
-          if (clone.canvasId) {
-            const canvas = get().entities.find((e) => e.id === clone.canvasId);
-            if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(clone, undefined);
-            }
-          }
-        });
-
-        // Return only the top-level clone ids (exclude bound labels), preserving input order.
-        return ids.map((id) => idMap.get(id)).filter((x): x is string => !!x);
-      },
-
       toggleFavorite: (id) => set((state) => ({ favoriteIds: state.favoriteIds.includes(id) ? state.favoriteIds.filter(fid => fid !== id) : [...state.favoriteIds, id] })),
 
       toggleCollapsed: (id) => set((state) => ({ collapsedIds: state.collapsedIds.includes(id) ? state.collapsedIds.filter(cid => cid !== id) : [...state.collapsedIds, id] })),
@@ -3345,9 +3054,7 @@ export const useStore = create<AppState>()(
       syncToolResults: (toolResults) => {
         if (!toolResults || !Array.isArray(toolResults) || toolResults.length === 0) return;
         const currentEntities = get().entities;
-        const currentBlocks = get().blocks;
         let entitiesUpdated = false;
-        let blocksUpdated = false;
 
         for (const tr of toolResults) {
           // Deduplicate: skip if we already processed this exact tool call
@@ -3497,7 +3204,8 @@ export const useStore = create<AppState>()(
               if (item.type === 'task') {
                 get().deleteTask(item.id);
               } else if (item.type === 'canvas_block') {
-                get().deleteCanvasBlock(item.id);
+                // Canvas shapes live in the per-canvas engine store (whiteboard S1) — nothing to delete here.
+                continue;
               } else {
                 // entity (note, folder, canvas)
                 get().deleteEntity(item.id);
@@ -3549,8 +3257,6 @@ export const useStore = create<AppState>()(
       sortEntities: (criteria) => set((s) => ({ entities: [...s.entities].sort((a, b) => criteria === 'title' ? a.title.localeCompare(b.title) : (b.lastModified || 0) - (a.lastModified || 0)) })),
 
       sortTasks: (criteria) => set((s) => ({ tasks: [...s.tasks].sort((a, b) => criteria === 'title' ? a.title.localeCompare(b.title) : new Date(b.dueDate || 0).getTime() - new Date(a.dueDate || 0).getTime()) })),
-
-      updateBlockPosition: (id, x, y) => set((state) => ({ blocks: state.blocks.map(b => b.id === id ? { ...b, x, y } : b) })),
 
       setTasks: (tasks) => set({ tasks }),
 
@@ -3837,9 +3543,9 @@ export const useStore = create<AppState>()(
         pendingModeWrites: state.pendingModeWrites,
         hiddenTaskFilterFolderIds: state.hiddenTaskFilterFolderIds,
 
-        activeEntityId: state.activeEntityId === 'brain' ? 'dashboard' : state.activeEntityId,
-        activeTabId: state.activeTabId === 'brain' ? 'dashboard' : state.activeTabId,
-        openTabIds: state.openTabIds.filter(id => id !== 'brain'),
+        activeEntityId: state.activeEntityId === 'brain' || state.activeEntityId === 'routines' ? 'dashboard' : state.activeEntityId,
+        activeTabId: state.activeTabId === 'brain' || state.activeTabId === 'routines' ? 'dashboard' : state.activeTabId,
+        openTabIds: state.openTabIds.filter(id => id !== 'brain' && id !== 'routines'),
         headerTabOrder: state.headerTabOrder,
 
         favoriteIds: state.favoriteIds,
@@ -3859,14 +3565,14 @@ export const useStore = create<AppState>()(
         // already coerced back to 'dashboard', desyncing sidebar vs content.
         // Close split view entirely in that case, matching activeEntityId's
         // own 'brain' coercion above.
-        splitViewActive: (state.splitViewLeftId === 'brain' || state.splitViewRightId === 'brain') ? false : state.splitViewActive,
+        splitViewActive: (state.splitViewLeftId === 'brain' || state.splitViewRightId === 'brain' || state.splitViewLeftId === 'routines' || state.splitViewRightId === 'routines') ? false : state.splitViewActive,
         // These two were missing from the persist allowlist while
         // splitViewActive was present — so split view would re-open after a
         // refresh with both columns empty (the ids restored to their null
         // default). They're already part of the cloud ui_state sync, so
         // persisting them locally too is consistent with that intent.
-        splitViewLeftId: state.splitViewLeftId === 'brain' ? null : state.splitViewLeftId,
-        splitViewRightId: state.splitViewRightId === 'brain' ? null : state.splitViewRightId,
+        splitViewLeftId: state.splitViewLeftId === 'brain' || state.splitViewLeftId === 'routines' ? null : state.splitViewLeftId,
+        splitViewRightId: state.splitViewRightId === 'brain' || state.splitViewRightId === 'routines' ? null : state.splitViewRightId,
         splitChatSide: state.splitChatSide,
         sidebarTab: state.sidebarTab,
         splitViewPosition: state.splitViewPosition,

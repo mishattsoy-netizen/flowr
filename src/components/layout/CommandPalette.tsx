@@ -10,7 +10,7 @@ import { Tooltip } from './Tooltip';
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
-  MessageCircle, Settings2, LibraryBig, Home, Plug, FolderPlus,
+  MessageCircle, Settings2, LibraryBig, Home, Plug, FolderPlus, Clock,
 } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 
@@ -220,6 +220,7 @@ export function CommandPalette() {
       { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: undefined as string | undefined, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
       { id: 'chat', label: 'Go to chat', description: 'Chat page', color: undefined as string | undefined, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },
       { id: 'memory', label: 'Open memory', description: 'Memory & brain', color: undefined as string | undefined, Icon: LibraryBig as IconType, shortcut: '/memory', aliases: ['brain'], run: () => { setActiveEntityId('brain'); close(); } },
+      { id: 'routines', label: 'Open routines', description: 'Scheduled prompts', color: undefined as string | undefined, Icon: Clock as IconType, shortcut: '/routines', aliases: ['scheduled'], run: () => { setActiveEntityId('routines'); close(); } },
       { id: 'plugins', label: 'Open plugins', description: 'Plugins & skills', color: undefined as string | undefined, Icon: Plug as IconType, shortcut: '/plugins', aliases: ['skills'], run: () => { setActiveEntityId('plugins'); close(); } },
       { id: 'dashboard', label: 'Go to home', description: 'Dashboard', color: undefined as string | undefined, Icon: Home as IconType, shortcut: '/dashboard', aliases: [], run: () => { setActiveEntityId('dashboard'); close(); } },
       { id: 'settings', label: 'Open settings', description: 'Application settings', color: undefined as string | undefined, Icon: Settings2 as IconType, shortcut: '/settings', aliases: [], run: () => { openModal({ kind: 'settings' }); close(); } },

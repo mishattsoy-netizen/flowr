@@ -110,7 +110,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
         const state = useStore.getState();
         const vaultPath = state.vaultInfo?.path;
         if (vaultPath && useStore.getState().vaultInfo?.exists) {
-          const valid = new Set<string>(['dashboard', 'chat', 'tracker', 'settings', 'brain', 'plugins']);
+          const valid = new Set<string>(['dashboard', 'chat', 'tracker', 'settings', 'brain', 'routines', 'plugins']);
           for (const e of state.entities) valid.add(e.id);
           const target = resolveStartupEntityId(rt.startupView, readLastEntity(vaultPath), valid);
           if (target && target !== useStore.getState().activeEntityId) useStore.getState().setActiveEntityId(target);

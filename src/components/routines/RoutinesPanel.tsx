@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Pause, Play, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { readUiCache, writeUiCache } from '@/lib/ui/swrCache'
 
 export interface RoutineView {
   id: string
@@ -13,6 +15,13 @@ export interface RoutineView {
   lastRunAt?: string
   lastStatus?: 'ok' | 'error'
   lastError?: string
+}
+
+const CACHE_KEY = 'routines.list'
+
+interface RoutinesCache {
+  routines: RoutineView[]
+  defaultTgChat: string
 }
 
 const INPUT =
@@ -31,9 +40,13 @@ function relTime(iso?: string): string {
   return d.toLocaleDateString()
 }
 
-/** Routines page under Memory (scheduled agent prompts / connector calls, ticks every 20s in the connector runtime). */
-export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?: string; createNonce?: number; onCount?: (n: number) => void }) {
-  const [routines, setRoutines] = useState<RoutineView[] | null>(null)
+/** Routines list + composer (scheduled agent prompts / connector calls, ticks every 20s in the connector runtime). */
+export function RoutinesPanel({ query = '', createNonce = 0 }: { query?: string; createNonce?: number }) {
+  // Seed from the last render so reopening the page paints content immediately;
+  // the effect below still refetches and quietly replaces it with fresh data.
+  const [routines, setRoutines] = useState<RoutineView[] | null>(
+    () => readUiCache<RoutinesCache>(CACHE_KEY)?.routines ?? null,
+  )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -43,7 +56,9 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
   const [prompt, setPrompt] = useState('')
   const [notifyTg, setNotifyTg] = useState(false)
   const [notifyChat, setNotifyChat] = useState('')
-  const [defaultTgChat, setDefaultTgChat] = useState('')
+  const [defaultTgChat, setDefaultTgChat] = useState(
+    () => readUiCache<RoutinesCache>(CACHE_KEY)?.defaultTgChat ?? '',
+  )
   const nameRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -64,15 +79,15 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
       if (!r.ok) throw new Error(j.error || 'failed to load routines')
       const list = j.routines ?? []
       setRoutines(list)
-      onCount?.(list.length)
       const tg = j.connectors?.find((c) => c.kind === 'telegram' && c.enabled !== false)
       const firstAllow = (tg?.config?.allow ?? []).map(String).filter(Boolean)[0] ?? ''
       setDefaultTgChat(firstAllow)
+      writeUiCache<RoutinesCache>(CACHE_KEY, { routines: list, defaultTgChat: firstAllow })
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
-  }, [onCount])
+  }, [])
 
   useEffect(() => {
     void refresh()
@@ -118,7 +133,18 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
       ) : null}
 
       {routines === null ? (
-        <div className="text-[13px] text-[var(--bone-60)]">Loading routines…</div>
+        <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading routines">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] px-4 py-3"
+            >
+              <Skeleton className="h-4 w-1/3 rounded-[6px]" />
+              <Skeleton className="mt-2 h-3 w-2/3 rounded-[6px]" />
+              <Skeleton className="mt-1.5 h-3 w-1/4 rounded-[6px]" />
+            </div>
+          ))}
+        </div>
       ) : shown.length === 0 ? (
         <div className="rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5 text-[13px] text-[var(--bone-60)]">
           {query.trim()

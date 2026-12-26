@@ -10,7 +10,7 @@
 export const SPLIT_MIN_PCT = 30
 export const SPLIT_MAX_PCT = 70
 export const SPLIT_HIDE_THRESHOLD_PCT = 25
-export const WIDE_MAIN_PAGE_IDS = new Set(['brain', 'dashboard', 'plugins', 'tracker'])
+export const WIDE_MAIN_PAGE_IDS = new Set(['brain', 'dashboard', 'plugins', 'tracker', 'routines'])
 export const WIDE_MAIN_PAGE_MIN_PCT = 50
 export const WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT = 40
 

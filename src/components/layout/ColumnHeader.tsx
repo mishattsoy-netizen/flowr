@@ -5,7 +5,7 @@ import { useTabPreview } from '@/components/layout/TabPreview';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
-import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Globe, BookOpen } from 'lucide-react';
+import { X, Shrink, ArrowLeftRight, FileText, Frame, Folder, Home, MessageCircle, ListTodo, MoreVertical, Plus, Search, PanelLeftOpen, RotateCcw, LibraryBig, Globe, BookOpen, Clock } from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -80,6 +80,7 @@ function getTitleAndIcon(
   }
   if (entityId === 'tracker') return { title: 'Tasks', Icon: ListTodo };
   if (entityId === 'brain') return { title: 'Memory', Icon: LibraryBig };
+  if (entityId === 'routines') return { title: 'Routines', Icon: Clock };
   if (entityId === 'browser') return { title: 'Browser', Icon: Globe };
   const entity = entities.find(e => e.id === entityId);
   if (entity) {
@@ -158,7 +159,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
         height: BAR_H,
         paddingLeft: (!isDesktopEnv && isSidebarCollapsed && column === 'left')
           ? 12
-          : (entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'browser')
+          : (entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'routines' || entityId === 'browser')
             ? (isDesktopEnv ? 30 : 20)
             : 10,
         paddingRight: 12
@@ -179,7 +180,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           <div
             className={cn(
               "flex items-center gap-1 shrink-0 z-10",
-              (entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'browser') ? "mr-[1px]" : "mr-[2px]"
+              (entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'routines' || entityId === 'browser') ? "mr-[1px]" : "mr-[2px]"
             )}
           >
             <button
@@ -194,7 +195,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
             >
               <Search className="w-4 h-4" />
             </button>
-            {!(entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'browser') && (
+            {!(entityId === 'dashboard' || entityId === 'tracker' || entityId === 'chat' || entityId === 'brain' || entityId === 'routines' || entityId === 'browser') && (
               <div className="w-[1px] h-4 bg-[var(--bone-10)] ml-1 mr-0 shrink-0" />
             )}
           </div>
@@ -205,7 +206,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
               (on top of the row's 6px gap) lands only between this group and
               the tab, matching the button's own centered top/bottom margin
               ((BAR_H - buttonSize) / 2 = 7px on web) for aligned corners. */}
-          {(entityId !== 'dashboard' && entityId !== 'chat' && entityId !== 'tracker' && entityId !== 'brain' && entityId !== 'browser') && (
+          {(entityId !== 'dashboard' && entityId !== 'chat' && entityId !== 'tracker' && entityId !== 'brain' && entityId !== 'routines' && entityId !== 'browser') && (
             <div className="flex items-center gap-1 h-full shrink-0 mr-[1px]">
               <Tooltip content="More Options">
                 <button
@@ -306,7 +307,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           })() : null}
 
           {/* New Entity Button (next to active tab) — chat columns have their own chat header controls */}
-          {entityId !== 'brain' && entityId !== 'chat' && entityId !== 'browser' && (
+          {entityId !== 'brain' && entityId !== 'routines' && entityId !== 'chat' && entityId !== 'browser' && (
             <Tooltip content="Open in column">
               <button
                 aria-label="Open in column"
