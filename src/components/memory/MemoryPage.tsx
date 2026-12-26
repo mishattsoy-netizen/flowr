@@ -7,7 +7,6 @@ import {
   BookOpen,
   Brain,
   ChevronRight,
-  Sparkles,
   Check,
   LayoutGrid,
   LayoutList,
@@ -721,7 +720,7 @@ export function MemoryPage() {
                 onClick={() => { setAddOpen(false); startChatWithPrompt('Create a new memory about: '); }}
                 className="flowr-menu-item"
               >
-                <Sparkles className="h-4 w-4 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
+                <AIAvatar className="h-4 w-4 shrink-0" />
                 Create with AI
               </button>
             </div>

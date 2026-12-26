@@ -2,7 +2,8 @@
 
 import { useStore, AppTask, generateId } from '@/data/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Plus, LayoutGrid, Inbox, Check, ChevronDown, ArrowUpDown, ListFilter, GripVertical, Sparkles, Clock, ArrowDownAZ, Flag, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
+import { X, Plus, LayoutGrid, Inbox, Check, ChevronDown, ArrowUpDown, ListFilter, GripVertical, Clock, ArrowDownAZ, Flag, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
+import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { createPortal } from 'react-dom';
 import { SearchField } from '@/components/ui/search-field';
 import { getEntityIcon } from '@/data/icons';
@@ -32,9 +33,11 @@ const CHIP_ON = 'bg-[var(--brand-blue)] text-white';
 const CHIP_OFF = 'bg-[var(--bone-6)] text-[var(--bone-70)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]';
 
 type SortMode = 'manual' | 'automatic' | 'recently_added' | 'priority' | 'alphabetical';
+// AI-marked UI uses the Flowr brand AI star, never a generic sparkle icon.
+const AiGlyph = (({ className }: { className?: string; strokeWidth?: number }) => <AIAvatar className={className} />) as unknown as typeof Flag;
 const SORT_MODES: Array<{ id: SortMode; label: string; icon: typeof Flag }> = [
   { id: 'manual', label: 'Manual', icon: GripVertical },
-  { id: 'automatic', label: 'Smart', icon: Sparkles },
+  { id: 'automatic', label: 'Smart', icon: AiGlyph },
   { id: 'recently_added', label: 'Recently added', icon: Clock },
   { id: 'priority', label: 'Priority', icon: Flag },
   { id: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ },

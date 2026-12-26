@@ -6,7 +6,11 @@ import { OverlayScrollbar } from './OverlayScrollbar';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { Plus, MoreVertical, Trash2, ArrowUpDown, Check, GripVertical, Sparkles, Clock, ArrowDownAZ, Flag } from 'lucide-react';
+import { Plus, MoreVertical, Trash2, ArrowUpDown, Check, GripVertical, Clock, ArrowDownAZ, Flag } from 'lucide-react';
+import { AIAvatar } from '@/components/assistant/components/AIAvatar';
+
+/** AI-marked UI uses the Flowr brand AI star, never a generic sparkle icon. */
+const AiGlyph = (({ className }: { className?: string; strokeWidth?: number }) => <AIAvatar className={className} />) as unknown as typeof ArrowUpDown;
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { shouldShowEmptyState } from './dragLogic';
 import { Tooltip } from '@/components/layout/Tooltip';
@@ -170,7 +174,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
             >
               {([
                 { id: 'manual', label: 'Manual', icon: GripVertical },
-                { id: 'automatic', label: 'Smart', icon: Sparkles },
+                { id: 'automatic', label: 'Smart', icon: AiGlyph },
                 { id: 'recently_added', label: 'Recently added', icon: Clock },
                 { id: 'priority', label: 'Priority', icon: Flag },
                 { id: 'alphabetical', label: 'A to Z', icon: ArrowDownAZ },
