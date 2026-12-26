@@ -1,6 +1,6 @@
 # Agent vault management — scope
 
-**Status:** Slice 1 built (vault_list / vault_inspect / vault_create / vault_add + trusted-vault allowlist + Settings toggle + `vault-manager` skill). Slices 2–3 planned.
+**Status:** Slices 1–2 built (registry tools + trusted allowlist + Settings toggle; clone `vault_copy`; cross-vault `vault:` target on content + file tools; `vault-manager` skill). Slice 3 planned.
 
 ## Why
 
@@ -40,14 +40,14 @@ Approval box by default; its "Always allow" is the allowlist.
 | `vault_inspect` | always | no | inspect a folder: valid vault? what's wrong? overlap? counts |
 | `vault_create` | `app` | unless trusted | create + register a new vault without switching |
 | `vault_add` | `app` | unless trusted | register an existing folder; `repair: true` fixes `flowr.yaml`/folders first (backup) |
-| `vault_copy` *(slice 2)* | `app` | unless trusted | clone a vault to a new folder; chats excluded by default, `chats: true` includes them |
-| content tools + `vault` param *(slice 2)* | — | unless trusted | target another vault: read/list/search/write; `vault: "*"` searches all trusted vaults |
+| `vault_copy` | `app` | unless trusted | clone a vault to a new folder; chats excluded by default, `chats: true` includes them |
+| content + file tools + `vault` param | varies | unless trusted | `list_content` / `search_content` (`vault: "*"` = open + trusted) / `read_content` / `create_content` / `update_content` / `read_file` / `write_file` / `edit_file` / `list_files` target another registered vault |
 
 ## Slices
 
 **Slice 1 — registry management (built).** `vault_list`, `vault_inspect`, `vault_create`, `vault_add` (+ repair), trusted-vault flag + Settings toggle, `/api/vaults` action, prompt section + rule, `vault-manager` skill, tests (`tools/vaults.test.ts`, `/api/vaults/route.test.ts`).
 
-**Slice 2 — targeting + copy.** Optional `vault` target on content tools (resolved via a per-vault repo with the same path guards; approval/trust applies to non-open vaults), `search_content({vault:"*"})`, `vault_copy(from, to, {chats?: false})` (excludes `.flowr/cache`, index files, turn journals; refuses destination inside source / non-empty), `vault_manager` skill extended with import + clone + cross-vault copy flows.
+**Slice 2 — targeting + copy (built).** `resolveVaultTarget` (`tools/vaultTarget.ts`) adds the optional `vault` target to the five content tools and the four file tools: the target repo is built per vault (index rebuilt on first use so clones search fine), the same `safeVaultRel` / file-access guards apply to the target root, unknown/unreadable/overlapping targets are refused, and a non-open, non-trusted vault shows an approval card — "Allow once" grants that vault for the rest of the chat id, "Always allow" writes it to the trusted allowlist. `search_content({vault:"*"})` searches the open vault plus every trusted vault and reports skipped untrusted ones. `vault_copy(from, to, {chats?: false})` (registry `copyVault` + tool) clones a registered vault to a new/empty folder and registers it without switching: copies settings, notes, canvases, tasks, memories, brain, skills, plugins, design, profiles, assets, `.flowr/.env` and `.flowr/backups`; never `.git`, `.flowr/cache`, `.flowr/logs`, `.flowr/state`, `.flowr/locks` or the search index; `chats/` only with `chats: true`. Approval card shows file count + size; `vault-manager` skill updated (v2) with clone + cross-vault flows.
 
 **Slice 3 — deterministic import.** `vault_import` converter for a content library (md/txt/html → notes, images → assets, tables → tasks/canvas, extracted facts → memories) built on the same approval + trust model; `vault_create({from_folder})` shortcut.
 

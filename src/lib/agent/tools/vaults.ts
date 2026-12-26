@@ -8,6 +8,8 @@ import {
   checkExistingVault,
   checkNewVaultFolder,
   checkVaultOverlap,
+  copyVault,
+  copyVaultSummary,
   createVaultAt,
   isVaultTrusted,
   listVaults,
@@ -98,6 +100,26 @@ function inspectReport(rawPath: string): string {
     if (top.length) lines.push(`Top-level entries: ${top.join(', ')}${info.entryCount > top.length ? ', …' : ''}`)
   }
   return lines.join('\n')
+}
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Registered vault by display name, folder basename or absolute path. */
+function findRegisteredVault(raw: string): VaultListing | null {
+  const w = raw.trim()
+  if (!w) return null
+  const low = w.toLowerCase()
+  const looksLikePath = path.isAbsolute(w) || /^[a-zA-Z]:[\\/]/.test(w) || w.startsWith('~') || w.includes('\\') || w.includes('/')
+  const resolved = looksLikePath ? resolvePath(w) : ''
+  return (
+    listVaults().vaults.find(
+      (v) => (resolved && samePath(v.path, resolved)) || v.name.toLowerCase() === low || path.basename(v.path).toLowerCase() === low,
+    ) ?? null
+  )
 }
 
 function needsApproval(ctx: ToolContext, what: string): string | null {
@@ -277,5 +299,67 @@ export function vaultAdminTools(): ToolDef[] {
     },
   }
 
-  return [listTool, inspectTool, createTool, addTool]
+  const copyTool: ToolDef = {
+    name: 'vault_copy',
+    description:
+      "Clone a registered Flowr vault to a new folder on disk and add the copy to the vault list — the source vault and the open vault are unchanged. Copies settings (flowr.yaml), notes, canvases, tasks, memories, brain, skills, plugins, design systems, profiles, assets, .flowr/.env keys and .flowr/backups. Never copies .git, caches, logs, runtime state or the search index, and leaves chats out unless chats: true. The destination folder must be missing or empty and must not overlap another vault. The user approves a card with the exact paths and size first; 'Always allow' also trusts the new vault. For transferring chats into an existing vault later, copy items with read_content + create_content(vault) instead.",
+    parameters: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Source vault: registered vault name or absolute path.' },
+        to: { type: 'string', description: 'Absolute path for the new vault folder (missing or empty folder).' },
+        chats: { type: 'boolean', description: 'Also copy chats/ (off by default — chats stay out of a clone unless asked).' },
+      },
+      required: ['from', 'to'],
+      additionalProperties: false,
+    },
+    capability: 'app',
+    async execute(args, ctx) {
+      const fromRaw = str(args, 'from')
+      const toRaw = str(args, 'to')
+      if (!fromRaw || !toRaw) return errorResult('from (source vault name or path) and to (new folder path) are required.')
+      const src = findRegisteredVault(fromRaw)
+      if (!src) {
+        const names = listVaults()
+          .vaults.map((v) => `${v.name} (${v.path})`)
+          .join(', ')
+        return errorResult(`Unknown source vault "${fromRaw}". Registered vaults: ${names || '(none)'}. Call vault_list first.`)
+      }
+      if (!src.valid) return errorResult(`Source vault "${src.name}" is not readable right now (folder missing or flowr.yaml invalid) — run vault_inspect on ${src.path}.`)
+      const destResolved = resolvePath(toRaw)
+      const home = path.resolve(os.homedir())
+      if (destResolved === path.parse(destResolved).root || samePath(destResolved, home)) {
+        return errorResult('Pick a folder in the user\'s projects tree — never a drive root or the home folder itself.')
+      }
+      const overlap = checkVaultOverlap(toRaw)
+      if (overlap) return errorResult(overlap.message)
+      const toCheck = checkNewVaultFolder(toRaw)
+      if (!toCheck.ok) return errorResult(`Cannot copy the vault there — ${toCheck.rejection.message}`)
+      const chats = args.chats === true
+      const plan = copyVaultSummary(src.path, { chats })
+      let decision: Awaited<ReturnType<NonNullable<ToolContext['requestApproval']>>> | null = null
+      if (!isVaultTrusted(toCheck.path)) {
+        const missing = needsApproval(ctx, 'vault_copy')
+        if (missing) return missing
+        const req: ApprovalRequest = {
+          id: `vault_copy_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+          command: `vault_copy "${src.path}" "${toCheck.path}"${chats ? ' --chats' : ''}`,
+          prefix: 'vault_copy',
+          title: `Copy vault "${src.name}" to ${toCheck.path}?`,
+          note: `Copies ${plan.files} file${plan.files === 1 ? '' : 's'} (${fmtBytes(plan.bytes)}): settings, notes, canvases, tasks, memories, brain, skills, plugins, design, profiles, assets, .flowr/.env keys and backups. .git, caches, logs, runtime state and the search index stay out. ${chats ? 'Chats ARE included.' : 'Chats are left out (pass chats: true to include them).'} The source vault and the open vault are not changed.`,
+          description: `Clone vault "${src.name}" to ${toCheck.path}`,
+        }
+        decision = await ctx.requestApproval!(req)
+        if (decision !== 'allow_once' && decision !== 'allow_always') {
+          return errorResult('The user did not approve copying the vault — nothing was changed.')
+        }
+      }
+      const res = await copyVault(src.path, toCheck.path, { chats })
+      if (!res.ok) return errorResult(`Copy failed — ${res.rejection.message}`)
+      if (decision === 'allow_always') setVaultTrusted(res.path, true)
+      return `Copied vault "${src.name}" to ${res.path} (${res.files} file${res.files === 1 ? '' : 's'}, ${fmtBytes(res.bytes)}) and added it to the vault list${isVaultTrusted(res.path) ? ' (agent access: allowed)' : ''}. The source vault and the open vault are unchanged.${chats ? ' Chats were included.' : ' Chats were left out — call vault_copy with chats: true to include them.'} The copy stays closed — the user can switch to it from the vault switcher.`
+    },
+  }
+
+  return [listTool, inspectTool, createTool, addTool, copyTool]
 }

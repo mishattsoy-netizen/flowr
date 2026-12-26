@@ -400,6 +400,103 @@ export async function repairVaultAt(
   return { ok: true, path: resolved, actions, backup };
 }
 
+/** Paths inside a vault that a clone never copies (runtime state, not content). */
+function copySkip(rel: string, includeChats: boolean): boolean {
+  if (!rel) return false;
+  if (rel === '.git' || rel.startsWith('.git/')) return true;
+  if (rel === '.flowr/cache' || rel.startsWith('.flowr/cache/')) return true;
+  if (rel === '.flowr/logs' || rel.startsWith('.flowr/logs/')) return true;
+  if (rel === '.flowr/state' || rel.startsWith('.flowr/state/')) return true;
+  if (rel === '.flowr/locks' || rel.startsWith('.flowr/locks/')) return true;
+  if (rel === '.flowr/index.sqlite' || rel.startsWith('.flowr/index.sqlite-')) return true;
+  if (!includeChats && (rel === 'chats' || rel.startsWith('chats/'))) return true;
+  return false;
+}
+
+/** What a vault clone would copy (files + bytes) — for the approval card and tests. */
+export function copyVaultSummary(dir: string, opts: { chats?: boolean } = {}): { files: number; bytes: number } {
+  const includeChats = opts.chats === true;
+  let files = 0;
+  let bytes = 0;
+  const walk = (abs: string, rel: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (copySkip(r, includeChats)) continue;
+      const p = path.join(abs, e.name);
+      if (e.isDirectory()) walk(p, r);
+      else if (e.isFile()) {
+        files++;
+        try {
+          bytes += fs.statSync(p).size;
+        } catch {
+          /* ignore vanished file */
+        }
+      }
+    }
+  };
+  walk(dir, '');
+  return { files, bytes };
+}
+
+/**
+ * Clone a registered vault folder to a new folder and register the copy (the source and the open
+ * vault are untouched). Copies settings, notes, canvases, tasks, memories, brain, skills, plugins,
+ * design, profiles, assets, .flowr/.env and .flowr/backups. Never copies .git, caches, logs, runtime
+ * state or the search index, and leaves chats out unless `chats: true`.
+ */
+export async function copyVault(
+  fromRaw: string,
+  toRaw: string,
+  opts: { chats?: boolean } = {},
+): Promise<{ ok: true; path: string; files: number; bytes: number; skippedChats: boolean } | { ok: false; rejection: VaultRejection }> {
+  const srcCheck = checkExistingVault(fromRaw);
+  if (!srcCheck.ok) {
+    return { ok: false, rejection: { code: srcCheck.rejection.code, message: `Source vault problem — ${srcCheck.rejection.message}` } };
+  }
+  const src = srcCheck.path;
+  const store = readStore();
+  const known = [resolveVaultDir(), ...registeredPaths(store)].some((p) => samePath(p, src));
+  if (!known) {
+    return { ok: false, rejection: { code: 'unknown-vault', message: 'The source vault is not in the Flowr vault list — add it first.' } };
+  }
+  const toCheck = checkNewVaultFolder(toRaw);
+  if (!toCheck.ok) return { ok: false, rejection: toCheck.rejection };
+  const dest = toCheck.path;
+  const home = path.resolve(os.homedir());
+  if (dest === path.parse(dest).root || samePath(dest, home)) {
+    return { ok: false, rejection: { code: 'unsupported', message: 'Refusing to copy a vault to that folder.' } };
+  }
+  const overlap = checkVaultOverlap(dest);
+  if (overlap) return { ok: false, rejection: overlap };
+  const includeChats = opts.chats === true;
+  const stat = copyVaultSummary(src, { chats: includeChats });
+  try {
+    await fs.promises.cp(src, dest, {
+      recursive: true,
+      dereference: false,
+      filter: (source) => {
+        const rel = path.relative(src, source).split(path.sep).join('/');
+        return !copySkip(rel, includeChats);
+      },
+    });
+  } catch (err) {
+    await fs.promises.rm(dest, { recursive: true, force: true }).catch(() => {});
+    return { ok: false, rejection: { code: 'unsupported', message: `Could not copy the vault: ${err instanceof Error ? err.message : String(err)}` } };
+  }
+  const added = addVault(dest);
+  if (!added.ok) {
+    await fs.promises.rm(dest, { recursive: true, force: true }).catch(() => {});
+    return { ok: false, rejection: added.rejection };
+  }
+  return { ok: true, path: dest, files: stat.files, bytes: stat.bytes, skippedChats: !includeChats };
+}
+
 /** Point the running server at a registered vault (no restart needed — the client reloads). */
 export async function activateVault(raw: string): Promise<{ ok: true; path: string } | { ok: false; rejection: VaultRejection }> {
   const check = checkExistingVault(raw);

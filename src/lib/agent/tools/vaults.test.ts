@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { vaultAdminTools } from './vaults'
-import { listVaults, setVaultTrusted } from '@/lib/vault/registry'
+import { addVault, listVaults, setVaultTrusted } from '@/lib/vault/registry'
 import type { ApprovalDecision, ApprovalRequest, ToolContext } from '../engine'
 
 let root: string
@@ -225,5 +225,86 @@ describe('vault_add', () => {
     await fs.writeFile(path.join(nested, 'flowr.yaml'), 'version: 1\n', 'utf8')
     const out = await tool('vault_add').execute({ path: nested }, ctxWith('allow_once').ctx)
     expect(parseError(out)).toMatch(/overlaps/)
+  })
+})
+
+describe('vault_copy', () => {
+  async function seedSource(): Promise<string> {
+    const src = path.join(root, 'Source')
+    await makeVault(src)
+    await fs.mkdir(path.join(src, 'notes'), { recursive: true })
+    await fs.writeFile(path.join(src, 'notes', 'a.md'), '# A', 'utf8')
+    await fs.mkdir(path.join(src, 'memories'), { recursive: true })
+    await fs.writeFile(path.join(src, 'memories', 'm.md'), '# M', 'utf8')
+    await fs.mkdir(path.join(src, 'chats'), { recursive: true })
+    await fs.writeFile(path.join(src, 'chats', 'c1.md'), '# Chat', 'utf8')
+    await fs.mkdir(path.join(src, '.flowr', 'cache', 'web'), { recursive: true })
+    await fs.writeFile(path.join(src, '.flowr', 'cache', 'web', 'x.json'), '{}', 'utf8')
+    await fs.writeFile(path.join(src, '.flowr', 'index.sqlite'), 'x', 'utf8')
+    await fs.mkdir(path.join(src, '.flowr', 'state', 'turns'), { recursive: true })
+    await fs.writeFile(path.join(src, '.flowr', 'state', 'jobs.json'), '[]', 'utf8')
+    await fs.mkdir(path.join(src, '.flowr', 'logs'), { recursive: true })
+    await fs.writeFile(path.join(src, '.flowr', 'logs', 'shell.log'), 'x', 'utf8')
+    await fs.writeFile(path.join(src, '.flowr', '.env'), 'OPENAI_API_KEY=placeholder', 'utf8')
+    await fs.mkdir(path.join(src, '.git'), { recursive: true })
+    await fs.writeFile(path.join(src, '.git', 'HEAD'), 'ref: refs/heads/main\n', 'utf8')
+    addVault(src)
+    return src
+  }
+
+  it('clones content and settings, leaving chats, caches, state, logs, index and .git out', async () => {
+    const src = await seedSource()
+    const dest = path.join(root, 'Clone')
+    const { ctx, requests } = ctxWith('allow_once')
+    const out = await tool('vault_copy').execute({ from: 'Source', to: dest }, ctx)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].title).toContain('Copy vault "Source"')
+    expect(requests[0].note).toContain('Chats are left out')
+    expect(out).toContain('Copied vault "Source"')
+    expect(out).toContain('Chats were left out')
+    // copied
+    expect(await fs.readFile(path.join(dest, 'notes', 'a.md'), 'utf8')).toBe('# A')
+    expect(await fs.readFile(path.join(dest, 'memories', 'm.md'), 'utf8')).toBe('# M')
+    expect(await fs.readFile(path.join(dest, '.flowr', '.env'), 'utf8')).toContain('OPENAI_API_KEY')
+    expect(await fs.readFile(path.join(dest, 'flowr.yaml'), 'utf8')).toContain('version: 1')
+    // excluded
+    await expect(fs.access(path.join(dest, 'chats'))).rejects.toThrow()
+    await expect(fs.access(path.join(dest, '.flowr', 'cache'))).rejects.toThrow()
+    await expect(fs.access(path.join(dest, '.flowr', 'logs'))).rejects.toThrow()
+    await expect(fs.access(path.join(dest, '.flowr', 'state'))).rejects.toThrow()
+    await expect(fs.access(path.join(dest, '.flowr', 'index.sqlite'))).rejects.toThrow()
+    await expect(fs.access(path.join(dest, '.git'))).rejects.toThrow()
+    // registered, not active; source untouched
+    const listed = listVaults().vaults.find((v) => v.path === dest)
+    expect(listed).toBeTruthy()
+    expect(listed?.active).toBe(false)
+    expect(listed?.agentAccess).toBe('ask')
+    expect(process.env.FLOWR_VAULT).toBe(activeDir)
+    expect(await fs.readFile(path.join(src, 'chats', 'c1.md'), 'utf8')).toBe('# Chat')
+  })
+
+  it('includes chats only with chats: true, and trusts the copy on allow_always', async () => {
+    const src = await seedSource()
+    const dest = path.join(root, 'CloneChats')
+    const out = await tool('vault_copy').execute({ from: src, to: dest, chats: true }, ctxWith('allow_always').ctx)
+    expect(out).toContain('Chats were included')
+    expect(out).toContain('agent access: allowed')
+    expect(await fs.readFile(path.join(dest, 'chats', 'c1.md'), 'utf8')).toBe('# Chat')
+    expect(listVaults().vaults.find((v) => v.path === dest)?.agentAccess).toBe('allow')
+  })
+
+  it('denied approval, unknown source, nested or occupied destination leave nothing behind', async () => {
+    await seedSource()
+    const denied = path.join(root, 'Denied')
+    const out = await tool('vault_copy').execute({ from: 'Source', to: denied }, ctxWith('deny').ctx)
+    expect(parseError(out)).toMatch(/did not approve/)
+    await expect(fs.access(denied)).rejects.toThrow()
+    const nested = path.join(activeDir, 'Inner')
+    expect(parseError(await tool('vault_copy').execute({ from: 'Source', to: nested }, ctxWith('allow_once').ctx))).toMatch(/overlaps/)
+    expect(parseError(await tool('vault_copy').execute({ from: 'Nope', to: path.join(root, 'X') }, ctxWith('allow_once').ctx))).toMatch(/Unknown source vault/)
+    const occupied = path.join(root, 'Occupied')
+    await fs.mkdir(occupied)
+    await fs.writeFile(path.join(occupied, 'f.txt'), 'x', 'utf8')
+    expect(parseError(await tool('vault_copy').execute({ from: 'Source', to: occupied }, ctxWith('allow_once').ctx))).toMatch(/Cannot copy the vault there/)
   })
 })

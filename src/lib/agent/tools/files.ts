@@ -16,6 +16,7 @@ import {
 } from '@/lib/files/access'
 import { saveEditSnapshot } from '@/lib/files/editSnapshots'
 import { errorResult, str } from './util'
+import { resolveVaultTarget, VAULT_TARGET_PROPERTY } from './vaultTarget'
 
 /** Read cap for `read_file` (characters of file content returned to the model). */
 export const FILE_TOOL_READ_MAX_CHARS = 40_000
@@ -30,7 +31,7 @@ const LIST_DEPTH_MAX = 4
 const LIST_SKIP = new Set(['.git', '.flowr', 'node_modules'])
 
 export interface FileToolsDeps {
-  repo: Pick<VaultRepo, 'getConfig'>
+  repo: VaultRepo
 }
 
 function forwardSlashes(p: string): string {
@@ -82,10 +83,10 @@ function notTextError(display: string, kind: FileKind): string {
   )
 }
 
-async function allowedRoots(deps: FileToolsDeps, vaultDir: string): Promise<string[]> {
+async function allowedRoots(repo: Pick<VaultRepo, 'getConfig'>, vaultDir: string): Promise<string[]> {
   let extra: string[] = []
   try {
-    extra = (await deps.repo.getConfig()).files?.roots ?? []
+    extra = (await repo.getConfig()).files?.roots ?? []
   } catch {
     extra = []
   }
@@ -140,6 +141,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
             type: 'string',
             description: 'Vault-relative path (e.g. "assets/notes.txt") or absolute path under the vault, home or an allowed folder.',
           },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       capability: 'app',
@@ -147,9 +149,10 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
       async execute(args, ctx) {
         const raw = str(args, 'path')
         if (!raw) return errorResult('path is required.')
-        const vaultDir = ctx.vaultDir
-        if (!vaultDir) return errorResult('No vault is open — read_file cannot start.')
-        const roots = await allowedRoots(deps, vaultDir)
+        const vt = await resolveVaultTarget(ctx, args, deps.repo, 'read_file')
+        if (!vt.ok) return errorResult(vt.error)
+        const vaultDir = vt.dir
+        const roots = await allowedRoots(vt.repo, vaultDir)
         const res = resolveFileTarget(vaultDir, raw, { roots })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
@@ -191,6 +194,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
             description:
               'Optional one plain-language sentence explaining what this file is, shown to the user when an outside-vault write needs approval.',
           },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       capability: 'app',
@@ -206,9 +210,10 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
             `content is ${bytes} bytes — write_file stops at ${FILE_TOOL_WRITE_MAX_BYTES} bytes (${FILE_TOOL_WRITE_MAX_BYTES / 1024} KB). Split the file or generate it with run_command.`,
           )
         }
-        const vaultDir = ctx.vaultDir
-        if (!vaultDir) return errorResult('No vault is open — write_file cannot start.')
-        const roots = await allowedRoots(deps, vaultDir)
+        const vt = await resolveVaultTarget(ctx, args, deps.repo, 'write_file')
+        if (!vt.ok) return errorResult(vt.error)
+        const vaultDir = vt.dir
+        const roots = await allowedRoots(vt.repo, vaultDir)
         const target = resolveWriteTarget(vaultDir, raw, { roots })
         if (!target.ok) return errorResult(target.error)
         const display = target.inVault && target.rel ? target.rel : target.abs
@@ -281,6 +286,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
             description:
               'Optional one plain-language sentence explaining the edit, shown to the user when an outside-vault edit needs approval.',
           },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       capability: 'app',
@@ -294,9 +300,10 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         const oldText = args.old
         const newText = args.new
         if (!oldText) return errorResult('old must not be empty — pass the exact text to replace.')
-        const vaultDir = ctx.vaultDir
-        if (!vaultDir) return errorResult('No vault is open — edit_file cannot start.')
-        const roots = await allowedRoots(deps, vaultDir)
+        const vt = await resolveVaultTarget(ctx, args, deps.repo, 'edit_file')
+        if (!vt.ok) return errorResult(vt.error)
+        const vaultDir = vt.dir
+        const roots = await allowedRoots(vt.repo, vaultDir)
         const res = resolveFileTarget(vaultDir, raw, { roots })
         if (!res.ok) return errorResult(res.error)
         const file = res.file
@@ -371,15 +378,17 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
         properties: {
           path: { type: 'string', description: 'Folder to list: vault-relative, absolute under an allowed root, or omitted for the vault root.' },
           depth: { type: 'number', description: `Folder levels to descend (1–${LIST_DEPTH_MAX}, default ${LIST_DEPTH_DEFAULT}).` },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       capability: 'app',
       parallelSafe: true,
       async execute(args, ctx) {
-        const vaultDir = ctx.vaultDir
-        if (!vaultDir) return errorResult('No vault is open — list_files cannot start.')
+        const vt = await resolveVaultTarget(ctx, args, deps.repo, 'list_files')
+        if (!vt.ok) return errorResult(vt.error)
+        const vaultDir = vt.dir
         const rawPath = str(args, 'path')
-        const roots = await allowedRoots(deps, vaultDir)
+        const roots = await allowedRoots(vt.repo, vaultDir)
         const dirRes = resolveDirTarget(vaultDir, rawPath, { roots })
         if (!dirRes.ok) return errorResult(dirRes.error)
         const dir = dirRes.dir

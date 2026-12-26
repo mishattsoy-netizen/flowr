@@ -148,7 +148,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('vault_create')) {
     rules.push(
-      "- Vaults: the Vaults section lists the registered Flowr vaults (the open one plus folders on disk). To add a folder the user transferred, to fix a folder Flowr cannot add yet, or to create a new vault, follow the vault-manager skill: run vault_inspect first, explain what is wrong in plain words, then call vault_add (repair: true only when the folder needs fixing) or vault_create — the user approves a card with the exact path. Never switch, remove or delete vaults, never edit the vault list by hand, never use run_command for vault management. Deleting a vault is always manual by the user.",
+      "- Vaults: the Vaults section lists the registered Flowr vaults (the open one plus folders on disk). To add a folder the user transferred, to fix a folder Flowr cannot add yet, or to create a new vault, follow the vault-manager skill: run vault_inspect first, explain what is wrong in plain words, then call vault_add (repair: true only when the folder needs fixing) or vault_create — the user approves a card with the exact path. To work in another registered vault, pass `vault: \"<name>\"` to list_content / search_content / read_content / create_content / update_content / read_file / write_file / edit_file / list_files (search_content also accepts vault \"*\" for the open vault plus every trusted vault); another vault shows an approval card the first time unless it is trusted. vault_copy clones a vault to a new folder (chats only with chats: true). Never switch, remove or delete vaults, never edit the vault list by hand, never use run_command for vault management. Deleting a vault is always manual by the user.",
     )
   }
   if (tools.has('flowr_health')) {
@@ -302,7 +302,7 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
     })
   if (vaultLines.length) {
     sections.push(
-      `## Vaults\nFlowr vaults registered on this computer. Only the open vault's content tools apply to it; other vaults are folders on disk. A new vault needs vault_create and an existing folder needs vault_add — the user approves each on a card.\n${vaultLines.join('\n')}`,
+      `## Vaults\nFlowr vaults registered on this computer. Content + file tools work on the open vault unless you pass vault: \"<name>\" (approval card first unless the vault is trusted); search_content with vault \"*\" covers the open vault plus every trusted vault. A new vault needs vault_create, an existing folder needs vault_add, and a clone needs vault_copy (chats only with chats: true) — the user approves each on a card.\n${vaultLines.join('\n')}`,
     )
   }
 

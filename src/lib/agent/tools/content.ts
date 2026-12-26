@@ -1,6 +1,8 @@
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
-import type { ToolDef } from '../engine'
+import type { ToolContext, ToolDef } from '../engine'
+import { listVaults } from '@/lib/vault/registry'
+import { resolveVaultTarget, targetRepoFor, VAULT_TARGET_PROPERTY } from './vaultTarget'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { blocksToMarkdown } from '@/lib/vault/noteFormat'
 import { randomUUID } from 'node:crypto'
@@ -25,6 +27,35 @@ function pathBase(p: string): string {
 }
 
 const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
+
+const VAULT_PARAM_NOTE = ' Pass `vault: "<name>"` to work in another registered vault instead of the open one (approval card first unless the vault is trusted).'
+
+/** search_content with `vault: "*"`: the open vault plus every vault the agent is trusted in. */
+function searchEveryVault(activeRepo: VaultRepo, query: string, limit: number): string {
+  const { vaults } = listVaults()
+  const lines: string[] = []
+  const searched: string[] = []
+  const skipped: string[] = []
+  for (const v of vaults) {
+    if (!v.valid) {
+      skipped.push(`${v.name} (not readable)`)
+      continue
+    }
+    if (!v.active && v.agentAccess !== 'allow') {
+      skipped.push(`${v.name} (not trusted — allow it in Settings → System → Vaults)`)
+      continue
+    }
+    const r = v.active ? activeRepo : targetRepoFor(v.path)
+    searched.push(v.name)
+    for (const h of r.search(query, limit)) {
+      const snippet = h.snippet ? ` — ${h.snippet.replace(/\s+/g, ' ').trim()}` : ''
+      lines.push(`[${v.name}] ${h.kind} ${h.path}${h.title ? ` "${h.title}"` : ''}${snippet}`)
+    }
+  }
+  const tail = skipped.length ? `\nSkipped vaults: ${skipped.join('; ')}` : ''
+  if (!lines.length) return `No results for "${query}" in the vaults the agent may search (${searched.join(', ') || 'none'}).${tail}`
+  return `Searched vaults: ${searched.join(', ')}.\n${lines.join('\n')}${tail}`
+}
 
 interface ResolvedDeleteItem {
   kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
@@ -114,77 +145,100 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'list_content',
       description:
-        'List folders, notes and canvases in the vault. Optionally filter by folder path (e.g. "notes/Flowr") or kind.',
+        'List folders, notes and canvases in the vault. Optionally filter by folder path (e.g. "notes/Flowr") or kind.' +
+        VAULT_PARAM_NOTE,
       parameters: {
         type: 'object',
         properties: {
           path: { type: 'string', description: 'Only entries inside this folder path.' },
           kind: { type: 'string', enum: ['note', 'canvas', 'folder'], description: 'Only entries of this kind.' },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       parallelSafe: true,
-      async execute(args) {
+      async execute(args, ctx) {
+        const target = await resolveVaultTarget(ctx, args, repo, 'list_content')
+        if (!target.ok) return errorResult(target.error)
+        const r = target.repo
         const folder = str(args, 'path')?.replace(/\/+$/, '')
         const kind = str(args, 'kind')
         if (kind && !['note', 'canvas', 'folder'].includes(kind)) {
           return errorResult(`kind must be one of note, canvas, folder (got "${kind}").`)
         }
-        const tree = await repo.listTree()
+        const tree = await r.listTree()
         const rows = tree.filter((e) => {
           if (kind && e.kind !== kind) return false
           if (!folder) return true
           return e.path === folder || e.path.startsWith(`${folder}/`) || e.parent === folder || (e.parent ?? '').startsWith(`${folder}/`)
         })
-        if (!rows.length) return folder ? `Nothing found under "${folder}".` : 'The vault has no notes or canvases yet.'
-        return rows.map(treeLine).join('\n')
+        const prefix = target.active ? '' : `Vault "${target.name}" (${target.dir}):\n`
+        if (!rows.length) return prefix + (folder ? `Nothing found under "${folder}".` : 'The vault has no notes or canvases yet.')
+        return prefix + rows.map(treeLine).join('\n')
       },
     },
     {
       name: 'search_content',
       description:
-        'Full-text search over the vault (notes, tasks, canvases, brain, chats). Returns matching paths with a short snippet. Use this first when you do not know where something lives.',
+        'Full-text search over the vault (notes, tasks, canvases, brain, chats). Returns matching paths with a short snippet. Use this first when you do not know where something lives. Pass `vault: "<name>"` to search another registered vault (approval card first unless trusted), or `vault: "*"` to search the open vault plus every vault the agent is trusted in.',
       parameters: {
         type: 'object',
         required: ['query'],
         properties: {
           query: { type: 'string', description: 'Words to look for.' },
           limit: { type: 'number', description: `Max results (1–${SEARCH_LIMIT_MAX}, default ${SEARCH_LIMIT_DEFAULT}).` },
+          vault: {
+            type: 'string',
+            description: 'Optional: another registered vault name/path, or "*" for the open vault plus every trusted vault.',
+          },
         },
       },
       parallelSafe: true,
-      async execute(args) {
+      async execute(args, ctx) {
         const query = str(args, 'query')
         if (!query) return errorResult('query is required.')
         const limit = Math.min(SEARCH_LIMIT_MAX, Math.max(1, Math.trunc(num(args, 'limit') ?? SEARCH_LIMIT_DEFAULT)))
-        const hits = repo.search(query, limit)
-        if (!hits.length) return `No results for "${query}".`
-        return hits
-          .map((h) => {
-            const snippet = h.snippet ? ` — ${h.snippet.replace(/\s+/g, ' ').trim()}` : ''
-            return `[${h.kind}] ${h.path}${h.title ? ` "${h.title}"` : ''}${snippet}`
-          })
-          .join('\n')
+        if (str(args, 'vault')?.trim() === '*') return searchEveryVault(repo, query, limit)
+        const target = await resolveVaultTarget(ctx, args, repo, 'search_content')
+        if (!target.ok) return errorResult(target.error)
+        const hits = target.repo.search(query, limit)
+        if (!hits.length) return `No results for "${query}"${target.active ? '' : ` in vault "${target.name}"`}.`
+        const prefix = target.active ? '' : `Vault "${target.name}" (${target.dir}):\n`
+        return (
+          prefix +
+          hits
+            .map((h) => {
+              const snippet = h.snippet ? ` — ${h.snippet.replace(/\s+/g, ' ').trim()}` : ''
+              return `[${h.kind}] ${h.path}${h.title ? ` "${h.title}"` : ''}${snippet}`
+            })
+            .join('\n')
+        )
       },
     },
     {
       name: 'read_content',
-      description: 'Read a vault file as text (markdown with frontmatter). Use the path returned by list_content or search_content.',
+      description:
+        'Read a vault file as text (markdown with frontmatter). Use the path returned by list_content or search_content.' +
+        VAULT_PARAM_NOTE,
       parameters: {
         type: 'object',
         required: ['path'],
         properties: {
           path: { type: 'string', description: 'Vault-relative path, e.g. "notes/Journal.md".' },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
       parallelSafe: true,
-      async execute(args) {
+      async execute(args, ctx) {
         const input = str(args, 'path')
         if (!input) return errorResult('path is required.')
-        const rel = safeVaultRel(repo.vaultDir, input, '.flowr')
+        const target = await resolveVaultTarget(ctx, args, repo, 'read_content')
+        if (!target.ok) return errorResult(target.error)
+        const r = target.repo
+        const rel = safeVaultRel(r.vaultDir, input, '.flowr')
         if (!rel) return errorResult(`"${input}" is not a readable vault path (paths must stay inside the vault and not touch .flowr).`)
         let raw: string
         try {
-          raw = await fs.readFile(path.join(repo.vaultDir, rel), 'utf8')
+          raw = await fs.readFile(path.join(r.vaultDir, rel), 'utf8')
         } catch {
           return errorResult(`File not found: ${rel}. Use search_content or list_content to find the right path.`)
         }
@@ -197,7 +251,8 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'create_content',
       description:
-        'Create a new note (Markdown) in the vault. Notes only — this tool cannot write other files: for HTML, PDF sources, code, assets and any non-note file use write_file (and edit_file to change it). Pass the body as raw Markdown in `content` — do not include YAML frontmatter (metadata is set via title/tags arguments), do not escape Markdown or LaTeX backslashes, and use only Flowr-supported syntax (H1–H3, bold/italic/strike, inline code, bullet/numbered/dashed/task lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math, flowr: links). Unsupported: ==highlight==, H~2~O subscript, x^2^ superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
+        'Create a new note (Markdown) in the vault. Notes only — this tool cannot write other files: for HTML, PDF sources, code, assets and any non-note file use write_file (and edit_file to change it). Pass the body as raw Markdown in `content` — do not include YAML frontmatter (metadata is set via title/tags arguments), do not escape Markdown or LaTeX backslashes, and use only Flowr-supported syntax (H1–H3, bold/italic/strike, inline code, bullet/numbered/dashed/task lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math, flowr: links). Unsupported: ==highlight==, H~2~O subscript, x^2^ superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.' +
+        VAULT_PARAM_NOTE,
       parameters: {
         type: 'object',
         required: ['title'],
@@ -206,11 +261,15 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           parent_path: { type: 'string', description: 'Folder for the note, e.g. "notes" or "notes/Flowr". Defaults to "notes".' },
           content: { type: 'string', description: 'Note body as markdown.' },
           tags: { type: 'array', items: { type: 'string' }, description: 'Tags for the note.' },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
-      async execute(args) {
+      async execute(args, ctx) {
         const title = str(args, 'title')
         if (!title) return errorResult('title is required.')
+        const target = await resolveVaultTarget(ctx, args, repo, 'create_content')
+        if (!target.ok) return errorResult(target.error)
+        const r = target.repo
         const content = typeof args.content === 'string' ? args.content : ''
         if (content.length > MAX_NOTE_CONTENT_CHARS) {
           return errorResult(`content is too large (${content.length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split it into several notes or write a plain file with write_file.`)
@@ -218,24 +277,25 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         const rawParent = str(args, 'parent_path')
         let parentPath: string | undefined
         if (rawParent) {
-          const safeParent = safeVaultRel(repo.vaultDir, rawParent, '.flowr')
+          const safeParent = safeVaultRel(r.vaultDir, rawParent, '.flowr')
           if (!safeParent) return errorResult(`"${rawParent}" is not a valid folder inside the vault.`)
           parentPath = safeParent
         }
-        const entity = await repo.createNote({
+        const entity = await r.createNote({
           title,
           parentPath,
           tags: strArray(args, 'tags'),
           // Keep raw Markdown: legacy blocks round-trips mangled LaTeX/escapes and Flowr extras.
           markdown: stripLeadingFrontmatter(content),
         })
-        return `Created note "${entity.title}" at ${entity.path}.`
+        return `Created note "${entity.title}" at ${entity.path}${target.active ? '' : ` in vault "${target.name}"`}.`
       },
     },
     {
       name: 'update_content',
       description:
-        'Change an existing note (notes only — to edit HTML, code or any plain file use edit_file / write_file). Identify it by id or vault path. `mode` "replace" (default) overwrites the raw Markdown body with `content`; "append" adds `content` at the end. Pass raw Markdown body only — do NOT include YAML frontmatter (Flowr manages metadata itself; a pasted frontmatter block is stripped automatically), do not escape Markdown/LaTeX; supported syntax is H1–H3, bold/italic/strike, inline code, lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math and flowr: links. Unsupported: ==highlight==, sub/superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.',
+        'Change an existing note (notes only — to edit HTML, code or any plain file use edit_file / write_file). Identify it by id or vault path. `mode` "replace" (default) overwrites the raw Markdown body with `content`; "append" adds `content` at the end. Pass raw Markdown body only — do NOT include YAML frontmatter (Flowr manages metadata itself; a pasted frontmatter block is stripped automatically), do not escape Markdown/LaTeX; supported syntax is H1–H3, bold/italic/strike, inline code, lists, blockquotes, dividers, tables, fenced code, links, images, $…$/$$…$$ math and flowr: links. Unsupported: ==highlight==, sub/superscript, footnotes, [!NOTE] callouts, <details>, H4–H6 as separate styles.' +
+        VAULT_PARAM_NOTE,
       parameters: {
         type: 'object',
         required: ['content'],
@@ -246,12 +306,16 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           mode: { type: 'string', enum: ['replace', 'append'], description: 'Default "replace".' },
           title: { type: 'string', description: 'Also rename the note.' },
           tags: { type: 'array', items: { type: 'string' }, description: 'Replace the note tags.' },
+          vault: VAULT_TARGET_PROPERTY,
         },
       },
-      async execute(args) {
+      async execute(args, ctx) {
         const id = str(args, 'id')
         const p = str(args, 'path')
         if (!id && !p) return errorResult('Pass either id or path of the note to update.')
+        const target = await resolveVaultTarget(ctx, args, repo, 'update_content')
+        if (!target.ok) return errorResult(target.error)
+        const r = target.repo
         if (typeof args.content !== 'string') return errorResult('content is required (it may be empty to clear the body).')
         if ((args.content as string).length > MAX_NOTE_CONTENT_CHARS) {
           return errorResult(`content is too large (${(args.content as string).length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split the note or use write_file.`)
@@ -261,13 +325,13 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
 
         let noteId = id
         if (!noteId && p) {
-          const rel = safeVaultRel(repo.vaultDir, p, '.flowr')
+          const rel = safeVaultRel(r.vaultDir, p, '.flowr')
           if (!rel) return errorResult(`"${p}" is not a vault path.`)
-          const doc = repo.docByPath(rel)
+          const doc = r.docByPath(rel)
           if (!doc || doc.kind !== 'note') return errorResult(`No note found at ${rel}.`)
           noteId = doc.id
         }
-        const cur = await repo.getEntity(noteId!)
+        const cur = await r.getEntity(noteId!)
         if (!cur || !('markdown' in cur)) return errorResult(`Note not found: ${noteId}`)
 
         const rawCurrent = cur.markdown ?? blocksToMarkdown(cur.blocks)
@@ -279,13 +343,13 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         if (nextMarkdown.length > MAX_NOTE_CONTENT_CHARS) {
           return errorResult(`The note would become too large (${nextMarkdown.length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split it into several notes.`)
         }
-        const next = await repo.updateNote(noteId!, {
+        const next = await r.updateNote(noteId!, {
           // Raw Markdown keeps LaTeX backslashes and Flowr-only markers intact.
           markdown: nextMarkdown,
           title: str(args, 'title'),
           tags: strArray(args, 'tags'),
         })
-        return `Updated note "${next.title}" at ${next.path}.`
+        return `Updated note "${next.title}" at ${next.path}${target.active ? '' : ` in vault "${target.name}"`}.`
       },
     },
     {
