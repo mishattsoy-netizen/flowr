@@ -12,7 +12,7 @@ import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
  *  - MIN_VELOCITY: where the glide stops.
  */
 const WHEEL_GAIN = 0.034;
-const FRICTION = 0.97;
+const FRICTION = 0.98;
 const MAX_VELOCITY = 24;
 const MIN_VELOCITY = 0.1;
 
