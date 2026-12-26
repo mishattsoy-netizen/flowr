@@ -3,7 +3,7 @@ name: design-audit
 description: Use when a visual deliverable is built and must be checked before delivery — red-flag pass, token compliance, contrast, real-size check, then fix and re-audit
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Audit — Would a Senior Designer Ship This?

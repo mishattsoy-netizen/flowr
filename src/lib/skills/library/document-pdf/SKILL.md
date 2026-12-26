@@ -3,7 +3,7 @@ name: document-pdf
 description: Use when the user wants a document, report, one-pager or printable file delivered as a PDF
 bundle: core
 source: bundled
-version: 3
+version: 4
 ---
 
 # PDF Documents
@@ -77,6 +77,8 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - One HTML file per document inside `assets/documents/<slug>/`; inline CSS; no `<script>`; local fonts and images only.
 - `@page { size: A4; margin: … }` with the brief's paper size; A4 when the brief is silent.
 - Colours and fonts come from the design system tokens, or from the fallback palette when the design skills are unavailable. No random hex values; never pure `#000` or `#fff` for paper or ink.
+- Never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`): typeset formulas as HTML/CSS (italic variables, `·`/`−`, real stacked fractions) or a local math renderer — check the exported PDF for literal `$` signs.
+- Fit check before export: each sheet must be exactly the printable height with no clipped overflow and no blank tail page; count the pages you promised.
 - Never invent data, quotes, citations, statistics or references. Never shrink type below about 9.5pt or inflate margins to hit a page count — report the real length.
 - Long documents go chapter by chapter with `update_content({ path, append })`, never one giant call.
 - Every `run_command` call carries a plain-language `description` and `workdir` `assets/documents/<slug>`, with absolute paths for the HTML and PDF inside the command. Non-interactive only.

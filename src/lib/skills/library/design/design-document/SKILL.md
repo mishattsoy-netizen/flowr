@@ -3,7 +3,7 @@ name: design-document
 description: Use when designing a printable document, report, one-pager, proposal, study plan or booklet (PDF craft) — page grid, margins, running headers, cover, reading typography, tables, callouts
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Document — Print / PDF Craft
@@ -45,7 +45,8 @@ Do not use `editorial` for defaults; documents must look like they were exported
 8. Page breaks: `.page { break-after: page }`, keep headings with next block (`break-after: avoid`), no orphan headings at page bottoms.
 9. Print safety: contrast works in grayscale; links show URL text or are described; images ≥ 150dpi equivalent, captioned.
 10. Tone: one idea per section; summary/abstract at the top; closing "next steps" block on the last page.
-11. Scripts & fonts: every font in the stack must cover the text's script — Cyrillic (Russian/Ukrainian) needs a Cyrillic face in the fallback chain (DM Sans/Libertinus are Latin-only; add `"PT Serif"`/`Georgia`/`"Segoe UI"` fallbacks), Czech diacritics need the Latin-extended face; verify in the exported PDF that nothing renders as boxes. Use real `<sub>`/`<sup>` in HTML, not Unicode subscript/superscript glyphs that fallback fonts may lack.
+11. Math: never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`, `\sum`). Typeset formulas as real HTML/CSS — italic serif variables, `·` `−` `…` operators, true stacked fractions (flex column with a hairline rule between numerator and denominator), stacked sum/product if needed; for heavy math inline a local math renderer (KaTeX CSS/fonts, no scripts) and verify glyphs. Every formula must read like the note editor: serif, centered on a surface card, same radius/padding as code blocks.
+12. Scripts & fonts: every font in the stack must cover the text's script — Cyrillic (Russian/Ukrainian) needs a Cyrillic face in the fallback chain (DM Sans/Libertinus are Latin-only; add `"PT Serif"`/`Georgia`/`"Segoe UI"` fallbacks), Czech diacritics need the Latin-extended face; verify in the exported PDF that nothing renders as boxes. Use real `<sub>`/`<sup>` in HTML, not Unicode subscript/superscript glyphs that fallback fonts may lack.
 
 ## Common rationalizations
 
@@ -65,6 +66,8 @@ Do not use `editorial` for defaults; documents must look like they were exported
 - No page numbers or running header; content touching page edges.
 - White paper frame showing around a tinted/ground page (browser default page margin or background set only on an inner div) — the page ground must bleed to every edge.
 - Missing glyphs/boxes for Cyrillic or Czech diacritics in the exported PDF.
+- Raw LaTeX/TeX source visible in the PDF (`$n$`, `\frac{n!}{k!}`, `\cdot`) — formulas must be typeset.
+- Content clipped by `overflow: hidden` or a sheet running onto an extra blank page (fit not measured).
 
 ## Process
 
@@ -72,5 +75,6 @@ Do not use `editorial` for defaults; documents must look like they were exported
 2. Outline the document (sections, hierarchy, where the bold move goes).
 3. Build ONE self-contained HTML file with `@page { margin: 0 }`, full-bleed `.sheet` frames (ground on html/body + sheet padding inside), page classes and tokens as CSS variables.
 4. Fill content: cover → body sections → tables/callouts → closing block.
-5. Export with `export_document` (PDF); open the PDF in the pane and check 3 pages for breaks/contrast.
+5. **Fit check** before export: measure every `.sheet` (height === printable height, `scrollHeight <= clientHeight`), trim/tighten content or move a block to the next sheet so nothing is clipped and the page count is exactly what was asked (2 pages means 2, not 3 with an empty tail).
+6. Export with `export_document` (PDF); open the PDF in the pane and check 3 pages for breaks/contrast; verify embedded fonts cover the language and no formula shows source code.
 6. Run `design-audit`; fix; re-export.

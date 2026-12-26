@@ -3,7 +3,7 @@ name: design-curator
 description: Use when a design deliverable gets feedback (praise, correction, repeated edit, dissatisfaction) or when tidying the agent's own content — taste memory, skills, plugins, design systems, memories
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Curator — Learn the User's Taste and Treat Your Own Content

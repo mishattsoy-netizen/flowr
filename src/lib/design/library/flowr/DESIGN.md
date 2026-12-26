@@ -4,6 +4,7 @@ description: Flowr's own look — the note editor made printable. Ink canvas #14
 tags: [app, ui, flowr, document, default]
 source: bundled
 default: true
+version: 2
 ---
 
 # Flowr
@@ -59,6 +60,7 @@ Flowr's note editor, taken to print/PDF and HTML: the dark ink canvas (`#141413`
 - **In-tab buttons**: 22px tall, radius 5, 16px icons
 - **Status dot**: 6px circle, pulse while running, emerald when live
 - **Focus**: 1px `brand-blue` ring, 2px offset
+- **Formulas (math)**: display block = surface `#1C1B1A`, border `1px bone-10`, radius `12px`, padding `12px 18px`, Libertinus Serif `20px` centered; variables italic serif, `·` for multiplication, `−` minus, real HTML fractions (`.frac` flex column with hairline numerator/denominator rule) — never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`)
 - **Popups/menus**: opaque panel color, never near-white translucency
 
 ## Do / Don't
@@ -68,6 +70,7 @@ Flowr's note editor, taken to print/PDF and HTML: the dark ink canvas (`#141413`
 - Don't use backdrop-blur, glass, neon gradients or pure black/white
 - Don't swap DM Sans/Libertinus for Inter or other defaults
 - Don't replace the table grid with borderless/zebra styles; the bone rule grid is the look
+- Don't print raw LaTeX (`$n! = \\frac{...}$`); typeset formulas as HTML, and let the page ground bleed to every edge (no white frame)
 
 ## Voice
 Plain, direct, lowercase-calm. Labels are nouns ("Plan & Tasks", "Terminal"); hints are one short sentence without exclamation marks. No filler adjectives.

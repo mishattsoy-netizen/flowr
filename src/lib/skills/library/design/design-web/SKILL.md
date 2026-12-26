@@ -3,7 +3,7 @@ name: design-web
 description: Use when building a coded page, landing page, app mockup or HTML invite — layout systems, responsive rules, CSS variables from design tokens, states, accessibility
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Web — Coded Pages, Landings, App Mockups

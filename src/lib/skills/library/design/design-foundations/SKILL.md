@@ -3,7 +3,7 @@ name: design-foundations
 description: Use when making any visual decision — layout, type, color, spacing, components — or auditing a visual deliverable; holds the 100 golden rules and the red-flag list
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Foundations — 100 Golden Rules + Red Flags
@@ -128,7 +128,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 86. Charts: no 3D, no rainbow pies; colorblind-safe palette, direct labels, clear axes and units.
 87. One chart idea per card; remove gridline clutter; no dual y-axis unless unavoidable.
 88. Tables and charts show units in the header, align numbers, and label deltas with direction words.
-89. No placeholder (Lorem ipsum / "Text here") in final output.
+89. No placeholder (Lorem ipsum / "Text here") in final output — and no raw LaTeX source: formulas are typeset (HTML/CSS or a math renderer), never printed as `$...$` / `\frac`.
 90. Facts, numbers and quotes come from the actual content; never invent statistics or testimonials.
 91. Social images and posters deliver one message at a 3-second read and stay legible at thumbnail size.
 92. Slides: one idea per slide, ≤6 lines, big type; detail lives in speaker notes.

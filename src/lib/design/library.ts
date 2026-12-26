@@ -17,6 +17,8 @@ export interface LibraryDesignSystem {
   tags: string[]
   /** True for the default shipped system (flowr — the note-editor look). */
   default: boolean
+  /** Shipped version from DESIGN.md frontmatter (vault copies below this are refreshed when untouched). */
+  version: number
 }
 
 export function designLibraryRoot(): string {
@@ -54,6 +56,7 @@ export function listLibraryDesignSystems(root: string = designLibraryRoot()): Li
       description: typeof fm.description === 'string' ? fm.description.trim() : '',
       tags: Array.isArray(fm.tags) ? fm.tags.filter((t): t is string => typeof t === 'string') : [],
       default: fm.default === true,
+      version: Number(fm.version) > 0 ? Number(fm.version) : 1,
     })
   }
   return out.sort((a, b) => Number(b.default) - Number(a.default) || a.name.localeCompare(b.name))
@@ -104,11 +107,24 @@ export function seedBundledDesignSystems(vaultDir: string, root: string = design
   const newly: string[] = []
   for (const lib of library) {
     const dirAbs = path.join(designRoot(vaultDir), lib.slug)
-    const exists = fs.existsSync(path.join(dirAbs, 'DESIGN.md'))
+    const installedMd = path.join(dirAbs, 'DESIGN.md')
+    const exists = fs.existsSync(installedMd)
     if (exists) {
       if (!seededSet.has(lib.slug)) {
         seeded.push(lib.slug)
         seededSet.add(lib.slug)
+      }
+      // Newer shipped version: refresh a vault copy that is still an untouched bundled system
+      // (source: bundled, older version). User-owned/edited copies are never overwritten.
+      try {
+        const fm = readFrontmatter(installedMd)
+        const installedV = Number(fm.version) > 0 ? Number(fm.version) : 1
+        if (fm.source === 'bundled' && installedV < lib.version) {
+          fs.rmSync(dirAbs, { recursive: true, force: true })
+          copyDir(path.join(root, lib.slug), dirAbs)
+        }
+      } catch {
+        // best effort — a locked folder is refreshed on the next vault open
       }
       continue
     }
@@ -124,24 +140,21 @@ export function seedBundledDesignSystems(vaultDir: string, root: string = design
   }
   const seededChanged = seeded.length !== cfg.seeded.length || seeded.some((s, i) => s !== cfg.seeded[i])
   // Ensure the default points at an installed system; install the shipped default if none exist.
-  // Migration: vaults created before 2026-12-26 point at the retired `editorial` default — move
-  // them to the shipped default (flowr, the note-editor look) and drop the untouched bundled
-  // editorial folder (source: bundled).
+  // Migration: the retired bundled `editorial` system is gone for good — drop its untouched
+  // bundled folder (source: bundled) and move its default to the shipped default (flowr).
   let def = cfg.default
   const shippedDefault = library.find((l) => l.default)?.slug
-  if (def === 'editorial' && shippedDefault && shippedDefault !== 'editorial') {
-    def = shippedDefault
-    const retiredDir = path.join(designRoot(vaultDir), 'editorial')
-    const retiredMd = path.join(retiredDir, 'DESIGN.md')
-    try {
-      if (fs.existsSync(retiredMd)) {
-        const fm = readFrontmatter(retiredMd)
-        if (fm.source === 'bundled') fs.rmSync(retiredDir, { recursive: true, force: true })
-      }
-    } catch {
-      // best effort — a locked folder is left in place
+  const retiredDir = path.join(designRoot(vaultDir), 'editorial')
+  const retiredMd = path.join(retiredDir, 'DESIGN.md')
+  try {
+    if (fs.existsSync(retiredMd)) {
+      const fm = readFrontmatter(retiredMd)
+      if (fm.source === 'bundled') fs.rmSync(retiredDir, { recursive: true, force: true })
     }
+  } catch {
+    // best effort — a locked folder is left in place
   }
+  if (def === 'editorial' && shippedDefault && shippedDefault !== 'editorial') def = shippedDefault
   if (!findDesignSystem(vaultDir, def)) {
     const installed = library.find((l) => fs.existsSync(path.join(designRoot(vaultDir), l.slug, 'DESIGN.md')))
     if (installed && !findDesignSystem(vaultDir, def)) def = installed.slug

@@ -88,6 +88,31 @@ describe('design library + seeding (5q.2)', () => {
     expect(findDesignSystem(vaultDir, 'flowr')).not.toBeNull()
   })
 
+  it('refreshes an untouched old bundled copy when the library ships a newer version, but never a user-owned one', async () => {
+    // Simulate an old vault copy of flowr (source: bundled, version 1) and a user-owned copy.
+    const fDir = path.join(vaultDir, 'design', 'flowr')
+    const oldMd = await fs.readFile(path.join(fDir, 'DESIGN.md'), 'utf8')
+    await fs.writeFile(path.join(fDir, 'DESIGN.md'), oldMd.replace(/^version: \d+\r?\n/m, 'version: 1\n'), 'utf8')
+    await fs.rm(path.join(fDir, 'preview.html'))
+    expect(listDesignSystems(vaultDir).find((d) => d.slug === 'flowr')).toBeTruthy()
+    const added = installDesignSystemFromLibrary(vaultDir, 'flowr')
+    expect(added.ok).toBe(false)
+    seedBundledDesignSystems(vaultDir)
+    const upgraded = await fs.readFile(path.join(fDir, 'DESIGN.md'), 'utf8')
+    expect(upgraded).toMatch(/^version: 2$/m)
+    expect(existsSync(path.join(fDir, 'preview.html'))).toBe(true)
+    // A user-owned copy with an old version number is left alone.
+    const uDir = path.join(vaultDir, 'design', 'flows-own')
+    await fs.mkdir(uDir, { recursive: true })
+    await fs.writeFile(
+      path.join(uDir, 'DESIGN.md'),
+      ['---', 'name: "Mine"', 'description: "x"', 'source: user', 'version: 1', '---', '', '# Mine', ''].join('\n'),
+      'utf8',
+    )
+    seedBundledDesignSystems(vaultDir)
+    expect(await fs.readFile(path.join(uDir, 'DESIGN.md'), 'utf8')).toContain('# Mine')
+  })
+
   it('never re-adds a removed shipped system and never overwrites an existing folder', async () => {
     const del = deleteDesignSystem(vaultDir, 'flowr')
     expect(del.ok).toBe(true)

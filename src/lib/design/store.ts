@@ -95,6 +95,8 @@ interface DesignFrontmatter {
   description?: string
   tags?: string[]
   source?: DesignSource
+  defaultFlag?: boolean
+  version?: number
 }
 
 function parseDesignMd(raw: string): { fm: DesignFrontmatter; body: string } {
@@ -112,6 +114,9 @@ function parseDesignMd(raw: string): { fm: DesignFrontmatter; body: string } {
   if (typeof parsed.description === 'string') fm.description = parsed.description.trim()
   if (Array.isArray(parsed.tags)) fm.tags = parsed.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean)
   if (parsed.source === 'agent' || parsed.source === 'user' || parsed.source === 'bundled') fm.source = parsed.source
+  if (parsed.default === true) fm.defaultFlag = true
+  const v = Number(parsed.version)
+  if (Number.isFinite(v) && v > 1) fm.version = v
   return { fm, body: text.slice(m[0].length).trim() }
 }
 
@@ -119,7 +124,7 @@ function yamlScalar(value: string): string {
   return JSON.stringify(value)
 }
 
-function buildDesignMd(input: { name: string; description: string; tags: string[]; source: DesignSource; defaultFlag?: boolean }, body: string): string {
+function buildDesignMd(input: { name: string; description: string; tags: string[]; source: DesignSource; defaultFlag?: boolean; version?: number }, body: string): string {
   const lines = [
     '---',
     `name: ${yamlScalar(input.name)}`,
@@ -127,6 +132,7 @@ function buildDesignMd(input: { name: string; description: string; tags: string[
     ...(input.tags.length ? [`tags: [${input.tags.map((t) => yamlScalar(t)).join(', ')}]`] : []),
     `source: ${input.source}`,
     ...(input.defaultFlag ? ['default: true'] : []),
+    ...(input.version && input.version > 1 ? [`version: ${input.version}`] : []),
     '---',
     '',
     body.trim(),
@@ -397,7 +403,17 @@ export function updateDesignSystem(
   try {
     fs.writeFileSync(
       mdPath,
-      buildDesignMd({ name: nextName, description: nextDesc, tags: nextTags, source: fm.source ?? meta.source }, nextRules),
+      buildDesignMd(
+        {
+          name: nextName,
+          description: nextDesc,
+          tags: nextTags,
+          source: fm.source ?? meta.source,
+          ...(fm.defaultFlag ? { defaultFlag: true } : {}),
+          ...(fm.version && fm.version > 1 ? { version: fm.version } : {}),
+        },
+        nextRules,
+      ),
       'utf8',
     )
     if (tokensJson !== undefined) fs.writeFileSync(path.join(dirAbs, 'tokens.json'), tokensJson, 'utf8')

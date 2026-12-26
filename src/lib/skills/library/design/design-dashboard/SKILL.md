@@ -3,7 +3,7 @@ name: design-dashboard
 description: Use when building dashboards, KPI views, charts, tables, analytics pages or data widgets — chart rules, density, layout grid, filters, colorblind-safe encoding
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 # Design Dashboard — Metrics, Charts, Tables
