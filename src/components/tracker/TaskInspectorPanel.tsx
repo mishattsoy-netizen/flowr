@@ -713,7 +713,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   if (ws) {
                     const WsIcon = getEntityIcon(ws.icon);
                     return (
-                      <button className="flex h-8 w-full items-center rounded-[8px] bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer text-left">
+                      <button className="flex h-8 w-full items-center rounded-[8px] bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer text-left">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <WsIcon className="w-3 h-3 opacity-60 shrink-0 text-[var(--bone-100)]" />
                           <span className="truncate font-medium">{ws.title}</span>
@@ -722,7 +722,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     );
                   }
                   return (
-                    <button className="flex h-8 w-full items-center justify-start rounded-[8px] bg-[var(--bone-5)] px-2.5 text-[12.5px] text-[var(--bone-35)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer">
+                    <button className="flex h-8 w-full items-center justify-start rounded-[8px] bg-[var(--bone-5)] px-2.5 text-[12.5px] font-medium text-[var(--bone-35)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer">
                       <span className="font-medium">None</span>
                     </button>
                   );
@@ -757,9 +757,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   e.preventDefault();
                   setEntityId(null);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center rounded-[4px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-15)] transition-none shrink-0 cursor-pointer z-20"
+                className="absolute right-1 top-1/2 z-20 flex h-6 w-6 shrink-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[6px] text-[var(--bone-40)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
               >
-                <X className="w-2.5 h-2.5" />
+                <X className="h-3 w-3" strokeWidth={2.2} />
               </span>
             )}
           </div>
@@ -782,7 +782,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 // Short delay so dropdown option click triggers before it closes
                 setTimeout(() => setIsTagDropdownOpen(false), 150);
               }}
-              className="h-8 w-full rounded-[8px] border-none bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]"
+              className="h-8 w-full rounded-[8px] border-none bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] font-medium text-[var(--bone-90)] outline-none transition-colors placeholder:font-normal placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]"
             />
             {tag && (
               <span
@@ -793,9 +793,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   e.preventDefault();
                   setTag('');
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center rounded-[4px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-15)] transition-none shrink-0 cursor-pointer z-20"
+                className="absolute right-1 top-1/2 z-20 flex h-6 w-6 shrink-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[6px] text-[var(--bone-40)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
               >
-                <X className="w-2.5 h-2.5" />
+                <X className="h-3 w-3" strokeWidth={2.2} />
               </span>
             )}
             {isTagDropdownOpen && filteredTags.length > 0 && (
@@ -863,7 +863,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               <input type="text" placeholder="Add new subtask..." value={newSubtaskText}
                 onChange={e => setNewSubtaskText(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
-                className="w-full bg-transparent text-xs text-[var(--bone-90)] placeholder-[var(--bone-30)] outline-none" />
+                className="w-full bg-transparent text-[12.5px] font-medium text-[var(--bone-90)] outline-none placeholder:font-normal placeholder:text-[var(--bone-35)]" />
             </div>
             <button onClick={handleAddSubtask}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-5)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)] outline-none cursor-pointer"

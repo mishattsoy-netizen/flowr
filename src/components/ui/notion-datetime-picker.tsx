@@ -270,8 +270,8 @@ export function NotionDateTimePicker({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "w-full flex items-center justify-between font-medium text-xs h-8 px-3 rounded-[6px] border-none transition-all text-left cursor-pointer outline-none focus:outline-none",
-            !startDate ? "bg-[var(--bone-6)] text-[var(--bone-30)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]" : "bg-[var(--bone-6)] hover:bg-[var(--bone-10)]"
+            "flex h-8 w-full items-center justify-between rounded-[8px] border-none pl-3 pr-1 text-[12.5px] font-medium transition-colors text-left cursor-pointer outline-none focus:outline-none",
+            !startDate ? "bg-[var(--bone-5)] text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]" : "bg-[var(--bone-5)] hover:bg-[var(--bone-10)]"
           )}
         >
           <span className={cn("truncate", startDate && (isOverdue ? "text-red-400 font-medium" : "text-[var(--bone-90)]"))}>{getDisplayValue()}</span>
@@ -283,9 +283,9 @@ export function NotionDateTimePicker({
                 setStartDate(undefined);
                 setEndDate(undefined);
               }}
-              className="w-4 h-4 flex items-center justify-center rounded-[4px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-15)] transition-none"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-40)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
             >
-              <X className="w-2.5 h-2.5" />
+              <X className="h-3 w-3" strokeWidth={2.2} />
             </span>
           )}
         </button>
