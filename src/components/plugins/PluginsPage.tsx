@@ -681,7 +681,7 @@ export function PluginsPage() {
             aria-label="Search plugins"
             className="min-w-[150px] flex-1"
           />
-          <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={filterOptions} className="shrink-0" />
+          <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={filterOptions} fit className="shrink-0" />
           <AddPluginMenu onAction={setActionPopup} />
         </div>
 

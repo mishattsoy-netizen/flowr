@@ -263,45 +263,90 @@ export function Segmented<T extends string>({
   onChange,
   ariaLabel,
   className,
+  fit = false,
 }: {
   options: Array<{ value: T; label: React.ReactNode; icon?: React.ReactNode; color?: string; disabled?: boolean }>;
   value: T;
   onChange: (v: T) => void;
   ariaLabel?: string;
   className?: string;
+  /** Auto-width tabs sized to their labels (instead of equal-width columns); the active pill is measured. */
+  fit?: boolean;
 }) {
   const count = Math.max(1, options.length);
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const activeOption = options.find((o) => o.value === value);
+  const groupRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const measure = useCallback(() => {
+    if (!fit) return;
+    const g = groupRef.current;
+    const b = btnRefs.current[index];
+    if (!g || !b) return;
+    const gr = g.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    if (br.width > 0) setPill({ left: br.left - gr.left, width: br.width });
+  }, [fit, index]);
+  useEffect(() => {
+    if (!fit) return;
+    measure();
+    const g = groupRef.current;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure()) : null;
+    if (g && ro) ro.observe(g);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [fit, measure, options]);
   return (
     <div
+      ref={groupRef}
       role="group"
       aria-label={ariaLabel}
-      className={cn("relative inline-grid auto-cols-fr grid-flow-col rounded-[8px] bg-[var(--bone-6)] p-[2px]", className)}
+      className={cn(
+        "relative rounded-[8px] bg-[var(--bone-6)] p-[2px]",
+        fit ? "inline-flex items-center" : "inline-grid auto-cols-fr grid-flow-col",
+        className,
+      )}
     >
       <span
         aria-hidden="true"
         className="absolute bottom-[2px] top-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-[left,width,background-color] duration-200 ease-out"
-        style={{
-          width: `calc((100% - 4px) / ${count})`,
-          left: `calc(2px + ${index} * (100% - 4px) / ${count})`,
-          ...(activeOption?.color
-            ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--tone-base))` }
-            : {}),
-        }}
+        style={
+          fit
+            ? {
+                ...(pill ? { width: pill.width, left: pill.left } : { opacity: 0, width: 0, left: 2 }),
+                ...(activeOption?.color
+                  ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--tone-base))` }
+                  : {}),
+              }
+            : {
+                width: `calc((100% - 4px) / ${count})`,
+                left: `calc(2px + ${index} * (100% - 4px) / ${count})`,
+                ...(activeOption?.color
+                  ? { backgroundColor: `color-mix(in srgb, ${activeOption.color} 22%, var(--tone-base))` }
+                  : {}),
+              }
+        }
       />
-      {options.map((o) => {
+      {options.map((o, i) => {
         const active = o.value === value;
         return (
           <button
             key={o.value}
+            ref={(el) => {
+              btnRefs.current[i] = el;
+            }}
             type="button"
             disabled={o.disabled}
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             style={active && o.color ? { color: o.color } : undefined}
             className={cn(
-              "relative z-10 flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] px-3 text-[12.5px] leading-none tracking-wide",
+              "relative z-10 flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] text-[12.5px] leading-none tracking-wide",
+              fit ? "px-2.5" : "px-3",
               TRANSITION,
               FOCUS_RING,
               "disabled:pointer-events-none disabled:opacity-40",
