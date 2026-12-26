@@ -480,7 +480,7 @@ export async function PUT(req: Request): Promise<Response> {
       if (!isObject(body.notifications)) return fail(400, 'notifications must be an object.');
       const n = body.notifications;
       const nextNotif: Record<string, unknown> = {};
-      for (const key of ['desktop', 'task_reminders', 'notify_on_ai_finish'] as const) {
+      for (const key of ['desktop', 'task_reminders', 'notify_on_ai_finish', 'notify_on_approval', 'notify_on_error'] as const) {
         if (n[key] === undefined) continue;
         if (typeof n[key] !== 'boolean') return fail(400, `notifications.${key} must be a boolean.`);
         nextNotif[key] = n[key];

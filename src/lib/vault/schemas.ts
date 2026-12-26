@@ -286,9 +286,12 @@ export const FlowrConfig = z
         desktop: z.boolean().default(true),
         task_reminders: z.boolean().default(true),
         reminder_lead_min: z.union([z.literal(0), z.literal(15), z.literal(60), z.literal(1440)]).default(15),
+        /** Agent/chat notifications. */
         notify_on_ai_finish: z.boolean().default(true),
+        notify_on_approval: z.boolean().default(true),
+        notify_on_error: z.boolean().default(true),
       })
-      .default({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true }),
+      .default({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true, notify_on_approval: true, notify_on_error: true }),
     /** Settings → Usage. Budget is in USD; null = no budget set. */
     usage: z
       .object({

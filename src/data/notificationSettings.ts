@@ -14,7 +14,10 @@ export interface NotificationSettings {
   desktop: boolean;
   task_reminders: boolean;
   reminder_lead_min: ReminderLeadMin;
+  /** Chat / agent notifications. */
   notify_on_ai_finish: boolean;
+  notify_on_approval: boolean;
+  notify_on_error: boolean;
 }
 
 export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
@@ -22,6 +25,8 @@ export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
   task_reminders: true,
   reminder_lead_min: 15,
   notify_on_ai_finish: true,
+  notify_on_approval: true,
+  notify_on_error: true,
 };
 
 export function normalizeNotifications(raw: Partial<NotificationSettings> | undefined | null): NotificationSettings {
@@ -32,6 +37,8 @@ export function normalizeNotifications(raw: Partial<NotificationSettings> | unde
     task_reminders: r.task_reminders !== false,
     reminder_lead_min: lead === 0 || lead === 15 || lead === 60 || lead === 1440 ? lead : 15,
     notify_on_ai_finish: r.notify_on_ai_finish !== false,
+    notify_on_approval: r.notify_on_approval !== false,
+    notify_on_error: r.notify_on_error !== false,
   };
 }
 

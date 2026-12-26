@@ -214,7 +214,7 @@ describe('FlowrConfig', () => {
       interface_zoom: 100,
       text_size: 15,
     });
-    expect(c.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true });
+    expect(c.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true, notify_on_approval: true, notify_on_error: true });
     expect(c.usage).toEqual({ budget: null, warn_pct: 80 });
     expect(c.updates).toEqual({ auto: true, channel: 'alpha' });
     expect('max_hops' in c.agent).toBe(false);

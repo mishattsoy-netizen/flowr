@@ -65,7 +65,14 @@ export function NotificationsPage() {
     timer.current = setTimeout(() => setTestState("idle"), 4000);
   };
 
-  const { desktop, task_reminders: taskReminders, notify_on_ai_finish: aiDone, reminder_lead_min: lead } = settings;
+  const {
+    desktop,
+    task_reminders: taskReminders,
+    reminder_lead_min: lead,
+    notify_on_ai_finish: aiFinished,
+    notify_on_approval: needsApproval,
+    notify_on_error: onError,
+  } = settings;
   const disabledReason = !desktop ? "Turn on Desktop notifications first." : null;
 
   return (
@@ -135,11 +142,26 @@ export function NotificationsPage() {
             />
           }
         />
+      </SettingsSection>
+
+      <SettingsSection label="Chat & agent">
         <SettingsToggleRow
-          title="When an AI task finishes"
-          description="Notify you when a reply finishes while Flowr is in the background."
-          checked={aiDone}
+          title="Reply finished"
+          description="Notify when the agent finishes responding while Flowr is in the background."
+          checked={aiFinished}
           onChange={(v) => void save({ notify_on_ai_finish: v })}
+        />
+        <SettingsToggleRow
+          title="Needs approval"
+          description="Notify when the agent is paused waiting for you to approve a command or answer a question."
+          checked={needsApproval}
+          onChange={(v) => void save({ notify_on_approval: v })}
+        />
+        <SettingsToggleRow
+          title="Errors and failures"
+          description="Notify when a chat run fails, is interrupted or runs out of retries."
+          checked={onError}
+          onChange={(v) => void save({ notify_on_error: v })}
         />
       </SettingsSection>
 

@@ -74,7 +74,7 @@ export interface LocalConfigState {
   shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
   personalization: { instructions: string; about_you: string };
   profile?: { name: string };
-  notifications?: { desktop: boolean; task_reminders: boolean; reminder_lead_min: 0 | 15 | 60 | 1440; notify_on_ai_finish: boolean };
+  notifications?: { desktop: boolean; task_reminders: boolean; reminder_lead_min: 0 | 15 | 60 | 1440; notify_on_ai_finish: boolean; notify_on_approval: boolean; notify_on_error: boolean };
   usage?: { budget: number | null; warn_pct: number };
   updates?: { auto: boolean; channel: 'stable' | 'beta' | 'alpha' };
   skills?: { disabled: string[]; seeded: string[] };

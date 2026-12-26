@@ -76,19 +76,53 @@ export function NotificationWatchers() {
     };
   }, []);
 
-  // AI finished while the app is in the background.
+  // Chat / agent events: reply finished, approval needed, run failed — only when Flowr is in the background.
   useEffect(() => {
     const unsub = useChatStore.subscribe((state, prev) => {
-      if (!prev.isStreaming || state.isStreaming) return;
       const settings = getNotificationSettings();
-      if (!settings.desktop || !settings.notify_on_ai_finish) return;
+      if (!settings.desktop) return;
       if (typeof document !== "undefined" && document.hasFocus()) return;
-      const id = state.activeChatId;
-      const chat = id ? state.conversations.find((c) => c.id === id) : undefined;
-      void sendDesktopNotification({
-        title: "Flowr finished responding",
-        body: chat?.title || "Your reply is ready.",
-      });
+      const titleFor = (chatId: string | null | undefined): string => {
+        const id = chatId || state.activeChatId;
+        const chat = id ? state.conversations.find((c) => c.id === id) : undefined;
+        return chat?.title || "Chat";
+      };
+      const keys = new Set([...Object.keys(state.sessions || {}), ...Object.keys(prev.sessions || {})]);
+      for (const k of keys) {
+        const cur = state.sessions?.[k];
+        const before = prev.sessions?.[k];
+        if (!cur) continue;
+        const chatId = cur.chatId || null;
+        const was = before || null;
+        // Needs approval / answer (approval or question card waiting).
+        if (settings.notify_on_approval && cur.waitingApproval && !was?.waitingApproval) {
+          void sendDesktopNotification({
+            title: "Flowr needs your approval",
+            body: `${titleFor(chatId)} — open Flowr to review it.`,
+          });
+          continue;
+        }
+        // Run failed.
+        if (settings.notify_on_error && cur.error && !was?.error) {
+          void sendDesktopNotification({
+            title: "Flowr ran into an error",
+            body: `${titleFor(chatId)} — ${String(cur.error.message || "something went wrong.").slice(0, 160)}`,
+          });
+          continue;
+        }
+        // Reply finished (not when it ended in an error — that has its own alert above).
+        if (
+          settings.notify_on_ai_finish &&
+          cur.isStreaming === false &&
+          was?.isStreaming === true &&
+          !cur.error
+        ) {
+          void sendDesktopNotification({
+            title: "Flowr finished responding",
+            body: titleFor(chatId),
+          });
+        }
+      }
     });
     return () => unsub();
   }, []);

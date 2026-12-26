@@ -290,7 +290,7 @@ describe('/api/local/config', () => {
     await initVault(vaultDir);
     const g0 = await body(await configRoute.GET());
     expect(g0.profile).toEqual({ name: '' });
-    expect(g0.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true });
+    expect(g0.notifications).toEqual({ desktop: true, task_reminders: true, reminder_lead_min: 15, notify_on_ai_finish: true, notify_on_approval: true, notify_on_error: true });
     expect(g0.usage).toEqual({ budget: null, warn_pct: 80 });
     expect(g0.updates).toEqual({ auto: true, channel: 'alpha' });
     expect(g0.ui.startup).toEqual({ view: 'last' });
@@ -310,7 +310,7 @@ describe('/api/local/config', () => {
       await configRoute.PUT(
         req('PUT', {
           profile: { name: '  Misha ' },
-          notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false },
+          notifications: { desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false, notify_on_approval: false, notify_on_error: false },
           usage: { budget: 12.345, warn_pct: 90 },
           updates: { auto: false, channel: 'beta' },
           ui: { startup: { view: 'home' }, confirm_delete: false, chat: { mode: 'code' }, appearance: { theme: 'auto', accent: 'red', font: 'serif', sidebar_density: 'compact', reduce_motion: true, sidebar_colored_icons: false, interface_zoom: 110, text_size: 18 } },
@@ -318,7 +318,7 @@ describe('/api/local/config', () => {
       ),
     );
     expect(put.profile).toEqual({ name: 'Misha' });
-    expect(put.notifications).toEqual({ desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false });
+    expect(put.notifications).toEqual({ desktop: false, task_reminders: false, reminder_lead_min: 60, notify_on_ai_finish: false, notify_on_approval: false, notify_on_error: false });
     expect(put.usage).toEqual({ budget: 12.35, warn_pct: 90 });
     expect(put.updates).toEqual({ auto: false, channel: 'beta' });
     expect(put.ui.startup).toEqual({ view: 'home' });
