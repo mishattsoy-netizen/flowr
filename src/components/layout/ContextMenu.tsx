@@ -308,7 +308,6 @@ export function ContextMenu() {
   const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
   const [vaultOptionsPath, setVaultOptionsPath] = useState<string | null>(null);
   const [vaultOptionsPos, setVaultOptionsPos] = useState({ x: 0, y: 0 });
-  const [vaultDeleteConfirm, setVaultDeleteConfirm] = useState<string | null>(null);
   const [vaultActionBusy, setVaultActionBusy] = useState<string | null>(null);
   // Vault "…" options: a side submenu that opens on hover (90ms intent, 150ms close grace)
   // or on click, and stays open while the pointer is inside the popover.
@@ -333,7 +332,6 @@ export function ContextMenu() {
       x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4,
       y: Math.max(8, Math.min(rowRect.top - 4, window.innerHeight - 8 - 96)),
     });
-    setVaultDeleteConfirm(null);
     setVaultOptionsPath(path);
   };
   const hoverVaultChip = (path: string, el: HTMLElement) => {
@@ -808,44 +806,6 @@ export function ContextMenu() {
                 const v = (vaultList ?? []).find((x) => x.path === vaultOptionsPath);
                 if (!v) return null;
                 const busy = vaultActionBusy === v.path;
-                if (vaultDeleteConfirm === v.path) {
-                  return (
-                    <div className="w-[220px] p-2">
-                      <div className="px-1 pb-2 text-[12.5px] leading-[1.5] text-[var(--bone-90)]">
-                        Delete <span className="font-medium">{v.name}</span> and all its files? The folder moves to the Recycle Bin / Trash, where you can restore it.
-                      </div>
-                      <div className="flex items-center gap-1.5 px-1">
-                        <button
-                          onClick={() => {
-                            setVaultActionBusy(v.path);
-                            void vaultClient
-                              .deleteVault(v.path)
-                              .then((res) => {
-                                setVaultList(res.vaults);
-                                setVaultDeleteConfirm(null);
-                                setVaultOptionsPath(null);
-                                closeContextMenu();
-                              })
-                              .catch(() => setVaultDeleteConfirm(null))
-                              .finally(() => setVaultActionBusy(null));
-                          }}
-                          disabled={busy}
-                          className="flowr-menu-item-danger flex-1 justify-center rounded-[7px]"
-                        >
-                          <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
-                          <span>{busy ? 'Deleting…' : 'Delete vault'}</span>
-                        </button>
-                        <button
-                          onClick={() => setVaultDeleteConfirm(null)}
-                          disabled={busy}
-                          className="flowr-menu-item flex-1 justify-center rounded-[7px]"
-                        >
-                          <span>Cancel</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
                 return (
                   <>
                     <button
@@ -890,10 +850,12 @@ export function ContextMenu() {
                     <button
                       onClick={() => {
                         if (v.active || busy) return;
-                        setVaultDeleteConfirm(v.path);
+                        setVaultOptionsPath(null);
+                        closeContextMenu();
+                        openModal({ kind: 'deleteVaultConfirm', path: v.path, name: v.name });
                       }}
                       disabled={v.active || busy}
-                      className={cn("flowr-menu-item-danger", v.active && "opacity-40 cursor-default")}
+                      className={cn("flowr-menu-item-danger", v.active && "cursor-not-allowed")}
                       title={v.active ? "Switch to another vault before deleting this one" : undefined}
                     >
                       <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />

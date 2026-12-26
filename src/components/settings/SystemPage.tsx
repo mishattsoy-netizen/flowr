@@ -116,7 +116,6 @@ export function SystemPage() {
   const [vaults, setVaults] = useState<VaultListing[] | null>(null);
   const [vaultBusy, setVaultBusy] = useState<string | null>(null);
   const [openOnStart, setOpenOnStartState] = useState<"last" | "default">("last");
-  const [vaultDeleteConfirm, setVaultDeleteConfirm] = useState<string | null>(null);
   const cachedShell = peekLocalConfigCache()?.shell ?? null;
   const [shell, setShell] = useState<ShellCfg | null>(cachedShell);
   const [shellBusy, setShellBusy] = useState(false);
@@ -256,22 +255,6 @@ export function SystemPage() {
     }
   };
 
-  const deleteVault = async (path: string) => {
-    if (vaultBusy) return;
-    setVaultBusy(`delete:${path}`);
-    setError(null);
-    try {
-      const res = await vaultClient.deleteVault(path);
-      setVaults(res.vaults);
-      setVaultDeleteConfirm(null);
-    } catch (err) {
-      setError(errorText(err));
-      setVaultDeleteConfirm(null);
-    } finally {
-      setVaultBusy(null);
-    }
-  };
-
   const saveOpenOnStart = async (mode: "last" | "default") => {
     const prev = openOnStart;
     setOpenOnStartState(mode);
@@ -400,49 +383,32 @@ export function SystemPage() {
                 }
                 description={<span className="break-all font-mono text-[11.5px] text-[var(--bone-60)]">{v.path}</span>}
                 control={
-                  vaultDeleteConfirm === v.path ? (
-                    <>
-                      <SettingsButton variant="secondary" disabled={vaultBusy !== null} onClick={() => setVaultDeleteConfirm(null)}>
-                        Cancel
+                  <>
+                    {!v.isDefault ? (
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void setDefaultVault(v.path)}>
+                        {vaultBusy === `default:${v.path}` ? "Saving…" : "Set as default"}
                       </SettingsButton>
+                    ) : null}
+                    {!v.active ? (
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void switchToVault(v.path)}>
+                        {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
+                      </SettingsButton>
+                    ) : null}
+                    {!v.active ? (
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null} onClick={() => void removeVault(v.path)}>
+                        {vaultBusy === `remove:${v.path}` ? "Removing…" : "Remove"}
+                      </SettingsButton>
+                    ) : null}
+                    {!v.active ? (
                       <SettingsButton
-                        variant="secondary"
-                        className="text-[#CC3925] hover:bg-[var(--tone-red-soft)]"
+                        variant="danger"
                         disabled={vaultBusy !== null}
-                        onClick={() => void deleteVault(v.path)}
+                        onClick={() => openModal({ kind: "deleteVaultConfirm", path: v.path, name: v.name })}
                       >
-                        {vaultBusy === `delete:${v.path}` ? "Deleting…" : "Delete vault"}
+                        Delete
                       </SettingsButton>
-                    </>
-                  ) : (
-                    <>
-                      {!v.isDefault ? (
-                        <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void setDefaultVault(v.path)}>
-                          {vaultBusy === `default:${v.path}` ? "Saving…" : "Set as default"}
-                        </SettingsButton>
-                      ) : null}
-                      {!v.active ? (
-                        <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void switchToVault(v.path)}>
-                          {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
-                        </SettingsButton>
-                      ) : null}
-                      {!v.active ? (
-                        <SettingsButton variant="ghost" disabled={vaultBusy !== null} onClick={() => void removeVault(v.path)}>
-                          {vaultBusy === `remove:${v.path}` ? "Removing…" : "Remove"}
-                        </SettingsButton>
-                      ) : null}
-                      {!v.active ? (
-                        <SettingsButton
-                          variant="ghost"
-                          className="text-[#CC3925] hover:bg-[var(--tone-red-soft)]"
-                          disabled={vaultBusy !== null}
-                          onClick={() => setVaultDeleteConfirm(v.path)}
-                        >
-                          Delete
-                        </SettingsButton>
-                      ) : null}
-                    </>
-                  )
+                    ) : null}
+                  </>
                 }
               />
             ))

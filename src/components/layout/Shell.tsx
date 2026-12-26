@@ -10,6 +10,7 @@ import { VaultDialog } from '../modals/VaultDialog';
 import { SettingsModal } from '../settings/SettingsModal';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { DeleteAllDataModal } from '../modals/DeleteAllDataModal';
+import { DeleteVaultModal } from '../modals/DeleteVaultModal';
 import { MoveToModal } from '../modals/MoveToModal';
 import { RenameModal } from '../modals/RenameModal';
 import { MediaViewerModal } from '../modals/MediaViewerModal';
@@ -668,6 +669,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         <ContextMenu />
         <DeleteConfirmModal key={modal?.kind === 'deleteConfirm' ? modalKey : 'delete-none'} />
         <DeleteAllDataModal key={modal?.kind === 'deleteAllDataConfirm' ? modalKey : 'delete-all-none'} />
+        <DeleteVaultModal key={modal?.kind === 'deleteVaultConfirm' ? modalKey : 'delete-vault-none'} />
         <MoveToModal key={modal?.kind === 'moveTo' ? modalKey : 'move-none'} />
         <RenameModal key={modal?.kind === 'rename' ? modalKey : 'rename-none'} />
         {modal?.kind === 'pdfExport' && <PdfExportModal key={modalKey} />}

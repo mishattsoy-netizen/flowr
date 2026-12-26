@@ -289,6 +289,7 @@ export type ModalType =
   | { kind: 'summaryPreview'; summary: string }
   | { kind: 'pdfExport'; entityId: string; entityTitle: string; blocks: EditorBlock[] }
   | { kind: 'deleteAllDataConfirm' }
+  | { kind: 'deleteVaultConfirm'; path: string; name: string }
   | { kind: 'deleteAccountConfirm' };
 
 export type EditingSource = 'sidebar' | 'sidebar-section' | 'header' | 'view' | 'favorites' | 'recent' | 'canvas' | 'editor' | 'modal' | 'all-files' | 'folders' | 'vault' | 'sidebar-toggle' | 'tab';
@@ -594,31 +595,6 @@ export interface AppState {
   isChatHistoryLoading: boolean;
   isChatMessagesLoading: boolean;
   tempChatGreeting: string | null;
-  // Cached /api/ai/user-brain responses, keyed by brain id (see
-  // useBrainData.ts, which owns the real BrainCanvasState shape). Loosely
-  // typed here to avoid the foundation layer depending on a component-layer
-  // type — same pattern as sessionContextsMap above. Persisted so the brain
-  // canvas and sidebar brain list render instantly from cache instead of
-  // showing a full-page loader / blank list on every mount, AND so switching
-  // between brains already visited this session is instant (only a brain
-  // that has never been fetched shows a loader). Deliberately keyed per-brain
-  // rather than caching every brain eagerly — a user can have any number of
-  // brains, so only caching ones actually visited keeps this bounded.
-  brainCanvasStateByBrain: Record<string, Record<string, any>>;
-  setBrainCanvasStateForBrain: (brainId: string, state: Record<string, any>) => void;
-  // Committed brain-canvas node positions, keyed by brain then node id.
-  // Not persisted — survives BrainCanvasPage remount (split-view collapse).
-  brainNodePositionsByBrain: Record<string, Record<string, { x: number; y: number }>>;
-  setBrainNodePosition: (brainId: string, nodeId: string, pos: { x: number; y: number }) => void;
-  // Brain-canvas pan/zoom viewport, keyed by brain. Not persisted — survives
-  // BrainCanvasPage remount (split-view editor open/close) so pan/zoom aren't
-  // reset to origin + 100%.
-  brainViewportByBrain: Record<string, { x: number; y: number; scale: number }>;
-  setBrainViewport: (brainId: string, viewport: { x: number; y: number; scale: number }) => void;
-  // Brain page sub-view (cards / grid / map). Not persisted — session memory so
-  // returning to the Brain lands back on the Map instead of resetting to Cards.
-  memoryView: 'cards' | 'grid' | 'map';
-  setMemoryView: (view: 'cards' | 'grid' | 'map') => void;
   setShowTempNotice: (show: boolean) => void;
 
   // Actions
@@ -649,7 +625,6 @@ export interface AppState {
   columnBack: (column: 'left' | 'right') => void;
   columnForward: (column: 'left' | 'right') => void;
   exitSplitView: () => void;
-  openBrainNode: (entityId: string) => void;
   setSplitViewPosition: (pos: number) => void;
   setSplitActiveColumn: (column: 'left' | 'right') => void;
   setColumnDragOver: (col: 'left' | 'right' | null) => void;
