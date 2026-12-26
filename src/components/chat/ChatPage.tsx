@@ -1744,7 +1744,7 @@ export default function ChatPage() {
   // the 12px side inset. Fullscreen: centred on the sidebar Home/Chat slider (fallback centre 53).
   const headerPad = splitViewActive ? 0 : Math.max(0, (sliderCenter ?? 53) - 28)
   const headerRowH = 56
-  const headerFadeLen = 48
+  const headerFadeLen = 32
   const headerSolidH = headerPad + headerRowH
   const headerFadePct = Math.round((headerSolidH / (headerSolidH + headerFadeLen)) * 100)
   const attachmentTokens = attachments.reduce(
