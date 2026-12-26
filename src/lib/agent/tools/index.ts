@@ -19,6 +19,7 @@ import { mediaTools } from './media'
 import { createSkillTools } from './skills'
 import { designTools } from './design'
 import { profileTools } from './profiles'
+import { flowrTools } from './flowr'
 import type { WebEnv } from '../web/types'
 import type { ToolDef } from '../engine'
 
@@ -37,7 +38,7 @@ export interface BuiltinToolDeps {
 export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   const { repo } = deps
   const preset = deps.preset ?? PRESETS.default
-  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), ...mediaTools(repo), ...createSkillTools(repo), ...designTools(repo), ...profileTools(repo), createAskUserTool(), createUpdatePlanTool()]
+  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), ...mediaTools(repo), ...createSkillTools(repo), ...designTools(repo), ...profileTools(repo), ...flowrTools(repo), createAskUserTool(), createUpdatePlanTool()]
   if (deps.web && preset.capabilities.web) {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }

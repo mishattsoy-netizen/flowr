@@ -130,6 +130,11 @@ function gatedRules(tools: Set<string>): string[] {
       '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
     )
   }
+  if (tools.has('flowr_health')) {
+    rules.push(
+      "- Flowr self-repair: when the user reports Flowr itself misbehaving (errors, invalid settings, missing folders/skills, stuck replies, cache/index problems), follow the flowr-doctor skill: run flowr_health first, run ONE matching flowr_repair action (destructive actions show the user an approval card — never use run_command or write_file to edit flowr.yaml or delete caches/vault files), then run flowr_health again to confirm. For how-to questions about the app use the flowr-guide skill. Never paste API keys or env values.",
+    )
+  }
   if (tools.has('read_profile')) {
     rules.push(
       '- Profiles: ongoing projects and topics get a context dossier in profiles/<slug>/PROFILE.md (list_profiles / read_profile / create_profile / update_profile / archive_profile). When the user starts or continues something durable — an app, business, hobby, school subject, freelance job, personal project — create or update its profile automatically without being asked, read the profile before working on that topic, and keep it concise and current (rewrite and merge, never append a log; archive stale ones). A one-off question is not a profile; something that will come back is. Profiles are not memories: memory = durable facts about the user across everything, a profile = the working dossier of one project/topic. Never store secrets.',

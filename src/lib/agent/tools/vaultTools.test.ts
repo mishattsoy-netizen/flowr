@@ -67,6 +67,8 @@ describe('registerBuiltinTools', () => {
         'design_check',
         'edit_file',
         'export_document',
+        'flowr_health',
+        'flowr_repair',
         'list_assets',
         'list_chats',
         'list_content',
@@ -102,7 +104,7 @@ describe('registerBuiltinTools', () => {
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(55)
+    expect(builtinTools({ repo })).toHaveLength(57)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -119,6 +121,7 @@ describe('registerBuiltinTools', () => {
     expect(safe).toEqual([
       'brain_context',
       'convert_markdown',
+      'flowr_health',
       'list_assets',
       'list_chats',
       'list_content',

@@ -138,12 +138,14 @@ export async function checkVaultHealth(vault: VaultService, deps: HealthDeps = {
     })
   }
   if (cfg) {
-    if (state.configIssue) {
+    // getConfig() above may have just recorded a broken-config marker — read the freshest state.
+    const configIssue = readReliabilityState(vaultDir).configIssue
+    if (configIssue) {
       checks.push({
         id: 'config',
         label: 'Settings file',
         status: 'warn',
-        message: `flowr.yaml was invalid (${state.configIssue.message.slice(0, 120)}). Defaults are active; a backup was saved.`,
+        message: `flowr.yaml was invalid (${configIssue.message.slice(0, 120)}). Defaults are active; a backup was saved.`,
         fix: { id: 'repair_config', label: 'Repair config' },
       })
     } else {

@@ -94,7 +94,7 @@ export async function migrateAgentsGuide(dir: string): Promise<boolean> {
 
 export const DEFAULT_GITIGNORE = '.flowr/\n.DS_Store\nThumbs.db\n';
 
-const DIRS = [
+export const VAULT_DIRS = [
   'notes',
   'tasks',
   'chats',
@@ -113,9 +113,22 @@ const DIRS = [
  * Create the vault skeleton. Idempotent: never overwrites an existing file
  * (AGENTS.md, flowr.yaml and .gitignore are user-editable).
  */
+/** Create any missing skeleton folders (used by initVault and flowr_repair reseed_missing_dirs). */
+export async function ensureVaultDirs(dir: string): Promise<string[]> {
+  const root = path.resolve(dir);
+  const missing: string[] = [];
+  for (const d of VAULT_DIRS) {
+    const abs = path.join(root, d);
+    const exists = await fs.stat(abs).then((st) => st.isDirectory(), () => false);
+    if (!exists) missing.push(d);
+    await fs.mkdir(abs, { recursive: true });
+  }
+  return missing;
+}
+
 export async function initVault(dir: string): Promise<void> {
   const root = path.resolve(dir);
-  for (const d of DIRS) await fs.mkdir(path.join(root, d), { recursive: true });
+  await ensureVaultDirs(dir);
 
   const writeIfMissing = async (rel: string, content: string) => {
     const abs = path.join(root, rel);

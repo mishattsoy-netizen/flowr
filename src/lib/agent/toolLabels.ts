@@ -107,6 +107,12 @@ function toolStatusCore(name: string, args?: unknown): string {
       const s = clip(str(a.name), 32)
       return s ? `Preparing to remove skill “${s}”` : 'Preparing skill removal'
     }
+    case 'flowr_health':
+      return 'Checking Flowr health'
+    case 'flowr_repair': {
+      const act = clip(str(a.action), 32)
+      return act ? `Running Flowr repair: ${act}` : 'Running a Flowr repair'
+    }
     case 'list_profiles':
       return 'Checking profiles'
     case 'read_profile': {
@@ -312,6 +318,10 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Updated a skill'
     case 'delete_skill':
       return 'Requested skill removal'
+    case 'flowr_health':
+      return 'Checked Flowr health'
+    case 'flowr_repair':
+      return 'Ran a Flowr repair'
     case 'list_profiles':
       return 'Listed profiles'
     case 'read_profile':
@@ -404,6 +414,8 @@ export function toolArgHint(name: string, args?: unknown): string {
     case 'update_skill':
     case 'delete_skill':
       return clip(str(a.name), 52)
+    case 'flowr_repair':
+      return clip(str(a.action), 52)
     case 'list_profiles':
     case 'read_profile':
     case 'create_profile':
