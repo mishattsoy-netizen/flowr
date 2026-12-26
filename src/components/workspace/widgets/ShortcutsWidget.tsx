@@ -3,7 +3,6 @@
 import { useStore } from '@/data/store';
 import { Plus, X, ExternalLink, File, FileText, Layout, Edit2, Trash2, Link2, Check, ChevronDown, Folder, Frame, ChevronRight, Activity, RefreshCw, Archive, AlertTriangle, Copy, Image, MessageSquare, Clock } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Segmented } from '@/components/settings/kit';
 import { vaultClient, type MaintenanceCategory, type MaintenanceCategoryId, type MaintenanceRun, type MaintenanceState } from '@/data/vaultClient';
 import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { createPortal } from 'react-dom';
@@ -112,10 +111,8 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col relative">
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <Segmented<'shortcuts' | 'health'>
-          fit
-          ariaLabel="Widget view"
+      <div className="flex items-center justify-between mb-4 h-8 shrink-0 gap-2">
+        <WidgetTabs
           value={tab}
           onChange={setTab}
           options={[
@@ -378,6 +375,79 @@ interface ShortcutItemProps {
   isDragOver: boolean;
   dropNonce: number;
   dragProps: any;
+}
+
+/** Pill slider matching the tasks widget tabs (same size, type and track). */
+function WidgetTabs<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: Array<{ value: T; label: string; icon: React.ReactNode }>;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  const measure = useCallback(() => {
+    const g = ref.current;
+    const b = btnRefs.current[idx];
+    if (!g || !b) return;
+    const gr = g.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    if (br.width > 0) setPill({ left: br.left - gr.left, width: br.width });
+  }, [idx]);
+  useEffect(() => {
+    measure();
+    const g = ref.current;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (g && ro) ro.observe(g);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure, options]);
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label="Widget view"
+      className="relative flex items-center p-[2px] rounded-[9px] no-drag overflow-hidden w-fit"
+      style={{ background: 'var(--slider-track)' }}
+    >
+      {pill && (
+        <div
+          aria-hidden="true"
+          className="absolute top-[2px] bottom-[2px] rounded-[6px] bg-[var(--slider-pill)] transition-[left,width] duration-300 ease-out"
+          style={{ left: `${pill.left}px`, width: `${pill.width}px`, boxShadow: 'var(--slider-pill-shadow)' }}
+        />
+      )}
+      {options.map((o, i) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={o.value}
+            ref={(el) => {
+              btnRefs.current[i] = el;
+            }}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              'relative z-10 flex shrink-0 items-center justify-center gap-1.5 px-[15px] py-1 rounded-[6px] transition-colors duration-200 ease-in-out',
+              active ? 'text-[var(--bone-100)]' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span className="flex shrink-0 items-center">{o.icon}</span>
+            <span className="whitespace-nowrap text-[12px] font-semibold">{o.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 const MAINT_ICON: Record<MaintenanceCategoryId, typeof File> = {
