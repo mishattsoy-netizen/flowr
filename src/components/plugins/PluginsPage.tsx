@@ -211,7 +211,7 @@ function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem;
       className={cn(
         "flex flex-col rounded-[16px] border p-4 transition-colors duration-150 ease-out",
         connected
-          ? "border-emerald-500/45 bg-emerald-500/[0.07] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.12)] hover:border-emerald-500/60 hover:bg-emerald-500/[0.09]"
+          ? "border-emerald-500/25 bg-[var(--surface-nested)] hover:border-emerald-500/40 hover:bg-[var(--hover-bg)]"
           : "border-[var(--bone-10)] bg-[var(--surface-nested)] hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]",
       )}
     >
@@ -223,8 +223,8 @@ function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem;
           <div className="flex items-center gap-2">
             <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</div>
             {connected ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--bone-8)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--bone-70)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
                 Connected
               </span>
             ) : null}
@@ -237,8 +237,8 @@ function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem;
       <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
       <div className="mt-4 flex items-center justify-between gap-2">
         {connected ? (
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--bone-55)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
             Active — bot is listening
           </span>
         ) : (
@@ -247,10 +247,7 @@ function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem;
         <button
           type="button"
           onClick={() => onAction(item)}
-          className={cn(
-            ADD_BUTTON,
-            connected && "!bg-emerald-500/15 !text-emerald-300 hover:!bg-emerald-500/25",
-          )}
+          className={ADD_BUTTON}
         >
           <Plug className="h-3.5 w-3.5" strokeWidth={2} />
           {connected ? "Manage" : "Connect"}
