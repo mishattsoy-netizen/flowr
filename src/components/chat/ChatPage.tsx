@@ -1699,6 +1699,43 @@ export default function ChatPage() {
   const splitViewRightId = useStore((s) => s.splitViewRightId)
   /** Chat has no inner header bar: the header floats over the thread as a transparent gradient in both modes. */
   const floatingHeader = true
+  // Header buttons align with the sidebar Home/Chat slider line and the note's 40px page inset
+  // (measured, not hard-coded, so it holds on web and desktop header heights).
+  const chatRootRef = useRef<HTMLDivElement>(null)
+  const [sliderCenter, setSliderCenter] = useState<number | null>(null)
+  useEffect(() => {
+    let raf = 0
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const measure = () => {
+      const root = chatRootRef.current
+      const slider = document.querySelector<HTMLElement>('[data-sidebar-slider]')
+      if (!root || !slider) return
+      const sr = slider.getBoundingClientRect()
+      if (sr.width === 0 || sr.height === 0) return
+      const cy = Math.round(sr.top + sr.height / 2 - root.getBoundingClientRect().top)
+      setSliderCenter((prev) => (prev === cy ? prev : cy))
+    }
+    const schedule = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(measure)
+    }
+    schedule()
+    timers.push(setTimeout(schedule, 150), setTimeout(schedule, 500), setTimeout(schedule, 1200))
+    const ro = new ResizeObserver(schedule)
+    if (chatRootRef.current) ro.observe(chatRootRef.current)
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(raf)
+      timers.forEach(clearTimeout)
+      ro.disconnect()
+      window.removeEventListener('resize', schedule)
+    }
+  }, [])
+  const headerPad = Math.max(0, (sliderCenter ?? (splitViewActive ? 28 : 53)) - 28)
+  const headerRowH = 56
+  const headerFadeLen = 48
+  const headerSolidH = headerPad + headerRowH
+  const headerFadePct = Math.round((headerSolidH / (headerSolidH + headerFadeLen)) * 100)
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -1960,6 +1997,7 @@ export default function ChatPage() {
 
   return (
     <div
+      ref={chatRootRef}
       className="relative flex h-full min-h-0 w-full flex-1 flex-col bg-background"
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes('Files')) return
@@ -1983,23 +2021,25 @@ export default function ChatPage() {
           </div>
         </div>
       ) : null}
-      {/* Header: title + actions (hidden on the empty landing screen).
-          Fullscreen: absolute transparent gradient overlay — the thread scrolls underneath and its
-          text fades out at the top; the sticky "You asked" pill lives in the top zone above the
-          lowered action row. Split: solid in-flow row. */}
-      <div
-        className={cn(
-          floatingHeader
-            ? 'pointer-events-none absolute inset-x-0 top-0 z-20 flex h-14 flex-col justify-center bg-[linear-gradient(to_bottom,var(--app-background)_0%,color-mix(in_srgb,var(--app-background)_55%,transparent)_52%,transparent_100%)] pl-3 pr-2.5'
-            : 'flex h-14 shrink-0 items-center justify-between gap-3 pl-3 pr-2.5',
-        )}
-      >
-        {floatingHeader ? (
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
-            {promptAboveViewport && activePrompt ? stickyPromptPill : null}
-          </div>
-        ) : null}
-        <div className={cn('flex w-full min-w-0 items-center justify-between gap-3', floatingHeader && 'pointer-events-auto')}>
+      {/* Header: floating transparent overlay (no inner header bar in either mode). The gradient is
+          solid through the row and fades below; buttons sit on the sidebar Home/Chat slider line
+          with the note's 40px page inset. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0"
+          style={{
+            height: headerSolidH + headerFadeLen,
+            backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${headerFadePct}%, transparent 100%)`,
+          }}
+        />
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
+          {promptAboveViewport && activePrompt ? stickyPromptPill : null}
+        </div>
+        <div
+          className="pointer-events-auto relative flex w-full min-w-0 items-center justify-between gap-3 px-10"
+          style={{ marginTop: headerPad, height: headerRowH }}
+        >
         <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
           {searchBar}
           {searchOpen ? null : (
@@ -2163,7 +2203,10 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className={cn('mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4', floatingHeader ? 'pt-[80px]' : 'pt-2')}>
+          <div
+            className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4"
+            style={{ paddingTop: headerSolidH + 24 }}
+          >
             <div ref={contentRef} className="flex flex-col gap-6">
               {messages.map((m, i) => (
                 <Fragment key={m.id}>
