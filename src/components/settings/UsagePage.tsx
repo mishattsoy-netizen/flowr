@@ -219,7 +219,23 @@ export function UsagePage() {
   const dense = data.length > 12;
   const hasRangeUsage = totals.requests > 0 || totals.tokensIn > 0 || totals.tokensOut > 0;
   const budgetNum = savedBudget !== null ? savedBudget : Number(budget);
-  const spent = quota?.ok && typeof quota.totalUsage === "number" ? quota.totalUsage : null;
+  // Spend budget is measured against Flowr's own local ledger (all history since the last Reset
+  // usage), so resetting usage resets the budget progress and warning. OpenRouter account credits
+  // are live account data and are shown separately.
+  const allTime = useMemo(() => summarizeUsage(records ?? [], "all"), [records]);
+  const spent = useMemo(() => {
+    let sum = 0;
+    let known = 0;
+    for (const m of allTime.models) {
+      const pricing = pricingByKey[`${m.provider}:${m.model}`] ?? null;
+      const cost = estimateUsageCost(m, pricing);
+      if (cost !== null) {
+        sum += cost;
+        known += 1;
+      }
+    }
+    return known > 0 ? sum : null;
+  }, [allTime.models, pricingByKey]);
   const budgetPct = spent !== null && Number.isFinite(budgetNum) && budgetNum > 0 ? Math.min(100, (spent / budgetNum) * 100) : null;
   const quotaTotal = quota?.ok ? (quota.totalCredits ?? 0) : 0;
   const quotaUsed = quota?.ok ? (quota.totalUsage ?? 0) : 0;
@@ -420,6 +436,9 @@ export function UsagePage() {
                 <span>${quotaUsed.toFixed(2)} used</span>
                 <span>${quotaTotal.toFixed(2)} total credits</span>
               </div>
+              <div className="mt-2 text-[11.5px] leading-[1.5] text-[var(--bone-35)]">
+                Live from your OpenRouter account — Reset usage only clears Flowr&rsquo;s local history.
+              </div>
             </div>
           ) : quota && quota.ok === false ? (
             <div className="flex items-center gap-2 text-[12.5px] leading-relaxed text-[var(--bone-55)]">
@@ -457,10 +476,10 @@ export function UsagePage() {
           title="Spend budget"
           description={
             !Number.isFinite(budgetNum) || budgetNum <= 0
-              ? "Set a limit to get a quiet warning when OpenRouter account usage approaches it."
+              ? "Set a limit to get a quiet warning when estimated cloud spend approaches it."
               : spent === null
-                ? "Connect OpenRouter to compare its account usage against this limit."
-                : `$${spent.toFixed(2)} of $${budgetNum.toFixed(2)} OpenRouter account usage is used (${Math.round(budgetPct ?? 0)}%).`
+                ? "No priced cloud usage recorded since the last reset yet."
+                : `$${spent.toFixed(2)} of $${budgetNum.toFixed(2)} estimated spend since the last reset is used (${Math.round(budgetPct ?? 0)}%).`
           }
           control={
             <div className="flex items-center gap-1.5">
@@ -482,7 +501,7 @@ export function UsagePage() {
         />
         <SettingsToggleRow
           title={`Warn me at ${warnPct}%`}
-          description={`Show a quiet warning on this page when OpenRouter usage reaches ${warnPct}% of the budget.`}
+          description={`Show a quiet warning on this page when estimated spend since the last reset reaches ${warnPct}% of the budget.`}
           checked={warn}
           onChange={(v) => void toggleWarn(v)}
         />
