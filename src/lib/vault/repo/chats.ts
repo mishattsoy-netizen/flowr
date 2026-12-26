@@ -34,6 +34,7 @@ export function chatsOps(ctx: RepoContext) {
       model: str(data.model),
       ...(str(data.model_provider) ? { model_provider: str(data.model_provider) } : {}),
       ...(str(data.model_id) ? { model_id: str(data.model_id) } : {}),
+      ...(str(data.channel) ? { channel: str(data.channel) } : {}),
       ...(data.branched_from && typeof data.branched_from === 'object' && !Array.isArray(data.branched_from)
         ? { branched_from: data.branched_from as { chatId: string; title: string; turnIndex: number } }
         : {}),
@@ -99,6 +100,7 @@ export function chatsOps(ctx: RepoContext) {
       model?: string;
       provider?: string;
       modelId?: string;
+      channel?: string;
       branchedFrom?: { chatId: string; title: string; turnIndex: number };
     } = {},
   ): Promise<ChatEntity> {
@@ -111,6 +113,7 @@ export function chatsOps(ctx: RepoContext) {
       ...(input.model ? { model: input.model } : {}),
       ...(input.provider ? { model_provider: input.provider } : {}),
       ...(input.modelId ? { model_id: input.modelId } : {}),
+      ...(input.channel ? { channel: input.channel } : {}),
       ...(input.branchedFrom ? { branched_from: input.branchedFrom } : {}),
       created: now,
       updated: now,
@@ -240,6 +243,19 @@ export function chatsOps(ctx: RepoContext) {
     return toSummary(next, path, body);
   }
 
+  /** Mark where a chat came from (frontmatter `channel: telegram`). */
+  async function setChatChannel(chatId: string, channel: string): Promise<ChatEntity> {
+    const path = await findChatPath(chatId);
+    if (!path) throw new Error(`chat not found: ${chatId}`);
+    const raw = (await readText(ctx, path))!;
+    const { data, body } = parseMd(raw, LooseFrontmatter, path);
+    const next = { ...(data as Loose), channel, updated: nowIso() };
+    const content = serializeMd(next, body);
+    await ctx.writer.write(path, content);
+    indexChat(ctx, path, content);
+    return toSummary(next, path, body);
+  }
+
   /** Star / unstar a chat (frontmatter `favorite: true|false`). */
   async function setChatFavorite(chatId: string, favorite: boolean): Promise<ChatEntity> {
     const path = await findChatPath(chatId);
@@ -341,7 +357,7 @@ export function chatsOps(ctx: RepoContext) {
     await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
   }
 
-  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, renameChat, deleteChat, setTurnVariants };
+  return { listChats, getChat, createChat, appendTurn, appendChatCard, dismissLastError, setChatSummary, setChatModel, setChatFavorite, setChatChannel, renameChat, deleteChat, setTurnVariants };
 }
 
 export type ChatsOps = ReturnType<typeof chatsOps>;

@@ -58,6 +58,8 @@ export interface ChatSummary {
   model_provider?: string;
   /** Model id used by this chat's last turn. */
   model_id?: string;
+  /** Where the chat started: 'telegram' for Telegram-channel chats (icon in history). */
+  channel?: string;
   /** Set on branch chats (Slice 5k.7): the parent chat this one was branched from. */
   branched_from?: { chatId: string; title: string; turnIndex: number };
   created: string;

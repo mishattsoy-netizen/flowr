@@ -411,6 +411,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     // Per-chat shell approval override (5m.8d); otherwise flowr.yaml shell.mode.
     const approvalMode: 'ask' | 'allowlist' | 'auto' | 'off' | null =
       body.approvalMode === 'ask' || body.approvalMode === 'allowlist' || body.approvalMode === 'auto' || body.approvalMode === 'off' ? body.approvalMode : null
+    // Where the user is typing from: 'telegram' switches the prompt to compact phone style.
+    const surface: 'telegram' | null = body.surface === 'telegram' ? 'telegram' : null
 
     const encoder = new TextEncoder()
     // Approval requests created by this turn — denied when the stream ends or closes.
@@ -612,6 +614,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             profiles: profilesIndex(vaultDir),
             vaults: vaultPromptIndex(),
             toolNames: registry.names(),
+            ...(surface ? { surface } : {}),
           })
           const viewRow = describeViewRow(viewContext)
           const systemPrompt = viewRow ? `${systemPromptBase}\n\n${viewRow}` : systemPromptBase
@@ -621,6 +624,14 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           let chat = requestedChatId ? await repo.getChat(requestedChatId) : null
           if (mode !== 'normal' && !chat) {
             return fail(classifyAgentError({ message: `Chat not found: ${requestedChatId}` }))
+          }
+          // Backfill the channel on older Telegram chats so history shows the Telegram icon.
+          if (surface === 'telegram' && chat && chat.channel !== 'telegram' && typeof repo.setChatChannel === 'function') {
+            try {
+              chat = await repo.setChatChannel(chat.id, 'telegram')
+            } catch {
+              /* non-fatal */
+            }
           }
           const historyLimit = cfg.agent.history_messages > 0 ? cfg.agent.history_messages : 30
           let history: ChatMessage[] = []
@@ -729,6 +740,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               model: model.label,
               provider: cfg.model.provider,
               modelId: cfg.model.model,
+              ...(surface === 'telegram' ? { channel: 'telegram' } : {}),
             })
             chatId = chat.id
             chatPath = chat.path

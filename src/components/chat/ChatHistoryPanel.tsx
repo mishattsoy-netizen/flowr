@@ -2,7 +2,7 @@
 
 import { useStore } from '@/data/store';
 import { requestDeleteChat } from '@/data/deleteActions';
-import { ChevronLeft, Trash2, Pencil, MoreVertical, MessageCircleDashed, Pen } from 'lucide-react';
+import { ChevronLeft, Trash2, Pencil, MoreVertical, MessageCircleDashed, Pen , Send} from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import type { ChatConversation } from '@/data/store.types';
@@ -155,7 +155,12 @@ export function ChatHistoryPanel() {
                         className="flex-1 bg-transparent text-[13px] outline-none border-b border-[var(--bone-15)]"
                       />
                     ) : (
-                      <span className="flex-1 text-[13px] font-medium truncate leading-snug" style={{ color: 'inherit' }}>{conv.title}</span>
+                      <span className="flex flex-1 items-center gap-1.5 text-[13px] font-medium truncate leading-snug" style={{ color: 'inherit' }}>
+                        {conv.channel === 'telegram' ? (
+                          <Send className="h-3 w-3 shrink-0 text-[var(--brand-blue)]" strokeWidth={2} aria-label="Telegram chat" />
+                        ) : null}
+                        <span className="truncate">{conv.title}</span>
+                      </span>
                     )}
                     <div className={cn(
                       "sidebar-actions flex items-center gap-1 shrink-0",

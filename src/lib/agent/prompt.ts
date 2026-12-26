@@ -62,6 +62,8 @@ export interface SystemPromptParts {
   vaults?: VaultIndexEntry[]
   /** Names of the tools registered for this turn (the "Available tools" line and the tool-gated rules). */
   toolNames?: string[]
+  /** Where the user is typing from: 'telegram' adds compact phone-style guidance. */
+  surface?: 'telegram'
 }
 
 function platformName(): string {
@@ -241,6 +243,11 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
   const userName = parts.userName?.trim()
   if (userName) contextLines.push(`The user's name is ${cap(userName, 120, 'User name')}. Address them by it when it fits naturally.`)
   sections.push(contextLines.join('\n'))
+  if (parts.surface === 'telegram') {
+    sections.push(
+      '## Channel: Telegram (phone)\nThe user is messaging you through Telegram on a phone, not from the Flowr desktop app. Keep replies compact and phone-friendly: lead with the answer, use short paragraphs, bullets or small headings instead of long prose and big tables, and trim anything that is not needed. A few fitting emojis are welcome, but do not overuse them. Still be accurate and complete enough to be useful.',
+    )
+  }
 
   const agents = parts.agentsMd?.trim()
   if (agents) {
@@ -338,6 +345,8 @@ export interface CollectSystemPromptDeps {
   vaults?: VaultIndexEntry[]
   toolNames?: string[]
   platform?: string
+  /** Where the user is typing from: 'telegram' adds compact phone-style guidance. */
+  surface?: 'telegram'
 }
 
 /**
@@ -363,5 +372,6 @@ export async function collectSystemPrompt(deps: CollectSystemPromptDeps): Promis
     profiles: deps.profiles,
     vaults: deps.vaults,
     toolNames: deps.toolNames,
+    ...(deps.surface ? { surface: deps.surface } : {}),
   })
 }

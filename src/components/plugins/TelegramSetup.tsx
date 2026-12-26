@@ -112,6 +112,18 @@ export function TelegramSetup({ onChanged }: { onChanged?: () => void }) {
       <label className="flex flex-col gap-1 text-[12px] text-[var(--bone-60)]">
         Allowed Telegram chat IDs (comma separated)
         <input className={INPUT} placeholder="e.g. 123456789" value={allow} onChange={(e) => setAllow(e.target.value)} />
+        <span className="text-[11.5px] leading-relaxed text-[var(--bone-45)]">
+          Don&apos;t know your id? Message{' '}
+          <a
+            href="https://t.me/userinfobot"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-[var(--brand-blue)] underline underline-offset-2 hover:brightness-110"
+          >
+            @userinfobot
+          </a>{' '}
+          on Telegram — it replies with your numeric user id (use that number here).
+        </span>
       </label>
       <label className="flex flex-col gap-1 text-[12px] text-[var(--bone-60)]">
         Approval mode for Telegram turns
@@ -161,11 +173,37 @@ export function TelegramSetup({ onChanged }: { onChanged?: () => void }) {
         ) : null}
       </div>
       {notice ? <div className="text-[12px] text-[var(--bone-60)]">{notice}</div> : null}
-      <p className="text-[11.5px] leading-relaxed text-[var(--bone-45)]">
-        Create a bot with @BotFather in Telegram, paste its token here, then message the bot once — it replies with your
-        chat id; add that id above and message again. Messages run as normal agent turns in a Flowr chat (one chat per
-        Telegram chat) and replies come back here. Approvals still appear in Flowr when needed.
-      </p>
+      <div className="rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-4)] px-3 py-2.5 text-[11.5px] leading-relaxed text-[var(--bone-55)]">
+        <div className="mb-1 text-[12px] font-medium text-[var(--bone-80)]">How to connect (3 steps)</div>
+        <ol className="ml-4 list-decimal space-y-1">
+          <li>
+            Open{' '}
+            <a
+              href="https://t.me/BotFather"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-[var(--brand-blue)] underline underline-offset-2 hover:brightness-110"
+            >
+              @BotFather
+            </a>{' '}
+            on Telegram → send <span className="font-mono text-[11px]">/newbot</span> → follow the two prompts → copy the
+            bot token it gives you.
+          </li>
+          <li>
+            Open{' '}
+            <a
+              href="https://t.me/userinfobot"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-[var(--brand-blue)] underline underline-offset-2 hover:brightness-110"
+            >
+              @userinfobot
+            </a>{' '}
+            → press <span className="font-mono text-[11px]">Start</span> → copy your numeric id into “Allowed chat IDs”.
+          </li>
+          <li>Paste the token above, press Connect, then message your new bot on Telegram. Messages run as normal agent turns in a Flowr chat (one chat per Telegram chat); replies come back on your phone. Approvals still appear in Flowr when needed.</li>
+        </ol>
+      </div>
     </div>
   )
 }

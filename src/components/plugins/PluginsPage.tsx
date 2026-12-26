@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Code,
   Eye,
-  Palette,
   Plug,
   Plus,
   Trash2,
@@ -26,11 +25,7 @@ import { Tooltip } from "@/components/layout/Tooltip";
 import { BrandIcon } from "./BrandIcon";
 import { PLUGIN_CATALOG, type PluginCatalogItem } from "./pluginCatalog";
 import {
-  designFileUrl,
   vaultClient,
-  type DesignAction,
-  type DesignLibraryInfo,
-  type DesignSystemInfo,
   type LibraryBundleInfo,
   type LibrarySkillInfo,
   type LocalSkillInfo,
@@ -42,15 +37,14 @@ import {
  * Plugins page — a full main view (sidebar stays visible).
  * Skills are real: installed skills live in the vault's skills/ folder (enable/disable,
  * add from the bundled library, remove); connectors are still a preview catalog.
+ * Design systems live on the Memory page (Designs tab).
  */
 
-type Filter = "connector" | "skill" | "design";
+type Filter = "connector" | "skill";
 
 const CACHE_KEYS = {
   skills: "plugins.skills",
   skillBundles: "plugins.skillBundles",
-  designSystems: "plugins.designSystems",
-  designLibrary: "plugins.designLibrary",
   connectors: "plugins.connectors",
 } as const;
 
@@ -212,18 +206,28 @@ function matchesQuery(q: string, ...parts: Array<string | null | undefined>): bo
   return parts.filter(Boolean).join(" ").toLowerCase().includes(q);
 }
 
-function ConnectorCard({ item, onAction, badge }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void; badge?: string }) {
+function ConnectorCard({ item, onAction, connected }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void; connected?: boolean }) {
   return (
-    <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
+    <div
+      className={cn(
+        "flex flex-col rounded-[16px] border p-4 transition-colors duration-150 ease-out",
+        connected
+          ? "border-emerald-500/45 bg-emerald-500/[0.07] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.12)] hover:border-emerald-500/60 hover:bg-emerald-500/[0.09]"
+          : "border-[var(--bone-10)] bg-[var(--surface-nested)] hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]",
+      )}
+    >
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-6)]">
           <BrandIcon id={item.icon} className="h-[22px] w-[22px]" />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</div>
-            {badge ? (
-              <span className="shrink-0 rounded-[5px] bg-[var(--bone-8)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--bone-70)]">{badge}</span>
+            {connected ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+                Connected
+              </span>
             ) : null}
           </div>
           <div className="mt-0.5 truncate text-[11.5px] leading-none text-[var(--bone-35)]">
@@ -232,10 +236,25 @@ function ConnectorCard({ item, onAction, badge }: { item: PluginCatalogItem; onA
         </div>
       </div>
       <p className="mt-3 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
-      <div className="mt-4 flex justify-end">
-        <button type="button" onClick={() => onAction(item)} className={ADD_BUTTON}>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        {connected ? (
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+            Active — bot is listening
+          </span>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={() => onAction(item)}
+          className={cn(
+            ADD_BUTTON,
+            connected && "!bg-emerald-500/15 !text-emerald-300 hover:!bg-emerald-500/25",
+          )}
+        >
           <Plug className="h-3.5 w-3.5" strokeWidth={2} />
-          {badge ? "Manage" : "Connect"}
+          {connected ? "Manage" : "Connect"}
         </button>
       </div>
     </div>
@@ -361,151 +380,17 @@ function LibrarySkillCard({
 }
 
 
-const ICON_BUTTON =
-  "inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--bone-35)] transition-colors duration-150 ease-out " +
-  "hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] " +
-  "disabled:pointer-events-none disabled:opacity-50";
-
-function DesignPreviewTile({ slug, hasPreview }: { slug: string; hasPreview: boolean }) {
-  return (
-    <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-[var(--bone-10)] bg-[var(--bone-3)]">
-      {hasPreview ? (
-        <iframe
-          src={designFileUrl(slug)}
-          title={`${slug} preview`}
-          aria-hidden="true"
-          tabIndex={-1}
-          loading="lazy"
-          sandbox="allow-same-origin"
-          className="pointer-events-none origin-top-left border-0"
-          style={{ width: 720, height: 290, transform: "scale(0.61)" }}
-        />
-      ) : (
-        <div className="flex h-full items-center justify-center text-[var(--bone-35)]">
-          <Palette className="h-7 w-7" strokeWidth={1.5} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DesignTags({ tags }: { tags: string[] }) {
-  if (!tags.length) return null;
-  return (
-    <div className="mt-2.5 flex flex-wrap gap-1">
-      {tags.slice(0, 4).map((t) => (
-        <span key={t} className="rounded-[5px] bg-[var(--bone-6)] px-1.5 py-0.5 text-[10.5px] leading-none text-[var(--bone-60)]">
-          {t}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function InstalledDesignCard({
-  system,
-  busy,
-  onSetDefault,
-  onRemove,
-}: {
-  system: DesignSystemInfo;
-  busy: boolean;
-  onSetDefault: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors duration-150 ease-out hover:border-[var(--bone-15)]">
-      <DesignPreviewTile slug={system.slug} hasPreview={system.files.includes("preview.html")} />
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{system.name}</span>
-              {system.isDefault ? <Badge>Default</Badge> : null}
-              {system.source !== "bundled" ? <Badge>Yours</Badge> : null}
-            </div>
-            <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">design/{system.slug}</div>
-          </div>
-          <Tooltip content="Remove design system">
-            <button
-              type="button"
-              aria-label={`Remove design system ${system.name}`}
-              disabled={busy}
-              onClick={onRemove}
-              className={ICON_BUTTON}
-            >
-              <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
-            </button>
-          </Tooltip>
-        </div>
-        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
-          {system.description || "No description."}
-        </p>
-        <DesignTags tags={system.tags} />
-        <div className="mt-3.5 flex min-h-7 items-center justify-end">
-          {system.isDefault ? (
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] leading-none text-[var(--bone-60)]">
-              <Check className="h-3.5 w-3.5" strokeWidth={2} />
-              Default for new work
-            </span>
-          ) : (
-            <button type="button" disabled={busy} onClick={onSetDefault} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
-              Set default
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function LibraryDesignCard({
-  item,
-  busy,
-  onAdd,
-}: {
-  item: DesignLibraryInfo;
-  busy: boolean;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="flex flex-col overflow-hidden rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] transition-colors duration-150 ease-out hover:border-[var(--bone-20)]">
-      <DesignPreviewTile slug={item.slug} hasPreview />
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</span>
-              <Badge>From library</Badge>
-              {item.default ? <Badge>Flowr default</Badge> : null}
-            </div>
-            <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">{item.slug}</div>
-          </div>
-        </div>
-        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{item.description}</p>
-        <DesignTags tags={item.tags} />
-        <div className="mt-3.5 flex min-h-7 items-center justify-end">
-          <button type="button" disabled={busy} onClick={onAdd} className={cn(ADD_BUTTON, "h-7 px-2.5 text-[11.5px]")}>
-            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            {busy ? "Adding…" : "Add"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const SECONDARY_BUTTON =
   "inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-transparent px-2.5 text-[11.5px] font-medium leading-none text-[var(--bone-90)] " +
   "transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-blue)] disabled:pointer-events-none disabled:opacity-50";
 
 export function PluginsPage() {
   const [filter, setFilter] = useState<Filter>("connector");
-  // Other pages (e.g. Memory → "New design system") can jump straight to a tab.
+  // Other pages can jump straight to a tab through the flowr:plugins-tab event.
   useEffect(() => {
     const onTab = (e: Event) => {
       const d = (e as CustomEvent).detail;
-      if (d === "connector" || d === "skill" || d === "design") setFilter(d);
+      if (d === "connector" || d === "skill") setFilter(d);
     };
     window.addEventListener("flowr:plugins-tab", onTab);
     return () => window.removeEventListener("flowr:plugins-tab", onTab);
@@ -517,8 +402,8 @@ export function PluginsPage() {
   const refreshTg = useCallback(() => {
     fetch('/api/connectors')
       .then((r) => r.json())
-      .then((j: { connectors?: Array<{ kind: string; enabled?: boolean }>; telegram?: { running?: boolean } }) => {
-        setTgConnected(!!j.telegram?.running || !!j.connectors?.some((c) => c.kind === 'telegram' && c.enabled !== false))
+      .then((j: { connectors?: Array<{ kind: string; enabled?: boolean }>; telegram?: { running?: boolean }; hasTelegramToken?: boolean }) => {
+        setTgConnected(!!j.telegram?.running || (!!j.hasTelegramToken && !!j.connectors?.some((c) => c.kind === 'telegram' && c.enabled !== false)))
       })
       .catch(() => undefined)
   }, [])
@@ -545,16 +430,6 @@ export function PluginsPage() {
   const [removing, setRemoving] = useState<LocalSkillInfo | null>(null);
   const [viewingSkill, setViewingSkill] = useState<SkillContentInfo | null>(null);
   const [skillViewBusy, setSkillViewBusy] = useState<string | null>(null);
-
-  const [designSystems, setDesignSystems] = useState<DesignSystemInfo[] | null>(
-    () => readUiCache<DesignSystemInfo[]>(CACHE_KEYS.designSystems),
-  );
-  const [designLibrary, setDesignLibrary] = useState<DesignLibraryInfo[] | null>(
-    () => readUiCache<DesignLibraryInfo[]>(CACHE_KEYS.designLibrary),
-  );
-  const [designError, setDesignError] = useState<string | null>(null);
-  const [designBusy, setDesignBusy] = useState<string | null>(null);
-  const [removingDesign, setRemovingDesign] = useState<DesignSystemInfo | null>(null);
 
   useEffect(() => {
     setConnectors(CONNECTORS);
@@ -584,29 +459,6 @@ export function PluginsPage() {
     };
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const d = await vaultClient.getDesignSystems();
-        if (!alive) return;
-        setDesignSystems(d.systems);
-        writeUiCache(CACHE_KEYS.designSystems, d.systems);
-        setDesignLibrary(d.library);
-        writeUiCache(CACHE_KEYS.designLibrary, d.library);
-        setDesignError(null);
-      } catch (e) {
-        if (!alive) return;
-        setDesignError(e instanceof Error ? e.message : "Couldn't load design systems.");
-        setDesignSystems([]);
-        setDesignLibrary([]);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   const openSkill = useCallback(async (name: string) => {
     setSkillViewBusy(name);
     setActionError(null);
@@ -617,24 +469,6 @@ export function PluginsPage() {
       setActionError(e instanceof Error ? e.message : "Couldn't open the skill.");
     } finally {
       setSkillViewBusy(null);
-    }
-  }, []);
-
-  const runDesign = useCallback(async (slug: string, action: DesignAction) => {
-    setDesignBusy(slug);
-    setDesignError(null);
-    try {
-      const res = await vaultClient.designAction({ action, slug });
-      setDesignSystems(res.systems);
-      writeUiCache(CACHE_KEYS.designSystems, res.systems);
-      setDesignLibrary(res.library);
-      writeUiCache(CACHE_KEYS.designLibrary, res.library);
-      return true;
-    } catch (e) {
-      setDesignError(e instanceof Error ? e.message : "Something went wrong.");
-      return false;
-    } finally {
-      setDesignBusy(null);
     }
   }, []);
 
@@ -709,28 +543,13 @@ export function PluginsPage() {
     [connectors, q],
   );
 
-  const shownDesignInstalled = useMemo(
-    () => (designSystems ?? []).filter((d) => matchesQuery(q, d.name, d.slug, d.description, d.source, ...d.tags)),
-    [designSystems, q],
-  );
-  const shownDesignLibrary = useMemo(
-    () =>
-      (designLibrary ?? []).filter(
-        (d) => !d.installed && matchesQuery(q, d.name, d.slug, d.description, ...d.tags),
-      ),
-    [designLibrary, q],
-  );
-
   const showSkills = filter === "skill";
-  const showDesign = filter === "design";
   const showConnectors = filter === "connector";
   const skillsLoading = showSkills && installed === null;
-  const designLoading = showDesign && designSystems === null;
   const emptySearch =
     q.length > 0 &&
     !(showConnectors && shownConnectors.length > 0) &&
-    !(showSkills && (groups.length > 0 || skillsLoading)) &&
-    !(showDesign && (designLoading || shownDesignInstalled.length > 0 || shownDesignLibrary.length > 0));
+    !(showSkills && (groups.length > 0 || skillsLoading));
 
   const enabledCount = visibleInstalled.filter((s) => s.enabled !== false).length;
 
@@ -743,17 +562,13 @@ export function PluginsPage() {
     [bundles, installedKeys],
   );
   const skillTotal = installed === null ? undefined : visibleInstalled.length + skillAvailableCount;
-  const designAvailableCount = (designLibrary ?? []).filter((d) => !d.installed).length;
-  const designTotal =
-    designSystems === null ? undefined : (designSystems?.length ?? 0) + designAvailableCount;
 
   const filterOptions = useMemo(
     () => [
       { value: "connector" as Filter, label: <FilterTab icon={Plug} label="Connectors" count={connectors.length} /> },
       { value: "skill" as Filter, label: <FilterTab icon={BookOpen} label="Skills" count={skillTotal} /> },
-      { value: "design" as Filter, label: <FilterTab icon={Palette} label="Design" count={designTotal} /> },
     ],
-    [connectors, skillTotal, designTotal],
+    [connectors, skillTotal],
   );
 
   const toggleSkill = useCallback(
@@ -762,13 +577,6 @@ export function PluginsPage() {
     },
     [run],
   );
-
-  const confirmRemoveDesign = useCallback(async () => {
-    if (!removingDesign) return;
-    const target = removingDesign;
-    const done = await runDesign(target.slug, "remove");
-    if (done) setRemovingDesign(null);
-  }, [removingDesign, runDesign]);
 
   const confirmRemove = useCallback(async () => {
     if (!removing) return;
@@ -785,7 +593,7 @@ export function PluginsPage() {
           <div className="min-w-0">
             <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
             <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-              Skills that give Flowr new abilities, design systems for documents and UI, and connectors to your apps and accounts.
+              Skills that give Flowr new abilities, and connectors to your apps and accounts. Design systems live on the Memory page.
             </p>
           </div>
         </header>
@@ -1005,7 +813,7 @@ export function PluginsPage() {
                   key={item.id}
                   item={item}
                   onAction={setConnectorDialog}
-                  {...(item.id === "telegram" && tgConnected ? { badge: "Connected" } : {})}
+                  connected={item.id === "telegram" && tgConnected}
                 />
               ))}
             </div>
@@ -1155,4 +963,3 @@ export function PluginsPage() {
       ) : null}
     </div>
   );
-}

@@ -26,7 +26,7 @@ export interface AgentPromptResult {
 export interface ConnectorDeps {
   fetchImpl?: typeof fetch
   /** Test hook: run an agent prompt without hitting the chat route. */
-  runAgent?: (vaultDir: string, input: { prompt: string; chatId?: string; approvalMode?: string }) => Promise<AgentPromptResult>
+  runAgent?: (vaultDir: string, input: { prompt: string; chatId?: string; approvalMode?: string; isTemp?: boolean; surface?: string }) => Promise<AgentPromptResult>
   /** Telegram API base override (tests). */
   telegramApiBase?: string
   /** Skip starting background loops (tests). */
@@ -63,23 +63,34 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** Run one agent prompt through Flowr's own chat endpoint (same server instance). */
+export function selfBaseUrl(): string {
+  return process.env.FLOWR_SELF_URL?.trim() || `http://127.0.0.1:${process.env.PORT || 3000}`
+}
+
 export async function runAgentPrompt(
   vaultDir: string,
-  input: { prompt: string; chatId?: string; approvalMode?: string; source?: string },
+  input: { prompt: string; chatId?: string; approvalMode?: string; source?: string; isTemp?: boolean; surface?: 'telegram' },
   deps: ConnectorDeps = {},
 ): Promise<AgentPromptResult> {
   if (deps.runAgent) {
-    return deps.runAgent(vaultDir, { prompt: input.prompt, chatId: input.chatId, approvalMode: input.approvalMode })
+    return deps.runAgent(vaultDir, {
+      prompt: input.prompt,
+      chatId: input.chatId,
+      approvalMode: input.approvalMode,
+      ...(input.isTemp ? { isTemp: true } : {}),
+      ...(input.surface ? { surface: input.surface } : {}),
+    })
   }
-  const base = process.env.FLOWR_SELF_URL?.trim() || `http://127.0.0.1:${process.env.PORT || 3000}`
+  const base = selfBaseUrl()
   try {
     const res = await fetch(`${base}/api/ai/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         prompt: input.prompt,
-        ...(input.chatId ? { chatId: input.chatId } : {}),
+        ...(input.isTemp ? { isTempChat: true } : input.chatId ? { chatId: input.chatId } : {}),
         approvalMode: input.approvalMode ?? 'auto',
+        ...(input.surface === 'telegram' ? { surface: 'telegram' } : {}),
       }),
     })
     if (!res.ok || !res.body) {
@@ -177,6 +188,61 @@ export interface TelegramMessage {
   fromName?: string
 }
 
+/** Chats where the next Telegram message should run as a temporary chat (not saved). */
+const pendingTemp = new Set<string>()
+
+const TG_HELP = [
+  '🤖 Flowr on Telegram',
+  '',
+  '/new — start a new chat',
+  '/temp — next message as a temporary chat (not saved)',
+  '/context — show context usage',
+  '/compress — compress older turns into a summary',
+  '/help — show this list',
+  '',
+  'Or just send a message to talk to your vault agent.',
+].join('\n')
+
+async function telegramContext(vaultDir: string, chatId: string | undefined): Promise<string> {
+  if (!chatId) return '📊 No saved chat yet — send a message first.'
+  try {
+    const r = await fetch(`${selfBaseUrl()}/api/vault/chats/${encodeURIComponent(chatId)}`)
+    if (!r.ok) return '📊 No saved chat yet — send a message first.'
+    const chat = (await r.json()) as { body?: string; model?: string; model_id?: string; title?: string }
+    const metas = [...String(chat.body ?? '').matchAll(/<!--\s*turn:\s*(\{.*?\})\s*-->/g)]
+    for (let i = metas.length - 1; i >= 0; i--) {
+      try {
+        const m = JSON.parse(metas[i][1].replace(/--\\u003e/g, '-->')) as { tokens?: { promptTokens?: number }; contextWindow?: number; model?: string }
+        if (m.tokens?.promptTokens) {
+          const pct = m.contextWindow ? ` (${Math.round((m.tokens.promptTokens / m.contextWindow) * 100)}%)` : ''
+          return `📊 Context: ~${m.tokens.promptTokens.toLocaleString()} tokens used${m.contextWindow ? ` of ${m.contextWindow.toLocaleString()}${pct}` : ''} · ${m.model || chat.model || 'model'}`
+        }
+      } catch {
+        /* try older turn */
+      }
+    }
+    return `📊 Chat “${chat.title || 'Chat'}” · model ${chat.model || 'default'} · no usage recorded yet.`
+  } catch (e) {
+    return `📊 Could not read context: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
+async function telegramCompress(chatId: string | undefined): Promise<string> {
+  if (!chatId) return '🗜️ No saved chat yet — send a message first.'
+  try {
+    const r = await fetch(`${selfBaseUrl()}/api/ai/chat/compress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId }),
+    })
+    const j = (await r.json()) as { error?: string; covers?: number; tokensBefore?: number; tokensAfter?: number }
+    if (!r.ok) return `🗜️ Could not compress: ${j.error || 'request failed'}`
+    return `🗜️ Compressed ${j.covers ?? 0} turns (${j.tokensBefore ?? '?'} → ${j.tokensAfter ?? '?'} tokens).`
+  } catch (e) {
+    return `🗜️ Could not compress: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
 /** Handle one incoming Telegram message (exported for tests). Returns the reply text if any. */
 export async function handleTelegramMessage(
   vaultDir: string,
@@ -186,18 +252,58 @@ export async function handleTelegramMessage(
 ): Promise<string | null> {
   const text = msg.text.trim()
   if (!text) return null
-  const allow = (conn.config.allow ?? []).map((x) => String(x).trim()).filter(Boolean)
+  // Always use the freshest connector config (chat map / allowlist change while the loop runs).
+  const fresh = listConnectors(vaultDir).find((c) => c.id === conn.id) ?? conn
+  const allow = (fresh.config.allow ?? []).map((x) => String(x).trim()).filter(Boolean)
   if (!allow.includes(msg.chatId)) {
     return `This Flowr vault is not connected to this Telegram chat yet.\nAllowlist this chat id in Flowr → Plugins → Connectors: ${msg.chatId}`
   }
-  const chatMap = conn.config.chatMap ?? {}
+  const chatMap = fresh.config.chatMap ?? {}
+  const tempKey = `${fresh.id}:${msg.chatId}`
+
+  // Slash-command menu: /new, /temp, /context, /compress, /help
+  const cmdMatch = /^\/([a-zA-Z_]+)(?:@\w+)?(?:\s|$)/.exec(text)
+  const cmd = cmdMatch?.[1]?.toLowerCase()
+  if (cmd) {
+    switch (cmd) {
+      case 'start':
+      case 'help':
+        return TG_HELP
+      case 'new': {
+        const next = { ...chatMap }
+        delete next[msg.chatId]
+        pendingTemp.delete(tempKey)
+        patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: next } })
+        return '🆕 New chat started — your next message opens a fresh Flowr chat.'
+      }
+      case 'temp':
+        pendingTemp.add(tempKey)
+        return '🕶️ Next message will run as a temporary chat (not saved in Flowr). Send /new to return to a normal saved chat.'
+      case 'context':
+        return telegramContext(vaultDir, chatMap[msg.chatId])
+      case 'compress':
+        return telegramCompress(chatMap[msg.chatId])
+      default:
+        return `Unknown command /${cmd}. Send /help to see the menu.`
+    }
+  }
+
+  const isTemp = pendingTemp.has(tempKey)
+  if (isTemp) pendingTemp.delete(tempKey)
   const res = await runAgentPrompt(
     vaultDir,
-    { prompt: text, chatId: chatMap[msg.chatId], approvalMode: conn.config.approvalMode ?? 'auto', source: 'telegram' },
+    {
+      prompt: text,
+      chatId: isTemp ? undefined : chatMap[msg.chatId],
+      approvalMode: fresh.config.approvalMode ?? 'auto',
+      source: 'telegram',
+      surface: 'telegram',
+      ...(isTemp ? { isTemp: true } : {}),
+    },
     deps,
   )
-  if (res.ok && res.chatId && res.chatId !== chatMap[msg.chatId]) {
-    patchConnector(vaultDir, conn.id, { config: { ...conn.config, chatMap: { ...chatMap, [msg.chatId]: res.chatId } } })
+  if (!isTemp && res.ok && res.chatId && res.chatId !== chatMap[msg.chatId]) {
+    patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: { ...chatMap, [msg.chatId]: res.chatId } } })
   }
   if (!res.ok) return `Flowr error: ${res.error || 'unknown error'}`
   return res.text || '(no reply text)'
@@ -222,6 +328,16 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
   }
   tg.username = me.username
   const deps = state.deps
+  // Register the bot command menu (Telegram shows it as the Menu button next to the input).
+  void tgFetch(deps, token, 'setMyCommands', {
+    commands: [
+      { command: 'new', description: 'Start a new chat' },
+      { command: 'temp', description: 'Next message as a temporary chat' },
+      { command: 'context', description: 'Show context usage' },
+      { command: 'compress', description: 'Compress older turns' },
+      { command: 'help', description: 'Show commands' },
+    ],
+  }).catch(() => undefined)
   void (async () => {
     let offset = 0
     while (!abort.signal.aborted && state.telegram?.connectorId === conn.id) {

@@ -19,7 +19,7 @@ import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -516,6 +516,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         needs_input: c.needs_input === true,
         error_pending: c.error_pending === true,
         branched: !!c.branched_from,
+        channel: c.channel,
       })),
     [rawChatConversations],
   );
@@ -1354,6 +1355,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                           {conv.branched ? (
                                             <Tooltip content="Branch chat" delay={400}>
                                               <GitBranch className="w-[14px] h-[14px] shrink-0 text-[var(--bone-35)]" strokeWidth={2} />
+                                            </Tooltip>
+                                          ) : null}
+                                          {conv.channel === 'telegram' ? (
+                                            <Tooltip content="Telegram chat" delay={400}>
+                                              <Send className="w-[14px] h-[14px] shrink-0 text-[var(--brand-blue)]" strokeWidth={2} aria-label="Telegram chat" />
                                             </Tooltip>
                                           ) : null}
                                           <span className="truncate">{stripHtml(conv.title)}</span>
