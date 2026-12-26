@@ -12,8 +12,8 @@ import { vaultClient } from '@/data/vaultClient'
  */
 
 const BRIDGE_VERSION = 1
-const MAX_HEIGHT = 1200
-const MIN_HEIGHT = 48
+const MAX_WIDGET_HEIGHT = 720
+const MIN_WIDGET_HEIGHT = 64
 
 const LIGHT_VARS: Record<string, string> = {
   '--text-primary': '#141414',
@@ -47,7 +47,29 @@ const DARK_VARS: Record<string, string> = {
   '--font-mono': 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
 }
 
-function baseCss(dark: boolean, tokensCss: string): string {
+/** Defaults injected for chat widgets: the frame draws the card, so the widget body is padded and flat. */
+const WIDGET_CSS = `
+html { background: transparent; }
+body { padding: 12px 14px 14px; overflow-x: hidden; font-size: 13px; line-height: 1.45; }
+h1, h2, h3, h4 { margin: 0 0 6px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; }
+h1 { font-size: 15px; } h2 { font-size: 14px; } h3 { font-size: 13px; } h4 { font-size: 12px; }
+p { margin: 0 0 8px; } p:last-child { margin-bottom: 0; }
+small, .muted { color: var(--text-muted); font-size: 11.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+th { color: var(--text-muted); font-weight: 500; font-size: 11px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) - 3px); padding: 4px 9px; font-size: 12px; }
+button:hover { border-color: var(--text-muted); }
+input, select, textarea { background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius) - 3px); padding: 4px 8px; font-size: 12px; }
+svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+`.trim()
+
+function baseCss(dark: boolean, tokensCss: string, mode: 'widget' | 'page'): string {
   const vars = dark ? DARK_VARS : LIGHT_VARS
   const rootVars = Object.entries(vars)
     .map(([k, v]) => `${k}: ${v};`)
@@ -60,6 +82,7 @@ body { font-family: var(--font-sans); color: var(--text-primary); font-size: 14p
 svg { max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 ${tokensCss}
+${mode === 'widget' ? WIDGET_CSS : ''}
 `.trim()
 }
 
@@ -106,17 +129,29 @@ const BRIDGE_SCRIPT = `<script>
     image: function(path){ return call('vault.image', String(path == null ? '' : path)); }
   };
   window.flowrBridgeVersion = ${BRIDGE_VERSION};
-  function sendSize(){
+  var lastH = 0, sizeTimer = 0;
+  function sendSizeNow(){
     try {
       var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+      if (Math.abs(h - lastH) < 2) return;
+      lastH = h;
       parent.postMessage({ source: 'flowr-page', type: 'resize', height: h }, '*');
     } catch (e) {}
   }
+  function sendSize(){ clearTimeout(sizeTimer); sizeTimer = setTimeout(sendSizeNow, 70); }
   window.addEventListener('load', function(){
-    sendSize();
-    setTimeout(sendSize, 60);
-    if (window.ResizeObserver) { try { new ResizeObserver(sendSize).observe(document.documentElement); } catch (e) {} }
+    sendSizeNow();
+    setTimeout(sendSizeNow, 120);
+    if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(sendSizeNow); } catch (e) {} }
+    if (window.ResizeObserver) {
+      try {
+        var ro = new ResizeObserver(sendSize);
+        ro.observe(document.documentElement);
+        if (document.body) ro.observe(document.body);
+      } catch (e) {}
+    }
   });
+  window.addEventListener('resize', sendSize);
   window.addEventListener('error', function(e){
     parent.postMessage({ source: 'flowr-page', type: 'error', message: String((e && e.message) || 'script error') }, '*');
   });
@@ -128,7 +163,7 @@ const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'no
 
 /** Wrap widget code / inject CSP + tokens + bridge into a full page document. */
 export function buildSrcDoc(code: string, opts: { mode: 'widget' | 'page'; dark: boolean; tokensCss: string }): string {
-  const head = `${CSP}\n<style id="flowr-tokens">\n${baseCss(opts.dark, opts.tokensCss)}\n</style>\n${BRIDGE_SCRIPT}`
+  const head = `${CSP}\n<style id="flowr-tokens">\n${baseCss(opts.dark, opts.tokensCss, opts.mode)}\n</style>\n${BRIDGE_SCRIPT}`
   const trimmed = code.trim()
   if (opts.mode === 'page' && /<html[\s>]/i.test(trimmed)) {
     let out = trimmed.replace(/<meta[^>]+Content-Security-Policy[^>]*>/gi, '')
@@ -200,11 +235,26 @@ export interface SandboxedFrameProps {
 
 export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, className }: SandboxedFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const [height, setHeight] = useState(mode === 'widget' ? 160 : 0)
+  const [height, setHeight] = useState(mode === 'widget' ? 96 : 0)
+  const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tokensCss = useDesignTokens()
-  const dark = useMemo(() => prefersDark(), [])
+  // Track the app's light/dark theme so widgets re-render with matching tokens.
+  const [dark, setDark] = useState<boolean>(() => prefersDark())
+  useEffect(() => {
+    const html = document.documentElement
+    const obs = new MutationObserver(() => setDark(prefersDark()))
+    obs.observe(html, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+    if (document.body) obs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+    return () => obs.disconnect()
+  }, [])
   const srcDoc = useMemo(() => buildSrcDoc(code, { mode, dark, tokensCss }), [code, mode, dark, tokensCss])
+  useEffect(() => {
+    setReady(false)
+    setError(null)
+    if (mode === 'widget') setHeight(96)
+  }, [code, mode])
 
   const reply = useCallback((win: MessageEventSource | null, id: unknown, ok: boolean, value?: unknown, err?: string) => {
     try {
@@ -294,10 +344,18 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
       const d = ev.data as Record<string, unknown> | null
       if (!d || d.source !== 'flowr-page') return
       const type = String(d.type ?? '')
+      if (type === 'ready') {
+        setReady(true)
+        return
+      }
       if (type === 'resize') {
         if (mode === 'widget') {
           const h = Number(d.height)
-          if (Number.isFinite(h)) setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(h) + 2)))
+          if (Number.isFinite(h)) {
+            const next = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.ceil(h) + 2))
+            if (resizeTimer.current) clearTimeout(resizeTimer.current)
+            resizeTimer.current = setTimeout(() => setHeight((prev) => (Math.abs(prev - next) < 2 ? prev : next)), 60)
+          }
         }
         return
       }
@@ -335,29 +393,54 @@ export function SandboxedFrame({ code, title, mode, pageId, onSendPrompt, classN
 
   if (error) {
     return (
-      <div className={cn('rounded-[10px] border border-[var(--bone-15)] bg-[var(--bone-5)] px-3 py-2.5 text-[12.5px] text-[var(--bone-60)]', className)}>
-        {mode === 'widget' ? 'Widget' : 'Page'} unavailable{title ? ` (${title})` : ''} — {error}
+      <div
+        className={cn(
+          mode === 'widget'
+            ? 'flex w-full items-start gap-2 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-5)] px-3 py-3 text-[12px] leading-relaxed text-[var(--bone-55)]'
+            : 'rounded-[10px] border border-[var(--bone-15)] bg-[var(--bone-5)] px-3 py-2.5 text-[12.5px] text-[var(--bone-60)]',
+          className,
+        )}
+      >
+        {mode === 'widget' ? <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-hidden /> : null}
+        <span>
+          {mode === 'widget' ? 'This visual could not be displayed' : `Page unavailable${title ? ` (${title})` : ''}`}
+          <span className="text-[var(--bone-40)]"> — {error}</span>
+        </span>
+      </div>
+    )
+  }
+
+  if (mode === 'widget') {
+    return (
+      <div className={cn('relative w-full overflow-hidden bg-transparent', className)} style={{ height }}>
+        {!ready ? (
+          <div className="absolute inset-0 flex flex-col gap-2 px-3.5 py-3" aria-hidden>
+            <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-8)]" />
+            <div className="h-16 w-full animate-pulse rounded-[8px] bg-[var(--bone-5)]" />
+          </div>
+        ) : null}
+        <iframe
+          ref={iframeRef}
+          title={title || 'Widget'}
+          sandbox="allow-scripts"
+          srcDoc={srcDoc}
+          referrerPolicy="no-referrer"
+          className={cn('block w-full border-0 bg-transparent transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
+          style={{ height }}
+        />
       </div>
     )
   }
 
   return (
-    <div
-      className={cn(
-        mode === 'widget'
-          ? 'w-full overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-5)]'
-          : 'flex h-full w-full flex-1 flex-col overflow-hidden',
-        className,
-      )}
-    >
+    <div className={cn('flex h-full w-full flex-1 flex-col overflow-hidden', className)}>
       <iframe
         ref={iframeRef}
-        title={title || (mode === 'widget' ? 'Widget' : 'Interactive page')}
+        title={title || 'Interactive page'}
         sandbox="allow-scripts"
         srcDoc={srcDoc}
         referrerPolicy="no-referrer"
-        className={cn('w-full border-0', mode === 'widget' ? 'block' : 'h-full min-h-[420px] flex-1 bg-transparent')}
-        style={mode === 'widget' ? { height } : undefined}
+        className="h-full min-h-[420px] w-full flex-1 border-0 bg-transparent"
       />
     </div>
   )
