@@ -7,6 +7,7 @@ import {
   BookOpen,
   Brain,
   ChevronRight,
+  Clock,
   Check,
   LayoutGrid,
   LayoutList,
@@ -44,9 +45,10 @@ import { MemorySettingsPanel } from './MemorySettingsPanel';
 import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
 import { groupColor } from './memoryUi';
 import { ProfilesPanel, PROFILES_CACHE_KEY } from './ProfilesPanel';
+import { RoutinesPanel } from './RoutinesPanel';
 import { readUiCache, writeUiCache } from '@/lib/ui/swrCache';
 
-type MemoryTab = 'memories' | 'profiles' | 'designs';
+type MemoryTab = 'memories' | 'profiles' | 'designs' | 'routines';
 
 const CACHE_KEYS = {
   list: 'memory.list',
@@ -337,6 +339,8 @@ export function MemoryPage() {
   const [error, setError] = useState<string | null>(null);
   // Memories / Designs tab is local UI state — always opens on Memories.
   const [tab, setTab] = useState<MemoryTab>('memories');
+  const [routineCount, setRoutineCount] = useState(0);
+  const [routineAddNonce, setRoutineAddNonce] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -664,6 +668,7 @@ export function MemoryPage() {
     { value: 'memories', label: <MemoryTabLabel icon={Brain} label="Memories" count={memories.length} /> },
     { value: 'profiles', label: <MemoryTabLabel icon={Users} label="Profiles" count={profileCount} /> },
     { value: 'designs', label: <MemoryTabLabel icon={Palette} label="Designs" count={designs?.length ?? 0} /> },
+    { value: 'routines', label: <MemoryTabLabel icon={Clock} label="Routines" count={routineCount} /> },
   ];
 
   const shownDesigns = useMemo(() => {
@@ -678,10 +683,11 @@ export function MemoryPage() {
     useStore.getState().setActiveEntityId('chat');
     useComposerDraft.getState().requestDraft(prompt);
   };
-  const primaryLabel = tab === 'memories' ? 'New memory' : tab === 'profiles' ? 'New profile' : 'New design system';
+  const primaryLabel = tab === 'memories' ? 'New memory' : tab === 'profiles' ? 'New profile' : tab === 'routines' ? 'New routine' : 'New design system';
   const primaryAction = () => {
     if (tab === 'memories') { openCreate(); return; }
     if (tab === 'profiles') { startChatWithPrompt('Create new profile: '); return; }
+    if (tab === 'routines') { setRoutineAddNonce((n) => n + 1); return; }
     startChatWithPrompt('Create new design system: ');
   };
 
@@ -691,8 +697,8 @@ export function MemoryPage() {
         size="sm"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={tab === 'memories' ? 'Search memories…' : tab === 'profiles' ? 'Search profiles…' : 'Search designs…'}
-        aria-label={tab === 'memories' ? 'Search memories' : tab === 'profiles' ? 'Search profiles' : 'Search designs'}
+        placeholder={tab === 'memories' ? 'Search memories…' : tab === 'profiles' ? 'Search profiles…' : tab === 'routines' ? 'Search routines…' : 'Search designs…'}
+        aria-label={tab === 'memories' ? 'Search memories' : tab === 'profiles' ? 'Search profiles' : tab === 'routines' ? 'Search routines' : 'Search designs'}
         className="min-w-0 flex-1"
       />
       <Segmented<MemoryTab> ariaLabel="Memory view" value={tab} onChange={setTab} options={tabOptions} />
@@ -769,7 +775,9 @@ export function MemoryPage() {
           {header}
           {toolbar}
 
-          {tab === 'profiles' ? (
+          {tab === 'routines' ? (
+            <RoutinesPanel query={query} createNonce={routineAddNonce} onCount={setRoutineCount} />
+          ) : tab === 'profiles' ? (
             <div className="mt-6">
               <ProfilesPanel query={query} />
             </div>

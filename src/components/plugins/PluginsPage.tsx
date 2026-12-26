@@ -1,5 +1,5 @@
 "use client";
-import { ConnectorsPanel } from '@/components/plugins/ConnectorsPanel'
+import { TelegramSetup } from '@/components/plugins/TelegramSetup'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -212,7 +212,7 @@ function matchesQuery(q: string, ...parts: Array<string | null | undefined>): bo
   return parts.filter(Boolean).join(" ").toLowerCase().includes(q);
 }
 
-function ConnectorCard({ item, onAction }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void }) {
+function ConnectorCard({ item, onAction, badge }: { item: PluginCatalogItem; onAction: (item: PluginCatalogItem) => void; badge?: string }) {
   return (
     <div className="flex flex-col rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4 transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]">
       <div className="flex items-start gap-3">
@@ -220,7 +220,12 @@ function ConnectorCard({ item, onAction }: { item: PluginCatalogItem; onAction: 
           <BrandIcon id={item.icon} className="h-[22px] w-[22px]" />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
-          <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</div>
+          <div className="flex items-center gap-1.5">
+            <div className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{item.name}</div>
+            {badge ? (
+              <span className="shrink-0 rounded-[5px] bg-[var(--bone-8)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--bone-70)]">{badge}</span>
+            ) : null}
+          </div>
           <div className="mt-0.5 truncate text-[11.5px] leading-none text-[var(--bone-35)]">
             Connector · by {item.author}
           </div>
@@ -230,7 +235,7 @@ function ConnectorCard({ item, onAction }: { item: PluginCatalogItem; onAction: 
       <div className="mt-4 flex justify-end">
         <button type="button" onClick={() => onAction(item)} className={ADD_BUTTON}>
           <Plug className="h-3.5 w-3.5" strokeWidth={2} />
-          Connect
+          {badge ? "Manage" : "Connect"}
         </button>
       </div>
     </div>
@@ -507,7 +512,19 @@ export function PluginsPage() {
   }, []);
   const [query, setQuery] = useState("");
   const [actionPopup, setActionPopup] = useState<{ title: string; description: string } | null>(null);
-  const [connectorSoon, setConnectorSoon] = useState<PluginCatalogItem | null>(null);
+  const [connectorDialog, setConnectorDialog] = useState<PluginCatalogItem | null>(null);
+  const [tgConnected, setTgConnected] = useState(false);
+  const refreshTg = useCallback(() => {
+    fetch('/api/connectors')
+      .then((r) => r.json())
+      .then((j: { connectors?: Array<{ kind: string; enabled?: boolean }>; telegram?: { running?: boolean } }) => {
+        setTgConnected(!!j.telegram?.running || !!j.connectors?.some((c) => c.kind === 'telegram' && c.enabled !== false))
+      })
+      .catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    refreshTg()
+  }, [refreshTg]);
   // Connectors are a bundled preview catalog (no network call) — seed from cache and
   // refresh silently with the bundle so the list is instant on every launch.
   const [connectors, setConnectors] = useState<PluginCatalogItem[]>(
@@ -975,8 +992,25 @@ export function PluginsPage() {
         ) : null}
 
         {/* Profiles live on the Memory page — see memory/ProfilesPanel */}
-        {/* Connectors — live runtime: Telegram channel + routines (5g follow-up) */}
-        {showConnectors ? <ConnectorsPanel /> : null}
+        {/* Connectors — catalog cards; clicking a card opens its setup popup */}
+        {showConnectors && shownConnectors.length > 0 ? (
+          <section className="mt-8">
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
+              <div className="text-[12px] text-[var(--bone-35)]">Messaging, email, code and calendars</div>
+            </div>
+            <div className={CARD_GRID}>
+              {shownConnectors.map((item) => (
+                <ConnectorCard
+                  key={item.id}
+                  item={item}
+                  onAction={setConnectorDialog}
+                  {...(item.id === "telegram" && tgConnected ? { badge: "Connected" } : {})}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
@@ -985,7 +1019,7 @@ export function PluginsPage() {
           are not listed here. Design systems
           live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
           document, PDF and page unless you ask for another. Solid cards are installed; dashed cards are in Flowr&apos;s
-          library and can be added. Connectors are live: Telegram and scheduled routines run in-process (Plugins → Connectors).
+          library and can be added. Connectors are a bundled catalog — Telegram is live now; routines live on the Memory page (Routines tab).
         </p>
       </div>
 
@@ -1004,19 +1038,36 @@ export function PluginsPage() {
         />
       ) : null}
 
-      {connectorSoon ? (
-        <Popup
-          icon={<Plug strokeWidth={1.75} />}
-          title="Connectors are coming soon"
-          description={`${connectorSoon.name} is a preview of Flowr's connector library. Connecting accounts like ${connectorSoon.name} will arrive in a later update.`}
-          actions={
-            <PopupButton variant="primary" onClick={() => setConnectorSoon(null)}>
-              Got it
-            </PopupButton>
-          }
-          onClose={() => setConnectorSoon(null)}
-          width={440}
-        />
+      {connectorDialog ? (
+        connectorDialog.id === "telegram" ? (
+          <Popup
+            icon={<BrandIcon id="telegram" className="h-5 w-5" />}
+            title="Telegram connector"
+            description="Chat with Flowr from your phone and capture notes through Telegram."
+            actions={
+              <PopupButton variant="secondary" onClick={() => setConnectorDialog(null)}>
+                Close
+              </PopupButton>
+            }
+            onClose={() => setConnectorDialog(null)}
+            width={480}
+          >
+            <TelegramSetup onChanged={refreshTg} />
+          </Popup>
+        ) : (
+          <Popup
+            icon={<Plug strokeWidth={1.75} />}
+            title="Connectors are coming soon"
+            description={`${connectorDialog.name} is a preview of Flowr's connector library. Connecting accounts like ${connectorDialog.name} will arrive in a later update.`}
+            actions={
+              <PopupButton variant="primary" onClick={() => setConnectorDialog(null)}>
+                Got it
+              </PopupButton>
+            }
+            onClose={() => setConnectorDialog(null)}
+            width={440}
+          />
+        )
       ) : null}
 
       {viewingSkill ? (
