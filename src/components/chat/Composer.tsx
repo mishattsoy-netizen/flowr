@@ -7,7 +7,6 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
-  Code,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -17,20 +16,19 @@ import {
   FolderOpen,
   GitBranch,
   Loader2,
-  MessageCircle,
   Minimize2,
   Mic,
   Plus,
   RefreshCw,
   Reply,
   Settings2,
+  ShieldCheck,
   Square,
   Star,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { localClient, type AIProviderId, type LocalConfigState } from '@/data/localClient'
-import { Segmented } from '@/components/settings/kit'
 import { useChatStore, type ApprovalMode, type ModelSelection } from '@/data/chatStore'
 import { useStore } from '@/data/store'
 import { reasoningCapability, effortLabel } from '@/lib/agent/capabilities'
@@ -481,7 +479,7 @@ async function postTranscribe(blob: Blob, seq: number): Promise<string> {
 
 export function Composer(props: ComposerProps) {
   const { input, onInput, onKeyDown, onSend, onStop, isStreaming, isCompressing, sendDisabled } = props
-  const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'plus' | 'model' | 'approval' | null>(null)
   const [modelView, setModelView] = useState<'main' | 'models'>('main')
   /** Direction of the last replace-view change: 'in' = drilled into a sub view, 'back' = returned. */
   const [modelViewDir, setModelViewDir] = useState<'in' | 'back'>('in')
@@ -489,21 +487,17 @@ export function Composer(props: ComposerProps) {
   const plusPresence = usePopupPresence(openMenu === 'plus')
   const [effortOpen, setEffortOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
-  const [approvalOpen, setApprovalOpen] = useState(false)
   const [effortPos, setEffortPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
   const [agentPos, setAgentPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
-  const [approvalPos, setApprovalPos] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null)
   // Only one floating popup at a time: opening this menu closes any other open popup.
   usePopupLayer(openMenu !== null, () => setOpenMenu(null))
   // Escape closes an open submenu first; with only the main menu open it closes the menu.
   useEscapeClose(openMenu !== null, () => {
-    if (effortOpen || agentOpen || approvalOpen) {
+    if (effortOpen || agentOpen) {
       setEffortOpen(false)
       setAgentOpen(false)
-      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
-      setApprovalPos(null)
     } else {
       setOpenMenu(null)
     }
@@ -518,7 +512,6 @@ export function Composer(props: ComposerProps) {
 
   const selection = useChatStore((s) => s.modelSelection)
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
-  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const hasMessages = useChatStore((s) => s.messages.length > 0)
   const setModelSelection = useChatStore((s) => s.setModelSelection)
   const vaultAgentPreset = useChatStore((s) => s.vaultAgentPreset)
@@ -526,6 +519,7 @@ export function Composer(props: ComposerProps) {
   const setAgentPreset = useChatStore((s) => s.setAgentPreset)
   const approvalOverride = useChatStore((s) => s.approvalOverride)
   const setApprovalOverride = useChatStore((s) => s.setApprovalOverride)
+  const effectiveApproval: ApprovalMode = approvalOverride ?? ((cfg?.shell?.mode ?? 'ask') as ApprovalMode)
   const effectivePreset: AgentPresetId = agentPreset ?? vaultAgentPreset
   const replyTo = useChatStore((s) => s.replyTo)
   const setReplyTo = useChatStore((s) => s.setReplyTo)
@@ -572,7 +566,7 @@ export function Composer(props: ComposerProps) {
 
   // Refresh preferences whenever the model menu opens (stars/hidden may have changed in Settings).
   useEffect(() => {
-    if (openMenu === 'model') void loadCfg()
+    if (openMenu === 'model' || openMenu === 'approval') void loadCfg()
   }, [openMenu, loadCfg])
 
   // Other chat surfaces (e.g. error card "Switch model") ask the composer to open its model picker.
@@ -580,8 +574,6 @@ export function Composer(props: ComposerProps) {
     const openPicker = () => {
       setEffortOpen(false)
       setAgentOpen(false)
-      setApprovalOpen(false)
-      setApprovalPos(null)
       setOpenMenu('model')
       setModelView('models')
       setQuery('')
@@ -600,10 +592,8 @@ export function Composer(props: ComposerProps) {
     const closeSubs = () => {
       setEffortOpen(false)
       setAgentOpen(false)
-      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
-      setApprovalPos(null)
     }
     window.addEventListener('resize', closeSubs)
     window.addEventListener('scroll', closeSubs, true)
@@ -631,10 +621,8 @@ export function Composer(props: ComposerProps) {
         setOpenMenu(null)
         setEffortOpen(false)
         setAgentOpen(false)
-        setApprovalOpen(false)
         setEffortPos(null)
         setAgentPos(null)
-        setApprovalPos(null)
       }
     }
     document.addEventListener('mousedown', onDown)
@@ -761,42 +749,29 @@ export function Composer(props: ComposerProps) {
     clearSubTimers()
     setEffortOpen(false)
     setAgentOpen(false)
-    setApprovalOpen(false)
     setEffortPos(null)
     setAgentPos(null)
-    setApprovalPos(null)
   }
-  const openSubNow = (which: 'effort' | 'agent' | 'approval', row: HTMLElement) => {
+  const openSubNow = (which: 'effort' | 'agent', row: HTMLElement) => {
     clearSubTimers()
     if (which === 'effort') {
       setEffortPos(placeSubmenu(row, 172, cap.levels.length * 31 + 10))
       setAgentOpen(false)
-      setApprovalOpen(false)
       setAgentPos(null)
-      setApprovalPos(null)
       setEffortOpen(true)
     } else if (which === 'agent') {
       setAgentPos(placeSubmenu(row, 148, PRESET_IDS.length * 31 + 10))
       setEffortOpen(false)
-      setApprovalOpen(false)
       setEffortPos(null)
-      setApprovalPos(null)
       setAgentOpen(true)
-    } else {
-      setApprovalPos(placeSubmenu(row, 216, (APPROVAL_MODES.length + 1) * 31 + 18))
-      setEffortOpen(false)
-      setAgentOpen(false)
-      setEffortPos(null)
-      setAgentPos(null)
-      setApprovalOpen(true)
     }
   }
-  const submenuEnter = (which: 'effort' | 'agent' | 'approval', row: HTMLElement) => {
+  const submenuEnter = (which: 'effort' | 'agent', row: HTMLElement) => {
     if (subCloseTimer.current) { clearTimeout(subCloseTimer.current); subCloseTimer.current = null }
-    if (which === 'effort' ? effortOpen : which === 'agent' ? agentOpen : approvalOpen) return
+    if (which === 'effort' ? effortOpen : agentOpen) return
     if (subOpenTimer.current) clearTimeout(subOpenTimer.current)
     // Instant switch: with another submenu already open, hover swaps straight over.
-    if (effortOpen || agentOpen || approvalOpen) { openSubNow(which, row); return }
+    if (effortOpen || agentOpen) { openSubNow(which, row); return }
     subOpenTimer.current = setTimeout(() => {
       subOpenTimer.current = null
       openSubNow(which, row)
@@ -809,10 +784,8 @@ export function Composer(props: ComposerProps) {
       subCloseTimer.current = null
       setEffortOpen(false)
       setAgentOpen(false)
-      setApprovalOpen(false)
       setEffortPos(null)
       setAgentPos(null)
-      setApprovalPos(null)
     }, 150)
   }
   const submenuStay = () => {
@@ -820,7 +793,7 @@ export function Composer(props: ComposerProps) {
   }
   useEffect(() => clearSubTimers, [])
 
-  const toggleMenu = (menu: 'plus' | 'model') => {
+  const toggleMenu = (menu: 'plus' | 'model' | 'approval') => {
     setVoiceNote(null)
     closeSubsNow()
     setOpenMenu((cur) => {
@@ -1122,21 +1095,69 @@ export function Composer(props: ComposerProps) {
       {/* Under the bar: Chat ↔ Code skin toggle (5m.8a) + context ring + model · effort */}
       <div className="mt-1.5 flex items-center justify-between gap-0.5">
         <div className="flex items-center">
-          <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500}>
-            <Segmented
-              ariaLabel="Process style"
-              value={chatProcessMode}
-              onChange={(v) => {
-                const mode = v === 'code' ? 'code' : 'chat'
-                useChatStore.getState().setChatSettings({ mode })
-                void localClient.patchConfig({ ui: { chat: { mode } } }).catch(() => {})
-              }}
-              options={[
-                { value: 'chat' as const, label: 'Chat', icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
-                { value: 'code' as const, label: 'Code', icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
-              ]}
-            />
-          </Tooltip>
+          <div className="relative">
+            <Tooltip content={APPROVAL_META[effectiveApproval].desc} delay={400} ignoreSuppression>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'approval'}
+                onClick={() => toggleMenu('approval')}
+                className={cn(
+                  'flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
+                  openMenu === 'approval' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
+                )}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
+                {APPROVAL_META[effectiveApproval].label}
+              </button>
+            </Tooltip>
+            {openMenu === 'approval' ? (
+              <div
+                className={cn(PANEL, 'bottom-full left-0 mb-1.5 w-[216px]')}
+                data-popup-state="open"
+                data-popup-motion="drop"
+                data-popup-dir="up"
+                style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
+              >
+                {APPROVAL_MODES.map((m) => {
+                  const active = m === effectiveApproval
+                  return (
+                    <Tooltip key={m} content={APPROVAL_META[m].desc} delay={400} ignoreSuppression>
+                      <button
+                        type="button"
+                        className={ROW}
+                        onClick={() => {
+                          setApprovalOverride(m)
+                          setOpenMenu(null)
+                        }}
+                      >
+                        <span className="flex-1">{APPROVAL_META[m].label}</span>
+                        {approvalOverride === null && active ? (
+                          <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Settings</span>
+                        ) : null}
+                        {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
+                      </button>
+                    </Tooltip>
+                  )
+                })}
+                <div className="flowr-menu-divider" />
+                <button
+                  type="button"
+                  className={cn(ROW, approvalOverride === null && 'cursor-default')}
+                  disabled={approvalOverride === null}
+                  onClick={() => {
+                    setApprovalOverride(null)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span className="flex-1">Use Settings default</span>
+                  {approvalOverride === null ? (
+                    <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} />
+                  ) : null}
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
         <div className="flex min-w-0 items-center gap-0.5">
         <ContextRing
@@ -1338,84 +1359,6 @@ export function Composer(props: ComposerProps) {
                                 </Tooltip>
                               )
                             })}
-                          </div>,
-                          document.body,
-                        )
-                      : null}
-                  </div>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      className={cn(ROW, approvalOpen && 'bg-[var(--hover-bg)] text-[var(--bone-100)]')}
-                      onMouseEnter={(e) => submenuEnter('approval', e.currentTarget)}
-                      onMouseLeave={submenuLeave}
-                      onClick={(e) => {
-                        if (approvalOpen) { closeSubsNow(); return }
-                        openSubNow('approval', e.currentTarget)
-                      }}
-                    >
-                      <span className="flex-1 font-medium">Approvals</span>
-                      <span className="text-[12.5px] font-normal text-[var(--bone-60)]">
-                        {approvalOverride
-                          ? `${APPROVAL_META[approvalOverride].label} (this chat)`
-                          : APPROVAL_META[(cfg?.shell?.mode ?? 'ask') as ApprovalMode].label}
-                      </span>
-                      <ChevronRight className={ICON} strokeWidth={2} />
-                    </button>
-                    {approvalOpen && approvalPos && typeof document !== 'undefined'
-                      ? createPortal(
-                          <div
-                            data-flowr-model-submenu
-                            data-popup-state="open"
-                            className={cn(PANEL, 'fixed z-[70] w-[216px]')}
-                            style={{ left: approvalPos.left, top: approvalPos.top }}
-                            onMouseEnter={submenuStay}
-                            onMouseLeave={submenuLeave}
-                          >
-                            <span
-                              className="flowr-submenu-bridge"
-                              data-side={approvalPos.side}
-                              aria-hidden="true"
-                            />
-                            {APPROVAL_MODES.map((mode) => {
-                              const effective = approvalOverride ?? ((cfg?.shell?.mode ?? 'ask') as ApprovalMode)
-                              const active = mode === effective
-                              return (
-                                <Tooltip key={mode} content={APPROVAL_META[mode].desc} delay={400} ignoreSuppression>
-                                  <button
-                                    type="button"
-                                    className={ROW}
-                                    onClick={() => {
-                                      setApprovalOverride(mode)
-                                      closeSubsNow()
-                                      setOpenMenu(null)
-                                    }}
-                                  >
-                                    <span className="flex-1">{APPROVAL_META[mode].label}</span>
-                                    {approvalOverride === null && active ? (
-                                      <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Settings</span>
-                                    ) : null}
-                                    {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
-                                  </button>
-                                </Tooltip>
-                              )
-                            })}
-                            <div className="flowr-menu-divider" />
-                            <button
-                              type="button"
-                              className={cn(ROW, approvalOverride === null && 'cursor-default')}
-                              disabled={approvalOverride === null}
-                              onClick={() => {
-                                setApprovalOverride(null)
-                                closeSubsNow()
-                                setOpenMenu(null)
-                              }}
-                            >
-                              <span className="flex-1">Use Settings default</span>
-                              {approvalOverride === null ? (
-                                <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} />
-                              ) : null}
-                            </button>
                           </div>,
                           document.body,
                         )

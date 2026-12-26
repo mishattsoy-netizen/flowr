@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Pencil,
   RotateCcw,
+  Code,
   Copy,
   Download,
   Eraser,
@@ -42,6 +43,8 @@ import {
   X,
 } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
+import { Segmented } from '@/components/settings/kit'
+import { localClient } from '@/data/localClient'
 import {
   clearChatScroll,
   getChatScroll,
@@ -1745,8 +1748,10 @@ export default function ChatPage() {
   const headerPad = splitViewActive ? 0 : Math.max(0, (sliderCenter ?? 53) - 28)
   const headerRowH = 56
   const headerFadeLen = 32
-  const headerSolidH = headerPad + headerRowH
+  // Solid part ends at the row centre (was the full row height) so the fade starts under the buttons.
+  const headerSolidH = headerPad + 28
   const headerFadePct = Math.round((headerSolidH / (headerSolidH + headerFadeLen)) * 100)
+  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -2076,10 +2081,27 @@ export default function ChatPage() {
               </button>
             </Tooltip>
           )}
+          {searchOpen ? null : (
+            <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500}>
+              <Segmented
+                ariaLabel="Process style"
+                value={chatProcessMode}
+                onChange={(v) => {
+                  const m = v === 'code' ? 'code' : 'chat'
+                  useChatStore.getState().setChatSettings({ mode: m })
+                  void localClient.patchConfig({ ui: { chat: { mode: m } } }).catch(() => {})
+                }}
+                options={[
+                  { value: 'chat' as const, label: splitViewActive ? '' : 'Chat', icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
+                  { value: 'code' as const, label: splitViewActive ? '' : 'Code', icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
+                ]}
+              />
+            </Tooltip>
+          )}
           {historyPopup.mounted ? (
             <ChatHistoryPopup popupState={historyPopup.state} onClose={() => setHistoryOpen(false)} />
           ) : null}
-          {branchedFrom && !searchOpen ? (
+          {branchedFrom && !searchOpen && !splitViewActive ? (
             <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>
               <button
                 type="button"
@@ -2219,7 +2241,7 @@ export default function ChatPage() {
         ) : (
           <div
             className="mx-auto flex w-full max-w-[740px] flex-col gap-6 px-7 pb-4"
-            style={{ paddingTop: headerSolidH + 24 }}
+            style={{ paddingTop: headerPad + headerRowH + 24 }}
           >
             <div ref={contentRef} className="flex flex-col gap-6">
               {messages.map((m, i) => (
