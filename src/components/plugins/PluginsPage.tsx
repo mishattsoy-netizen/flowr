@@ -707,12 +707,16 @@ export function PluginsPage() {
 
   const q = query.trim().toLowerCase();
 
+  // Vital skills (flowr-guide, flowr-doctor, profile-keeper, design-workflow, design-curator) are
+  // internal Flowr skills — always on and not user-managed, so this page shows only user-controlled skills.
+  const visibleInstalled = useMemo(() => (installed ?? []).filter((s) => s.vital !== true), [installed]);
+
   const installedKeys = useMemo(
     () =>
       new Set(
-        (installed ?? []).flatMap((s) => [s.name.toLowerCase(), (s.dir ?? "").toLowerCase()].filter((x) => x.length > 0)),
+        visibleInstalled.flatMap((s) => [s.name.toLowerCase(), (s.dir ?? "").toLowerCase()].filter((x) => x.length > 0)),
       ),
-    [installed],
+    [visibleInstalled],
   );
 
   /**
@@ -721,7 +725,7 @@ export function PluginsPage() {
    * for installed skills that belong to no library bundle (user / agent-created).
    */
   const groups = useMemo<SkillGroup[]>(() => {
-    const list = installed ?? [];
+    const list = visibleInstalled;
     const lib = bundles ?? [];
     const used = new Set<string>();
     const out: SkillGroup[] = [];
@@ -734,7 +738,10 @@ export function PluginsPage() {
         return matchesQuery(q, s.name, titleFromSlug(s.name), s.description, s.bundle, s.source);
       });
       const available = b.skills.filter(
-        (s) => !installedKeys.has(s.name.toLowerCase()) && matchesQuery(q, s.name, titleFromSlug(s.name), s.description),
+        (s) =>
+          s.vital !== true &&
+          !installedKeys.has(s.name.toLowerCase()) &&
+          matchesQuery(q, s.name, titleFromSlug(s.name), s.description),
       );
       if (bInstalled.length > 0 || available.length > 0) {
         out.push({ key: b.bundle, label: bundleLabel(b.bundle), installed: bInstalled, available });
@@ -746,7 +753,7 @@ export function PluginsPage() {
     );
     if (rest.length > 0) out.push({ key: "other", label: "Your skills", installed: rest, available: [] });
     return out;
-  }, [installed, bundles, installedKeys, q]);
+  }, [visibleInstalled, bundles, installedKeys, q]);
 
   const shownConnectors = useMemo(
     () => CONNECTORS.filter((it) => matchesQuery(q, it.name, it.description, it.author)),
@@ -784,13 +791,17 @@ export function PluginsPage() {
     !(showDesign && (designLoading || shownDesignInstalled.length > 0 || shownDesignLibrary.length > 0)) &&
     !(showProfiles && (profilesLoading || shownProfiles.length > 0));
 
-  const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
+  const enabledCount = visibleInstalled.filter((s) => s.enabled !== false).length;
 
   const skillAvailableCount = useMemo(
-    () => (bundles ?? []).reduce((n, b) => n + b.skills.filter((x) => !installedKeys.has(x.name.toLowerCase())).length, 0),
+    () =>
+      (bundles ?? []).reduce(
+        (n, b) => n + b.skills.filter((x) => x.vital !== true && !installedKeys.has(x.name.toLowerCase())).length,
+        0,
+      ),
     [bundles, installedKeys],
   );
-  const skillTotal = installed === null ? undefined : (installed?.length ?? 0) + skillAvailableCount;
+  const skillTotal = installed === null ? undefined : visibleInstalled.length + skillAvailableCount;
   const designAvailableCount = (designLibrary ?? []).filter((d) => !d.installed).length;
   const designTotal =
     designSystems === null ? undefined : (designSystems?.length ?? 0) + designAvailableCount;
@@ -895,7 +906,7 @@ export function PluginsPage() {
               <div className="mb-3 mt-8 flex items-baseline justify-between px-4">
                 <div className="text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
                 <div className="text-[12px] text-[var(--bone-35)]">
-                  {enabledCount} of {(installed ?? []).length} shown to the agent
+                  {enabledCount} of {visibleInstalled.length} shown to the agent
                 </div>
               </div>
               <div className="space-y-7">
@@ -1075,9 +1086,9 @@ export function PluginsPage() {
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
-          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand.{" "}
-          <strong className="font-medium text-[var(--bone-90)]">Vital</strong> skills (Flowr guide, Flowr doctor,
-          profile keeper, design workflow, design curator) are always on and cannot be hidden or removed. Design systems
+          <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Flowr&apos;s
+          internal vital skills (guide, doctor, profile keeper, design workflow, design curator) are always on and
+          are not listed here. Design systems
           live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
           document, PDF and page unless you ask for another. Profiles are context dossiers for ongoing projects in{" "}
           <span className="font-mono text-[11px]">profiles/</span> — the agent keeps them current and reads one before
