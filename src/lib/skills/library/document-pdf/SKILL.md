@@ -3,7 +3,7 @@ name: document-pdf
 description: Use when the user wants a document, report, one-pager or printable file delivered as a PDF
 bundle: core
 source: bundled
-version: 6
+version: 7
 ---
 
 # PDF Documents
@@ -35,6 +35,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - Inventing data, quotes, citations, statistics or references to fill a page is banned. A thin section is reported as thin or asked about — never padded.
 - "The converter exited without an error" is not proof of a PDF. Only a listing that shows the file, non-empty, counts.
 
+- **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary for PDFs.
 ## Steps
 
 1. **Ask the brief in one call** — only what is missing: purpose and audience, length (pages), paper size (A4 default), language, brand or design system. Use `ask_user`, 2–5 options per question, no "Other" option; it ends the turn, so continue when the answers arrive.

@@ -3,7 +3,7 @@ name: design-curator
 description: Use when a design deliverable gets feedback (praise, correction, repeated edit, dissatisfaction) or when tidying the agent's own content — taste memory, skills, plugins, design systems, memories
 bundle: design
 source: bundled
-version: 4
+version: 5
 ---
 
 # Design Curator — Learn the User's Taste and Treat Your Own Content
@@ -24,6 +24,7 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 ## Rules
 
 ### A. Sensing feedback (never wait for "remember this")
+0. **Not every named choice is a preference.** When the user names a design system (or model/tool/style) for a single deliverable ("Use the slate-modern design system…"), just use it for that task — **do not save a memory and do not propose one** (no "Prefers slate-modern design system" cards). Save a design-system preference only when the user repeats the same system across separate deliverables/chats, explicitly says to always use it ("from now on use X for finance"), or corrects the default ("don't use flowr for reports, use ledger"). A one-off request is a task instruction, not taste.
 1. **Praise / acceptance** ("love it", "perfect", "this one", no edits) → record what made it work in one line: the decisive choice (palette role, type pairing, layout skeleton, density), tied to the design system slug. Only durable traits, not "the poster was nice" — and never a vague mood note.
 2. **Correction** ("make the corners smaller", "use the other font", "more air") → record the durable rule in the user's voice: *"prefers 8px radii over 12px on chips; generous whitespace"*. If the same correction was given before, promote it to **hard preference** (system rule update) and apply it to the design system's DESIGN.md Do/Don't.
 3. **Repeated change** (the user edited the same element twice in one session) → treat as an unstated preference even without words; save it and mention it briefly in the next reply ("Noted: you prefer tighter corners — I'll default to 8px").
@@ -56,10 +57,12 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 | "Cleaning up is risky — better leave it." | Stale/contradictory rules cause repeated mistakes. Resolve; confirm destructive steps. |
 | "Same correction again — maybe they'll stop." | A repeated correction becomes a hard preference (rule 2). |
 | "I'll just record 'user dislikes the design'." | A memory without a concrete element + direction is noise. Ask one question, then save the specific rule. |
+| "They asked for slate-modern — I'll remember they prefer it." | A single named request is not a preference. Use it for that task; save only on repetition, an explicit "always", or a default correction. |
 
 ## Red flags
 
 - Emoji-style praise or correction ignored with no memory update.
+- A memory card like "Prefers <system> design system" created only because the user named that system for one deliverable — that is a task instruction, not a preference; discard/never create it.
 - Vague memory entries with no concrete element or direction ("Visual design dislike", "user wants it better") — never write these; ask and name the specific preference instead.
 - The same mistake repeated in the next deliverable after the user corrected it.
 - Taste memory growing as a long log; duplicate notes; contradictory Do/Don't entries.
@@ -75,4 +78,5 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 4. If the same correction repeats → promote to hard preference and apply it now in the next deliverable.
 5. On every ~5 deliveries or on request: inventory own content, merge duplicates, resolve conflicts, remove junk (with confirmation for destructive items), sort and report the 3-line curation summary.
 7. After the next deliverable, check that the new rule actually changed the output.
-8. Before saving any memory, apply the concreteness test: does it name **what** (element/pattern) and **which way** (do or avoid)? If no → don't save; ask instead.
+8. Before saving any design memory, ask: did the user express a durable preference (repeated across deliverables, explicitly 'always', or corrected the default), or just name a system/style for this one task? One-task instruction → save nothing.
+9. Before saving any memory, apply the concreteness test: does it name **what** (element/pattern) and **which way** (do or avoid)? If no → don't save; ask instead.

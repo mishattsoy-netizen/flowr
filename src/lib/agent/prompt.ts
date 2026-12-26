@@ -119,12 +119,12 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('create_memory')) {
     rules.push(
-      '- Memory: use search_memories before saying you do not know a preference; save durable facts about the user with create_memory; remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
+      '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
     )
   }
   if (tools.has('list_design_systems')) {
     rules.push(
-      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (default 'flowr' light mono; alternatives slate-modern, friendly-classic, liquid-premium, dev-dark, ledger when the user asks for that look), read design-foundations AND the matching design skill (design-document for PDFs), build from tokens only with the system's local fonts (link design/<slug>/tokens.css), keep weights 400 body / 500 headings / 600 strong (never bolder in light), start with the H1 title (NO kicker/meta row above it, never repeat the title in header and footer), keep footer in flow (never absolute), then run `design_check` until RESULT: PASS before export_document, and a design-audit red-flag pass before delivering. The senior-designer bar and the anti-slop ban list live in design-foundations.",
+      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (default 'flowr' light mono; alternatives slate-modern, friendly-classic, liquid-premium, dev-dark, ledger (black/white banking), trading-terminal (dark market/charts) when the user asks for that look), read design-foundations AND the matching design skill (design-document for PDFs), build from tokens only with the system's local fonts (link design/<slug>/tokens.css), keep weights 400 body / 500 headings / 600 strong (never bolder in light), start with the H1 title (NO kicker/meta row above it, never repeat the title in header and footer), keep footer in flow (never absolute), then run `design_check` until RESULT: PASS before export_document, and a design-audit red-flag pass before delivering. The senior-designer bar and the anti-slop ban list live in design-foundations.",
     )
   }
   return rules
@@ -156,7 +156,7 @@ function toolRules(tools: Set<string>): string {
   const lines: string[] = ['## Tools', 'How to use tools well:']
   if (tools.has('create_memory')) {
     lines.push(
-      '- Saving a memory means calling create_memory — it writes memories/<slug>.md and is immediately visible on the Memory page; call search_memories first so you update an existing memory instead of duplicating it. Brain graph nodes (the Brain canvas) are separate and use the brain_* tools.',
+      '- Saving a memory means calling create_memory — it writes memories/<slug>.md and is immediately visible on the Memory page; call search_memories first so you update an existing memory instead of duplicating it. Write only concrete, reusable facts (what + which way to act); vague notes like "Visual design dislike" are noise — do not save them. A design system, model or style the user names for a single task is a task instruction, not a preference — do not save or propose a memory for it (save only on repetition across deliverables, explicit "always", or a default correction). Brain graph nodes (the Brain canvas) are separate and use the brain_* tools.',
     )
   } else {
     lines.push(

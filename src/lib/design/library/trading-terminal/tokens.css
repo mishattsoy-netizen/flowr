@@ -1,0 +1,20 @@
+:root {
+  --terminal-ground: #131722;
+  --terminal-surface: #1E222D;
+  --terminal-elevated: #2A2E39;
+  --terminal-border: #2A2E39;
+  --terminal-border-muted: #1F2430;
+  --terminal-ink: #D1D4DC;
+  --terminal-muted: #787B86;
+  --terminal-up: #26A69A;
+  --terminal-down: #EF5350;
+  --terminal-blue: #2962FF;
+  --terminal-amber: #FF9800;
+  --terminal-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --terminal-font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --terminal-font-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  --terminal-radius-control: 4px;
+  --terminal-radius-card: 6px;
+  --terminal-radius-panel: 6px;
+  --terminal-radius-chip: 4px;
+}

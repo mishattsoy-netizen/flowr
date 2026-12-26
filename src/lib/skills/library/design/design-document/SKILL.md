@@ -3,7 +3,7 @@ name: design-document
 description: Use when designing a printable document, report, one-pager, proposal, study plan, menu or booklet (PDF craft) — layout, headers/footers, typography, tables, formulas, page fit and design_check
 bundle: design
 source: bundled
-version: 4
+version: 5
 ---
 
 # Design Document — Print / PDF Craft
@@ -20,6 +20,7 @@ Print has different physics: fixed pages, mm, no hover, no scroll. Build ONE sel
 
 **The page is a system: sheet frame, footer in flow, fonts loaded, content measured.** No element floats off-grid; no page breaks through a heading, table row or callout; **zero content may be clipped by `overflow:hidden`** — `design_check` must report zero overflow on every sheet before export.
 
+- **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary for PDFs.
 ## Default look: Flowr light mono (system `flowr`)
 
 Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid Premium, Dev Dark, Ledger) or a dark style, documents use **`design/flowr` — light mono**:

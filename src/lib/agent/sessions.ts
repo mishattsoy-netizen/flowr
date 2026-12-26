@@ -67,7 +67,7 @@ export class TurnSessionRegistry {
 
   constructor(opts: SessionRegistryOptions = {}) {
     this.localCap = Math.max(1, opts.localCap ?? 1)
-    this.cloudCap = Math.max(1, opts.cloudCap ?? 4)
+    this.cloudCap = Math.max(1, opts.cloudCap ?? 8)
     this.now = opts.now ?? (() => Date.now())
   }
 

@@ -49,9 +49,9 @@ afterEach(async () => {
 })
 
 describe('design library + seeding (5q.2)', () => {
-  const LIB_SLUGS = ['flowr', 'dev-dark', 'friendly-classic', 'ledger', 'liquid-premium', 'slate-modern']
+  const LIB_SLUGS = ['flowr', 'dev-dark', 'friendly-classic', 'ledger', 'liquid-premium', 'slate-modern', 'trading-terminal']
   const LIB_SORTED = [...LIB_SLUGS].sort()
-  it('ships six systems — flowr (default) + slate-modern, friendly-classic, liquid-premium, dev-dark, ledger — with all four files each', () => {
+  it('ships seven systems — flowr (default) + slate-modern, friendly-classic, liquid-premium, dev-dark, ledger, trading-terminal — with all four files each', () => {
     const lib = listLibraryDesignSystems()
     expect(lib.map((l) => l.slug)).toEqual(LIB_SLUGS)
     expect(lib.find((l) => l.slug === 'flowr')?.default).toBe(true)
@@ -72,7 +72,7 @@ describe('design library + seeding (5q.2)', () => {
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmmono-400-latin.woff2'))).toBe(true)
   })
 
-  it('initVault seeds all six shipped systems, records design.seeded and keeps flowr as default', () => {
+  it('initVault seeds all seven shipped systems, records design.seeded and keeps flowr as default', () => {
     const installed = listDesignSystems(vaultDir)
     expect(installed.map((d) => d.slug)).toEqual(LIB_SLUGS)
     expect(installed[0].slug).toBe('flowr')

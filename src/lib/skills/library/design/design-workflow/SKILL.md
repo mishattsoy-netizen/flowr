@@ -3,7 +3,7 @@ name: design-workflow
 description: Use when the user asks for any visual deliverable (page, dashboard, document, slide, poster, social image, diagram, mockup) — routes through system, brief, medium skill and audit
 bundle: design
 source: bundled
-version: 4
+version: 5
 ---
 
 # Design Workflow — Router and Gates
@@ -19,9 +19,10 @@ Any visual deliverable goes through four gates — **system → brief → medium
 
 **No layout before system, no pixels before brief, no delivery before audit.** If a gate is skipped, stop and go back.
 
+- **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary for PDFs.
 ## Rules
 
-1. Pick a design system first: `list_design_systems` → `read_design_system`. Default is `flowr` (light mono: Crimson 500 headings, DM Sans 400 body, DM Mono; local fonts in `tokens.css`); other shipped looks: `slate-modern` (OpenAI/Grok-style high-contrast sans + pills), `friendly-classic` (Chrome/Google-style friendly blue), `liquid-premium` (Apple-style frosted minimal), `dev-dark` (GitHub-style technical dark), `ledger` (Revolut-style navy/gold finance). Use the user's or default unless they ask for another. If the user supplies or points at a reference, run `design-brief` instead to extract a system.
+1. Pick a design system first: `list_design_systems` → `read_design_system`. Default is `flowr` (light mono: Crimson 500 headings, DM Sans 400 body, DM Mono; local fonts in `tokens.css`); other shipped looks: `slate-modern` (OpenAI/Grok-style high-contrast sans + pills), `friendly-classic` (Chrome/Google-style friendly blue), `liquid-premium` (Apple-style frosted minimal), `dev-dark` (GitHub-style technical dark), `ledger` (Revolut-style black-and-white neobank/office), `trading-terminal` (TradingView-style dark market terminal for stocks/crypto/charts/P&L). Use the user's or default unless they ask for another. If the user supplies or points at a reference, run `design-brief` instead to extract a system.
 2. Read `design-foundations` (100 golden rules + red-flag list) before making decisions; read the medium skill below.
 3. Write the brief (`design-brief`): audience, medium, three tone adjectives, one deliberate bold move, reference.
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.

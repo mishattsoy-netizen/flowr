@@ -3,7 +3,7 @@ name: design-foundations
 description: Use when making any visual decision — layout, type, color, spacing, components — or auditing a visual deliverable; holds the 100 golden rules and the red-flag list
 bundle: design
 source: bundled
-version: 4
+version: 5
 ---
 
 # Design Foundations — 100 Golden Rules + Red Flags
