@@ -3,10 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Archive, Eye, RotateCcw, Trash2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { Popup, PopupButton } from '@/components/ui/popup';
 import { SearchField } from '@/components/ui/search-field';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { vaultClient, type ProfileAction, type ProfileInfo } from '@/data/vaultClient';
+import { readUiCache, writeUiCache } from '@/lib/ui/swrCache';
+
+/** Shared cache key: MemoryPage reads it for the Profiles tab count. */
+export const PROFILES_CACHE_KEY = 'profiles.list';
 
 /**
  * Profiles panel — self-contained list of per-topic context dossiers.
@@ -123,7 +128,10 @@ function ProfileCard({
 
 export function ProfilesPanel({ query: externalQuery }: { query?: string } = {}) {
   const [query, setQuery] = useState('');
-  const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
+  // Paint the last known list immediately; the effect below refreshes it silently.
+  const [profiles, setProfiles] = useState<ProfileInfo[] | null>(
+    () => readUiCache<ProfileInfo[]>(PROFILES_CACHE_KEY),
+  );
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileBusy, setProfileBusy] = useState<string | null>(null);
   const [removingProfile, setRemovingProfile] = useState<ProfileInfo | null>(null);
@@ -136,6 +144,7 @@ export function ProfilesPanel({ query: externalQuery }: { query?: string } = {})
         const p = await vaultClient.listProfiles();
         if (!alive) return;
         setProfiles(p.profiles);
+        writeUiCache(PROFILES_CACHE_KEY, p.profiles);
         window.dispatchEvent(new CustomEvent('flowr:profiles-updated', { detail: p.profiles.length }));
         setProfileError(null);
       } catch (e) {
@@ -157,6 +166,7 @@ export function ProfilesPanel({ query: externalQuery }: { query?: string } = {})
       try {
         const res = await vaultClient.profileAction({ action: 'create', slug: 'new-profile' });
         setProfiles(res.profiles);
+        writeUiCache(PROFILES_CACHE_KEY, res.profiles);
         window.dispatchEvent(new CustomEvent('flowr:profiles-updated', { detail: res.profiles.length }));
         const created = res.profiles.find((p) => p.slug === res.slug);
         if (created) setViewingProfile(created);
@@ -176,6 +186,7 @@ export function ProfilesPanel({ query: externalQuery }: { query?: string } = {})
     try {
       const res = await vaultClient.profileAction({ action, slug });
       setProfiles(res.profiles);
+      writeUiCache(PROFILES_CACHE_KEY, res.profiles);
       window.dispatchEvent(new CustomEvent('flowr:profiles-updated', { detail: res.profiles.length }));
       return true;
     } catch (e) {
@@ -228,7 +239,23 @@ export function ProfilesPanel({ query: externalQuery }: { query?: string } = {})
           </div>
         ) : null}
         {profiles === null ? (
-          <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading profiles…</div>
+          <div className="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading profiles">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4"
+              >
+                <Skeleton className="h-4 w-1/2 rounded-[6px]" />
+                <Skeleton className="mt-2 h-3 w-1/3 rounded-[6px]" />
+                <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
+                <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
+                <div className="mt-4 flex justify-end gap-1.5">
+                  <Skeleton className="h-7 w-16 rounded-[8px]" />
+                  <Skeleton className="h-7 w-20 rounded-[8px]" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : shownProfiles.length === 0 ? (
           <div className="mx-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
             {q

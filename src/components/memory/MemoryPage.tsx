@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { SearchField } from '@/components/ui/search-field';
 import { Segmented, Select } from '@/components/settings/kit';
 import { Popup, PopupButton } from '@/components/ui/popup';
@@ -27,7 +28,7 @@ import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { useStore } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { useComposerDraft } from '@/data/composerDraft';
-import { vaultClient, designFileUrl, type DesignSystemInfo } from '@/data/vaultClient';
+import { vaultClient, designFileUrl, type DesignSystemInfo, type ProfileInfo } from '@/data/vaultClient';
 import {
   memoryClient,
   formatMemoryTokens,
@@ -42,9 +43,16 @@ import { MemoryDialog, type MemoryDialogInput } from './MemoryDialog';
 import { MemorySettingsPanel } from './MemorySettingsPanel';
 import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
 import { groupColor } from './memoryUi';
-import { ProfilesPanel } from './ProfilesPanel';
+import { ProfilesPanel, PROFILES_CACHE_KEY } from './ProfilesPanel';
+import { readUiCache, writeUiCache } from '@/lib/ui/swrCache';
 
 type MemoryTab = 'memories' | 'profiles' | 'designs';
+
+const CACHE_KEYS = {
+  list: 'memory.list',
+  status: 'memory.status',
+  designs: 'memory.designs',
+} as const;
 
 /** Segmented tab label — same pattern as the Plugins tabs: icon, name, dimmed count. */
 function MemoryTabLabel({ icon: Icon, label, count }: { icon: typeof Brain; label: string; count: number }) {
@@ -321,8 +329,10 @@ function SkillPendingCard({
 }
 
 export function MemoryPage() {
-  const [data, setData] = useState<MemoryListResponse | null>(null);
-  const [status, setStatus] = useState<MemoryStatusResponse | null>(null);
+  // Seed from the last render so opening the page paints content immediately;
+  // the effects below still refetch and quietly replace it with fresh data.
+  const [data, setData] = useState<MemoryListResponse | null>(() => readUiCache<MemoryListResponse>(CACHE_KEYS.list));
+  const [status, setStatus] = useState<MemoryStatusResponse | null>(() => readUiCache<MemoryStatusResponse>(CACHE_KEYS.status));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Memories / Designs tab is local UI state — always opens on Memories.
@@ -344,17 +354,27 @@ export function MemoryPage() {
       window.removeEventListener('keydown', onKey);
     };
   }, [addOpen]);
-  const [profileCount, setProfileCount] = useState(0);
+  const [profileCount, setProfileCount] = useState(
+    () => readUiCache<ProfileInfo[]>(PROFILES_CACHE_KEY)?.length ?? 0,
+  );
   useEffect(() => {
     const onCount = (e: Event) => {
       const n = (e as CustomEvent).detail;
       if (typeof n === 'number') setProfileCount(n);
     };
     window.addEventListener('flowr:profiles-updated', onCount);
-    void vaultClient.listProfiles().then((p) => setProfileCount(p.profiles.length)).catch(() => {});
+    void vaultClient
+      .listProfiles()
+      .then((p) => {
+        setProfileCount(p.profiles.length);
+        writeUiCache(PROFILES_CACHE_KEY, p.profiles);
+      })
+      .catch(() => {});
     return () => window.removeEventListener('flowr:profiles-updated', onCount);
   }, []);
-  const [designs, setDesigns] = useState<DesignSystemInfo[] | null>(null);
+  const [designs, setDesigns] = useState<DesignSystemInfo[] | null>(
+    () => readUiCache<DesignSystemInfo[]>(CACHE_KEYS.designs),
+  );
   const [designError, setDesignError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -375,6 +395,8 @@ export function MemoryPage() {
       const [list, st] = await Promise.all([memoryClient.list(), memoryClient.status()]);
       setData(list);
       setStatus(st);
+      writeUiCache(CACHE_KEYS.list, list);
+      writeUiCache(CACHE_KEYS.status, st);
       setError(null);
       if (typeof window !== 'undefined') {
         selfMemoryEventRef.current += 1;
@@ -399,6 +421,7 @@ export function MemoryPage() {
         const res = await vaultClient.getDesignSystems();
         if (!alive) return;
         setDesigns(res.systems);
+        writeUiCache(CACHE_KEYS.designs, res.systems);
         setDesignError(null);
       } catch (e) {
         if (!alive) return;
@@ -759,9 +782,28 @@ export function MemoryPage() {
                 </div>
               )}
               {designs === null ? (
-                <div className="mt-10 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-10 text-center text-[13px] text-[var(--bone-60)]">
-                  Loading designs…
-                </div>
+                <section className="mt-6" aria-busy="true" aria-label="Loading designs">
+                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Designs</h2>
+                    <Skeleton className="h-3 w-44 rounded-[6px]" />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    {[0, 1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)]"
+                      >
+                        <Skeleton className="h-[176px] w-full rounded-none" />
+                        <div className="p-4">
+                          <Skeleton className="h-4 w-1/2 rounded-[6px]" />
+                          <Skeleton className="mt-2 h-3 w-1/3 rounded-[6px]" />
+                          <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
+                          <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
               ) : (
                 <section className="mt-6">
                   <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
@@ -805,8 +847,25 @@ export function MemoryPage() {
           )}
 
           {loading && !data ? (
-            <div className="mt-10 rounded-[16px] border border-[var(--bone-10)] bg-[var(--bone-2)] px-5 py-10 text-center text-[13px] text-[var(--bone-60)]">
-              Loading memories…
+            <div className="mt-5" aria-busy="true" aria-label="Loading memories">
+              <Skeleton className="h-[52px] w-full rounded-[14px]" />
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Skeleton className="h-4 w-1/2 rounded-[6px]" />
+                      <Skeleton className="h-[18px] w-14 rounded-[5px]" />
+                    </div>
+                    <Skeleton className="mt-2.5 h-3 w-full rounded-[6px]" />
+                    <Skeleton className="mt-1.5 h-3 w-5/6 rounded-[6px]" />
+                    <Skeleton className="mt-1.5 h-3 w-2/3 rounded-[6px]" />
+                    <Skeleton className="mt-4 h-3 w-1/3 rounded-[6px]" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : data ? (
             <>

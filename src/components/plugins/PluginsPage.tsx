@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu'
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { readUiCache, writeUiCache } from "@/lib/ui/swrCache";
 import { Popup, PopupButton } from "@/components/ui/popup";
 import { Segmented } from "@/components/settings/kit";
 import { SearchField } from "@/components/ui/search-field";
@@ -42,6 +44,14 @@ import {
  */
 
 type Filter = "connector" | "skill" | "design";
+
+const CACHE_KEYS = {
+  skills: "plugins.skills",
+  skillBundles: "plugins.skillBundles",
+  designSystems: "plugins.designSystems",
+  designLibrary: "plugins.designLibrary",
+  connectors: "plugins.connectors",
+} as const;
 
 /** Card grid shared by the Connectors and Skills lists (3 equal columns). */
 export const CARD_GRID = "grid grid-cols-3 gap-3";
@@ -497,9 +507,20 @@ export function PluginsPage() {
   const [query, setQuery] = useState("");
   const [actionPopup, setActionPopup] = useState<{ title: string; description: string } | null>(null);
   const [connectorSoon, setConnectorSoon] = useState<PluginCatalogItem | null>(null);
+  // Connectors are a bundled preview catalog (no network call) — seed from cache and
+  // refresh silently with the bundle so the list is instant on every launch.
+  const [connectors, setConnectors] = useState<PluginCatalogItem[]>(
+    () => readUiCache<PluginCatalogItem[]>(CACHE_KEYS.connectors) ?? CONNECTORS,
+  );
 
-  const [installed, setInstalled] = useState<LocalSkillInfo[] | null>(null);
-  const [bundles, setBundles] = useState<LibraryBundleInfo[] | null>(null);
+  // Seed every list from the last render so tabs paint content immediately;
+  // the effects below still fetch and quietly replace it with fresh data.
+  const [installed, setInstalled] = useState<LocalSkillInfo[] | null>(
+    () => readUiCache<LocalSkillInfo[]>(CACHE_KEYS.skills),
+  );
+  const [bundles, setBundles] = useState<LibraryBundleInfo[] | null>(
+    () => readUiCache<LibraryBundleInfo[]>(CACHE_KEYS.skillBundles),
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -507,11 +528,20 @@ export function PluginsPage() {
   const [viewingSkill, setViewingSkill] = useState<SkillContentInfo | null>(null);
   const [skillViewBusy, setSkillViewBusy] = useState<string | null>(null);
 
-  const [designSystems, setDesignSystems] = useState<DesignSystemInfo[] | null>(null);
-  const [designLibrary, setDesignLibrary] = useState<DesignLibraryInfo[] | null>(null);
+  const [designSystems, setDesignSystems] = useState<DesignSystemInfo[] | null>(
+    () => readUiCache<DesignSystemInfo[]>(CACHE_KEYS.designSystems),
+  );
+  const [designLibrary, setDesignLibrary] = useState<DesignLibraryInfo[] | null>(
+    () => readUiCache<DesignLibraryInfo[]>(CACHE_KEYS.designLibrary),
+  );
   const [designError, setDesignError] = useState<string | null>(null);
   const [designBusy, setDesignBusy] = useState<string | null>(null);
   const [removingDesign, setRemovingDesign] = useState<DesignSystemInfo | null>(null);
+
+  useEffect(() => {
+    setConnectors(CONNECTORS);
+    writeUiCache(CACHE_KEYS.connectors, CONNECTORS);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -520,7 +550,9 @@ export function PluginsPage() {
         const [a, b] = await Promise.all([vaultClient.listSkills(), vaultClient.skillLibrary()]);
         if (!alive) return;
         setInstalled(a.skills);
+        writeUiCache(CACHE_KEYS.skills, a.skills);
         setBundles(b.bundles);
+        writeUiCache(CACHE_KEYS.skillBundles, b.bundles);
         setLoadError(null);
       } catch (e) {
         if (!alive) return;
@@ -541,7 +573,9 @@ export function PluginsPage() {
         const d = await vaultClient.getDesignSystems();
         if (!alive) return;
         setDesignSystems(d.systems);
+        writeUiCache(CACHE_KEYS.designSystems, d.systems);
         setDesignLibrary(d.library);
+        writeUiCache(CACHE_KEYS.designLibrary, d.library);
         setDesignError(null);
       } catch (e) {
         if (!alive) return;
@@ -574,7 +608,9 @@ export function PluginsPage() {
     try {
       const res = await vaultClient.designAction({ action, slug });
       setDesignSystems(res.systems);
+      writeUiCache(CACHE_KEYS.designSystems, res.systems);
       setDesignLibrary(res.library);
+      writeUiCache(CACHE_KEYS.designLibrary, res.library);
       return true;
     } catch (e) {
       setDesignError(e instanceof Error ? e.message : "Something went wrong.");
@@ -590,6 +626,7 @@ export function PluginsPage() {
     try {
       const res = await vaultClient.skillAction(body);
       setInstalled(res.skills);
+      writeUiCache(CACHE_KEYS.skills, res.skills);
       return true;
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Something went wrong.");
@@ -650,8 +687,8 @@ export function PluginsPage() {
   }, [visibleInstalled, bundles, installedKeys, q]);
 
   const shownConnectors = useMemo(
-    () => CONNECTORS.filter((it) => matchesQuery(q, it.name, it.description, it.author)),
-    [q],
+    () => connectors.filter((it) => matchesQuery(q, it.name, it.description, it.author)),
+    [connectors, q],
   );
 
   const shownDesignInstalled = useMemo(
@@ -694,11 +731,11 @@ export function PluginsPage() {
 
   const filterOptions = useMemo(
     () => [
-      { value: "connector" as Filter, label: <FilterTab icon={Plug} label="Connectors" count={CONNECTORS.length} /> },
+      { value: "connector" as Filter, label: <FilterTab icon={Plug} label="Connectors" count={connectors.length} /> },
       { value: "skill" as Filter, label: <FilterTab icon={BookOpen} label="Skills" count={skillTotal} /> },
       { value: "design" as Filter, label: <FilterTab icon={Palette} label="Design" count={designTotal} /> },
     ],
-    [skillTotal, designTotal],
+    [connectors, skillTotal, designTotal],
   );
 
   const toggleSkill = useCallback(
@@ -765,9 +802,26 @@ export function PluginsPage() {
         {/* Skills — one section per bundle: installed cards first, then addable library cards */}
         {showSkills ? (
           installed === null ? (
-            <section className="mt-8">
+            <section className="mt-8" aria-busy="true" aria-label="Loading skills">
               <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Skills</div>
-              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading skills…</div>
+              <div className={CARD_GRID}>
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <Skeleton className="h-10 w-10 shrink-0 rounded-[8px]" />
+                      <div className="min-w-0 flex-1">
+                        <Skeleton className="h-4 w-2/3 rounded-[6px]" />
+                        <Skeleton className="mt-2 h-3 w-1/2 rounded-[6px]" />
+                      </div>
+                    </div>
+                    <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
+                    <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
+                  </div>
+                ))}
+              </div>
             </section>
           ) : loadError ? (
             <section className="mt-8">
@@ -857,9 +911,24 @@ export function PluginsPage() {
         {/* Design systems — installed cards with live preview, then addable library cards */}
         {showDesign ? (
           designSystems === null ? (
-            <section className="mt-8">
+            <section className="mt-8" aria-busy="true" aria-label="Loading design systems">
               <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Design systems</div>
-              <div className="px-4 text-[12.5px] text-[var(--bone-35)]">Loading design systems…</div>
+              <div className="grid grid-cols-2 gap-3">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)]"
+                  >
+                    <Skeleton className="h-[176px] w-full rounded-none" />
+                    <div className="p-4">
+                      <Skeleton className="h-4 w-1/2 rounded-[6px]" />
+                      <Skeleton className="mt-2 h-3 w-1/3 rounded-[6px]" />
+                      <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
+                      <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
           ) : (
             <section className="mt-8">
