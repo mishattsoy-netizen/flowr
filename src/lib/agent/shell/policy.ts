@@ -158,14 +158,15 @@ export function classifyCommand(command: string, policy: ShellPolicy): ShellClas
 
   if (!cmd) return { decision: 'deny', reason: 'Empty command.', prefix }
 
+  // Approvals off: the agent runs everything, including commands the other modes block for safety.
+  if (policy.mode === 'off') return { decision: 'allow', reason: 'Approvals off — runs without asking.', prefix }
+
   const builtin = builtinDeny(cmd)
   if (builtin) return { decision: 'deny', reason: `Blocked for safety (${builtin.label}).`, prefix }
 
   for (const d of policy.deny ?? []) {
     if (matchesPrefix(cmd, d)) return { decision: 'deny', reason: `Matches deny list ("${norm(d)}").`, prefix }
   }
-
-  if (policy.mode === 'off') return { decision: 'deny', reason: 'Shell is off — commands are disabled in this chat.', prefix }
 
   if (policy.mode === 'auto') return { decision: 'allow', reason: 'Auto mode — no approval needed.', prefix }
 

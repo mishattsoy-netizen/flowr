@@ -34,10 +34,11 @@ describe('commandPrefix / matchesPrefix / programToken', () => {
   })
 })
 
-describe('classifyCommand — off mode', () => {
-  it('denies every command, even allowlisted ones', () => {
-    expect(classifyCommand('git status', pol({ mode: 'off' })).decision).toBe('deny')
-    expect(classifyCommand('git status', pol({ mode: 'off', allow: ['git'] })).decision).toBe('deny')
+describe('classifyCommand — off mode (approvals off)', () => {
+  it('allows every command without asking, even ones other modes block or deny', () => {
+    expect(classifyCommand('git status', pol({ mode: 'off' })).decision).toBe('allow')
+    expect(classifyCommand('git status', pol({ mode: 'off', deny: ['git'] })).decision).toBe('allow')
+    expect(classifyCommand('npm run build', pol({ mode: 'off' })).decision).toBe('allow')
   })
 })
 

@@ -473,7 +473,7 @@ export function SystemPage() {
               title="Approval mode"
               description={
                 shell.mode === "off"
-                  ? "No shell commands run at all — every run is refused."
+                  ? "Approvals off — every command runs without asking, including risky ones."
                   : shell.mode === "ask"
                     ? "Every command shows an approval card in chat before it runs."
                     : shell.mode === "allowlist"

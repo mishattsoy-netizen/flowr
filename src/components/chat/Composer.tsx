@@ -64,7 +64,7 @@ const APPROVAL_META: Record<ApprovalMode, { label: string; desc: string }> = {
   ask: { label: 'Ask', desc: 'Every shell command needs your approval.' },
   allowlist: { label: 'Allowlist', desc: 'Only programs on the allow list run without asking.' },
   auto: { label: 'Auto', desc: 'Shell commands run without asking. Dangerous commands stay blocked.' },
-  off: { label: 'Off', desc: 'No shell commands run — nothing can run without your approval.' },
+  off: { label: 'Off', desc: 'Approvals off — the agent runs every command without asking.' },
 }
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
