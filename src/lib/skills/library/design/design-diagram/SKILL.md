@@ -3,7 +3,7 @@ name: design-diagram
 description: Use when building diagrams, flowcharts, architecture maps, mind maps or process visuals as clean SVG/HTML — orthogonal routing, labels, legend, consistent stroke, hierarchy
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Diagram — Structure You Can Read

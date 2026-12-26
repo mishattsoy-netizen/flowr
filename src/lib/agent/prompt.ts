@@ -124,7 +124,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('list_design_systems')) {
     rules.push(
-      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (the user's or the default: Flowr light mono unless they ask for dark/another style), read design-foundations AND the matching design skill (design-document for PDFs), build from tokens only, then run a design-audit red-flag pass before delivering (PDFs: no blank page, no raw LaTeX, rules only between sections, exact page count). The senior-designer bar and the anti-slop ban list live in design-foundations.",
+      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (default 'flowr' light mono; alternatives slate-modern, friendly-classic, liquid-premium, dev-dark, ledger when the user asks for that look), read design-foundations AND the matching design skill (design-document for PDFs), build from tokens only with the system's local fonts (link design/<slug>/tokens.css), keep weights 400 body / 500 headings / 600 strong (never bolder in light), start with the H1 title (NO kicker/meta row above it, never repeat the title in header and footer), keep footer in flow (never absolute), then run `design_check` until RESULT: PASS before export_document, and a design-audit red-flag pass before delivering. The senior-designer bar and the anti-slop ban list live in design-foundations.",
     )
   }
   return rules

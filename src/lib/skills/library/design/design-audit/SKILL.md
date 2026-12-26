@@ -3,7 +3,7 @@ name: design-audit
 description: Use when a visual deliverable is built and must be checked before delivery — red-flag pass, token compliance, contrast, real-size check, then fix and re-audit
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Audit — Would a Senior Designer Ship This?
@@ -23,12 +23,14 @@ A critique with teeth. You inspect the **actual output** (the HTML, the generate
 ## Rules
 
 1. Load the design system (`read_design_system`); keep `tokens.json` open as the reference.
+1b. **Font pass**: webfonts really loaded (Crimson Pro / DM Sans / DM Mono for Flowr; system stacks for the other systems) — `design_check` reports it; fallback Times/Arial/Segoe means a missing stylesheet link.
 2. **Token compliance pass**: list every raw color, font-family, font-size, radius and spacing value in the output. Each must exist in the system tokens or be justified in one line. Any unexplained value → fix.
 3. **Red-flag pass**: walk the full red-flag list from `design-foundations` category by category (hierarchy, layout/whitespace, typography, color, surfaces/components, motion, content/data, process). Record hits.
 4. **Craft pass**: squint test (one focal point?), 3-tier hierarchy, reading measure 60–75ch, alignment axis, spacing rhythm, concentric radii, contrast ≥ 4.5:1 for body (compute for muted text too).
 5. **Real-size pass**: check at the delivery size (print pt/mm, 16:9 slide, 3:4 social, 360px and 1280px widths for web); thumbnail legibility for social.
-6. **PDF/document pass** (every PDF export): (a) page count equals the number of `.sheet` blocks, **no blank trailing page** (`break-before: page`, never `break-after` on the last sheet / no `min-height` overflow); (b) **zero TeX/LaTeX source** in the HTML and the PDF — search the source for `\` and `$` (`\frac`, `\cdot`, `\in`, `\mathbb`, `$...$`) and confirm 0 matches; (c) **dividers**: no `hr` / border under headings — rules separate sections only; (d) default look is Flowr light mono unless the user asked otherwise (Crimson headings 600, DM Sans body 500/strong 700, DM Mono code 500, paper `#F2F2F0`), no white frame, full-bleed ground, embedded fonts cover the language.
-7. Fix all hits, then **re-audit** the changed parts. Report categories with pass/fix counts and any remaining risk plainly.
+6. **Run `design_check({ html_path })` for every HTML/PDF deliverable** (deterministic pre-export QA in the app's headless browser). It measures per-sheet overflow/clipped content, blank sheets, clipped/absolute footers, footer-over-content overlap, fonts actually loaded (Crimson Pro / DM Sans / DM Mono vs fallback), heading bottom-rules, hr under/too close to a heading or stacked, kicker above the title, header/footer repeating the title, numeric table-header alignment, clipped table cells, raw TeX/LaTeX source, heading/body weights and body line-height. **Export only after `RESULT: PASS`.** Fix every item and re-run.
+7. **PDF/document pass** (every PDF export): (a) page count equals the number of `.sheet` blocks, **no blank trailing page** (`break-before: page`, never `break-after` on the last sheet / no `min-height` overflow); (b) **zero TeX/LaTeX source** in the HTML and the PDF; (c) **dividers**: no `hr`/border under headings, no stacked full-width rules; (d) default look is Flowr light mono unless the user asked otherwise (Crimson headings **500**, DM Sans body **400**/strong 600, DM Mono 400, paper `#F2F2F0`, warm header fill `rgba(36,36,35,0.06)`), no white frame, full-bleed ground, embedded fonts cover the language; (e) **headers/titles**: no kicker above the H1, running header only with useful section info on pages ≥2, no title duplicated in header+footer, footer in flow on every page; (f) table header align = data align; accent ≤ 1 moment/page; blue only links/actions.
+8. Fix all hits, then **re-audit** the changed parts (and re-run `design_check`). Report categories with pass/fix counts and any remaining risk plainly.
 
 ## Common rationalizations
 
@@ -47,7 +49,7 @@ A critique with teeth. You inspect the **actual output** (the HTML, the generate
 - Every category marked "good" with no concrete checks listed.
 - Red flags found but left unfixed ("minor").
 - No real-size check for print/social/slide outputs.
-- PDF shipped with a blank page, raw LaTeX source, rules under headings, or the dark/wrong look when the user didn't ask for it.
+- PDF shipped without `design_check` PASS, with a blank page/clipped footer/content, raw LaTeX source, rules under headings, fallback fonts, a kicker above the title or duplicated header/footer, or the wrong look when the user didn't ask for it.
 - Deliverable reported as done without opening it in the pane.
 
 ## Process

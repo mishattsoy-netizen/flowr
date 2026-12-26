@@ -1,0 +1,24 @@
+:root {
+  --ledger-ground: #0A111F;
+  --ledger-surface: #101B2E;
+  --ledger-elevated: #16243C;
+  --ledger-border: #233350;
+  --ledger-border_muted: #1B2A44;
+  --ledger-ink: #F2EFE6;
+  --ledger-muted: #9AA7BC;
+  --ledger-gold: #C8A96A;
+  --ledger-blue: #3C7BFF;
+  --ledger-green: #3DD68C;
+  --ledger-amber: #E0A94A;
+  --ledger-red: #F26D6D;
+  --ledger-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ledger-font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ledger-font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ledger-radius-control: 8;
+  --ledger-radius-card: 12;
+  --ledger-radius-panel: 10;
+  --ledger-radius-chip: 6;
+  --ledger-body-size: 15px;
+  --ledger-h1-size: 32px;
+  --ledger-h2-size: 20px;
+}

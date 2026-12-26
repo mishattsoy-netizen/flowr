@@ -5,6 +5,7 @@ import type { ApprovalRequest, ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { defaultRoots, displayPath, readTextFile, resolveFileTarget, resolveWriteTarget } from '@/lib/files/access'
 import { htmlToPdf } from '@/lib/export/browser'
+import { formatDesignCheck, inspectHtml } from '@/lib/export/designCheck'
 import { markdownToDocx } from '@/lib/export/docx'
 import { markdownToPptx } from '@/lib/export/pptx'
 
@@ -214,5 +215,36 @@ export function createExportTools(deps: ExportToolsDeps): ToolDef[] {
     },
   }
 
-  return [exportDocument]
+  const designCheck: ToolDef = {
+    name: 'design_check',
+    description:
+      'Deterministic pre-export QA for an HTML document / PDF source — call it BEFORE export_document and again after fixing. Renders the HTML in the same headless browser used for PDF export and measures the real layout: per-sheet content overflow (content or footer clipped by overflow:hidden), blank/trailing pages, web fonts actually loaded (Crimson Pro / DM Sans / DM Mono — catches silent fallback to Times/Arial/Segoe), heading bottom-rules, hr placement (under a heading / stacked with another border), kicker/eyebrow above the title, header+footer repeating the same title, table issues (numeric header not right-aligned, clipped cells), raw TeX/LaTeX source (`$…$`, `\frac`), and body/heading font weights & line-height. Returns PASS or a numbered FAIL list — fix every item, then re-run until PASS, then export. `html_path` is the vault-relative HTML file you wrote with write_file.',
+    parameters: {
+      type: 'object',
+      required: ['html_path'],
+      additionalProperties: false,
+      properties: {
+        html_path: { type: 'string', description: 'Existing .html file to check (vault-relative or under an allowed folder), e.g. "assets/documents/report/document.html".' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    approvalGated: false,
+    timeoutMs: 60_000,
+    execute: async (args, ctx) => {
+      const vaultDir = ctx.vaultDir
+      if (!vaultDir) return errorResult('No vault is open — design_check cannot start.')
+      const rawPath = str(args, 'html_path')
+      if (!rawPath) return errorResult('html_path is required (the HTML file you wrote).')
+      const roots = await allowedRoots(deps, vaultDir)
+      const target = resolveFileTarget(vaultDir, rawPath, { roots })
+      if (!target.ok) return errorResult(target.error)
+      const report = await inspectHtml({
+        htmlPath: target.file.abs,
+        ...(deps.pdfBrowser !== undefined ? { browser: deps.pdfBrowser } : {}),
+      })
+      return formatDesignCheck(report).text
+    },
+  }
+  return [designCheck, exportDocument]
 }

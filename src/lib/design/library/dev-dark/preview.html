@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev Dark — style tile</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 32px; background:#0D1117; color:#E6EDF3; font-family:-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:1.55; }
+  .wrap { max-width:700px; }
+  h1 { font-family:'SF Pro Display', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:24px; line-height:1.14; margin:0 0 6px; letter-spacing:-0.015em; }
+  h2 { font-family:'SF Pro Display', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:22px; line-height:1.25; margin:24px 0 8px; }
+  h3 { font-family:'SF Pro Display', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:17px; margin:16px 0 6px; }
+  p { margin:0 0 10px; }
+  strong { font-weight:600; }
+  code { font-family:'SFMono-Regular', ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', Menlo, monospace; font-size:.86em; background:rgba(127,127,127,0.14); padding:1px 5px; border-radius:5px; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; }
+  .sw { width:86px; border:1px solid rgba(127,127,127,0.28); border-radius:8px; overflow:hidden; background:rgba(127,127,127,0.06); }
+  .sw i { display:block; height:26px; }
+  .sw b { display:block; font:500 10px -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; opacity:.65; padding:3px 6px; }
+  hr { border:0; border-top:1px solid rgba(127,127,127,0.3); margin:24px 0; }
+    :root { color-scheme: dark; } body { background:#0D1117; color:#E6EDF3; } h1,h2,h3 { font-weight:600; letter-spacing:-0.01em; }
+</style></head>
+<body><div class="wrap">
+  <h1>Dev Dark</h1>
+  <p>#0D1117 canvas, #161B22 panels, #30363D borders, mono labels, blue links — technical GitHub-like dark.</p>
+  <p>Body 15px/1.6, crisp <code>inline_code</code>, links <a href="#" style="color:#2F81F7">#2F81F7</a>. Mono labels and section numbers beside headings, never a kicker above the title.</p>
+  <h2>01&nbsp;&nbsp;How it works</h2>
+  <p>Compact density: paragraph 8px, panels radius 6px, borders 1px #30363D.</p>
+  <pre style="background:#161B22;border:1px solid #30363D;border-radius:6px;padding:12px 14px;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;line-height:1.6;color:#E6EDF3;overflow:auto">$ flowr design_check assets/documents/api/src.html
+RESULT: PASS — 0 issues</pre>
+  <div style="border:1px solid #30363D;border-radius:6px;overflow:hidden;margin:16px 0;background:#161B22">
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      <thead><tr style="background:#21262D"><th style="text-align:left;padding:8px 12px;font-weight:500;color:#8B949E">Code</th><th style="text-align:left;padding:8px 12px;font-weight:500;color:#8B949E">Meaning</th></tr></thead>
+      <tbody><tr><td style="padding:8px 12px;border-top:1px solid #21262D;font-family:Consolas,monospace;color:#79C0FF">200</td><td style="padding:8px 12px;border-top:1px solid #21262D">OK</td></tr>
+      <tr><td style="padding:8px 12px;border-top:1px solid #21262D;font-family:Consolas,monospace;color:#F85149">404</td><td style="padding:8px 12px;border-top:1px solid #21262D">Not found</td></tr></tbody>
+    </table>
+  </div>
+  <div style="background:#161B22;border:1px solid #30363D;border-left:3px solid #2F81F7;border-radius:6px;padding:10px 14px;margin:14px 0"><span style="font-family:Consolas,monospace;font-size:11px;letter-spacing:.08em;color:#2F81F7">NOTE</span><p style="margin:4px 0 0;color:#E6EDF3">Callouts: 3px left bar blue for notes, yellow for warnings.</p></div>
+  <div style="display:flex;gap:10px;margin:14px 0">
+    <span style="background:#238636;color:#fff;border-radius:6px;padding:8px 16px;font-weight:500;font-size:14px">Deploy</span>
+    <span style="background:#21262D;color:#E6EDF3;border:1px solid #30363D;border-radius:6px;padding:8px 16px;font-weight:500;font-size:14px">Cancel</span>
+    <span style="background:rgba(63,185,80,0.15);color:#3FB950;border-radius:999px;padding:3px 10px;font-family:Consolas,monospace;font-size:11px;align-self:center">passed</span>
+  </div>
+  <hr>
+  <div class="swatches"><div class="sw"><i style="background:#0D1117"></i><b>ground</b></div><div class="sw"><i style="background:#161B22"></i><b>surface</b></div><div class="sw"><i style="background:#21262D"></i><b>elevated</b></div><div class="sw"><i style="background:#30363D"></i><b>border</b></div><div class="sw"><i style="background:#21262D"></i><b>border-muted</b></div><div class="sw"><i style="background:#E6EDF3"></i><b>ink</b></div><div class="sw"><i style="background:#8B949E"></i><b>muted</b></div><div class="sw"><i style="background:#2F81F7"></i><b>blue</b></div></div>
+</div></body></html>

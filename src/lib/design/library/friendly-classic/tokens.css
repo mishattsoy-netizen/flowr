@@ -1,0 +1,23 @@
+:root {
+  --friendly-ground: #F8F9FA;
+  --friendly-surface: #FFFFFF;
+  --friendly-sunken: #F1F3F4;
+  --friendly-ink: #202124;
+  --friendly-muted: #5F6368;
+  --friendly-hairline: #DADCE0;
+  --friendly-blue: #1A73E8;
+  --friendly-blue_soft: #E8F0FE;
+  --friendly-success: #188038;
+  --friendly-warn: #B06000;
+  --friendly-danger: #D93025;
+  --friendly-font-display: 'Google Sans', Roboto, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --friendly-font-body: Roboto, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --friendly-font-mono: 'Roboto Mono', ui-monospace, Consolas, 'Courier New', monospace;
+  --friendly-radius-control: 8;
+  --friendly-radius-card: 12;
+  --friendly-radius-callout: 12;
+  --friendly-radius-chip: 4;
+  --friendly-body-size: 16px;
+  --friendly-h1-size: 32px;
+  --friendly-h2-size: 22px;
+}

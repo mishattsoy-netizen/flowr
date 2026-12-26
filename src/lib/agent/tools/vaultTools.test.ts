@@ -62,6 +62,7 @@ describe('registerBuiltinTools', () => {
         'delete_design_system',
         'delete_skill',
         'delete_vault_items',
+        'design_check',
         'edit_file',
         'export_document',
         'list_assets',
@@ -96,7 +97,7 @@ describe('registerBuiltinTools', () => {
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(49)
+    expect(builtinTools({ repo })).toHaveLength(50)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

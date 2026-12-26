@@ -1,0 +1,24 @@
+:root {
+  --liquid-ground: #F5F5F7;
+  --liquid-surface: rgba(255,255,255,0.86);
+  --liquid-surface_solid: #FFFFFF;
+  --liquid-sunken: rgba(0,0,0,0.04);
+  --liquid-ink: #1D1D1F;
+  --liquid-muted: #6E6E73;
+  --liquid-hairline: rgba(0,0,0,0.10);
+  --liquid-blue: #0071E3;
+  --liquid-blue_soft: rgba(0,113,227,0.08);
+  --liquid-green: #248A3D;
+  --liquid-orange: #C93400;
+  --liquid-red: #D70015;
+  --liquid-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, 'Segoe UI', Arial, sans-serif;
+  --liquid-font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, 'Segoe UI', Arial, sans-serif;
+  --liquid-font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --liquid-radius-pill: 999px;
+  --liquid-radius-card: 20;
+  --liquid-radius-panel: 16;
+  --liquid-radius-chip: 6;
+  --liquid-body-size: 16px;
+  --liquid-h1-size: 38px;
+  --liquid-h2-size: 24px;
+}

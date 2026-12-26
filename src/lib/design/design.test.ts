@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { promises as fs, existsSync } from 'node:fs'
+import * as nodeFs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
@@ -48,31 +49,47 @@ afterEach(async () => {
 })
 
 describe('design library + seeding (5q.2)', () => {
-  it('ships flowr (default, the note-editor look) with DESIGN.md, tokens.json, tokens.css and preview.html', () => {
+  const LIB_SLUGS = ['flowr', 'dev-dark', 'friendly-classic', 'ledger', 'liquid-premium', 'slate-modern']
+  const LIB_SORTED = [...LIB_SLUGS].sort()
+  it('ships six systems — flowr (default) + slate-modern, friendly-classic, liquid-premium, dev-dark, ledger — with all four files each', () => {
     const lib = listLibraryDesignSystems()
-    expect(lib.map((l) => l.slug)).toEqual(['flowr'])
+    expect(lib.map((l) => l.slug)).toEqual(LIB_SLUGS)
     expect(lib.find((l) => l.slug === 'flowr')?.default).toBe(true)
-    const dir = path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr')
-    for (const f of ['DESIGN.md', 'tokens.json', 'tokens.css', 'preview.html']) {
-      expect(existsSync(path.join(dir, f))).toBe(true)
+    expect(lib.filter((l) => l.default)).toHaveLength(1)
+    for (const slug of LIB_SLUGS) {
+      const dir = path.join(process.cwd(), 'src', 'lib', 'design', 'library', slug)
+      for (const f of ['DESIGN.md', 'tokens.json', 'tokens.css', 'preview.html']) {
+        expect(existsSync(path.join(dir, f))).toBe(true)
+      }
     }
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'editorial'))).toBe(false)
+    const css = nodeFs.readFileSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'tokens.css'), 'utf8')
+    expect(css).toContain("@font-face { font-family: 'Crimson Pro'")
+    expect(css).toContain("@font-face { font-family: 'DM Sans'")
+    expect(css).toContain("@font-face { font-family: 'DM Mono'")
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'crimsonpro-500-latin.woff2'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmsans-400-latin.woff2'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmmono-400-latin.woff2'))).toBe(true)
   })
 
-  it('initVault seeds flowr, records design.seeded and keeps it as default', () => {
+  it('initVault seeds all six shipped systems, records design.seeded and keeps flowr as default', () => {
     const installed = listDesignSystems(vaultDir)
-    expect(installed.map((d) => d.slug)).toEqual(['flowr'])
+    expect(installed.map((d) => d.slug)).toEqual(LIB_SLUGS)
+    expect(installed[0].slug).toBe('flowr')
     expect(installed[0].isDefault).toBe(true)
     expect(installed[0].source).toBe('bundled')
     const cfg = readDesignConfig(vaultDir)
     expect(cfg.default).toBe('flowr')
-    expect(cfg.seeded).toEqual(['flowr'])
+    expect([...cfg.seeded].sort()).toEqual(LIB_SORTED)
+    expect(existsSync(path.join(vaultDir, 'design', 'flowr', 'assets', 'fonts', 'crimsonpro-500-latin.woff2'))).toBe(true)
   })
 
   it('migrates an old editorial default to flowr and deletes the retired editorial folder if untouched', async () => {
     // Simulate an older vault: editorial installed + default + seeded, flowr absent.
     writeDesignConfig(vaultDir, { default: 'editorial', seeded: ['editorial'] })
-    await fs.rm(path.join(vaultDir, 'design', 'flowr'), { recursive: true, force: true })
+    for (const slug of LIB_SLUGS) {
+      await fs.rm(path.join(vaultDir, 'design', slug), { recursive: true, force: true })
+    }
     await fs.rm(path.join(vaultDir, 'design', 'editorial'), { recursive: true, force: true })
     const edDir = path.join(vaultDir, 'design', 'editorial')
     await fs.mkdir(edDir, { recursive: true })
@@ -81,7 +98,9 @@ describe('design library + seeding (5q.2)', () => {
       ['---', 'name: "Editorial"', 'description: "Warm paper editorial look"', 'source: bundled', '---', '', '# Editorial', ''].join('\n'),
       'utf8',
     )
-    expect(seedBundledDesignSystems(vaultDir)).toEqual(['flowr'])
+    const newly = seedBundledDesignSystems(vaultDir)
+    expect(newly).toContain('flowr')
+    expect([...newly].sort()).toEqual(LIB_SORTED)
     const cfg = readDesignConfig(vaultDir)
     expect(cfg.default).toBe('flowr')
     expect(findDesignSystem(vaultDir, 'editorial')).toBeNull()
@@ -138,7 +157,9 @@ describe('design library + seeding (5q.2)', () => {
     expect(setDefaultDesignSystem(vaultDir, 'studio').ok).toBe(true)
     expect(readDesignConfig(vaultDir).default).toBe('studio')
     deleteDesignSystem(vaultDir, 'studio')
-    expect(readDesignConfig(vaultDir).default).toBe('flowr')
+    // Falls back to another installed system (first alphabetically after the default is gone)
+    expect(LIB_SLUGS).toContain(readDesignConfig(vaultDir).default)
+    expect(readDesignConfig(vaultDir).default).not.toBe('studio')
   })
 })
 

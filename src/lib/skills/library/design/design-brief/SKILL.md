@@ -3,7 +3,7 @@ name: design-brief
 description: Use when the visual request is vague or the user supplies a reference (screenshot, site, brand) — turn it into an art direction and a saved design system
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Brief — From Vague Ask or Reference to Art Direction

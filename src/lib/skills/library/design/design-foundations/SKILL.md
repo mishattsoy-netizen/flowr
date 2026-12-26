@@ -3,7 +3,7 @@ name: design-foundations
 description: Use when making any visual decision — layout, type, color, spacing, components — or auditing a visual deliverable; holds the 100 golden rules and the red-flag list
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Foundations — 100 Golden Rules + Red Flags
@@ -24,7 +24,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 ## Golden rules (follow all 100)
 
 ### A. Hierarchy & focus
-1. One primary focal point per view; everything else supports it.
+1. One primary focal point per view; everything else supports it. The document opens with its title (H1) — no decorative kicker, eyebrow or meta row above it.
 2. Rank content in at most three tiers (primary, secondary, tertiary) and make the eye land in that order.
 3. Create hierarchy with size, weight, color or space — change at most two of them for the same jump.
 4. Lead with the outcome/headline, follow with proof/details; never bury the message in body copy.
@@ -60,11 +60,11 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 30. Anchor layouts to the top and left of the safe area — avoid floating center stacks.
 
 ### D. Typography
-31. Design for legibility first: body 15–17px (print 10–11pt), line-height 1.5–1.7; display 1.05–1.2.
+31. Design for legibility first: body 15–17px (print 10–11pt), line-height 1.45–1.58 (1.5 default — tighter reads better and saves vertical room); display 1.05–1.2.
 32. Reading measure 60–75 characters per line; split columns or widen margins instead of long lines.
 33. Two typefaces maximum (display + body); monospace only for code and data.
 34. One type scale per deliverable; jump in pairs (12 · 14 · 16 · 20 · 26 · 34 · 46 · 64); no arbitrary sizes.
-35. Weights 400/500/600 only (light-mode / light-paper output runs one step heavier — body 500, strong 700, headings 600 — because thin strokes disappear on light ground); build hierarchy from size and weight, rarely color.
+35. Weights 400 (body) / 500 (headings, labels) / 600 (strong, emphasis) only — light paper uses the same weights as dark, never heavier; bold serif headings look chunky, so keep serif headings at 500.
 36. No all-caps for long text; small caps only for short labels.
 37. Tune tracking: display titles tighter (−0.01em), small caps looser (+0.06–0.10em) — never leave defaults blindly.
 38. Left-align; justify only for print columns and turn hyphenation off.
@@ -97,7 +97,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 61. Popups and menus over light pages use an opaque panel color — never near-white translucency.
 62. One border width (1px) everywhere; focus ring 1–2px accent with an offset.
 63. Empty states are designed, not defaults: a sentence explaining the empty state plus one affordance.
-64. Separators are either a hairline or space — not both; no double borders (card border plus list lines). **A rule separates sections, never a heading from its own text**: no `hr` directly under a heading, no heading `border-bottom`, no rule under every heading.
+64. Separators are either a hairline or space — not both; no double borders (card border plus list lines). **A rule separates sections, never a heading from its own text**: no `hr` directly under a heading, no heading `border-bottom`, no rule under every heading, and never two full-width rules stacked within 24px.
 65. Mixing radii families on sibling controls (4 next to 16) is forbidden; optical alignment first.
 66. Every card uses one padding family; media inside a card follows rule 55.
 67. Shadows imply height: don't put a shadow on an element that does not float (inline chips, table rows).
@@ -172,6 +172,13 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 - Widows/orphans and single words stranded on their own line.
 - Default browser link blue / default margins left untouched.
 - A horizontal rule directly under a heading (dividing the heading from its own paragraph), a border-bottom on headings, or a line under every heading — rules separate sections only.
+- A decorative kicker/eyebrow/meta row above the main title; the title repeated in both running header and footer; byline duplicated in the title block.
+- Running header carrying filler labels ("A 3-PAGE GUIDE", "PERSONAL FINANCE · STUDENT EDITION") instead of useful part/section info — omit the header instead.
+- Body weight above 400 or bold serif headings (600/700 Crimson) — light mode uses the same weights as dark.
+- Web fonts silently missing (Times/Arial/Segoe rendered instead of the design system faces).
+- Footer using position:absolute, clipped, or missing from later pages; blank trailing page.
+- Table numeric header left-aligned while the data is right-aligned; cool blue-grey header fill on warm paper; cells clipped.
+- Accent used on every box/heading number (more than one accent moment per page); blue used for non-interactive marks like static checkboxes.
 - Bold used everywhere so nothing is bold.
 - Justified text with rivers of whitespace (screen); hyphenated words bleeding into body copy.
 - Inline code blocks wrapping mid-token or overflowing their column.
@@ -239,6 +246,8 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 |---|---|
 | "The default font/color is fine here." | A default nobody chose is a failure of rule 98. Pick from the system or write a token. |
 | "It looks clean and minimal." | Empty and clean are different. Check rule 5 (squint test) and rule 29 (section rhythm). |
+| "A small kicker row above the title looks editorial." | It's clutter and fails the header rules — title + optional deck only. |
+| "Light mode needs bolder type to read." | No — light mode uses the same weights as dark (400/500/600), bold serif reads chunky. |
 | "Gradients/glass look modern." | They are ban-list items unless the design system names them (rules 48, 60). |
 | "More colors make it lively." | Roles first (rule 46); one accent per view (rule 47). |
 | "The table just needs to fit." | Rule 20: scroll or widen; never crush columns or wrap code mid-token. |

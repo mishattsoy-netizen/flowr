@@ -3,7 +3,7 @@ name: document-pdf
 description: Use when the user wants a document, report, one-pager or printable file delivered as a PDF
 bundle: core
 source: bundled
-version: 5
+version: 6
 ---
 
 # PDF Documents
@@ -55,7 +55,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 
 2. **Find the house style.** `list_files` on `assets/documents` and `search_files`/`list_content` for earlier reports and one-pagers; reuse their slug style, layout and design system rather than inventing a new look. Expected: an earlier document to match, or a stated decision to start fresh.
 
-3. **Design the page.** When the design skills are installed: `read_skill({ name: 'design-document' })` for print layout rules, then `list_design_systems` and `read_design_system` for the user's colours and fonts. Use the design tokens as CSS custom properties, never random hex values. When those skills or tools are unavailable, use the fallback: off-white paper, near-black text, one accent colour — never pure `#000` or `#fff` — two local font families, generous margins, numbered pages. Expected: a written list of paper, ink, accent, fonts, margins and page numbering, each colour traced to a token or the fallback.
+3. **Design the page.** Always read `design-foundations` + `design-document` before layout and use the chosen system's tokens (default: `flowr` light mono — Crimson headings 500, DM Sans body 400/strong 600, DM Mono 400, paper `#F2F2F0`; load the system's local `tokens.css` with `../../../design/<slug>/tokens.css` so fonts really load, never fallback Times/Arial/Segoe). When the design skills are installed: `read_skill({ name: 'design-document' })` for print layout rules, then `list_design_systems` and `read_design_system` for the user's colours and fonts. Use the design tokens as CSS custom properties, never random hex values. When those skills or tools are unavailable, use the fallback: off-white paper, near-black text, one accent colour — never pure `#000` or `#fff` — two local font families, generous margins, numbered pages. Expected: a written list of paper, ink, accent, fonts, margins and page numbering, each colour traced to a token or the fallback.
 
 4. **Write the content before any layout.** Order: title, short summary, sections, tables for comparisons, conclusion or next steps. Create no HTML until the text exists. Expected: complete text with no placeholders ("TODO", "[insert data]", "Lorem ipsum") and nothing invented; a section with no material is flagged to the user, not filled.
 
@@ -78,8 +78,13 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - `@page { size: A4; margin: … }` with the brief's paper size; A4 when the brief is silent.
 - Colours and fonts come from the design system tokens, or from the fallback palette when the design skills are unavailable. No random hex values; never pure `#000` or `#fff` for paper or ink.
 - Never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`, `\in`, `\mathbb`, raw `^`) — not even inside `.math`/`code` spans: typeset formulas as HTML/CSS (italic Crimson variables, `·`/`−`/`∈`, `<sup>`/`<sub>`, real stacked fractions). Before export grep the HTML for `\` and `$` — 0 matches; check the PDF too.
-- Fit check before export: each sheet exactly the printable height, no clipped overflow, **no blank trailing page** (use `.sheet + .sheet { break-before: page }`, never `break-after` on the last sheet, no `min-height` sheets); sheet count === page count === promised pages.
-- Dividers separate sections only: never an `hr` or border under a heading to split it from its own paragraph.
+- **Run `design_check({ html_path })` and get `RESULT: PASS` before every `export_document`** (and again after fixes): it measures sheet overflow/clipping, blank pages, footer clipping/overlap, fonts loaded, heading rules, hr placement, kicker above title, duplicate header/footer, table header alignment, LaTeX source, weights and line-height. Export only after PASS; after export verify page count and the last page bottom in the PDF.
+- Fit has a concrete recipe: sheet flex column with `.sheet-body { flex:1 1 auto; min-height:0 }` + `.sheet-footer { flex:0 0 auto }`, `.sheet + .sheet { break-before: page }`, never `break-after` on the last sheet, never `min-height`, never absolute footer; sheet count === page count === promised pages.
+- Dividers separate sections only: never an `hr` or border under a heading; space between sections 22–24px; never stack an `hr` next to another full-width border.
+- Headers/titles: no kicker/eyebrow row above the H1; title + optional deck only; running header only on pages ≥2 if it splits useful parts (section name / section number), otherwise omit; never repeat the title in header and footer; footer in flow right-aligned `Page n / N` (or `Strana n / N`), no footer on a one-pager/cover.
+- Weights: same as dark — body 400, headings 500, strong 600; never bolder in light; bold serif headings read chunky.
+- Tables: 8px 12px padding, warm header fill `rgba(36,36,35,0.06)`, horizontal hairlines only, numeric `th.num` + `td.num` right-aligned tabular; no cool `#E9E9EC`; no triple framing.
+- Accent: one accent moment per page; blue only for links/actions; red only danger.
 - Light mono default: unless the user asks otherwise, use the `flowr` system (light paper `#F2F2F0`, Crimson headings 600, DM Sans body 500/strong 700, DM Mono code 500). Read `design-foundations` + `design-document` when installed and run the red-flag pass before export.
 - Never invent data, quotes, citations, statistics or references. Never shrink type below about 9.5pt or inflate margins to hit a page count — report the real length.
 - Long documents go chapter by chapter with `update_content({ path, append })`, never one giant call.
@@ -132,7 +137,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 ## Verification checklist
 
 - [ ] Brief answered or defaulted: purpose and audience, pages, paper size (A4 default), language, brand or design system.
-- [ ] Sections separated by dividers between them — no rule under headings; formulas typeset (no LaTeX); no blank trailing page; light mono default unless asked.
+- [ ] `design_check` returned PASS; sections separated by space/one hr — no rule under headings, no stacked rules; formulas typeset (no LaTeX); no blank/clipped pages or footers; fonts really loaded; no kicker above title, no duplicated header/footer; light mono default unless asked.
 - [ ] Design decided before layout: design system tokens or the fallback palette, plus fonts, margins and page numbering.
 - [ ] Text complete before layout: title, summary, sections, tables where things are compared, conclusion or next steps; no placeholders; nothing invented.
 - [ ] One HTML file at `assets/documents/<slug>/document.html`: inline CSS, `@page` size and margins, print rules, no scripts, local fonts and images only.

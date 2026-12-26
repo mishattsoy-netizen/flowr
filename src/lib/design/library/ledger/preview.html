@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — style tile</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 32px; background:#0A111F; color:#F2EFE6; font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:1.55; }
+  .wrap { max-width:700px; }
+  h1 { font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:24px; line-height:1.14; margin:0 0 6px; letter-spacing:-0.015em; }
+  h2 { font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:22px; line-height:1.25; margin:24px 0 8px; }
+  h3 { font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:17px; margin:16px 0 6px; }
+  p { margin:0 0 10px; }
+  strong { font-weight:600; }
+  code { font-family:'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-size:.86em; background:rgba(127,127,127,0.14); padding:1px 5px; border-radius:5px; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; }
+  .sw { width:86px; border:1px solid rgba(127,127,127,0.28); border-radius:8px; overflow:hidden; background:rgba(127,127,127,0.06); }
+  .sw i { display:block; height:26px; }
+  .sw b { display:block; font:500 10px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif; opacity:.65; padding:3px 6px; }
+  hr { border:0; border-top:1px solid rgba(127,127,127,0.3); margin:24px 0; }
+    :root { color-scheme: dark; } body { background:#0A111F; color:#F2EFE6; } h1,h2,h3 { font-weight:600; letter-spacing:-0.012em; }
+</style></head>
+<body><div class="wrap">
+  <h1>Ledger</h1>
+  <p>Deep navy field, ivory ink, restrained gold accent, precise blue action, tabular numerals — serious banking wealth.</p>
+  <p>Body 15px/1.55 in ivory #F2EFE6. <strong>600 strong</strong>. One restrained gold accent: <span style="color:#C8A96A">gold</span>; actions <a href="#" style="color:#3C7BFF">blue</a>.</p>
+  <h2>Net position</h2>
+  <div style="display:flex;gap:28px;margin:16px 0;padding-top:10px;border-top:2px solid #C8A96A">
+    <div><div style="font-size:34px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums">€ 184,200</div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9AA7BC;margin-top:5px">Portfolio value</div></div>
+    <div><div style="font-size:34px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:#3DD68C">+6.4%</div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9AA7BC;margin-top:5px">Quarter to date</div></div>
+  </div>
+  <div style="border:1px solid #233350;border-radius:10px;overflow:hidden;margin:16px 0;background:#101B2E">
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      <thead><tr style="background:#16243C"><th style="text-align:left;padding:9px 12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#9AA7BC">Holding</th><th style="text-align:right;padding:9px 12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#9AA7BC">Value</th><th style="text-align:right;padding:9px 12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#9AA7BC">YTD</th></tr></thead>
+      <tbody>
+        <tr><td style="padding:9px 12px;border-top:1px solid #1B2A44">Global equity ETF</td><td style="padding:9px 12px;border-top:1px solid #1B2A44;text-align:right;font-variant-numeric:tabular-nums">€ 112,400</td><td style="padding:9px 12px;border-top:1px solid #1B2A44;text-align:right;font-variant-numeric:tabular-nums;color:#3DD68C">+8.2%</td></tr>
+        <tr><td style="padding:9px 12px;border-top:1px solid #1B2A44">Euro bonds</td><td style="padding:9px 12px;border-top:1px solid #1B2A44;text-align:right;font-variant-numeric:tabular-nums">€ 71,800</td><td style="padding:9px 12px;border-top:1px solid #1B2A44;text-align:right;font-variant-numeric:tabular-nums;color:#F26D6D">−1.1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div style="display:flex;gap:10px;margin:14px 0">
+    <span style="background:#3C7BFF;color:#0A111F;border-radius:8px;padding:8px 16px;font-weight:600;font-size:14px">Open account</span>
+    <span style="background:transparent;color:#F2EFE6;border:1px solid #3C7BFF;border-radius:8px;padding:8px 16px;font-weight:600;font-size:14px">Statements</span>
+  </div>
+  <div style="background:#101B2E;border:1px solid #233350;border-top:2px solid #C8A96A;border-radius:10px;padding:12px 16px;margin:14px 0"><strong style="color:#F2EFE6">Key insight</strong><p style="margin:4px 0 0;color:#9AA7BC">Gold is a single accent: one top rule or one figure per page, never body text.</p></div>
+  <hr>
+  <div class="swatches"><div class="sw"><i style="background:#0A111F"></i><b>ground</b></div><div class="sw"><i style="background:#101B2E"></i><b>surface</b></div><div class="sw"><i style="background:#16243C"></i><b>elevated</b></div><div class="sw"><i style="background:#233350"></i><b>border</b></div><div class="sw"><i style="background:#1B2A44"></i><b>border-muted</b></div><div class="sw"><i style="background:#F2EFE6"></i><b>ink</b></div><div class="sw"><i style="background:#9AA7BC"></i><b>muted</b></div><div class="sw"><i style="background:#C8A96A"></i><b>gold</b></div></div>
+</div></body></html>

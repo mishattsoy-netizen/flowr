@@ -3,7 +3,7 @@ name: design-graphics
 description: Use when designing posters, flyers, social posts, carousels, thumbnails, vertical poster sets or cover art — focal hierarchy, type as image, platform sizes, thumbnail legibility, series consistency
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Graphics — Posters, Social, Thumbnails

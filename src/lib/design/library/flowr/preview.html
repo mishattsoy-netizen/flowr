@@ -1,84 +1,65 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flowr — light mono (default) style tile</title>
-<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<base href="../../../design/flowr/">
+<link rel="stylesheet" href="tokens.css">
 <style>
-  :root { --ground:#F2F2F0; --surface:#F7F7F5; --strong:#E9E9EC; --ink:#242423; --b90:#3A3A38; --b70:#5A5A58; --b60:#6D6D6A; --b35:#9A9A97; --r15:rgba(0,0,0,.15); --r12:rgba(0,0,0,.12); --r10:rgba(0,0,0,.10); --r06:rgba(0,0,0,.06); --accent:#E85A1F; --blue:#2A78D6; }
   * { box-sizing:border-box; }
-  body { margin:0; padding:28px 32px; background:var(--ground); color:var(--ink); font-family:'DM Sans',system-ui,sans-serif; font-weight:500; font-size:16px; line-height:1.65; letter-spacing:-0.01em; }
+  body { margin:0; padding:28px 32px; background:var(--fr-ground); color:var(--fr-ink); font-family:var(--fr-font-body); font-weight:400; font-size:16px; line-height:1.5; letter-spacing:-0.005em; }
   .wrap { max-width:700px; }
-  .label { font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--b35); margin-bottom:10px; }
-  h1 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:30px; line-height:1.18; letter-spacing:-0.01em; margin:0 0 6px; }
-  h2 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:21px; line-height:1.26; margin:24px 0 7px; }
-  h3 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:17px; line-height:1.34; margin:18px 0 6px; }
-  p { margin:0 0 11px; }
-  strong { font-weight:700; }
-  code { font-family:'DM Mono',ui-monospace,monospace; font-weight:500; font-size:.86em; background:var(--r06); border:1px solid var(--r10); border-radius:5px; padding:1px 5px; color:var(--ink); }
-  pre { margin:14px 0; padding:13px 16px; background:var(--surface); border:1px solid var(--r12); border-radius:12px; font-family:'DM Mono',ui-monospace,monospace; font-weight:500; font-size:13px; line-height:1.6; color:var(--ink); }
-  blockquote { margin:14px 0; padding:2px 0 2px 14px; border-left:2px solid var(--r15); color:var(--b70); }
-  blockquote p { margin:0; }
-  hr { margin:28px 0; border:0; border-top:1px solid var(--r12); }
-  ul { margin:6px 0 12px; padding-left:22px; }
-  li { margin:4px 0; }
-  li::marker { color:var(--b35); }
-  .formula { margin:12px 0 14px; padding:12px 18px; background:var(--surface); border:1px solid var(--r12); border-radius:12px; font-family:'Crimson Pro',Georgia,serif; font-size:21px; text-align:center; }
-  .formula i { font-style:italic; }
-  .tw { margin:18px 0 22px; border:1px solid var(--r12); overflow-x:auto; }
-  table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; line-height:1.55; font-weight:500; }
-  th, td { padding:8px 12px; vertical-align:top; text-align:left; border-right:1px solid var(--r10); border-bottom:1px solid var(--r10); }
-  tr > :last-child { border-right:0; }
-  tbody tr:last-child > td { border-bottom:0; }
-  th { background:var(--strong); font-weight:600; color:var(--b90); }
+  h1 { font-family:var(--fr-font-display); font-weight:500; font-size:30px; line-height:1.18; letter-spacing:-0.01em; margin:0 0 6px; }
+  h2 { font-family:var(--fr-font-display); font-weight:500; font-size:21px; line-height:1.26; margin:22px 0 8px; }
+  h3 { font-family:var(--fr-font-display); font-weight:500; font-size:17px; line-height:1.34; margin:14px 0 6px; }
+  p { margin:0 0 10px; }
+  strong { font-weight:600; }
+  code { font-family:var(--fr-font-mono); font-size:.86em; background:var(--fr-header-fill); border:1px solid var(--fr-rule-10); border-radius:5px; padding:1px 5px; }
+  pre { margin:12px 0; padding:11px 14px; background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; font-family:var(--fr-font-mono); font-size:13px; line-height:1.55; }
+  hr { border:0; border-top:1px solid var(--fr-rule-12); margin:24px 0; }
+  .card { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; padding:10px 14px; margin:12px 0; }
+  .callout { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-left:3px solid var(--fr-accent); border-radius:8px; padding:10px 14px; margin:12px 0; }
+  .callout .label { color:var(--fr-accent); font-weight:500; font-size:12px; margin-bottom:2px; }
+  .formula { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; padding:10px 16px; margin:10px 0 12px; font-family:var(--fr-font-display); font-size:20px; text-align:center; white-space:nowrap; }
+  .tw { margin:14px 0; border:1px solid var(--fr-rule-12); }
+  table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; line-height:1.5; }
+  th, td { padding:8px 12px; text-align:left; vertical-align:top; border-bottom:1px solid var(--fr-rule-10); }
+  th { background:var(--fr-header-fill); font-weight:500; color:#3A3A38; }
+  tbody tr:last-child td { border-bottom:0; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  .callout { margin:14px 0; padding:11px 14px 11px 16px; background:var(--surface); border:1px solid var(--r12); border-left:3px solid var(--accent); border-radius:8px; }
-  .callout .label { color:var(--accent); margin-bottom:3px; }
-  .callout p { margin:0; font-size:14.5px; color:var(--b90); }
   .swatches { display:flex; gap:6px; flex-wrap:wrap; }
-  .sw { width:88px; border:1px solid var(--r10); border-radius:8px; overflow:hidden; background:var(--surface); }
+  .sw { width:86px; border:1px solid var(--fr-rule-10); border-radius:8px; overflow:hidden; background:var(--fr-surface); }
   .sw i { display:block; height:26px; }
-  .sw b { display:block; font:600 10px 'DM Sans',sans-serif; color:var(--b35); padding:3px 6px; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="label">Design system · Flowr light mono (default) · documents &amp; PDFs</div>
-  <h1>Light paper, Crimson headings, heavier type</h1>
-  <p>Default document look unless the user asks for something else. <strong>Crimson</strong> headings at 600, <strong>DM Sans</strong> body at 500 (one step heavier for light paper), <strong>DM Mono</strong> for code only.</p>
-  <p>Inline <code>code tokens</code> sit on a 6% black fill with a 5px radius.</p>
-  <div class="formula"><i>n</i>! = <i>n</i> · (<i>n</i>−1) · (<i>n</i>−2) · … · 2 · 1 &nbsp;→&nbsp; <i>C</i>(<i>n</i>, <i>k</i>) = <i>n</i>! / (<i>k</i>! · (<i>n</i>−<i>k</i>)!)</div>
-  <h2>Rules separate sections — never headings from their text</h2>
-  <p>There is no line under this heading. Space separates the heading from its paragraph; a single hairline appears <em>between sections</em>.</p>
-  <div class="tw">
-    <table>
-      <thead><tr><th>Area</th><th>Change</th><th class="num">Hours</th></tr></thead>
-      <tbody>
-        <tr><td>Design bundle</td><td>Crimson + light mono default</td><td class="num">6.5</td></tr>
-        <tr><td>Dock layout</td><td>Plan + Terminal under workspace</td><td class="num">4.0</td></tr>
-        <tr><td>Reading</td><td>Oil painting book, chapters 1–2</td><td class="num">2.0</td></tr>
-      </tbody>
-    </table>
+  .sw b { display:block; font:500 10px var(--fr-font-body); color:#5A5A58; padding:3px 6px; }
+  .row { display:flex; gap:12px; align-items:flex-start; }
+  .row > .card { flex:1; }
+  .foot { display:flex; justify-content:space-between; border-top:1px solid var(--fr-rule-12); padding-top:6px; margin-top:18px; font-size:11px; color:#6D6D6A; }
+</style></head>
+<body><div class="wrap">
+  <h1>Light paper, quiet weights</h1>
+  <p>Flowr light mono is the default document look. Crimson headings at 500, DM Sans body at 400 — same weights as dark, never heavier — DM Mono for code. Load <code>tokens.css</code> for local fonts.</p>
+  <div class="formula"><i>n</i>! = <i>n</i> · (<i>n</i>−1) · (<i>n</i>−2) · … · 2 · 1</div>
+  <h2>Rules separate sections</h2>
+  <p>No line under headings; a single 24px hairline sits between sections only. Paragraphs 16px/1.5, lists 1.45 with 6px gaps.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Item</th><th class="num">Value</th></tr></thead>
+    <tbody><tr><td>Design bundle</td><td class="num">12 skills</td></tr><tr><td>Design systems</td><td class="num">6 shipped</td></tr></tbody>
+  </table></div>
+  <div class="row">
+    <div class="card"><h3 style="margin-top:0">Cards hug content</h3><p style="margin:0;color:#5A5A58;font-size:14px">align-items: start — no stretched dead space, 10px 14px padding, radius 12.</p></div>
+    <div class="callout"><div class="label">One accent moment per page</div><p style="margin:0;font-size:14.5px;color:#3A3A38">Accent #E85A1F once; blue #2A78D6 only for links/actions.</p></div>
   </div>
-  <div class="callout">
-    <div class="label">Light-mode rule</div>
-    <p>Body 500 · strong 700 · headings 600 · table headers 600 · code 500 — never the thin 400 of dark mode.</p>
-  </div>
+  <h3>Code</h3>
+  <pre>$ design_check assets/documents/report/document.html
+RESULT: PASS — no issues</pre>
   <hr>
-  <div class="label">Palette roles</div>
+  <h2>Palette</h2>
   <div class="swatches">
     <div class="sw"><i style="background:#F2F2F0"></i><b>ground</b></div>
     <div class="sw"><i style="background:#F7F7F5"></i><b>surface</b></div>
-    <div class="sw"><i style="background:#E9E9EC"></i><b>surface-strong</b></div>
+    <div class="sw"><i style="background:#E5E4E2"></i><b>header-fill</b></div>
     <div class="sw"><i style="background:#242423"></i><b>ink</b></div>
-    <div class="sw"><i style="background:#5A5A58"></i><b>bone-70</b></div>
+    <div class="sw"><i style="background:#6D6D6A"></i><b>bone-60</b></div>
     <div class="sw"><i style="background:#E85A1F"></i><b>accent</b></div>
-    <div class="sw"><i style="background:#2A78D6"></i><b>brand-blue</b></div>
+    <div class="sw"><i style="background:#2A78D6"></i><b>blue</b></div>
   </div>
-  <h3>Code block</h3>
-  <pre>$ export_document({ format: 'pdf', out: 'assets/documents/report.pdf' })</pre>
-  <ul><li>Lists: 6 / 12 margin, 22px left padding, 4px item gap</li><li>Navigation: brand-blue links only</li></ul>
-</div>
-</body>
-</html>
+  <div class="foot"><span>Flowr · default</span><span>Page 1 / 1</span></div>
+</div></body></html>

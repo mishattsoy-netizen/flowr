@@ -3,7 +3,7 @@ name: design-workflow
 description: Use when the user asks for any visual deliverable (page, dashboard, document, slide, poster, social image, diagram, mockup) — routes through system, brief, medium skill and audit
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Workflow — Router and Gates
@@ -21,11 +21,11 @@ Any visual deliverable goes through four gates — **system → brief → medium
 
 ## Rules
 
-1. Pick a design system first: `list_design_systems` → `read_design_system` (the user's or the default — `flowr`, the Flowr **light mono** look with Crimson headings / DM Sans body / DM Mono code, is the default for documents/PDF and UI unless the user asks for dark or another style). If the user supplies or points at a reference, run `design-brief` instead to extract a system.
+1. Pick a design system first: `list_design_systems` → `read_design_system`. Default is `flowr` (light mono: Crimson 500 headings, DM Sans 400 body, DM Mono; local fonts in `tokens.css`); other shipped looks: `slate-modern` (OpenAI/Grok-style high-contrast sans + pills), `friendly-classic` (Chrome/Google-style friendly blue), `liquid-premium` (Apple-style frosted minimal), `dev-dark` (GitHub-style technical dark), `ledger` (Revolut-style navy/gold finance). Use the user's or default unless they ask for another. If the user supplies or points at a reference, run `design-brief` instead to extract a system.
 2. Read `design-foundations` (100 golden rules + red-flag list) before making decisions; read the medium skill below.
 3. Write the brief (`design-brief`): audience, medium, three tone adjectives, one deliberate bold move, reference.
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.
-5. Run `design-audit` on the actual output (red-flag pass, token compliance, contrast, real-size check) and fix every hit before delivering.
+5. For any HTML/PDF output run `design_check({ html_path })` until `RESULT: PASS`, then run `design-audit` (red-flag pass, token compliance, contrast, real-size check) and fix every hit before delivering.
 6. Open the result in the pane (`open_in_split`) and cite the file; report audit pass/fail honestly.
 7. **Learning gate** (`design-curator`): after the user reacts — praise, correction, repeated edit, dissatisfaction — save/patch one durable taste note automatically (never wait for "remember this"); promote repeated corrections to hard preferences in the system Do/Don't.
 
@@ -67,5 +67,5 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 2. System gate: choose or extract the design system; note the default marker.
 3. Brief gate: write audience, medium, 3 tone adjectives, one bold move.
 4. Build gate: follow the medium skill's layout skeletons and component recipes; tokens only.
-5. Audit gate: run `design-audit`, fix hits, re-check at real size, then open and deliver.
+5. Audit gate: run `design_check` until PASS (HTML/PDF), then `design-audit`, fix hits, re-check at real size, then open and deliver.
 6. Learning gate: capture the user's reaction as a durable taste note (`design-curator`); repeated correction → hard preference.

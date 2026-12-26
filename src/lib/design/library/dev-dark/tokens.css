@@ -1,0 +1,24 @@
+:root {
+  --dev-ground: #0D1117;
+  --dev-surface: #161B22;
+  --dev-elevated: #21262D;
+  --dev-border: #30363D;
+  --dev-border_muted: #21262D;
+  --dev-ink: #E6EDF3;
+  --dev-muted: #8B949E;
+  --dev-blue: #2F81F7;
+  --dev-green: #3FB950;
+  --dev-yellow: #D29922;
+  --dev-red: #F85149;
+  --dev-purple: #BC8CFF;
+  --dev-font-display: 'SF Pro Display', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --dev-font-body: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --dev-font-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+  --dev-radius-control: 6;
+  --dev-radius-card: 6;
+  --dev-radius-panel: 6;
+  --dev-radius-pill: 999px;
+  --dev-body-size: 15px;
+  --dev-h1-size: 30px;
+  --dev-h2-size: 20px;
+}

@@ -3,7 +3,7 @@ name: design-slides
 description: Use when designing a presentation or slide deck — story arc, one idea per slide, slide layouts (title, statement, compare, data, quote), big type, speaker notes, PPTX/HTML export
 bundle: design
 source: bundled
-version: 3
+version: 4
 ---
 
 # Design Slides — Decks That Read From the Back Row
