@@ -2206,25 +2206,26 @@ a:focus:not(:focus-visible),
   pointer-events: none;
 }
 
-/* Corner-anchored slides: pure translate + opacity (no scale), so a popup enters from the
-   corner that sits next to its trigger instead of reading as a generic scale-from-top-left. */
+/* Anchored slides: pure vertical translate + opacity (no scale, NO sideways drift — a popup must
+   never read as sliding in from the side). Menus above their trigger rise, menus below drop; only
+   side submenus (right/left) move horizontally. */
 /* Trigger under the popup's bottom-left corner (popup above, left-aligned): enters up-left. */
 @keyframes flowr-slide-up-left-in {
-  from { opacity: 0; translate: 4px 6px; }
+  from { opacity: 0; translate: 0 6px; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes flowr-slide-up-left-out {
   from { opacity: 1; translate: 0 0; }
-  to { opacity: 0; translate: 4px 4px; }
+  to { opacity: 0; translate: 0 4px; }
 }
 /* Trigger under the popup's bottom-right corner (popup above, right-aligned): enters up-right. */
 @keyframes flowr-slide-up-right-in {
-  from { opacity: 0; translate: -4px 6px; }
+  from { opacity: 0; translate: 0 6px; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes flowr-slide-up-right-out {
   from { opacity: 1; translate: 0 0; }
-  to { opacity: 0; translate: -4px 4px; }
+  to { opacity: 0; translate: 0 4px; }
 }
 /* Trigger centered under a popup that opens above: rises straight up. */
 @keyframes flowr-slide-up-in {
@@ -2237,21 +2238,21 @@ a:focus:not(:focus-visible),
 }
 /* Popup opens below, trigger at its top-left corner: enters down-left. */
 @keyframes flowr-slide-down-left-in {
-  from { opacity: 0; translate: 4px -6px; }
+  from { opacity: 0; translate: 0 -6px; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes flowr-slide-down-left-out {
   from { opacity: 1; translate: 0 0; }
-  to { opacity: 0; translate: 4px -4px; }
+  to { opacity: 0; translate: 0 -4px; }
 }
 /* Popup opens below, trigger at its top-right corner: enters down-right. */
 @keyframes flowr-slide-down-right-in {
-  from { opacity: 0; translate: -4px -6px; }
+  from { opacity: 0; translate: 0 -6px; }
   to { opacity: 1; translate: 0 0; }
 }
 @keyframes flowr-slide-down-right-out {
   from { opacity: 1; translate: 0 0; }
-  to { opacity: 0; translate: -4px -4px; }
+  to { opacity: 0; translate: 0 -4px; }
 }
 /* Side submenus: enter from the parent edge they grow out of. */
 @keyframes flowr-slide-right-in {
