@@ -428,8 +428,8 @@ export const useStore = create<AppState>()(
             selectedSidebarIds: [],
           });
         } else {
-          // Enter split (chat-first: a split always brings the chat pane along — when the
-          // current view already is chat it becomes the left column with a launcher on the right).
+          // Enter split (launcher default: the current view in the LEFT column, the launcher in
+          // the new RIGHT column — the user picks what goes there).
           let leftId: string;
           let rightId: string | null;
           let isPinned: boolean;
@@ -454,24 +454,25 @@ export const useStore = create<AppState>()(
               if (!nextTabs.includes(id)) nextTabs.push(id);
             }
           } else {
-            // Chat-first default: one chat column + one workspace column, arranged on the same side
-            // as the last split layout (splitChatSide). When the current view is chat, pick the last
-            // opened workspace tab for the workspace column instead.
-            const chatSide: 'left' | 'right' = state.splitChatSide === 'left' ? 'left' : 'right';
-            let workspaceId = state.activeEntityId === 'brain' || state.activeEntityId === 'routines'
-              ? state.activeEntityId
-              : (state.activeTabId ?? state.openTabIds[0] ?? 'dashboard');
-            if (workspaceId === 'chat') {
-              workspaceId = [...state.openTabIds].reverse().find((id) => id !== 'chat' && id !== 'brain' && id !== 'routines') ?? 'dashboard';
+            // Launcher default: the view the user is on stays in the LEFT column and the new RIGHT
+            // column opens the launcher — the user picks what goes beside it (chat, a page, terminal,
+            // browser…). Works from any view including chat (chat | launcher), so splitting never
+            // forces a fresh chat or a random workspace tab.
+            const isKnownView = (id: string | null | undefined): id is string =>
+              !!id && (isMainPageId(id) || id === 'launcher' || state.entities.some((e) => e.id === id));
+            let viewId: string = isKnownView(state.activeEntityId) ? state.activeEntityId : state.activeTabId ?? state.openTabIds[0] ?? 'dashboard';
+            if (viewId === 'launcher') {
+              // Re-entering while the launcher is the focused view: pair it with the last real view.
+              viewId = [...state.openTabIds].reverse().find((id) => id !== 'launcher' && isKnownView(id)) ?? 'dashboard';
             }
-            if ((workspaceId === 'brain' || workspaceId === 'routines') && !nextTabs.includes(workspaceId)) nextTabs.push(workspaceId);
-            leftId = chatSide === 'left' ? 'chat' : workspaceId;
-            rightId = chatSide === 'left' ? workspaceId : 'chat';
+            if (isMainPageId(viewId) && viewId !== 'chat' && !nextTabs.includes(viewId)) nextTabs.push(viewId);
+            leftId = viewId;
+            rightId = 'launcher';
             isPinned = false;
           }
 
           const isColumnId = (id: string | null) =>
-            !!id && (id === 'dashboard' || id === 'tracker' || id === 'brain' || id === 'routines' || id === 'chat' || state.entities.some(e => e.id === id));
+            !!id && (isMainPageId(id) || id === 'launcher' || state.entities.some(e => e.id === id));
           const leftIsReal = isColumnId(leftId);
           const rightIsReal = isColumnId(rightId);
           if (!leftIsReal && !rightIsReal) {

@@ -64,3 +64,63 @@ describe('split tabs', () => {
     expect(s.splitActiveColumn).toBe('right');
   });
 });
+
+describe('split toggle opens the launcher beside the current view', () => {
+  const fresh = () =>
+    useStore.setState({
+      entities: [note('a'), note('b')],
+      splitViewActive: false,
+      splitViewLeftId: null,
+      splitViewRightId: null,
+      splitActiveColumn: 'left',
+      openTabIds: ['a', 'b'],
+      activeEntityId: 'a',
+      activeTabId: 'a',
+      selectedSidebarIds: [],
+      splitChatSide: 'right',
+    } as any);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fresh();
+  });
+
+  it('from a note: current view left, launcher right', () => {
+    useStore.getState().toggleSplitView();
+    const s = useStore.getState();
+    expect(s.splitViewActive).toBe(true);
+    expect(s.splitViewLeftId).toBe('a');
+    expect(s.splitViewRightId).toBe('launcher');
+    expect(s.splitActiveColumn).toBe('left');
+  });
+
+  it('from chat: chat left, launcher right (no forced new chat, no random workspace tab)', () => {
+    useStore.setState({ activeEntityId: 'chat', activeTabId: null } as any);
+    useStore.getState().toggleSplitView();
+    const s = useStore.getState();
+    expect(s.splitViewLeftId).toBe('chat');
+    expect(s.splitViewRightId).toBe('launcher');
+    expect(s.activeEntityId).toBe('chat');
+  });
+
+  it('from any main page: that page left, launcher right', () => {
+    for (const page of ['dashboard', 'tracker', 'plugins', 'brain', 'routines']) {
+      useStore.setState({ splitViewActive: false, splitViewLeftId: null, splitViewRightId: null } as any);
+      useStore.setState({ activeEntityId: page, activeTabId: null } as any);
+      useStore.getState().toggleSplitView();
+      const s = useStore.getState();
+      expect(s.splitViewLeftId, page).toBe(page);
+      expect(s.splitViewRightId, page).toBe('launcher');
+    }
+  });
+
+  it('exiting split drops the launcher and keeps the focused view', () => {
+    useStore.setState({ activeEntityId: 'chat', activeTabId: null } as any);
+    useStore.getState().toggleSplitView();
+    useStore.getState().toggleSplitView();
+    const s = useStore.getState();
+    expect(s.splitViewActive).toBe(false);
+    expect(s.openTabIds).not.toContain('launcher');
+    expect(s.activeEntityId).toBe('chat');
+  });
+});

@@ -40,8 +40,8 @@ Each column header: `title · back/forward · picker (+ popup) · swap ⇄ · lo
 ### 5. Split toggle (always visible, top-right)
 
 - One always-visible split button in the top bar.
-- No chat pane open → opens the **chat pane** on the right (common case).
-- A chat pane already open / any other split state → closes the second column (single mode). Opening a split when the second slot is free shows the **launcher**.
+- Single mode → split: the view you are on stays in the **left** column and the **launcher** opens in the right column — from any view: note/canvas/page → `view | launcher`, chat → `chat | launcher`, a main page (dashboard / tracker / plugins / brain / routines) → `page | launcher`. Splitting never forces a chat pane, a fresh new chat or a random workspace tab; the user picks what goes in the new column from the launcher. *(User decision 2026-12-26 — supersedes the earlier chat-first rule `view | chat` / `chat | launcher`.)*
+- Split mode → single: closes the second column (the launcher goes with it); the focused view stays active. Explicit sidebar side-by-side selections (two entities, or one selected plus the active tab) still open those two columns as before.
 
 ### 6. Empty slot = launcher
 
