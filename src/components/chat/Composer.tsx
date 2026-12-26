@@ -59,11 +59,12 @@ const PANEL = 'flowr-menu absolute z-50'
 const ROW = 'flowr-menu-item disabled:cursor-default'
 
 /** Per-chat shell approval modes (5m.8d) — mirrors flowr.yaml `shell.mode` (Settings → System). */
-const APPROVAL_MODES: ApprovalMode[] = ['ask', 'allowlist', 'auto']
+const APPROVAL_MODES: ApprovalMode[] = ['ask', 'allowlist', 'auto', 'off']
 const APPROVAL_META: Record<ApprovalMode, { label: string; desc: string }> = {
   ask: { label: 'Ask', desc: 'Every shell command needs your approval.' },
   allowlist: { label: 'Allowlist', desc: 'Only programs on the allow list run without asking.' },
-  auto: { label: 'Auto', desc: 'Shell commands run without asking — dangerous commands stay blocked.' },
+  auto: { label: 'Auto', desc: 'Shell commands run without asking. Dangerous commands stay blocked.' },
+  off: { label: 'Off', desc: 'No shell commands run — nothing can run without your approval.' },
 }
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
@@ -1122,39 +1123,33 @@ export function Composer(props: ComposerProps) {
                 {APPROVAL_MODES.map((m) => {
                   const active = m === effectiveApproval
                   return (
-                    <Tooltip key={m} content={APPROVAL_META[m].desc} delay={400} ignoreSuppression>
-                      <button
-                        type="button"
-                        className={ROW}
-                        onClick={() => {
-                          setApprovalOverride(m)
-                          setOpenMenu(null)
-                        }}
-                      >
-                        <span className="flex-1">{APPROVAL_META[m].label}</span>
-                        {approvalOverride === null && active ? (
-                          <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Settings</span>
-                        ) : null}
-                        {active ? <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
-                      </button>
-                    </Tooltip>
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setApprovalOverride(m)
+                        setOpenMenu(null)
+                      }}
+                      className={cn(
+                        'flex w-full cursor-pointer items-start gap-2 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]',
+                        active && 'bg-[var(--bone-5)]',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium leading-tight text-[var(--bone-100)]">
+                          {APPROVAL_META[m].label}
+                        </span>
+                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-50)]">
+                          {APPROVAL_META[m].desc}
+                        </span>
+                      </span>
+                      {active ? (
+                        <Check className="flowr-menu-check mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.4} />
+                      ) : null}
+                    </button>
                   )
                 })}
-                <div className="flowr-menu-divider" />
-                <button
-                  type="button"
-                  className={cn(ROW, approvalOverride === null && 'cursor-default')}
-                  disabled={approvalOverride === null}
-                  onClick={() => {
-                    setApprovalOverride(null)
-                    setOpenMenu(null)
-                  }}
-                >
-                  <span className="flex-1">Use Settings default</span>
-                  {approvalOverride === null ? (
-                    <Check className="flowr-menu-check h-4 w-4 shrink-0" strokeWidth={2.4} />
-                  ) : null}
-                </button>
               </div>
             ) : null}
           </div>

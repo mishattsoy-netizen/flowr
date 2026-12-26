@@ -34,6 +34,13 @@ describe('commandPrefix / matchesPrefix / programToken', () => {
   })
 })
 
+describe('classifyCommand — off mode', () => {
+  it('denies every command, even allowlisted ones', () => {
+    expect(classifyCommand('git status', pol({ mode: 'off' })).decision).toBe('deny')
+    expect(classifyCommand('git status', pol({ mode: 'off', allow: ['git'] })).decision).toBe('deny')
+  })
+})
+
 describe('classifyCommand — ask mode', () => {
   it('asks for ordinary commands', () => {
     const c = classifyCommand('git status', pol({ mode: 'ask' }))

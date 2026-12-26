@@ -83,7 +83,7 @@ export interface LocalConfigState {
   modelCapabilities?: Record<string, CapabilityOverrideState>;
   agent: { auto_compress_at: number; preset: 'light' | 'default' | 'max'; overrides: Record<string, unknown> };
   media?: { whisper_model: string; language: string; max_duration_min: number; cookies_file: string };
-  shell: { mode: 'ask' | 'allowlist' | 'auto'; allow: string[]; deny: string[]; timeout_s: number };
+  shell: { mode: 'ask' | 'allowlist' | 'auto' | 'off'; allow: string[]; deny: string[]; timeout_s: number };
   personalization: { instructions: string; about_you: string };
   profile?: { name: string };
   notifications?: { desktop: boolean; task_reminders: boolean; reminder_lead_min: 0 | 15 | 60 | 1440; notify_on_ai_finish: boolean; notify_on_approval: boolean; notify_on_error: boolean };

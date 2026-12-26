@@ -340,7 +340,7 @@ export const FlowrConfig = z
     shell: z
       .object({
         /** ask = approval card for every command · allowlist = listed programs run silently · auto = no prompts */
-        mode: z.enum(['ask', 'allowlist', 'auto']).default('auto'),
+        mode: z.enum(['ask', 'allowlist', 'auto', 'off']).default('auto'),
         allow: z.array(z.string()).default([]),
         deny: z.array(z.string()).default([]),
         timeout_s: z.number().min(1).max(600).default(60),

@@ -472,11 +472,13 @@ export function SystemPage() {
             <SettingsRow
               title="Approval mode"
               description={
-                shell.mode === "ask"
-                  ? "Every command shows an approval card in chat before it runs."
-                  : shell.mode === "allowlist"
-                    ? "Listed programs and prefixes run silently; everything else asks first."
-                    : "No approval prompts — any command that is not denied runs immediately."
+                shell.mode === "off"
+                  ? "No shell commands run at all — every run is refused."
+                  : shell.mode === "ask"
+                    ? "Every command shows an approval card in chat before it runs."
+                    : shell.mode === "allowlist"
+                      ? "Listed programs and prefixes run silently; everything else asks first."
+                      : "No approval prompts — any command that is not denied runs immediately."
               }
               control={
                 <Segmented
@@ -487,6 +489,7 @@ export function SystemPage() {
                     { value: "ask", label: "Ask first" },
                     { value: "allowlist", label: "Allowlist" },
                     { value: "auto", label: "Auto" },
+                    { value: "off", label: "Off" },
                   ]}
                 />
               }

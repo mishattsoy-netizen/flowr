@@ -224,7 +224,7 @@ function splitQuote(content: string): { quote?: { author: 'you' | 'flowr'; text:
 
 export type ChatAgentPreset = 'light' | 'default' | 'max'
 /** Shell approval mode (Settings → System `shell.mode`); a per-chat override lives in the composer picker. */
-export type ApprovalMode = 'ask' | 'allowlist' | 'auto'
+export type ApprovalMode = 'ask' | 'allowlist' | 'auto' | 'off'
 
 /** Per-chat agent preset override lives in localStorage (never in the vault). */
 function chatPresetStorageKey(mode: string, chatId: string | null): string {

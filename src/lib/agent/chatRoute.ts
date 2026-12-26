@@ -404,8 +404,8 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
     // Per-chat preset override (localStorage in the renderer); otherwise flowr.yaml agent.preset.
     const chatPreset = body.agentPreset === 'light' || body.agentPreset === 'default' || body.agentPreset === 'max' ? body.agentPreset : null
     // Per-chat shell approval override (5m.8d); otherwise flowr.yaml shell.mode.
-    const approvalMode: 'ask' | 'allowlist' | 'auto' | null =
-      body.approvalMode === 'ask' || body.approvalMode === 'allowlist' || body.approvalMode === 'auto' ? body.approvalMode : null
+    const approvalMode: 'ask' | 'allowlist' | 'auto' | 'off' | null =
+      body.approvalMode === 'ask' || body.approvalMode === 'allowlist' || body.approvalMode === 'auto' || body.approvalMode === 'off' ? body.approvalMode : null
 
     const encoder = new TextEncoder()
     // Approval requests created by this turn — denied when the stream ends or closes.

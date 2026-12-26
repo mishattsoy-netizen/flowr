@@ -5,7 +5,7 @@ import path from 'node:path'
  * docs/hermes-parity.md §2a.
  */
 
-export type ShellMode = 'ask' | 'allowlist' | 'auto'
+export type ShellMode = 'ask' | 'allowlist' | 'auto' | 'off'
 
 export interface ShellPolicy {
   mode: ShellMode
@@ -165,6 +165,8 @@ export function classifyCommand(command: string, policy: ShellPolicy): ShellClas
     if (matchesPrefix(cmd, d)) return { decision: 'deny', reason: `Matches deny list ("${norm(d)}").`, prefix }
   }
 
+  if (policy.mode === 'off') return { decision: 'deny', reason: 'Shell is off — commands are disabled in this chat.', prefix }
+
   if (policy.mode === 'auto') return { decision: 'allow', reason: 'Auto mode — no approval needed.', prefix }
 
   if (policy.mode === 'allowlist') {
@@ -202,7 +204,7 @@ export function resolveWorkdir(vaultDir: string, workdir?: string | null): Resol
 /** Normalise the `shell` section from flowr.yaml (missing keys fall back to defaults). */
 export function shellPolicyFromConfig(section: Partial<ShellPolicy> | undefined | null): ShellPolicy {
   const rawMode = section?.mode
-  const mode: ShellMode = rawMode === 'allowlist' || rawMode === 'auto' || rawMode === 'ask' ? rawMode : 'auto'
+  const mode: ShellMode = rawMode === 'allowlist' || rawMode === 'auto' || rawMode === 'ask' || rawMode === 'off' ? rawMode : 'auto'
   const sanitize = (list: unknown): string[] =>
     Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').map(norm).filter(Boolean) : []
   const t = typeof section?.timeout_s === 'number' && Number.isFinite(section.timeout_s) ? section.timeout_s : 60

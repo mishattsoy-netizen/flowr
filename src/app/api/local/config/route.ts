@@ -233,10 +233,10 @@ export async function PUT(req: Request): Promise<Response> {
     }
     if (isObject(body.shell)) {
       const nextShell: Record<string, unknown> = {};
-      if (body.shell.mode === 'ask' || body.shell.mode === 'allowlist' || body.shell.mode === 'auto') {
+      if (body.shell.mode === 'ask' || body.shell.mode === 'allowlist' || body.shell.mode === 'auto' || body.shell.mode === 'off') {
         nextShell.mode = body.shell.mode;
       } else if (body.shell.mode !== undefined) {
-        return fail(400, 'shell.mode must be ask, allowlist or auto.');
+        return fail(400, 'shell.mode must be ask, allowlist, auto or off.');
       }
       for (const key of ['allow', 'deny'] as const) {
         if (body.shell[key] === undefined) continue;
