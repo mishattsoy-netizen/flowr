@@ -23,19 +23,18 @@ describe('PluginsPage', () => {
     expect(skills).toBeLessThan(design)
   })
 
-  it('opens on the Connectors tab', () => {
+  it('opens on the Connectors tab (live Telegram + routines panel)', () => {
     const html = render()
-    expect(html).toContain('Popular connectors')
+    // Connectors is now the live runtime panel (ConnectorsPanel loads /api/connectors on mount).
+    expect(html).toContain('Loading connectors…')
+    expect(html).not.toContain('Popular connectors')
     // Skills and Design sections are gated behind their own tabs.
     expect(html).not.toContain('Loading skills…')
     expect(html).not.toContain('Loading design systems…')
   })
 
-  it('renders connector cards in a 3-column grid', () => {
+  it('keeps the shared 3-column card grid for skills/design', () => {
     expect(CARD_GRID).toBe('grid grid-cols-3 gap-3')
-    const html = render()
-    expect(html).toContain(`class="${CARD_GRID}"`)
-    expect(html).not.toContain('grid-cols-2')
   })
 
   it('has no profile-related UI left on the page', () => {

@@ -2,6 +2,8 @@ import * as path from 'node:path';
 import { getVault, initVaultAt, inspectVaultPath, listPlugins, listSkills, resolveVaultDir, vaultExists } from '@/lib/vault/service';
 import { fail, fromError, ok, readJson } from '@/lib/vault/http';
 
+import { ensureRuntime } from '@/lib/connectors/runtime'
+
 export const dynamic = 'force-dynamic';
 
 async function bootstrap(): Promise<Response> {
@@ -17,6 +19,12 @@ async function bootstrap(): Promise<Response> {
     svc.repo.listChats(),
     svc.repo.listBrains(),
   ]);
+  // Start the connector runtime (Telegram channel + routines) whenever the app boots.
+  try {
+    ensureRuntime(svc.vaultDir)
+  } catch {
+    /* runtime must never break bootstrap */
+  }
   return ok({
     vault,
     config,

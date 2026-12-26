@@ -1,4 +1,5 @@
 "use client";
+import { ConnectorsPanel } from '@/components/plugins/ConnectorsPanel'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -974,20 +975,8 @@ export function PluginsPage() {
         ) : null}
 
         {/* Profiles live on the Memory page — see memory/ProfilesPanel */}
-        {/* Connectors (preview) */}
-        {showConnectors && shownConnectors.length > 0 ? (
-          <section className="mt-8">
-            <div className="mb-2 flex items-baseline justify-between px-4">
-              <div className="text-[17px] font-semibold text-[var(--bone-90)]">Popular connectors</div>
-              <div className="text-[12px] text-[var(--bone-35)]">Messaging, email, code and calendars</div>
-            </div>
-            <div className={CARD_GRID}>
-              {shownConnectors.map((item) => (
-                <ConnectorCard key={item.id} item={item} onAction={setConnectorSoon} />
-              ))}
-            </div>
-          </section>
-        ) : null}
+        {/* Connectors — live runtime: Telegram channel + routines (5g follow-up) */}
+        {showConnectors ? <ConnectorsPanel /> : null}
 
         <p className="mt-8 pb-2 text-[12px] leading-relaxed text-[var(--bone-35)]">
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
@@ -996,7 +985,7 @@ export function PluginsPage() {
           are not listed here. Design systems
           live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
           document, PDF and page unless you ask for another. Solid cards are installed; dashed cards are in Flowr&apos;s
-          library and can be added. Connectors are a preview and arrive in a later build.
+          library and can be added. Connectors are live: Telegram and scheduled routines run in-process (Plugins → Connectors).
         </p>
       </div>
 
