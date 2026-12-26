@@ -150,7 +150,7 @@ export function InstalledDesignCard({
   onRemove: () => void;
 }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors duration-150 ease-out hover:border-[var(--bone-15)]">
+    <div className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)]">
       <DesignPreviewTile slug={system.slug} hasPreview={system.files.includes('preview.html')} />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start gap-2">
@@ -211,7 +211,7 @@ export function LibraryDesignCard({
   onAdd: () => void;
 }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] transition-colors duration-150 ease-out hover:border-[var(--bone-20)]">
+    <div className="flex flex-col overflow-hidden rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)]">
       <DesignPreviewTile slug={item.slug} hasPreview />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start gap-2">
