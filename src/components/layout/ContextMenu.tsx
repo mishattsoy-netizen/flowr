@@ -855,7 +855,7 @@ export function ContextMenu() {
                         openModal({ kind: 'deleteVaultConfirm', path: v.path, name: v.name });
                       }}
                       disabled={v.active || busy}
-                      className={cn("flowr-menu-item-danger", v.active && "cursor-not-allowed")}
+                      className={cn("flowr-menu-item-danger", v.active && "opacity-40 cursor-default pointer-events-none")}
                       title={v.active ? "Switch to another vault before deleting this one" : undefined}
                     >
                       <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />

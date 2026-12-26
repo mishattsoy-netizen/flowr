@@ -3415,6 +3415,42 @@ a:focus:not(:focus-visible),
   user-select: none;
 }
 
+/* Note-style checkbox (same look as task-list checkboxes in the notes editor) for dialogs. */
+.flowr-checkbox {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.7px solid var(--bone-30);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.flowr-checkbox:hover:not(:disabled) {
+  border-color: var(--bone-70);
+}
+.flowr-checkbox:checked {
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
+}
+.flowr-checkbox:checked::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.flowr-checkbox:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .flowr-tiptap ul[data-type='taskList'] > li > label input[type='checkbox'] {
   appearance: none;
   width: 18px;
@@ -3936,4 +3972,5 @@ summary:focus-visible {
     transform: none;
   }
 }
+
 

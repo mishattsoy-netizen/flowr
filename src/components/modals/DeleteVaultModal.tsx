@@ -74,7 +74,7 @@ export function DeleteVaultModal() {
             checked={understood}
             onChange={(e) => setUnderstood(e.target.checked)}
             disabled={busy}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--brand-blue)]"
+            className="flowr-checkbox mt-[1px]"
           />
           <span>
             I understand this removes <span className="font-semibold text-[var(--bone-100)]">{name}</span> from Flowr&rsquo;s
