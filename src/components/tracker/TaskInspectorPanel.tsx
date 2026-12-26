@@ -612,7 +612,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             <Popover>
               <PopoverTrigger asChild>
                 <button className={cn(
-                  "flex h-8 w-full items-center justify-between rounded-[8px] border-none px-2.5 text-[12.5px] font-medium cursor-pointer",
+                  "flex h-8 w-full items-center justify-between rounded-[8px] border-none pl-3.5 pr-2.5 text-[12.5px] font-medium cursor-pointer",
                   displayStatus === 'done' ? "bg-[var(--tone-green-soft)] text-emerald-400" :
                   displayStatus === 'in-progress' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                   displayStatus === 'today' ? "bg-[var(--tone-purple-soft)] text-violet-400" :
@@ -620,7 +620,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   "bg-[var(--tone-blue-soft)] text-blue-400"
                 )}>
                   <div className="flex items-center gap-2">
-                    <span className={cn("w-2 h-2 rounded-full shrink-0",
+                    <span className={cn("h-1.5 w-1.5 rounded-full shrink-0",
                       displayStatus === 'done' ? "bg-emerald-500" :
                       displayStatus === 'in-progress' ? "bg-amber-500" :
                       displayStatus === 'today' ? "bg-violet-500" :
