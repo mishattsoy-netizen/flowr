@@ -219,22 +219,6 @@ export function GeneralPage() {
           }
         />
         <SettingsRow
-          title="Resolved tool cards in chat"
-          description="After you answer questions or confirm a deletion, keep a compact expandable summary in history or hide the card automatically once it is handled."
-          control={
-            <Select
-              ariaLabel="Resolved tool cards in chat"
-              value={chatSettings.toolCards}
-              onChange={(v) => void saveChat({ toolCards: v === "hide" ? "hide" : "keep" })}
-              options={[
-                { value: "keep", label: "Keep compact summary" },
-                { value: "hide", label: "Hide automatically" },
-              ]}
-              className="w-[230px]"
-            />
-          }
-        />
-        <SettingsRow
           title="Cancel unanswered cards after"
           description="Questions, delete confirmations and command approvals waiting on you are cancelled after this time — nothing is deleted or run. Choose Never to keep waiting across restarts."
           control={

@@ -65,7 +65,7 @@ const NAV: NavGroup[] = [
         Page: GeneralPage,
         terms: [
           "Your name", "Profile", "Language", "When Flowr opens", "Startup", "Confirm before deleting",
-          "Delete confirmation", "Search engine", "Web search", "Browser", "Resolved tool cards",
+          "Delete confirmation", "Search engine", "Web search", "Browser",
           "Process style", "Chat", "Cancel unanswered cards", "Unanswered",
         ],
       },
@@ -77,7 +77,7 @@ const NAV: NavGroup[] = [
         terms: [
           "Theme", "Colour mode", "Color mode", "Dark", "Light", "Auto", "Accent colour", "Accent color",
           "Chat font", "Serif", "Sans", "Sidebar density", "Comfortable", "Compact", "Reduce motion",
-          "Interface scale", "Zoom", "Text size", "Size", "Preview", "Context meter",
+          "Interface scale", "Zoom", "Text size", "Size", "Preview", "Context meter", "Resolved tool cards", "Tool cards",
         ],
       },
       {

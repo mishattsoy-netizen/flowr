@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import {
   FOCUS_RING,
   Segmented,
+  Select,
   SettingsNote,
   SettingsPage,
   SettingsRow,
@@ -44,6 +45,7 @@ function toContextBar(v: unknown): ContextBarStyle {
 
 export function AppearancePage() {
   const [appearance, setAppearance] = useState<AppearanceSettings>(() => getAppearance());
+  const toolCards = useChatStore((s) => s.chatSettings.toolCards);
   const [contextBar, setContextBar] = useState<ContextBarStyle>(() => toContextBar(peekLocalConfigCache()?.ui?.chat?.context_bar));
   const [contextBarCodeOnly, setContextBarCodeOnly] = useState<boolean>(() => peekLocalConfigCache()?.ui?.chat?.context_bar_code_only !== false);
   const [workingNotes, setWorkingNotes] = useState<boolean>(() => peekLocalConfigCache()?.ui?.chat?.show_working_notes === true);
@@ -100,6 +102,16 @@ export function AppearancePage() {
     useChatStore.getState().setChatSettings({ contextBarCodeOnly: v });
     try {
       await localClient.patchConfig({ ui: { chat: { context_bar_code_only: v } } } as never);
+    } catch {
+      /* optimistic */
+    }
+  };
+
+  const saveToolCards = async (v: string) => {
+    const next = v === "hide" ? "hide" : "keep";
+    useChatStore.getState().setChatSettings({ toolCards: next });
+    try {
+      await localClient.patchConfig({ ui: { chat: { tool_cards: next } } } as never);
     } catch {
       /* optimistic */
     }
@@ -215,6 +227,22 @@ export function AppearancePage() {
           description="Show the model's short notes before it uses tools in chat. Hidden by default."
           checked={workingNotes}
           onChange={(v) => void saveWorkingNotes(v)}
+        />
+        <SettingsRow
+          title="Resolved tool cards in chat"
+          description="After you answer questions or confirm a deletion, keep a compact expandable summary in history or hide the card automatically once it is handled."
+          control={
+            <Select
+              ariaLabel="Resolved tool cards in chat"
+              value={toolCards}
+              onChange={(v) => void saveToolCards(v)}
+              options={[
+                { value: "keep", label: "Keep compact summary" },
+                { value: "hide", label: "Hide automatically" },
+              ]}
+              className="w-[230px]"
+            />
+          }
         />
       </SettingsSection>
 
