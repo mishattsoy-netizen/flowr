@@ -70,10 +70,16 @@ export function SmoothScroll() {
         return; // Let the native OS handle the scroll
       }
 
+      // Full-page settings-style scrollers (Memory, Plugins, Settings) are long card lists: the
+      // per-wheel getComputedStyle walk + JS glide made scrolling janky there. Let the browser's
+      // native (composited) scroll handle them — no preventDefault, no rAF loop.
+      const origin = e.target as HTMLElement | null;
+      if (origin?.closest?.('.flowr-settings-scroll')) return;
+
       // Runs only for hijacked (mouse-wheel) gestures: walking the DOM with
       // getComputedStyle forces synchronous layout, so it must not run for
       // natively-handled trackpad events (up to 120/sec).
-      const scrollable = getScrollableParent(e.target as HTMLElement);
+      const scrollable = getScrollableParent(origin);
       if (!scrollable) return;
 
       e.preventDefault();
