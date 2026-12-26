@@ -11,11 +11,38 @@ export interface WidgetArgs {
 }
 
 /**
- * Interactive pages (`.page.html` in the vault): list/read/create/update_page.
- * Inline chat widgets (render_widget) were removed — visual deliverables are saved pages.
+ * Slice 5g — inline widgets and interactive pages.
+ * `render_widget` draws an HTML fragment / SVG inline in the chat (persisted in the turn meta);
+ * list/read/create/update_page manage `.page.html` pages in the vault.
  */
 export function pageTools(repo: VaultRepo): ToolDef[] {
   return [
+    {
+      name: 'render_widget',
+      description:
+        'Render an inline HTML or SVG widget in the chat (mockup, chart, diagram, small working tool, dashboard). Use it when the user asks to see/show/draw/chart/mock up something visual or when a visual explains the answer better than text. widget_code is an SVG starting with <svg or an HTML fragment (no DOCTYPE/html/head/body needed); style only with the provided CSS variables (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono) so light/dark works; flat style, no gradients/shadows, no emoji, no fixed positioning, no nested scrolling, no network requests. Inside a widget, window.sendPrompt(text) sends a message to the chat on a user click, and window.openLink(url) opens a link. The visual appears in the chat automatically — never paste the code in your answer. One short sentence before the call, explanations in normal text, never stack widgets back to back.',
+      parameters: {
+        type: 'object',
+        required: ['title', 'widget_code'],
+        properties: {
+          title: { type: 'string', description: 'Short snake_case id, e.g. "budget_chart".' },
+          widget_code: { type: 'string', description: 'SVG (starts with <svg) or an HTML fragment.' },
+        },
+      },
+      parallelSafe: false,
+      async execute(args) {
+        const title = str(args, 'title')?.trim() || 'widget'
+        const code = typeof args.widget_code === 'string' ? args.widget_code : ''
+        if (!code.trim()) return errorResult('widget_code is required.')
+        if (code.length > MAX_WIDGET_CHARS) {
+          return errorResult(`widget_code is too large (${code.length} chars; limit ${MAX_WIDGET_CHARS}). Simplify the widget or save it as a page with create_page.`)
+        }
+        if (!/^\s*(?:<svg[\s>]|<[a-z!/])/i.test(code)) {
+          return errorResult('widget_code must be an SVG starting with <svg or an HTML fragment.')
+        }
+        return `Widget "${title}" rendered (${code.length} chars). It is now visible in the chat — do not repeat its code in your answer; continue with a short explanation.`
+      },
+    },
     {
       name: 'list_pages',
       description: 'List the interactive pages (.page.html) in the vault: id, title and path.',

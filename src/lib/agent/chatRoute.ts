@@ -1307,6 +1307,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 break
               }
               case 'tool_result':
+                if (ev.name === 'render_widget' && ev.ok) {
+                  const wArgs = toolArgs.get(ev.id) as { title?: unknown; widget_code?: unknown } | undefined
+                  if (wArgs && typeof wArgs.widget_code === 'string' && wArgs.widget_code.trim()) {
+                    widgets.push({ id: ev.id, title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget', code: wArgs.widget_code })
+                  }
+                }
                 toolLines.push(formatToolLog(ev.name, toolArgs.get(ev.id), ev.ok, ev.detail))
                 toolResults.push({ id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary })
                 send({ type: 'tool_result', id: ev.id, name: ev.name, ok: ev.ok, summary: ev.summary, ...(ev.detail ? { detail: ev.detail } : {}) })

@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import { docFromFile, kindForPath } from '@/lib/vault/index'
-import { pageTools } from '@/lib/agent/tools/pages'
+import { pageTools, MAX_WIDGET_CHARS } from '@/lib/agent/tools/pages'
 
 describe('interactive pages repo + tools (5g)', () => {
   let dir: string
@@ -62,10 +62,14 @@ describe('interactive pages repo + tools (5g)', () => {
     await expect(repo.createPage({ title: 'Huge', code: `<p>${'x'.repeat(520_000)}</p>` })).rejects.toThrow(/too large/)
   })
 
-  it('page tools round-trip (no inline render_widget tool)', async () => {
+  it('render_widget validates code + size and the page tools round-trip', async () => {
     const tools = pageTools(repo)
     const tool = (name: string) => tools.find((t) => t.name === name)!
-    expect(tool('render_widget')).toBeUndefined()
+    const rw = tool('render_widget')
+    expect(await rw.execute({ title: 'chart', widget_code: '<svg viewBox="0 0 10 10"></svg>' }, {})).toContain('rendered')
+    expect(await rw.execute({ title: 'x', widget_code: '   ' }, {})).toMatch(/widget_code is required/)
+    expect(await rw.execute({ title: 'x', widget_code: `<svg>${'x'.repeat(MAX_WIDGET_CHARS)}</svg>` }, {})).toMatch(/too large/)
+    expect(await rw.execute({ title: 'x', widget_code: 'plain text' }, {})).toMatch(/SVG starting with <svg/)
 
     const created = (await tool('create_page').execute({ title: 'Habit Grid', code: '<div class="grid">Habits</div>' }, {})) as string
     expect(created).toContain('Created page "Habit Grid"')

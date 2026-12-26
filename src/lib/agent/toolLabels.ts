@@ -275,6 +275,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Asking you a question'
     case 'update_plan':
       return 'Updating the plan'
+    case 'render_widget': {
+      const t = str(a.title).replace(/_/g, ' ')
+      return t ? `Rendering ${clip(t, 40)}` : 'Rendering a widget'
+    }
     case 'create_page': {
       const t = str(a.title)
       return t ? `Creating page ${clip(t, 40)}` : 'Creating a page'
@@ -328,6 +332,8 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Asked you questions'
     case 'update_plan':
       return 'Updated the plan'
+    case 'render_widget':
+      return 'Rendered a widget'
     case 'create_page':
       return 'Created a page'
     case 'update_page':
@@ -638,7 +644,7 @@ export function toolKind(name: string): ToolKind {
   if (name.startsWith('delete')) return 'delete'
   if (name === 'ask_user') return 'question'
   if (name === 'update_plan') return 'plan'
-  if (name === 'create_page' || name === 'update_page' || name === 'read_page' || name === 'list_pages') return 'note'
+  if (name === 'render_widget' || name === 'create_page' || name === 'update_page' || name === 'read_page' || name === 'list_pages') return 'note'
   if (name === 'telegram_send' || name === 'telegram_send_file' || name === 'connector_fetch') return 'web'
   if (name === 'media_transcribe') return 'web'
   if (name.startsWith('web_')) return 'web'

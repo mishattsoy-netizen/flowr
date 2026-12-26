@@ -1779,6 +1779,20 @@ export const useChatStore = create<ChatState>()((set, get) => {
                       }
                     : t,
                 ),
+                ...(() => {
+                  // render_widget succeeded → show the visual in the chat right away (Slice 5g.3).
+                  if (frame.name !== 'render_widget' || frame.ok === false) return {}
+                  const tool = m.tools.find((t) => t.id === frame.id)
+                  const wArgs = (tool?.args ?? {}) as { title?: unknown; widget_code?: unknown }
+                  if (typeof wArgs.widget_code !== 'string' || !wArgs.widget_code.trim()) return {}
+                  if ((m.widgets ?? []).some((w) => w.id === String(frame.id))) return {}
+                  const widget = {
+                    id: String(frame.id),
+                    title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget',
+                    code: wArgs.widget_code,
+                  }
+                  return { widgets: [...(m.widgets ?? []), widget] }
+                })(),
               }))
               break
             case 'approval_request': {
