@@ -1098,22 +1098,32 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     setTagsExpanded(false);
     const el = titleRef.current;
     if (!el) return;
-    const root = scrollContainerFor(el);
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          // Hysteresis: show once the title is fully above the scroller, hide only after it has
-          // scrolled back 16px into view — stops the bar flickering while the boundary is hovered.
-          const titleBottom = entry.boundingClientRect.bottom;
-          const rootTop = entry.rootBounds?.top ?? 0;
-          if (titleBottom <= rootTop) setTitleScrolled(true);
-          else if (titleBottom >= rootTop + 16) setTitleScrolled(false);
-        }
-      },
-      { root, threshold: 0 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    const scroller = scrollContainerFor(el);
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const titleRect = el.getBoundingClientRect();
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      // Hysteresis: show once the title is fully above the scroller, hide only after it has
+      // scrolled back 16px into view — stops the bar flickering while the boundary is hovered.
+      const titleBottom = titleRect.bottom;
+      if (titleBottom <= scrollerTop) setTitleScrolled(true);
+      else if (titleBottom >= scrollerTop + 16) setTitleScrolled(false);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const ro = new ResizeObserver(schedule);
+    ro.observe(scroller);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      scroller.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      ro.disconnect();
+    };
   }, [entity.id, isLoading]);
 
   // In split view the column's own scroller scrolls the whole editor root, so an absolute bar would
@@ -1366,9 +1376,6 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                 left: splitBar.left,
                 top: splitBar.top,
                 width: splitBar.width,
-                borderTopLeftRadius: splitBar.rl || undefined,
-                borderTopRightRadius: splitBar.rr || undefined,
-                overflow: 'hidden',
               }
             : undefined
         }
@@ -1384,6 +1391,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             className="pointer-events-none absolute inset-x-0 top-0"
             style={{
               height: solidH + fadeLen,
+              borderTopLeftRadius: splitBar?.rl || undefined,
+              borderTopRightRadius: splitBar?.rr || undefined,
               backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
             }}
           />
@@ -1401,12 +1410,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
                 splitViewActive ? 'w-[min(60%,420px)]' : 'w-[min(45%,420px)]',
               )}
             >
-              <span
-                className={cn(
-                  'block overflow-hidden whitespace-nowrap text-[15px] font-medium text-[var(--bone-100)]',
-                  entity.fontFamily === 'sans' ? 'font-sans tracking-[-0.015em]' : 'font-display',
-                )}
-              >
+              <span className="block overflow-hidden whitespace-nowrap font-sans text-[15px] font-medium text-[var(--bone-100)]">
                 {title || 'Untitled'}
               </span>
               <span
