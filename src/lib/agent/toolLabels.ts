@@ -291,6 +291,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Listing pages'
     case 'telegram_send':
       return 'Sending a Telegram message'
+    case 'telegram_send_file': {
+      const t = str(a.path)
+      return t ? `Sending ${clip(t, 36)} to Telegram` : 'Sending a file to Telegram'
+    }
     case 'connector_fetch': {
       const t = str(a.id)
       return t ? `Reading connector ${clip(t, 36)}` : 'Reading a connector'
@@ -340,6 +344,8 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Listed pages'
     case 'telegram_send':
       return 'Sent a Telegram message'
+    case 'telegram_send_file':
+      return 'Sent a file to Telegram'
     case 'connector_fetch':
       return 'Read a connector'
     case 'run_command':
@@ -639,7 +645,7 @@ export function toolKind(name: string): ToolKind {
   if (name === 'ask_user') return 'question'
   if (name === 'update_plan') return 'plan'
   if (name === 'render_widget' || name === 'create_page' || name === 'update_page' || name === 'read_page' || name === 'list_pages') return 'note'
-  if (name === 'telegram_send' || name === 'connector_fetch') return 'web'
+  if (name === 'telegram_send' || name === 'telegram_send_file' || name === 'connector_fetch') return 'web'
   if (name === 'media_transcribe') return 'web'
   if (name.startsWith('web_')) return 'web'
   if (name.startsWith('brain_')) return 'brain'

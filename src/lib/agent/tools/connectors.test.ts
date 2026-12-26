@@ -34,6 +34,16 @@ describe('connector agent tools', () => {
     expect(blocked).toContain('555')
   })
 
+  it('telegram_send_file validates path, connector and file existence', async () => {
+    const sendFile = tool('telegram_send_file')
+    expect(await sendFile.execute({ path: 'assets/x.pdf' }, {})).toContain('No enabled Telegram connector')
+    expect(await sendFile.execute({}, {})).toContain('path is required')
+    expect(await sendFile.execute({ path: '../escape.txt' }, {})).toContain('vault-relative path')
+    upsertConnector(dir, { kind: 'telegram', name: 'Telegram', config: { allow: ['555'] } })
+    expect(await sendFile.execute({ path: 'assets/missing.pdf' }, {})).toContain('File not found')
+    expect(await sendFile.execute({ path: 'assets/x.pdf', chat_id: '999' }, {})).toContain('not allowlisted')
+  })
+
   it('connector_fetch lists sources and reports unknown ids + fetch errors', async () => {
     const fetchTool = tool('connector_fetch')
     expect(await fetchTool.execute({ id: 'x' }, {})).toContain('No web connectors configured')

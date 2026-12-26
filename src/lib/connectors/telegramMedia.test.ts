@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { setEnvKey, clearEnvKey } from '@/lib/vault/env'
 import { upsertConnector } from './store'
-import { handleTelegramMessage, processTelegramMessage, handleTelegramCallback, formatForTelegram } from './runtime'
+import { handleTelegramMessage, processTelegramMessage, handleTelegramCallback, formatForTelegram, telegramSendFile } from './runtime'
 
 function resp(json: unknown, status = 200): Response {
   return new Response(JSON.stringify(json), { status, headers: { 'Content-Type': 'application/json' } })
@@ -52,6 +52,27 @@ describe('Telegram attachments + /model', () => {
     expect(seen[0].surface).toBe('telegram')
   })
 
+  it('telegramSendFile uploads photos via sendPhoto and other files via sendDocument', async () => {
+    const calls: Array<{ url: string; form: FormData }> = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), form: init?.body as FormData })
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }) as unknown as typeof fetch
+    const deps = { fetchImpl, telegramApiBase: 'https://tg.test' }
+    const pdf = await telegramSendFile(dir, '555', { bytes: Buffer.from('%PDF-1.4 test'), filename: 'report.pdf', mime: 'application/pdf', caption: 'Your [Report](flowr:file/assets/report.pdf)' }, deps)
+    expect(pdf.ok).toBe(true)
+    expect(pdf.method).toBe('sendDocument')
+    expect(calls[0].url).toContain('/bot123:abc/sendDocument')
+    expect(calls[0].form.get('chat_id')).toBe('555')
+    expect(calls[0].form.get('caption')).toBe('Your Report')
+    expect(calls[0].form.get('document')).toBeTruthy()
+    const png = await telegramSendFile(dir, '555', { bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]), filename: 'shot.png', mime: 'image/png' }, deps)
+    expect(png.ok).toBe(true)
+    expect(png.method).toBe('sendPhoto')
+    expect(calls[1].url).toContain('/sendPhoto')
+    expect(calls[1].form.get('photo')).toBeTruthy()
+  })
+
   it('still refuses attachments from non-allowlisted chats without downloading', async () => {
     const c = upsertConnector(dir, { kind: 'telegram', name: 'Telegram', config: { allow: ['555'] } })
     let fetched = 0
@@ -70,8 +91,9 @@ describe('Telegram attachments + /model', () => {
   })
 
   it('strips Flowr pill links for Telegram and handles callback model selection', async () => {
-    expect(formatForTelegram('Saved [Aceternity UI](flowr:note/aceternity-ui.md) and **bold**')).toBe('Saved Aceternity UI and **bold**')
+    expect(formatForTelegram('Saved [Aceternity UI](flowr:note/aceternity-ui.md) and **bold**')).toBe('Saved Aceternity UI and bold')
     expect(formatForTelegram('[Report](flowr:file/docs/report.pdf)')).toBe('Report')
+    expect(formatForTelegram('I saved ([[Meltkit Backgrounds]](flowr:file/notes/meltkit-backgrounds.md)) and `code`.')).toBe('I saved Meltkit Backgrounds and code.')
     const c = upsertConnector(dir, { kind: 'telegram', name: 'Telegram', config: { allow: ['555'] } })
     const models = [
       { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1214', label: 'deepseek', favorite: true },

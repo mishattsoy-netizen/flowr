@@ -214,12 +214,60 @@ async function tgFetch(
   }
 }
 
-/** Telegram shows Flowr pill links as raw markdown — turn [Title](flowr:…) into plain text. */
+/** Telegram shows Flowr pill links / markdown markers as raw text — clean replies for the phone. */
 export function formatForTelegram(input: string): string {
   return input
-    .replace(/\[([^\]\n]+)\]\(flowr:[^)\s]+\)/g, '$1')
-    .replace(/\[([^\]\n]+)\]\(flowr:file\/[^)]*\)/g, '$1')
-    .replace(/`?(flowr:(?:note|file|task|canvas|chat)\/[^\s`)]+)`?/g, '$1')
+    // ([[Title]](flowr:file/…)) and ([Title](flowr:…)) → plain Title
+    .replace(/\(\[\[?([^\]\n]+?)\]?\]\(flowr:[^)\s]+\)\)/g, '$1')
+    // [Title](flowr:note/…) → plain Title
+    .replace(/\[\[?([^\]\n]+?)\]?\]\(flowr:[^)\s]+\)/g, '$1')
+    .replace(/`?(flowr:(?:note|file|task|canvas|chat|page)\/[^\s`)]+)`?/g, '$1')
+    // markdown emphasis renders as raw asterisks/backticks in plain Telegram text
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+}
+
+export interface TelegramOutboundFile {
+  bytes: Uint8Array
+  filename: string
+  mime?: string
+  caption?: string
+}
+
+/** Send a file or photo to a Telegram chat (photos ≤10 MB use sendPhoto, everything else sendDocument). */
+export async function telegramSendFile(
+  vaultDir: string,
+  chatId: string,
+  file: TelegramOutboundFile,
+  deps: ConnectorDeps = {},
+): Promise<{ ok: boolean; error?: string; method?: string }> {
+  const token = telegramToken(vaultDir)
+  if (!token) return { ok: false, error: 'TELEGRAM_BOT_TOKEN is not set' }
+  const mime = (file.mime ?? '').toLowerCase()
+  const isPhoto = (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') && file.bytes.byteLength <= 10 * 1024 * 1024
+  const method = isPhoto ? 'sendPhoto' : 'sendDocument'
+  const field = isPhoto ? 'photo' : 'document'
+  const form = new FormData()
+  form.set('chat_id', chatId)
+  const cap = file.caption ? formatForTelegram(file.caption).slice(0, 1024) : ''
+  if (cap) form.set('caption', cap)
+  const blob = new Blob([file.bytes as unknown as BlobPart], { type: mime || 'application/octet-stream' })
+  form.set(field, blob, file.filename)
+  const base = deps.telegramApiBase ?? TELEGRAM_API_BASE
+  const doFetch = deps.fetchImpl ?? fetch
+  try {
+    const res = await doFetch(`${base}/bot${token}/${method}`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    })
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string }
+    if (!res.ok || j.ok === false) return { ok: false, error: j.description || `${method} failed (${res.status})` }
+    return { ok: true, method }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
 }
 
 export async function telegramSend(vaultDir: string, chatId: string, text: string, deps: ConnectorDeps = {}): Promise<{ ok: boolean; error?: string }> {
