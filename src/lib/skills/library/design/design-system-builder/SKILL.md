@@ -3,7 +3,7 @@ name: design-system-builder
 description: Use when authoring or updating a design system in design/<slug>/ — tokens.json schema, tokens.css, typography pairing, component recipes, preview tile, light/dark
 bundle: design
 source: bundled
-version: 2
+version: 3
 ---
 
 # Design System Builder — Authoring `design/<slug>/`

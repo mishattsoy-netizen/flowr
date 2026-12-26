@@ -3,7 +3,7 @@ name: design-foundations
 description: Use when making any visual decision — layout, type, color, spacing, components — or auditing a visual deliverable; holds the 100 golden rules and the red-flag list
 bundle: design
 source: bundled
-version: 2
+version: 3
 ---
 
 # Design Foundations — 100 Golden Rules + Red Flags
@@ -64,7 +64,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 32. Reading measure 60–75 characters per line; split columns or widen margins instead of long lines.
 33. Two typefaces maximum (display + body); monospace only for code and data.
 34. One type scale per deliverable; jump in pairs (12 · 14 · 16 · 20 · 26 · 34 · 46 · 64); no arbitrary sizes.
-35. Weights 400/500/600 only; build hierarchy from size and weight, rarely color.
+35. Weights 400/500/600 only (light-mode / light-paper output runs one step heavier — body 500, strong 700, headings 600 — because thin strokes disappear on light ground); build hierarchy from size and weight, rarely color.
 36. No all-caps for long text; small caps only for short labels.
 37. Tune tracking: display titles tighter (−0.01em), small caps looser (+0.06–0.10em) — never leave defaults blindly.
 38. Left-align; justify only for print columns and turn hyphenation off.
@@ -97,7 +97,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 61. Popups and menus over light pages use an opaque panel color — never near-white translucency.
 62. One border width (1px) everywhere; focus ring 1–2px accent with an offset.
 63. Empty states are designed, not defaults: a sentence explaining the empty state plus one affordance.
-64. Separators are either a hairline or space — not both; no double borders (card border plus list lines).
+64. Separators are either a hairline or space — not both; no double borders (card border plus list lines). **A rule separates sections, never a heading from its own text**: no `hr` directly under a heading, no heading `border-bottom`, no rule under every heading.
 65. Mixing radii families on sibling controls (4 next to 16) is forbidden; optical alignment first.
 66. Every card uses one padding family; media inside a card follows rule 55.
 67. Shadows imply height: don't put a shadow on an element that does not float (inline chips, table rows).
@@ -128,7 +128,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 86. Charts: no 3D, no rainbow pies; colorblind-safe palette, direct labels, clear axes and units.
 87. One chart idea per card; remove gridline clutter; no dual y-axis unless unavoidable.
 88. Tables and charts show units in the header, align numbers, and label deltas with direction words.
-89. No placeholder (Lorem ipsum / "Text here") in final output — and no raw LaTeX source: formulas are typeset (HTML/CSS or a math renderer), never printed as `$...$` / `\frac`.
+89. No placeholder (Lorem ipsum / "Text here") in final output — and no raw LaTeX/TeX source anywhere (including inside `.math`/`code` spans): no `$...$`, `\frac`, `\cdot`, `\in`, `\mathbb`, raw `^` — formulas are typeset as HTML/CSS or a math renderer.
 90. Facts, numbers and quotes come from the actual content; never invent statistics or testimonials.
 91. Social images and posters deliver one message at a 3-second read and stay legible at thumbnail size.
 92. Slides: one idea per slide, ≤6 lines, big type; detail lives in speaker notes.
@@ -171,6 +171,7 @@ Use this skill for **every** visual deliverable (page, dashboard, document/PDF, 
 - Headings off the type scale; 3+ heading sizes in one section.
 - Widows/orphans and single words stranded on their own line.
 - Default browser link blue / default margins left untouched.
+- A horizontal rule directly under a heading (dividing the heading from its own paragraph), a border-bottom on headings, or a line under every heading — rules separate sections only.
 - Bold used everywhere so nothing is bold.
 - Justified text with rivers of whitespace (screen); hyphenated words bleeding into body copy.
 - Inline code blocks wrapping mid-token or overflowing their column.

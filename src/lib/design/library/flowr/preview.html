@@ -3,81 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowr — note editor style tile</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Libertinus+Serif:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Flowr — light mono (default) style tile</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --ground:#141413; --surface:#1C1B1A; --b3:#1B1A19; --b6:#222120; --b10:#2A2927; --b12:#2E2D2B; --b15:#3A3936; --b30:#4A4946; --b35:#5E5D59; --b70:#9B9A93; --b90:#C9C9C1; --b100:#E9E9E2; --brand:#CC3925; --brand-deep:#692D21; --blue:#4DA3FF; }
+  :root { --ground:#F2F2F0; --surface:#F7F7F5; --strong:#E9E9EC; --ink:#242423; --b90:#3A3A38; --b70:#5A5A58; --b60:#6D6D6A; --b35:#9A9A97; --r15:rgba(0,0,0,.15); --r12:rgba(0,0,0,.12); --r10:rgba(0,0,0,.10); --r06:rgba(0,0,0,.06); --accent:#E85A1F; --blue:#2A78D6; }
   * { box-sizing:border-box; }
-  body { margin:0; padding:28px 32px; background:var(--ground); color:var(--b100); font-family:'DM Sans',system-ui,sans-serif; font-size:16px; line-height:1.65; letter-spacing:-0.005em; }
+  body { margin:0; padding:28px 32px; background:var(--ground); color:var(--ink); font-family:'DM Sans',system-ui,sans-serif; font-weight:500; font-size:16px; line-height:1.65; letter-spacing:-0.01em; }
   .wrap { max-width:700px; }
-  .label { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--b35); margin-bottom:10px; }
-  h1 { font-family:'Libertinus Serif',Georgia,serif; font-weight:500; font-size:28px; line-height:1.22; margin:0 0 6px; }
-  h2 { font-family:'Libertinus Serif',Georgia,serif; font-weight:500; font-size:22px; line-height:1.28; margin:24px 0 6px; }
-  h3 { font-family:'Libertinus Serif',Georgia,serif; font-weight:500; font-size:18px; line-height:1.35; margin:18px 0 6px; }
+  .label { font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--b35); margin-bottom:10px; }
+  h1 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:30px; line-height:1.18; letter-spacing:-0.01em; margin:0 0 6px; }
+  h2 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:21px; line-height:1.26; margin:24px 0 7px; }
+  h3 { font-family:'Crimson Pro',Georgia,serif; font-weight:600; font-size:17px; line-height:1.34; margin:18px 0 6px; }
   p { margin:0 0 11px; }
-  strong { font-weight:650; }
-  code { font-family:'DM Mono',ui-monospace,monospace; font-size:.88em; background:var(--b6); border:1px solid var(--b6); border-radius:5px; padding:1px 5px; color:var(--b90); }
-  pre { margin:14px 0; padding:13px 16px; background:var(--b3); border:1px solid var(--b6); border-radius:12px; font-family:'DM Mono',ui-monospace,monospace; font-size:13px; line-height:1.6; color:var(--b90); }
-  blockquote { margin:14px 0; padding:2px 0 2px 14px; border-left:2px solid var(--b15); color:var(--b70); }
+  strong { font-weight:700; }
+  code { font-family:'DM Mono',ui-monospace,monospace; font-weight:500; font-size:.86em; background:var(--r06); border:1px solid var(--r10); border-radius:5px; padding:1px 5px; color:var(--ink); }
+  pre { margin:14px 0; padding:13px 16px; background:var(--surface); border:1px solid var(--r12); border-radius:12px; font-family:'DM Mono',ui-monospace,monospace; font-weight:500; font-size:13px; line-height:1.6; color:var(--ink); }
+  blockquote { margin:14px 0; padding:2px 0 2px 14px; border-left:2px solid var(--r15); color:var(--b70); }
   blockquote p { margin:0; }
-  hr { margin:24px 0; border:0; border-top:1px solid var(--b12); }
+  hr { margin:28px 0; border:0; border-top:1px solid var(--r12); }
   ul { margin:6px 0 12px; padding-left:22px; }
   li { margin:4px 0; }
-  .tw { margin:18px 0 22px; border:1px solid var(--b12); overflow-x:auto; }
-  table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; line-height:1.55; }
-  th, td { padding:9px 12px; vertical-align:top; text-align:left; border-right:1px solid var(--b10); border-bottom:1px solid var(--b10); }
+  li::marker { color:var(--b35); }
+  .formula { margin:12px 0 14px; padding:12px 18px; background:var(--surface); border:1px solid var(--r12); border-radius:12px; font-family:'Crimson Pro',Georgia,serif; font-size:21px; text-align:center; }
+  .formula i { font-style:italic; }
+  .tw { margin:18px 0 22px; border:1px solid var(--r12); overflow-x:auto; }
+  table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; line-height:1.55; font-weight:500; }
+  th, td { padding:8px 12px; vertical-align:top; text-align:left; border-right:1px solid var(--r10); border-bottom:1px solid var(--r10); }
   tr > :last-child { border-right:0; }
-  tr:last-child > th, tr:last-child > td { border-bottom:0; }
-  th { background:var(--b3); font-weight:600; color:var(--b90); }
+  tbody tr:last-child > td { border-bottom:0; }
+  th { background:var(--strong); font-weight:600; color:var(--b90); }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  .task { display:flex; gap:8px; align-items:flex-start; margin:5px 0; }
-  .box { width:18px; height:18px; border:1.7px solid var(--b30); border-radius:5px; flex-shrink:0; margin-top:3px; display:inline-flex; align-items:center; justify-content:center; }
-  .box.done { background:var(--blue); border-color:var(--blue); }
-  .box.done::after { content:''; width:9px; height:5px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:translateY(-1px) rotate(-45deg); }
+  .callout { margin:14px 0; padding:11px 14px 11px 16px; background:var(--surface); border:1px solid var(--r12); border-left:3px solid var(--accent); border-radius:8px; }
+  .callout .label { color:var(--accent); margin-bottom:3px; }
+  .callout p { margin:0; font-size:14.5px; color:var(--b90); }
   .swatches { display:flex; gap:6px; flex-wrap:wrap; }
-  .sw { width:74px; border:1px solid var(--b10); border-radius:8px; overflow:hidden; }
+  .sw { width:88px; border:1px solid var(--r10); border-radius:8px; overflow:hidden; background:var(--surface); }
   .sw i { display:block; height:26px; }
-  .sw b { display:block; font:500 10px 'DM Sans',sans-serif; color:var(--b35); padding:3px 6px; background:var(--surface); }
+  .sw b { display:block; font:600 10px 'DM Sans',sans-serif; color:var(--b35); padding:3px 6px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="label">Design system · Flowr (default) · the note editor, printed</div>
-  <h1>Weekly review — notes that look like Flowr</h1>
-  <p>This tile is rendered with the editor's real values: <strong>DM Sans 16px / 1.65</strong>, <strong>Libertinus</strong> headings at weight 500, hairline bone rules and the same paragraph and table gaps you see in a Flowr note.</p>
-  <p>Inline <code>code tokens</code> sit on <code>bone-6</code> with a 5px radius — exactly like the editor.</p>
-  <div class="label" style="margin-top:22px">Palette roles</div>
-  <div class="swatches">
-    <div class="sw"><i style="background:#141413"></i><b>ground</b></div>
-    <div class="sw"><i style="background:#1C1B1A"></i><b>surface</b></div>
-    <div class="sw"><i style="background:#2A2927"></i><b>bone-10</b></div>
-    <div class="sw"><i style="background:#E9E9E2"></i><b>bone-100</b></div>
-    <div class="sw"><i style="background:#9B9A93"></i><b>bone-70</b></div>
-    <div class="sw"><i style="background:#CC3925"></i><b>brand</b></div>
-    <div class="sw"><i style="background:#4DA3FF"></i><b>brand-blue</b></div>
-  </div>
-  <h2>What moved this week</h2>
-  <p>Three wins, one open risk, and the numbers behind them.</p>
+  <div class="label">Design system · Flowr light mono (default) · documents &amp; PDFs</div>
+  <h1>Light paper, Crimson headings, heavier type</h1>
+  <p>Default document look unless the user asks for something else. <strong>Crimson</strong> headings at 600, <strong>DM Sans</strong> body at 500 (one step heavier for light paper), <strong>DM Mono</strong> for code only.</p>
+  <p>Inline <code>code tokens</code> sit on a 6% black fill with a 5px radius.</p>
+  <div class="formula"><i>n</i>! = <i>n</i> · (<i>n</i>−1) · (<i>n</i>−2) · … · 2 · 1 &nbsp;→&nbsp; <i>C</i>(<i>n</i>, <i>k</i>) = <i>n</i>! / (<i>k</i>! · (<i>n</i>−<i>k</i>)!)</div>
+  <h2>Rules separate sections — never headings from their text</h2>
+  <p>There is no line under this heading. Space separates the heading from its paragraph; a single hairline appears <em>between sections</em>.</p>
   <div class="tw">
     <table>
       <thead><tr><th>Area</th><th>Change</th><th class="num">Hours</th></tr></thead>
       <tbody>
-        <tr><td>Design bundle</td><td>12 skills seeded, audit loop wired</td><td class="num">6.5</td></tr>
-        <tr><td>Dock layout</td><td>Plan + Terminal under the workspace column</td><td class="num">4.0</td></tr>
-        <tr><td>Reading</td><td>Two chapters of the oil painting book</td><td class="num">2.0</td></tr>
+        <tr><td>Design bundle</td><td>Crimson + light mono default</td><td class="num">6.5</td></tr>
+        <tr><td>Dock layout</td><td>Plan + Terminal under workspace</td><td class="num">4.0</td></tr>
+        <tr><td>Reading</td><td>Oil painting book, chapters 1–2</td><td class="num">2.0</td></tr>
       </tbody>
     </table>
   </div>
-  <blockquote><p>Flowr docs should feel like a note opened in the app — same type, same rules, same air.</p></blockquote>
-  <h3>Tasks</h3>
-  <div class="task"><span class="box done"></span><span style="color:#84837D;text-decoration:line-through;text-decoration-color:#4A4946">Close the week with a short retrospective</span></div>
-  <div class="task"><span class="box"></span><span>Sketch the next poster series</span></div>
+  <div class="callout">
+    <div class="label">Light-mode rule</div>
+    <p>Body 500 · strong 700 · headings 600 · table headers 600 · code 500 — never the thin 400 of dark mode.</p>
+  </div>
   <hr>
-  <pre>$ git log --oneline -3
-e1ef757 feat(design): design bundle — 11 skills
-d7e390a feat(design): design-curator skill</pre>
-  <ul><li>Lists: 6 / 12 margin, 22 left padding, 4 item gap</li><li>Blockquote rule 2px bone-15, color bone-70</li></ul>
-  <p style="color:#9B9A93;font-size:13px;margin-top:18px">Flowr · default document style</p>
+  <div class="label">Palette roles</div>
+  <div class="swatches">
+    <div class="sw"><i style="background:#F2F2F0"></i><b>ground</b></div>
+    <div class="sw"><i style="background:#F7F7F5"></i><b>surface</b></div>
+    <div class="sw"><i style="background:#E9E9EC"></i><b>surface-strong</b></div>
+    <div class="sw"><i style="background:#242423"></i><b>ink</b></div>
+    <div class="sw"><i style="background:#5A5A58"></i><b>bone-70</b></div>
+    <div class="sw"><i style="background:#E85A1F"></i><b>accent</b></div>
+    <div class="sw"><i style="background:#2A78D6"></i><b>brand-blue</b></div>
+  </div>
+  <h3>Code block</h3>
+  <pre>$ export_document({ format: 'pdf', out: 'assets/documents/report.pdf' })</pre>
+  <ul><li>Lists: 6 / 12 margin, 22px left padding, 4px item gap</li><li>Navigation: brand-blue links only</li></ul>
 </div>
 </body>
 </html>

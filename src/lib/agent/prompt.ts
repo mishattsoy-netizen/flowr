@@ -124,7 +124,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('list_design_systems')) {
     rules.push(
-      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (the user's or the default), read the matching design skill, and never ship a generic AI look. The senior-designer bar and the anti-slop ban list live in design-foundations.",
+      "- Design: every visual deliverable (document, PDF, slide, poster, social image, page, dashboard, mockup) follows the design workflow — pick a design system with list_design_systems / read_design_system (the user's or the default: Flowr light mono unless they ask for dark/another style), read design-foundations AND the matching design skill (design-document for PDFs), build from tokens only, then run a design-audit red-flag pass before delivering (PDFs: no blank page, no raw LaTeX, rules only between sections, exact page count). The senior-designer bar and the anti-slop ban list live in design-foundations.",
     )
   }
   return rules

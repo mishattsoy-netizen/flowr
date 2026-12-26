@@ -99,7 +99,9 @@ describe('design library + seeding (5q.2)', () => {
     expect(added.ok).toBe(false)
     seedBundledDesignSystems(vaultDir)
     const upgraded = await fs.readFile(path.join(fDir, 'DESIGN.md'), 'utf8')
-    expect(upgraded).toMatch(/^version: 2$/m)
+    const libVersion = listLibraryDesignSystems().find((l) => l.slug === 'flowr')?.version ?? 1
+    expect(libVersion).toBeGreaterThan(1)
+    expect(upgraded).toContain(`version: ${libVersion}`)
     expect(existsSync(path.join(fDir, 'preview.html'))).toBe(true)
     // A user-owned copy with an old version number is left alone.
     const uDir = path.join(vaultDir, 'design', 'flows-own')

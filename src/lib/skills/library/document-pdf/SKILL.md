@@ -3,7 +3,7 @@ name: document-pdf
 description: Use when the user wants a document, report, one-pager or printable file delivered as a PDF
 bundle: core
 source: bundled
-version: 4
+version: 5
 ---
 
 # PDF Documents
@@ -77,8 +77,10 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - One HTML file per document inside `assets/documents/<slug>/`; inline CSS; no `<script>`; local fonts and images only.
 - `@page { size: A4; margin: … }` with the brief's paper size; A4 when the brief is silent.
 - Colours and fonts come from the design system tokens, or from the fallback palette when the design skills are unavailable. No random hex values; never pure `#000` or `#fff` for paper or ink.
-- Never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`): typeset formulas as HTML/CSS (italic variables, `·`/`−`, real stacked fractions) or a local math renderer — check the exported PDF for literal `$` signs.
-- Fit check before export: each sheet must be exactly the printable height with no clipped overflow and no blank tail page; count the pages you promised.
+- Never print TeX/LaTeX source (`$...$`, `\frac`, `\cdot`, `\in`, `\mathbb`, raw `^`) — not even inside `.math`/`code` spans: typeset formulas as HTML/CSS (italic Crimson variables, `·`/`−`/`∈`, `<sup>`/`<sub>`, real stacked fractions). Before export grep the HTML for `\` and `$` — 0 matches; check the PDF too.
+- Fit check before export: each sheet exactly the printable height, no clipped overflow, **no blank trailing page** (use `.sheet + .sheet { break-before: page }`, never `break-after` on the last sheet, no `min-height` sheets); sheet count === page count === promised pages.
+- Dividers separate sections only: never an `hr` or border under a heading to split it from its own paragraph.
+- Light mono default: unless the user asks otherwise, use the `flowr` system (light paper `#F2F2F0`, Crimson headings 600, DM Sans body 500/strong 700, DM Mono code 500). Read `design-foundations` + `design-document` when installed and run the red-flag pass before export.
 - Never invent data, quotes, citations, statistics or references. Never shrink type below about 9.5pt or inflate margins to hit a page count — report the real length.
 - Long documents go chapter by chapter with `update_content({ path, append })`, never one giant call.
 - Every `run_command` call carries a plain-language `description` and `workdir` `assets/documents/<slug>`, with absolute paths for the HTML and PDF inside the command. Non-interactive only.
@@ -130,6 +132,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 ## Verification checklist
 
 - [ ] Brief answered or defaulted: purpose and audience, pages, paper size (A4 default), language, brand or design system.
+- [ ] Sections separated by dividers between them — no rule under headings; formulas typeset (no LaTeX); no blank trailing page; light mono default unless asked.
 - [ ] Design decided before layout: design system tokens or the fallback palette, plus fonts, margins and page numbering.
 - [ ] Text complete before layout: title, summary, sections, tables where things are compared, conclusion or next steps; no placeholders; nothing invented.
 - [ ] One HTML file at `assets/documents/<slug>/document.html`: inline CSS, `@page` size and margins, print rules, no scripts, local fonts and images only.

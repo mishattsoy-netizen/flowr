@@ -3,7 +3,7 @@ name: design-workflow
 description: Use when the user asks for any visual deliverable (page, dashboard, document, slide, poster, social image, diagram, mockup) — routes through system, brief, medium skill and audit
 bundle: design
 source: bundled
-version: 2
+version: 3
 ---
 
 # Design Workflow — Router and Gates
@@ -21,7 +21,7 @@ Any visual deliverable goes through four gates — **system → brief → medium
 
 ## Rules
 
-1. Pick a design system first: `list_design_systems` → `read_design_system` (the user's or the default — `flowr`, the Flowr note-editor look, is the default for documents/PDF and UI). If the user supplies or points at a reference, run `design-brief` instead to extract a system.
+1. Pick a design system first: `list_design_systems` → `read_design_system` (the user's or the default — `flowr`, the Flowr **light mono** look with Crimson headings / DM Sans body / DM Mono code, is the default for documents/PDF and UI unless the user asks for dark or another style). If the user supplies or points at a reference, run `design-brief` instead to extract a system.
 2. Read `design-foundations` (100 golden rules + red-flag list) before making decisions; read the medium skill below.
 3. Write the brief (`design-brief`): audience, medium, three tone adjectives, one deliberate bold move, reference.
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.
@@ -33,6 +33,7 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 
 | Deliverable | Skill |
 |---|---|
+| Every visual deliverable including PDFs | `design-foundations` (100 golden rules + red flags) |
 | Coded page, landing page, app mockup, HTML invite | `design-web` |
 | Dashboard, KPI cards, charts, tables, interactive widget | `design-dashboard` |
 | PDF/document/report/one-pager/study plan (print craft; mechanics in `document-pdf`) | `design-document` |

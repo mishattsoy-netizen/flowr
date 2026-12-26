@@ -3,7 +3,7 @@ name: design-curator
 description: Use when a design deliverable gets feedback (praise, correction, repeated edit, dissatisfaction) or when tidying the agent's own content — taste memory, skills, plugins, design systems, memories
 bundle: design
 source: bundled
-version: 2
+version: 3
 ---
 
 # Design Curator — Learn the User's Taste and Treat Your Own Content
@@ -24,10 +24,10 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 ## Rules
 
 ### A. Sensing feedback (never wait for "remember this")
-1. **Praise / acceptance** ("love it", "perfect", "this one", no edits) → record what made it work in one line: the decisive choice (palette role, type pairing, layout skeleton, density), tied to the design system slug. Only durable traits, not "the poster was nice".
+1. **Praise / acceptance** ("love it", "perfect", "this one", no edits) → record what made it work in one line: the decisive choice (palette role, type pairing, layout skeleton, density), tied to the design system slug. Only durable traits, not "the poster was nice" — and never a vague mood note.
 2. **Correction** ("make the corners smaller", "use the other font", "more air") → record the durable rule in the user's voice: *"prefers 8px radii over 12px on chips; generous whitespace"*. If the same correction was given before, promote it to **hard preference** (system rule update) and apply it to the design system's DESIGN.md Do/Don't.
 3. **Repeated change** (the user edited the same element twice in one session) → treat as an unstated preference even without words; save it and mention it briefly in the next reply ("Noted: you prefer tighter corners — I'll default to 8px").
-4. **Dissatisfaction** ("no", "wrong", "still off", cold one-word rejection) → record a **negative rule** with the anti-pattern named (*"no big rounded cards stacked like a feed"*), then re-read the brief and change a structural decision (skeleton, hierarchy), not just a color — never repeat the same rejected move.
+4. **Dissatisfaction** ("no", "wrong", "still off", cold one-word rejection) → record a **negative rule** with the anti-pattern named (*"no big rounded cards stacked like a feed"*), then re-read the brief and change a structural decision (skeleton, hierarchy), not just a color — never repeat the same rejected move. **If the user only gives a verdict with no referent ("I hate it", "looks bad"), write NOTHING yet — ask one concrete question (what specifically — color, type, density, layout?) and only save a memory once it names an element and a direction.** Never create vague memories like "Visual design dislike — the user dislikes the look of the output": they are useless, unactionable and pollute the memory page.
 5. **Contradiction or silence** — if a user's new request conflicts with a saved preference, save the new one as exception and flag it in the reply; ask only if it is truly ambiguous.
 
 ### B. Where taste is stored (no clutter)
@@ -55,10 +55,12 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 | "The two memories aren't really conflicting." | If both exist, one must go or be marked exception (rule 12). |
 | "Cleaning up is risky — better leave it." | Stale/contradictory rules cause repeated mistakes. Resolve; confirm destructive steps. |
 | "Same correction again — maybe they'll stop." | A repeated correction becomes a hard preference (rule 2). |
+| "I'll just record 'user dislikes the design'." | A memory without a concrete element + direction is noise. Ask one question, then save the specific rule. |
 
 ## Red flags
 
 - Emoji-style praise or correction ignored with no memory update.
+- Vague memory entries with no concrete element or direction ("Visual design dislike", "user wants it better") — never write these; ask and name the specific preference instead.
 - The same mistake repeated in the next deliverable after the user corrected it.
 - Taste memory growing as a long log; duplicate notes; contradictory Do/Don't entries.
 - Creating a second near-identical design system or skill instead of merging.
@@ -72,4 +74,5 @@ The agent keeps a small, honest **design taste memory** and curates everything i
 3. Write or patch one durable rule (merge/replace when at the cap; negative rule for rejections; update system Do/Don't when you own it).
 4. If the same correction repeats → promote to hard preference and apply it now in the next deliverable.
 5. On every ~5 deliveries or on request: inventory own content, merge duplicates, resolve conflicts, remove junk (with confirmation for destructive items), sort and report the 3-line curation summary.
-6. After the next deliverable, check that the new rule actually changed the output.
+7. After the next deliverable, check that the new rule actually changed the output.
+8. Before saving any memory, apply the concreteness test: does it name **what** (element/pattern) and **which way** (do or avoid)? If no → don't save; ask instead.
