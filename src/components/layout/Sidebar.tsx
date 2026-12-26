@@ -581,7 +581,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const [isChatPinnedCollapsed, setIsChatPinnedCollapsed] = useState(false);
   const [isFoldersCollapsed, setIsFoldersCollapsed] = useState(false);
   const [isUnsortedCollapsed, setIsUnsortedCollapsed] = useState(false);
-  const [isPagesCollapsed, setIsPagesCollapsed] = useState(false);
   const [sectionOrder] = useState(['favorites', 'unsorted', 'folders']);
   const [chatEditingId, setChatEditingId] = useState<string | null>(null);
   const [chatEditTitle, setChatEditTitle] = useState('');
@@ -773,7 +772,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       // Unsorted holds only loose content. Folders (any kind) live in the
       // Folders section — a folder with no parent is a top-level folder there.
       entities.filter(e =>
-        (e.type === 'note' || e.type === 'canvas') &&
+        (e.type === 'note' || e.type === 'canvas' || e.type === 'page') &&
         (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
         isEntityVisible(e)
       ),
@@ -781,12 +780,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     ),
     [entities, isEntityVisible, sidebarSectionSettings]
   );
-  // Dedicated Pages section above the notes tree (amber sparkle icon for every Interactive Page).
-  const pageEntities = useMemo(
-    () => sortEntities(entities.filter(e => e.type === 'page' && isEntityVisible(e)), 'unsorted'),
-    [entities, isEntityVisible, sidebarSectionSettings]
-  );
-
   const displayFolders = foldersBase;
   const displayFavorites = favoriteEntitiesBase;
   const displayUnsorted = unsortedEntitiesBase;
@@ -2087,36 +2080,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         }
                       }}>
                       <>
-                        {pageEntities.length > 0 && (
-                          <div className="flex flex-col gap-[1px] mb-2">
-                            <div
-                              onClick={() => setIsPagesCollapsed(!isPagesCollapsed)}
-                              className="pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-pointer select-none rounded-[8px] text-[var(--bone-30)]"
-                            >
-                              <div className="flex items-center gap-1.5 group/header-label">
-                                <Sparkles strokeWidth={2} className="w-[14px] h-[14px]" style={{ color: '#ffc46b' }} />
-                                <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Pages</span>
-                                <span className="text-[11px] text-[var(--bone-30)]">{pageEntities.length}</span>
-                                <ChevronDown
-                                  strokeWidth={2}
-                                  className={cn(
-                                    "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
-                                    isPagesCollapsed ? "-rotate-90" : "rotate-0"
-                                  )}
-                                />
-                              </div>
-                            </div>
-                            <div className={cn("grid transition-all duration-100 ease-out", !isPagesCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-                              <div className="overflow-hidden">
-                                <div className="flex flex-col gap-[1px] mt-[1px] sidebar-list mb-1">
-                                  {pageEntities.map(entity => (
-                                    <TreeItem key={entity.id} entity={entity} depth={0} disableNesting={true} isMultiSelected={selectedSidebarIds.includes(entity.id)} onShiftClick={handleShiftClick} />
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
                         {sectionOrder.map((sectionId) => {
                           if (sectionId === 'favorites') {
                             if (displayFavorites.length === 0) return null;

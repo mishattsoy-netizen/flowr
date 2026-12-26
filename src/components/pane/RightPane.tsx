@@ -121,7 +121,7 @@ export function RightPane() {
     !isPaneSurfaceId(rightId) &&
     rightId !== 'launcher' &&
     !openTabIds.includes(rightId) &&
-    entities.some((e) => e.id === rightId && (e.type === 'note' || e.type === 'canvas'))
+    entities.some((e) => e.id === rightId && (e.type === 'note' || e.type === 'canvas' || e.type === 'page'))
       ? rightId
       : null
   const surfaceId = rightId && isPaneSurfaceId(rightId) ? rightId : null

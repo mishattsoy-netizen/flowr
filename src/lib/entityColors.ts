@@ -13,6 +13,6 @@ export function pageIconColor(e?: { type?: string } | null): string | undefined 
   if (!e) return undefined
   if (e.type === 'note') return PAGE_ICON_COLORS.note
   if (e.type === 'canvas') return PAGE_ICON_COLORS.canvas
-  if (e.type === 'interactive') return PAGE_ICON_COLORS.interactive
+  if (e.type === 'interactive' || e.type === 'page') return PAGE_ICON_COLORS.interactive
   return undefined
 }

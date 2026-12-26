@@ -11,6 +11,7 @@ import type { ChatEntity, ChatSummary } from '@/lib/vault/repo/types'
 import { classifyAgentError, normalizeErrorInfo, type AgentErrorInfo } from '@/lib/agent/errors'
 import type { RecoveredTurn } from '@/lib/agent/turnJournal'
 import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
+import { recoverPastedWidgets } from '@/lib/widgets/recover'
 import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
@@ -772,8 +773,18 @@ function variantTools(toolLog: string | undefined): UiToolCall[] {
 
 /** Server reply variants (turn meta) → client-renderable variants. */
 function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
-  return variants.map((v) => ({
-    content: v.content,
+  return variants.map((v, vi) => {
+    const rec = recoverPastedWidgets(v.content)
+    const recovered: UiWidget[] = rec.widgets.map((w, i) => ({
+      id: `w_rec_${vi}_${i}`,
+      title: w.title,
+      code: w.code,
+      surface: w.surface,
+      width: w.width,
+      ...(w.height ? { height: w.height } : {}),
+    }))
+    return {
+    content: rec.text,
     tools: variantTools(v.toolLog),
     ...(v.reasoning ? { reasoning: v.reasoning } : {}),
     ...(typeof v.durationMs === 'number' ? { durationMs: v.durationMs } : {}),
@@ -786,8 +797,9 @@ function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
     ...(Array.isArray(v.commentary) && v.commentary.length ? { commentary: v.commentary.join('\n\n') } : {}),
     ...(typeof v.at === 'number' ? { at: v.at } : {}),
     ...(v.plan ? { plan: v.plan } : {}),
-    ...(v.widgets?.length ? { widgets: v.widgets } : {}),
-  }))
+    ...(v.widgets?.length || recovered.length ? { widgets: [...(v.widgets ?? []), ...recovered] } : {}),
+    }
+  })
 }
 
 /** The current bubble as a variant (base variant of a reply that has no alternates yet). */
@@ -843,17 +855,29 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
   const metaVariants = Array.isArray(meta?.variants) && meta.variants.length ? meta.variants : null
   const uiVariants = metaVariants ? uiVariantsFromMeta(metaVariants) : null
   const activeIdx = uiVariants ? Math.max(0, Math.min(uiVariants.length - 1, typeof meta?.activeVariant === 'number' ? meta.activeVariant : uiVariants.length - 1)) : 0
+  const baseRec = turn.role === 'assistant' && !uiVariants ? recoverPastedWidgets(parsed.content) : null
+  const baseWidgets: UiWidget[] = [
+    ...((meta?.widgets as UiWidget[] | undefined) ?? []),
+    ...((baseRec?.widgets ?? []).map((w, i) => ({
+      id: `w_rec_${idx}_${i}`,
+      title: w.title,
+      code: w.code,
+      surface: w.surface,
+      width: w.width,
+      ...(w.height ? { height: w.height } : {}),
+    })) as UiWidget[]),
+  ]
   const built: UiMessage = {
     id: `md-${id}-${idx}`,
     role: turn.role,
     turnIndex: idx,
     ...(uiVariants ? { variants: uiVariants, activeVariant: activeIdx } : {}),
-    content: parsed.content,
+    content: baseRec ? baseRec.text : parsed.content,
     tools: turn.tools.map(toolFromLogLine),
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
     ...(meta?.plan ? { plan: meta.plan } : {}),
-    ...(meta?.widgets?.length ? { widgets: meta.widgets } : {}),
+    ...(baseWidgets.length ? { widgets: baseWidgets } : {}),
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(typeof meta?.at === 'number' ? { at: meta.at } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
@@ -1770,6 +1794,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 ],
               }))
               break
+            case 'widget': {
+              const w = frame.widget as UiWidget | undefined
+              if (w && typeof w.id === 'string' && typeof w.code === 'string') {
+                patchA((m) => ({
+                  ...m,
+                  widgets: [...(m.widgets ?? []).filter((x) => x.id !== w.id), { ...w, title: w.title || 'visual', surface: w.surface, width: w.width, ...(w.height ? { height: w.height } : {}) }],
+                }))
+              }
+              break
+            }
             case 'tool_result':
               patchA((m) => ({
                 ...m,
@@ -1964,7 +1998,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                 status: null,
                 statusProgress: false,
                 progressPct: null,
-                content: final || m.content,
+                content: final || ((m.widgets?.length ?? 0) > 0 ? '' : m.content),
                 finalStatus: stopped ? null : finalStatus,
                 model: typeof frame.model === 'string' ? frame.model : m.model,
                 ...(stopped ? { stopped: true } : {}),

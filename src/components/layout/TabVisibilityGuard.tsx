@@ -81,7 +81,7 @@ export function ensureVisibleTabInvariant(opts: { reconcileChat?: boolean } = {}
     }
     const live = useStore.getState()
     const entity = live.entities.find((e) => e.id === id)
-    if (!entity || (entity.type !== 'note' && entity.type !== 'canvas')) {
+    if (!entity || (entity.type !== 'note' && entity.type !== 'canvas' && entity.type !== 'page')) {
       lastVisibleDoc[slot] = null
       return
     }

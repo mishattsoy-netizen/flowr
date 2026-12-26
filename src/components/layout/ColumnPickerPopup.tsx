@@ -118,7 +118,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
   const pageIcon = (e: (typeof entities)[number]) => (e.icon ? getEntityIcon(e.icon) : e.type === 'canvas' ? Frame : File);
 
   const pages = useMemo(
-    () => entities.filter((e) => e.type === 'note' || e.type === 'canvas'),
+    () => entities.filter((e) => e.type === 'note' || e.type === 'canvas' || e.type === 'page'),
     [entities],
   );
 

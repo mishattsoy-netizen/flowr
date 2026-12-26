@@ -79,7 +79,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
 
-  const pages = entities.filter((e) => e.type === 'note' || e.type === 'canvas');
+  const pages = entities.filter((e) => e.type === 'note' || e.type === 'canvas' || e.type === 'page');
   const q = query.trim();
   const matches = q
     ? pages

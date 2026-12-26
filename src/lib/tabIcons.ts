@@ -19,6 +19,7 @@ import {
   ListTodo,
   MessageCircle,
   MessageCircleDashed,
+  MousePointerClick,
   Plug,
   Sparkles,
   Wand2,
@@ -34,7 +35,8 @@ export function entityTypeIcon(type?: string): LucideIcon {
     case 'canvas':
       return Frame
     case 'interactive':
-      return AppWindow
+    case 'page':
+      return MousePointerClick
     case 'folder':
       return Folder
     case 'browser':

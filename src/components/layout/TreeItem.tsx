@@ -933,7 +933,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     // Clear multi-select on any non-shift click
     clearSelectedSidebarIds();
     // Notes/canvases follow the sidebar tab workflow (replace focused tab unless protected).
-    if (entity.type === 'note' || entity.type === 'canvas') {
+    if (entity.type === 'note' || entity.type === 'canvas' || entity.type === 'page') {
       selectSidebarEntity(entity.id);
     } else if (
       entity.type !== 'folder' &&
@@ -948,7 +948,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     if (e.button === 1) { // Middle click — open in new tab at the front of the header
       e.preventDefault();
       e.stopPropagation();
-      if (entity.type !== 'note' && entity.type !== 'canvas') return;
+      if (entity.type !== 'note' && entity.type !== 'canvas' && entity.type !== 'page') return;
       openEntityInNewTab(entity.id);
     }
   };

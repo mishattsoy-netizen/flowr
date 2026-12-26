@@ -1,5 +1,6 @@
 import { designSystemsIndex } from '@/lib/design/store'
 import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
+import { recoverPastedWidgets } from '@/lib/widgets/recover'
 import { profilesIndex } from '@/lib/profiles/store'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
@@ -1481,7 +1482,30 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           finishHopParser()
           phase = 'done'
           const cleanDone = doneText.replace(STATUS_LINE_RE, '').trim()
-          const final = text.length ? text : (customStatuses.length > 0 && /^\s*(?:\*\*|__)?\s*status/i.test(doneText) ? cleanDone : doneText)
+          let final = text.length ? text : (customStatuses.length > 0 && /^\s*(?:\*\*|__)?\s*status/i.test(doneText) ? cleanDone : doneText)
+          // Self-heal: a model sometimes pastes render_widget JSON into the answer instead of calling the tool.
+          {
+            const rec = recoverPastedWidgets(final)
+            if (rec.widgets.length) {
+              final = rec.text
+              rec.widgets.forEach((w, i) => {
+                const widget = {
+                  id: `w_rec_${Date.now()}_${i}`,
+                  title: w.title,
+                  code: w.code,
+                  surface: w.surface,
+                  width: w.width,
+                  ...(w.height ? { height: w.height } : {}),
+                }
+                widgets.push(widget)
+                try {
+                  send({ type: 'widget', widget })
+                } catch {
+                  /* non-fatal */
+                }
+              })
+            }
+          }
           const stopped = aborted === true
           const durationMs = Date.now() - turnStartedAt
           const finalStatus = finalStatusFor(intentNarration, toolNames, stopped, {
@@ -1492,7 +1516,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
           recordUsage(final, true)
           const turnTokens = usageRequests > 0 ? { fresh: usageFreshIn + usageOut, cached: usageCached } : null
           if (chatId && !isTemp) {
-            if (final.trim() || stopped) {
+            if (final.trim() || stopped || widgets.length) {
               const turnMeta = formatTurnMeta({
                 at: Date.now(),
                 durationMs,
