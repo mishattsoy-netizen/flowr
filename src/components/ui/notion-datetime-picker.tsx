@@ -290,7 +290,7 @@ export function NotionDateTimePicker({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[240px] p-0 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] z-[202] text-sm overflow-hidden" align="start">
+      <PopoverContent data-popup-state="open" data-popup-motion="down-left" className="w-[240px] p-0 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-2xl rounded-[12px] z-[202] text-sm overflow-hidden" align="start">
         
         {/* Top Header Inputs */}
         <div className="p-3 pb-1 flex flex-col gap-2">
@@ -470,7 +470,7 @@ export function NotionDateTimePicker({
                   <ChevronDown className="w-3.5 h-3.5 opacity-60 text-[var(--bone-90)]" strokeWidth={2.5} />
                 </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[140px] p-1 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-[12px] z-[203] overflow-hidden" align="end" alignOffset={-8} sideOffset={6}>
+              <PopoverContent data-popup-state="open" data-popup-motion="down-right" className="w-[140px] p-1 bg-[var(--background-secondary)] bg-panel border border-[var(--bone-6)] shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-[12px] z-[203] overflow-hidden" align="end" alignOffset={-8} sideOffset={6}>
                 <div className="flex flex-col gap-0.5">
                   {[
                     { val: "none", label: "None" },

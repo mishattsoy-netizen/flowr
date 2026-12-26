@@ -2369,6 +2369,40 @@ a:focus:not(:focus-visible),
   animation-name: flowr-slide-left-in;
   transform-origin: top right;
 }
+/* Radix popover content that animates directly (no inner .flowr-menu, e.g. the task date picker):
+   data-side/data-align on the same element override the default motion when Radix flips it. */
+[data-popup-motion][data-popup-state="open"][data-side="top"][data-align="start"] {
+  animation-name: flowr-slide-up-left-in;
+  transform-origin: bottom left;
+}
+[data-popup-motion][data-popup-state="open"][data-side="top"][data-align="end"] {
+  animation-name: flowr-slide-up-right-in;
+  transform-origin: bottom right;
+}
+[data-popup-motion][data-popup-state="open"][data-side="top"][data-align="center"] {
+  animation-name: flowr-slide-up-in;
+  transform-origin: bottom center;
+}
+[data-popup-motion][data-popup-state="open"][data-side="bottom"][data-align="start"] {
+  animation-name: flowr-slide-down-left-in;
+  transform-origin: top left;
+}
+[data-popup-motion][data-popup-state="open"][data-side="bottom"][data-align="end"] {
+  animation-name: flowr-slide-down-right-in;
+  transform-origin: top right;
+}
+[data-popup-motion][data-popup-state="open"][data-side="bottom"][data-align="center"] {
+  animation-name: flowr-drop-in;
+  transform-origin: top center;
+}
+[data-popup-motion][data-popup-state="open"][data-side="right"] {
+  animation-name: flowr-slide-right-in;
+  transform-origin: top left;
+}
+[data-popup-motion][data-popup-state="open"][data-side="left"] {
+  animation-name: flowr-slide-left-in;
+  transform-origin: top right;
+}
 /* Wrapped Radix popover bodies (inner .flowr-menu animates itself): flip with the content side. */
 [data-side="top"][data-align="start"] > [data-popup-motion="down-left"][data-popup-state="open"] {
   animation-name: flowr-slide-up-left-in;
