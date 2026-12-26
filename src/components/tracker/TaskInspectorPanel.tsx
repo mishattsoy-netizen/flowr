@@ -543,14 +543,14 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           <div className="text-[10px] text-[var(--bone-40)] uppercase tracking-wider">Images, audio, video, PDF or files</div>
         </div>
       )}
-      <div className="flex-1 overflow-y-auto px-7 pt-6 pb-4 space-y-5 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto px-6 pt-5 pb-6 space-y-6 scrollbar-thin">
         {/* Title & Color Dot Picker */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2.5">
           <Popover>
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="shrink-0 w-4 h-4 rounded-full flex items-center justify-center focus:outline-none cursor-pointer mt-1.5 hover:opacity-85 text-[var(--bone-30)] transition-opacity duration-150"
+                className="mt-[5px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[var(--bone-30)] transition-opacity duration-150 hover:opacity-85 focus:outline-none cursor-pointer"
                 style={{
                   backgroundColor: color || 'transparent',
                 }}
@@ -591,7 +591,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             value={title}
             onChange={e => setTitle(e.target.value)}
             className={cn(
-              "flex-1 bg-transparent text-xl font-bold tracking-tight text-[var(--bone-100)] placeholder-[var(--bone-30)] border-none outline-none",
+              "min-w-0 flex-1 border-none bg-transparent text-[19px] font-medium leading-snug tracking-[-0.01em] text-[var(--bone-100)] outline-none placeholder-[var(--bone-30)]",
               completed && "line-through text-[var(--bone-40)]"
             )}
             autoFocus
@@ -599,17 +599,17 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
         </div>
 
         {/* Metadata Grid */}
-        <div className="border-b border-[var(--bone-6)] pb-4 grid grid-cols-[100px_1fr] gap-y-3 text-xs items-center">
+        <div className="grid grid-cols-[92px_1fr] items-center gap-x-3 gap-y-1.5 border-b border-[var(--bone-6)] pb-5">
           {/* Status */}
-          <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Loader className="w-3 h-3 opacity-60" />
             Status
           </div>
-          <div className="w-[180px]">
+          <div className="min-w-0 w-full">
             <Popover>
               <PopoverTrigger asChild>
                 <button className={cn(
-                  "w-full flex items-center justify-between border-none rounded-[6px] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-none",
+                  "flex h-8 w-full items-center justify-between rounded-[8px] border-none px-2.5 text-[12.5px] font-medium cursor-pointer",
                   displayStatus === 'done' ? "bg-[var(--tone-green-soft)] text-emerald-400" :
                   displayStatus === 'in-progress' ? "bg-[var(--tone-amber-soft)] text-amber-400" :
                   displayStatus === 'today' ? "bg-[var(--tone-purple-soft)] text-violet-400" :
@@ -657,26 +657,26 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           </div>
 
           {/* Priority */}
-          <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Flag className="w-3 h-3 opacity-60" /> Priority
           </div>
-          <div className="flex gap-1.5 w-[180px]">
+          <div className="flex w-full gap-1.5">
             {(['low', 'medium', 'high'] as const).map(p => (
               <button key={p} onClick={() => togglePriority(p)}
-                className={cn("flex-auto px-1 py-1.5 rounded-[6px] text-[11px] font-medium transition-all cursor-pointer capitalize border-none focus:outline-none text-center",
+                className={cn("h-8 flex-auto rounded-[8px] border-none px-2 text-center text-[12.5px] font-medium capitalize transition-colors cursor-pointer focus:outline-none",
                   priority === p
                     ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
                       p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" : "bg-[var(--tone-blue-soft)] text-blue-400"
-                    : "bg-[var(--bone-6)] text-[var(--bone-40)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)]"
+                    : "bg-[var(--bone-5)] text-[var(--bone-50)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)]"
                 )}>{p}</button>
             ))}
           </div>
 
           {/* Due Date */}
-          <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Calendar className="w-3 h-3 opacity-60" /> Due Date
           </div>
-          <div className="w-[180px]">
+          <div className="min-w-0 w-full">
             <NotionDateTimePicker
               startDate={dueDate}
               setStartDate={setDueDate}
@@ -691,10 +691,10 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           </div>
 
           {/* Workspace Assignment */}
-          <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Folder className="w-3 h-3 opacity-60" /> Folder
           </div>
-          <div className="w-[180px] relative">
+          <div className="relative min-w-0 w-full">
             <Popover>
               <PopoverTrigger asChild>
                 {(() => {
@@ -702,7 +702,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                   if (ws) {
                     const WsIcon = getEntityIcon(ws.icon);
                     return (
-                      <button className="w-full flex items-center bg-[var(--bone-6)] rounded-[6px] pl-2.5 pr-8 py-1.5 text-xs text-[var(--bone-90)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none transition-all cursor-pointer text-left">
+                      <button className="flex h-8 w-full items-center rounded-[8px] bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer text-left">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
                           <WsIcon className="w-3 h-3 opacity-60 shrink-0 text-[var(--bone-100)]" />
                           <span className="truncate font-medium">{ws.title}</span>
@@ -711,7 +711,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     );
                   }
                   return (
-                    <button className="w-full flex items-center justify-start bg-[var(--bone-6)] rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--bone-30)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none transition-all cursor-pointer">
+                    <button className="flex h-8 w-full items-center justify-start rounded-[8px] bg-[var(--bone-5)] px-2.5 text-[12.5px] text-[var(--bone-35)] transition-colors hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] outline-none cursor-pointer">
                       <span className="font-medium">None</span>
                     </button>
                   );
@@ -754,10 +754,10 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           </div>
 
           {/* Custom Tag */}
-          <div className="text-[var(--bone-40)] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Tag className="w-3 h-3 opacity-60" /> Custom Tag
           </div>
-          <div className="w-[180px] relative">
+          <div className="relative min-w-0 w-full">
             <input
               type="text"
               placeholder="Tag..."
@@ -771,7 +771,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 // Short delay so dropdown option click triggers before it closes
                 setTimeout(() => setIsTagDropdownOpen(false), 150);
               }}
-              className="w-full bg-[var(--bone-6)] rounded-[6px] pl-2.5 pr-8 py-1.5 text-xs text-[var(--bone-90)] placeholder-[var(--bone-30)] border-none outline-none hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] transition-all"
+              className="h-8 w-full rounded-[8px] border-none bg-[var(--bone-5)] pl-2.5 pr-8 text-[12.5px] text-[var(--bone-90)] outline-none transition-colors placeholder:text-[var(--bone-35)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)]"
             />
             {tag && (
               <span
@@ -808,22 +808,22 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
 
         {/* Description */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--bone-40)]">
+          <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--bone-50)]">
             <FileText className="w-3.5 h-3.5 opacity-60" /> Description
           </div>
-          <div className="bg-[var(--bone-6)] hover:bg-[var(--bone-10)] focus-within:bg-[var(--bone-10)] transition-all rounded-[10px] p-3 min-h-[100px]">
+          <div className="min-h-[108px] rounded-[10px] bg-[var(--bone-5)] p-3 transition-colors focus-within:bg-[var(--bone-6)] hover:bg-[var(--bone-6)]">
             <textarea
               placeholder="Write description or notes..."
               value={description}
               onChange={e => setDescription(e.target.value)}
-              className="w-full bg-transparent text-[var(--bone-80)] placeholder-[var(--bone-30)] border-none outline-none resize-none text-sm leading-relaxed min-h-[80px] scrollbar-thin"
+              className="min-h-[84px] w-full resize-none border-none bg-transparent text-[13.5px] leading-[1.6] text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-30)] scrollbar-thin"
             />
           </div>
         </div>
 
         {/* Subtasks */}
         <div className="space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--bone-40)]">
+          <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--bone-50)]">
             <CheckSquare className="w-3.5 h-3.5 opacity-40" /> Subtasks
           </div>
           {subtasks.length > 0 && (
@@ -847,14 +847,14 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             </div>
           )}
           <div className="flex gap-2 items-stretch">
-            <div className="flex-1 bg-[var(--bone-6)] hover:bg-[var(--bone-10)] focus-within:bg-[var(--bone-10)] transition-all rounded-[8px] px-3 flex items-center" style={{ minHeight: '32px' }}>
+            <div className="flex-1 bg-[var(--bone-5)] hover:bg-[var(--bone-10)] focus-within:bg-[var(--bone-10)] transition-colors rounded-[8px] px-2.5 flex items-center" style={{ minHeight: '32px' }}>
               <input type="text" placeholder="Add new subtask..." value={newSubtaskText}
                 onChange={e => setNewSubtaskText(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
                 className="w-full bg-transparent text-xs text-[var(--bone-90)] placeholder-[var(--bone-30)] outline-none" />
             </div>
             <button onClick={handleAddSubtask}
-              className="w-8 flex items-center justify-center bg-[var(--bone-6)] rounded-[8px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)] outline-none transition-all cursor-pointer shrink-0"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--bone-5)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)] outline-none cursor-pointer"
               style={{ minHeight: '32px' }}>
               <Plus className="w-4 h-4" />
             </button>
@@ -863,7 +863,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
 
         {/* Attachments Section */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--bone-40)]">
+          <div className="flex items-center justify-between text-[12.5px] font-medium text-[var(--bone-50)]">
             <div className="flex items-center gap-2">
               <Paperclip className="w-3.5 h-3.5 opacity-60" /> Attachments
             </div>
@@ -934,7 +934,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className="w-full flex items-center justify-center gap-2 p-3 rounded-[10px] border border-dashed border-[var(--bone-15)] hover:border-[var(--bone-40)] hover:bg-[var(--bone-5)] active:scale-[0.99] transition-all text-xs font-semibold text-[var(--bone-50)] hover:text-[var(--bone-80)] cursor-pointer"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-[var(--bone-12)] text-[12.5px] font-medium text-[var(--bone-45)] transition-colors hover:border-[var(--bone-25)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-80)] cursor-pointer"
             >
               {isUploading ? (
                 <>
@@ -953,10 +953,10 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       </div>
 
       {/* Footer */}
-      <div className="shrink-0 px-5 py-3 border-t border-[var(--bone-6)] flex items-center justify-between bg-sidebar">
+      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-6 py-3">
         {isEditing ? (
           <button onClick={handleDelete}
-            className="btn-danger px-4 py-2 rounded-[8px] flex items-center gap-1.5 text-sm font-medium cursor-pointer transition-colors">
+            className="flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] font-medium text-[var(--bone-50)] transition-colors hover:bg-[var(--tone-red-soft)] hover:text-red-400 cursor-pointer">
             <Trash2 strokeWidth={2.5} className="w-4 h-4 shrink-0" />
             <span>Delete</span>
           </button>
@@ -964,13 +964,13 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
         <div className="flex items-center gap-2">
           {!completed && (
             <button onClick={() => { setCompleted(true); setStatus('done'); }}
-              className="px-4 py-2 rounded-[8px] bg-[var(--tone-green-soft)] text-emerald-400/80 hover:bg-[var(--tone-green-strong)] hover:text-emerald-400 flex items-center gap-1.5 text-sm font-semibold transition-all cursor-pointer">
+              className="flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tone-green-soft)] px-3 text-[13px] font-medium text-emerald-400 transition-colors hover:bg-[var(--tone-green-strong)] cursor-pointer">
               <Check strokeWidth={2.5} className="w-4 h-4 shrink-0" />
               <span>Complete</span>
             </button>
           )}
           <button onClick={closePanel}
-            className="px-5 py-2 rounded-[8px] bg-[var(--bone-12)] text-[var(--bone-100)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] text-sm font-semibold transition-all cursor-pointer">
+            className="h-8 rounded-[8px] bg-[var(--bone-8)] px-3.5 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--bone-12)] hover:text-[var(--bone-100)] cursor-pointer">
             Done
           </button>
         </div>
@@ -1056,27 +1056,27 @@ export function TaskInspectorPanel() {
         style={{ height: headerHeight }}
       >
         {/* Left side: Creation timestamp & Sync status */}
-        <div className="flex items-center gap-2.5 select-none pl-1 opacity-40 tracking-wider">
+        <div className="flex items-center gap-2 select-none pl-1.5 text-[12px] tracking-normal">
           {formattedCreatedAt && (
-            <span className="text-xs font-semibold text-[var(--bone-40)]">{formattedCreatedAt}</span>
+            <span className="text-[var(--bone-35)]">{formattedCreatedAt}</span>
           )}
           {syncState === 'saving' && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bone-6)] text-[var(--bone-40)] text-[10px] font-semibold animate-pulse">
-              <Loader2 className="w-2.5 h-2.5 animate-spin shrink-0" />
-              <span>Saving</span>
-            </div>
+            <span className="flex items-center gap-1 text-[var(--bone-50)]">
+              <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+              Saving…
+            </span>
           )}
           {syncState === 'saved' && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bone-6)] text-[var(--bone-40)] text-[10px] font-semibold">
-              <Check className="w-2.5 h-2.5 shrink-0" />
-              <span>Saved</span>
-            </div>
+            <span className="flex items-center gap-1 text-[var(--bone-35)]">
+              <Check className="h-3 w-3 shrink-0" />
+              Saved
+            </span>
           )}
           {syncState === 'error' && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--tone-red-soft)] text-red-400 text-[10px] font-semibold">
-              <X className="w-2.5 h-2.5 shrink-0" />
-              <span>Error</span>
-            </div>
+            <span className="flex items-center gap-1 text-red-400">
+              <X className="h-3 w-3 shrink-0" />
+              Couldn’t save
+            </span>
           )}
         </div>
 
@@ -1089,7 +1089,7 @@ export function TaskInspectorPanel() {
                   isTransitioningToTrackerRef.current = true;
                   addTab('tracker');
                 }}
-                className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] transition-all cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
@@ -1099,7 +1099,7 @@ export function TaskInspectorPanel() {
             <Tooltip content="Duplicate task" position="bottom" delay={400}>
               <button 
                 onClick={handleDuplicate}
-                className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] transition-all cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
@@ -1111,14 +1111,14 @@ export function TaskInspectorPanel() {
                 const newTaskId = generateId();
                 openTaskPanel(newTaskId);
               }}
-              className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] transition-all cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer"
             >
               <SquarePen className="w-3.5 h-3.5" strokeWidth={2} />
             </button>
           </Tooltip>
           <Tooltip content="Close panel" position="bottom" delay={400}>
             <button onClick={closeTaskPanel}
-              className="w-6 h-6 flex items-center justify-center rounded-[6px] text-[var(--bone-40)] hover:text-[var(--bone-100)] hover:bg-[var(--bone-10)] transition-all cursor-pointer">
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer">
               <X className="w-3.5 h-3.5" strokeWidth={2} />
             </button>
           </Tooltip>

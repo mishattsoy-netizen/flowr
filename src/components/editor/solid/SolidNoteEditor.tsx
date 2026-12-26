@@ -348,7 +348,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const readNoticeRemoveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [words, setWords] = useState(0);
   const [titleScrolled, setTitleScrolled] = useState(false);
-  const [splitBar, setSplitBar] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [splitBar, setSplitBar] = useState<{ left: number; top: number; width: number; rl: number; rr: number } | null>(null);
   /** Vertical centre of the sidebar Home/Chat slider, relative to the editor root (fullscreen). */
   const [sliderCenter, setSliderCenter] = useState<number | null>(null);
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -1102,10 +1102,12 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const above =
-            !entry.isIntersecting &&
-            entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
-          setTitleScrolled(above);
+          // Hysteresis: show once the title is fully above the scroller, hide only after it has
+          // scrolled back 16px into view — stops the bar flickering while the boundary is hovered.
+          const titleBottom = entry.boundingClientRect.bottom;
+          const rootTop = entry.rootBounds?.top ?? 0;
+          if (titleBottom <= rootTop) setTitleScrolled(true);
+          else if (titleBottom >= rootTop + 16) setTitleScrolled(false);
         }
       },
       { root, threshold: 0 },
@@ -1126,10 +1128,26 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
     const scroller = scrollContainerFor(titleEl);
     const measure = () => {
       const r = scroller.getBoundingClientRect();
+      // Match the top corners of the nearest rounded, clipping ancestor (the workspace card) so the
+      // bar and its fade never bleed outside the rounded window corner.
+      let rl = 0;
+      let rr = 0;
+      let anc: HTMLElement | null = scroller.parentElement;
+      while (anc) {
+        const cs = getComputedStyle(anc);
+        const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+        if (rad > 0 && cs.overflow !== 'visible') {
+          const ar = anc.getBoundingClientRect();
+          if (Math.abs(r.left - ar.left) < 1.5) rl = rad;
+          if (Math.abs(r.right - ar.right) < 1.5) rr = rad;
+          break;
+        }
+        anc = anc.parentElement;
+      }
       setSplitBar((prev) =>
-        prev && prev.left === r.left && prev.top === r.top && prev.width === r.width
+        prev && prev.left === r.left && prev.top === r.top && prev.width === r.width && prev.rl === rl && prev.rr === rr
           ? prev
-          : { left: r.left, top: r.top, width: r.width },
+          : { left: r.left, top: r.top, width: r.width, rl, rr },
       );
     };
     measure();
@@ -1188,8 +1206,11 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const headerCenter = sliderCenter ?? 53;
   const headerPad = splitViewActive ? 0 : Math.max(0, headerCenter - 28);
   const headerRowH = splitViewActive ? 40 : 56;
-  const fadeLen = splitViewActive ? 48 : 32;
-  const fadeSolidPct = Math.round(((headerPad + headerRowH) / (headerPad + headerRowH + fadeLen)) * 100);
+  // Split: extra solid cushion under the title before the fade starts.
+  const solidCushion = splitViewActive ? 12 : 0;
+  const fadeLen = 48;
+  const solidH = headerPad + headerRowH + solidCushion;
+  const fadeSolidPct = Math.round((solidH / (solidH + fadeLen)) * 100);
   const STICKY_BTN =
     'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 
@@ -1334,12 +1355,23 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       <div
         aria-hidden={!titleScrolled}
         className={cn(
-          'pointer-events-none z-30 transition-[opacity,transform] duration-150 ease-out',
+          'pointer-events-none z-30 transition-opacity duration-150 ease-out',
           splitViewActive ? 'fixed' : 'absolute inset-x-0 top-0',
           splitViewActive && !splitBar && 'invisible',
-          titleScrolled ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
+          titleScrolled ? 'opacity-100' : 'opacity-0',
         )}
-        style={splitViewActive && splitBar ? { left: splitBar.left, top: splitBar.top, width: splitBar.width } : undefined}
+        style={
+          splitViewActive && splitBar
+            ? {
+                left: splitBar.left,
+                top: splitBar.top,
+                width: splitBar.width,
+                borderTopLeftRadius: splitBar.rl || undefined,
+                borderTopRightRadius: splitBar.rr || undefined,
+                overflow: 'hidden',
+              }
+            : undefined
+        }
       >
         <div
           className="relative"
@@ -1351,7 +1383,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0"
             style={{
-              height: headerPad + headerRowH + fadeLen,
+              height: solidH + fadeLen,
               backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
             }}
           />

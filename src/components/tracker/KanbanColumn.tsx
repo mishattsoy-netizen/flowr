@@ -93,7 +93,10 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      // The menu is portaled outside the button, so ignore clicks on the trigger itself — otherwise
+      // mousedown closes it and the click handler immediately reopens it (can't toggle closed).
+      if (sortMenuRef.current && !sortMenuRef.current.contains(target) && !sortButtonRef.current?.contains(target)) {
         setIsSortMenuOpen(false);
       }
     };
@@ -146,8 +149,8 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
               ref={sortButtonRef}
               onClick={() => setIsSortMenuOpen(prev => !prev)}
               className={cn(
-                "flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] transition-none",
-                isSortMenuOpen ? "text-[var(--bone-100)] bg-[var(--app-dark)]" : "hover:text-[var(--bone-100)]"
+                "flex items-center justify-center w-7 h-7 rounded-[8px] transition-colors",
+                isSortMenuOpen ? "text-[var(--bone-100)] bg-[var(--bone-10)]" : "text-[var(--bone-50)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
               )}
             >
               <ArrowUpDown className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -157,6 +160,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
             <div
               ref={sortMenuRef}
               data-popup-state={sortPresence.state}
+              data-popup-motion="drop"
               className="fixed flowr-menu z-[9999] w-[190px]"
               style={{
                 top: (sortButtonRef.current?.getBoundingClientRect().bottom ?? 0) + 6,

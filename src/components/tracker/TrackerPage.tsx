@@ -952,7 +952,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
               aria-haspopup="menu"
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen(v => !v)}
-              className={cn(CHIP, CHIP_OFF)}
+              className={cn(CHIP, moreOpen ? CHIP_ON : CHIP_OFF)}
             >
               <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
               More
@@ -967,7 +967,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
             aria-haspopup="menu"
             aria-expanded={sortOpen}
             onClick={() => setSortOpen(v => !v)}
-            className={cn(CHIP, CHIP_OFF)}
+            className={cn(CHIP, sortOpen ? CHIP_ON : CHIP_OFF)}
           >
             <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={2} />
             {globalSort === 'mixed' ? 'Sort: mixed' : `Sort: ${SORT_MODES.find(m => m.id === globalSort)?.label ?? 'Manual'}`}
@@ -979,7 +979,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
             aria-haspopup="menu"
             aria-expanded={filterOpen}
             onClick={() => setFilterOpen(v => !v)}
-            className={cn(CHIP, filterCount > 0 ? CHIP_ON : CHIP_OFF)}
+            className={cn(CHIP, filterOpen || filterCount > 0 ? CHIP_ON : CHIP_OFF)}
           >
             <ListFilter className="h-3.5 w-3.5" strokeWidth={2} />
             Filters
@@ -996,6 +996,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-chips-more-menu
           data-popup-state={morePresence.state}
+          data-popup-motion="drop"
           className="fixed flowr-menu z-[9999] w-[228px]"
           style={{
             top: (moreBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
@@ -1029,6 +1030,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-tracker-sort-menu
           data-popup-state={sortPresence.state}
+          data-popup-motion="drop"
           className="fixed flowr-menu z-[9999] w-[228px]"
           style={{
             top: (sortBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
@@ -1061,6 +1063,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-tracker-filter-menu
           data-popup-state={filterPresence.state}
+          data-popup-motion="drop"
           className="fixed flowr-menu z-[9999] w-[232px]"
           style={{
             top: (filterBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
