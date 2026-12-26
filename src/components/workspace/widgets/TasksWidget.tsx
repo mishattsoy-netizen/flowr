@@ -26,7 +26,7 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
     return entities.find(e => e.id === contextId) || null;
   }, [propEntity, contextId, entities]);
 
-  const workspaceTasks = useMemo(() => {
+  const folderTasks = useMemo(() => {
     if (!entity && contextId === 'dashboard') {
       return tasks;
     }
@@ -53,16 +53,16 @@ export function TasksWidget({ entity: propEntity, contextId, data, onUpdateData 
     inputRef.current?.focus();
   };
 
-  const todoTasks = workspaceTasks.filter(t => !t.completed && t.status !== 'in-progress');
-  const inProgressTasks = workspaceTasks.filter(t => !t.completed && t.status === 'in-progress');
-  const completedTasks = workspaceTasks.filter(t => t.completed);
+  const todoTasks = folderTasks.filter(t => !t.completed && t.status !== 'in-progress');
+  const inProgressTasks = folderTasks.filter(t => !t.completed && t.status === 'in-progress');
+  const completedTasks = folderTasks.filter(t => t.completed);
 
   const today = new Date().toISOString().split('T')[0];
   const grouped = view === 'by-status' ? {
-    Today: workspaceTasks.filter(t => !t.completed && t.dueDate === today && t.status !== 'in-progress'),
-    'To do': workspaceTasks.filter(t => !t.completed && (!t.dueDate || t.dueDate > today) && t.status !== 'in-progress'),
-    'In progress': workspaceTasks.filter(t => !t.completed && t.status === 'in-progress'),
-    Overdue: workspaceTasks.filter(t => !t.completed && t.dueDate && t.dueDate < today && t.status !== 'in-progress'),
+    Today: folderTasks.filter(t => !t.completed && t.dueDate === today && t.status !== 'in-progress'),
+    'To do': folderTasks.filter(t => !t.completed && (!t.dueDate || t.dueDate > today) && t.status !== 'in-progress'),
+    'In progress': folderTasks.filter(t => !t.completed && t.status === 'in-progress'),
+    Overdue: folderTasks.filter(t => !t.completed && t.dueDate && t.dueDate < today && t.status !== 'in-progress'),
   } : null;
 
   const currentTabTasks = activeTab === 'todo'

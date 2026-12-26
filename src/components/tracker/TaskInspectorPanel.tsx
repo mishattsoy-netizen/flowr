@@ -267,7 +267,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
     return 'todo';
   }, [completed, status, dueDate, todayStr]);
 
-  const spaces = useMemo(() => {
+  const folders = useMemo(() => {
     return entities.filter(e => e.type === 'folder' && !e.parentId);
   }, [entities]);
 
@@ -734,7 +734,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     <span className="flex-1">None</span>
                     {!entityId && <Check className="flowr-menu-check" strokeWidth={2.4} />}
                   </button>
-                  {spaces.map(w => {
+                  {folders.map(w => {
                     const WsIcon = getEntityIcon(w.icon);
                     const on = entityId === w.id;
                     return (

@@ -58,8 +58,8 @@ const getRootAncestorId = (entityId: string, currentEntities: Entity[]): string 
 };
 
 /**
- * Top-level folder row — what used to be entity type `workspace`. Nested
- * folders have a parentId; root folders are the sidebar's top-level rows.
+ * Top-level folder row of the sidebar. Subfolders have a parentId; top-level
+ * folders have no parent.
  */
 export function isRootFolder(e?: { type?: string; parentId?: string | null } | null): boolean {
   return !!e && e.type === 'folder' && !e.parentId;
@@ -90,9 +90,9 @@ export function getRedirectedTarget(
   const dragItem = cleanDragId ? entities.find(e => e.id === cleanDragId) : undefined;
 
   // Fix for "highlighting instead of insert line" and "1px gap line disappears":
-  // When dragging a regular item to the top edge of ANY workspace, we ALWAYS want
+  // When dragging a regular item to the top edge of ANY top-level folder, we ALWAYS want
   // to show an insert line at depth 1 (which represents appending to the previous section).
-  // We NEVER want to highlight the previous workspace's deep folders, and we NEVER
+  // We NEVER want to highlight the previous top-level folder's deep subfolders, and we NEVER
   // want to return depth 0 (which would trigger isBlockNesting and hide the line).
   if (targetDepth === 0 && isRootFolder(targetEntity) && (!dragItem || !isRootFolder(dragItem))) {
     return { overId: targetEntity.id, edge: 'top' as Edge, depth: 1 };
@@ -175,7 +175,7 @@ export function AfterFolderSpacer({ folderId, depth, fillRemainingSpace }: { fol
     const isDragWS = dragRoot;
     const minDepth = isDragWS ? 0 : 1;
 
-    // Workspaces can never nest inside another workspace, so the horizontal
+    // Top-level folders can never nest inside another row, so the horizontal
     // depth-picking below doesn't apply — always resolve to "insert after"
     // at the top level regardless of cursor X position.
     let targetDepth = isDragWS ? depth : depth + 1;
@@ -405,14 +405,14 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   const getSortedSiblings = useCallback((targetEntity: Entity) => {
-    const getSectionId = (): 'spaces' | 'unsorted' | null => {
+    const getSectionId = (): 'folders' | 'unsorted' | null => {
       if (targetEntity.parentId && entities.some(p => p.id === targetEntity.parentId)) return null;
-      return isRootFolder(targetEntity) ? 'spaces' : 'unsorted';
+      return isRootFolder(targetEntity) ? 'folders' : 'unsorted';
     };
 
     const getSectionSiblings = () => {
       const sectionId = getSectionId();
-      if (sectionId === 'spaces') {
+      if (sectionId === 'folders') {
         return entities.filter(e =>
           e.type === 'folder' &&
           (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
@@ -749,9 +749,9 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
             const isTargetWS = isRootFolder(redirectedEntity);
 
             if (isDragWS && !isTargetWS) {
-              edge = null; // Cannot drop a workspace onto a regular item
+              edge = null; // Cannot drop a top-level folder onto a regular item
             } else if (!isDragWS && isTargetWS && edge !== 'top') {
-              edge = null; // Regular items can only be dropped at the top edge of a workspace
+              edge = null; // Regular items can only be dropped at the top edge of a top-level folder
             } else if (isDragWS === isTargetWS && (dragEntity.parentId || null) === (redirectedEntity.parentId || null)) {
               const siblingsList = getSortedSiblings(redirectedEntity);
               const dragIdx = siblingsList.findIndex(e => e.id === dragEntityId);
@@ -1067,7 +1067,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       style={style}
       className={cn(
         isRootFolderRow && "rounded-[7px] ",
-        isRootFolderRow && isExpanded && "group/workspace",
+        isRootFolderRow && isExpanded && "group/rootrow",
         "relative group/treeitem flex flex-col gap-[1px]",
         isOver && "z-20"
       )}
@@ -1091,7 +1091,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
                 : isDraggingLocal
                   ? "text-[var(--bone-70)] bg-transparent"
                   : "text-[var(--bone-70)] hover:text-[var(--bone-100)] [&:hover:not(:has(.sidebar-actions:hover))]:bg-[var(--bone-6)]",
-            isRootFolderRow && !isActive && !isDraggingLocal && "group-hover/workspace:text-[var(--bone-100)]",
+            isRootFolderRow && !isActive && !isDraggingLocal && "group-hover/rootrow:text-[var(--bone-100)]",
             isFolderDropTarget && "sidebar-folder-drop-target",
             "text-[15px]",
           )}

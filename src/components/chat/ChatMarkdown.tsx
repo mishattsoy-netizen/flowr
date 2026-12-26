@@ -17,7 +17,7 @@ import { CodeBlock } from './markdown/CodeBlock'
 import { rehypeFade } from './markdown/rehypeFade'
 import { siteNameFor, sourcePillFor } from './markdown/SourcePill'
 
-const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat', 'file']
+const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'skill', 'plugin', 'chat', 'file']
 
 /** Only inline formatting tags are accepted from raw HTML; markdown + math + tables are kept. */
 const SANITIZE_TAGS = [

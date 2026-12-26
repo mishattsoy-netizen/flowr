@@ -71,7 +71,7 @@ export async function POST(req: Request): Promise<Response> {
 Use only the memories listed below. Never invent target ids. Never store secrets (API keys, passwords, tokens).
 Groups: ${groups.join(', ')}.
 Return ONLY a JSON object: {"ops":[{...}]} with at most 5 ops, or {"ops":[]} when no change is needed (a pure question). Each op:
-{"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|workspace|folder","id":null},"ttl_days":null,"reason":"short why"}
+{"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|top-folder|subfolder","id":null},"ttl_days":null,"reason":"short why"}
 - create: new memory; update/merge: target_id required; archive/forget: target_id required.
 - Keep memories short (one idea) and preserve existing facts unless the user asks to change them.
 - If the user asks to forget something, use forget for exact matches; archive if they only want it hidden.

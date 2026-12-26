@@ -22,6 +22,8 @@ Status: in progress (another session is actively editing HeaderBar/store/chatTab
 - Folder context menu → "Hide in task filters" / "Show in task filters" (root folders; shown by default; persisted in `hiddenTaskFilterFolderIds`). Folder/Project page deferred to v2 (see DECISIONS).
 - Live check passed in a real browser against the Flowr-Test vault: Unsorted = notes only, Folders = folders only, Tracker chips default to all folders, hide/show toggle works and survives reload.
 
+- Vocabulary pass: all `space` naming and space/workspace data-field naming removed — sidebar section ids -> `folders`, vault menu source -> `vault`, memory scope `top-folder`/`subfolder`, task frontmatter `folder:` (legacy read-normalized), legacy link kinds `'workspace'`/`'space'` dropped, brain canvas folder naming, tracker/widget names, dead `seedDefaults`/`onboardingSteps`/`handleAddImageToWorkspace` removed. See DECISIONS.md "Vocabulary pass: vault / top folder / subfolder".
+
 ## Remaining
 - Nothing from this list. Legacy `persist` migrations in `store.ts` still mention `spaces`/`spaceId` on purpose (they transform ancient untyped localStorage payloads; those keys are simply ignored now).
 

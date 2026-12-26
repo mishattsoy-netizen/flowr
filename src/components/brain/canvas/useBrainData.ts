@@ -61,7 +61,7 @@ export interface BrainCanvasState {
   edges: BrainCanvasEdge[];
   compiledPreview: string;
   deletedNodes: BrainCanvasNode[];
-  availableWorkspaces: { id: string; title: string }[];
+  availableFolders: { id: string; title: string }[];
   budget: { used: number; limit: number; dropped: string[]; broken: string[] };
   brains: BrainMeta[];
   perNodeTokens: Record<string, number>;
@@ -283,7 +283,7 @@ export function useBrainData() {
   }, [setState, selectedBrainId]);
 
   /** Patch one node in local state immediately, before the server round trip.
-   *  Panel edits (title/priority/tag/lifecycle/workspace) are authoritative on
+   *  Panel edits (title/priority/tag/lifecycle/folder) are authoritative on
    *  the client, so waiting for a refetch + recompile just to see your own
    *  edit is pure latency. The background reload still reconciles tokens. */
   const patchLocalNode = useCallback((nodeId: string, patch: Partial<BrainCanvasNode>) => {

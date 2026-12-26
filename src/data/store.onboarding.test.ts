@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/sync', () => ({
   upsertEntity: vi.fn().mockResolvedValue({ error: null }),
-  upsertWorkspace: vi.fn().mockResolvedValue({ error: null }),
   deleteEntityFromDB: vi.fn().mockResolvedValue({ error: null }),
   upsertTask: vi.fn().mockResolvedValue({ error: null }),
   deleteTaskFromDB: vi.fn().mockResolvedValue({ error: null }),
@@ -20,30 +19,6 @@ vi.mock('@/lib/env', () => ({ isDesktop: () => false }));
 vi.mock('@/lib/persistence', () => ({ saveEntity: vi.fn().mockResolvedValue(undefined) }));
 
 import { useStore } from './store';
-
-describe('seedDefaults', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useStore.setState({ entities: [], defaultsSeeded: false });
-  });
-
-  it('creates exactly one empty, local-only default folder', () => {
-    useStore.getState().seedDefaults();
-    const entities = useStore.getState().entities;
-    expect(entities).toHaveLength(1);
-    expect(entities[0]).toMatchObject({
-      title: 'My Folder',
-      type: 'folder',
-      syncMode: 'local-only',
-    });
-  });
-
-  it('does nothing on a second call (already seeded)', () => {
-    useStore.getState().seedDefaults();
-    useStore.getState().seedDefaults();
-    expect(useStore.getState().entities).toHaveLength(1);
-  });
-});
 
 describe('onboarding tour-seen flags', () => {
   beforeEach(() => {

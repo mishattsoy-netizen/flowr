@@ -13,7 +13,7 @@ export interface BrainSearchItem {
   typeLabel: string;
   preview?: string;
   isMemory?: boolean;
-  isWorkspace?: boolean;
+  isFolder?: boolean;
   typeIcon?: ReactNode;
 }
 
@@ -171,7 +171,7 @@ export function BrainNodeSearchPopover({ nodes, onSelect, onClose }: Props) {
         {matches.map((n, idx) => {
           const Icon = n.isMemory
             ? Brain
-            : n.isWorkspace
+            : n.isFolder
               ? Folder
               : FileText;
           const active = idx === highlight;
@@ -230,12 +230,12 @@ export function toSearchItems(
       title: info?.title ?? 'Untitled',
       typeLabel: info?.isMemory
         ? 'Memory'
-        : info?.variant === 'workspace'
+        : info?.variant === 'folder'
           ? 'Folder'
           : (info?.typeLabel ?? 'Note'),
       preview: info?.preview,
       isMemory: info?.isMemory,
-      isWorkspace: info?.variant === 'workspace' || n.type === 'folder',
+      isFolder: info?.variant === 'folder' || n.type === 'folder',
       typeIcon: info?.typeIcon,
     };
   });

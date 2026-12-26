@@ -5,7 +5,7 @@ import { deleteEntitiesNow } from '@/data/deleteActions';
 import { Trash2 } from 'lucide-react';
 import { Popup, PopupButton } from '@/components/ui/popup';
 
-/** Note / canvas / group / workspace / chat deletion confirmation — Flowr popup style. */
+/** Note / canvas / folder / chat deletion confirmation — Flowr popup style. */
 export function DeleteConfirmModal() {
   const { modal, entities, closeModal, chatConversations } = useStore();
 

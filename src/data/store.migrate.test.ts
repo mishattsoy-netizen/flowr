@@ -4,7 +4,6 @@ import { describe, it, expect, vi } from 'vitest';
 // at module scope, which must not reach the network in the node test environment.
 vi.mock('@/lib/sync', () => ({
   upsertEntity: vi.fn().mockResolvedValue({ error: null }),
-  upsertWorkspace: vi.fn().mockResolvedValue({ error: null }),
   deleteEntityFromDB: vi.fn().mockResolvedValue({ error: null }),
   upsertTask: vi.fn().mockResolvedValue({ error: null }),
   deleteTaskFromDB: vi.fn().mockResolvedValue({ error: null }),
@@ -102,10 +101,10 @@ describe('v26 migration — backfill zIndex from paint order', () => {
 
   it('leaves everything else in the persisted state untouched', () => {
     const entities = [{ id: 'e1', type: 'canvas', name: 'Canvas' }];
-    const state = migrate({ blocks: [block('a1', 'c1')], entities, activeSpaceId: 'ws-1' }, 25);
+    const state = migrate({ blocks: [block('a1', 'c1')], entities, theme: 'light' }, 26);
 
     expect(state.entities).toBe(entities);
-    expect(state.activeSpaceId).toBe('ws-1');
+    expect(state.theme).toBe('light');
   });
 
   it('keeps blocks in their original array order (paint order must not be reshuffled)', () => {

@@ -39,7 +39,6 @@ export function chatsOps(ctx: RepoContext) {
         : {}),
       created: str(data.created) ?? '',
       updated: str(data.updated) ?? '',
-      workspace: str(data.workspace),
       favorite: typeof data.favorite === 'boolean' ? data.favorite : undefined,
       archived: typeof data.archived === 'boolean' ? data.archived : undefined,
       path: pathRel,
@@ -100,7 +99,6 @@ export function chatsOps(ctx: RepoContext) {
       model?: string;
       provider?: string;
       modelId?: string;
-      workspace?: string;
       branchedFrom?: { chatId: string; title: string; turnIndex: number };
     } = {},
   ): Promise<ChatEntity> {
@@ -113,7 +111,6 @@ export function chatsOps(ctx: RepoContext) {
       ...(input.model ? { model: input.model } : {}),
       ...(input.provider ? { model_provider: input.provider } : {}),
       ...(input.modelId ? { model_id: input.modelId } : {}),
-      ...(input.workspace ? { workspace: input.workspace } : {}),
       ...(input.branchedFrom ? { branched_from: input.branchedFrom } : {}),
       created: now,
       updated: now,

@@ -163,7 +163,7 @@ export async function POST(req: Request): Promise<Response> {
       }
       if (editsRaw.scope && typeof editsRaw.scope === 'object') {
         const s = editsRaw.scope as Record<string, unknown>;
-        if (s.type !== 'global' && s.type !== 'workspace' && s.type !== 'folder') return fail(400, 'scope.type is invalid');
+        if (s.type !== 'global' && s.type !== 'top-folder' && s.type !== 'subfolder') return fail(400, 'scope.type is invalid');
         edits.scope = { type: s.type, id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : null };
       }
     }

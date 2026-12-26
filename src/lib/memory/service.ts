@@ -160,7 +160,11 @@ export function normalizeProposal(
         : null;
   if (temporary && !activeUntil) return null;
   const scopeRaw = raw.scope && typeof raw.scope === 'object' ? (raw.scope as Record<string, unknown>) : {};
-  const scopeType = scopeRaw.type === 'workspace' || scopeRaw.type === 'folder' ? scopeRaw.type : 'global';
+  const scopeRawType = scopeRaw.type;
+  const scopeType =
+    scopeRawType === 'top-folder' || scopeRawType === 'workspace' ? 'top-folder'
+    : scopeRawType === 'subfolder' || scopeRawType === 'folder' ? 'subfolder'
+    : 'global';
   const priority = raw.priority === 'low' || raw.priority === 'high' || raw.priority === 'core' ? raw.priority : 'normal';
   return {
     id: newId('p'),

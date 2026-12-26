@@ -14,8 +14,7 @@ function isValidImageSrc(s: string | undefined | null): s is string {
   return /^(data:image\/|https?:\/\/|\/)/.test(trimmed);
 }
 
-export const ChatImage = memo(({ src, alt, description, messageId, onHeightChange, onAddToWorkspace }: { src: string; alt: string; description?: string; messageId?: string; onHeightChange?: () => void; onAddToWorkspace?: () => void }) => {
-  void onAddToWorkspace;
+export const ChatImage = memo(({ src, alt, description, messageId, onHeightChange }: { src: string; alt: string; description?: string; messageId?: string; onHeightChange?: () => void }) => {
   const validSrc = isValidImageSrc(src);
   const [error, setError] = useState(!validSrc);
   // data: URIs are locally available — no network load needed, skip spinner

@@ -4,7 +4,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // (and, via get().entities lookup, would touch sync/supabase if a matching entity existed).
 vi.mock('@/lib/sync', () => ({
   upsertEntity: vi.fn().mockResolvedValue({ error: null }),
-  upsertWorkspace: vi.fn().mockResolvedValue({ error: null }),
   deleteEntityFromDB: vi.fn().mockResolvedValue({ error: null }),
   upsertTask: vi.fn().mockResolvedValue({ error: null }),
   deleteTaskFromDB: vi.fn().mockResolvedValue({ error: null }),

@@ -19,7 +19,7 @@ export interface BrainDetailsPanelProps {
   perNodeTokens: Record<string, number>;
   perNodeCap: number;
   getDisplay: (nodeId: string) => DetailsNodeDisplay | null;
-  workspaceOptions: { id: string; title: string }[];
+  folderOptions: { id: string; title: string }[];
   knownTags?: BrainTagOption[];
   onClose: () => void;
   onFocusNode: (id: string) => void;
@@ -31,11 +31,11 @@ export interface BrainDetailsPanelProps {
   onBreakEdge: (edgeId: string) => void;
   onUpdateTitle: (nodeId: string, title: string) => void;
   onUpdatePriority: (nodeId: string, priority: number) => void;
-  onMoveToWorkspace: (nodeId: string, workspaceId: string | null) => void;
+  onMoveToFolder: (nodeId: string, folderId: string | null) => void;
   onSetBrainOnly?: (nodeId: string, brainOnly: boolean) => void;
   onUpdateTag?: (nodeId: string, tag: { tag_color: string | null; tag_name: string | null }) => void;
   onUpdateLifecycle?: (nodeId: string, life: { active_from: string | null; active_until: string | null }) => void;
-  onEditWorkspaceDescription?: (nodeId: string) => void;
+  onEditFolderDescription?: (nodeId: string) => void;
   className?: string;
 }
 
@@ -152,7 +152,7 @@ export function BrainDetailsPanel({
   perNodeTokens,
   perNodeCap,
   getDisplay,
-  workspaceOptions,
+  folderOptions,
   knownTags,
   onClose,
   onFocusNode,
@@ -164,11 +164,11 @@ export function BrainDetailsPanel({
   onBreakEdge,
   onUpdateTitle,
   onUpdatePriority,
-  onMoveToWorkspace,
+  onMoveToFolder,
   onSetBrainOnly,
   onUpdateTag,
   onUpdateLifecycle,
-  onEditWorkspaceDescription,
+  onEditFolderDescription,
   className,
 }: BrainDetailsPanelProps) {
   // Edge (if any) between the focused node and each other node, for detach.
@@ -216,18 +216,18 @@ export function BrainDetailsPanel({
             perNodeTokens={perNodeTokens}
             perNodeCap={perNodeCap}
             getDisplay={getDisplay}
-            workspaceOptions={workspaceOptions}
+            folderOptions={folderOptions}
             knownTags={knownTags}
             onClose={onClose}
             onOpenEditor={onOpenEditor}
             onSetMode={onSetMode}
             onUpdateTitle={onUpdateTitle}
             onUpdatePriority={onUpdatePriority}
-            onMoveToWorkspace={onMoveToWorkspace}
+            onMoveToFolder={onMoveToFolder}
             onSetBrainOnly={onSetBrainOnly}
             onUpdateTag={onUpdateTag}
             onUpdateLifecycle={onUpdateLifecycle}
-            onEditWorkspaceDescription={onEditWorkspaceDescription}
+            onEditFolderDescription={onEditFolderDescription}
           />
         ) : (
           <ConnectionsMode

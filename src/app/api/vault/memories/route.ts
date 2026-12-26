@@ -66,7 +66,11 @@ export async function POST(req: Request): Promise<Response> {
     const groupHit = groups.find((g) => g.name.toLowerCase() === groupInput.toLowerCase() || g.id.toLowerCase() === groupInput.toLowerCase());
     const priority = typeof body.priority === 'string' && PRIORITIES.has(body.priority) ? (body.priority as MemoryFrontmatter['priority']) : 'normal';
     const scopeRaw = body.scope && typeof body.scope === 'object' ? (body.scope as Record<string, unknown>) : {};
-    const scopeType = scopeRaw.type === 'workspace' || scopeRaw.type === 'folder' ? scopeRaw.type : 'global';
+    const scopeRawType = scopeRaw.type;
+    const scopeType =
+      scopeRawType === 'top-folder' || scopeRawType === 'workspace' ? 'top-folder'
+      : scopeRawType === 'subfolder' || scopeRawType === 'folder' ? 'subfolder'
+      : 'global';
     const lifeRaw = body.lifecycle && typeof body.lifecycle === 'object' ? (body.lifecycle as Record<string, unknown>) : {};
     const temporary = lifeRaw.temporary === true;
     const activeUntil = typeof lifeRaw.active_until === 'string' && lifeRaw.active_until ? lifeRaw.active_until : null;

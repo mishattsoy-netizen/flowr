@@ -351,7 +351,7 @@ export function ContextMenu() {
 
   // Vault switcher menu: load the registered vault folders each time it opens.
   useEffect(() => {
-    if (!contextMenu || contextMenu.source !== 'spaces') return;
+    if (!contextMenu || contextMenu.source !== 'vault') return;
     let cancelled = false;
     vaultClient
       .listVaults()
@@ -412,7 +412,7 @@ export function ContextMenu() {
         let y = contextMenu.y;
 
         // Shift menu upwards if it's the spaces menu (footer trigger)
-        if (contextMenu.source === 'spaces') {
+        if (contextMenu.source === 'vault') {
           y -= (height + padding);
         }
 
@@ -454,11 +454,11 @@ export function ContextMenu() {
   const systemPages = ['dashboard', 'chat', 'tracker'];
   const entity = entities.find(e => e.id === menu.entityId);
   const isSectionMenu = menu.source === 'sidebar-section';
-  const isSpacesMenu = menu.source === 'spaces';
+  const isVaultMenu = menu.source === 'vault';
   const isSidebarToggle = menu.source === 'sidebar-toggle';
   const isSystemMenu = systemPages.includes(menu.entityId as string);
 
-  if (!isSectionMenu && !isSpacesMenu && !isSidebarToggle && !isSystemMenu && !entity) return null;
+  if (!isSectionMenu && !isVaultMenu && !isSidebarToggle && !isSystemMenu && !entity) return null;
 
   const getItems = (): MenuItem[] => {
     if (isSectionMenu) {
@@ -527,7 +527,7 @@ export function ContextMenu() {
       ].filter(item => !item.hidden);
     }
 
-    if (isSpacesMenu) {
+    if (isVaultMenu) {
       return [
         ...(vaultList ?? []).map((v) => ({
           icon: <FolderOpen strokeWidth={2} className="w-4 h-4" />,

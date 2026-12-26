@@ -26,7 +26,7 @@ export interface ChatMessageRecord {
  */
 export type EntityType = 'folder' | 'note' | 'canvas' | 'divider' | 'tag';
 
-export type SidebarSectionId = 'pinned' | 'unsorted' | 'spaces';
+export type SidebarSectionId = 'pinned' | 'unsorted' | 'folders';
 export type SortMode = 'lastModified' | 'alphabetical' | 'manual';
 export type TrackerSortMode = 'manual' | 'automatic' | 'recently_added' | 'priority' | 'alphabetical';
 
@@ -291,7 +291,7 @@ export type ModalType =
   | { kind: 'deleteAllDataConfirm' }
   | { kind: 'deleteAccountConfirm' };
 
-export type EditingSource = 'sidebar' | 'sidebar-section' | 'header' | 'view' | 'favorites' | 'recent' | 'canvas' | 'editor' | 'modal' | 'all-files' | 'folders' | 'spaces' | 'sidebar-toggle' | 'tab';
+export type EditingSource = 'sidebar' | 'sidebar-section' | 'header' | 'view' | 'favorites' | 'recent' | 'canvas' | 'editor' | 'modal' | 'all-files' | 'folders' | 'vault' | 'sidebar-toggle' | 'tab';
 
 export interface PipelineStep {
   chain: string
@@ -559,7 +559,6 @@ export interface AppState {
    *  last modified after this timestamp are new/unsynced and survive absence
    *  from the cloud response; entities last modified before it are dropped. */
   lastSyncCompletedAt: number;
-  defaultsSeeded: boolean;
   onboarding: { tourSeen: boolean; proTourSeen: boolean };
   pendingModeWrites: PendingModeWrite[];
   pendingCompaction: boolean;
@@ -796,7 +795,6 @@ export interface AppState {
   openChatInPage: () => void;
   setInitialSync: (isInitialSync: boolean) => void;
   setLastSyncCompletedAt: (ts: number) => void;
-  seedDefaults: () => void;
   setOnboardingTourSeen: (seen: boolean) => void;
   setOnboardingProTourSeen: (seen: boolean) => void;
 }

@@ -39,7 +39,7 @@ export function TaskCardUI({
   // each drag commit. Select only what this card actually depends on.
   const toggleTask = useStore(s => s.toggleTask);
   const updateTask = useStore(s => s.updateTask);
-  const workspaceName = useStore(s => task.entityId ? s.entities.find(e => e.id === task.entityId)?.title || null : null);
+  const folderName = useStore(s => task.entityId ? s.entities.find(e => e.id === task.entityId)?.title || null : null);
   const isSelected = useStore(s => s.selectedTaskIds.includes(task.id));
   const toggleTaskSelection = useStore(s => s.toggleTaskSelection);
   const openTaskContextMenu = useStore(s => s.openTaskContextMenu);
@@ -215,13 +215,13 @@ export function TaskCardUI({
                 </span>
               </span>
             )}
-            {workspaceName && (
+            {folderName && (
               <span 
                 className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-normal bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
-                title={workspaceName}
+                title={folderName}
               >
                 <span className="text-fade truncate max-w-full">
-                  {workspaceName}
+                  {folderName}
                 </span>
               </span>
             )}

@@ -122,7 +122,7 @@ describe('toolLabels', () => {
     const listed = [
       '- [ ] Study maths — status=todo · priority=high · due=2027-05-20',
       '- [x] Buy cat food — status=done · tags=errands',
-      '- [ ] Fix hinge — status=in-progress · workspace=Home',
+      '- [ ] Fix hinge — status=in-progress · folder=Home',
     ].join('\n')
     expect(taskPillsFor('list_tasks', {}, listed)).toEqual([
       { title: 'Study maths', status: 'todo' },

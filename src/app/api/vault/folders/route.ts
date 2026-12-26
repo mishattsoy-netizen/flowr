@@ -3,7 +3,7 @@ import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http';
 
 export const dynamic = 'force-dynamic';
 
-/** POST /api/vault/folders { path } — create a group/workspace folder on disk (mkdir -p). */
+/** POST /api/vault/folders { path } — create a folder on disk (mkdir -p). */
 export async function POST(req: Request): Promise<Response> {
   try {
     const svc = await getVault();

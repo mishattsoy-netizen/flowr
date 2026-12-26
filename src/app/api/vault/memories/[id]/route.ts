@@ -73,7 +73,7 @@ export async function PATCH(req: Request, ctx: IdContext): Promise<Response> {
     }
     if (body.scope && typeof body.scope === 'object') {
       const s = body.scope as Record<string, unknown>;
-      if (s.type !== 'global' && s.type !== 'workspace' && s.type !== 'folder') return fail(400, 'scope.type is invalid');
+      if (s.type !== 'global' && s.type !== 'top-folder' && s.type !== 'subfolder') return fail(400, 'scope.type is invalid');
       patch.scope = { type: s.type, id: typeof s.id === 'string' && s.id.trim() ? s.id.trim() : null };
     }
     if (body.lifecycle && typeof body.lifecycle === 'object') {

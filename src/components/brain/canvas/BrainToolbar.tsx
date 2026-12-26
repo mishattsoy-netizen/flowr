@@ -80,7 +80,7 @@ export function BrainToolbar({
         </button>
       </Tooltip>
 
-      <Tooltip content="Add an existing note or workspace to the brain (F)">
+      <Tooltip content="Add an existing note or folder to the brain (F)">
         <button
           type="button"
           onClick={onToggleAddExisting}

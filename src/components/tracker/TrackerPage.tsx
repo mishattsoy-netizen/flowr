@@ -745,7 +745,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
 
   // Folder filter chips mirror the sidebar's Folders section (top-level folders),
   // minus folders the user hid from the filter via the folder's context menu.
-  const workspaceFilters = useMemo(() => {
+  const folderFilters = useMemo(() => {
     return entities.filter(e =>
       e.type === 'folder' && !e.parentId && !hiddenEntityIds.includes(e.id) && !e.brainOnly &&
       !hiddenTaskFilterFolderIds.includes(e.id)
@@ -771,8 +771,8 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     active: trackerFilterEntityIds.length === 0 && trackerFilterTags.length === 0,
     onClick: () => { clearTrackerFilterEntityIds(); clearTrackerFilterTags(); },
   });
-  if (workspaceFilters.length > 0) {
-    for (const ws of [{ id: '__unsorted__', title: 'Unsorted', icon: undefined as string | undefined }, ...workspaceFilters]) {
+  if (folderFilters.length > 0) {
+    for (const ws of [{ id: '__unsorted__', title: 'Unsorted', icon: undefined as string | undefined }, ...folderFilters]) {
       const active = trackerFilterEntityIds.length === 1 && trackerFilterEntityIds[0] === ws.id && trackerFilterTags.length === 0;
       chipItems.push({
         key: ws.id, label: ws.title,

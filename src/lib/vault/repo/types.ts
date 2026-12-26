@@ -62,7 +62,6 @@ export interface ChatSummary {
   branched_from?: { chatId: string; title: string; turnIndex: number };
   created: string;
   updated: string;
-  workspace?: string;
   favorite?: boolean;
   archived?: boolean;
   /** Persisted summary of all but the last 2 rounds (/compress or auto-compress). */
@@ -120,7 +119,7 @@ export interface CreateTaskInput {
   priority?: 'low' | 'medium' | 'high' | null;
   due?: string | null;
   end_date?: string | null;
-  workspace?: string | null;
+  folder?: string | null;
   tag?: string | null;
   tags?: string[];
   body?: string;
@@ -134,7 +133,7 @@ export interface UpdateTaskPatch {
   priority?: 'low' | 'medium' | 'high' | null;
   due?: string | null;
   end_date?: string | null;
-  workspace?: string | null;
+  folder?: string | null;
   tag?: string | null;
   body?: string;
 }

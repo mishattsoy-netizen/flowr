@@ -1034,9 +1034,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
         emojiSpan.textContent = iconName; // safe: never parsed as HTML
         iconSpan.appendChild(emojiSpan);
       } else {
-        const FallbackIcon = resolvedType === 'space' || resolvedType === 'workspace'
-          ? getEntityIcon('Box')
-          : resolvedType === 'folder'
+        const FallbackIcon = resolvedType === 'folder'
           ? getEntityIcon('Folder')
           : resolvedType === 'canvas'
           ? getEntityIcon('Frame')
@@ -1250,8 +1248,8 @@ export const BlockRenderer = React.memo(function BlockRenderer({
     const id = parts.slice(2).join(':');
     if (!type || !id) return true;
     const store = useStore.getState();
-    // Legacy `flowr:space:` / `flowr:workspace:` links have no target any more.
-    if (type === 'space' || type === 'workspace') return true;
+    // Only vault entities are link targets (notes, folders, canvases).
+    if (type !== 'note' && type !== 'folder' && type !== 'canvas') return true;
     store.addTab(id);
     return true;
   }, []);

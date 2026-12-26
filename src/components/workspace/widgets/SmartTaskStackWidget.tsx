@@ -379,7 +379,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
         ) : displayTasks.length > 0 ? (
           <div className="space-y-1">
             {displayTasks.map(t => {
-              const workspaceName = entities.find(e => e.id === t.entityId)?.title || null;
+              const folderName = entities.find(e => e.id === t.entityId)?.title || null;
               const isOverdue = isTaskOverdue({ completed: t.completed, dueDate: t.dueDate, endDate: t.endDate });
               return (
                 <div
@@ -432,13 +432,13 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
                         </span>
                       </span>
                     )}
-                    {workspaceName && (
+                    {folderName && (
                       <span
                         className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[11px] font-medium bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[90px]"
-                        title={workspaceName}
+                        title={folderName}
                       >
                         <span className="text-fade truncate max-w-full">
-                          {workspaceName}
+                          {folderName}
                         </span>
                       </span>
                     )}

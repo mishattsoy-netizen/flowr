@@ -49,8 +49,6 @@ export function ChatConversation({ isLoading }: { isLoading?: boolean }) {
     }
   }, [messages.length, isMinLoading, activeChatId, scrollToBottom]);
 
-  const handleAddImageToWorkspace = () => { };
-
   const displayMessages = messages.filter(m => (m.role === 'user' || m.role === 'assistant') && !m.isHidden);
 
   if (isMinLoading) {
@@ -96,7 +94,6 @@ export function ChatConversation({ isLoading }: { isLoading?: boolean }) {
                     isAILoading={idx === displayMessages.length - 1 ? isAILoading : false}
                     isLast={idx === displayMessages.length - 1}
                     scrollToBottom={scrollToBottom}
-                    handleAddImageToWorkspace={handleAddImageToWorkspace}
                     onRegenerate={msg.role === 'assistant' && msg.id ? () => {
                       const lastUser = [...displayMessages.slice(0, idx + 1)].reverse().find(m => m.role === 'user');
                       if (lastUser && msg.id) regenerateAIMessage(msg.id, lastUser.content ?? '', lastUser.attachments);

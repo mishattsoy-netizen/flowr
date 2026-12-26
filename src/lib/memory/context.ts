@@ -8,10 +8,10 @@ import {
 export interface MemorySelectOptions {
   /** Latest user message (plus optional recent text) used for keyword retrieval. */
   query?: string;
-  /** Active workspace name (top-level notes folder) for scoped memories. */
-  workspace?: string | null;
-  /** Active folder path (`notes/<workspace>/<group>` or deeper). */
-  folder?: string | null;
+  /** Active top-level folder name (first segment under notes/) for top-folder-scoped memories. */
+  topFolder?: string | null;
+  /** Active folder path (`notes/<top folder>/<subfolder>` or deeper) for subfolder-scoped memories. */
+  subfolder?: string | null;
   now?: Date;
   /** Memory saving config slice. */
   memory: {
@@ -59,12 +59,12 @@ function isUsable(m: MemoryRecord, now: Date): boolean {
 function inScope(m: MemoryRecord, opts: MemorySelectOptions): boolean {
   const scope = m.scope ?? { type: 'global', id: null };
   if (scope.type === 'global') return true;
-  if (scope.type === 'workspace') {
-    return !!opts.workspace && !!scope.id && scope.id.replace(/\\/g, '/').replace(/^notes\//, '').split('/')[0] === opts.workspace;
+  if (scope.type === 'top-folder') {
+    return !!opts.topFolder && !!scope.id && scope.id.replace(/\\/g, '/').replace(/^notes\//, '').split('/')[0] === opts.topFolder;
   }
-  if (scope.type === 'folder') {
-    if (!opts.folder || !scope.id) return false;
-    const f = opts.folder.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (scope.type === 'subfolder') {
+    if (!opts.subfolder || !scope.id) return false;
+    const f = opts.subfolder.replace(/\\/g, '/').replace(/\/+$/, '');
     const s = scope.id.replace(/\\/g, '/').replace(/\/+$/, '');
     return f === s || f.startsWith(`${s}/`) || s.startsWith(`${f}/`);
   }

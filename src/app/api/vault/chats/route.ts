@@ -17,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
   const svc = await getVault();
   if (!svc) return noVault();
   try {
-    const body = await readJson<{ title?: string; model?: string; provider?: string; modelId?: string; workspace?: string }>(req).catch(() => ({}));
+    const body = await readJson<{ title?: string; model?: string; provider?: string; modelId?: string }>(req).catch(() => ({}));
     return ok(await svc.repo.createChat(body), 201);
   } catch (err) {
     return fromError(err);

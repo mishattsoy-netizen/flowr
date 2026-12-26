@@ -31,26 +31,37 @@ export const NoteFrontmatter = z
   .passthrough();
 export type NoteFrontmatter = z.infer<typeof NoteFrontmatter>;
 
-export const TaskFrontmatter = z
-  .object({
-    id: z.string(),
-    title: z.string(),
-    status: z.enum(['todo', 'in-progress', 'done']).default('todo'),
-    priority: z.enum(['low', 'medium', 'high']).nullish(),
-    due: z.string().nullish(),
-    end_date: z.string().nullish(),
-    include_time: z.boolean().optional(),
-    reminder: z.string().nullish(),
-    workspace: z.string().nullish(),
-    position: z.number().nullish(),
-    tag: z.string().nullish(),
-    color: z.string().nullish(),
-    difficulty: z.number().nullish(),
-    created: z.string(),
-    completed_at: z.string().nullish(),
-    updated: z.string(),
-  })
-  .passthrough();
+export const TaskFrontmatter = z.preprocess(
+  (v) => {
+    // Legacy task files stored the task's top folder under `workspace`; normalize to `folder` on read.
+    if (v && typeof v === 'object' && 'workspace' in (v as Record<string, unknown>)) {
+      const { workspace, ...rest } = v as Record<string, unknown>;
+      return { ...rest, folder: rest.folder ?? workspace };
+    }
+    return v;
+  },
+  z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      status: z.enum(['todo', 'in-progress', 'done']).default('todo'),
+      priority: z.enum(['low', 'medium', 'high']).nullish(),
+      due: z.string().nullish(),
+      end_date: z.string().nullish(),
+      include_time: z.boolean().optional(),
+      reminder: z.string().nullish(),
+      /** Name of the top-level folder the task belongs to (matches the entity's top folder). */
+      folder: z.string().nullish(),
+      position: z.number().nullish(),
+      tag: z.string().nullish(),
+      color: z.string().nullish(),
+      difficulty: z.number().nullish(),
+      created: z.string(),
+      completed_at: z.string().nullish(),
+      updated: z.string(),
+    })
+    .passthrough(),
+);
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatter>;
 
 const ConnectorSide = z.enum(['top', 'right', 'bottom', 'left']);
@@ -101,10 +112,22 @@ export const MemoryFrontmatter = z
     /** Pinned / core entries feed the always-on core profile. */
     pinned: z.boolean().default(false),
     scope: z
-      .object({
-        type: z.enum(['global', 'workspace', 'folder']).default('global'),
-        id: z.string().nullish(),
-      })
+      .preprocess(
+        (v) => {
+          // Legacy scope values: 'workspace' → 'top-folder' (matches a top-level folder
+          // name), 'folder' → 'subfolder' (matches a folder path).
+          if (v && typeof v === 'object') {
+            const o = v as Record<string, unknown>;
+            const type = o.type === 'workspace' ? 'top-folder' : o.type === 'folder' ? 'subfolder' : o.type;
+            return { ...o, type };
+          }
+          return v;
+        },
+        z.object({
+          type: z.enum(['global', 'top-folder', 'subfolder']).default('global'),
+          id: z.string().nullish(),
+        }),
+      )
       .default({ type: 'global', id: null }),
     lifecycle: z
       .object({

@@ -28,7 +28,7 @@ export interface DetailsNodeDisplay {
   title: string;
   preview?: string;
   priority: number;
-  workspaceLabel: string;
+  folderLabel: string;
   typeIcon?: React.ReactNode;
   brainOnly?: boolean;
   description?: string | null;
@@ -46,18 +46,18 @@ export interface DetailsModeProps {
   perNodeTokens: Record<string, number>;
   perNodeCap: number;
   getDisplay: (nodeId: string) => DetailsNodeDisplay | null;
-  workspaceOptions: { id: string; title: string }[];
+  folderOptions: { id: string; title: string }[];
   knownTags?: BrainTagOption[];
   onClose: () => void;
   onOpenEditor: (refId: string) => void;
   onSetMode: (m: 'details' | 'connections') => void;
   onUpdateTitle: (nodeId: string, title: string) => void;
   onUpdatePriority: (nodeId: string, priority: number) => void;
-  onMoveToWorkspace: (nodeId: string, workspaceId: string | null) => void;
+  onMoveToFolder: (nodeId: string, folderId: string | null) => void;
   onSetBrainOnly?: (nodeId: string, brainOnly: boolean) => void;
   onUpdateTag?: (nodeId: string, tag: { tag_color: string | null; tag_name: string | null }) => void;
   onUpdateLifecycle?: (nodeId: string, life: { active_from: string | null; active_until: string | null }) => void;
-  onEditWorkspaceDescription?: (nodeId: string) => void;
+  onEditFolderDescription?: (nodeId: string) => void;
 }
 
 // Same palette as TaskInspectorPanel / TaskContextMenu COLORS.
@@ -282,30 +282,30 @@ export function DetailsMode({
   perNodeTokens,
   perNodeCap,
   getDisplay,
-  workspaceOptions,
+  folderOptions,
   knownTags = [],
   onClose,
   onOpenEditor,
   onSetMode,
   onUpdateTitle,
   onUpdatePriority,
-  onMoveToWorkspace,
+  onMoveToFolder,
   onSetBrainOnly,
   onUpdateTag,
   onUpdateLifecycle,
-  onEditWorkspaceDescription,
+  onEditFolderDescription,
 }: DetailsModeProps) {
   const node = nodes.find(n => n.id === focusedNodeId);
   const display = getDisplay(focusedNodeId);
-  const isWorkspace = node?.type === 'folder';
+  const isFolder = node?.type === 'folder';
   const isSection = node?.type === 'section';
   const isEntity = node?.type === 'entity' || node?.type === 'memory';
-  // Memory notes aren't filed in a workspace — hide that row in details.
+  // Memory notes aren't filed in a folder — hide that row in details.
   const isMemory = node?.type === 'memory' || !!display?.brainOnly;
-  const used = isWorkspace
+  const used = isFolder
     ? (display?.description?.length ?? 0)
     : (perNodeTokens[focusedNodeId] ?? 0);
-  const cap = isWorkspace ? 500 : (perNodeCap > 0 ? perNodeCap : 2000);
+  const cap = isFolder ? 500 : (perNodeCap > 0 ? perNodeCap : 2000);
   const pct = Math.min(100, Math.round((used / Math.max(cap, 1)) * 100));
 
   const edgeCount = useMemo(
@@ -446,10 +446,10 @@ export function DetailsMode({
 
       <div className="mx-3.5 h-px bg-[var(--bone-10)]" />
 
-      {/* Field rows — section: title only (no rows). workspace / entity differ. */}
+      {/* Field rows — section: title only (no rows). folder / entity differ. */}
       {!isSection && (
       <div className="flex flex-col gap-0 px-3.5 py-2">
-        {/* Priority — entity + workspace */}
+        {/* Priority — entity + folder */}
         <div className="flex items-center gap-2.5 h-9">
           <Flag className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-35 shrink-0" strokeWidth={2} />
           <span className="flex-1 text-[13px] text-[var(--bone-70)]">Priority</span>
@@ -562,7 +562,7 @@ export function DetailsMode({
         )}
 
         {/* Custom tag */}
-        {(isEntity || isWorkspace) && (
+        {(isEntity || isFolder) && (
           <TagField
             node={node}
             knownTags={knownTags}
@@ -572,7 +572,7 @@ export function DetailsMode({
         )}
 
         {/* Lifecycle */}
-        {(isEntity || isWorkspace) && (
+        {(isEntity || isFolder) && (
           <div className="flex items-center gap-2.5 h-9">
             <Calendar className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-35 shrink-0" strokeWidth={2} />
             <span className="flex-1 text-[13px] text-[var(--bone-70)]">Lifecycle</span>
@@ -615,7 +615,7 @@ export function DetailsMode({
           </div>
         )}
 
-        {/* Workspace reassign — notes only (not workspace itself, not memory) */}
+        {/* Folder reassign — notes only (not the folder itself, not memory) */}
         {isEntity && !isMemory && (
           <div className="flex items-center gap-2.5 h-9">
             <Folder className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-35 shrink-0" strokeWidth={2} />
@@ -626,7 +626,7 @@ export function DetailsMode({
                   type="button"
                   className="px-2.5 py-1 rounded-[8px] text-[11px] font-medium bg-[var(--bone-10)] text-[var(--bone-70)] border-none outline-none hover:text-[var(--bone-100)] cursor-pointer"
                 >
-                  {display.workspaceLabel || 'Unsorted'}
+                  {display.folderLabel || 'Unsorted'}
                 </button>
               </PopoverTrigger>
               <PopoverContent
@@ -636,22 +636,22 @@ export function DetailsMode({
               >
                 <button
                   type="button"
-                  onClick={() => onMoveToWorkspace(focusedNodeId, null)}
+                  onClick={() => onMoveToFolder(focusedNodeId, null)}
                   className={cn(
                     "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer border-none outline-none transition-none",
-                    !display.workspaceLabel ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
+                    !display.folderLabel ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
                   )}
                 >
                   <span className="truncate">Unsorted</span>
-                  {!display.workspaceLabel && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-2" strokeWidth={2.4} />}
+                  {!display.folderLabel && <Check className="flowr-menu-check w-3 h-3 shrink-0 ml-2" strokeWidth={2.4} />}
                 </button>
-                {workspaceOptions.map(ws => {
-                  const isCurrent = display.workspaceLabel === ws.title;
+                {folderOptions.map(ws => {
+                  const isCurrent = display.folderLabel === ws.title;
                   return (
                     <button
                       key={ws.id}
                       type="button"
-                      onClick={() => onMoveToWorkspace(focusedNodeId, ws.id)}
+                      onClick={() => onMoveToFolder(focusedNodeId, ws.id)}
                       className={cn(
                         "w-full px-3 py-1.5 rounded-[8px] text-left text-[13px] font-medium flex items-center justify-between cursor-pointer border-none outline-none transition-none",
                         isCurrent ? "bg-[var(--bone-6)] text-[var(--bone-100)]" : "text-[var(--bone-70)] hover:bg-[var(--bone-5)]"
@@ -684,8 +684,8 @@ export function DetailsMode({
         <button
           type="button"
           onClick={() => {
-            if (isWorkspace && node.ref_id) {
-              onEditWorkspaceDescription?.(focusedNodeId);
+            if (isFolder && node.ref_id) {
+              onEditFolderDescription?.(focusedNodeId);
               return;
             }
             if (node.ref_id && (node.type === 'entity' || node.type === 'memory')) {
@@ -694,7 +694,7 @@ export function DetailsMode({
           }}
           disabled={
             isSection
-            || !(node.ref_id && (isEntity || isWorkspace))
+            || !(node.ref_id && (isEntity || isFolder))
           }
           className={cn(
             "relative flex-1 h-9 rounded-[var(--radius-medium)] bg-[var(--app-dark)] text-[13px] font-medium text-[var(--bone-90)] border-none outline-none transition-all hover:brightness-110 cursor-pointer",
@@ -703,7 +703,7 @@ export function DetailsMode({
           style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}
         >
           <div className="flex items-center justify-center gap-2 pointer-events-none">
-            {isWorkspace ? 'Edit description' : 'Open editor'}
+            {isFolder ? 'Edit description' : 'Open editor'}
             <FileText className="w-3.5 h-3.5 text-[var(--bone-100)] opacity-60" strokeWidth={2} />
           </div>
         </button>

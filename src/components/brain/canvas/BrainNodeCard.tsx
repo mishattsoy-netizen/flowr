@@ -24,9 +24,9 @@ export interface NodeDisplayInfo {
   typeLabel?: string;
   /** Budget token cost for this node; undefined for sections/broken refs. */
   tokenCount?: number;
-  /** Workspace cards use a compact layout: icon + large title, no meta header. */
-  variant?: 'default' | 'workspace';
-  /** Child counts for workspace cards, e.g. { count: 3, label: 'Canvas' }. */
+  /** Folder cards use a compact layout: icon + large title, no meta header. */
+  variant?: 'default' | 'folder';
+  /** Child counts for folder cards, e.g. { count: 3, label: 'Canvas' }. */
   childPills?: { count: number; label: string }[];
   tagColor?: string | null;
   /** Custom tag name, rendered as a footer pill in the tag's colour. */
@@ -139,7 +139,7 @@ export function BrainNodeCard({
   const darkSelectFill = !!(connectSelected || multiSelected || selected || edgeHighlight);
   const highlighted = !!(connectSelected || selectedBorder);
 
-  const isWorkspace = display.variant === 'workspace';
+  const isFolder = display.variant === 'folder';
   const tagColor = display.tagColor;
   const isMemory = !!display.isMemory;
   const isDead = !!(display.lifecycleInactive && display.activeUntil
@@ -169,7 +169,7 @@ export function BrainNodeCard({
     const observer = new ResizeObserver(report);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [id, onHeightChange, display.preview, display.title, display.childPills, highlighted, isWorkspace]);
+  }, [id, onHeightChange, display.preview, display.title, display.childPills, highlighted, isFolder]);
 
   return (
     <div
@@ -226,8 +226,8 @@ export function BrainNodeCard({
         onContextMenu(e);
       }}
     >
-      {isWorkspace ? (
-        /* Workspace: no meta header — large icon + title, then child pills */
+      {isFolder ? (
+        /* Folder: no meta header — large icon + title, then child pills */
         <div className="relative z-[1] shrink-0 pt-4 px-4 pb-1">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 shrink-0 text-[var(--bone-100)] opacity-90 [&>svg]:w-9 [&>svg]:h-9 flex items-center justify-center">
@@ -245,7 +245,7 @@ export function BrainNodeCard({
             <div className="flex items-center justify-between text-[11px] text-[var(--bone-30)] font-medium mb-3">
               {isMemory ? (
                 // Memory notes aren't filed anywhere — the Memory pill IS the
-                // identity line, replacing the type/workspace label entirely.
+                // identity line, replacing the type/folder label entirely.
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold uppercase tracking-wide bg-[var(--tone-purple-soft)] text-[#8B5CF6]">
                   <BrainIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
                   <span className="relative top-px">Memory</span>
@@ -321,8 +321,8 @@ export function BrainNodeCard({
               </span>
             </Tooltip>
           )}
-          {/* Workspace pill, matching TaskCard's workspace chip. */}
-          {display.parentLabel && !isWorkspace && !isMemory && (
+          {/* Folder pill, matching TaskCard's folder chip. */}
+          {display.parentLabel && !isFolder && !isMemory && (
             <Tooltip content={display.parentLabel}>
               <span
                 className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-medium shrink-0 max-w-[90px] bg-[var(--bone-10)] text-[var(--bone-70)]"

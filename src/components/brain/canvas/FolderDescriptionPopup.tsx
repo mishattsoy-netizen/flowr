@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 import { Portal } from '@/components/layout/Portal';
 
-export function WorkspaceDescriptionPopup({
+export function FolderDescriptionPopup({
   initialTitle,
   initialDescription,
   onSave,

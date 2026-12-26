@@ -196,7 +196,7 @@ export function ConnectionsMode({
               )}
             />
             <PairNodeRow
-              display={getDisplay(pairEdge.from_node) ?? { title: 'Untitled', priority: 3, workspaceLabel: '' }}
+              display={getDisplay(pairEdge.from_node) ?? { title: 'Untitled', priority: 3, folderLabel: '' }}
               onOpen={() => { onFocusNode(pairEdge.from_node); onSetMode('details'); }}
               onDetach={() => onBreakEdge(pairEdge.id)}
             />
@@ -246,7 +246,7 @@ export function ConnectionsMode({
               )}
             </div>
             <PairNodeRow
-              display={getDisplay(pairEdge.to_node) ?? { title: 'Untitled', priority: 3, workspaceLabel: '' }}
+              display={getDisplay(pairEdge.to_node) ?? { title: 'Untitled', priority: 3, folderLabel: '' }}
               onOpen={() => { onFocusNode(pairEdge.to_node); onSetMode('details'); }}
               onDetach={() => onBreakEdge(pairEdge.id)}
             />

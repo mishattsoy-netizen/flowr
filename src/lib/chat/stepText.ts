@@ -28,7 +28,7 @@ const NATIVE_KIND: Record<string, VaultRefKind> = {
   skills: 'skill',
 }
 
-const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'workspace', 'skill', 'plugin', 'chat', 'file']
+const REF_KINDS: VaultRefKind[] = ['note', 'task', 'canvas', 'folder', 'brain', 'skill', 'plugin', 'chat', 'file']
 
 function safeDecode(s: string): string {
   try {
@@ -78,7 +78,7 @@ function linkToken(label: string, rawTarget: string): StepToken[] {
     const kindRaw = (slash >= 0 ? rest.slice(0, slash) : rest).toLowerCase()
     const path = slash >= 0 ? rest.slice(slash + 1) : ''
     const kind = (REF_KINDS as string[]).includes(kindRaw) ? (kindRaw as VaultRefKind) : null
-    if (kind && kind !== 'file' && kind !== 'folder' && kind !== 'workspace' && kind !== 'plugin') {
+    if (kind && kind !== 'file' && kind !== 'folder' && kind !== 'plugin') {
       // A link that names a native kind explicitly (flowr:note/…, flowr:canvas/…) — keep the pill.
       const native = refFromPath(path, label)
       if (native.t === 'ref') return [native]

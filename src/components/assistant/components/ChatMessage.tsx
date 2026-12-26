@@ -2,7 +2,7 @@
 
 import React, { memo, useState, useRef, useEffect, useMemo, useCallback, createContext, useContext } from 'react';
 import { useTheme } from '@/components/ThemeProvider';
-import { Layout, Copy, ThumbsUp, ThumbsDown, RotateCcw, Paperclip, CornerUpLeft, FileText, File, ClipboardCopy, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, Check, ExternalLink, Folder, Frame, Box, Hash, Globe, Telescope, Image as ImageIcon } from 'lucide-react';
+import { Layout, Copy, ThumbsUp, ThumbsDown, RotateCcw, Paperclip, CornerUpLeft, FileText, File, ClipboardCopy, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, Check, ExternalLink, Folder, Frame, Hash, Globe, Telescope, Image as ImageIcon } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '../../ui/popover';
 import { useStore, generateId } from '@/data/store';
 import type { AIMessage, AIAttachment, EditorBlock } from '@/data/store';
@@ -277,7 +277,7 @@ export const sanitizeContent = (content: string, isAILoading: boolean, isLastMes
   text = text.replace(ALL_TOOLS_FULL_REGEX, "");
 
   // Strip XML tool tags from the UI so the user only sees the final response
-  const XML_TOOLS_REGEX = /<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_workspace_content|read_all_content|web_search|deep_research|generate_image|read_workspace|add_task|edit_canvas|create_canvas|edit_task|create_workspace)[^>]*>([\s\S]*?)<\/\1>|<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_workspace_content|read_all_content|web_search|deep_research|generate_image|read_workspace|add_task|edit_canvas|create_canvas|edit_task|create_workspace)[^>]*\/>/gi;
+  const XML_TOOLS_REGEX = /<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_folder_content|read_all_content|web_search|deep_research|generate_image|read_workspace|add_task|edit_canvas|create_canvas|edit_task|create_workspace)[^>]*>([\s\S]*?)<\/\1>|<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_folder_content|read_all_content|web_search|deep_research|generate_image|read_workspace|add_task|edit_canvas|create_canvas|edit_task|create_workspace)[^>]*\/>/gi;
   text = text.replace(XML_TOOLS_REGEX, "");
 
   // Filter out internal reasoning patterns
@@ -748,7 +748,6 @@ export const getEntityIconReact = (type: string, iconName?: string) => {
     return <span className="font-emoji text-[12px] leading-none text-center">{iconName}</span>
   }
   
-  if (type === 'space' || type === 'workspace') return <Box className="w-3.5 h-3.5 opacity-60" />;
   switch (type) {
     case 'note': return <FileText className="w-3.5 h-3.5 opacity-60" />;
     case 'folder': return <Folder className="w-3.5 h-3.5 opacity-60" />;
@@ -1030,7 +1029,6 @@ export const ChatMessage = memo(({
   isAILoading,
   isLast,
   scrollToBottom,
-  handleAddImageToWorkspace,
   onRegenerate,
   onReply,
   compact = false,
@@ -1040,7 +1038,6 @@ export const ChatMessage = memo(({
   isAILoading: boolean;
   isLast: boolean;
   scrollToBottom: (behavior?: ScrollBehavior) => void;
-  handleAddImageToWorkspace: (url: string) => void;
   onRegenerate?: () => void;
   onReply: (msg: AIMessage) => void;
   compact?: boolean; chatPageMode?: boolean;
@@ -1311,8 +1308,7 @@ export const ChatMessage = memo(({
                   alt="Generated Image"
                   description={description}
                   messageId={msg.id}
-                  onHeightChange={scrollToBottom}
-                  onAddToWorkspace={() => handleAddImageToWorkspace(cleanSrc)}
+                  onHeightChange={scrollToBottom}
                 />
                 {textAfter && <span style={{ fontFamily: 'var(--font-display)', fontWeight: 400, fontSize: compact ? '13.5px' : '17px', letterSpacing: '-0.01em' }}>{renderContentWithStyles(textAfter)}</span>}
               </div>
@@ -1361,13 +1357,8 @@ export const ChatMessage = memo(({
 
         // ── Entity mention pill (flowr:<type>:<id>) ──
         const entityRef = href && typeof href === 'string' && parseEntityHref(href)
-        if (entityRef && ['note','folder','canvas','space','workspace'].includes(entityRef.type)) {
+        if (entityRef && ['note','folder','canvas'].includes(entityRef.type)) {
           const store = useStore.getState()
-          // Legacy `flowr:space:<id>` / `flowr:workspace:<id>` space links have no
-          // target any more (spaces were folded away) — render them as plain text.
-          if (entityRef.type === 'space' || entityRef.type === 'workspace') {
-            return <span>{typeof children === 'string' ? children : ''}</span>
-          }
           const resolvedData = store.entities.find((e) => e.id === entityRef.id)
           const label = resolvedData?.title ?? stripAt(typeof children === 'string' ? children : '')
           const displayType = resolvedData?.type ?? entityRef.type
@@ -1684,8 +1675,7 @@ export const ChatMessage = memo(({
             alt={alt || ''}
             description={msg.image_description}
             messageId={msg.id}
-            onHeightChange={scrollToBottom}
-            onAddToWorkspace={() => handleAddImageToWorkspace(cleanSrc)}
+            onHeightChange={scrollToBottom}
           />
         );
       },
@@ -1714,7 +1704,7 @@ export const ChatMessage = memo(({
         </td>
       ),
     };
-  }, [scrollToBottom, handleAddImageToWorkspace, isAILoading, targetContent]);
+  }, [scrollToBottom, isAILoading, targetContent]);
 
   async function submitFeedback(value: 'like' | 'dislike') {
     if (feedbackState === value) return
@@ -1937,8 +1927,7 @@ export const ChatMessage = memo(({
                                   alt={imgMatch[1] || 'Generated Image'}
                                   description={description}
                                   messageId={msg.id}
-                                  onHeightChange={scrollToBottom}
-                                  onAddToWorkspace={() => handleAddImageToWorkspace(cleanSrc)}
+                                  onHeightChange={scrollToBottom}
                                 />
                               );
                             }
@@ -1978,7 +1967,7 @@ export const ChatMessage = memo(({
                           const actionName = String((tr as any).tool || tr.type || '')
                           const isTask = tr.type === 'task' || (tr.id && tr.id.startsWith('task-'))
                           const isCanvas = tr.type === 'canvas' || (tr.id && tr.id.startsWith('canvas-'))
-                          const isFolder = tr.type === 'folder' || tr.type === 'workspace' || (tr.id && (tr.id.startsWith('folder-') || tr.id.startsWith('workspace-')))
+                          const isFolder = tr.type === 'folder' || (tr.id && tr.id.startsWith('folder-'))
 
                           let actionText: string
                           if (actionName === 'create_content') {

@@ -163,7 +163,7 @@ const NAV: NavGroup[] = [
         terms: [
           "Vault folder", "Data folder", "Vaults", "Add or create a vault", "Vault files", "Files",
           "Disk space", "Storage", "Search index", "Rebuild index", "Config file",
-          "Clear local workspace cache", "Cache", "Shell", "Approval mode", "Allowed commands",
+          "Clear local cache", "Cache", "Shell", "Approval mode", "Allowed commands",
           "Denied commands", "Shell command timeout", "Timeout", "Shell log", "Export diagnostics",
           "Maintenance", "Reliability",
         ],

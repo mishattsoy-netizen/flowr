@@ -28,7 +28,7 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'update_tasks',
       description:
-        'Batch update several tasks at once (status, done, priority, due, end_date, workspace, tag, body). Pass `tasks` — an array of task titles (or ids); titles are matched exactly first, then by a unique substring.',
+        'Batch update several tasks at once (status, done, priority, due, end_date, folder, tag, body). Pass `tasks` — an array of task titles (or ids); titles are matched exactly first, then by a unique substring.',
       parameters: {
         type: 'object',
         required: ['tasks'],
@@ -40,7 +40,7 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
           priority: { type: ['string', 'null'], enum: [...PRIORITIES, null] },
           due: { type: ['string', 'null'], description: 'Due date YYYY-MM-DD or null to clear.' },
           end_date: { type: ['string', 'null'] },
-          workspace: { type: ['string', 'null'] },
+          folder: { type: ['string', 'null'], description: 'Top-level folder name the task belongs to, or null to clear.' },
           tag: { type: ['string', 'null'] },
           body: { type: ['string', 'null'], description: 'Task notes (markdown) or null.' },
         },
@@ -61,8 +61,8 @@ export function batchTools(repo: VaultRepo): ToolDef[] {
         if (due !== undefined) patch.due = due
         const endDate = nullableStr(args, 'end_date')
         if (endDate !== undefined) patch.end_date = endDate
-        const workspace = nullableStr(args, 'workspace')
-        if (workspace !== undefined) patch.workspace = workspace
+        const folder = nullableStr(args, 'folder')
+        if (folder !== undefined) patch.folder = folder
         const tag = nullableStr(args, 'tag')
         if (tag !== undefined) patch.tag = tag
         const body = nullableStr(args, 'body')

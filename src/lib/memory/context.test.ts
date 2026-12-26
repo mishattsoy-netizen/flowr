@@ -55,8 +55,8 @@ describe('selectMemories — core profile, retrieval, scopes, lifecycle, budget'
   const pinned = mem({ id: 'm_00000001', title: 'Direct communication', body: 'Prefers short answers with no filler.', pinned: true })
   const core = mem({ id: 'm_00000002', title: 'Answers in English', body: 'Default language is English.', priority: 'core' })
   const pref = mem({ id: 'm_00000003', title: 'Design taste', body: 'Likes Swiss typography, restrained palettes and bold grids.' })
-  const ws = mem({ id: 'm_00000004', title: 'Flowr work rule', body: 'In Flowr always run tests before commit.', scope: { type: 'workspace', id: 'Flowr' } })
-  const folder = mem({ id: 'm_00000005', title: 'Trading folder note', body: 'Trading journal uses risk first sizing.', scope: { type: 'folder', id: 'notes/Flowr/Trading' } })
+  const ws = mem({ id: 'm_00000004', title: 'Flowr work rule', body: 'In Flowr always run tests before commit.', scope: { type: 'top-folder', id: 'Flowr' } })
+  const folder = mem({ id: 'm_00000005', title: 'Trading folder note', body: 'Trading journal uses risk first sizing.', scope: { type: 'subfolder', id: 'notes/Flowr/Trading' } })
   const archived = mem({ id: 'm_00000006', title: 'Old design rule', body: 'Design uses neon gradients.', status: 'archived' })
   const expired = mem({
     id: 'm_00000007',
@@ -112,7 +112,7 @@ describe('selectMemories — core profile, retrieval, scopes, lifecycle, budget'
     expect(sel.core.length).toBe(2)
   })
 
-  it('respects workspace and folder scopes', () => {
+  it('respects top-folder and subfolder scopes', () => {
     const noCtx = selectMemories(all, { memory: baseMemory, contextWindow: 64000, now: NOW, query: 'flowr tests commit design' })
     expect(noCtx.retrieved.map((m) => m.id)).not.toContain('m_00000004')
     const withWs = selectMemories(all, {
@@ -120,7 +120,7 @@ describe('selectMemories — core profile, retrieval, scopes, lifecycle, budget'
       contextWindow: 64000,
       now: NOW,
       query: 'flowr tests commit',
-      workspace: 'Flowr',
+      topFolder: 'Flowr',
     })
     expect(withWs.retrieved.map((m) => m.id)).toContain('m_00000004')
     const withFolder = selectMemories(all, {
@@ -128,7 +128,7 @@ describe('selectMemories — core profile, retrieval, scopes, lifecycle, budget'
       contextWindow: 64000,
       now: NOW,
       query: 'trading risk sizing',
-      folder: 'notes/Flowr/Trading/sub',
+      subfolder: 'notes/Flowr/Trading/sub',
     })
     expect(withFolder.retrieved.map((m) => m.id)).toContain('m_00000005')
     const wrongFolder = selectMemories(all, {
@@ -136,7 +136,7 @@ describe('selectMemories — core profile, retrieval, scopes, lifecycle, budget'
       contextWindow: 64000,
       now: NOW,
       query: 'trading risk sizing',
-      folder: 'notes/Other',
+      subfolder: 'notes/Other',
     })
     expect(wrongFolder.retrieved.map((m) => m.id)).not.toContain('m_00000005')
   })

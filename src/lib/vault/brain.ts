@@ -67,7 +67,7 @@ export async function loadCompileNodes(
           markdown: '',
           description: null,
           noteCount: all.length,
-          taskCount: tasks.filter((t) => t.workspace === folder).length,
+          taskCount: tasks.filter((t) => t.folder === folder).length,
           childTitles: direct.slice(0, 11).map((c) => c.title),
         };
       }

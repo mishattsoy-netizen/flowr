@@ -52,14 +52,14 @@ Public contract for every file Flowr reads and writes. A vault folder must stay 
 ```md
 # Flowr vault
 
-This folder is a Flowr workspace. Everything is plain files. Flowr (the app) is a viewer/editor
+This folder is a Flowr vault. Everything is plain files. Flowr (the app) is a viewer/editor
 over this folder — you do not need it to read or write anything here.
 
 ## Layout
 - notes/**.md            Notes. Markdown body with YAML frontmatter (id, title, tags, created, updated).
 - notes/**/*.flowr.json  Canvas documents (JSON blocks, shapes, arrows). Do not hand-edit unless asked.
 - tasks/*.md             One task per file. Frontmatter: id, title, status (todo|in-progress|done),
-                         priority (low|medium|high), due (YYYY-MM-DD), workspace, tags[].
+                         priority (low|medium|high), due (YYYY-MM-DD), folder, tags[].
                          Today / Overdue are computed from `due` — never write them as status.
 - chats/*.md             Saved conversations. Append new turns as `## User` / `## Flowr` sections.
 - brain/<brain>/*.md     Memory nodes. Frontmatter: id, type (memory|entity|folder|section), label,
@@ -147,7 +147,6 @@ Thumbs.db
 ---
 id: n_8f2a1c04
 title: Hypertech AI Tools & Products Roundup
-workspace: Flowr
 tags: [ai, research]
 created: 2026-07-18T08:08:00Z
 updated: 2026-12-19T10:12:00Z
@@ -158,7 +157,7 @@ updated: 2026-12-19T10:12:00Z
 People are quietly printing cash with free GitHub repos…
 ```
 
-Folders on disk = folders in the sidebar. A "workspace" is a top-level folder under `notes/` (a folder with `workspace: true` in a `_workspace.md`, or declared in frontmatter).
+Folders on disk = folders in the sidebar: a **top folder** is a folder directly under `notes/`, a **subfolder** is any folder nested inside one.
 
 **Task — `tasks/<slug>.md`** (one file per task; kanban column = `status`)
 
@@ -169,7 +168,7 @@ title: Finalize settings page
 status: in-progress        # todo | in-progress | done   (Today/Overdue are computed, never stored)
 priority: high             # low | medium | high
 due: 2026-12-20            # YYYY-MM-DD; optional end: 2026-12-22, include_time: true
-workspace: Flowr           # optional — top-level folder name
+folder: Flowr              # optional — top folder name (legacy files: `workspace`)
 position: 3.5              # float — manual order inside the column
 tags: [flowr, ui]
 created: 2026-07-12T09:00:00Z
@@ -243,7 +242,7 @@ links:
     to_side: left
   - to: b_77c2d4f0
     label: works on
-ref: null                  # optional: note/workspace id this node points at
+ref: null                  # optional: note/folder id this node points at
 tag_name: identity         # optional chip
 tag_color: "#3d7a5a"
 active_from: null          # optional lifecycle window (ISO date)
@@ -332,8 +331,8 @@ Two read-only investigations of HEAD `a5ba7935`. This section is the contract fo
 |---|---|---|
 | `notes/**/<Title>.md` | `Entity` (`store.types.ts:177-208`) + `Entity.content: EditorBlock[]` (`:107-159`) | frontmatter: `id` (= existing Entity id — brain `ref_id` and `[@Title](flowr:type:id)` mentions depend on it), `title`, `icon`, `tags`, `created`/`updated` (from `lastModified`; add real `created` at first write), `font_family`, `brain_only`; body = blocks → markdown. `spaceId`/`parentId`/`sortOrder`/`syncMode` become folder location + `order` + (dropped: syncMode) |
 | `notes/**/<Title>.flowr.json` | canvas `Entity` (background fields on entity) + `AppState.blocks` filtered by `canvasId`, sorted by `zIndex` (`CanvasPage.tsx:199`) | JSON `{formatVersion:1, id, title, background:{color,opacity,pattern,patternOpacity,patternColor}, blocks:[EditorBlock minus canvasId]}` — lossless |
-| `tasks/<slug>.md` | `AppTask` (`store.types.ts:224-249`) | frontmatter: `id, title, status, priority, due` (= `dueDate`), `end_date` (`endDate`), `include_time`, `reminder`, `workspace` (name of top folder from `entityId`), `position` (`position`), `tags`→`tag` (single string), `color`, `difficulty`, `created` (`createdAt`), `completed_at`, `updated`. Body: `note` + `description` + subtasks as `- [ ]` checklist + attachments as `[name](assets/…)` links. `completed` bool ⇄ `status: done`. Columns `today`/`overdue` computed |
-| `chats/YYYY-MM-DD-<slug>.md` | `ChatConversation` + `ChatMessage` (`lib/chat.ts:3-28`), runtime `AIMessage` (`store.types.ts:296-334`) | frontmatter: `id, title, model, created, updated, workspace` (optional), `favorite`, `archived`. Body: `## User` / `## Flowr` sections; attachments → `[name](assets/…)`; `toolResults`/`citations`/`pipelineSteps` as HTML comments after the turn (`<!-- tool: … -->`, `<!-- citations: … -->`); the old `<!-- ATTACHMENTS_JSON -->` smuggling is dropped (real links now) |
+| `tasks/<slug>.md` | `AppTask` (`store.types.ts:224-249`) | frontmatter: `id, title, status, priority, due` (= `dueDate`), `end_date` (`endDate`), `include_time`, `reminder`, `folder` (name of top folder from `entityId`), `position` (`position`), `tags`→`tag` (single string), `color`, `difficulty`, `created` (`createdAt`), `completed_at`, `updated`. Body: `note` + `description` + subtasks as `- [ ]` checklist + attachments as `[name](assets/…)` links. `completed` bool ⇄ `status: done`. Columns `today`/`overdue` computed |
+| `chats/YYYY-MM-DD-<slug>.md` | `ChatConversation` + `ChatMessage` (`lib/chat.ts:3-28`), runtime `AIMessage` (`store.types.ts:296-334`) | frontmatter: `id, title, model, created, updated`, `favorite`, `archived`. Body: `## User` / `## Flowr` sections; attachments → `[name](assets/…)`; `toolResults`/`citations`/`pipelineSteps` as HTML comments after the turn (`<!-- tool: … -->`, `<!-- citations: … -->`); the old `<!-- ATTACHMENTS_JSON -->` smuggling is dropped (real links now) |
 | `brain/<brain>/<slug>.md` | `BrainNodeRow` (`brainTypes.ts:11-37`), client mirror `BrainCanvasNode` (`useBrainData.ts:19-71`), UI writable fields whitelist (`brainStore.ts:458-461`) | frontmatter: `id, type, label, priority, pinned, enabled, position{x,y}, ref` (= `ref_id`), `section_id`, `tag_name`, `tag_color`, `active_from`, `active_until`, `created_by`, `created`, `updated`, `links[]`. Body = `content`. Edge label + `from_side`/`to_side` live on the link entry; edge id derived `<from>__<to>` |
 | `skills/<name>/SKILL.md` | new (Agent Skills standard) | unchanged from §5.4 |
 | `plugins/<name>/plugin.yaml` | new | unchanged from §5.4 |

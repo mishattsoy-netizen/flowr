@@ -254,7 +254,7 @@ Do not duplicate anything already in Known memories or PENDING proposals.
 One idea per memory, short and specific (title + 1-3 sentences). Reuse/update an existing memory when it already covers the fact.
 Groups available: ${input.groups.join(', ')}.
 Return ONLY a JSON object: {"ops":[{...}]} with at most ${input.maxOps ?? 4} memory ops plus at most ONE skill op. A memory op:
-{"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|workspace|folder","id":null},"ttl_days":null,"reason":"short why"}
+{"op":"create|update|merge|archive|forget","target_id":null or existing id,"title":"...","body":"...","group":"...","tags":["..."],"priority":"low|normal|high","pinned":false,"scope":{"type":"global|top-folder|subfolder","id":null},"ttl_days":null,"reason":"short why"}
 - update/merge require target_id; use merge when combining a new fact into an existing memory.
 - ttl_days only for clearly temporary facts (otherwise null).
 - A skill op (rare, at most one): {"op":"skill","name":"kebab-case-slug","description":"Use when … (single line, 300 characters max, no colon)","body":"full Markdown body","reason":"short why"}

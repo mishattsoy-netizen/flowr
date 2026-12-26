@@ -21,7 +21,7 @@ interface BrainState {
   brainId: string;
   nodes: BrainNode[]; edges: BrainEdge[]; compiledPreview: string;
   deletedNodes: BrainNode[];
-  availableWorkspaces: { id: string; title: string }[];
+  availableFolders: { id: string; title: string }[];
   budget: { used: number; limit: number; dropped: string[]; broken: string[] };
   brains: BrainMeta[];
 }
@@ -229,7 +229,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
               )}
 
               {/* Add folder picker (spec §8: pick folder/entity or write a memory) */}
-              {state && state.availableWorkspaces.length > 0 && (
+              {state && state.availableFolders.length > 0 && (
                 <div className="flex items-center gap-2 pt-2">
                   <select
                     defaultValue=""
@@ -242,7 +242,7 @@ export function BrainPanel({ onClose }: { onClose: () => void }) {
                     }}
                     className="flex-1 bg-[var(--app-dark)] border border-[var(--bone-10)] rounded-[10px] px-3 py-2 text-[12px] text-[var(--bone-70)] outline-none">
                     <option value="" disabled>Add a folder to the brain…</option>
-                    {state.availableWorkspaces
+                    {state.availableFolders
                       .filter(w => !state.nodes.some(n => n.ref_id === w.id))
                       .map(w => <option key={w.id} value={w.id}>{w.title}</option>)}
                   </select>

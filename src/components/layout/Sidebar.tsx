@@ -283,8 +283,8 @@ function TrackerFolderItem({
             hasTags && "group-hover:opacity-0"
           )}>
             {(() => {
-              const WorkspaceIcon = getEntityIcon(ws.icon);
-              return <WorkspaceIcon strokeWidth={2} className="w-[18px] h-[18px]" />;
+              const RootFolderIcon = getEntityIcon(ws.icon);
+              return <RootFolderIcon strokeWidth={2} className="w-[18px] h-[18px]" />;
             })()}
           </div>
 
@@ -582,7 +582,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const [isChatPinnedCollapsed, setIsChatPinnedCollapsed] = useState(false);
   const [isFoldersCollapsed, setIsFoldersCollapsed] = useState(false);
   const [isUnsortedCollapsed, setIsUnsortedCollapsed] = useState(false);
-  const [sectionOrder] = useState(['favorites', 'unsorted', 'spaces']);
+  const [sectionOrder] = useState(['favorites', 'unsorted', 'folders']);
   const [chatEditingId, setChatEditingId] = useState<string | null>(null);
   const [chatEditTitle, setChatEditTitle] = useState('');
   const [chatConfirmDeleteId, setChatConfirmDeleteId] = useState<string | null>(null);
@@ -761,7 +761,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   };
 
   const foldersBase = useMemo(
-    () => sortEntities(entities.filter(e => e.type === 'folder' && !e.parentId && isEntityVisible(e)), 'spaces'),
+    () => sortEntities(entities.filter(e => e.type === 'folder' && !e.parentId && isEntityVisible(e)), 'folders'),
     [entities, isEntityVisible, sidebarSectionSettings]
   );
   const favoriteEntitiesBase = useMemo(
@@ -860,14 +860,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             const freshEntities = useStore.getState().entities;
             const hiddenEntityIds = useStore.getState().hiddenEntityIds;
 
-            const getSectionId = (): 'spaces' | 'unsorted' | null => {
+            const getSectionId = (): 'folders' | 'unsorted' | null => {
               if (targetEntity.parentId && freshEntities.some(p => p.id === targetEntity.parentId)) return null;
-              return isRootFolder(targetEntity) ? 'spaces' : 'unsorted';
+              return isRootFolder(targetEntity) ? 'folders' : 'unsorted';
             };
 
             const getSectionSiblings = () => {
               const sectionId = getSectionId();
-              if (sectionId === 'spaces') {
+              if (sectionId === 'folders') {
                 return freshEntities.filter(e =>
                   e.type === 'folder' &&
                   (!e.parentId || !freshEntities.some(p => p.id === e.parentId)) &&
@@ -1032,7 +1032,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
 
           let newParentId: string | null = entity.parentId;
 
-          if (overId === 'unsorted-container' || overId === 'spaces-container') {
+          if (overId === 'unsorted-container' || overId === 'folders-container') {
             newParentId = null;
           } else if (overEntity) {
             if (overEntity.type === 'folder' && edge === null) {
@@ -1127,7 +1127,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               if (favoriteIds.includes(entityId)) {
                 setSectionSortMode('pinned', 'manual');
               } else if (isRootFolder(entity)) {
-                setSectionSortMode('spaces', 'manual');
+                setSectionSortMode('folders', 'manual');
               } else {
                 setSectionSortMode('unsorted', 'manual');
               }
@@ -1395,7 +1395,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             onClick={(e) => {
               e.stopPropagation();
               const rect = e.currentTarget.getBoundingClientRect();
-              openContextMenu(null, rect.left, rect.top, 'spaces');
+              openContextMenu(null, rect.left, rect.top, 'vault');
             }}
           />
           <RailButton
@@ -1926,7 +1926,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       <div
                         className={cn(
                           "pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-default select-none rounded-[8px] ",
-                          contextMenu?.entityId === 'spaces'
+                          contextMenu?.entityId === 'folders'
                             ? "text-[var(--bone-100)]"
                             : "text-[var(--bone-30)]"
                         )}
@@ -1939,18 +1939,18 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             onClick={(e) => {
                               e.stopPropagation();
                               const rect = e.currentTarget.getBoundingClientRect();
-                              openContextMenu('spaces', rect.right, rect.top, 'sidebar-section');
+                              openContextMenu('folders', rect.right, rect.top, 'sidebar-section');
                             }}
                             className={cn(
                               "btn-sidebar-utility opacity-30 hover:opacity-100",
-                              contextMenu?.entityId === 'spaces' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
+                              contextMenu?.entityId === 'folders' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                             )}
                           >
                             <Settings2 strokeWidth={2} className="w-[18px] h-[18px] rotate-90" />
                           </button>
                         </div>
                       </div>
-                      <DroppableZone id="tracker-spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
+                      <DroppableZone id="tracker-folders-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
                         {foldersBase.map(ws => (
                           <TrackerFolderItem
                             key={ws.id}
@@ -2179,13 +2179,13 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             );
                           }
 
-                          if (sectionId === 'spaces') {
+                          if (sectionId === 'folders') {
                             return (
-                              <div key="spaces" className="flex flex-col gap-[1px]">
+                              <div key="folders" className="flex flex-col gap-[1px]">
                                 <div
                                   className={cn(
                                     "pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-pointer select-none rounded-[8px] ",
-                                    contextMenu?.entityId === 'spaces'
+                                    contextMenu?.entityId === 'folders'
                                       ? "text-[var(--bone-100)]"
                                       : "text-[var(--bone-30)]"
                                   )}
@@ -2233,11 +2233,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         const rect = e.currentTarget.getBoundingClientRect();
-                                        openContextMenu('spaces', rect.right, rect.top, 'sidebar-section');
+                                        openContextMenu('folders', rect.right, rect.top, 'sidebar-section');
                                       }}
                                       className={cn(
                                         "btn-sidebar-utility opacity-30 hover:opacity-100",
-                                        contextMenu?.entityId === 'spaces' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
+                                        contextMenu?.entityId === 'folders' && "!bg-[var(--bone-10)] !text-[var(--bone-100)] !opacity-100"
                                       )}
                                     >
                                       <Settings2 strokeWidth={2} className="w-[18px] h-[18px] rotate-90" />
@@ -2254,7 +2254,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                     <div
                                       className=""
                                     >
-                                      <DroppableZone id="spaces-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
+                                      <DroppableZone id="folders-container" className="flex flex-col gap-[1px] mt-[1px] mb-2">
                                         {displayFolders.map(folder => (
                                           <TreeItem key={folder.id} entity={folder} depth={0} isMultiSelected={selectedSidebarIds.includes(folder.id)} onShiftClick={handleShiftClick} />
                                         ))}
@@ -2343,14 +2343,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               onClick={(e) => {
                 e.stopPropagation();
                 const rect = e.currentTarget.getBoundingClientRect();
-                openContextMenu(null, rect.left, rect.top, 'spaces');
+                openContextMenu(null, rect.left, rect.top, 'vault');
               }}
               className={cn(
                 effectiveCollapsed
                   ? "w-10 h-10 flex items-center justify-center rounded-[var(--radius-8)] text-[var(--bone-100)] opacity-70 hover:opacity-100 hover:bg-[var(--bone-6)] transition-colors border border-transparent"
                   : cn(
                       "flex h-[26px] w-[26px] items-center justify-center rounded-[8px] text-[var(--bone-60)] hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)] transition-colors duration-200",
-                      contextMenu?.source === 'spaces' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
+                      contextMenu?.source === 'vault' && "bg-[var(--hover-bg)] text-[var(--bone-100)]"
                     )
               )}
             >

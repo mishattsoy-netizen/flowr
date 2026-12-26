@@ -283,7 +283,7 @@ export function MemoryDialog({
     const fromIso = temporary && startDate ? startDateIsoFromInput(startDate) : null;
     if (temporary && startDate && !fromIso) return setError('Choose a valid start date.');
     if (scopeType !== 'global' && !scopeId.trim()) {
-      return setError(scopeType === 'workspace' ? 'Name the top-level folder this memory applies to.' : 'Enter the folder path this memory applies to.');
+      return setError(scopeType === 'top-folder' ? 'Name the top-level folder this memory applies to.' : 'Enter the folder path this memory applies to.');
     }
     setBusy('save');
     setError(null);
@@ -538,7 +538,7 @@ export function MemoryDialog({
                   <PopoverTrigger asChild>
                     <button type="button" className={cn(PILL_FILL, 'bg-[var(--bone-10)] text-[var(--bone-70)] hover:text-[var(--bone-100)]')}>
                       <span className="truncate">
-                        {scopeType === 'global' ? 'Everywhere' : scopeType === 'workspace' ? 'Top-level folder' : 'Folder path'}
+                        {scopeType === 'global' ? 'Everywhere' : scopeType === 'top-folder' ? 'Top-level folder' : 'Subfolder path'}
                       </span>
                       <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 opacity-45 transition-transform', scopeOpen && 'rotate-90')} strokeWidth={2} />
                     </button>
@@ -546,8 +546,8 @@ export function MemoryDialog({
                   <PopoverContent className={MENU} align="start" sideOffset={4}>
                     {([
                       { value: 'global', label: 'Everywhere' },
-                      { value: 'workspace', label: 'Top-level folder' },
-                      { value: 'folder', label: 'One folder' },
+                      { value: 'top-folder', label: 'Top-level folder' },
+                      { value: 'subfolder', label: 'Subfolder path' },
                     ] as const).map((opt) => {
                       const active = scopeType === opt.value;
                       return (
@@ -572,14 +572,14 @@ export function MemoryDialog({
               {scopeType !== 'global' && (
                 <ParamTile
                   icon={<Folder className="h-3.5 w-3.5" strokeWidth={2} />}
-                  label={scopeType === 'workspace' ? 'Top-level folder' : 'Folder path'}
+                  label={scopeType === 'top-folder' ? 'Top-level folder' : 'Subfolder path'}
                   className="col-span-2"
                 >
                   <input
-                    aria-label={scopeType === 'workspace' ? 'Top-level folder name' : 'Folder path'}
+                    aria-label={scopeType === 'top-folder' ? 'Top-level folder name' : 'Subfolder path'}
                     value={scopeId}
                     onChange={(e) => setScopeId(e.target.value)}
-                    placeholder={scopeType === 'workspace' ? 'Folder name' : 'notes/Flowr/Group'}
+                    placeholder={scopeType === 'top-folder' ? 'Folder name' : 'notes/Flowr/Subfolder'}
                     className="h-9 w-full rounded-[8px] bg-[var(--bone-10)] px-3 text-[12.5px] font-medium text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-35)]"
                   />
                 </ParamTile>

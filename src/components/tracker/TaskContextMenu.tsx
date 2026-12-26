@@ -140,7 +140,7 @@ export function TaskContextMenu({
   const columnSortMode = menu ? trackerColumnSortModes[menu.column] || 'manual' : 'manual';
 
   // All top-level folders for the assignment submenu.
-  const workspaces = useMemo(() => entities.filter(e => e.type === 'folder' && !e.parentId), [entities]);
+  const folders = useMemo(() => entities.filter(e => e.type === 'folder' && !e.parentId), [entities]);
 
   // All unique task tags for the tag submenu.
   const allTaskTags = useMemo(() => {
@@ -706,18 +706,18 @@ export function TaskContextMenu({
         )}
       </div>
 
-      {/* 5. Workspace → submenu */}
+      {/* 5. Folder (assigned) → submenu */}
       <div
         className="relative"
-        onMouseEnter={() => handleMenuEnter('workspace')}
-        onMouseLeave={() => handleMenuLeave('workspace')}
+        onMouseEnter={() => handleMenuEnter('assigned')}
+        onMouseLeave={() => handleMenuLeave('assigned')}
       >
         <button 
           className={cn(
             "popup-item gap-2.5 w-full justify-between",
-            stuckSubmenu === 'workspace' && "bg-[var(--bone-6)] text-[var(--bone-100)]"
+            stuckSubmenu === 'assigned' && "bg-[var(--bone-6)] text-[var(--bone-100)]"
           )}
-          onClick={(e) => handleMenuClick(e, 'workspace')}
+          onClick={(e) => handleMenuClick(e, 'assigned')}
         >
           <span className="flex items-center gap-2.5">
             <Folder className="w-3.5 h-3.5 shrink-0" />
@@ -725,7 +725,7 @@ export function TaskContextMenu({
           </span>
           {(() => {
             if (!commonEntityId) return null;
-            const ws = workspaces.find(w => w.id === commonEntityId);
+            const ws = folders.find(w => w.id === commonEntityId);
             return ws ? (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium bg-[var(--bone-10)] text-[var(--bone-80)] shrink-0 capitalize max-w-[80px] -mr-1.5">
                 <span className="truncate max-w-full">{ws.title}</span>
@@ -733,7 +733,7 @@ export function TaskContextMenu({
             ) : null;
           })()}
         </button>
-        {activeSubmenu === 'workspace' && (
+        {activeSubmenu === 'assigned' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
             <ScrollFade className="flowr-menu max-h-[240px] overflow-y-auto" data-popup-state="open">
               <button
@@ -750,7 +750,7 @@ export function TaskContextMenu({
                 <span>None</span>
                 {!commonEntityId && <Check className="w-3 h-3 text-[var(--bone-60)] shrink-0" />}
               </button>
-              {workspaces.map(w => {
+              {folders.map(w => {
                 const WsIcon = getEntityIcon(w.icon);
                 return (
                   <button

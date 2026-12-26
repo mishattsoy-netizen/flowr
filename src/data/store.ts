@@ -186,32 +186,12 @@ export const useStore = create<AppState>()(
       syncMode: 'local-only',
       isInitialSync: true,
       lastSyncCompletedAt: 0,
-      defaultsSeeded: false,
       onboarding: { tourSeen: false, proTourSeen: false },
       pendingModeWrites: [],
 
       setInitialSync: (isInitialSync) => set({ isInitialSync }),
       setLastSyncCompletedAt: (lastSyncCompletedAt) => set({ lastSyncCompletedAt }),
 
-      seedDefaults: () => {
-        if (get().defaultsSeeded) return;
-        // A brand-new account gets one real, empty folder — not fake demo
-        // content. syncMode is always 'local-only' here regardless of the
-        // account's tier: it's the only value the #9 RLS migration accepts
-        // unconditionally (supabase/migrations/20260729000000_...), and
-        // addEntity()'s own default for a root entity is 'cloud-only', which
-        // a Free-tier insert would be rejected for.
-        get().addEntity({
-          id: 'default-workspace',
-          title: 'My Folder',
-          type: 'folder',
-          parentId: null,
-          lastModified: Date.now(),
-          icon: 'Folder',
-          syncMode: 'local-only',
-        });
-        set({ defaultsSeeded: true });
-      },
 
       setOnboardingTourSeen: (seen) => {
         set(s => ({ onboarding: { ...s.onboarding, tourSeen: seen } }));
@@ -360,7 +340,7 @@ export const useStore = create<AppState>()(
       sidebarSectionSettings: {
         pinned: { sortMode: 'lastModified', itemLimit: 20 },
         unsorted: { sortMode: 'lastModified', itemLimit: 20 },
-        spaces: { sortMode: 'lastModified', itemLimit: 20 },
+        folders: { sortMode: 'lastModified', itemLimit: 20 },
       },
       trackerColumnSortModes: {
         todo: 'automatic',
@@ -1770,7 +1750,7 @@ export const useStore = create<AppState>()(
             // ====== ZERO-LOOP XML INTERCEPTOR ======
             // Intercept complete XML tool calls from the AI response
             if (lastModel !== 'system' && accumulatedContent) {
-              const xmlRegex = /<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_workspace_content|read_all_content|web_search|deep_research|generate_image)[^>]*>([\s\S]*?)<\/\1>|<(delete_entity|move_entity|read_tasks|read_workspace_content|read_all_content)[^>]*\/>/i;
+              const xmlRegex = /<(create_note|edit_note|delete_entity|move_entity|read_tasks|read_folder_content|read_all_content|web_search|deep_research|generate_image)[^>]*>([\s\S]*?)<\/\1>|<(delete_entity|move_entity|read_tasks|read_folder_content|read_all_content)[^>]*\/>/i;
               const match = accumulatedContent.match(xmlRegex);
               if (match) {
                 const tagFull = match[0];
@@ -1848,11 +1828,11 @@ export const useStore = create<AppState>()(
                       tool: 'read_tasks',
                       success: true,
                     };
-                  } else if (tagName === 'read_workspace_content') {
+                  } else if (tagName === 'read_folder_content') {
                     const entities = get().entities.map(e => ({ id: e.id, title: e.title, type: e.type }));
                     resultObj = { success: true, entities };
                     toolResultItem = {
-                      tool: 'read_workspace_content',
+                      tool: 'read_folder_content',
                       success: true,
                     };
                   } else if (tagName === 'read_all_content') {
@@ -3475,7 +3455,7 @@ export const useStore = create<AppState>()(
                 title: tr.title || 'New Task',
                 status: finalStatus as any,
                 completed: finalStatus === 'done',
-                entityId: tr.assignedWorkspaceId || null,
+                entityId: tr.assignedFolderId || null,
                 dueDate: finalDueDate,
                 endDate: tr.endDate || null,
                 includeTime: tr.includeTime ?? false,
@@ -3705,7 +3685,7 @@ export const useStore = create<AppState>()(
     }),
     {
       name: 'flowr-storage',
-      version: 26,
+      version: 27,
       migrate: (persistedState: any, version: number) => {
         let state = persistedState as any;
         if (typeof state !== 'object' || !state) state = {};
@@ -3719,17 +3699,11 @@ export const useStore = create<AppState>()(
           };
         }
         if (version < 9) {
-          // Phase 4: workspace entity type + widgetLayout on entities + spaceId on tasks
+          // Phase 4: widgetLayout on entities
           if (Array.isArray(state.entities)) {
             state.entities = state.entities.map((e: any) => ({
               ...e,
               widgetLayout: e.widgetLayout ?? undefined,
-            }));
-          }
-          if (Array.isArray(state.tasks)) {
-            state.tasks = state.tasks.map((t: any) => ({
-              ...t,
-              spaceId: t.spaceId ?? null,
             }));
           }
         }
@@ -3738,49 +3712,6 @@ export const useStore = create<AppState>()(
         }
         if (version < 12) {
           // v12: reset stale model IDs (no-op for v15+ users)
-        }
-        if (version < 13) {
-          // Phase 01: introduce Space model — assign all existing entities/tasks to ws-personal
-          if (!Array.isArray(state.spaces) || state.spaces.length === 0) {
-            state = {
-              ...state,
-              spaces: [{
-                id: 'ws-personal',
-                name: 'Personal',
-                type: 'personal',
-                ownerId: null,
-                createdAt: Date.now(),
-              }],
-              activeSpaceId: 'ws-personal',
-            };
-          }
-          if (Array.isArray(state.entities)) {
-            state.entities = state.entities.map((e: any) => ({
-              ...e,
-              spaceId: e.spaceId ?? 'ws-personal',
-            }));
-          }
-          if (Array.isArray(state.tasks)) {
-            state.tasks = state.tasks.map((t: any) => ({
-              ...t,
-              spaceId: t.spaceId ?? 'ws-personal',
-            }));
-          }
-        }
-        if (version < 14) {
-          // Backfill spaceId on any entity or task that is still missing it
-          if (Array.isArray(state.entities)) {
-            state.entities = state.entities.map((e: any) => ({
-              ...e,
-              spaceId: e.spaceId || 'ws-personal',
-            }));
-          }
-          if (Array.isArray(state.tasks)) {
-            state.tasks = state.tasks.map((t: any) => ({
-              ...t,
-              spaceId: t.spaceId || 'ws-personal',
-            }));
-          }
         }
         if (version < 16) {
           if (Array.isArray(state.blocks)) {
@@ -3856,6 +3787,17 @@ export const useStore = create<AppState>()(
               nextIndexByCanvas.set(canvasId, next);
               return { ...b, zIndex: next };
             });
+          }
+        }
+        if (version < 27) {
+          // v27: legacy space-era persisted keys are dropped (spaces/activeSpaceId, spaceId on
+          // entities/tasks) and the sidebar section id 'spaces' is renamed to 'folders'.
+          delete state.spaces;
+          delete state.activeSpaceId;
+          const ss = state.sidebarSectionSettings;
+          if (ss && typeof ss === 'object' && ss.spaces && !ss.folders) {
+            state.sidebarSectionSettings = { ...ss, folders: ss.spaces };
+            delete state.sidebarSectionSettings.spaces;
           }
         }
         return state;
@@ -4007,7 +3949,6 @@ export const useStore = create<AppState>()(
         isTempChat: state.isTempChat,
         pendingNewChat: state.pendingNewChat,
         chatHistoryOpen: state.chatHistoryOpen,
-        defaultsSeeded: state.defaultsSeeded,
         onboarding: state.onboarding,
         lastSyncCompletedAt: state.lastSyncCompletedAt,
         chatInputs: state.chatInputs,

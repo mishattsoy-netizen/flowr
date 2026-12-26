@@ -586,8 +586,8 @@ export function SystemPage() {
 
       <SettingsSection label="Maintenance" tone="danger">
         <SettingsRow
-          title="Clear local workspace cache"
-          description="Remove Flowr’s local app cache and shortcuts in this window, then reload. Files in your vault folder are not deleted."
+          title="Clear local cache"
+          description="Remove Flowr’s local app cache (tabs, layout, shortcuts) and reload. Files in your vault folder are not deleted."
           control={
             <SettingsButton variant="secondary" onClick={() => openModal({ kind: "deleteAllDataConfirm" })}>
               Clear cache…

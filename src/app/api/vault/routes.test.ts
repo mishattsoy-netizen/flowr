@@ -243,7 +243,7 @@ describe('brain routes', () => {
     expect(state.budget.used).toBeGreaterThan(0);
     expect(state.budget.limit).toBe(2000);
     expect(state.perNodeCap).toBe(1000);
-    expect(state.availableWorkspaces).toEqual([]);
+    expect(state.availableFolders).toEqual([]);
 
     await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_edge', edge_id: `${a.id}__${b.id}`, label: 'supports' }));
     await brainRoute.POST(req('/api/vault/brain', 'POST', { action: 'update_node', node_id: a.id, updates: { position: { x: 5, y: 6 } } }));
@@ -424,7 +424,7 @@ describe('first-run folder validation', () => {
   });
 });
 
-describe('folders route (groups/workspaces on disk)', () => {
+describe('folders route (folders on disk)', () => {
   it('creates a folder on disk and lists it in the tree even when empty', async () => {
     await initViaApi();
     const created = await foldersRoute.POST(req('/api/vault/folders', 'POST', { path: 'notes/Clients' }));

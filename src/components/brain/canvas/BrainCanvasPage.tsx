@@ -13,7 +13,7 @@ import { BrainToolbar } from './BrainToolbar';
 import { BrainLeftPanel } from './BrainLeftPanel';
 import { BrainDetailsPanel } from './BrainDetailsPanel';
 import type { DetailsNodeDisplay } from './DetailsMode';
-import { WorkspaceDescriptionPopup } from './WorkspaceDescriptionPopup';
+import { FolderDescriptionPopup } from './FolderDescriptionPopup';
 import { BrainZoomControls } from './BrainZoomControls';
 import { AddExistingEntityPopover } from './AddExistingEntityPopover';
 import { BrainNodeSearchPopover, toSearchItems } from './BrainNodeSearchPopover';
@@ -45,12 +45,12 @@ function previewSnippet(text: string, max = 480): string | undefined {
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).trimEnd();
 }
 
-/** Count direct children of a workspace for footer pills. */
-function workspaceChildPills(
-  workspaceId: string,
+/** Count direct children of a folder for footer pills. */
+function folderChildPills(
+  folderId: string,
   entities: Array<{ id: string; type: string; parentId?: string | null }>,
 ): { count: number; label: string }[] {
-  const children = entities.filter(e => e.parentId === workspaceId);
+  const children = entities.filter(e => e.parentId === folderId);
   const notes = children.filter(e => e.type === 'note').length;
   const canvases = children.filter(e => e.type === 'canvas').length;
   const folders = children.filter(e => e.type === 'folder').length;
@@ -83,9 +83,9 @@ function computeDisplayInfo(
 
   const entity = node.ref_id ? entities.find(e => e.id === node.ref_id) : null;
   const parentEntity = entity?.parentId ? entities.find(e => e.id === entity.parentId) : null;
-  const isWorkspace = node.type === 'folder' || entity?.type === 'folder';
+  const isFolder = node.type === 'folder' || entity?.type === 'folder';
 
-  if (isWorkspace) {
+  if (isFolder) {
     const Icon = getEntityIcon(entity?.icon);
     return {
       typeIcon: <Icon strokeWidth={2} />,
@@ -98,8 +98,8 @@ function computeDisplayInfo(
       preview: undefined,
       priority: node.priority,
       tokenCount: perNodeTokens[node.id],
-      variant: 'workspace',
-      childPills: entity ? workspaceChildPills(entity.id, entities) : [],
+      variant: 'folder',
+      childPills: entity ? folderChildPills(entity.id, entities) : [],
     };
   }
 
@@ -464,14 +464,14 @@ export function BrainCanvasPage() {
       title: info.title,
       preview: info.preview ?? (ent?.description ?? undefined),
       priority: info.priority,
-      workspaceLabel: info.parentLabel,
+      folderLabel: info.parentLabel,
       typeIcon: info.typeIcon,
       brainOnly: ent?.brainOnly === true,
       description: ent?.description ?? null,
     };
   }, [nodeInfos, state?.nodes, entities]);
 
-  const workspaceOptions = useMemo(
+  const folderOptions = useMemo(
     () => entities.filter(e => e.type === 'folder' && !e.parentId).map(e => ({ id: e.id, title: e.title })),
     [entities],
   );
@@ -580,7 +580,7 @@ export function BrainCanvasPage() {
     nodeId: string; entityId: string; title: string; description: string;
   } | null>(null);
 
-  const handleEditWorkspaceDescription = useCallback((nodeId: string) => {
+  const handleEditFolderDescription = useCallback((nodeId: string) => {
     const node = state?.nodes.find(n => n.id === nodeId);
     if (!node?.ref_id) return;
     const ent = entities.find(e => e.id === node.ref_id);
@@ -592,7 +592,7 @@ export function BrainCanvasPage() {
     });
   }, [state?.nodes, entities]);
 
-  const handleSaveWorkspaceDescription = useCallback(async (title: string, description: string) => {
+  const handleSaveFolderDescription = useCallback(async (title: string, description: string) => {
     if (!wsDescEdit) return;
     try {
       // Local entity update (standalone helper — safe if store action missing after HMR)
@@ -612,7 +612,7 @@ export function BrainCanvasPage() {
       // Server brain API path (owner-checked) when available
       try {
         await mutate({
-          action: 'set_workspace_description',
+          action: 'set_folder_description',
           entity_id: wsDescEdit.entityId,
           title,
           description,
@@ -627,17 +627,17 @@ export function BrainCanvasPage() {
       });
       setWsDescEdit(null);
     } catch (e) {
-      logger.error('Failed to save workspace description:', e);
+      logger.error('Failed to save folder description:', e);
     }
   }, [wsDescEdit, mutate]);
 
-  const handleMoveToWorkspace = useCallback(async (nodeId: string, workspaceId: string | null) => {
+  const handleMoveToFolder = useCallback(async (nodeId: string, folderId: string | null) => {
     const node = state?.nodes.find(n => n.id === nodeId);
     if (!node?.ref_id || node.type !== 'entity') return;
     try {
-      moveEntity(node.ref_id, workspaceId);
+      moveEntity(node.ref_id, folderId);
     } catch (e) {
-      logger.error('Failed to move entity to workspace:', e);
+      logger.error('Failed to move entity to folder:', e);
     }
   }, [state?.nodes, moveEntity]);
 
@@ -1125,7 +1125,7 @@ export function BrainCanvasPage() {
       if (!(t instanceof HTMLElement)) return false;
       const tag = t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || t.isContentEditable) return true;
-      // Modals portaled outside the canvas (workspace description, etc.)
+      // Modals portaled outside the canvas (folder description, etc.)
       if (t.closest?.('.canvas-floating-panel')) return true;
       return false;
     };
@@ -1553,7 +1553,7 @@ export function BrainCanvasPage() {
             perNodeTokens={state.perNodeTokens ?? {}}
             perNodeCap={state.perNodeCap ?? 2000}
             getDisplay={getDetailsDisplay}
-            workspaceOptions={workspaceOptions}
+            folderOptions={folderOptions}
             onClose={() => setDetailsPanel(null)}
             onFocusNode={(id) => setDetailsPanel(prev => prev ? { ...prev, focusedNodeId: id, edgeId: undefined } : prev)}
             onOpenEditor={handlePanelOpenEditor}
@@ -1564,21 +1564,21 @@ export function BrainCanvasPage() {
             onBreakEdge={handleBreakEdge}
             onUpdateTitle={handleUpdateTitle}
             onUpdatePriority={handleUpdatePriority}
-            onMoveToWorkspace={handleMoveToWorkspace}
+            onMoveToFolder={handleMoveToFolder}
             knownTags={knownTags}
             onSetBrainOnly={handleSetBrainOnly}
             onUpdateTag={handleUpdateTag}
             onUpdateLifecycle={handleUpdateLifecycle}
-            onEditWorkspaceDescription={handleEditWorkspaceDescription}
+            onEditFolderDescription={handleEditFolderDescription}
           />
         </div>
       )}
 
       {wsDescEdit && (
-        <WorkspaceDescriptionPopup
+        <FolderDescriptionPopup
           initialTitle={wsDescEdit.title}
           initialDescription={wsDescEdit.description}
-          onSave={handleSaveWorkspaceDescription}
+          onSave={handleSaveFolderDescription}
           onCancel={() => setWsDescEdit(null)}
         />
       )}

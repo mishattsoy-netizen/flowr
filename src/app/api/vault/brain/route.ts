@@ -44,7 +44,7 @@ async function buildState(svc: VaultService, requested?: string | null) {
   const graph = await svc.repo.getBrainGraph(brain);
   const compiled = await compileVaultBrain(svc.repo, brain, DEFAULT_BRAIN_CONFIG);
   const tree = svc.repo.listTree();
-  const availableWorkspaces = tree
+  const availableFolders = tree
     .filter((t) => t.kind === 'folder' && t.parent === 'notes')
     .map((t) => ({ id: t.title, title: t.title }));
   const brains = names.map((id) => {
@@ -71,7 +71,7 @@ async function buildState(svc: VaultService, requested?: string | null) {
     })),
     compiledPreview: compiled.compiled,
     deletedNodes: [] as unknown[],
-    availableWorkspaces,
+    availableFolders,
     budget: {
       used: compiled.tokenCount,
       limit: DEFAULT_BRAIN_CONFIG.token_limit,
@@ -292,7 +292,7 @@ export async function POST(req: Request): Promise<Response> {
       }
       case 'switch_active_brain':
       case 'set_brain_only':
-      case 'set_workspace_description':
+      case 'set_folder_description':
       case 'reset_brain_usage':
         return ok({ ok: true });
       case 'brain_usage_stats':

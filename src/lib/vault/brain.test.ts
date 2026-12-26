@@ -34,7 +34,7 @@ describe('brain compile from vault files', () => {
       parentPath: 'notes/Flowr',
       blocks: [{ id: 'b1', type: 'text', content: 'Ship the local vault', style: 'body' } as never],
     });
-    await repo.createTask({ title: 'Write docs', workspace: 'Flowr' });
+    await repo.createTask({ title: 'Write docs', folder: 'Flowr' });
 
     const ws = await repo.addBrainNode('main', { type: 'folder', label: 'Flowr Folder', ref: 'Flowr', priority: 1 });
     const ent = await repo.addBrainNode('main', { type: 'entity', label: 'Work note', ref: note.id, priority: 1 });

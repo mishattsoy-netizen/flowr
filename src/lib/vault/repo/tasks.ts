@@ -53,7 +53,7 @@ export function tasksOps(ctx: RepoContext) {
       priority: input.priority ?? null,
       due: input.due ?? null,
       end_date: input.end_date ?? null,
-      workspace: input.workspace ?? null,
+      folder: input.folder ?? null,
       tag: input.tag ?? null,
       ...(input.tags ? { tags: input.tags } : {}),
       created: now,
@@ -76,7 +76,7 @@ export function tasksOps(ctx: RepoContext) {
     if (patch.priority !== undefined) next.priority = patch.priority;
     if (patch.due !== undefined) next.due = patch.due;
     if (patch.end_date !== undefined) next.end_date = patch.end_date;
-    if (patch.workspace !== undefined) next.workspace = patch.workspace;
+    if (patch.folder !== undefined) next.folder = patch.folder;
     if (patch.tag !== undefined) next.tag = patch.tag;
     if (patch.body !== undefined) next.body = patch.body;
 
