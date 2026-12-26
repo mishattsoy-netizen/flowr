@@ -89,6 +89,7 @@ function geminiCapabilities(model: string): ModelCapabilities {
     pdf: /^gemini-/.test(id) && !legacyTextOnly,
     maxImageCount: 16,
     maxImageBytes: DEFAULT_MAX_IMAGE_BYTES,
+    ...(/^gemini-(1\.5|2|3|4)/.test(model.toLowerCase().replace(/^models\//, '')) ? { contextWindow: 1_048_576 } : {}),
   };
 }
 
@@ -120,9 +121,12 @@ async function lookupOpenRouter(model: string, baseUrl: string): Promise<ModelCa
   }
   const arch = (hit.architecture ?? {}) as Record<string, unknown>;
   const mods = modalityPortal(arch.input_modalities ?? hit.input_modalities);
+  const ctxRaw = typeof hit.context_length === 'number' ? hit.context_length : typeof hit.top_provider === 'object' && hit.top_provider && typeof (hit.top_provider as Record<string, unknown>).context_length === 'number' ? ((hit.top_provider as Record<string, unknown>).context_length as number) : null;
+  const ctx = ctxRaw && ctxRaw >= 1000 && ctxRaw <= 20_000_000 ? Math.round(ctxRaw) : undefined;
   return {
     provider: 'openrouter',
     model,
+    ...(ctx ? { contextWindow: ctx } : {}),
     vision: mods.includes('image'),
     // OpenAI-compatible adapter sends images/PDF files only; video stays gated to native Gemini.
     video: false,
@@ -144,9 +148,16 @@ async function lookupOllama(model: string, baseUrl: string): Promise<ModelCapabi
   // Older Ollama servers: infer vision from projector/multimodal info when capabilities is absent.
   const infoKeys = Object.keys(data?.model_info ?? {}).join(' ').toLowerCase();
   const vision = caps ? caps.includes('vision') : /clip|vision|projector/.test(infoKeys);
+  let ollamaCtx: number | undefined;
+  for (const [k, v] of Object.entries(data?.model_info ?? {})) {
+    if (k.endsWith('.context_length') && typeof v === 'number' && v >= 1000 && v <= 20_000_000) {
+      ollamaCtx = Math.max(ollamaCtx ?? 0, Math.round(v));
+    }
+  }
   return {
     provider: 'ollama',
     model,
+    ...(ollamaCtx ? { contextWindow: ollamaCtx } : {}),
     vision,
     video: false,
     pdf: false,
@@ -185,9 +196,12 @@ async function lookupLmStudio(model: string, lmRoot: string): Promise<ModelCapab
   const rawCaps = hit && Array.isArray((hit as Record<string, unknown>).capabilities)
     ? ((hit as Record<string, unknown>).capabilities as unknown[]).filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
     : []
+  const lmCtxRaw = hit && (typeof hit.loaded_context_length === 'number' ? hit.loaded_context_length : typeof hit.max_context_length === 'number' ? hit.max_context_length : null);
+  const lmCtx = lmCtxRaw && lmCtxRaw >= 1000 && lmCtxRaw <= 20_000_000 ? Math.round(lmCtxRaw) : undefined;
   return {
     provider: 'lmstudio',
     model,
+    ...(lmCtx ? { contextWindow: lmCtx } : {}),
     vision,
     video: false,
     pdf: false,

@@ -19,6 +19,18 @@ function plausible(n: unknown): number | null {
   return Math.round(v)
 }
 
+/** OpenRouter /models is ~1 MB and slow: fetch once, keep the rows for 10 minutes, share across lookups. */
+let catalog: { at: number; rows: Array<{ id?: string; context_length?: number }> } | null = null
+async function openRouterCatalog(): Promise<Array<{ id?: string; context_length?: number }>> {
+  if (catalog && Date.now() - catalog.at < 10 * 60_000) return catalog.rows
+  const j = (await getJson(`${DEFAULT_OPENROUTER}/models`, undefined, 6000)) as {
+    data?: Array<{ id?: string; context_length?: number }>
+  } | null
+  const rows = Array.isArray(j?.data) ? j!.data! : []
+  if (rows.length) catalog = { at: Date.now(), rows }
+  return rows
+}
+
 async function getJson(url: string, init?: RequestInit, timeoutMs = 1500): Promise<unknown | null> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
@@ -73,10 +85,7 @@ async function fetchContextWindow(
   }
 
   if (provider === 'openrouter') {
-    const j = (await getJson(`${DEFAULT_OPENROUTER}/models`)) as {
-      data?: Array<{ id?: string; context_length?: number }>
-    } | null
-    const rows = j?.data ?? []
+    const rows = await openRouterCatalog()
     const want = id.toLowerCase()
     const m = rows.find((x) => (x.id ?? '').toLowerCase() === want)
     return plausible(m?.context_length)
@@ -107,4 +116,5 @@ export async function getModelContextWindow(
 /** Test helper: clear the in-memory window cache. */
 export function clearModelInfoCache(): void {
   cache.clear()
+  catalog = null
 }

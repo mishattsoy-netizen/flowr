@@ -688,7 +688,22 @@ export function Composer(props: ComposerProps) {
   }, [chunk])
 
   const sel: ModelSelection = selection ?? { provider: 'ollama', model: '', effort: null, thinking: null }
-  const cap = useMemo(() => reasoningCapability({ provider: sel.provider, model: sel.model }), [sel.provider, sel.model])
+  const selMeta = cfg?.modelMeta?.[`${sel.provider}:${sel.model}`]
+  const cap = useMemo(() => {
+    const m = selMeta?.reasoningMeta
+    if (m) {
+      return {
+        supported: m.supported,
+        levels: m.levels as ReturnType<typeof reasoningCapability>['levels'],
+        defaultLevel: m.defaultLevel as ReturnType<typeof reasoningCapability>['defaultLevel'],
+        recommendedLevel: m.recommendedLevel as ReturnType<typeof reasoningCapability>['recommendedLevel'],
+        canDisable: m.canDisable,
+        defaultEnabled: m.defaultEnabled,
+        toggleOnly: m.toggleOnly,
+      }
+    }
+    return reasoningCapability({ provider: sel.provider, model: sel.model })
+  }, [sel.provider, sel.model, selMeta])
   const thinkingOn = sel.thinking === null ? cap.defaultEnabled : sel.thinking
   const effort = sel.effort ?? cap.recommendedLevel
   const showPickerIcons = cfg?.model.picker_icons !== false
@@ -1127,7 +1142,7 @@ export function Composer(props: ComposerProps) {
         <ContextRing
           usage={props.usage}
           estimateTokens={props.estimateTokens}
-          window={props.window}
+          window={selMeta?.contextWindow ?? props.window}
           onCompress={props.onCompress}
           compressing={isCompressing}
           disabled={isStreaming}

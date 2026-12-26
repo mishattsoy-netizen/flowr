@@ -41,6 +41,16 @@ export interface ModelPricingState {
   outputPerMillion: number
 }
 
+export interface ReasoningCapabilityState {
+  supported: boolean
+  levels: string[]
+  defaultLevel: string | null
+  recommendedLevel: string | null
+  canDisable: boolean
+  defaultEnabled: boolean
+  toggleOnly: boolean
+}
+
 export interface ModelMetaState {
   input: string[]
   output: string[]
@@ -48,6 +58,8 @@ export interface ModelMetaState {
   reasoning: boolean
   chat: boolean
   pricing?: ModelPricingState | null
+  contextWindow?: number
+  reasoningMeta?: ReasoningCapabilityState
 }
 
 export interface LocalConfigState {

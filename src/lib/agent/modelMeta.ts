@@ -1,5 +1,5 @@
 import type { FlowrConfig } from '@/lib/vault/schemas'
-import { reasoningCapability } from './capabilities'
+import { reasoningCapability, type OpenRouterModelReasoning, type ReasoningCapability } from './capabilities'
 import { capabilityOverrideFor, getModelCapabilities, type CapabilityOverride } from './modelCapabilities'
 
 export interface ModelPricing {
@@ -20,6 +20,10 @@ export interface ModelMeta {
   chat: boolean
   /** USD per 1M tokens when the provider exposes pricing; absent / null = unknown. */
   pricing?: ModelPricing | null
+  /** Provider-reported context window in tokens. */
+  contextWindow?: number
+  /** Reasoning/effort capability (levels, default, toggle) for the composer + settings. */
+  reasoningMeta?: ReasoningCapability
 }
 
 /** Parse OpenRouter's per-token `pricing` object into USD per 1M tokens. */
@@ -87,12 +91,15 @@ export function geminiModelMeta(model: string, override?: CapabilityOverride): M
   if (!nonChat && (DEFAULT_GEMINI_IMAGE.test(id) || /^gemma-/.test(id))) {
     if (DEFAULT_GEMINI_IMAGE.test(id)) input.push('image', 'audio', 'video', 'pdf')
   }
+  const reasoningMeta = reasoningCapability({ provider: 'gemini', model: id })
   const meta: ModelMeta = {
     input: [...new Set(input)],
     output,
     tools: !nonChat && /^(gemini|gemma)/.test(id) && !/^gemma-/.test(id),
-    reasoning: reasoningCapability({ provider: 'gemini', model: id }).supported,
+    reasoning: reasoningMeta.supported,
     chat: !nonChat && input.includes('text') && output.includes('text'),
+    ...(/^gemini-(1\.5|2|3|4)/.test(id) ? { contextWindow: 1_048_576 } : {}),
+    reasoningMeta,
   }
   return applyOverride(meta, override)
 }
@@ -117,6 +124,12 @@ function openRouterMetaFromRow(row: Record<string, unknown>): ModelMeta {
   const inputClean = [...new Set(input.map((m) => (m === 'file' ? 'pdf' : m)))]
   const outputClean = [...new Set(output)]
   const pricing = parseOpenRouterPricing(row.pricing)
+  const ctxRaw = typeof row.context_length === 'number' ? row.context_length : typeof (row.top_provider as Record<string, unknown> | undefined)?.context_length === 'number' ? ((row.top_provider as Record<string, unknown>).context_length as number) : null
+  const contextWindow = ctxRaw && ctxRaw >= 1000 && ctxRaw <= 20_000_000 ? Math.round(ctxRaw) : undefined
+  const reasoningMeta = reasoningCapability(
+    { provider: 'openrouter', model: typeof row.id === 'string' ? row.id : '' },
+    (row.reasoning && typeof row.reasoning === 'object' ? row.reasoning : null) as OpenRouterModelReasoning | null,
+  )
   const meta: ModelMeta = {
     input: inputClean.length ? inputClean : ['text'],
     output: outputClean.length ? outputClean : ['text'],
@@ -124,6 +137,8 @@ function openRouterMetaFromRow(row: Record<string, unknown>): ModelMeta {
     reasoning,
     chat: inputClean.includes('text') && outputClean.includes('text'),
     ...(pricing ? { pricing } : {}),
+    ...(contextWindow ? { contextWindow } : {}),
+    reasoningMeta,
   }
   return meta
 }
@@ -136,12 +151,14 @@ export function fallbackModelMeta(provider: string, model: string, override?: Ca
   const audioOut = /(^|[-_/])(tts|speech|audio-preview)/.test(id)
   const imageOut = /dall-e|image|flux|stable-diffusion/.test(id) && !/vision/.test(id)
   const output = embedding ? ['embedding'] : audioOut ? ['audio'] : imageOut ? ['image'] : ['text']
+  const fbCap = reasoningCapability({ provider, model })
   const meta: ModelMeta = {
     input: ['text'],
     output,
     tools: !embedding && !audioOut && !imageOut,
-    reasoning: /deepseek-r1|qwq|thinking|reasoner|o1|o3|r1/.test(id),
+    reasoning: /deepseek-r1|qwq|thinking|reasoner|o1|o3|r1/.test(id) || fbCap.supported,
     chat: !embedding && !audioOut && !imageOut,
+    reasoningMeta: fbCap,
   }
   return applyOverride(meta, override)
 }

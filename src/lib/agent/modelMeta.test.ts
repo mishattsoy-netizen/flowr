@@ -46,3 +46,18 @@ describe('modelMeta heuristics', () => {
     expect(parseTranscriptionModel('nonsense')).toEqual({ kind: 'local', model: 'base' })
   })
 })
+
+describe('modelMeta context window + reasoning capability for the composer', () => {
+  it('exposes the 1M context window and effort levels for Gemini 3+', () => {
+    const m = geminiModelMeta('gemini-3.5-flash-lite')
+    expect(m.contextWindow).toBe(1_048_576)
+    expect(m.reasoningMeta?.supported).toBe(true)
+    expect(m.reasoningMeta?.levels).toEqual(expect.arrayContaining(['high']))
+  })
+
+  it('keeps fallback meta honest: no invented context window', () => {
+    const m = fallbackModelMeta('openrouter', 'deepseek/deepseek-v4.1-flash-1214')
+    expect(m.contextWindow).toBeUndefined()
+    expect(m.reasoningMeta?.supported).toBe(false)
+  })
+})

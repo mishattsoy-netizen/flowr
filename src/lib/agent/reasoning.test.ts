@@ -319,3 +319,21 @@ describe('loop × reasoning', () => {
     expect(events[events.length - 1]).toEqual({ type: 'done', text: 'Answer', steps: 1 })
   })
 })
+
+describe('OpenRouter reasoning meta (deepseek-v4.1-flash-1214 shape)', () => {
+  it('maps supported_efforts [max, high, low, none] to low/high/max with default high', () => {
+    const cap = reasoningCapability(
+      { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1214' },
+      { supported_efforts: ['max', 'high', 'low', 'none'], default_effort: 'high', default_enabled: true },
+    )
+    expect(cap).toEqual({
+      supported: true,
+      levels: ['low', 'high', 'max'],
+      defaultLevel: 'high',
+      recommendedLevel: 'high',
+      canDisable: true,
+      defaultEnabled: true,
+      toggleOnly: false,
+    })
+  })
+})
