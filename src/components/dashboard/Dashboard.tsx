@@ -47,10 +47,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   const recentEntityIds = useStore(state => state.recentEntityIds);
   const entities = useStore(state => state.entities);
   const allBlocks = useStore(state => state.blocks);
-  const spaces = useStore(state => state.spaces);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);
-  const setActiveSpaceId = useStore(state => state.setActiveSpaceId);
-  const activeSpaceId = useStore(state => state.activeSpaceId);
   const isFullWidth = useStore(state => state.isFullWidth);
   const [recentSort, setRecentSort] = useState<'opened' | 'edited'>('opened');
   const [showSortPicker, setShowSortPicker] = useState(false);
@@ -117,25 +114,15 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   }, []);
 
   const recentEntities = useMemo(() => {
-    const defaultSpace = spaces.find(s => s.isDefault);
     const list = recentEntityIds
       .map(id => entities.find(e => e.id === id))
-      .filter((e): e is Entity => {
-        if (!e || (e.type !== 'note' && e.type !== 'canvas')) return false;
-        const entitySpaceId = e.spaceId || 'ws-personal';
-        // Legacy 'ws-personal' entities visible in the default space
-        if (entitySpaceId === 'ws-personal') {
-          if (defaultSpace) return activeSpaceId === defaultSpace.id;
-          return true;
-        }
-        return entitySpaceId === activeSpaceId;
-      })
+      .filter((e): e is Entity => !!e && (e.type === 'note' || e.type === 'canvas'))
       .slice(0, 10);
     if (recentSort === 'edited') {
       return [...list].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0));
     }
     return list; // 'opened' order is preserved from recentEntityIds
-  }, [recentEntityIds, entities, recentSort, activeSpaceId]);
+  }, [recentEntityIds, entities, recentSort]);
 
   const scrollSlider = (direction: 'left' | 'right') => {
     if (sliderRef.current) {
@@ -148,9 +135,6 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   };
 
   const handleCardClick = (entity: Entity) => {
-    if (entity.spaceId) {
-      setActiveSpaceId(entity.spaceId);
-    }
     setActiveEntityId(entity.id);
   };
 
@@ -297,7 +281,6 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               {recentEntities.map(entity => {
                 const isNote = entity.type === 'note';
                 const Icon = isNote ? FileText : Frame;
-                const ws = entity.spaceId ? spaces.find(w => w.id === entity.spaceId) : null;
                 const parentEntity = entity.parentId ? entities.find(e => e.id === entity.parentId) : null;
                 const locationLabel = parentEntity?.title || 'Unsorted';
 

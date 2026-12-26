@@ -1,7 +1,7 @@
 import type { TreeEntry } from '@/lib/vault/repo';
 import type { TaskEntity } from '@/lib/vault/repo';
 import type { CanvasFile } from '@/lib/vault/canvasFormat';
-import type { AppTask, EditorBlock, Entity, Space, SubTask } from '@/data/store.types';
+import type { AppTask, EditorBlock, Entity, SubTask } from '@/data/store.types';
 import type { CanvasEntity } from './vaultClient';
 import { slugify } from '@/lib/vault/schemas';
 
@@ -9,19 +9,6 @@ import { slugify } from '@/lib/vault/schemas';
  * Pure mappers between vault files (TreeEntry / TaskEntity / CanvasEntity) and
  * the store's shapes (Entity / AppTask / EditorBlock). No I/O in here.
  */
-
-export const VAULT_SPACE_ID = 'vault';
-
-export const VAULT_SPACE: Space = {
-  id: VAULT_SPACE_ID,
-  name: 'Vault',
-  type: 'personal',
-  ownerId: null,
-  createdAt: 0,
-  lastModified: 0,
-  syncMode: 'local-only',
-  isDefault: true,
-};
 
 export const folderEntityId = (path: string) => `folder:${path}`;
 
@@ -36,7 +23,6 @@ export function treeToEntities(tree: TreeEntry[], now: number = Date.now()): Ent
   const base = {
     pairedEntityId: null,
     syncMode: 'local-only' as const,
-    spaceId: VAULT_SPACE_ID,
     lastModified: now,
   };
   const out: Entity[] = [];
@@ -203,7 +189,6 @@ export function taskToAppTask(t: TaskEntity): AppTask {
     description: description || undefined,
     subtasks: subtasks.length ? subtasks : undefined,
     entityId: null,
-    spaceId: VAULT_SPACE_ID,
     syncMode: 'local-only',
   };
 }

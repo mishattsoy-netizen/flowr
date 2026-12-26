@@ -757,11 +757,10 @@ export const getEntityIconReact = (type: string, iconName?: string) => {
   }
 }
 
-export const parseMentions = (contentArray: any[], entities: any[], spaces: any[]) => {
-  const allMentionables = [
-    ...entities.filter(e => ['folder', 'note', 'canvas'].includes(e.type)).map(e => ({ title: e.title, type: e.type, id: e.id, icon: e.icon })),
-    ...spaces.map(w => ({ title: w.name, type: 'space', id: w.id, icon: w.icon || (w.type === 'personal' ? 'User' : 'Box') }))
-  ];
+export const parseMentions = (contentArray: any[], entities: any[]) => {
+  const allMentionables = entities
+    .filter(e => ['folder', 'note', 'canvas'].includes(e.type))
+    .map(e => ({ title: e.title, type: e.type, id: e.id, icon: e.icon }));
   allMentionables.sort((a, b) => (b.title || '').length - (a.title || '').length);
 
   let renderedContent: any[] = contentArray;
@@ -776,31 +775,17 @@ export const parseMentions = (contentArray: any[], entities: any[], spaces: any[
         const newParts: any[] = [];
         subParts.forEach((sub, i) => {
           if (sub === mentionText) {
-            if (item.type === 'space') {
-              newParts.push(
-                <button
-                  key={`${item.id}-${i}`}
-                  className="inline-flex items-center gap-1.5 px-1.5 py-[1px] mx-[1px] rounded-[6px] bg-[var(--bone-6)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] font-medium not-italic tracking-tight text-[13px] align-middle select-all transition-colors cursor-pointer"
-                  style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal' }}
-                  onClick={() => useStore.getState().setActiveSpaceId(item.id)}
-                  title={`Switch to ${item.title}`}
-                >
-                  {getEntityIconReact(item.type, item.icon)}<span>{item.title}</span>
-                </button>
-              );
-            } else {
-              newParts.push(
-                <button
-                  key={`${item.id}-${i}`}
-                  className="inline-flex items-center gap-1.5 px-1.5 py-[1px] mx-[1px] rounded-[6px] bg-[var(--bone-6)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] font-medium not-italic tracking-tight text-[13px] align-middle select-all transition-colors cursor-pointer"
-                  style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal' }}
-                  onClick={() => useStore.getState().addTab(item.id)}
-                  title={`Open ${item.title}`}
-                >
-                  {getEntityIconReact(item.type)}<span>{item.title}</span>
-                </button>
-              );
-            }
+            newParts.push(
+              <button
+                key={`${item.id}-${i}`}
+                className="inline-flex items-center gap-1.5 px-1.5 py-[1px] mx-[1px] rounded-[6px] bg-[var(--bone-6)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] font-medium not-italic tracking-tight text-[13px] align-middle select-all transition-colors cursor-pointer"
+                style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal' }}
+                onClick={() => useStore.getState().addTab(item.id)}
+                title={`Open ${item.title}`}
+              >
+                {getEntityIconReact(item.type)}<span>{item.title}</span>
+              </button>
+            );
           } else {
             newParts.push(sub);
           }
@@ -828,8 +813,7 @@ const UserMessageBubble = ({
   const msgFontWeight = resolvedTheme === 'dark' ? 400 : 500;
 
   const entities = useStore(state => state.entities);
-  const spaces = useStore(state => state.spaces);
-  const renderedTargetContent = useMemo(() => parseMentions([targetContent], entities, spaces), [targetContent, entities, spaces]);
+  const renderedTargetContent = useMemo(() => parseMentions([targetContent], entities), [targetContent, entities]);
 
   return (
     <div className="flex flex-col items-end gap-1.5 max-w-full">
@@ -1338,8 +1322,7 @@ export const ChatMessage = memo(({
 
         // Basic client-side mention replacement for rendering (purely visual)
         const entities = useStore.getState().entities;
-        const spaces = useStore.getState().spaces;
-        const renderedContent = parseMentions(childrenArray, entities, spaces);
+        const renderedContent = parseMentions(childrenArray, entities);
 
         return (
           <div className="mb-2 last:mb-0 break-words !max-w-full !w-full text-[var(--bone-100)]" style={{ fontFamily: 'var(--font-display)', fontWeight: 400, fontSize: compact ? '13.5px' : '17px', letterSpacing: '-0.01em' }}>
@@ -1380,27 +1363,23 @@ export const ChatMessage = memo(({
         const entityRef = href && typeof href === 'string' && parseEntityHref(href)
         if (entityRef && ['note','folder','canvas','space','workspace'].includes(entityRef.type)) {
           const store = useStore.getState()
-          const resolved = store.entities.find((e) => e.id === entityRef.id)
-            || store.spaces.find((s) => s.id === entityRef.id)
-          // Normalize: Space uses 'name' not 'title', type is 'personal'|'shared' not 'workspace'
-          const resolvedData = resolved
-          const isSpace = resolvedData && 'name' in resolvedData && !('title' in resolvedData)
-          const label = isSpace ? resolvedData.name : (resolvedData?.title ?? stripAt(typeof children === 'string' ? children : ''))
-          const displayType = isSpace ? 'space' : (resolvedData?.type ?? entityRef.type)
-          const displayIcon = isSpace
-            ? (resolvedData?.icon || (resolvedData?.type === 'personal' ? 'User' : 'Box'))
-            : resolvedData?.icon
+          // Legacy `flowr:space:<id>` / `flowr:workspace:<id>` space links have no
+          // target any more (spaces were folded away) — render them as plain text.
+          if (entityRef.type === 'space' || entityRef.type === 'workspace') {
+            return <span>{typeof children === 'string' ? children : ''}</span>
+          }
+          const resolvedData = store.entities.find((e) => e.id === entityRef.id)
+          const label = resolvedData?.title ?? stripAt(typeof children === 'string' ? children : '')
+          const displayType = resolvedData?.type ?? entityRef.type
 
           return (
-            <Tooltip content={isSpace || entityRef.type === 'workspace' ? `Switch to ${label}` : `Open ${label}`}>
+            <Tooltip content={`Open ${label}`}>
               <button
                 className="inline-flex items-center gap-1.5 px-1.5 py-[1px] mx-[1px] rounded-[6px] bg-[var(--bone-6)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] font-medium not-italic tracking-tight text-[13px] align-middle select-all transition-colors cursor-pointer"
                 style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal' }}
-                onClick={() => isSpace || entityRef.type === 'workspace'
-                  ? store.setActiveSpaceId(entityRef.id)
-                  : store.addTab(entityRef.id)}
+                onClick={() => store.addTab(entityRef.id)}
               >
-                {getEntityIconReact(displayType, displayIcon)}
+                {getEntityIconReact(displayType, resolvedData?.icon)}
                 <span>{label}</span>
               </button>
             </Tooltip>

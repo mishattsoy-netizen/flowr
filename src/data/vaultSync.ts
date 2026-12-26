@@ -10,8 +10,6 @@ import {
   type VaultBootstrap,
 } from './vaultClient';
 import {
-  VAULT_SPACE,
-  VAULT_SPACE_ID,
   appTaskDiff,
   appTaskToCreateInput,
   applyCanvasBackground,
@@ -166,8 +164,6 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       entities,
       tasks,
       blocks,
-      spaces: [VAULT_SPACE],
-      activeSpaceId: VAULT_SPACE_ID,
       vaultInfo: boot.vault,
       vaultReady: true,
       brainCanvasStateByBrain: current.brainCanvasStateByBrain,
@@ -613,7 +609,6 @@ function applyRemoteEntity(next: Entity, parentPath: string | null): void {
           lastModified: Date.now(),
           pairedEntityId: null,
           syncMode: 'local-only',
-          spaceId: VAULT_SPACE_ID,
           filePath: acc,
         });
       }
@@ -652,7 +647,6 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
       markdown: note.markdown,
       pairedEntityId: null,
       syncMode: 'local-only',
-      spaceId: VAULT_SPACE_ID,
       filePath: note.path,
     };
     applyRemoteEntity(base, parentDir(note.path));
@@ -667,7 +661,6 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
       lastModified: Date.now(),
       pairedEntityId: null,
       syncMode: 'local-only',
-      spaceId: VAULT_SPACE_ID,
       filePath: c.path,
     };
     const ent = applyCanvasBackground(base, c.background);
@@ -821,5 +814,5 @@ export async function flushVaultSync(): Promise<void> {
   }
 }
 
-export { VAULT_SPACE_ID, buildTaskBody, folderPathOf };
+export { buildTaskBody, folderPathOf };
 export type { CanvasEntity, TreeEntry };

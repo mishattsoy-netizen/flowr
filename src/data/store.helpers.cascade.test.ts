@@ -21,13 +21,12 @@ describe('getSyncModeCascade', () => {
     t('t2', 'ws1'),          // task on the workspace itself -> included
     t('t3', 'otherNote'),    // other workspace -> excluded
     t('t4', null),           // unassigned/global -> excluded
-    t('t5', null, 'ws1'),    // assigned via spaceId -> included
   ];
 
   it('collects workspace, all descendant entities, and all associated tasks', () => {
     const result = getSyncModeCascade(entities, tasks, 'ws1');
     expect(result.entityIds.sort()).toEqual(['f1', 'n1', 'n2', 'ws1']);
-    expect(result.taskIds.sort()).toEqual(['t1', 't2', 't5']);
+    expect(result.taskIds.sort()).toEqual(['t1', 't2']);
   });
 
   it('handles a workspace with no overlapping children or tasks', () => {

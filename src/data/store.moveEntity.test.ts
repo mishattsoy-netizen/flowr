@@ -24,9 +24,6 @@ describe('moveEntity syncMode adoption across workspace roots', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useStore.setState({
-      spaces: [
-        { id: 'ws-personal', name: 'Personal', type: 'personal', ownerId: null, createdAt: 0, lastModified: 0, syncMode: 'cloud-only' },
-      ],
       entities: [
         { id: 'w1', title: 'Cloud Workspace', type: 'folder', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'cloud-only' },
         { id: 'w2', title: 'Local Workspace', type: 'folder', parentId: null, lastModified: 0, workspaceId: 'ws-personal', syncMode: 'local-only' },

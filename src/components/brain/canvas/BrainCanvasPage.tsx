@@ -599,10 +599,9 @@ export function BrainCanvasPage() {
       const { applyWorkspaceDescription } = await import('@/data/workspaceDescription');
       applyWorkspaceDescription(
         () => useStore.getState().entities,
-        (mapEntity, mapSpace) => {
+        (mapEntity) => {
           useStore.setState(s => ({
             entities: s.entities.map(mapEntity),
-            spaces: s.spaces.map(mapSpace),
             editingEntity: null,
           }));
         },

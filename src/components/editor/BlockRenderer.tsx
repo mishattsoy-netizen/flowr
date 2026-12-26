@@ -958,7 +958,6 @@ export const BlockRenderer = React.memo(function BlockRenderer({
   };
 
   const entities = useStore(s => s.entities);
-  const spaces = useStore(s => s.spaces);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
 
   const colorStyle = getBlockColorStyle(block);
@@ -1008,13 +1007,10 @@ export const BlockRenderer = React.memo(function BlockRenderer({
 
       let resolvedType = type;
       let iconName: string | undefined;
-      if (type === 'space' || type === 'workspace') {
-        const space = spaces.find((s: any) => s.id === id);
-        iconName = space?.icon || (space?.type === 'personal' ? 'User' : 'Box');
-      } else {
-        const entity = entities.find((e: any) => e.id === id);
-        if (entity) resolvedType = entity.type;
-        iconName = entity?.icon;
+      const entity = entities.find((e: any) => e.id === id);
+      if (entity) {
+        resolvedType = entity.type;
+        iconName = entity.icon;
       }
 
       // A known Lucide name goes through getEntityIcon → renderToStaticMarkup,
@@ -1049,7 +1045,7 @@ export const BlockRenderer = React.memo(function BlockRenderer({
       }
       anchor.insertBefore(iconSpan, anchor.firstChild);
     });
-  }, [block.content, entities, spaces]);
+  }, [block.content, entities]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (slashMenuOpen && (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
@@ -1254,11 +1250,9 @@ export const BlockRenderer = React.memo(function BlockRenderer({
     const id = parts.slice(2).join(':');
     if (!type || !id) return true;
     const store = useStore.getState();
-    if ((type === 'space' || type === 'workspace') && store.spaces.some((s: any) => s.id === id)) {
-      store.setActiveSpaceId(id);
-    } else {
-      store.addTab(id);
-    }
+    // Legacy `flowr:space:` / `flowr:workspace:` links have no target any more.
+    if (type === 'space' || type === 'workspace') return true;
+    store.addTab(id);
     return true;
   }, []);
 

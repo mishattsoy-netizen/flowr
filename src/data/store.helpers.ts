@@ -64,10 +64,9 @@ export function getDescendantIds(entities: Entity[], parentId: string): string[]
 }
 
 /**
- * Full cascade set for a workspace-level sync-mode switch: the workspace
- * entity, every descendant entity, and every task tied to any of them
- * (via entityId) or to the workspace directly (via spaceId).
- * Unassigned tasks (no entityId, no matching spaceId) are NOT included.
+ * Full cascade set for a folder-level sync-mode switch: the folder entity,
+ * every descendant entity, and every task tied to any of them via entityId.
+ * Unassigned tasks (no entityId) are NOT included.
  */
 export function getSyncModeCascade(
   entities: Entity[],
@@ -77,7 +76,7 @@ export function getSyncModeCascade(
   const entityIds = [workspaceId, ...getDescendantIds(entities, workspaceId)];
   const entitySet = new Set(entityIds);
   const taskIds = tasks
-    .filter(t => (t.entityId && entitySet.has(t.entityId)) || t.spaceId === workspaceId)
+    .filter(t => t.entityId && entitySet.has(t.entityId))
     .map(t => t.id);
   return { entityIds, taskIds };
 }

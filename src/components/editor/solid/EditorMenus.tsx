@@ -221,16 +221,11 @@ export function NewMentionMenu({
   usePopupLayer(true, onClose);
   const [active, setActive] = useState(0);
   const entities = useStore((s) => s.entities);
-  const spaces = useStore((s) => s.spaces);
 
   const items = useMemo(() => {
-    const fromEntities = entities
+    const all = entities
       .filter((e) => ['note', 'folder', 'canvas'].includes(e.type) && e.title?.trim())
       .map((e) => ({ id: e.id, title: e.title, type: e.type }));
-    const fromSpaces = spaces
-      .filter((s) => s.name?.trim())
-      .map((s) => ({ id: s.id, title: s.name, type: 'space' }));
-    const all = [...fromEntities, ...fromSpaces];
     const q = state.query.trim().toLowerCase();
     const matched = q ? all.filter((i) => i.title.toLowerCase().includes(q)) : all;
     return matched
@@ -240,7 +235,7 @@ export function NewMentionMenu({
         return ap - bp || a.title.localeCompare(b.title);
       })
       .slice(0, 30);
-  }, [entities, spaces, state.query]);
+  }, [entities, state.query]);
 
   useEffect(() => {
     setActive(0);

@@ -1,30 +1,25 @@
 "use client";
 
-import { Trash2, ChevronRight } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '@/data/store';
-import { cn } from '@/lib/utils';
 import { Popup, PopupButton } from '@/components/ui/popup';
 
-/** Wipe-everything-in-a-vault dialog — Flowr popup style. */
+/** Clear Flowr's local UI cache (localStorage) and reload. Vault files stay on disk. */
 export function DeleteAllDataModal() {
-  const { modal, spaces, closeModal, deleteAllSpaceData, activeSpaceId } = useStore();
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string>(activeSpaceId || spaces[0]?.id || '');
-  const [inputValue, setInputValue] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
+  const { modal, closeModal, clearLocalCache, vaultInfo } = useStore();
+  const [confirmName, setConfirmName] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (!modal || modal.kind !== 'deleteAllDataConfirm') return null;
 
-  const selectedSpace = spaces.find(s => s.id === selectedSpaceId);
-  const isMatch = inputValue === selectedSpace?.name;
+  const vaultName = vaultInfo?.name || 'Flowr';
+  const isMatch = confirmName === vaultName;
 
-  const handleDelete = async () => {
-    if (isMatch && selectedSpaceId) {
-      setIsDeleting(true);
-      await deleteAllSpaceData(selectedSpaceId);
-      // Note: window.location.reload() is called inside deleteAllSpaceData
-    }
+  const handleClear = () => {
+    if (!isMatch) return;
+    setIsDeleting(true);
+    clearLocalCache();
   };
 
   return (
@@ -32,7 +27,7 @@ export function DeleteAllDataModal() {
       tone="danger"
       icon={<Trash2 className="text-[#CC3925]" strokeWidth={1.75} />}
       title="Clear local folder cache?"
-      description="Clears Flowr’s local folder cache and saved shortcuts for the selected folder, then reloads the app. Files in your vault (notes, chats, tasks, memories) are kept on disk."
+      description="Clears Flowr’s local UI cache (saved panel layout, tabs and shortcuts) and reloads the app. Files in your vault (notes, chats, tasks, memories) are kept on disk."
       onClose={closeModal}
       width={460}
       actions={
@@ -40,55 +35,28 @@ export function DeleteAllDataModal() {
           <PopupButton variant="secondary" onClick={closeModal} disabled={isDeleting}>
             Cancel
           </PopupButton>
-          <PopupButton variant="danger" onClick={() => void handleDelete()} disabled={!isMatch || isDeleting}>
+          <PopupButton variant="danger" onClick={handleClear} disabled={!isMatch || isDeleting}>
             {isDeleting ? 'Clearing…' : 'Clear cache'}
           </PopupButton>
         </>
       }
     >
-      <div className="space-y-4">
-        <div className="relative">
-          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">Folder to clear</span>
-          <button
-            type="button"
-            onClick={() => setIsOpen(!isOpen)}
-            className="flex h-11 w-full items-center justify-between rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors hover:border-[var(--bone-30)]"
-          >
-            <span>{selectedSpace?.name || 'Select a folder'}</span>
-            <ChevronRight strokeWidth={2} className={cn('h-4 w-4 text-[var(--bone-60)] transition-transform', isOpen && 'rotate-90')} />
-          </button>
-          {isOpen && (
-            <div className="flowr-menu absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden">
-              {spaces.map(s => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => { setSelectedSpaceId(s.id); setIsOpen(false); setInputValue(''); }}
-                  className={cn('flowr-menu-item', s.id === selectedSpaceId && 'bg-[var(--hover-bg)]')}
-                >
-                  {s.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <label className="block">
-          <span className="mb-2 block text-[13px] text-[var(--bone-60)]">
-            Type <span className="font-semibold text-[var(--bone-100)] select-all">{selectedSpace?.name}</span> to confirm
-          </span>
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={selectedSpace?.name}
-            autoFocus
-            autoComplete="off"
-            spellCheck={false}
-            className="h-11 w-full rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]"
-          />
-        </label>
-      </div>
+      <label className="block">
+        <span className="mb-2 block text-[13px] text-[var(--bone-60)]">
+          Type <span className="font-semibold text-[var(--bone-100)] select-all">{vaultName}</span> to confirm
+        </span>
+        <input
+          type="text"
+          value={confirmName}
+          onChange={(e) => setConfirmName(e.target.value)}
+          placeholder={vaultName}
+          onKeyDown={(e) => { if (e.key === 'Enter') handleClear(); }}
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          className="h-11 w-full rounded-[12px] border border-[var(--bone-15)] bg-[var(--bone-3)] px-3.5 text-[14px] text-[var(--bone-100)] outline-none transition-colors placeholder:text-[var(--bone-30)] focus:border-[var(--brand-blue)] focus:ring-1 focus:ring-[var(--brand-blue)]"
+        />
+      </label>
     </Popup>
   );
 }

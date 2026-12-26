@@ -173,7 +173,7 @@ export function GeneralPage() {
         />
         <SettingsToggleRow
           title="Confirm before deleting"
-          description="Ask before removing notes, canvases, groups or workspaces — and before the AI deletes anything."
+          description="Ask before removing notes, canvases or folders — and before the AI deletes anything."
           checked={confirmDelete}
           onChange={(v) => void saveConfirmDelete(v)}
         />

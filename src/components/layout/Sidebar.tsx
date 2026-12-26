@@ -19,7 +19,6 @@ const InstallButton = (_props: any) => null;
 import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
-import { IconPicker } from './IconPicker';
 
 import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
@@ -37,7 +36,6 @@ import { SidebarUtilityLinks } from './SidebarUtilityLinks';
 import { ActivityIsland } from './ActivityIsland';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useTooltipSuppression } from './TooltipOverlayContext';
-import { SpaceSwitcher } from './SpaceSwitcher';
 import UpdateBanner from './UpdateBanner';
 import { SidebarSkeleton } from './SidebarSkeleton';
 import { ChatHistorySkeleton } from '../chat/ChatSkeleton';
@@ -141,7 +139,6 @@ function RailDivider() {
 function TrackerWorkspaceItem({
   ws,
   allTasks,
-  activeSpaceId,
   collapsedTrackerWorkspaces,
   setCollapsedTrackerWorkspaces,
   trackerFilterEntityIds,
@@ -155,7 +152,6 @@ function TrackerWorkspaceItem({
 }: {
   ws: Entity;
   allTasks: AppTask[];
-  activeSpaceId: string | null;
   collapsedTrackerWorkspaces: Record<string, boolean>;
   setCollapsedTrackerWorkspaces: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   trackerFilterEntityIds: string[];
@@ -246,10 +242,10 @@ function TrackerWorkspaceItem({
     });
   }, [ws.id, isDragging]);
 
-  const count = allTasks.filter(t => t.entityId === ws.id && !t.completed && t.spaceId === activeSpaceId).length;
+  const count = allTasks.filter(t => t.entityId === ws.id && !t.completed).length;
   const wsTags = Array.from(new Set(
     allTasks
-      .filter(t => t.entityId === ws.id && t.tag && t.tag.trim() && t.spaceId === activeSpaceId)
+      .filter(t => t.entityId === ws.id && t.tag && t.tag.trim())
       .map(t => t.tag!.trim())
   )).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const hasTags = wsTags.length > 0;
@@ -343,7 +339,7 @@ function TrackerWorkspaceItem({
             <div className="flex flex-col gap-[1px]">
               {wsTags.map(tag => {
                 const isTagActive = trackerFilterEntityIds.includes(ws.id) && trackerFilterTags.includes(tag);
-                const tagCount = allTasks.filter(t => t.entityId === ws.id && t.tag?.trim() === tag && !t.completed && (t.spaceId || activeSpaceId) === activeSpaceId).length;
+                const tagCount = allTasks.filter(t => t.entityId === ws.id && t.tag?.trim() === tag && !t.completed).length;
                 return (
                   <div
                     key={tag}
@@ -468,9 +464,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     void updateAppearance({ theme: next });
   }, [resolvedTheme, setTheme]);
   const toggleFavorite = useStore(state => state.toggleFavorite);
-  const storeWorkspaces = useStore(state => state.spaces);
   const allTasks = useStore(state => state.tasks);
-  const activeSpaceId = useStore(state => state.activeSpaceId);
   const reorderEntities = useStore(state => state.reorderEntities);
   const sidebarSectionSettings = useStore(state => state.sidebarSectionSettings);
   const hiddenEntityIds = useStore(state => state.hiddenEntityIds);
@@ -645,7 +639,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   useEscapeClose(newPagePopupPos !== null, () => setNewPagePopupPos(null));
   useEscapeClose(chatMenuOpenId !== null, () => setChatMenuOpenId(null));
   useEscapeClose(profilePopupPos !== null, () => setProfilePopupPos(null));
-  const [vaultIconAnchor, setVaultIconAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState<Record<string, boolean>>({});
   const chatEditInputRef = useRef<HTMLInputElement>(null);
   // These previously started false to match the server's render (the /app
@@ -754,24 +747,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
     requestAnimationFrame(updateFades);
   }, [isMounted, updateScrollFade, favoriteIds]);
 
-  const activeWorkspace = useMemo(
-    () => storeWorkspaces.find(w => w.id === activeSpaceId),
-    [storeWorkspaces, activeSpaceId]
-  );
-
   const isEntityVisible = useMemo(() => (e: Entity) => {
     // Brain-only Memories never appear in sidebar/workspace trees.
     if (e.brainOnly) return false;
-    const effectiveSpaceId = activeSpaceId || 'ws-personal';
-    const entitySpaceId = e.spaceId || 'ws-personal';
-    // Legacy entities with 'ws-personal' spaceId only show in the ws-personal space
-    if (entitySpaceId === 'ws-personal') {
-      const defaultSpace = storeWorkspaces.find(s => s.isDefault);
-      if (defaultSpace) return effectiveSpaceId === defaultSpace.id && !hiddenEntityIds.includes(e.id);
-      return effectiveSpaceId === 'ws-personal' && !hiddenEntityIds.includes(e.id);
-    }
-    return entitySpaceId === effectiveSpaceId && !hiddenEntityIds.includes(e.id);
-  }, [activeSpaceId, hiddenEntityIds, storeWorkspaces]);
+    return !hiddenEntityIds.includes(e.id);
+  }, [hiddenEntityIds]);
 
   const sortEntities = (entities: Entity[], sectionId: SidebarSectionId) => {
     const mode = (sidebarSectionSettings as any)[sectionId]?.sortMode || 'lastModified';
@@ -889,7 +869,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 return freshEntities.filter(e =>
                   e.type === 'folder' &&
                   (!e.parentId || !freshEntities.some(p => p.id === e.parentId)) &&
-                  (e.spaceId || 'ws-personal') === (targetEntity.spaceId || 'ws-personal') &&
                   !hiddenEntityIds.includes(e.id)
                 );
               }
@@ -897,7 +876,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 return freshEntities.filter(e =>
                   (e.type === 'note' || e.type === 'canvas') &&
                   (!e.parentId || !freshEntities.some(p => p.id === e.parentId)) &&
-                  (e.spaceId || 'ws-personal') === (targetEntity.spaceId || 'ws-personal') &&
                   !hiddenEntityIds.includes(e.id)
                 );
               }
@@ -991,7 +969,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           if (activeId === overId) return;
 
           if (edge !== null && overEntity) {
-            if ((entity.parentId || null) === (overEntity.parentId || null) && (entity.spaceId || null) === (overEntity.spaceId || null)) {
+            if ((entity.parentId || null) === (overEntity.parentId || null)) {
               const isDragWS = isRootFolder(entity);
               const isTargetWS = isRootFolder(overEntity);
 
@@ -1051,31 +1029,19 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const moveEntityAction = useStore.getState().moveEntity;
 
           let newParentId: string | null = entity.parentId;
-          let newSpaceId = entity.spaceId;
 
-          if (overId === 'unsorted-container') {
+          if (overId === 'unsorted-container' || overId === 'spaces-container') {
             newParentId = null;
-            newSpaceId = 'ws-personal';
-          } else if (overId === 'spaces-container') {
-            newParentId = null;
-            newSpaceId = activeSpaceId;
           } else if (overEntity) {
-            if (overEntity.type === 'folder') {
-              if (edge === null) {
-                newParentId = overEntity.id;
-                newSpaceId = overEntity.spaceId;
-              } else {
-                newParentId = overEntity.parentId;
-                newSpaceId = overEntity.spaceId;
-              }
+            if (overEntity.type === 'folder' && edge === null) {
+              newParentId = overEntity.id;
             } else {
               newParentId = overEntity.parentId;
-              newSpaceId = overEntity.spaceId;
             }
           }
 
-          // Enforce depth constraint: only allow outdenting by at most 1 level per drag within the same workspace and same folder tree
-          if (newSpaceId === entity.spaceId && newParentId) {
+          // Enforce depth constraint: only allow outdenting by at most 1 level per drag within the same folder tree
+          if (newParentId) {
             const getRootAncestorId = (id: string): string => {
               let cur = entities.find(e => e.id === id);
               while (cur && cur.parentId) {
@@ -1123,8 +1089,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           }
 
           const normParent = (id: string | null | undefined) => id || null;
-          const normWS = (id: string | null | undefined) => id || 'ws-personal';
-          if (normParent(newParentId) === normParent(entity.parentId) && normWS(newSpaceId) === normWS(entity.spaceId) && edge === null && !isInsertInsideBottom) {
+          if (normParent(newParentId) === normParent(entity.parentId) && edge === null && !isInsertInsideBottom) {
             return; // No-op: dropped inside its current parent container
           }
 
@@ -1132,8 +1097,8 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           const descendantIds = getDescendantIds(entities, entityId);
           if (newParentId && descendantIds.includes(newParentId)) return;
 
-          if (newParentId !== entity.parentId || newSpaceId !== entity.spaceId) {
-            moveEntityAction(entityId, newParentId, newSpaceId);
+          if (newParentId !== entity.parentId) {
+            moveEntityAction(entityId, newParentId);
           }
 
           const freshEntities = useStore.getState().entities;
@@ -1180,7 +1145,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         }
       }
     });
-  }, [entities, favoriteIds, favoriteEntitiesBase, activeSpaceId, toggleFavorite, reorderEntities, setSectionSortMode]);
+  }, [entities, favoriteIds, favoriteEntitiesBase, toggleFavorite, reorderEntities, setSectionSortMode]);
 
   const navItemClass = (isActive: boolean) => cn(
     "sidebar-item-row flex items-center w-full cursor-pointer select-none text-sm group",
@@ -1422,7 +1387,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           <RailButton
             label="Switch vault"
             iconNode={(() => {
-              const VaultIcon = getEntityIcon(activeWorkspace?.icon);
+              const VaultIcon = getEntityIcon();
               return <VaultIcon strokeWidth={2} className="h-[18px] w-[18px]" />;
             })()}
             onClick={(e) => {
@@ -1843,14 +1808,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         <ListTodo strokeWidth={2} className="w-[18px] h-[18px]" />
                       </div>
                       <span className="ml-[7px] flex-1 text-left text-[15px] tracking-wide">All tasks</span>
-                      {allTasks.filter(t => !t.completed && t.spaceId === activeSpaceId).length > 0 && (
+                      {allTasks.filter(t => !t.completed).length > 0 && (
                         <span className="shrink-0 w-[24px] h-[24px] flex items-center justify-center rounded-[4px] bg-[var(--bone-6)] text-[13px] font-ui font-medium text-[var(--bone-70)]">
-                          {allTasks.filter(t => !t.completed && t.spaceId === activeSpaceId).length}
+                          {allTasks.filter(t => !t.completed).length}
                         </span>
                       )}
                     </button>
                     {(() => {
-                      const unsortedTasks = allTasks.filter(t => !t.completed && (t.spaceId || 'ws-personal') === activeSpaceId && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
+                      const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
                       const unsortedCount = unsortedTasks.length;
                       if (unsortedCount === 0) return null;
                       return (
@@ -1888,7 +1853,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   >
                     <div className="flex flex-col gap-[1px]">
                       {(() => {
-                        const unsortedTasks = allTasks.filter(t => !t.completed && (t.spaceId || 'ws-personal') === activeSpaceId && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
+                        const unsortedTasks = allTasks.filter(t => !t.completed && (!t.entityId || !spacesBase.some(ws => ws.id === t.entityId)));
                         const unsortedTags = Array.from(new Set(unsortedTasks.filter(t => t.tag && t.tag.trim()).map(t => t.tag!.trim()))).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
                         const hasUnsortedTags = unsortedTags.length > 0;
                         if (!hasUnsortedTags) return null;
@@ -1989,7 +1954,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                             key={ws.id}
                             ws={ws}
                             allTasks={allTasks}
-                            activeSpaceId={activeSpaceId}
                             collapsedTrackerWorkspaces={collapsedTrackerWorkspaces}
                             setCollapsedTrackerWorkspaces={setCollapsedTrackerWorkspaces}
                             trackerFilterEntityIds={trackerFilterEntityIds}
@@ -2298,7 +2262,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                                           const hasChildren = entities.some(e => e.parentId === lastWorkspace.id);
                                           const isExpanded = !collapsedIds.includes(lastWorkspace.id);
                                           if (!hasChildren || !isExpanded) return null;
-                                          return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} spaceId={lastWorkspace.spaceId} />;
+                                          return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} />;
                                         })()}
                                       </DroppableZone>
                                     </div>
@@ -2313,7 +2277,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       {(() => {
                         const lastWorkspace = displayWorkspaces[displayWorkspaces.length - 1];
                         if (!lastWorkspace) return null;
-                        return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} spaceId={lastWorkspace.spaceId} fillRemainingSpace />;
+                        return <AfterFolderSpacer folderId={lastWorkspace.id} depth={0} fillRemainingSpace />;
                       })()}
                     </div>
                   </ScrollArea>
@@ -2359,26 +2323,14 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           </div>
         ) : (
           <>
-            <Tooltip content="Change vault icon" delay={400}>
-            <button
-              type="button"
-              aria-label="Change vault icon"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!activeWorkspace?.id) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                setVaultIconAnchor({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
-              }}
-              className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[8px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-6)] hover:text-[var(--bone-100)]"
-            >
+            <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center text-[var(--bone-60)]">
               {(() => {
-                const VaultIcon = getEntityIcon(activeWorkspace?.icon);
+                const VaultIcon = getEntityIcon();
                 return <VaultIcon strokeWidth={2} className="w-[18px] h-[18px] translate-y-[0.7px]" />;
               })()}
-            </button>
-            </Tooltip>
+            </span>
             <span className="min-w-0 flex-1 truncate text-left text-[15px] tracking-wide text-[var(--bone-70)]">
-              {activeWorkspace?.name || 'Home'}
+              Home
             </span>
           </>
         )}
@@ -2504,13 +2456,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               />
             ))}
         </div>
-      )}
-      {vaultIconAnchor && activeWorkspace?.id && (
-        <IconPicker
-          entityId={activeWorkspace.id}
-          anchorRect={vaultIconAnchor}
-          onClose={() => setVaultIconAnchor(null)}
-        />
       )}
       {profilePresence.mounted && profilePresence.value && (
         <>

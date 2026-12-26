@@ -22,7 +22,7 @@ export type {
   EditingSource, AIAttachment, AIMessage, AICursor, ModelStatus,
   PriorityModel, ProjectQuota, FlowIntentCategory, FlowRouterModel,
   FlowRouterCategory, FlowRouterConfig, CloudModel, AIRequestLog, AppState,
-  SpaceType, Space, SidebarSectionId, SidebarSectionSettings, SortMode,
+  SidebarSectionId, SidebarSectionSettings, SortMode,
   BotMode, ShapeKind, CanvasStyleExt, ArrowBinding, ArrowheadStyle, ArrowheadType,
   PendingModeWrite,
 } from './store.types';
@@ -34,7 +34,7 @@ export { getSyncModeCascade } from './store.helpers';
 // Internal type imports (used within this file's store implementation)
 import type {
   Entity, EditorBlock, AIMessage,
-  AppState, Space, WidgetConfig, AppTask, TaskAttachment, BotMode, PendingModeWrite,
+  AppState, WidgetConfig, AppTask, TaskAttachment, BotMode, PendingModeWrite,
 } from './store.types';
 // Legacy SQLite row mappers are stubbed below (electron SQLite mirror removed).
 
@@ -58,7 +58,6 @@ const deleteEntityFromDB = noopAsync;
 const upsertTask = noopAsync;
 const deleteTaskFromDB = noopAsync;
 const clearAllDataFromCloud = noopAsync;
-const upsertSpace = noopAsync;
 const fetchConversations = async (..._a: any[]): Promise<any[]> => [];
 const createConversation = async (..._a: any[]): Promise<any> => ({ id: 'local-chat' });
 const updateConversationTitle = noopAsync;
@@ -70,13 +69,11 @@ const upsertCanvasBlock = (..._a: any[]): void => undefined;
 const deleteCanvasBlockFromDB = (..._a: any[]): void => undefined;
 const entityToSQLiteRow = (x: any) => x;
 const taskToSQLiteRow = (x: any) => x;
-const spaceToSQLiteRow = (x: any) => x;
 const markForPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const clearPurge = async (..._a: any[]): Promise<{ error: null }> => ({ error: null });
 const saveEntity = async (_e: any): Promise<void> => undefined;
 const debouncedPushEntity = (_e: Entity): void => undefined;
 const debouncedPushTask = (_t: AppTask): void => undefined;
-const debouncedPushSpace = (_s: Space): void => undefined;
 
 
 function migrateBlock(block: any): any {
@@ -135,14 +132,15 @@ export function pushColHistory(h: ColumnHist, id: string | null): ColumnHist {
 export const getChatSessionId = (
   activeChatId: string | null,
   activeEntityId: string | null,
-  activeSpaceId: string | null,
   fallback: string
 ) => {
   if (activeChatId) return activeChatId;
   if (activeEntityId && !SYSTEM_ROUTES.includes(activeEntityId)) {
     return activeEntityId;
   }
-  return `${fallback}_${activeSpaceId || 'ws-personal'}`;
+  // One vault = one space; the key shape matches the old `_vault` suffix so
+  // existing session files keep resolving.
+  return `${fallback}_vault`;
 };
 
 const TEMP_CHAT_GREETINGS = [
@@ -185,24 +183,12 @@ export const useStore = create<AppState>()(
       isChatMessagesLoading: false,
       gracePeriodEndsAt: null,
 
-      spaces: [
-        {
-          id: 'ws-personal',
-          name: 'Personal',
-          type: 'personal' as const,
-          ownerId: null,
-          createdAt: initialTime,
-          lastModified: initialTime,
-          syncMode: 'cloud-only',
-        },
-      ],
-      activeSpaceId: 'ws-personal',
       trackerFilterTags: [],
       trackerFilterEntityIds: [],
       shortcuts: {},
       cachedDisplayName: '',
       lastSaved: null,
-      syncCursors: {} as Record<'entities' | 'tasks' | 'spaces', number>,
+      syncCursors: {} as Record<'entities' | 'tasks', number>,
       syncMode: 'local-only',
       isInitialSync: true,
       lastSyncCompletedAt: 0,
@@ -250,7 +236,6 @@ export const useStore = create<AppState>()(
         set(s => ({
           entities: s.entities.map(e => entitySet.has(e.id) ? { ...e, syncMode: mode, lastModified: now } : e),
           tasks:    s.tasks.map(t => taskSet.has(t.id) ? { ...t, syncMode: mode, lastModified: now } : t),
-          spaces:   s.spaces.map(w => w.id === entityId ? { ...w, syncMode: mode, lastModified: now } : w)
         }));
 
         // Sync-mode cloud bookkeeping removed with Supabase (local-only app now).
@@ -263,20 +248,10 @@ export const useStore = create<AppState>()(
         set((state) => ({
           entities: state.entities.map(e => e.syncMode !== 'local-only' ? { ...e, syncMode: 'local-only' as const, lastModified: Date.now() } : e),
           tasks: state.tasks.map(t => t.syncMode !== 'local-only' ? { ...t, syncMode: 'local-only' as const, lastModified: Date.now() } : t),
-          spaces: state.spaces.map(s => s.syncMode !== 'local-only' ? { ...s, syncMode: 'local-only' as const, lastModified: Date.now() } : s),
         }));
       },
 
-      setEntities: (entities) => {
-        set((s) => {
-          let newActiveSpaceId = s.activeSpaceId;
-          const globalSpaces = s.spaces; // Use actual global spaces, not entities
-          if (!newActiveSpaceId || !globalSpaces.some(ws => ws.id === newActiveSpaceId)) {
-            newActiveSpaceId = globalSpaces.length > 0 ? globalSpaces[0].id : 'ws-personal';
-          }
-          return { entities, activeSpaceId: newActiveSpaceId };
-        });
-      },
+      setEntities: (entities) => set({ entities }),
       markPageDeleted: (page) =>
         set((s) => ({ deletedPages: { ...s.deletedPages, [page.id]: page } })),
       clearDeletedPage: (id) =>
@@ -287,7 +262,7 @@ export const useStore = create<AppState>()(
           return { deletedPages: next };
         }),
       setRecentEntityIds: (recentEntityIds) => set({ recentEntityIds }),
-      setSyncCursor: (table: 'entities' | 'tasks' | 'spaces', ts: number) =>
+      setSyncCursor: (table: 'entities' | 'tasks', ts: number) =>
         set(s => ({ syncCursors: { ...s.syncCursors, [table]: ts } })),
 
 
@@ -436,7 +411,7 @@ export const useStore = create<AppState>()(
 
       stopAIGeneration: () => {
         const { activeChatId, activeEntityId, isTempChat, abortControllersMap } = get();
-        const sid = getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, isTempChat ? 'temp' : 'global');
+        const sid = getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
         const controller = abortControllersMap[sid];
         if (controller) {
           controller.abort();
@@ -750,36 +725,6 @@ export const useStore = create<AppState>()(
       setResponseStyle: (responseStyle) => set({ responseStyle }),
       setReplyLanguage: (replyLanguage) => set({ replyLanguage }),
 
-      setSpaces: (spaces) => {
-        const prevSpaces = get().spaces;
-        set({ spaces });
-        // Only navigate to default space on first load (initial sync), not on every update.
-        // activeSpaceId starts as 'ws-personal' (legacy default), treat as "unset".
-        if (prevSpaces.length === 0) {
-          const currentId = get().activeSpaceId;
-          const isUnset = currentId === null || currentId === 'ws-personal';
-          const defaultSpace = isUnset ? spaces.find(s => s.isDefault) : null;
-          if (defaultSpace) {
-            set({ activeSpaceId: defaultSpace.id });
-            const nextRecent = [defaultSpace.id, ...get().recentEntityIds.filter(rid => rid !== defaultSpace.id)].slice(0, 10);
-            set({ recentEntityIds: nextRecent });
-            
-          }
-        }
-      },
-
-      setActiveSpaceId: (id) => {
-        set({ activeSpaceId: id, activeChatId: null, aiMessages: [], pendingNewChat: true, isTempChat: false });
-        if (id && id !== 'dashboard') {
-          const nextRecent = [id, ...get().recentEntityIds.filter(rid => rid !== id)].slice(0, 10);
-          set({ recentEntityIds: nextRecent });
-          
-        }
-        // Reload chat conversations for the new space
-        const { loadChatConversations } = get();
-        loadChatConversations();
-      },
-
       setTrackerFilterTags: (tags: string[]) => {
         set({ trackerFilterTags: tags });
       },
@@ -816,85 +761,14 @@ export const useStore = create<AppState>()(
         set({ trackerFilterEntityIds: [] });
       },
 
-      createSpace: (input) => {
-        const id = input.id ?? generateId();
-        const workspace: Space = {
-          id,
-          name: input.name ?? 'Space',
-          type: input.type ?? 'personal',
-          ownerId: input.ownerId ?? null,
-          createdAt: Date.now(),
-          lastModified: Date.now(),
-          icon: input.icon,
-          color: input.color,
-          settings: input.settings,
-          syncMode: 'cloud-only',
-        };
-        set(s => ({ spaces: [...s.spaces, workspace] }));
-        debouncedPushSpace(workspace);
-        return id;
-      },
-
-      updateSpace: (id, patch) => {
-        set(s => ({
-          spaces: s.spaces.map(w => w.id === id ? { ...w, ...patch, lastModified: Date.now() } : w),
-        }));
-        const updated = get().spaces.find(w => w.id === id);
-        if (updated) debouncedPushSpace(updated);
-      },
-
-      deleteSpace: (id) => {
-        set(s => ({
-          spaces: s.spaces.filter(w => w.id !== id),
-          activeSpaceId: s.activeSpaceId === id
-            ? (s.spaces.find(w => w.id !== id)?.id ?? null)
-            : s.activeSpaceId,
-        }));
-        
-      },
-
-      deleteAllSpaceData: async (spaceId) => {
-        const state = get();
-
-        // Phase 1: Delete tasks FIRST (they have FK constraint to entities)
-        const spaceTasks = state.tasks.filter(t => t.spaceId === spaceId);
-        if (spaceTasks.length > 0) {
-          
-          await Promise.all(spaceTasks.map(t => deleteTaskFromDB(t.id)));
+      clearLocalCache: () => {
+        // Vault files (notes, tasks, chats, memories) stay on disk; this only
+        // drops the persisted UI state and reloads so the app re-hydrates fresh.
+        try {
+          localStorage.removeItem('flowr-storage');
+        } catch {
+          /* storage unavailable */
         }
-
-        // Phase 2: Delete entities (now that FK-blocking tasks are gone)
-        const spaceEntities = state.entities.filter(e => e.spaceId === spaceId);
-        if (spaceEntities.length > 0) {
-          
-          await Promise.all(spaceEntities.map(e => deleteEntityFromDB(e.id)));
-        }
-
-        // Phase 3: Delete conversations
-        const spaceConvs = state.chatConversations.filter(c => c.space_id === spaceId);
-        if (spaceConvs.length > 0) {
-
-        }
-
-        // Phase 4: Remove scoped shortcut keys for this space
-        const currentShortcuts = { ...state.shortcuts };
-        let shortcutsChanged = false;
-        for (const key of Object.keys(currentShortcuts)) {
-          if (key.startsWith(`${spaceId}:`)) {
-            delete currentShortcuts[key];
-            shortcutsChanged = true;
-          }
-        }
-        if (shortcutsChanged) {
-          set({ shortcuts: currentShortcuts });
-
-        }
-
-        // Phase 5: Delete the space itself
-
-
-        // Clear local cache and reload
-        localStorage.removeItem('flowr-storage');
         window.location.reload();
       },
 
@@ -973,7 +847,7 @@ export const useStore = create<AppState>()(
 
       clearAIChat: async () => {
         const { activeEntityId, activeChatId, isTempChat, fetchAISessionContext } = get();
-        const sid = getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, isTempChat ? 'temp' : 'global');
+        const sid = getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
         set(s => ({
           aiMessages: [],
           tempChatMessages: [],
@@ -1021,10 +895,10 @@ export const useStore = create<AppState>()(
       startTempChat: async (options?: { preservePage?: boolean }) => {
         await get().cleanupActiveChatIfEmpty();
 
-        const { activeEntityId, activeSpaceId, isTempChat, activeChatId } = get();
+        const { activeEntityId, isTempChat, activeChatId } = get();
         // Always key temp chat off the chat surface (not brain/dashboard), so
         // Brain → Temp reopens the same bucket the user left.
-        const sid = getChatSessionId(null, 'chat', activeSpaceId, 'temp');
+        const sid = getChatSessionId(null, 'chat', 'temp');
 
         // Second click clears only when already viewing temp ON the chat page.
         // If we're on brain (or elsewhere) with isTempChat still true, reopen
@@ -1105,7 +979,7 @@ export const useStore = create<AppState>()(
 
       loadConversation: async (id: string) => {
         await get().cleanupActiveChatIfEmpty();
-        const sid = getChatSessionId(id, get().activeEntityId, get().activeSpaceId, 'global');
+        const sid = getChatSessionId(id, get().activeEntityId,  'global');
 
         // If the chat is currently generating, DO NOT fetch/overwrite messages from database.
         // This preserves the active streaming status.
@@ -1251,8 +1125,7 @@ export const useStore = create<AppState>()(
           if (get().chatConversations.length === 0) {
             set({ isChatHistoryLoading: true });
           }
-          const { activeSpaceId } = get();
-          const convs = await fetchConversations(activeSpaceId || undefined);
+          const convs = await fetchConversations();
           const { activeChatId } = get();
           const toDelete: string[] = [];
           
@@ -1282,7 +1155,7 @@ export const useStore = create<AppState>()(
       },
 
       saveTempChat: async () => {
-        const { aiMessages, chatConversations, aiSessionContext, activeSpaceId } = get()
+        const { aiMessages, chatConversations, aiSessionContext } = get()
         try {
           let conv;
           if (!isSupabaseEnabled) {
@@ -1293,10 +1166,10 @@ export const useStore = create<AppState>()(
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString(),
               is_archived: false,
-              space_id: activeSpaceId || undefined,
+
             };
           } else {
-            conv = await createConversation('New Chat', activeSpaceId || undefined)
+            conv = await createConversation('New Chat')
           }
 
           if (!conv) {
@@ -1345,7 +1218,7 @@ export const useStore = create<AppState>()(
             chatMessagesMap: { ...s.chatMessagesMap, [conv.id]: mapped },
             aiMessages: mapped,
           }))
-          const sid = getChatSessionId(conv.id, get().activeEntityId, get().activeSpaceId, 'global');
+          const sid = getChatSessionId(conv.id, get().activeEntityId,  'global');
           get().fetchAISessionContext(sid)
         } catch (e) {
           console.error('Failed to save temp chat', e)
@@ -1371,7 +1244,7 @@ export const useStore = create<AppState>()(
               headers['Authorization'] = `Bearer ${session.access_token}`;
             }
           }
-          const sid = getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, 'global');
+          const sid = getChatSessionId(activeChatId, activeEntityId, 'global');
           const res = await fetch('/api/ai/memory/compact', { 
             method: 'POST', 
             headers,
@@ -1389,8 +1262,8 @@ export const useStore = create<AppState>()(
 
       finishAILoading: async (chatId) => {
         const { activeChatId, activeEntityId, isTempChat } = get();
-        const sid = chatId || getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, isTempChat ? 'temp' : 'global');
-        const currentActiveId = getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, isTempChat ? 'temp' : 'global');
+        const sid = chatId || getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
+        const currentActiveId = getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
         const isActive = !chatId || chatId === currentActiveId;
         set(s => ({
           isAILoading: isActive ? false : s.isAILoading,
@@ -1452,7 +1325,7 @@ export const useStore = create<AppState>()(
       setShowPaidModels: (show) => set({ showPaidModels: show }),
       setAssistantInput: (input) => {
         const { activeChatId, activeEntityId, isTempChat } = get();
-        const sid = getChatSessionId(activeChatId, activeEntityId, get().activeSpaceId, isTempChat ? 'temp' : 'global');
+        const sid = getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
         set(s => ({
           assistantInput: input,
             chatInputs: { ...s.chatInputs, [sid]: input }
@@ -1468,7 +1341,7 @@ export const useStore = create<AppState>()(
         if (!cleanContent && attachments.length === 0 && !extractedIntent) return;
 
         // --- STEP 1: Compute UI state immediately ---
-        const { aiMessages, activeReplyMessage, isTempChat, activeChatId, activeEntityId, activeSpaceId, pendingNewChat } = get();
+        const { aiMessages, activeReplyMessage, isTempChat, activeChatId, activeEntityId, pendingNewChat } = get();
 
         let replyContext: any = null;
         if (activeReplyMessage) {
@@ -1516,7 +1389,7 @@ export const useStore = create<AppState>()(
           timestamp: Date.now(),
         };
 
-        const initialTargetChatId = getChatSessionId(activeChatId, activeEntityId, activeSpaceId, isTempChat ? 'temp' : 'global');
+        const initialTargetChatId = getChatSessionId(activeChatId, activeEntityId, isTempChat ? 'temp' : 'global');
 
         // Optimistically trigger UI transition and append messages
         set(s => {
@@ -1551,10 +1424,10 @@ export const useStore = create<AppState>()(
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString(),
               is_archived: false,
-              space_id: activeSpaceId || undefined,
+
             };
           } else {
-            conv = await createConversation('New Chat', activeSpaceId || undefined);
+            conv = await createConversation('New Chat');
             if (conv) {
               const title = cleanContent.slice(0, 60);
               await updateConversationTitle(conv.id, title);
@@ -1564,7 +1437,7 @@ export const useStore = create<AppState>()(
 
           if (conv) {
             finalActiveChatId = conv.id;
-            const newTargetChatId = getChatSessionId(conv.id, activeEntityId, activeSpaceId, 'global');
+            const newTargetChatId = getChatSessionId(conv.id, activeEntityId, 'global');
             
             set(s => {
               const currentMessages = s.aiMessages;
@@ -1597,7 +1470,7 @@ export const useStore = create<AppState>()(
         const pendingState = get().pendingAdvisorState;
         const thinkingEnabled = get().thinkingEnabled;
         const advisorEnabled = get().advisorEnabled;
-        const finalTargetChatId = getChatSessionId(finalActiveChatId, activeEntityId, activeSpaceId, isTemp ? 'temp' : 'global');
+        const finalTargetChatId = getChatSessionId(finalActiveChatId, activeEntityId, isTemp ? 'temp' : 'global');
 
         // Persist user message if in a named conversation (and not hidden tool result)
         if (finalActiveChatId && !isTemp && !isHidden) {
@@ -1683,7 +1556,6 @@ export const useStore = create<AppState>()(
               activeChatId: finalActiveChatId,
               activeBrainId: get().activeBrainId,
               aiApiKey,
-              activeSpaceId,
               classificationModelId: aiClassificationModelId,
               mode: activeMode,
               intentTag: extractedIntent,
@@ -1707,7 +1579,7 @@ export const useStore = create<AppState>()(
                 ? { ...m, content: err.error || 'Something went wrong.', model: err.model || 'system' }
                 : m
               );
-              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
               const isActive = currentActiveId === finalTargetChatId;
               return {
                 chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -1769,7 +1641,7 @@ export const useStore = create<AppState>()(
                     }
                       : m
                   );
-                  const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+                  const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
                   const isActive = currentActiveId === finalTargetChatId;
                   return {
                     chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updatedMessages },
@@ -1846,7 +1718,7 @@ export const useStore = create<AppState>()(
                               ? { ...m, status: parsed.status }
                               : m
                           );
-                          const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+                          const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
                           const isActive = currentActiveId === finalTargetChatId;
                           return {
                             chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -1946,14 +1818,11 @@ export const useStore = create<AppState>()(
                     const priorityMatch = tagFull.match(/priority="([^"]+)"/);
                     const tagMatch = tagFull.match(/tag="([^"]+)"/);
                     const dueDateMatch = tagFull.match(/due_date="([^"]+)"/);
-                    const wsMatch = tagFull.match(/spaceId="([^"]+)"/);
-                    
                     let filteredTasks = get().tasks;
                     if (statusMatch) filteredTasks = filteredTasks.filter(t => t.status === statusMatch[1]);
                     if (priorityMatch) filteredTasks = filteredTasks.filter(t => t.priority === priorityMatch[1]);
                     if (tagMatch) filteredTasks = filteredTasks.filter(t => t.tag === tagMatch[1]);
                     if (dueDateMatch) filteredTasks = filteredTasks.filter(t => t.dueDate === dueDateMatch[1]);
-                    if (wsMatch) filteredTasks = filteredTasks.filter(t => t.spaceId === wsMatch[1] || (wsMatch[1] === 'ws-personal' && !t.spaceId));
 
                     const tasks = filteredTasks.map(t => ({
                       id: t.id,
@@ -1961,7 +1830,6 @@ export const useStore = create<AppState>()(
                       status: t.status,
                       priority: t.priority,
                       due_date: t.dueDate,
-                      spaceId: t.spaceId || 'ws-personal',
                       tag: t.tag,
                       description: t.description || t.note,
                       subtasks: t.subtasks?.map(st => ({ text: st.text, completed: st.completed })),
@@ -1973,11 +1841,7 @@ export const useStore = create<AppState>()(
                       success: true,
                     };
                   } else if (tagName === 'read_workspace_content') {
-                    const wsMatch = tagFull.match(/spaceId="([^"]+)"/);
-                    const targetWsId = wsMatch ? wsMatch[1] : get().activeSpaceId;
-                    const entities = get().entities
-                      .filter(e => e.spaceId === targetWsId || (targetWsId === 'ws-personal' && !e.spaceId))
-                      .map(e => ({ id: e.id, title: e.title, type: e.type }));
+                    const entities = get().entities.map(e => ({ id: e.id, title: e.title, type: e.type }));
                     resultObj = { success: true, entities };
                     toolResultItem = {
                       tool: 'read_workspace_content',
@@ -2045,7 +1909,7 @@ export const useStore = create<AppState>()(
                 const updated = (s.chatMessagesMap[finalTargetChatId] || []).map(m =>
                   m.id === userMessage.id ? { ...m, image_description: lastImageDescription } : m
                 );
-                const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+                const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
                 const isActive = currentActiveId === finalTargetChatId;
                 return {
                   chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -2099,7 +1963,7 @@ export const useStore = create<AppState>()(
               if (m.id === userMessage.id && data.image_description) return { ...m, image_description: data.image_description }
               return m
             });
-            const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+            const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
             const isActive = currentActiveId === finalTargetChatId;
             return {
               chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -2128,7 +1992,7 @@ export const useStore = create<AppState>()(
                   ? { ...m, content: interruptedContent, interrupted: true }
                   : m
               );
-              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
               const isActive = currentActiveId === finalTargetChatId;
               return {
                 chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -2147,7 +2011,7 @@ export const useStore = create<AppState>()(
                 ? { ...m, content: errMsg, model: 'system' }
                 : m
               );
-              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.activeSpaceId, s.isTempChat ? 'temp' : 'global');
+              const currentActiveId = getChatSessionId(s.activeChatId, s.activeEntityId, s.isTempChat ? 'temp' : 'global');
               const isActive = currentActiveId === finalTargetChatId;
               return {
                 chatMessagesMap: { ...s.chatMessagesMap, [finalTargetChatId]: updated },
@@ -2245,7 +2109,6 @@ export const useStore = create<AppState>()(
               activeChatId: get().activeChatId,
               activeBrainId: get().activeBrainId,
               aiApiKey: get().aiApiKey,
-              activeSpaceId: get().activeSpaceId,
               classificationModelId: get().aiClassificationModelId,
               mode: get().activeMode,
               intentTag: (() => {
@@ -2822,14 +2685,11 @@ export const useStore = create<AppState>()(
             };
           }
         }
-        const activeSpaceId = get().activeSpaceId;
         const maxSortOrder = Math.max(...get().entities.map(e => e.sortOrder || 0), 0);
 
         const finalParentId = entity.parentId ?? null;
 
-        // Inherit sync mode from the entity's nearest ancestor workspace/collection
-        // root — NOT from Entity.spaceId, which is an account-level id shared
-        // by every entity in the same account regardless of sidebar workspace.
+        // Inherit sync mode from the entity's nearest top-level folder ancestor.
         const workspaceRoot = findWorkspaceRoot(get().entities, entity.parentId ?? null);
         const defaultSyncMode: import('./store.types').SyncMode = workspaceRoot ? workspaceRoot.syncMode : 'cloud-only';
 
@@ -2839,7 +2699,6 @@ export const useStore = create<AppState>()(
           // file written on disk keeps the same id the UI already holds
           id: entity.id || (entity.type === 'note' ? newId('n') : entity.type === 'canvas' ? newId('c') : generateId()),
           parentId: finalParentId,
-          spaceId: entity.spaceId || activeSpaceId,
           sortOrder: entity.sortOrder ?? (maxSortOrder + 1),
           syncMode: entity.syncMode ?? defaultSyncMode,
           lastModified: entity.lastModified || Date.now()
@@ -2853,12 +2712,6 @@ export const useStore = create<AppState>()(
         const state = get();
         const descendantIds = getDescendantIds(state.entities, id);
         const idsToRemove = new Set([id, ...descendantIds]);
-
-        let newActiveSpaceId = state.activeSpaceId;
-        if (newActiveSpaceId && idsToRemove.has(newActiveSpaceId)) {
-          const remainingSpaces = state.entities.filter(e => e.type === 'folder' && !e.parentId && !idsToRemove.has(e.id));
-          newActiveSpaceId = remainingSpaces.length > 0 ? remainingSpaces[0].id : 'ws-personal';
-        }
 
         set((s) => {
           const newOpenTabs = s.openTabIds.filter(tid => !idsToRemove.has(tid));
@@ -2884,7 +2737,6 @@ export const useStore = create<AppState>()(
             activeEntityId: newActiveEntityId,
             activeTabId: newActiveTabId,
             openTabIds: newOpenTabs,
-            activeSpaceId: newActiveSpaceId,
             splitViewActive: newSplitActive,
             splitViewLeftId: newSplitLeft,
             splitViewRightId: newSplitRight,
@@ -2898,73 +2750,49 @@ export const useStore = create<AppState>()(
         const state = get();
         const entityMap = new Map(state.entities.map(e => [e.id, e]));
         const reachableIds = new Set<string>();
-        const correctSpaceMap = new Map<string, string>();
 
-        // 1. Identify root entities
+        // 1. Identify root entities: top-level folders, plus notes/canvases with no
+        //    parent (or whose parent is gone) that belong in Unsorted.
         for (const entity of state.entities) {
           if (entity.type === 'folder' && !entity.parentId) {
-            // Root folders (deliberately unsorted) are kept; folders whose parent
-            // is gone are NOT roots — they fall through to deletion below, with
-            // their notes/canvases rescued to Unsorted.
             reachableIds.add(entity.id);
-            const effectiveSpaceId = entity.spaceId && entity.spaceId !== 'ws-personal' ? entity.spaceId : state.activeSpaceId || 'ws-personal';
-            correctSpaceMap.set(entity.id, effectiveSpaceId);
           } else if ((entity.type === 'note' || entity.type === 'canvas') && (!entity.parentId || !entityMap.has(entity.parentId))) {
             reachableIds.add(entity.id);
-            // Migrate legacy 'ws-personal' spaceId to the actual space UUID
-            const effectiveSpaceId = entity.spaceId && entity.spaceId !== 'ws-personal' ? entity.spaceId : state.activeSpaceId || 'ws-personal';
-            correctSpaceMap.set(entity.id, effectiveSpaceId);
           }
         }
 
-        // 2. Iteratively traverse downwards and propagate correct spaceId
+        // 2. Iteratively traverse downwards from the roots.
         let changed = true;
         while (changed) {
           changed = false;
           for (const entity of state.entities) {
             if (!reachableIds.has(entity.id) && entity.parentId && reachableIds.has(entity.parentId)) {
               reachableIds.add(entity.id);
-              const parentSpaceId = correctSpaceMap.get(entity.parentId);
-              if (parentSpaceId) correctSpaceMap.set(entity.id, parentSpaceId);
               changed = true;
             }
           }
         }
 
-        // 3. Fix corrupted spaceIds for reachable items
-        let updatedEntities = state.entities.map(e => {
-          if (reachableIds.has(e.id)) {
-            const correctSpaceId = correctSpaceMap.get(e.id);
-            if (correctSpaceId && e.spaceId !== correctSpaceId) {
-              console.log(`[Store] Fixing spaceId for ${e.title} (${e.type}): ${e.spaceId} -> ${correctSpaceId}`);
-              const fixed = { ...e, spaceId: correctSpaceId };
-              debouncedPushEntity(fixed);
-              return fixed;
-            }
-          }
-          return e;
-        });
-
-        // 4. Handle truly dead/orphaned entities
+        // 3. Rescue orphaned notes/canvases (their folder is gone) to Unsorted.
+        let updatedEntities = state.entities;
         const deadEntities = updatedEntities.filter(e => !reachableIds.has(e.id));
         const rescuedIds = new Set<string>();
 
         if (deadEntities.length > 0) {
           console.log(`[Store] Found ${deadEntities.length} orphaned entities. Starting cleanup...`);
-          
           updatedEntities = updatedEntities.map(e => {
             if (!reachableIds.has(e.id) && (e.type === 'note' || e.type === 'canvas')) {
               console.log(`[Store] Rescuing orphaned ${e.type}: ${e.title}`);
               rescuedIds.add(e.id);
-              const rescued = { ...e, parentId: null, spaceId: state.activeSpaceId || 'ws-personal' };
-              debouncedPushEntity(rescued); // Sync rescued status to DB
+              const rescued = { ...e, parentId: null };
+              debouncedPushEntity(rescued);
               return rescued;
             }
             return e;
           });
         }
 
-        // 5. Delete the rest (e.g. dead folders)
+        // 4. Delete the rest (dead folders and anything unreachable).
         const toDelete = deadEntities.filter(e => !rescuedIds.has(e.id));
         const idsToRemove = new Set(toDelete.map(e => e.id));
 
@@ -2973,27 +2801,20 @@ export const useStore = create<AppState>()(
           toDelete.forEach(e => deleteEntityFromDB(e.id));
         }
 
-        let newActiveSpaceId = state.activeSpaceId;
-        if (newActiveSpaceId && idsToRemove.has(newActiveSpaceId)) {
-          const remainingSpaces = updatedEntities.filter(e => e.type === 'folder' && !e.parentId && !idsToRemove.has(e.id));
-          newActiveSpaceId = remainingSpaces.length > 0 ? remainingSpaces[0].id : 'ws-personal';
-        }
-
         set((s) => ({
           entities: updatedEntities.filter(e => !idsToRemove.has(e.id)),
           favoriteIds: s.favoriteIds.filter(fid => !idsToRemove.has(fid)),
           recentEntityIds: s.recentEntityIds.filter(rid => !idsToRemove.has(rid)),
           activeEntityId: idsToRemove.has(s.activeEntityId ?? '') ? 'dashboard' : s.activeEntityId,
-          activeSpaceId: newActiveSpaceId,
         }));
 
-        // 6. Migrate legacy shortcuts (unscoped keys → scoped by active space)
+        // 5. Migrate legacy shortcuts (unscoped keys → `vault:`-scoped keys, the
+        //    same prefix the shortcuts widget reads).
         const currentShortcuts = { ...get().shortcuts };
-        const shortcutSpaceId = state.activeSpaceId || 'ws-personal';
         let shortcutsMigrated = false;
         for (const key of Object.keys(currentShortcuts)) {
           if (!key.includes(':')) {
-            const scopedKey = `${shortcutSpaceId}:${key}`;
+            const scopedKey = `vault:${key}`;
             if (currentShortcuts[scopedKey] === undefined) {
               currentShortcuts[scopedKey] = currentShortcuts[key];
               shortcutsMigrated = true;
@@ -3003,45 +2824,13 @@ export const useStore = create<AppState>()(
         }
         if (shortcutsMigrated) {
           set({ shortcuts: currentShortcuts });
-          console.log(`[Store] Migrated legacy shortcuts to scoped keys (${shortcutSpaceId}).`);
+          console.log('[Store] Migrated legacy shortcuts to vault-scoped keys.');
         } else if (Object.keys(get().shortcuts).some(k => !k.includes(':'))) {
-          // Unscoped keys exist but scoped versions already present — just clean up silently
           set({ shortcuts: currentShortcuts });
-        }
-
-        // 7. Migrate legacy task spaceIds (null → active space)
-        const tasks = get().tasks;
-        const hasLegacyTasks = tasks.some(t => !t.spaceId);
-        if (hasLegacyTasks) {
-          const migratedTasks = tasks.map(t => ({
-            ...t,
-            spaceId: t.spaceId || (state.activeSpaceId || 'ws-personal'),
-          }));
-          set({ tasks: migratedTasks });
-          migratedTasks.forEach(t => debouncedPushTask(t));
-          console.log(`[Store] Migrated legacy task spaceIds to ${state.activeSpaceId || 'ws-personal'}.`);
-        }
-
-        // 7.5. Migrate tasks whose spaceId references a space that no longer exists
-        const knownSpaceIds = new Set(state.spaces.map(s => s.id));
-        const tasks2 = hasLegacyTasks ? get().tasks : tasks;
-        const targetSpaceId = state.activeSpaceId || 'ws-personal';
-        
-        const orphanedTasks = tasks2.filter(t => 
-          t.spaceId && !knownSpaceIds.has(t.spaceId) && t.spaceId !== targetSpaceId
-        );
-        
-        if (orphanedTasks.length > 0) {
-          const fixedTasks = tasks2.map(t =>
-            t.spaceId && !knownSpaceIds.has(t.spaceId) && t.spaceId !== targetSpaceId ? { ...t, spaceId: targetSpaceId } : t
-          );
-          set({ tasks: fixedTasks });
-          orphanedTasks.forEach(t => debouncedPushTask({ ...t, spaceId: targetSpaceId }));
-          console.log(`[Store] Migrated ${orphanedTasks.length} orphaned task spaceIds to ${targetSpaceId}.`);
         }
       },
 
-      moveEntity: (id, newParentId, newSpaceId) => {
+      moveEntity: (id, newParentId) => {
         const state = get();
         const prevEntity = state.entities.find(e => e.id === id);
         const finalParentIdForLookup = newParentId;
@@ -3058,7 +2847,6 @@ export const useStore = create<AppState>()(
             return {
               ...e,
               parentId: newParentId,
-              spaceId: newSpaceId !== undefined ? newSpaceId : e.spaceId,
               syncMode: destinationSyncMode ?? e.syncMode,
               lastModified: Date.now()
             };
@@ -3096,7 +2884,6 @@ export const useStore = create<AppState>()(
       renameEntity: (id, newTitle) => {
         set((state) => ({
           entities: state.entities.map(e => e.id === id ? { ...e, title: newTitle, lastModified: Date.now() } : e),
-          spaces: state.spaces.map(w => w.id === id ? { ...w, name: newTitle, lastModified: Date.now() } : w),
           editingEntity: null
         }));
         const updated = get().entities.find(e => e.id === id);
@@ -3109,8 +2896,6 @@ export const useStore = create<AppState>()(
             });
           }
         }
-        const updatedWs = get().spaces.find(w => w.id === id);
-        if (updatedWs) debouncedPushSpace(updatedWs);
       },
 
       updateWorkspaceDescription: (id, title, description) => {
@@ -3121,10 +2906,9 @@ export const useStore = create<AppState>()(
         const { applyWorkspaceDescription } = require('@/data/workspaceDescription') as typeof import('@/data/workspaceDescription');
         applyWorkspaceDescription(
           () => get().entities,
-          (mapEntity, mapSpace) => {
+          (mapEntity) => {
             set((state) => ({
               entities: state.entities.map(mapEntity),
-              spaces: state.spaces.map(mapSpace),
               editingEntity: null,
             }));
           },
@@ -3132,8 +2916,6 @@ export const useStore = create<AppState>()(
           title,
           description
         );
-        const updatedWs = get().spaces.find(w => w.id === id);
-        if (updatedWs) debouncedPushSpace(updatedWs);
       },
 
       duplicateEntity: (id: string) => {
@@ -3158,12 +2940,9 @@ export const useStore = create<AppState>()(
       setEntityIcon: (id, icon) => {
         set((state) => ({
           entities: state.entities.map(e => e.id === id ? { ...e, icon, lastModified: Date.now() } : e),
-          spaces: state.spaces.map(w => w.id === id ? { ...w, icon, lastModified: Date.now() } : w)
         }));
         const updated = get().entities.find(e => e.id === id);
         if (updated) debouncedPushEntity(updated);
-        const updatedWs = get().spaces.find(w => w.id === id);
-        if (updatedWs) debouncedPushSpace(updatedWs);
       },
 
       setEditingEntityId: (id, source) => set({
@@ -3271,7 +3050,7 @@ export const useStore = create<AppState>()(
         }));
         const canvas = get().entities.find(e => e.id === withZ.canvasId);
         if (canvas && canvas.syncMode !== 'local-only') {
-          upsertCanvasBlock(withZ, undefined, canvas.spaceId || undefined);
+          upsertCanvasBlock(withZ, undefined);
         }
       },
       updateCanvasBlock: (id: string, updates: Partial<EditorBlock>) => {
@@ -3282,7 +3061,7 @@ export const useStore = create<AppState>()(
         if (block && block.canvasId) {
           const canvas = get().entities.find(e => e.id === block.canvasId);
           if (canvas && canvas.syncMode !== 'local-only') {
-            upsertCanvasBlock(block, undefined, canvas.spaceId || undefined);
+            upsertCanvasBlock(block, undefined);
           }
         }
       },
@@ -3301,7 +3080,7 @@ export const useStore = create<AppState>()(
           if (block && block.canvasId) {
             const canvas = get().entities.find(e => e.id === block.canvasId);
             if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(block, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(block, undefined);
             }
           }
         });
@@ -3339,7 +3118,7 @@ export const useStore = create<AppState>()(
           if (dep && dep.canvasId) {
             const canvas = get().entities.find(e => e.id === dep.canvasId);
             if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(dep, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(dep, undefined);
             }
           }
         });
@@ -3395,11 +3174,11 @@ export const useStore = create<AppState>()(
         if (frameBlock && frameBlock.canvasId) {
           const canvas = get().entities.find(e => e.id === frameBlock.canvasId);
           if (canvas && canvas.syncMode !== 'local-only') {
-            upsertCanvasBlock(frameBlock, undefined, canvas.spaceId || undefined);
+            upsertCanvasBlock(frameBlock, undefined);
 
             const childBlocks = get().blocks.filter(b => b.parentId === frameId);
             childBlocks.forEach(b => {
-              upsertCanvasBlock(b, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(b, undefined);
             });
           }
         }
@@ -3423,7 +3202,7 @@ export const useStore = create<AppState>()(
           if (block && block.canvasId) {
             const canvas = get().entities.find((e) => e.id === block.canvasId);
             if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(block, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(block, undefined);
             }
           }
         });
@@ -3444,7 +3223,7 @@ export const useStore = create<AppState>()(
           if (b.canvasId) {
             const canvas = get().entities.find((e) => e.id === b.canvasId);
             if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(b, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(b, undefined);
             }
           }
         });
@@ -3534,7 +3313,7 @@ export const useStore = create<AppState>()(
           if (clone.canvasId) {
             const canvas = get().entities.find((e) => e.id === clone.canvasId);
             if (canvas && canvas.syncMode !== 'local-only') {
-              upsertCanvasBlock(clone, undefined, canvas.spaceId || undefined);
+              upsertCanvasBlock(clone, undefined);
             }
           }
         });
@@ -3548,7 +3327,6 @@ export const useStore = create<AppState>()(
       toggleCollapsed: (id) => set((state) => ({ collapsedIds: state.collapsedIds.includes(id) ? state.collapsedIds.filter(cid => cid !== id) : [...state.collapsedIds, id] })),
 
       addTask: (task) => {
-        const activeSpaceId = get().activeSpaceId;
         const cleanTag = (task.tag && typeof task.tag === 'string' && task.tag.toLowerCase() !== 'none') ? task.tag : undefined;
         const finalTask = {
           id: generateId(),
@@ -3556,7 +3334,6 @@ export const useStore = create<AppState>()(
           ...task,
           tag: cleanTag,
           userDueDate: task.userDueDate || task.dueDate || undefined,
-          spaceId: task.spaceId || activeSpaceId,
           lastModified: Date.now(),
         } as AppTask;
         set((state) => ({ tasks: [...state.tasks, finalTask] }));
@@ -3690,7 +3467,6 @@ export const useStore = create<AppState>()(
                 title: tr.title || 'New Task',
                 status: finalStatus as any,
                 completed: finalStatus === 'done',
-                spaceId: tr.spaceId || null,
                 entityId: tr.assignedWorkspaceId || null,
                 dueDate: finalDueDate,
                 endDate: tr.endDate || null,
@@ -4163,7 +3939,6 @@ export const useStore = create<AppState>()(
       // hydrated from /api/vault — nothing content-shaped is persisted here.
       // Only UI state (tabs, sidebar, theme, layout…) is kept in storage.
       partialize: (state: AppState) => ({
-        activeSpaceId: state.activeSpaceId,
         syncCursors: state.syncCursors,
         pendingModeWrites: state.pendingModeWrites,
 
@@ -4248,8 +4023,8 @@ export async function drainPendingModeWrites(fns?: {
   const stillPending: PendingModeWrite[] = [];
   for (const w of pending) {
     const { error } = w.action === 'purge'
-      ? await impl.markForPurge({ entityIds: w.entityIds, taskIds: w.taskIds, spaceIds: w.spaceIds })
-      : await impl.clearPurge({ entityIds: w.entityIds, taskIds: w.taskIds, spaceIds: w.spaceIds }, w.mode as 'cloud-only' | 'full-sync');
+      ? await impl.markForPurge({ entityIds: w.entityIds, taskIds: w.taskIds })
+      : await impl.clearPurge({ entityIds: w.entityIds, taskIds: w.taskIds }, w.mode as 'cloud-only' | 'full-sync');
     if (error) stillPending.push(w);
   }
   useStore.setState({ pendingModeWrites: stillPending });

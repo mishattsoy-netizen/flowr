@@ -56,9 +56,3 @@ export function requestDeleteChat(chatId: string): boolean {
   return true;
 }
 
-/** Remove-workspace delete (the typed-name confirmation): returns true when it was removed immediately. */
-export function requestDeleteSpace(spaceId: string): boolean {
-  if (confirmDeleteEnabled()) return false;
-  useStore.getState().deleteSpace(spaceId);
-  return true;
-}

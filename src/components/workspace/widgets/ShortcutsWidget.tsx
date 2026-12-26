@@ -21,9 +21,8 @@ interface Shortcut {
 const EMPTY_SHORTCUTS: Shortcut[] = [];
 
 export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; isLoading?: boolean }) {
-  const activeSpaceId = useStore(state => state.activeSpaceId);
-  const scopedKey = activeSpaceId ? `${activeSpaceId}:${contextId}` : contextId;
-  // scopedKey = `${activeSpaceId}:${contextId}` — ensures isolation per space
+  // Shortcut keys were historically scoped by space id; the single vault keeps the `vault:` prefix so saved shortcuts still resolve.
+  const scopedKey = `vault:${contextId}`;
   const shortcuts = useStore(state => state.shortcuts[scopedKey] || EMPTY_SHORTCUTS);
   const entities = useStore(state => state.entities);
   const setActiveEntityId = useStore(state => state.setActiveEntityId);

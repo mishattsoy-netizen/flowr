@@ -1040,7 +1040,6 @@ export function TaskInspectorPanel() {
       dueTime: (activeTask as any).dueTime,
       priority: activeTask.priority,
       color: activeTask.color,
-      spaceId: activeTask.spaceId,
       tag: activeTask.tag,
       status: activeTask.status,
       completed: false,

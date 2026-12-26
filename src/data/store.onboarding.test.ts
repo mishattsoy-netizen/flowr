@@ -24,7 +24,7 @@ import { useStore } from './store';
 describe('seedDefaults', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useStore.setState({ entities: [], defaultsSeeded: false, activeSpaceId: 'ws-personal' });
+    useStore.setState({ entities: [], defaultsSeeded: false });
   });
 
   it('creates exactly one empty, local-only default folder', () => {

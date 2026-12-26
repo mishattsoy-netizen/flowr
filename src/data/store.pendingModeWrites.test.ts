@@ -15,7 +15,7 @@ describe('pending mode writes queue', () => {
   });
 
   it('queuePendingModeWrite appends to the queue', () => {
-    useStore.getState().queuePendingModeWrite({ entityIds: ['e1'], taskIds: [], spaceIds: [], action: 'purge', mode: 'local-only' });
+    useStore.getState().queuePendingModeWrite({ entityIds: ['e1'], taskIds: [], action: 'purge', mode: 'local-only' });
     expect(useStore.getState().pendingModeWrites).toHaveLength(1);
   });
 
@@ -31,15 +31,15 @@ describe('pending mode writes queue', () => {
     const markForPurge = vi.fn().mockResolvedValue({ error: null });
     const clearPurge = vi.fn().mockResolvedValue({ error: null });
     useStore.setState({ pendingModeWrites: [
-      { entityIds: ['e1'], taskIds: [], spaceIds: [], action: 'purge', mode: 'local-only' },
-      { entityIds: ['e2'], taskIds: ['t1'], spaceIds: [], action: 'clear', mode: 'full-sync' },
+      { entityIds: ['e1'], taskIds: [], action: 'purge', mode: 'local-only' },
+      { entityIds: ['e2'], taskIds: ['t1'], action: 'clear', mode: 'full-sync' },
     ]});
 
     await drainPendingModeWrites({ markForPurge, clearPurge });
 
     expect(markForPurge).toHaveBeenCalledTimes(1);
-    expect(markForPurge).toHaveBeenCalledWith({ entityIds: ['e1'], taskIds: [], spaceIds: [] });
-    expect(clearPurge).toHaveBeenCalledWith({ entityIds: ['e2'], taskIds: ['t1'], spaceIds: [] }, 'full-sync');
+    expect(markForPurge).toHaveBeenCalledWith({ entityIds: ['e1'], taskIds: [] });
+    expect(clearPurge).toHaveBeenCalledWith({ entityIds: ['e2'], taskIds: ['t1'] }, 'full-sync');
     expect(useStore.getState().pendingModeWrites).toHaveLength(0);
   });
 
@@ -47,7 +47,7 @@ describe('pending mode writes queue', () => {
     const markForPurge = vi.fn().mockResolvedValue({ error: { message: 'offline' } });
     const clearPurge = vi.fn().mockResolvedValue({ error: null });
     useStore.setState({ pendingModeWrites: [
-      { entityIds: ['e1'], taskIds: [], spaceIds: [], action: 'purge', mode: 'local-only' },
+      { entityIds: ['e1'], taskIds: [], action: 'purge', mode: 'local-only' },
     ]});
 
     await drainPendingModeWrites({ markForPurge, clearPurge });
@@ -59,8 +59,8 @@ describe('pending mode writes queue', () => {
     const markForPurge = vi.fn().mockResolvedValue({ error: null });
     const clearPurge = vi.fn().mockResolvedValue({ error: { message: 'offline' } });
     useStore.setState({ pendingModeWrites: [
-      { entityIds: ['e1'], taskIds: [], spaceIds: [], action: 'purge', mode: 'local-only' },
-      { entityIds: ['e2'], taskIds: [], spaceIds: [], action: 'clear', mode: 'cloud-only' },
+      { entityIds: ['e1'], taskIds: [], action: 'purge', mode: 'local-only' },
+      { entityIds: ['e2'], taskIds: [], action: 'clear', mode: 'cloud-only' },
     ]});
 
     await drainPendingModeWrites({ markForPurge, clearPurge });

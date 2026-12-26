@@ -111,7 +111,7 @@ export function PathPicker({ selectedId, onSelect, excludeEntityId }: PathPicker
     <ScrollFade className="w-full bg-[var(--bone-2)] border border-[var(--bone-6)] rounded-[var(--radius-medium)] max-h-60 overflow-y-auto scrollbar-none py-1 flex flex-col gap-[1px]">
       {renderTree(null, 0)}
       {allContainers.length === 0 && (
-        <div className="text-xs text-muted-foreground p-3 text-center">No available spaces</div>
+        <div className="text-xs text-muted-foreground p-3 text-center">No available folders</div>
       )}
     </ScrollFade>
   );

@@ -43,19 +43,18 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
   const addTask = useStore(state => state.addTask);
   const openTaskPanel = useStore(state => state.openTaskPanel);
   const entities = useStore(state => state.entities);
-  const activeSpaceId = useStore(state => state.activeSpaceId);
   const addTab = useStore(state => state.addTab);
 
   const filteredTasks = useMemo(() => {
     if (!contextId || contextId === 'dashboard') {
-      return tasks.filter(t => t.spaceId === activeSpaceId);
+      return tasks;
     }
     const entity = entities.find(e => e.id === contextId);
     if (!entity) return [];
     const childIds = new Set(entities.filter(e => e.parentId === entity.id).map(e => e.id));
     childIds.add(entity.id);
-    return tasks.filter(t => t.spaceId === activeSpaceId && (t.entityId && childIds.has(t.entityId)));
-  }, [tasks, entities, activeSpaceId, contextId]);
+    return tasks.filter(t => t.entityId && childIds.has(t.entityId));
+  }, [tasks, entities, contextId]);
 
   const hiddenTabs: TabId[] = (data?.hiddenTabs ?? []) as TabId[];
   const visibleTabs = ALL_TABS.filter(t => !hiddenTabs.includes(t.id));
@@ -195,7 +194,6 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
       isSubmitting.current = true;
       const taskData: Partial<AppTask> = {
         title: t,
-        spaceId: activeSpaceId
       };
 
       // Smart defaults based on active tab to ensure visibility
@@ -381,7 +379,7 @@ export function SmartTaskStackWidget({ data, onUpdateData, isEditing, contextId,
         ) : displayTasks.length > 0 ? (
           <div className="space-y-1">
             {displayTasks.map(t => {
-              const workspaceName = entities.find(e => e.id === (t.entityId || t.spaceId))?.title || null;
+              const workspaceName = entities.find(e => e.id === t.entityId)?.title || null;
               const isOverdue = isTaskOverdue({ completed: t.completed, dueDate: t.dueDate, endDate: t.endDate });
               return (
                 <div

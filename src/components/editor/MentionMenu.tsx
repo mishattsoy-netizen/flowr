@@ -20,16 +20,11 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
   const menuRef = useRef<HTMLDivElement>(null);
   usePopupLayer(true, onClose);
   const entities = useStore(s => s.entities);
-  const spaces = useStore(s => s.spaces);
 
   const items = useMemo(() => {
-    const fromEntities = entities
+    const all = entities
       .filter(e => MENTIONABLE.has(e.type) && e.title?.trim())
       .map(e => ({ id: e.id, title: e.title, type: e.type }));
-    const fromSpaces = spaces
-      .filter(s => s.name?.trim())
-      .map(s => ({ id: s.id, title: s.name, type: 'space' }));
-    const all = [...fromEntities, ...fromSpaces];
     const q = search.trim().toLowerCase();
     const matched = q ? all.filter(i => i.title.toLowerCase().includes(q)) : all;
     return matched
@@ -39,7 +34,7 @@ export function MentionMenu({ position, search, onClose, onSelect }: MentionMenu
         return ap - bp || a.title.localeCompare(b.title);
       })
       .slice(0, 30);
-  }, [entities, spaces, search]);
+  }, [entities, search]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -53,7 +53,7 @@ export function AddExistingEntityPopover({ onAddEntity, onClose, excludeRefIds =
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search notes & spaces…"
+          placeholder="Search notes & folders…"
           className={cn(
             'w-full bg-[var(--bone-6)] border border-transparent hover:border-[var(--bone-12)]',
             'focus:border-[var(--brand-blue)] focus:shadow-[0_0_0_0.5px_var(--brand-blue)]',

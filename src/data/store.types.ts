@@ -37,23 +37,7 @@ export interface SidebarSectionSettings {
 
 
 
-export type SpaceType = 'personal' | 'shared';
-
 export type SyncMode = 'cloud-only' | 'local-only' | 'full-sync';
-
-export interface Space {
-  id: string;
-  name: string;
-  type: SpaceType;
-  ownerId: string | null;
-  createdAt: number;
-  lastModified: number;
-  icon?: string;
-  color?: string;
-  settings?: Record<string, unknown>;
-  syncMode: SyncMode;
-  isDefault?: boolean;
-}
 
 export type BlockStyle = 'title' | 'heading' | 'subheading' | 'body' | 'mono';
 export type BlockType =
@@ -206,7 +190,6 @@ export interface Entity {
   /** Raw Markdown body (source of truth for the solid-page note editor). */
   markdown?: string;
   widgetLayout?: WidgetConfig[];
-  spaceId?: string | null;
   /** Vault-relative path: the file for note/canvas, the folder for folder/workspace.
    *  Set by vault hydration; the vault sync layer uses it for API calls. */
   filePath?: string;
@@ -257,7 +240,6 @@ export interface AppTask {
   reminder?: string;
   userDueDate?: string;
   entityId?: string | null;
-  spaceId?: string | null;
   note?: string;
   description?: string;
   color?: string;
@@ -289,7 +271,6 @@ export type SettingsTab =
 export interface PendingModeWrite {
   entityIds: string[];
   taskIds: string[];
-  spaceIds: string[];
   action: 'purge' | 'clear';
   mode: SyncMode;
 }
@@ -298,12 +279,10 @@ export type ModalType =
   | null
   | { kind: 'newItem'; parentId?: string | null; initialType?: EntityType }
   | { kind: 'deleteConfirm'; entityId?: string; entityIds?: string[]; isChat?: boolean }
-  | { kind: 'deleteSpaceConfirm'; spaceId: string }
   | { kind: 'localOnlyConfirm'; workspaceId: string }
   | { kind: 'moveTo'; entityId: string }
   | { kind: 'rename'; entityId: string }
   | { kind: 'settings'; tab?: SettingsTab }
-  | { kind: 'newWorkspace' }
   | { kind: 'newVault'; fromSettings?: boolean }
   | { kind: 'addVault'; fromSettings?: boolean }
   | { kind: 'mediaViewer'; url: string; mediaType: 'image' | 'audio' | 'video' | 'file' | 'pdf'; description?: string; messageId?: string; title?: string }
@@ -480,8 +459,6 @@ export interface AppState {
   blocks: EditorBlock[];
   gracePeriodEndsAt: number | null;
 
-  spaces: Space[];
-  activeSpaceId: string | null;
   /** True once the vault bootstrap has been applied to the store. */
   vaultReady: boolean;
   vaultInfo: { path: string; name: string; exists: boolean } | null;
@@ -493,7 +470,7 @@ export interface AppState {
   navigationHistory: string[];
   historyIndex: number;
   recentEntityIds: string[];
-  syncCursors: Record<'entities' | 'tasks' | 'spaces', number>;
+  syncCursors: Record<'entities' | 'tasks', number>;
 
   openTabIds: string[];
   /** Unified fullscreen header tab order (mixed documents + chat sessions): `doc:<id>` / `chat:<key>`. */
@@ -678,10 +655,10 @@ export interface AppState {
   toggleFullWidth: () => void;
   toggleTabsHeader: () => void;
   setAppStyle: (style: 'v1' | 'v2' | 'v3') => void;
-  setSpaces: (spaces: Space[]) => void;
   setRecentEntityIds: (ids: string[]) => void;
-  setSyncCursor: (table: 'entities' | 'tasks' | 'spaces', ts: number) => void;
-  setActiveSpaceId: (id: string | null) => void;
+  setSyncCursor: (table: 'entities' | 'tasks', ts: number) => void;
+  /** Clear the local UI cache (localStorage) and reload; vault files stay on disk. */
+  clearLocalCache: () => void;
   setTrackerFilterTags: (tags: string[]) => void;
   setTrackerFilterEntityIds: (ids: string[]) => void;
   toggleTrackerFilterTag: (tag: string) => void;
@@ -689,10 +666,6 @@ export interface AppState {
   clearTrackerFilters: () => void;
   clearTrackerFilterTags: () => void;
   clearTrackerFilterEntityIds: () => void;
-  createSpace: (input: Partial<Space>) => string;
-  updateSpace: (id: string, patch: Partial<Space>) => void;
-  deleteSpace: (id: string) => void;
-  deleteAllSpaceData: (spaceId: string) => Promise<void>;
   setAIKey: (key: string | null) => void;
   openTaskPanel: (taskId: string, presets?: Partial<AppTask>) => void;
   closeTaskPanel: () => void;
@@ -732,7 +705,7 @@ export interface AppState {
   addEntity: (entity: Partial<Entity> & { type: EntityType; title: string }) => string;
   deleteEntity: (id: string) => void;
   fixDatabaseIntegrity: () => Promise<void>;
-  moveEntity: (id: string, newParentId: string | null, newSpaceId?: string | null) => void;
+  moveEntity: (id: string, newParentId: string | null) => void;
   reorderEntities: (orderedIds: string[]) => void;
   renameEntity: (id: string, newTitle: string) => void;
   /** Update workspace title + description (entities.description, max 500). */

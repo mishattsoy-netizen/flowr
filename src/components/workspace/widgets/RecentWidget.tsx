@@ -28,12 +28,7 @@ const ALL_FILTERS = [
 export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { data?: { filter?: Filter } }) {
   const recentEntityIds = useStore(s => s.recentEntityIds);
   const entities = useStore(s => s.entities);
-  const spaces = useStore(s => s.spaces);
-  /** Rows that came from the legacy `spaces` list (not real entities). */
-  const isSpaceRow = (e: Entity) => spaces.some(s => s.id === e.id);
-  const activeSpaceId = useStore(s => s.activeSpaceId);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
-  const setActiveSpaceId = useStore(s => s.setActiveSpaceId);
   const addEntity = useStore(s => s.addEntity);
   const filter: Filter = data?.filter ?? 'all';
 
@@ -43,52 +38,17 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
   }, []);
 
   const recentEntities = useMemo(() => {
-    let list = recentEntityIds.map(id => {
-      // Find in entities (pages, folders, etc.)
-      const entity = entities.find(e => e.id === id);
-      if (entity) return entity;
-      // Find in spaces
-      const workspace = spaces.find(w => w.id === id);
-      if (workspace) {
-        return {
-          id: workspace.id,
-          title: workspace.name,
-          type: 'folder' as const,
-          parentId: null,
-          lastModified: workspace.createdAt || Date.now(),
-          icon: workspace.icon,
-          color: workspace.color,
-          spaceId: workspace.id,
-          syncMode: workspace.syncMode,
-          pairedEntityId: null,
-        } as Entity;
-      }
-      return null;
-    }).filter((e): e is Entity => !!e);
-
-    // Filter by activeSpaceId (space rows stay visible globally)
-    const defaultSpace = spaces.find(s => s.isDefault);
-    list = list.filter(e => {
-      if (isSpaceRow(e)) return true;
-      const entitySpaceId = e.spaceId || 'ws-personal';
-      // Legacy 'ws-personal' entities visible in the default space
-      if (entitySpaceId === 'ws-personal') {
-        if (defaultSpace) return activeSpaceId === defaultSpace.id;
-        return true;
-      }
-      return entitySpaceId === activeSpaceId;
-    });
+    let list = recentEntityIds
+      .map(id => entities.find(e => e.id === id))
+      .filter((e): e is Entity => !!e);
 
     if (contextId && contextId !== 'dashboard') {
-      // Exclude space rows inside a specific folder dashboard to avoid self-listing
-      list = list.filter(e => !isSpaceRow(e));
-
+      // Inside a folder's dashboard: only items under that folder.
       list = list.filter(e => {
         let curr: Entity | undefined = e;
         const visited = new Set<string>();
         while (curr) {
           if (curr.id === contextId) return true;
-          if (curr.spaceId === contextId) return true;
           if (curr.parentId) {
             if (visited.has(curr.parentId)) break;
             visited.add(curr.parentId);
@@ -102,7 +62,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
       });
     }
     return list.filter(e => filter === 'all' || e.type === filter);
-  }, [recentEntityIds, entities, spaces, filter, contextId]);
+  }, [recentEntityIds, entities, filter, contextId]);
 
   const tabContainerRef = useRef<HTMLDivElement>(null);
   const [pillStyle, setPillStyle] = useState({ left: 3, width: 40 });
@@ -179,18 +139,9 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
             if (entity.type === 'canvas') return Frame;
             return Folder;
           })();
-          const ws = entity.spaceId ? spaces.find(w => w.id === entity.spaceId) : null;
           return (
             <button key={entity.id} onClick={() => {
-              if (isSpaceRow(entity)) {
-                setActiveSpaceId(entity.id);
-                setActiveEntityId(null);
-              } else {
-                if (entity.spaceId) {
-                  setActiveSpaceId(entity.spaceId);
-                }
-                setActiveEntityId(entity.id);
-              }
+              setActiveEntityId(entity.id);
             }}
               className="w-full flex items-center gap-2 px-3.5 py-2 rounded-[11px] text-[var(--bone-70)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out group/item text-left text-[15px]">
               <div className="w-4 shrink-0 flex items-center justify-center text-[var(--bone-100)] opacity-30 group-hover/item:opacity-100 transition-opacity duration-200 ease-in-out">
@@ -199,14 +150,7 @@ export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { 
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] leading-snug truncate text-[var(--bone-100)]">{stripHtml(entity.title || '')}</div>
                 <div className="text-[11px] text-[var(--bone-30)] flex items-center gap-1">
-                  {isSpaceRow(entity) ? (
-                    <span>Space</span>
-                  ) : (
-                    <>
-                      <span>{formatAge(entity.lastModified)} ago</span>
-                      {ws && <><span>·</span><span className="truncate max-w-[80px]">{ws.name}</span></>}
-                    </>
-                  )}
+                  <span>{formatAge(entity.lastModified)} ago</span>
                 </div>
               </div>
               <ChevronRight strokeWidth={2} className="w-4 h-4 text-[var(--bone-30)] opacity-0 group-hover/item:opacity-100 group-hover/item:translate-x-0.5 transition-all duration-200 ease-in-out" />

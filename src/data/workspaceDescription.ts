@@ -1,4 +1,4 @@
-import type { Entity, Space } from './store.types'
+import type { Entity } from './store.types'
 
 /**
  * Update a workspace entity's title + description (max 500 chars).
@@ -7,10 +7,7 @@ import type { Entity, Space } from './store.types'
  */
 export function applyWorkspaceDescription(
   getEntities: () => Entity[],
-  setEntitiesAndSpaces: (
-    mapEntity: (e: Entity) => Entity,
-    mapSpace: (s: Space) => Space
-  ) => void,
+  setEntities: (mapEntity: (e: Entity) => Entity) => void,
   id: string,
   title: string,
   description: string
@@ -20,11 +17,10 @@ export function applyWorkspaceDescription(
   const desc = (description ?? '').slice(0, 500)
   const now = Date.now()
 
-  setEntitiesAndSpaces(
+  setEntities(
     e =>
       e.id === id
         ? { ...e, title: trimmedTitle, description: desc, lastModified: now }
-        : e,
-    w => (w.id === id ? { ...w, name: trimmedTitle, lastModified: now } : w)
+        : e
   )
 }

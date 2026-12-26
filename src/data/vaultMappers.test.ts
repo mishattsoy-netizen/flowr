@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { TreeEntry, TaskEntity } from '@/lib/vault/repo';
 import type { AppTask, EditorBlock, Entity } from './store.types';
 import {
-  VAULT_SPACE_ID,
   appTaskDiff,
   appTaskToCreateInput,
   applyCanvasBackground,
@@ -40,7 +39,6 @@ describe('treeToEntities', () => {
       filePath: 'notes/Flowr',
       lastModified: 1234,
       syncMode: 'local-only',
-      spaceId: VAULT_SPACE_ID,
     });
     const sec = entities.find((e) => e.id === 'folder:notes/Flowr/Security')!;
     expect(sec).toMatchObject({ title: 'Security', type: 'folder', parentId: 'folder:notes/Flowr', filePath: 'notes/Flowr/Security' });
@@ -185,7 +183,6 @@ describe('task mappers', () => {
       position: 2,
       description: 'Top line\n\nSecond line',
       syncMode: 'local-only',
-      spaceId: VAULT_SPACE_ID,
     });
     expect(t.subtasks?.map((s) => [s.text, s.completed])).toEqual([
       ['first step', false],

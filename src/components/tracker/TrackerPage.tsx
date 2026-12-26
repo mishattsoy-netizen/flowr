@@ -149,7 +149,6 @@ function buildColumns(
 }
 
 export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
-  const activeSpaceId = useStore(s => s.activeSpaceId);
   const trackerFilterTags = useStore(s => s.trackerFilterTags);
   const trackerFilterEntityIds = useStore(s => s.trackerFilterEntityIds);
   const setTrackerFilterEntityIds = useStore(s => s.setTrackerFilterEntityIds);
@@ -157,7 +156,6 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const setTrackerFilterTags = useStore(s => s.setTrackerFilterTags);
   const clearTrackerFilterTags = useStore(s => s.clearTrackerFilterTags);
   const openTaskPanel = useStore(s => s.openTaskPanel);
-  const spaces = useStore(s => s.spaces);
   const entities = useStore(s => s.entities);
   const hiddenEntityIds = useStore(s => s.hiddenEntityIds);
   const allTasks = useStore(s => s.tasks);
@@ -205,21 +203,16 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     return () => document.removeEventListener('mousedown', onDown);
   }, [sortOpen, filterOpen]);
   const tasks = useMemo(() => {
-    // 1. Filter by global space (activeSpaceId)
-    // If a task doesn't have a spaceId, or its spaceId no longer exists, show it in the current space.
-    let rawTasks = allTasks.filter(t => {
-      if (!t.spaceId) return true;
-      return t.spaceId === activeSpaceId;
-    });
+    let rawTasks = [...allTasks];
 
-    // 2. Filter by Workspace Entity (trackerFilterEntityIds)
+    // 1. Filter by folder (trackerFilterEntityIds)
     if (trackerFilterEntityIds.length > 0) {
       if (trackerFilterEntityIds.includes('__unsorted__')) {
         const state = useStore.getState();
         const entities = state.entities;
         const hiddenEntityIds = state.hiddenEntityIds;
         const spacesBaseIds = entities
-          .filter(e => e.type === 'folder' && !e.parentId && (e.spaceId || 'ws-personal') === activeSpaceId && !hiddenEntityIds.includes(e.id))
+          .filter(e => e.type === 'folder' && !e.parentId && !hiddenEntityIds.includes(e.id))
           .map(e => e.id);
         rawTasks = rawTasks.filter(t => !t.entityId || !spacesBaseIds.includes(t.entityId));
       } else {
@@ -256,7 +249,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
       seen.add(t.id);
       return true;
     });
-  }, [allTasks, activeSpaceId, trackerFilterEntityIds, trackerFilterTags, query, priorityFilter]);
+  }, [allTasks, trackerFilterEntityIds, trackerFilterTags, query, priorityFilter]);
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const trackerColumnSortModes = useStore(s => s.trackerColumnSortModes);
@@ -728,9 +721,9 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         }
       },
     });
-    // Closures read storeColumns/allTasks/today/activeSpaceId, so
-    // re-subscribe when those change to avoid stale reads.
-  }, [storeColumns, allTasks, today, activeSpaceId]);
+    // Closures read storeColumns/allTasks/today, so re-subscribe when those
+    // change to avoid stale reads.
+  }, [storeColumns, allTasks, today]);
 
   // Clear any pending drop-settle timer on unmount.
   useEffect(() => () => {
@@ -749,20 +742,12 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     };
   }, [drag]);
 
-  // Workspace filter chips mirror the sidebar's Spaces tree: the folder-like workspace entities
-  // visible in the active space (not the space switcher itself).
+  // Folder filter chips mirror the sidebar's Folders section (top-level folders).
   const workspaceFilters = useMemo(() => {
-    const effectiveSpaceId = activeSpaceId || 'ws-personal';
-    const defaultSpace = spaces.find(s => s.isDefault);
-    return entities.filter(e => {
-      if (e.type !== 'folder' || e.parentId || hiddenEntityIds.includes(e.id) || e.brainOnly) return false;
-      const entitySpaceId = e.spaceId || 'ws-personal';
-      if (entitySpaceId === 'ws-personal') {
-        return defaultSpace ? effectiveSpaceId === defaultSpace.id : effectiveSpaceId === 'ws-personal';
-      }
-      return entitySpaceId === effectiveSpaceId;
-    });
-  }, [entities, hiddenEntityIds, activeSpaceId, spaces]);
+    return entities.filter(e =>
+      e.type === 'folder' && !e.parentId && !hiddenEntityIds.includes(e.id) && !e.brainOnly
+    );
+  }, [entities, hiddenEntityIds]);
 
   useEffect(() => {
     const el = boardScrollRef.current;
