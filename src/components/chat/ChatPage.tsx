@@ -1697,6 +1697,12 @@ export default function ChatPage() {
   const splitViewActive = useStore((s) => s.splitViewActive)
   const splitViewLeftId = useStore((s) => s.splitViewLeftId)
   const splitViewRightId = useStore((s) => s.splitViewRightId)
+  const sidebarTab = useStore((s) => s.sidebarTab)
+  const splitActiveColumn = useStore((s) => s.splitActiveColumn)
+  /** The sidebar is currently listing chats (= chat history) → don't show a second history button in the header. */
+  const sidebarShowsChats = splitViewActive
+    ? (splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat'
+    : sidebarTab === 'chat'
   /** Chat has no inner header bar: the header floats over the thread as a transparent gradient in both modes. */
   const floatingHeader = true
   // Header buttons align with the sidebar Home/Chat slider line and the note's 40px page inset
@@ -1731,7 +1737,9 @@ export default function ChatPage() {
       window.removeEventListener('resize', schedule)
     }
   }, [])
-  const headerPad = Math.max(0, (sliderCenter ?? (splitViewActive ? 28 : 53)) - 28)
+  // Fallback (no measurable slider, e.g. collapsed sidebar): pad 28 → the buttons' top offset is
+  // 40px, the same as their 40px side inset.
+  const headerPad = Math.max(0, (sliderCenter ?? 56) - 28)
   const headerRowH = 56
   const headerFadeLen = 48
   const headerSolidH = headerPad + headerRowH
@@ -2042,7 +2050,7 @@ export default function ChatPage() {
         >
         <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>
           {searchBar}
-          {searchOpen ? null : (
+          {searchOpen || sidebarShowsChats ? null : (
             <Tooltip content="Chat history" delay={500} ignoreSuppression>
               <button
                 type="button"
