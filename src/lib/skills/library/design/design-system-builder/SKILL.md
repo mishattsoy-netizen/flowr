@@ -29,7 +29,7 @@ A design system is what things look like: tokens + rules. It lives in the vault 
 3. `DESIGN.md` body: Identity · Palette roles · Typography · Layout & grid · Component recipes · Do / Don't · Voice. Mention the one bold move.
 4. Palette: 60/30/10 — neutral ground, one accent hue, semantic status colors; contrast-safe ink/muted on ground.
 5. Radii: one family (e.g. 5/8/12/16/24); full-round only for dots/pills/avatars; state the concentric nesting rule.
-6. `preview.html`: one self-contained file showing swatches, type samples, buttons, a card, a table row — the tile Plugins → Design renders.
+6. `preview.html`: one self-contained file showing swatches, type samples, buttons, a card, a table row — the tile Memory → Designs renders.
 7. Shipped systems (`editorial`, `flowr`) are read-only: save a copy under a new slug to change them (`create_design_system`).
 
 ## Common rationalizations

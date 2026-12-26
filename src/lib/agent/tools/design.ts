@@ -39,7 +39,7 @@ export function designTools(repo: VaultRepo): ToolDef[] {
         if (!all.length) {
           const lib = listLibraryDesignSystems()
           return `No design systems are installed in design/. ${
-            lib.length ? `Shipped in the library: ${lib.map((l) => l.slug).join(', ')} — install via Plugins → Design.` : ''
+            lib.length ? `Shipped in the library: ${lib.map((l) => l.slug).join(', ')} — install from Memory → Designs.` : ''
           }`.trim()
         }
         return `Design systems (design/<slug>/):\n${all.map(describeSystem).join('\n')}`
@@ -100,7 +100,7 @@ export function designTools(repo: VaultRepo): ToolDef[] {
           },
           preview_html: {
             type: 'string',
-            description: 'Optional self-contained one-file style tile (colors, type, button, card, table) shown in Plugins → Design.',
+            description: 'Optional self-contained one-file style tile (colors, type, button, card, table) shown on Memory → Designs.',
           },
         },
         required: ['slug', 'name', 'description', 'tokens', 'rules'],
@@ -119,7 +119,7 @@ export function designTools(repo: VaultRepo): ToolDef[] {
           ...(typeof args.preview_html === 'string' ? { preview_html: args.preview_html } : {}),
         })
         if (!res.ok) return errorResult(res.error)
-        return `Created design system "${res.meta.name}" (${res.meta.slug}) at design/${res.meta.slug}/ — files: ${res.meta.files.join(', ')}. Read it with read_design_system before using it; the user can review it in Plugins → Design.`
+        return `Created design system "${res.meta.name}" (${res.meta.slug}) at design/${res.meta.slug}/ — files: ${res.meta.files.join(', ')}. Read it with read_design_system before using it; the user can review it on Memory → Designs.`
       },
     },
     {

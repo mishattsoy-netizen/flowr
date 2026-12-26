@@ -4,7 +4,6 @@ import { TelegramSetup } from '@/components/plugins/TelegramSetup'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
-  Check,
   ChevronRight,
   Code,
   Eye,
@@ -593,7 +592,7 @@ export function PluginsPage() {
           <div className="min-w-0">
             <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.01em] text-[var(--bone-100)]">Plugins</h1>
             <p className="mt-1.5 text-[13.5px] leading-[1.5] text-[var(--bone-60)]">
-              Skills that give Flowr new abilities, and connectors to your apps and accounts. Design systems live on the Memory page.
+              Skills that give Flowr new abilities, and connectors to your apps and accounts.
             </p>
           </div>
         </header>
@@ -604,7 +603,7 @@ export function PluginsPage() {
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search skills, design and connectors…"
+            placeholder="Search skills and connectors…"
             aria-label="Search plugins"
             className="min-w-[150px] flex-1"
           />
@@ -734,71 +733,6 @@ export function PluginsPage() {
           ) : null
         ) : null}
 
-        {/* Design systems — installed cards with live preview, then addable library cards */}
-        {showDesign ? (
-          designSystems === null ? (
-            <section className="mt-8" aria-busy="true" aria-label="Loading design systems">
-              <div className="mb-2 px-4 text-[17px] font-semibold text-[var(--bone-90)]">Design systems</div>
-              <div className="grid grid-cols-2 gap-3">
-                {[0, 1].map((i) => (
-                  <div
-                    key={i}
-                    className="overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)]"
-                  >
-                    <Skeleton className="h-[176px] w-full rounded-none" />
-                    <div className="p-4">
-                      <Skeleton className="h-4 w-1/2 rounded-[6px]" />
-                      <Skeleton className="mt-2 h-3 w-1/3 rounded-[6px]" />
-                      <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
-                      <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : (
-            <section className="mt-8">
-              <div className="mb-3 flex items-baseline justify-between px-4">
-                <div className="text-[17px] font-semibold text-[var(--bone-90)]">Design systems</div>
-                <div className="text-[12px] text-[var(--bone-35)]">
-                  {(designSystems ?? []).length} installed
-                  {shownDesignLibrary.length > 0 ? ` · ${shownDesignLibrary.length} available` : ""}
-                </div>
-              </div>
-              {designError ? (
-                <div role="alert" className="danger-soft mx-4 mb-3 inline-flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[12px]">
-                  {designError}
-                </div>
-              ) : null}
-              {shownDesignInstalled.length === 0 && shownDesignLibrary.length === 0 ? (
-                <div className="mx-4 rounded-[16px] border border-dashed border-[var(--bone-12)] bg-[var(--bone-2)] px-5 py-5 text-[12.5px] text-[var(--bone-60)]">
-                  {q ? "No design systems match this search." : "No design systems yet — add one from Flowr's library below."}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  {shownDesignInstalled.map((d) => (
-                    <InstalledDesignCard
-                      key={d.slug}
-                      system={d}
-                      busy={designBusy !== null}
-                      onSetDefault={() => void runDesign(d.slug, "set_default")}
-                      onRemove={() => setRemovingDesign(d)}
-                    />
-                  ))}
-                  {shownDesignLibrary.map((d) => (
-                    <LibraryDesignCard
-                      key={d.slug}
-                      item={d}
-                      busy={designBusy === d.slug}
-                      onAdd={() => void runDesign(d.slug, "add")}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          )
-        ) : null}
-
         {/* Profiles live on the Memory page — see memory/ProfilesPanel */}
         {/* Connectors — catalog cards; clicking a card opens its setup popup */}
         {showConnectors && shownConnectors.length > 0 ? (
@@ -824,10 +758,9 @@ export function PluginsPage() {
           Skills are grouped by bundle and live as plain files in your vault&apos;s{" "}
           <span className="font-mono text-[11px]">skills</span> folder — the agent reads them on demand. Flowr&apos;s
           internal vital skills (guide, doctor, profile keeper, design workflow, design curator) are always on and
-          are not listed here. Design systems
-          live in <span className="font-mono text-[11px]">design/</span> as DESIGN.md + tokens; the default one styles every
-          document, PDF and page unless you ask for another. Solid cards are installed; dashed cards are in Flowr&apos;s
-          library and can be added. Connectors are a bundled catalog — Telegram is live now; routines live on the Memory page (Routines tab).
+          are not listed here. Profiles, routines and design systems live on the Memory page (Designs tab). Solid cards are
+          installed; dashed cards are in Flowr&apos;s library and can be added. Connectors are a bundled catalog — Telegram is
+          live now.
         </p>
       </div>
 
@@ -906,36 +839,6 @@ export function PluginsPage() {
           width={680}
         />
       ) : null}
-
-      {removingDesign ? (
-        <Popup
-          tone="danger"
-          icon={<Trash2 strokeWidth={1.75} />}
-          title={`Remove “${removingDesign.name}”?`}
-          description={
-            <>
-              This deletes <span className="font-mono text-[12px]">design/{removingDesign.slug}</span> from your vault.
-              {removingDesign.isDefault
-                ? " It is the default system — Flowr will fall back to another installed system."
-                : ""}{" "}
-              You can add it back from the library later.
-            </>
-          }
-          actions={
-            <>
-              <PopupButton onClick={() => setRemovingDesign(null)} disabled={designBusy !== null}>
-                Cancel
-              </PopupButton>
-              <PopupButton variant="danger" onClick={() => void confirmRemoveDesign()} disabled={designBusy !== null}>
-                {designBusy ? "Removing…" : "Remove"}
-              </PopupButton>
-            </>
-          }
-          onClose={() => setRemovingDesign(null)}
-          width={440}
-        />
-      ) : null}
-
       {removing ? (
         <Popup
           tone="danger"
@@ -963,3 +866,4 @@ export function PluginsPage() {
       ) : null}
     </div>
   );
+}

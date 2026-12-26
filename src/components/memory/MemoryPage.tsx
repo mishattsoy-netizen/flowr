@@ -29,7 +29,7 @@ import { AIAvatar } from '@/components/assistant/components/AIAvatar';
 import { useStore } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { useComposerDraft } from '@/data/composerDraft';
-import { vaultClient, designFileUrl, type DesignSystemInfo, type ProfileInfo } from '@/data/vaultClient';
+import { vaultClient, type DesignSystemInfo, type ProfileInfo } from '@/data/vaultClient';
 import {
   memoryClient,
   formatMemoryTokens,
@@ -46,6 +46,7 @@ import { BudgetBar, BUDGET_COLORS } from './BudgetBar';
 import { groupColor } from './memoryUi';
 import { ProfilesPanel, PROFILES_CACHE_KEY } from './ProfilesPanel';
 import { RoutinesPanel } from './RoutinesPanel';
+import { DesignsPanel, DESIGNS_CACHE_KEYS } from './DesignsPanel';
 import { readUiCache, writeUiCache } from '@/lib/ui/swrCache';
 
 type MemoryTab = 'memories' | 'profiles' | 'designs' | 'routines';
@@ -53,7 +54,6 @@ type MemoryTab = 'memories' | 'profiles' | 'designs' | 'routines';
 const CACHE_KEYS = {
   list: 'memory.list',
   status: 'memory.status',
-  designs: 'memory.designs',
 } as const;
 
 /** Segmented tab label — same pattern as the Plugins tabs: icon, name, dimmed count. */
@@ -64,53 +64,6 @@ function MemoryTabLabel({ icon: Icon, label, count }: { icon: typeof Brain; labe
       <span className="truncate">{label}</span>
       <span className="shrink-0 text-[11px] leading-none tabular-nums text-[var(--bone-35)]">{count}</span>
     </span>
-  );
-}
-
-function DesignCard({ system }: { system: DesignSystemInfo }) {
-  const hasPreview = system.files.includes('preview.html');
-  return (
-    <article className="flex flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)] transition-colors hover:border-[var(--bone-15)]">
-      <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-[var(--bone-10)] bg-[var(--bone-3)]">
-        {hasPreview ? (
-          <iframe
-            src={designFileUrl(system.slug)}
-            title={`${system.slug} preview`}
-            aria-hidden="true"
-            tabIndex={-1}
-            loading="lazy"
-            sandbox="allow-same-origin"
-            className="pointer-events-none origin-top-left border-0"
-            style={{ width: 720, height: 290, transform: 'scale(0.61)' }}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-[var(--bone-35)]">
-            <Palette className="h-7 w-7" strokeWidth={1.5} />
-          </div>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-[14px] font-medium leading-snug text-[var(--bone-100)]">{system.name}</span>
-          {system.isDefault ? (
-            <span className="inline-flex h-[18px] shrink-0 items-center whitespace-nowrap rounded-[5px] bg-[var(--bone-6)] px-1.5 text-[10.5px] font-medium uppercase leading-none tracking-[0.04em] text-[var(--bone-60)]">
-              Default
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-1 truncate font-mono text-[11px] leading-none text-[var(--bone-35)]">design/{system.slug}</div>
-        <p className="mt-2.5 flex-1 text-[12.5px] leading-[1.55] text-[var(--bone-60)]">{system.description || 'No description.'}</p>
-        {system.tags.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1">
-            {system.tags.slice(0, 4).map((t) => (
-              <span key={t} className="rounded-[5px] bg-[var(--bone-6)] px-1.5 py-0.5 text-[10.5px] leading-none text-[var(--bone-60)]">
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    </article>
   );
 }
 
@@ -376,10 +329,10 @@ export function MemoryPage() {
       .catch(() => {});
     return () => window.removeEventListener('flowr:profiles-updated', onCount);
   }, []);
-  const [designs, setDesigns] = useState<DesignSystemInfo[] | null>(
-    () => readUiCache<DesignSystemInfo[]>(CACHE_KEYS.designs),
+  // Installed design-system count for the Designs tab label — seeded from cache and reported by DesignsPanel.
+  const [designCount, setDesignCount] = useState(
+    () => readUiCache<DesignSystemInfo[]>(DESIGNS_CACHE_KEYS.installed)?.length ?? 0,
   );
-  const [designError, setDesignError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [pendingBusy, setPendingBusy] = useState<string | null>(null);
@@ -416,27 +369,6 @@ export function MemoryPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  // Installed design systems (vault design/<slug>/) — listed on the Designs tab.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const res = await vaultClient.getDesignSystems();
-        if (!alive) return;
-        setDesigns(res.systems);
-        writeUiCache(CACHE_KEYS.designs, res.systems);
-        setDesignError(null);
-      } catch (e) {
-        if (!alive) return;
-        setDesigns([]);
-        setDesignError(e instanceof Error ? e.message : "Couldn't load designs.");
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   // External writes (chat tool saves, background review finishing, other pages) and focus refresh the page.
   useEffect(() => {
@@ -667,15 +599,9 @@ export function MemoryPage() {
   const tabOptions: Array<{ value: MemoryTab; label: React.ReactNode }> = [
     { value: 'memories', label: <MemoryTabLabel icon={Brain} label="Memories" count={memories.length} /> },
     { value: 'profiles', label: <MemoryTabLabel icon={Users} label="Profiles" count={profileCount} /> },
-    { value: 'designs', label: <MemoryTabLabel icon={Palette} label="Designs" count={designs?.length ?? 0} /> },
+    { value: 'designs', label: <MemoryTabLabel icon={Palette} label="Designs" count={designCount} /> },
     { value: 'routines', label: <MemoryTabLabel icon={Clock} label="Routines" count={routineCount} /> },
   ];
-
-  const shownDesigns = useMemo(() => {
-    const list = designs ?? [];
-    if (!q) return list;
-    return list.filter((d) => `${d.name}\n${d.description ?? ''}\n${(d.tags ?? []).join(' ')}`.toLowerCase().includes(q));
-  }, [designs, q]);
 
   // Profiles / Designs: straight to a fresh chat with a preset prompt in the composer.
   const startChatWithPrompt = (prompt: string) => {
@@ -782,64 +708,7 @@ export function MemoryPage() {
               <ProfilesPanel query={query} />
             </div>
           ) : tab === 'designs' ? (
-            <>
-              {designError && (
-                <div className="mt-5 flex items-start gap-2 rounded-[12px] border border-[var(--tone-red-border)] bg-[var(--tone-red-soft)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#CC3925]">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
-                  {designError}
-                </div>
-              )}
-              {designs === null ? (
-                <section className="mt-6" aria-busy="true" aria-label="Loading designs">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Designs</h2>
-                    <Skeleton className="h-3 w-44 rounded-[6px]" />
-                  </div>
-                  <div className="grid grid-cols-3 gap-3">
-                    {[0, 1, 2].map((i) => (
-                      <div
-                        key={i}
-                        className="overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--surface-nested)]"
-                      >
-                        <Skeleton className="h-[176px] w-full rounded-none" />
-                        <div className="p-4">
-                          <Skeleton className="h-4 w-1/2 rounded-[6px]" />
-                          <Skeleton className="mt-2 h-3 w-1/3 rounded-[6px]" />
-                          <Skeleton className="mt-3 h-3 w-full rounded-[6px]" />
-                          <Skeleton className="mt-1.5 h-3 w-4/5 rounded-[6px]" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : (
-                <section className="mt-6">
-                  <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-                    <h2 className="text-[15px] font-semibold text-[var(--bone-90)]">Designs</h2>
-                    <span className="text-[12px] font-normal text-[var(--bone-35)]">
-                      {designs.length} {designs.length === 1 ? 'design system' : 'design systems'} · manage in Plugins → Design
-                    </span>
-                  </div>
-                  {shownDesigns.length === 0 ? (
-                    <div className="rounded-[16px] border border-[var(--bone-6)] bg-[var(--bone-2)] px-5 py-10 text-center">
-                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
-                        <Palette className="h-4 w-4" strokeWidth={2} />
-                      </div>
-                      <div className="mt-3 text-[14px] font-medium text-[var(--bone-90)]">No designs yet</div>
-                      <div className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
-                        {q ? 'No designs match this search.' : 'Install a design system in Plugins → Design to reuse its tokens and rules in documents, slides and pages.'}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-3">
-                      {shownDesigns.map((d) => (
-                        <DesignCard key={d.slug} system={d} />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
+            <DesignsPanel query={query} onCount={setDesignCount} />
           ) : (
             <>
           {error && (
