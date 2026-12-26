@@ -40,6 +40,8 @@ export function ChatTabContextMenu({
       />
       <div
         role="menu"
+        data-popup-state="open"
+        data-popup-motion="down-left"
         className="flowr-menu fixed z-[9999] w-[200px]"
         style={{ left: x, top: y }}
         onMouseDown={(e) => e.stopPropagation()}

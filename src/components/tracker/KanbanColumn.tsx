@@ -164,7 +164,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
             <div
               ref={sortMenuRef}
               data-popup-state={sortPresence.state}
-              data-popup-motion="drop"
+              data-popup-motion="down-right"
               className="fixed flowr-menu z-[9999] w-[190px]"
               style={{
                 top: (sortButtonRef.current?.getBoundingClientRect().bottom ?? 0) + 6,

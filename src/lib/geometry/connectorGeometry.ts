@@ -1,4 +1,4 @@
-import { computeElbowPoints } from '@/lib/geometry/arrowPath';
+import { computeElbowPoints } from './arrowPath';
 
 export type ConnectorSide = 'top' | 'right' | 'bottom' | 'left';
 

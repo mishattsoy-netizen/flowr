@@ -336,6 +336,7 @@ function TagItem({
             style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width }}
             className="flowr-menu fixed z-[600]"
             data-popup-state="open"
+            data-popup-motion="down-left"
           >
             {suggestions.map((s, idx) => (
               <button
@@ -2801,6 +2802,8 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
           />
           <div
             className="fixed z-[9999] flowr-menu min-w-[180px] flex flex-col gap-[2px]"
+            data-popup-state="open"
+            data-popup-motion="down-right"
             style={{
               top: optionsMenuPos.y,
               left: optionsMenuPos.x
@@ -2888,7 +2891,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-[calc(100%+4px)] top-0 z-[10000] flowr-menu min-w-[140px] flex flex-col gap-[2px]">
+                <div data-popup-state="open" data-popup-motion="left" className="absolute right-[calc(100%+4px)] top-0 z-[10000] flowr-menu min-w-[140px] flex flex-col gap-[2px]">
                   <button
                     onClick={() => {
                       openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks });

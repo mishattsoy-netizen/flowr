@@ -54,6 +54,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [ready, setReady] = useState(false);
+  const [flipped, setFlipped] = useState(false);
 
   // Position the picker near the anchor, respecting viewport bounds
   useEffect(() => {
@@ -67,9 +68,11 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
     if (x + rect.width > window.innerWidth - padding) {
       x = window.innerWidth - rect.width - padding;
     }
-    if (y + rect.height > window.innerHeight - padding) {
+    const openUp = y + rect.height > window.innerHeight - padding;
+    if (openUp) {
       y = anchorRect.y - rect.height - 8;
     }
+    setFlipped(openUp);
     x = Math.max(padding, x);
     y = Math.max(padding, y);
 
@@ -117,6 +120,7 @@ export function IconPicker({ entityId, anchorRect, onClose }: IconPickerProps) {
         !ready && "invisible"
       )}
       data-popup-state="open"
+      data-popup-motion={flipped ? 'up-left' : 'down-left'}
       style={{ left: pos.x, top: pos.y, padding: 16 }}
     >
       {/* Search */}

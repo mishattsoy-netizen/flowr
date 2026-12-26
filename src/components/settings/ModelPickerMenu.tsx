@@ -133,6 +133,7 @@ export function ModelPickerSelect({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
+  const [menuUp, setMenuUp] = useState(false)
   const presence = usePresenceValue(open ? pos : null)
   const menuPos = presence.value
   const btnRef = useRef<HTMLButtonElement | null>(null)
@@ -209,6 +210,7 @@ export function ModelPickerSelect({
     const spaceBelow = window.innerHeight - r.bottom - 12
     const spaceAbove = r.top - 12
     const up = spaceBelow < maxHeight && spaceAbove > spaceBelow
+    setMenuUp(up)
     setPos({
       left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)),
       top: up ? Math.max(8, r.top - maxHeight - 4) : r.bottom + 4,
@@ -252,6 +254,7 @@ export function ModelPickerSelect({
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
               data-popup-state={presence.state}
+              data-popup-motion={menuUp ? "up-right" : "down-right"}
               style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <div className="flex flex-col" role="listbox" aria-label={ariaLabel}>

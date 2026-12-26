@@ -235,6 +235,7 @@ function MenuItemComponent({
         <div 
           className="flowr-menu fixed z-[310] min-w-[180px]"
           data-popup-state="open"
+          data-popup-motion={flipped ? 'left' : 'right'}
           style={{ 
             left: subMenuPos.x, 
             top: subMenuPos.y,
@@ -304,10 +305,15 @@ export function ContextMenu() {
   const menu = contextMenu ?? lastMenuRef.current;
 
   const [adjustedPos, setAdjustedPos] = useState({ x: 0, y: 0 });
+  // Direction the menu enters from, derived from the trigger that opened it:
+  // sidebar/vault buttons sit left of the menu (opens right), tab menus open below-left,
+  // the footer vault switcher opens above-left.
+  const [menuMotion, setMenuMotion] = useState<'right' | 'down-left' | 'up-left'>('right');
   const [pickerEntityId, setPickerEntityId] = useState<string | null>(null);
   const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
   const [vaultOptionsPath, setVaultOptionsPath] = useState<string | null>(null);
   const [vaultOptionsPos, setVaultOptionsPos] = useState({ x: 0, y: 0 });
+  const [vaultOptionsFlipped, setVaultOptionsFlipped] = useState(false);
   const [vaultActionBusy, setVaultActionBusy] = useState<string | null>(null);
   // Vault "…" options: a side submenu that opens on hover (90ms intent, 150ms close grace)
   // or on click, and stays open while the pointer is inside the popover.
@@ -328,6 +334,7 @@ export function ContextMenu() {
     const panelRight = panel ? panel.right : rowRect.right;
     const width = 160;
     const flip = panelRight - 4 + width > window.innerWidth - 8;
+    setVaultOptionsFlipped(flip);
     setVaultOptionsPos({
       x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4,
       y: Math.max(8, Math.min(rowRect.top - 4, window.innerHeight - 8 - 96)),
@@ -427,6 +434,13 @@ export function ContextMenu() {
           y = padding;
         }
 
+        setMenuMotion(
+          contextMenu.source === 'vault'
+            ? 'up-left'
+            : contextMenu.source === 'tab'
+              ? 'down-left'
+              : 'right',
+        );
         setAdjustedPos((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
       };
       place();
@@ -770,6 +784,7 @@ export function ContextMenu() {
           ref={ref}
           role="menu"
           data-popup-state={adjustedPos.x === 0 && adjustedPos.y === 0 ? undefined : presence.state}
+          data-popup-motion={menuMotion}
           className={cn(
             "fixed z-[300] flowr-menu min-w-[180px]",
             adjustedPos.x === 0 && "opacity-0"
@@ -797,6 +812,7 @@ export function ContextMenu() {
               data-vault-options
               className="fixed z-[320] flowr-menu min-w-[160px]"
               data-popup-state="open"
+              data-popup-motion={vaultOptionsFlipped ? 'left' : 'right'}
               style={{ left: vaultOptionsPos.x, top: vaultOptionsPos.y }}
               onClick={(e) => e.stopPropagation()}
               onMouseEnter={keepVaultOptions}

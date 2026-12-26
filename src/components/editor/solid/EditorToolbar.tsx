@@ -90,6 +90,7 @@ function FloatingMenu({
     left: Math.max(8, anchor.left),
     top: anchor.bottom + 6,
   });
+  const [flipped, setFlipped] = useState(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -100,9 +101,12 @@ function FloatingMenu({
       Math.max(8, window.innerWidth - width - 8),
     );
     let top = anchor.bottom + 6;
+    let flip = false;
     if (top + h > window.innerHeight - 8) {
       top = Math.max(8, anchor.top - h - 6);
+      flip = true;
     }
+    setFlipped(flip);
     setPos({ left, top });
   }, [anchor, width]);
 
@@ -119,6 +123,7 @@ function FloatingMenu({
         ref={ref}
         className="flowr-menu fixed z-[130] overflow-hidden"
         data-popup-state="open"
+        data-popup-motion={flipped ? 'up-left' : 'down-left'}
         style={{ left: pos.left, top: pos.top, width }}
         onMouseDown={(e) => e.stopPropagation()}
       >

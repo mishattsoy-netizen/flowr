@@ -159,7 +159,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-90")} strokeWidth={2} />
       </button>
       {presence.mounted ? (
-        <div role="menu" data-popup-state={presence.state} className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+        <div role="menu" data-popup-state={presence.state} data-popup-motion="down-right" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
           {ADD_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id] ?? Plus;
             return (

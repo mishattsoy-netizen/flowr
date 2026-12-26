@@ -432,6 +432,8 @@ interface FloatingMenuPos {
   top: number;
   width: number;
   maxHeight: number;
+  /** True when the menu flipped above the trigger (opens upward, left-aligned). */
+  up?: boolean;
 }
 
 /** Closes a portal menu on outside click, scroll, resize. */
@@ -543,6 +545,7 @@ export function Select({
       width: Math.max(r.width, 170),
       top: up ? r.top - height - 4 : r.bottom + 4,
       maxHeight,
+      up,
     });
     const firstSelectable = options.findIndex((o) => selectable(o));
     setActive(selectedIndex >= 0 && selectable(options[selectedIndex]) ? selectedIndex : Math.max(0, firstSelectable));
@@ -612,6 +615,7 @@ export function Select({
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
               data-popup-state={presence.state}
+              data-popup-motion={menuPos.up ? "up-left" : "down-left"}
               style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <ScrollFade role="listbox" aria-label={ariaLabel} className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">
@@ -726,6 +730,7 @@ export function RowMenu({
               ref={menuRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
               data-popup-state={presence.state}
+              data-popup-motion="down-right"
               style={{ left: menuPos.left, top: menuPos.top, width: menuPos.width, maxHeight: menuPos.maxHeight }}
             >
               <ScrollFade role="menu" className="flowr-menu-scroll max-h-[inherit] overflow-y-auto">

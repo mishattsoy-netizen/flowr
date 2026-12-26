@@ -105,6 +105,7 @@ export function MediaUploadPopover({ position, onConfirm, onClose }: MediaUpload
     <div
       ref={ref}
       data-popup-state="open"
+      data-popup-motion="down-left"
       className="fixed z-[6000] w-56 flowr-menu canvas-floating-panel"
       style={{ left: coords.x, top: coords.y }}
       onPointerDown={(e) => e.stopPropagation()}

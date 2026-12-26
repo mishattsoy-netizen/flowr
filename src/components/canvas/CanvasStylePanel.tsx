@@ -459,6 +459,8 @@ function ExportSelect({
   }, [open]);
 
   const width = popupWidth ?? posRef.current.width;
+  const popupHeight = options.length * 25 + 8;
+  const flipped = posRef.current.top + popupHeight > window.innerHeight - 10;
 
   return (
     <div className="relative">
@@ -505,6 +507,7 @@ function ExportSelect({
           }}
           className="z-[200] flowr-menu flex flex-col canvas-floating-panel"
           data-popup-state={presence.state}
+          data-popup-motion={flipped ? (align === 'right' ? 'up-right' : 'up-left') : (align === 'right' ? 'down-right' : 'down-left')}
         >
           {options.map(({ value: optVal, label, icon }) => (
             <button
@@ -602,6 +605,7 @@ function ArrowheadDropdown({
     return () => document.removeEventListener('pointerdown', handler);
   }, [open]);
 
+  const flipped = posRef.current.top + 186 > window.innerHeight - 10;
   const labels: Record<string, string> = {
     none: 'None',
     arrow: 'Arrow',
@@ -655,6 +659,7 @@ function ArrowheadDropdown({
           }}
           className="z-[200] flowr-menu flex flex-col canvas-floating-panel"
           data-popup-state={presence.state}
+          data-popup-motion={flipped ? (align === 'right' ? 'up-right' : 'up-left') : (align === 'right' ? 'down-right' : 'down-left')}
         >
           {Object.entries(labels).map(([key, label]) => (
             <button

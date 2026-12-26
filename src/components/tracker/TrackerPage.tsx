@@ -987,7 +987,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-chips-more-menu
           data-popup-state={morePresence.state}
-          data-popup-motion="drop"
+          data-popup-motion="down-left"
           className="fixed flowr-menu z-[9999] w-[228px]"
           style={{
             top: (moreBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
@@ -1021,7 +1021,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-tracker-sort-menu
           data-popup-state={sortPresence.state}
-          data-popup-motion="drop"
+          data-popup-motion="down-right"
           className="fixed flowr-menu z-[9999] w-[228px]"
           style={{
             top: (sortBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,
@@ -1054,7 +1054,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         <div
           data-tracker-filter-menu
           data-popup-state={filterPresence.state}
-          data-popup-motion="drop"
+          data-popup-motion="down-right"
           className="fixed flowr-menu z-[9999] w-[232px]"
           style={{
             top: (filterBtnRef.current?.getBoundingClientRect().bottom ?? 0) + 6,

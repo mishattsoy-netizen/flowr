@@ -265,6 +265,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
         role="dialog"
         aria-label="Open in column"
         data-popup-state={popupState}
+        data-popup-motion="down-left"
         className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
         style={{ left, top: anchor.y }}
         onClick={(e) => e.stopPropagation()}

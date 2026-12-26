@@ -117,6 +117,7 @@ export function ChatHistoryPopup({
       role="dialog"
       aria-label="Chat history"
       data-popup-state={popupState}
+      data-popup-motion="down-left"
       className="flowr-menu pointer-events-auto absolute left-0 top-[calc(100%+6px)] z-40 w-[300px] [-webkit-app-region:no-drag]"
     >
       {showSearch ? (

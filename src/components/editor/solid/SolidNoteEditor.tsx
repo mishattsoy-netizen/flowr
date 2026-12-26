@@ -1676,7 +1676,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           <div className="fixed inset-0 z-[9998]" onClick={() => setExportMenuPos(null)} />
           <div
             data-popup-state="open"
-            data-popup-motion="drop"
+            data-popup-motion="down-right"
             className="flowr-menu fixed z-[9999] w-[192px]"
             style={{ left: exportMenuPos.x, top: exportMenuPos.y }}
             onClick={(e) => e.stopPropagation()}
@@ -1718,7 +1718,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           <div className="fixed inset-0 z-[9998]" onClick={() => setOptionsMenuPos(null)} />
           <div
             data-popup-state="open"
-            data-popup-motion="drop"
+            data-popup-motion="down-right"
             className="flowr-menu fixed z-[9999] w-[208px]"
             style={{ left: optionsMenuPos.x, top: optionsMenuPos.y }}
             onClick={(e) => e.stopPropagation()}

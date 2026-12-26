@@ -262,6 +262,7 @@ export function FileViewer({ path }: { path: string }) {
             ref={menuRef}
             role="menu"
             data-popup-state="open"
+            data-popup-motion="down-right"
             className="flowr-menu fixed z-[200] w-[208px]"
             style={{ left: menu.x, top: menu.y }}
           >

@@ -60,6 +60,8 @@ interface MenuState {
   colCount: number;
   canUp: boolean;
   canDown: boolean;
+  /** True when the menu flipped above its trigger, so it rises up instead of dropping down. */
+  up: boolean;
 }
 
 interface TableSettingsState {
@@ -67,6 +69,8 @@ interface TableSettingsState {
   x: number;
   y: number;
   sub: 'align' | 'borders' | null;
+  /** True when the menu flipped above the settings button (left-aligned, rises up). */
+  up: boolean;
 }
 
 interface TableDragState {
@@ -1058,8 +1062,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
       const height = 246;
       const x = clamp(rect.left + rect.width / 2 - width / 2, 8, Math.max(8, window.innerWidth - width - 8));
       let y = rect.bottom + 8;
-      if (y + height > window.innerHeight - 8) y = Math.max(8, rect.top - height - 8);
-      setMenu({ kind, index, table, x, y, rowCount: rows, colCount: cols, canUp, canDown });
+      let up = false;
+      if (y + height > window.innerHeight - 8) { y = Math.max(8, rect.top - height - 8); up = true; }
+      setMenu({ kind, index, table, x, y, rowCount: rows, colCount: cols, canUp, canDown, up });
       clearResizeHint();
     },
     [clearResizeHint, editor],
@@ -1240,8 +1245,9 @@ export function TableChrome({ editor }: { editor: Editor }) {
         const height = 224;
         const x = clamp(button.left, 8, Math.max(8, window.innerWidth - width - 8));
         let y = button.bottom + 6;
-        if (y + height > window.innerHeight - 8) y = Math.max(8, button.top - height - 6);
-        return { table, x, y, sub: null };
+        let up = false;
+        if (y + height > window.innerHeight - 8) { y = Math.max(8, button.top - height - 6); up = true; }
+        return { table, x, y, sub: null, up };
       });
     },
     [clearResizeHint],
@@ -1887,6 +1893,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
           <div
             ref={menuRef}
             data-popup-state="open"
+            data-popup-motion={menu.up ? 'up' : 'drop'}
             className="flowr-menu fixed z-[130] w-[210px]"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
@@ -1956,6 +1963,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                   role="menu"
                   aria-label="Table settings"
                   data-popup-state="open"
+                  data-popup-motion={settingsMenu.up ? 'up-left' : 'down-left'}
                   className="flowr-menu fixed z-[130] w-[210px]"
                   style={{ left: settingsMenu.x, top: settingsMenu.y }}
                   onMouseDown={(e) => e.stopPropagation()}
@@ -2049,6 +2057,7 @@ export function TableChrome({ editor }: { editor: Editor }) {
                     role="menu"
                     aria-label={settingsMenu.sub === 'align' ? 'Table alignment' : 'Table borders'}
                     data-popup-state="open"
+                    data-popup-motion={settingsSubPos.left < settingsMenu.x ? 'left' : 'right'}
                     className="flowr-menu fixed z-[131] min-w-[160px]"
                     style={{ left: settingsSubPos.left, top: settingsSubPos.top }}
                     onMouseDown={(e) => e.stopPropagation()}

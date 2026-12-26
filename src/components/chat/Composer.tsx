@@ -343,7 +343,7 @@ function ContextRing({
       {open ? (
         <div
           data-popup-state="open"
-          data-popup-dir="up"
+          data-popup-motion="up"
           // Shell = the shared popup tokens (radius / border / panel / shadow); marginLeft instead of
           // -translate-x-1/2 because the rise animation owns `translate`.
           className="absolute bottom-full left-1/2 z-50 mb-2 flex w-[288px] flex-col rounded-[var(--menu-radius)] border border-[var(--bone-12)] bg-[var(--app-panel)] p-3 shadow-[0_4px_12px_var(--popup-shadow-color)]"
@@ -988,7 +988,7 @@ export function Composer(props: ComposerProps) {
               <div
                 className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px]')}
                 data-popup-state={plusPresence.state}
-                data-popup-dir="up"
+                data-popup-motion="up-left"
                 style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
               >
                 <button
@@ -1124,8 +1124,7 @@ export function Composer(props: ComposerProps) {
               <div
                 className={cn(PANEL, 'bottom-full left-0 mb-1.5 w-[216px]')}
                 data-popup-state="open"
-                data-popup-motion="drop"
-                data-popup-dir="up"
+                data-popup-motion="up-left"
                 style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
               >
                 {APPROVAL_MODES.map((m) => {
@@ -1202,7 +1201,7 @@ export function Composer(props: ComposerProps) {
             <div
               className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}
               data-popup-state={modelPresence.state}
-              data-popup-dir="up"
+              data-popup-motion="up-right"
               style={{ '--popup-origin': 'bottom right' } as React.CSSProperties}
             >
               {modelView === 'main' ? (
@@ -1271,6 +1270,7 @@ export function Composer(props: ComposerProps) {
                                 <div
                                   data-flowr-model-submenu
                                   data-popup-state="open"
+                                  data-popup-motion={effortPos.side === 'left' ? 'left' : 'right'}
                                   className={cn(PANEL, 'fixed z-[70] w-[172px]')}
                                   style={{ left: effortPos.left, top: effortPos.top }}
                                   onMouseEnter={submenuStay}
@@ -1334,6 +1334,7 @@ export function Composer(props: ComposerProps) {
                           <div
                             data-flowr-model-submenu
                             data-popup-state="open"
+                            data-popup-motion={agentPos.side === 'left' ? 'left' : 'right'}
                             className={cn(PANEL, 'fixed z-[70] w-[148px]')}
                             style={{ left: agentPos.left, top: agentPos.top }}
                             onMouseEnter={submenuStay}

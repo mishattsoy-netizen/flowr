@@ -1238,6 +1238,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
           <div
             className="fixed z-[300] flowr-menu min-w-[160px]"
             data-popup-state={plusPresence.state}
+            data-popup-motion="down-left"
             style={{ left: plusPresence.value.x, top: plusPresence.value.y }}
             onClick={(e) => e.stopPropagation()}
           >

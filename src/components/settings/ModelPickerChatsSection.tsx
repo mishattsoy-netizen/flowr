@@ -172,7 +172,7 @@ export function ModelPickerChatsSection({
   const [sort, setSort] = useState<ModelPickerSort>("provider");
   const [page, setPage] = useState(1);
   const [popover, setPopover] = useState<PopoverKind | null>(null);
-  const [popPos, setPopPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const [popPos, setPopPos] = useState<{ left: number; top: number; width: number; maxHeight: number; up: boolean } | null>(null);
   const popPresence = usePresenceValue(popover ? popPos : null);
   usePopupLayer(popover !== null, () => setPopover(null));
 
@@ -307,7 +307,7 @@ export function ModelPickerChatsSection({
     const up = spaceBelow < Math.min(estHeight, 300) && r.top > spaceBelow;
     const top = Math.max(8, up ? r.top - estHeight - 6 : r.bottom + 6);
     const maxHeight = Math.max(160, Math.min(estHeight, window.innerHeight - top - 8));
-    setPopPos({ left, top, width, maxHeight });
+    setPopPos({ left, top, width, maxHeight, up });
     setPopover(kind);
   };
 
@@ -709,6 +709,7 @@ export function ModelPickerChatsSection({
               ref={popRef}
               className="flowr-menu fixed z-[520] overflow-hidden"
               data-popup-state={popPresence.state}
+              data-popup-motion={popPresence.value.up ? "up-right" : "down-right"}
               style={{ left: popPresence.value.left, top: popPresence.value.top, width: popPresence.value.width, maxHeight: popPresence.value.maxHeight }}
               role="dialog"
               aria-label="Filter models"
@@ -808,6 +809,7 @@ export function ModelPickerChatsSection({
             <div
               ref={popRef}
               data-popup-state={popPresence.state}
+              data-popup-motion={popPresence.value.up ? "up-right" : "down-right"}
               className="flowr-menu fixed z-[520] overflow-hidden"
               style={{ left: popPresence.value.left, top: popPresence.value.top, width: popPresence.value.width, maxHeight: popPresence.value.maxHeight }}
               role="menu"

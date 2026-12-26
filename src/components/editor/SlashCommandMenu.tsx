@@ -157,6 +157,7 @@ export function SlashCommandMenu({ position, search, onClose, onInsertBlock, act
       ref={menuRef}
       className="fixed z-[150] flowr-menu w-[280px] max-h-[340px] flex flex-col overflow-hidden"
       data-popup-state="open"
+      data-popup-motion="down-left"
       style={{ left: position.x, top: position.y }}
     >
       <ScrollFade className="flex flex-1 flex-col gap-[var(--menu-gap)] overflow-y-auto flowr-menu-scroll">

@@ -562,7 +562,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
               </button>
             </PopoverTrigger>
             <PopoverContent className="w-[170px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-              <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+              <div data-popup-state="open" data-popup-motion="down-left" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
                 <button onClick={() => setColor('')} className="flowr-menu-item">
                   <CircleDashed strokeWidth={2} />
                   <span className="flex-1">None</span>
@@ -637,7 +637,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-[176px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-                <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
+                <div data-popup-state="open" data-popup-motion="down-left" className="flowr-menu flex flex-col gap-[2px] min-w-[176px]">
                   {[
                     { id: 'todo' as const, label: 'To Do', color: 'bg-blue-500', onClick: () => { setCompleted(false); setStatus('todo'); setDueDate(''); } },
                     { id: 'in-progress' as const, label: 'In progress', color: 'bg-amber-500', onClick: () => { setCompleted(false); setStatus('in-progress'); } },
@@ -729,7 +729,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 })()}
               </PopoverTrigger>
               <PopoverContent className="w-[196px] p-0 bg-transparent border-none shadow-none z-[202]" align="start">
-                <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu flex max-h-[260px] min-w-[196px] flex-col gap-[2px] overflow-y-auto">
+                <div data-popup-state="open" data-popup-motion="down-left" className="flowr-menu flex max-h-[260px] min-w-[196px] flex-col gap-[2px] overflow-y-auto">
                   <button onClick={() => { setEntityId(null); }} className="flowr-menu-item">
                     <span className="flex-1">None</span>
                     {!entityId && <Check className="flowr-menu-check" strokeWidth={2.4} />}

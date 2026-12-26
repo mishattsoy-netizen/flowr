@@ -400,7 +400,7 @@ export function EditorToolbar({
           </button>
         </Tooltip>
         {stylePresence.mounted && (
-          <div data-popup-state={stylePresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[160px] overflow-hidden flex flex-col">
+          <div data-popup-state={stylePresence.state} data-popup-motion="down-left" className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[160px] overflow-hidden flex flex-col">
             {BLOCK_STYLES.map(s => (
               <button
                 key={s.value}
@@ -469,7 +469,7 @@ export function EditorToolbar({
         </Tooltip>
 
         {linkPresence.mounted && (
-          <div data-popup-state={linkPresence.state} className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[240px] flex gap-2 items-center">
+          <div data-popup-state={linkPresence.state} data-popup-motion="down-left" className="absolute top-full left-0 mt-2 z-[100] flowr-menu min-w-[240px] flex gap-2 items-center">
             <input
               ref={linkInputRef}
               type="text"
@@ -510,7 +510,7 @@ export function EditorToolbar({
           </button>
         </Tooltip>
         {highlightPresence.mounted && (
-          <div data-popup-state={highlightPresence.state} className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flex flex-col">
+          <div data-popup-state={highlightPresence.state} data-popup-motion="drop" className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 flowr-menu flex flex-col">
             <div className="flex gap-1.5">
               {HIGHLIGHT_COLORS.map(c => (
                 <button

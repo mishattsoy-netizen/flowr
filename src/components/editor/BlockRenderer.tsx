@@ -1909,7 +1909,8 @@ export const BlockRenderer = React.memo(function BlockRenderer({
         <div
           ref={mediaMenuRef}
           data-popup-state="open"
-          className="fixed z-[6000] flowr-menu min-w-[180px] select-none"
+                    data-popup-motion="down-left"
+                    className="fixed z-[6000] flowr-menu min-w-[180px] select-none"
           style={{ left: mediaMenu.x, top: mediaMenu.y }}
           onMouseDown={(e) => e.stopPropagation()}
           contentEditable={false}

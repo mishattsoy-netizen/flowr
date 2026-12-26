@@ -164,6 +164,7 @@ export function SlashMenu({
       aria-label="Insert block"
       className="flowr-menu fixed z-[140] overflow-hidden"
       data-popup-state="open"
+      data-popup-motion={state.y + 8 > window.innerHeight - 320 ? 'up-left' : 'down-left'}
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -294,6 +295,7 @@ export function NewMentionMenu({
       aria-label="Mention vault item"
       className="flowr-menu fixed z-[140] overflow-hidden"
       data-popup-state="open"
+      data-popup-motion={state.y + 8 > window.innerHeight - 320 ? 'up-left' : 'down-left'}
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault()}
     >

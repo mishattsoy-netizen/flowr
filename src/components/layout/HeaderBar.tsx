@@ -327,6 +327,7 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
       <div
         className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
         data-popup-state={popupState}
+        data-popup-motion="down-left"
         style={{ left: anchor.x, top: anchor.y }}
         onClick={e => e.stopPropagation()}
       >
@@ -1318,6 +1319,8 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         <div
           data-main-menu
           role="menu"
+          data-popup-state="open"
+          data-popup-motion="down-left"
           className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
           style={{ left: mainMenu.x, top: mainMenu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
           onMouseDown={e => e.stopPropagation()}

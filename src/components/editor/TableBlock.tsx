@@ -525,6 +525,7 @@ export function TableBlock({ block, onUpdate, onContextMenu, isReadOnly = false 
         <div
           ref={contextMenuRef}
           data-popup-state="open"
+          data-popup-motion="down-left"
           className="fixed flowr-menu z-[9999] min-w-[140px]"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onMouseDown={(e) => e.stopPropagation()}

@@ -2205,11 +2205,190 @@ a:focus:not(:focus-visible),
   transform-origin: top center;
   pointer-events: none;
 }
+
+/* Corner-anchored slides: pure translate + opacity (no scale), so a popup enters from the
+   corner that sits next to its trigger instead of reading as a generic scale-from-top-left. */
+/* Trigger under the popup's bottom-left corner (popup above, left-aligned): enters up-left. */
+@keyframes flowr-slide-up-left-in {
+  from { opacity: 0; translate: 4px 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-up-left-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 4px 4px; }
+}
+/* Trigger under the popup's bottom-right corner (popup above, right-aligned): enters up-right. */
+@keyframes flowr-slide-up-right-in {
+  from { opacity: 0; translate: -4px 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-up-right-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: -4px 4px; }
+}
+/* Trigger centered under a popup that opens above: rises straight up. */
+@keyframes flowr-slide-up-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-up-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 4px; }
+}
+/* Popup opens below, trigger at its top-left corner: enters down-left. */
+@keyframes flowr-slide-down-left-in {
+  from { opacity: 0; translate: 4px -6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-down-left-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 4px -4px; }
+}
+/* Popup opens below, trigger at its top-right corner: enters down-right. */
+@keyframes flowr-slide-down-right-in {
+  from { opacity: 0; translate: -4px -6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-down-right-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: -4px -4px; }
+}
+/* Side submenus: enter from the parent edge they grow out of. */
+@keyframes flowr-slide-right-in {
+  from { opacity: 0; translate: -4px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-right-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: -4px 0; }
+}
+@keyframes flowr-slide-left-in {
+  from { opacity: 0; translate: 4px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes flowr-slide-left-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 4px 0; }
+}
+
+[data-popup-motion="up-left"][data-popup-state="open"] {
+  animation: flowr-slide-up-left-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, bottom left);
+}
+[data-popup-motion="up-left"][data-popup-state="closing"] {
+  animation: flowr-slide-up-left-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, bottom left);
+  pointer-events: none;
+}
+[data-popup-motion="up-right"][data-popup-state="open"] {
+  animation: flowr-slide-up-right-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, bottom right);
+}
+[data-popup-motion="up-right"][data-popup-state="closing"] {
+  animation: flowr-slide-up-right-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, bottom right);
+  pointer-events: none;
+}
+[data-popup-motion="up"][data-popup-state="open"] {
+  animation: flowr-slide-up-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, bottom center);
+}
+[data-popup-motion="up"][data-popup-state="closing"] {
+  animation: flowr-slide-up-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, bottom center);
+  pointer-events: none;
+}
+[data-popup-motion="down-left"][data-popup-state="open"] {
+  animation: flowr-slide-down-left-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, top left);
+}
+[data-popup-motion="down-left"][data-popup-state="closing"] {
+  animation: flowr-slide-down-left-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, top left);
+  pointer-events: none;
+}
+[data-popup-motion="down-right"][data-popup-state="open"] {
+  animation: flowr-slide-down-right-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, top right);
+}
+[data-popup-motion="down-right"][data-popup-state="closing"] {
+  animation: flowr-slide-down-right-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, top right);
+  pointer-events: none;
+}
+[data-popup-motion="right"][data-popup-state="open"] {
+  animation: flowr-slide-right-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, top left);
+}
+[data-popup-motion="right"][data-popup-state="closing"] {
+  animation: flowr-slide-right-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, top left);
+  pointer-events: none;
+}
+[data-popup-motion="left"][data-popup-state="open"] {
+  animation: flowr-slide-left-in var(--popup-dur-in) var(--popup-ease) both;
+  transform-origin: var(--popup-origin, top right);
+}
+[data-popup-motion="left"][data-popup-state="closing"] {
+  animation: flowr-slide-left-out var(--popup-dur-out) ease-in both;
+  transform-origin: var(--popup-origin, top right);
+  pointer-events: none;
+}
+
+/* Radix popovers expose their real placement as data-side/data-align on the content element,
+   so a runtime flip (above/below, start/end) picks the matching corner motion automatically. */
+.flowr-menu[data-state="open"][data-side="top"][data-align="center"] {
+  animation-name: flowr-slide-up-in;
+  transform-origin: bottom center;
+}
+.flowr-menu[data-state="open"][data-side="top"][data-align="start"] {
+  animation-name: flowr-slide-up-left-in;
+  transform-origin: bottom left;
+}
+.flowr-menu[data-state="open"][data-side="top"][data-align="end"] {
+  animation-name: flowr-slide-up-right-in;
+  transform-origin: bottom right;
+}
+.flowr-menu[data-state="open"][data-side="bottom"][data-align="center"] {
+  animation-name: flowr-drop-in;
+  transform-origin: top center;
+}
+.flowr-menu[data-state="open"][data-side="bottom"][data-align="start"] {
+  animation-name: flowr-slide-down-left-in;
+  transform-origin: top left;
+}
+.flowr-menu[data-state="open"][data-side="bottom"][data-align="end"] {
+  animation-name: flowr-slide-down-right-in;
+  transform-origin: top right;
+}
+.flowr-menu[data-state="open"][data-side="right"] {
+  animation-name: flowr-slide-right-in;
+  transform-origin: top left;
+}
+.flowr-menu[data-state="open"][data-side="left"] {
+  animation-name: flowr-slide-left-in;
+  transform-origin: top right;
+}
+/* Wrapped Radix popover bodies (inner .flowr-menu animates itself): flip with the content side. */
+[data-side="top"][data-align="start"] > [data-popup-motion="down-left"][data-popup-state="open"] {
+  animation-name: flowr-slide-up-left-in;
+  transform-origin: bottom left;
+}
+[data-side="top"][data-align="start"] > [data-popup-motion="down-left"][data-popup-state="closing"] {
+  animation-name: flowr-slide-up-left-out;
+  transform-origin: bottom left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-popup-state="open"],
   [data-popup-state="closing"],
+  [data-popup-dir][data-popup-state="open"],
+  [data-popup-dir][data-popup-state="closing"],
+  [data-popup-motion][data-popup-state="open"],
+  [data-popup-motion][data-popup-state="closing"],
+  .flowr-menu[data-state="open"],
   .flowr-tab-preview[data-popup-state="open"] {
-    animation: none;
+    animation: none !important;
   }
 }
 

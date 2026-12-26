@@ -992,7 +992,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
       ) : null}
 
       {showMenu && (
-        <div data-popup-state="open" className="flowr-menu absolute top-0 right-full mr-2 z-[4000] w-48">
+        <div data-popup-state="open" data-popup-motion="left" className="flowr-menu absolute top-0 right-full mr-2 z-[4000] w-48">
           <button
             onClick={() => deleteCanvasBlock(block.id)}
             className="flowr-menu-item-danger"

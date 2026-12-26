@@ -607,6 +607,7 @@ function BrowserSettingsMenu({ left, top, onClose }: { left: number; top: number
         aria-label="Browser settings"
         onClick={(e) => e.stopPropagation()}
         data-popup-state="open"
+        data-popup-motion="down-right"
         className="flowr-menu fixed z-[10041] w-[288px] [-webkit-app-region:no-drag]"
         style={{ left, top, maxHeight: 'min(440px, 70vh)', overflowY: 'auto' }}
       >

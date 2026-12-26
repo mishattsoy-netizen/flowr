@@ -1116,6 +1116,7 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
         <div
           className="fixed z-[99999] flowr-menu min-w-[170px] select-none"
           data-popup-state={contextPresence.state}
+          data-popup-motion="down-left"
           style={{
             left: contextPresence.value.x,
             top: contextPresence.value.y,

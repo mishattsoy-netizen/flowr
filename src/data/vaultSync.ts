@@ -166,7 +166,6 @@ export async function hydrateFromVault(): Promise<VaultBootstrap> {
       blocks,
       vaultInfo: boot.vault,
       vaultReady: true,
-      brainCanvasStateByBrain: current.brainCanvasStateByBrain,
       favoriteIds: current.favoriteIds.filter((id) => idSet.has(id)),
       recentEntityIds: current.recentEntityIds.filter((id) => idSet.has(id)),
       openTabIds,

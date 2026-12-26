@@ -102,8 +102,8 @@ const DEFAULT_DASHBOARD_LAYOUT: WidgetConfig[] = [
 ];
 
 // System surfaces that are not note/entity-scoped chat sessions.
-// Include 'brain' so temp/new chat while on the brain canvas shares the same
-// bucket as the chat page (not a separate sid keyed by "brain").
+// Include 'brain' (the Memory page) so temp/new chat while on Memory shares the
+// same bucket as the chat page (not a separate sid keyed by "brain").
 const SYSTEM_ROUTES = ['chat', 'dashboard', 'tracker', 'settings', 'brain', 'plugins'];
 
 // ── Split v2 column history (5l.2) ─────────────────────────────────────────────
@@ -299,38 +299,6 @@ export const useStore = create<AppState>()(
       tempChatMessages: [],
       chatHistoryOpen: true,
       chatConversations: [],
-      brainCanvasStateByBrain: {},
-      setBrainCanvasStateForBrain: (brainId, state) =>
-        set(s => ({ brainCanvasStateByBrain: { ...s.brainCanvasStateByBrain, [brainId]: state } })),
-      // Committed brain-canvas node positions, keyed by brain then node id.
-      // Deliberately NOT persisted (absent from partialize) — kept in the
-      // store only so it survives BrainCanvasPage remounting when the
-      // split-view collapses two columns to one (which swaps the canvas into
-      // a different JSX subtree and unmounts it). Live drag stays in local
-      // component state; only the final committed position is written here.
-      brainNodePositionsByBrain: {},
-      setBrainNodePosition: (brainId, nodeId, pos) =>
-        set(s => ({
-          brainNodePositionsByBrain: {
-            ...s.brainNodePositionsByBrain,
-            [brainId]: { ...(s.brainNodePositionsByBrain[brainId] ?? {}), [nodeId]: pos },
-          },
-        })),
-      // Brain-canvas pan/zoom viewport, keyed by brain. Not persisted — kept in
-      // the store only so pan/zoom survives BrainCanvasPage remounting when the
-      // split-view opens/closes the editor column (same remount that wipes
-      // node positions above). Without this, opening a node reset the canvas to
-      // origin + 100% zoom.
-      brainViewportByBrain: {},
-      setBrainViewport: (brainId, viewport) =>
-        set(s => ({
-          brainViewportByBrain: { ...s.brainViewportByBrain, [brainId]: viewport },
-        })),
-      // Brain page sub-view (cards / grid / map). Not persisted — session memory so
-      // returning to the Brain from another page lands back on the Map (with its pan/zoom)
-      // instead of always resetting to Cards.
-      memoryView: 'cards',
-      setMemoryView: (view) => set({ memoryView: view }),
       tempChatGreeting: "Write like nobody's listening.",
       isAILoading: false,
       aiCursor: null,
@@ -663,29 +631,6 @@ export const useStore = create<AppState>()(
           splitViewPinned: false,
           columnHistory: emptyColumnHistory(),
         });
-      },
-      openBrainNode: (entityId: string) => {
-        const state = get();
-        // Only valid in brain mode
-        if (state.activeEntityId !== 'brain' && state.splitViewLeftId !== 'brain') return;
-        if (!state.splitViewActive) {
-          // Activate split with canvas on left, entity on right
-          set({
-            splitViewActive: true,
-            splitViewLeftId: 'brain',
-            splitViewRightId: entityId,
-            activeEntityId: 'brain',
-            activeTabId: 'brain',
-            splitViewPinned: false,
-            columnHistory: {
-              left: pushColHistory({ stack: [], idx: -1 }, 'brain'),
-              right: pushColHistory({ stack: [], idx: -1 }, entityId),
-            },
-          });
-        } else {
-          // Split already active, set the right column (doesn't change left/canvas)
-          get().setColumnEntity('right', entityId);
-        }
       },
       setSplitViewPosition: (pos) => set({ splitViewPosition: Math.max(15, Math.min(85, pos)) }),
       setSplitActiveColumn: (column) => set({ splitActiveColumn: column }),
@@ -2299,7 +2244,6 @@ export const useStore = create<AppState>()(
         }
 
         // Memory / Brain page: a full-width page like Chat/Tasks (single column).
-        // The Map view can still open an editor in split view via openBrainNode().
         if (id === 'brain') {
           // Main pages never get tabs; all header tabs unfocus.
           set({

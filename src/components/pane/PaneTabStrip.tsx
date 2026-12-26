@@ -162,6 +162,7 @@ export function PaneOptionsButton() {
             data-pane-menu
             role="menu"
             data-popup-state="open"
+            data-popup-motion="down-left"
             className="flowr-menu fixed z-[9999] w-[224px] [-webkit-app-region:no-drag]"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
@@ -528,6 +529,7 @@ export function PaneTabStrip({
             data-pane-menu
             role="menu"
             data-popup-state="open"
+            data-popup-motion="down-left"
             className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
             style={{ left: menu.x, top: menu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
             onMouseDown={(e) => e.stopPropagation()}

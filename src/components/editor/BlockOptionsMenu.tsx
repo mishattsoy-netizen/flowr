@@ -180,6 +180,7 @@ export function BlockOptionsMenu({
           ref={menuRef}
           className="fixed z-[200] flex flex-col flowr-menu overflow-hidden min-w-[200px]"
           data-popup-state="open"
+          data-popup-motion="left"
           style={{ left: adjustedPos.x, top: adjustedPos.y }}
         >
           <button className={cn(btnCls, "justify-between")} onClick={() => setSubMenu('turnInto')}>
@@ -244,6 +245,7 @@ export function BlockOptionsMenu({
           <div
             className="fixed z-[201] flex flex-col flowr-menu overflow-hidden min-w-[160px]"
             data-popup-state="open"
+            data-popup-motion="right"
             style={{ left: adjustedPos.x + 204, top: adjustedPos.y + 36 }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -325,6 +327,7 @@ export function BlockOptionsMenu({
         // mousedown — before the button's click/onTurnInto ever fired.
         className="fixed z-[200] flex flex-col w-72 flowr-menu overflow-hidden max-h-[400px]"
         data-popup-state="open"
+        data-popup-motion="left"
         style={{ left: adjustedPos.x, top: adjustedPos.y }}
       >
         <button

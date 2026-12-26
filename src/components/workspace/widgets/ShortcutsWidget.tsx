@@ -270,7 +270,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
                   <>
                     {showPageDropdown && <div className="fixed inset-0 z-[199]" onClick={closePageDropdown} />}
                     {createPortal(
-                      <div data-popup-state={pageDropPresence.state} className="z-[200] flowr-menu flex flex-col" style={dropdownStyle}>
+                      <div data-popup-state={pageDropPresence.state} data-popup-motion="drop" className="z-[200] flowr-menu flex flex-col" style={dropdownStyle}>
                         <div className="p-1.5 border-b border-[var(--bone-6)]">
                           <input
                             autoFocus
@@ -955,6 +955,7 @@ function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, o
         <div
           onClick={(e) => e.stopPropagation()}
           data-popup-state={ctxPresence.state}
+          data-popup-motion="down-left"
           className="fixed z-[500] flowr-menu pointer-events-auto min-w-[100px]"
           style={{
             left: `${ctxPresence.value.x}px`,

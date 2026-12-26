@@ -727,7 +727,7 @@ export function MemoryPage() {
             <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-150', addOpen && 'rotate-90')} strokeWidth={2} />
           </button>
           {addOpen ? (
-            <div role="menu" data-popup-state="open" data-popup-motion="drop" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+            <div role="menu" data-popup-state="open" data-popup-motion="down-right" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
               <button
                 type="button"
                 role="menuitem"

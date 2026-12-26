@@ -5,7 +5,7 @@
 import { calculateCatmullRomPath, calculateAdvancedPath, calculatePolylinePath } from './splines';
 import type { EditorBlock } from '@/data/store.types';
 import { buildArrowheadGeometry, startDirection, endDirection } from './arrowheads';
-import { connectorPoint, offsetOutward, routeBetweenStubs, roundCorners, collapseColinear, type ConnectorSide } from '@/components/brain/canvas/connectorGeometry';
+import { connectorPoint, offsetOutward, routeBetweenStubs, roundCorners, collapseColinear, type ConnectorSide } from './connectorGeometry';
 import type { ArrowBinding } from '@/data/store.types';
 
 /**

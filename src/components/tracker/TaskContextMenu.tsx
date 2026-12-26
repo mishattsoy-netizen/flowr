@@ -274,6 +274,7 @@ export function TaskContextMenu({
       ref={ref}
       className={cn("fixed flowr-menu z-[9999] min-w-[180px]", !ready && "opacity-0")}
       data-popup-state={ready ? "open" : undefined}
+      data-popup-motion="down-left"
       style={{ top: pos.y, left: pos.x }}
       // Stop both: mousedown (so the document outside-click handler doesn't
       // close us) AND click — React portals bubble events to their React parent
@@ -323,7 +324,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'priority' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] shadow-2xl">
-            <div className="flowr-menu min-w-[140px]" data-popup-state="open">
+            <div className="flowr-menu min-w-[140px]" data-popup-state="open" data-popup-motion="right">
               {(['high', 'medium', 'low'] as const).map(p => (
                 <button
                   key={p}
@@ -389,7 +390,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'moveTo' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[150px] shadow-2xl">
-            <div className="flowr-menu" data-popup-state="open">
+            <div className="flowr-menu" data-popup-state="open" data-popup-motion="right">
               {MOVE_TARGETS.map(c => {
                 const isCurrent = c.id === commonColumn;
                 return (
@@ -735,7 +736,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'assigned' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
-            <ScrollFade className="flowr-menu max-h-[240px] overflow-y-auto" data-popup-state="open">
+            <ScrollFade className="flowr-menu max-h-[240px] overflow-y-auto" data-popup-state="open" data-popup-motion="right">
               <button
                 onClick={() => actSub(() => {
                   targetIds.forEach(id => updateTask(id, { entityId: null }));
@@ -805,7 +806,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'tag' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] min-w-[160px] max-h-[260px] shadow-2xl">
-            <div className="flowr-menu" data-popup-state="open">
+            <div className="flowr-menu" data-popup-state="open" data-popup-motion="right">
               <input
                 type="text"
                 placeholder="Tag..."
@@ -903,7 +904,7 @@ export function TaskContextMenu({
         </button>
         {activeSubmenu === 'colorTag' && (
           <div className="absolute left-full top-0 -mt-1.5 pl-1.5 z-[9999] shadow-2xl">
-            <div className="flowr-menu min-w-[160px]" data-popup-state="open">
+            <div className="flowr-menu min-w-[160px]" data-popup-state="open" data-popup-motion="right">
               <button
                 onClick={() => actSub(() => {
                   targetIds.forEach(id => updateTask(id, { color: '' }));

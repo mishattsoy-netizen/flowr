@@ -2369,6 +2369,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           <div
             className="fixed z-[300] flowr-menu min-w-[160px]"
             data-popup-state={chatMenuPresence.state}
+            data-popup-motion="right"
             style={{ left: chatMenuPresence.value.x, top: chatMenuPresence.value.y }}
           >
             <button
@@ -2434,6 +2435,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         <div
           className="fixed z-[300] flowr-menu min-w-[196px]"
           data-popup-state={newPagePresence.state}
+          data-popup-motion="right"
           style={{ left: newPagePresence.value.x, top: newPagePresence.value.y }}
           onMouseEnter={keepNewPagePopup}
           onMouseLeave={scheduleCloseNewPagePopup}
@@ -2464,6 +2466,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
           <div
             className="fixed z-[300] flowr-menu"
             data-popup-state={profilePresence.state}
+            data-popup-motion="up-left"
             style={{ left: profilePresence.value.x, bottom: profilePresence.value.bottom, width: profilePresence.value.width }}
           >
             {user?.email && (

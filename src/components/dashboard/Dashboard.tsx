@@ -174,6 +174,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
               <div
                 ref={plusPopupRef}
                 data-popup-state={plusPresence.state}
+                data-popup-motion="down-right"
                 className="absolute right-0 mt-2 z-[300] flowr-menu min-w-[196px]"
               >
                 {NEW_PAGE_KINDS.map(kind => (
@@ -220,7 +221,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 {sortPresence.mounted && (
-                  <div data-popup-state={sortPresence.state} className="absolute right-0 mt-1 z-[300] flowr-menu min-w-[140px]">
+                  <div data-popup-state={sortPresence.state} data-popup-motion="down-right" className="absolute right-0 mt-1 z-[300] flowr-menu min-w-[140px]">
                     {([['opened', 'Last opened'], ['edited', 'Last edited']] as const).map(([val, label]) => (
                       <button
                         key={val}

@@ -446,6 +446,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           <div
             className="fixed z-[9999] flowr-menu min-w-[160px] [-webkit-app-region:no-drag]"
             data-popup-state={newItemPresence.state}
+            data-popup-motion="down-left"
             style={{ left: newItemPresence.value.x, top: newItemPresence.value.y }}
           >
             {([
