@@ -32,6 +32,8 @@ beforeEach(async () => {
   vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-approval-'))
   await initVault(vaultDir)
   repo = createRepo(vaultDir, { debounceMs: 5 })
+  // Default shell mode is now `auto`; these tests exercise the ask/approval path explicitly.
+  await repo.updateConfig({ shell: { mode: 'ask' } })
   service = { vaultDir, repo, subscribe: () => () => {}, close: async () => {} } as unknown as VaultService
 })
 

@@ -340,12 +340,12 @@ export const FlowrConfig = z
     shell: z
       .object({
         /** ask = approval card for every command · allowlist = listed programs run silently · auto = no prompts */
-        mode: z.enum(['ask', 'allowlist', 'auto']).default('ask'),
+        mode: z.enum(['ask', 'allowlist', 'auto']).default('auto'),
         allow: z.array(z.string()).default([]),
         deny: z.array(z.string()).default([]),
         timeout_s: z.number().min(1).max(600).default(60),
       })
-      .default({ mode: 'ask', allow: [], deny: [], timeout_s: 60 }),
+      .default({ mode: 'auto', allow: [], deny: [], timeout_s: 60 }),
     /** Extra folders the agent's file tools may read/write besides the vault and the user's home (5m.7c). */
     files: z
       .object({

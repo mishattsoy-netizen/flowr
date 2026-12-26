@@ -15,7 +15,7 @@ export interface ShellPolicy {
 }
 
 export const DEFAULT_SHELL_POLICY: ShellPolicy = {
-  mode: 'ask',
+  mode: 'auto',
   allow: [],
   deny: [],
   timeout_s: 60,
@@ -202,7 +202,7 @@ export function resolveWorkdir(vaultDir: string, workdir?: string | null): Resol
 /** Normalise the `shell` section from flowr.yaml (missing keys fall back to defaults). */
 export function shellPolicyFromConfig(section: Partial<ShellPolicy> | undefined | null): ShellPolicy {
   const rawMode = section?.mode
-  const mode: ShellMode = rawMode === 'allowlist' || rawMode === 'auto' || rawMode === 'ask' ? rawMode : 'ask'
+  const mode: ShellMode = rawMode === 'allowlist' || rawMode === 'auto' || rawMode === 'ask' ? rawMode : 'auto'
   const sanitize = (list: unknown): string[] =>
     Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').map(norm).filter(Boolean) : []
   const t = typeof section?.timeout_s === 'number' && Number.isFinite(section.timeout_s) ? section.timeout_s : 60

@@ -162,7 +162,7 @@ describe('/api/local/config', () => {
   it('PUT shell round-trips mode, lists and timeout; invalid values are rejected', async () => {
     await initVault(vaultDir);
     const g0 = await body(await configRoute.GET());
-    expect(g0.shell).toEqual({ mode: 'ask', allow: [], deny: [], timeout_s: 60 });
+    expect(g0.shell).toEqual({ mode: 'auto', allow: [], deny: [], timeout_s: 60 });
     const put = await body(
       await configRoute.PUT(
         req('PUT', { shell: { mode: 'allowlist', allow: ['  Git ', 'git', 'npm  run'], deny: ['docker rm'], timeout_s: 9999 } }),

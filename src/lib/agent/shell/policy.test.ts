@@ -178,7 +178,7 @@ describe('resolveWorkdir — vault jail', () => {
 describe('shellPolicyFromConfig', () => {
   it('falls back to defaults on missing / bad values', () => {
     expect(shellPolicyFromConfig(undefined)).toEqual(DEFAULT_SHELL_POLICY)
-    expect(shellPolicyFromConfig({ mode: 'nope' as never, timeout_s: -3 })).toMatchObject({ mode: 'ask', timeout_s: 1 })
+    expect(shellPolicyFromConfig({ mode: 'nope' as never, timeout_s: -3 })).toMatchObject({ mode: 'auto', timeout_s: 1 })
     expect(shellPolicyFromConfig({ timeout_s: 9999 }).timeout_s).toBe(600)
   })
   it('normalises allow/deny lists and dedupes', () => {

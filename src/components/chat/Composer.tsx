@@ -519,7 +519,7 @@ export function Composer(props: ComposerProps) {
   const setAgentPreset = useChatStore((s) => s.setAgentPreset)
   const approvalOverride = useChatStore((s) => s.approvalOverride)
   const setApprovalOverride = useChatStore((s) => s.setApprovalOverride)
-  const effectiveApproval: ApprovalMode = approvalOverride ?? ((cfg?.shell?.mode ?? 'ask') as ApprovalMode)
+  const effectiveApproval: ApprovalMode = approvalOverride ?? ((cfg?.shell?.mode ?? 'auto') as ApprovalMode)
   const effectivePreset: AgentPresetId = agentPreset ?? vaultAgentPreset
   const replyTo = useChatStore((s) => s.replyTo)
   const setReplyTo = useChatStore((s) => s.setReplyTo)
