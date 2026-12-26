@@ -1,6 +1,9 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { vaultClient } from '@/data/vaultClient';
+import { hydrateFromVault } from '@/data/vaultSync';
+import { blankPageHtml } from '@/lib/pages/presets';
 import { focusedEntityId } from '@/lib/splitLayout';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
@@ -19,7 +22,7 @@ import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow, Send, MousePointerClick, Sparkles } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -578,6 +581,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const [isChatPinnedCollapsed, setIsChatPinnedCollapsed] = useState(false);
   const [isFoldersCollapsed, setIsFoldersCollapsed] = useState(false);
   const [isUnsortedCollapsed, setIsUnsortedCollapsed] = useState(false);
+  const [isPagesCollapsed, setIsPagesCollapsed] = useState(false);
   const [sectionOrder] = useState(['favorites', 'unsorted', 'folders']);
   const [chatEditingId, setChatEditingId] = useState<string | null>(null);
   const [chatEditTitle, setChatEditTitle] = useState('');
@@ -769,12 +773,17 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       // Unsorted holds only loose content. Folders (any kind) live in the
       // Folders section — a folder with no parent is a top-level folder there.
       entities.filter(e =>
-        (e.type === 'note' || e.type === 'canvas' || e.type === 'page') &&
+        (e.type === 'note' || e.type === 'canvas') &&
         (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
         isEntityVisible(e)
       ),
       'unsorted'
     ),
+    [entities, isEntityVisible, sidebarSectionSettings]
+  );
+  // Dedicated Pages section above the notes tree (amber sparkle icon for every Interactive Page).
+  const pageEntities = useMemo(
+    () => sortEntities(entities.filter(e => e.type === 'page' && isEntityVisible(e)), 'unsorted'),
     [entities, isEntityVisible, sidebarSectionSettings]
   );
 
@@ -1165,7 +1174,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       }
       switch (type) {
         case 'canvas': return <Frame strokeWidth={2} className={cls} />;
-        case 'page': return <AppWindow strokeWidth={2} className={cls} />;
+        case 'page': return <MousePointerClick strokeWidth={2} className={cls} style={{ color: '#ffc46b' }} />;
         case 'note': return <FileText strokeWidth={2} className={cls} />;
         case 'folder': return <Folder strokeWidth={2} className={cls} />;
         default: return <Frame strokeWidth={2} className={cls} />;
@@ -1237,6 +1246,33 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
             })()}
           </div>
   );
+
+  const createInteractivePage = async () => {
+    try {
+      const page = await vaultClient.createPage({ title: 'Untitled Interactive', code: blankPageHtml() });
+      await hydrateFromVault().catch(() => {});
+      let st = useStore.getState();
+      st.addTab(page.id);
+      st.setActiveEntityId('chat', { keepTabs: true });
+      st = useStore.getState();
+      if (!st.splitViewActive) {
+        st.toggleSplitView();
+        st = useStore.getState();
+      }
+      if (st.splitViewLeftId === 'chat') st.setColumnEntity('right', page.id);
+      else if (st.splitViewRightId === 'chat') st.setColumnEntity('left', page.id);
+      else {
+        st.setColumnEntity('left', page.id);
+        useStore.getState().setColumnEntity('right', 'chat');
+      }
+      const after = useStore.getState();
+      const col: 'left' | 'right' = after.splitViewLeftId === page.id ? 'left' : 'right';
+      after.setSplitActiveColumn(col);
+      after.setActiveEntityId(page.id);
+    } catch {
+      /* ignore creation errors — the popup just closes */
+    }
+  };
 
   const renderChatRow = (conv: (typeof chatConversations)[number]) => {
                                   const isSelected = selectedSidebarIds.includes(conv.id);
@@ -2051,6 +2087,36 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                         }
                       }}>
                       <>
+                        {pageEntities.length > 0 && (
+                          <div className="flex flex-col gap-[1px] mb-2">
+                            <div
+                              onClick={() => setIsPagesCollapsed(!isPagesCollapsed)}
+                              className="pl-[10px] pr-[4px] h-8 flex items-center justify-between group cursor-pointer select-none rounded-[8px] text-[var(--bone-30)]"
+                            >
+                              <div className="flex items-center gap-1.5 group/header-label">
+                                <Sparkles strokeWidth={2} className="w-[14px] h-[14px]" style={{ color: '#ffc46b' }} />
+                                <span className="text-[12px] font-ui-label font-medium tracking-wide text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] transition-colors duration-75">Pages</span>
+                                <span className="text-[11px] text-[var(--bone-30)]">{pageEntities.length}</span>
+                                <ChevronDown
+                                  strokeWidth={2}
+                                  className={cn(
+                                    "w-[18px] h-[18px] text-[var(--bone-30)] group-hover/header-label:text-[var(--bone-100)] opacity-0 group-hover:opacity-100 transition-opacity duration-75",
+                                    isPagesCollapsed ? "-rotate-90" : "rotate-0"
+                                  )}
+                                />
+                              </div>
+                            </div>
+                            <div className={cn("grid transition-all duration-100 ease-out", !isPagesCollapsed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+                              <div className="overflow-hidden">
+                                <div className="flex flex-col gap-[1px] mt-[1px] sidebar-list mb-1">
+                                  {pageEntities.map(entity => (
+                                    <TreeItem key={entity.id} entity={entity} depth={0} disableNesting={true} isMultiSelected={selectedSidebarIds.includes(entity.id)} onShiftClick={handleShiftClick} />
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         {sectionOrder.map((sectionId) => {
                           if (sectionId === 'favorites') {
                             if (displayFavorites.length === 0) return null;
@@ -2450,6 +2516,11 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                 key={kind.type}
                 kind={kind}
                 onPick={(type) => {
+                  setNewPagePopupPos(null);
+                  if (type === 'interactive') {
+                    void createInteractivePage();
+                    return;
+                  }
                   const newId = generateId();
                   addEntity({
                     id: newId,
@@ -2459,7 +2530,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                     lastModified: Date.now()
                   });
                   setActiveEntityId(newId);
-                  setNewPagePopupPos(null);
                 }}
               />
             ))}

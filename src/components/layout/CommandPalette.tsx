@@ -10,8 +10,7 @@ import { Tooltip } from './Tooltip';
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Search, FileText, Frame, Folder, ArrowUp as ArrowUpIcon, ListTodo, Command as CommandIcon,
-  MessageCircle, Settings2, LibraryBig, Home, Plug, FolderPlus, Clock,
-} from 'lucide-react';
+  MessageCircle, Settings2, LibraryBig, Home, Plug, FolderPlus, Clock, MousePointerClick} from 'lucide-react';
 import { cn, stripHtml } from '@/lib/utils';
 
 /**
@@ -580,7 +579,7 @@ export function CommandPalette() {
 function pageIconColor(e: Entity): string | undefined {
   if (e.type === 'note') return ACTION_COLORS.note;
   if (e.type === 'canvas') return ACTION_COLORS.canvas;
-  if ((e.type as string) === 'interactive') return '#ffc46b';
+  if (e.type === 'page' || (e.type as string) === 'interactive') return '#ffc46b';
   return undefined;
 }
 
@@ -592,6 +591,8 @@ function entityIcon(typeOrEntity: EntityType | Entity, entity?: Entity): IconTyp
   switch (type) {
     case 'canvas':
       return Frame as unknown as IconType;
+    case 'page':
+      return MousePointerClick as unknown as IconType;
     case 'folder':
       return Folder as unknown as IconType;
     case 'note':

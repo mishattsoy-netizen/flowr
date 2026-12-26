@@ -229,7 +229,6 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
                 <Download className="h-4 w-4 shrink-0" strokeWidth={2} />
                 <span className="min-w-0 flex-1 truncate">Download HTML</span>
               </button>
-              <div className="my-1 h-px bg-[var(--bone-8)]" />
               <button type="button" role="menuitem" className="flowr-menu-item" onClick={buildAsPage}>
                 <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                 <span className="min-w-0 flex-1 truncate">Build as page</span>

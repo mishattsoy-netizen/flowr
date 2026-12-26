@@ -2,20 +2,39 @@
 
 import { FileText, Frame, MousePointerClick } from 'lucide-react';
 
-/** Coloured icon chips + the page kinds offered by every "new page" popup (launcher style). */
+/**
+ * Reserved entity-type icon + colour registry (Visuals v2): Note #7ea6ff blue · Canvas #b18cff purple ·
+ * Interactive page #ffc46b amber sparkle. Used by the New Page popup, sidebar rows, page headers,
+ * command palette and the empty Interactive Page workspace.
+ */
+export type NewPageType = 'note' | 'canvas' | 'interactive';
+
 export type NewPageKind = {
-  type: 'note' | 'canvas' | 'interactive';
+  type: NewPageType;
   label: string;
   color: string;
   Icon: typeof FileText;
   soon?: boolean;
 };
 
+export const PAGE_KIND_COLORS = {
+  note: '#7ea6ff',
+  canvas: '#b18cff',
+  interactive: '#ffc46b',
+} as const;
+
 export const NEW_PAGE_KINDS: NewPageKind[] = [
-  { type: 'note', label: 'Note', color: '#7ea6ff', Icon: FileText },
-  { type: 'canvas', label: 'Canvas', color: '#b18cff', Icon: Frame },
-  { type: 'interactive', label: 'Interactive', color: '#ffc46b', Icon: MousePointerClick, soon: true },
+  { type: 'note', label: 'Note', color: PAGE_KIND_COLORS.note, Icon: FileText },
+  { type: 'canvas', label: 'Canvas', color: PAGE_KIND_COLORS.canvas, Icon: Frame },
+  { type: 'interactive', label: 'Interactive', color: PAGE_KIND_COLORS.interactive, Icon: MousePointerClick },
 ];
+
+/** The page-type icon + colour for sidebar rows, tabs and headers (`page` = Interactive Page). */
+export function pageKindStyle(type: NewPageType): { color: string; Icon: typeof FileText } {
+  if (type === 'note') return { color: PAGE_KIND_COLORS.note, Icon: FileText };
+  if (type === 'canvas') return { color: PAGE_KIND_COLORS.canvas, Icon: Frame };
+  return { color: PAGE_KIND_COLORS.interactive, Icon: MousePointerClick };
+}
 
 export function PageTypeChip({ color, icon: Icon }: { color: string; icon: typeof FileText }) {
   return (
@@ -34,7 +53,7 @@ export function NewPageKindRow({
   onPick,
 }: {
   kind: NewPageKind;
-  onPick?: (type: 'note' | 'canvas') => void;
+  onPick?: (type: NewPageType) => void;
 }) {
   if (kind.soon || !onPick) {
     return (
@@ -51,7 +70,7 @@ export function NewPageKindRow({
   return (
     <button
       type="button"
-      onClick={() => onPick(kind.type as 'note' | 'canvas')}
+      onClick={() => onPick(kind.type)}
       className="flex w-full items-center gap-2.5 rounded-[8px] p-1.5 text-left text-[13px] font-medium tracking-wide text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
     >
       <PageTypeChip color={kind.color} icon={kind.Icon} />

@@ -6,6 +6,9 @@ import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml, cn } from '@/lib/utils';
+import { vaultClient } from '@/data/vaultClient';
+import { hydrateFromVault } from '@/data/vaultSync';
+import { blankPageHtml } from '@/lib/pages/presets';
 import { Tooltip } from './Tooltip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
@@ -107,6 +110,16 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
     .map((id) => entities.find((e) => e.id === id))
     .filter((e): e is NonNullable<typeof e> => !!e && (e.type === 'note' || e.type === 'canvas' || e.type === 'page'))
     .slice(0, 4);
+
+  const handleNewInteractive = async () => {
+    try {
+      const page = await vaultClient.createPage({ title: 'Untitled Interactive', code: blankPageHtml() });
+      await hydrateFromVault().catch(() => {});
+      onOpenEntity(page.id);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const handleNewEntity = (type: 'note' | 'canvas') => {
     const newId = generateId();
@@ -270,7 +283,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
         <div className="grid grid-cols-2 gap-2">
           <ActionButton icon={FileText} label="New note" color={COLOR.note} onClick={() => handleNewEntity('note')} />
           <ActionButton icon={Frame} label="New canvas" color={COLOR.canvas} onClick={() => handleNewEntity('canvas')} />
-          <ActionButton icon={MousePointerClick} label="Interactive" color={COLOR.interactive} disabled />
+          <ActionButton icon={MousePointerClick} label="Interactive" color={COLOR.interactive} onClick={() => void handleNewInteractive()} />
           <ActionButton icon={Globe} label="Browser" color={COLOR.browser} onClick={() => onOpenEntity('browser')} />
           <ActionButton icon={Terminal} label="Terminal" color={COLOR.terminal} disabled span />
         </div>
