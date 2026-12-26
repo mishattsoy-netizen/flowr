@@ -535,12 +535,15 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       onDrop={handleDrop}
     >
       {isDragActive && (
-        <div className="absolute inset-0 bg-[var(--app-background)]/80 backdrop-blur-[8px] border-2 border-dashed border-[var(--accent)] rounded-[12px] m-2 z-[999] flex flex-col items-center justify-center gap-3 pointer-events-none animate-in fade-in zoom-in duration-200">
-          <div className="w-16 h-16 rounded-full bg-[var(--tone-orange-soft)] border border-[var(--tone-orange-border)] flex items-center justify-center shadow-xl shadow-[var(--accent)]/15">
-            <Paperclip className="w-8 h-8 text-[var(--accent)] animate-bounce" />
+        <div
+          className="pointer-events-none absolute inset-0 z-[999] m-2 flex flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--brand-blue)] backdrop-blur-[6px]"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--app-background) 90%, transparent)' }}
+        >
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--tone-blue-soft)] text-[var(--brand-blue)]">
+            <Paperclip className="h-5 w-5" strokeWidth={2} />
           </div>
-          <div className="text-sm font-semibold text-[var(--bone-100)]">Drop to attach files</div>
-          <div className="text-[10px] text-[var(--bone-40)] uppercase tracking-wider">Images, audio, video, PDF or files</div>
+          <div className="text-[13.5px] font-medium text-[var(--bone-100)]">Drop to attach files</div>
+          <div className="text-[12px] text-[var(--bone-50)]">Images, audio, video, PDF or files</div>
         </div>
       )}
       <div className="flex-1 overflow-y-auto px-6 pt-5 pb-6 space-y-6 scrollbar-thin">
@@ -943,7 +946,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className="flex h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-[var(--bone-12)] text-[12.5px] font-medium text-[var(--bone-45)] transition-colors hover:border-[var(--bone-25)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-80)] cursor-pointer"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-[var(--bone-15)] text-[12.5px] font-medium text-[var(--bone-50)] transition-colors cursor-pointer hover:border-[var(--bone-70)] hover:bg-[var(--bone-5)] hover:text-[var(--bone-100)]"
             >
               {isUploading ? (
                 <>
