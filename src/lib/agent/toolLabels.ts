@@ -129,6 +129,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       const from = clip(str(a.from), 24)
       return from ? `Copying vault ${from}` : 'Copying a vault'
     }
+    case 'vault_import': {
+      const from = clip(str(a.from), 24)
+      return from ? `Importing ${from}` : 'Importing a library'
+    }
     case 'flowr_health':
       return 'Checking Flowr health'
     case 'flowr_repair': {
@@ -378,6 +382,8 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Added a vault'
     case 'vault_copy':
       return 'Copied a vault'
+    case 'vault_import':
+      return 'Imported a library'
     case 'flowr_health':
       return 'Checked Flowr health'
     case 'flowr_repair':
@@ -481,6 +487,7 @@ export function toolArgHint(name: string, args?: unknown): string {
     case 'vault_add':
       return clip(str(a.path), 52)
     case 'vault_copy':
+    case 'vault_import':
       return clip(str(a.from), 52)
     case 'list_profiles':
     case 'read_profile':

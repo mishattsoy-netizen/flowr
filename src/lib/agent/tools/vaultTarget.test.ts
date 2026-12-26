@@ -72,7 +72,7 @@ beforeEach(async () => {
   prevConfigPath = process.env.FLOWR_CONFIG_PATH
   process.env.FLOWR_CONFIG_PATH = storeFile
   process.env.FLOWR_VAULT = activeDir
-  resetVaultTargetCache()
+  await resetVaultTargetCache()
   await makeVault(activeDir, 'Alpha note', 'zebra apple')
   repo = createRepo(activeDir, { watch: false, debounceMs: 1 })
   await makeVault(trustedDir, 'Beta note', 'zebra banana')
@@ -83,7 +83,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  resetVaultTargetCache()
+  await resetVaultTargetCache()
   await repo.close().catch(() => {})
   if (prevVault === undefined) delete process.env.FLOWR_VAULT
   else process.env.FLOWR_VAULT = prevVault

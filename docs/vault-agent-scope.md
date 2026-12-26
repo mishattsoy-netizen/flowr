@@ -1,6 +1,6 @@
 # Agent vault management — scope
 
-**Status:** Slices 1–2 built (registry tools + trusted allowlist + Settings toggle; clone `vault_copy`; cross-vault `vault:` target on content + file tools; `vault-manager` skill). Slice 3 planned.
+**Status:** All three slices built (registry tools + trusted allowlist + Settings toggle; clone `vault_copy`; cross-vault `vault:` target on content + file tools; deterministic `vault_import` library importer; `vault-manager` skill v3).
 
 ## Why
 
@@ -42,6 +42,7 @@ Approval box by default; its "Always allow" is the allowlist.
 | `vault_add` | `app` | unless trusted | register an existing folder; `repair: true` fixes `flowr.yaml`/folders first (backup) |
 | `vault_copy` | `app` | unless trusted | clone a vault to a new folder; chats excluded by default, `chats: true` includes them |
 | content + file tools + `vault` param | varies | unless trusted | `list_content` / `search_content` (`vault: "*"` = open + trusted) / `read_content` / `create_content` / `update_content` / `read_file` / `write_file` / `edit_file` / `list_files` target another registered vault |
+| `vault_import` | `app` | unless trusted | import a content library folder: `to` = new vault (create + fill + register) or `vault` = existing vault |
 
 ## Slices
 
@@ -49,7 +50,7 @@ Approval box by default; its "Always allow" is the allowlist.
 
 **Slice 2 — targeting + copy (built).** `resolveVaultTarget` (`tools/vaultTarget.ts`) adds the optional `vault` target to the five content tools and the four file tools: the target repo is built per vault (index rebuilt on first use so clones search fine), the same `safeVaultRel` / file-access guards apply to the target root, unknown/unreadable/overlapping targets are refused, and a non-open, non-trusted vault shows an approval card — "Allow once" grants that vault for the rest of the chat id, "Always allow" writes it to the trusted allowlist. `search_content({vault:"*"})` searches the open vault plus every trusted vault and reports skipped untrusted ones. `vault_copy(from, to, {chats?: false})` (registry `copyVault` + tool) clones a registered vault to a new/empty folder and registers it without switching: copies settings, notes, canvases, tasks, memories, brain, skills, plugins, design, profiles, assets, `.flowr/.env` and `.flowr/backups`; never `.git`, `.flowr/cache`, `.flowr/logs`, `.flowr/state`, `.flowr/locks` or the search index; `chats/` only with `chats: true`. Approval card shows file count + size; `vault-manager` skill updated (v2) with clone + cross-vault flows.
 
-**Slice 3 — deterministic import.** `vault_import` converter for a content library (md/txt/html → notes, images → assets, tables → tasks/canvas, extracted facts → memories) built on the same approval + trust model; `vault_create({from_folder})` shortcut.
+**Slice 3 — deterministic import (built).** `src/lib/import/vaultImport.ts` (`planLibraryImport` read-only scan; `runLibraryImport` executes; `csvToMarkdown`) + tool `vault_import` (`from` + either `to` = new vault created via `createVaultAt`, or `vault` = existing registered vault). Conversions: `.md` (via `convertMarkdown('obsidian')` — frontmatter → title/tags, wiki links → `flowr:note/...` using the library's own note map, `![[img]]` embeds → assets), `.txt`/office (`docx`/`xlsx`/`pptx`/`epub` via `extractDocumentText`) and `.csv`/`.tsv` (Markdown table, 200 rows × 20 cols) → notes under `notes/<same folders>`; images and every other file (PDFs included, not converted) → `assets/<same folders>`; relative image/file links inside imported markdown/HTML are rewritten to the copied asset paths. Hidden entries, `node_modules` and symlinks are skipped; caps 400 files / 250 MB per run; note body truncated at 190k chars with a marker; existing target files are never overwritten (numeric suffix). The source is only read. `vault_inspect` on a non-vault folder now prints a library scan (counts by type → notes vs assets) so the agent can explain the import before the card. Approval card names both folders + counts; `allow_always` trusts the target vault. Tasks / canvases / memories are NOT created deterministically — the agent can build them afterwards from the imported notes with the normal tools. The `vault_create({from_folder})` shortcut is covered by `vault_import` with `to`.
 
 ## Safety rules
 

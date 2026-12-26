@@ -4,6 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { vaultAdminTools } from './vaults'
 import { addVault, listVaults, setVaultTrusted } from '@/lib/vault/registry'
+import { resetVaultTargetCache } from './vaultTarget'
 import type { ApprovalDecision, ApprovalRequest, ToolContext } from '../engine'
 
 let root: string
@@ -61,6 +62,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  await resetVaultTargetCache()
   if (prevVault === undefined) delete process.env.FLOWR_VAULT
   else process.env.FLOWR_VAULT = prevVault
   if (prevConfigPath === undefined) delete process.env.FLOWR_CONFIG_PATH
@@ -306,5 +308,57 @@ describe('vault_copy', () => {
     await fs.mkdir(occupied)
     await fs.writeFile(path.join(occupied, 'f.txt'), 'x', 'utf8')
     expect(parseError(await tool('vault_copy').execute({ from: 'Source', to: occupied }, ctxWith('allow_once').ctx))).toMatch(/Cannot copy the vault there/)
+  })
+})
+
+describe('vault_import', () => {
+  async function seedLibrary(): Promise<string> {
+    const lib = path.join(root, 'Library')
+    await fs.mkdir(path.join(lib, 'images'), { recursive: true })
+    await fs.writeFile(path.join(lib, 'Welcome.md'), '# Welcome\n\nHello from the library.\n', 'utf8')
+    await fs.writeFile(path.join(lib, 'images', 'logo.png'), Buffer.from([1, 2, 3]))
+    return lib
+  }
+
+  it('creates a new vault from a library after approval and fills it', async () => {
+    const lib = await seedLibrary()
+    const dest = path.join(root, 'ImportedVault')
+    const { ctx, requests } = ctxWith('allow_once')
+    const out = await tool('vault_import').execute({ from: lib, to: dest }, ctx)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].title).toContain('from library "Library"')
+    expect(out).toContain('Imported "Library" into new vault "ImportedVault"')
+    expect(out).toContain('1 note(s) created')
+    expect(out).toContain('1 asset(s) copied')
+    expect(await fs.readFile(path.join(dest, 'notes', 'welcome.md'), 'utf8')).toContain('Hello from the library.')
+    expect(await fs.readFile(path.join(dest, 'assets', 'images', 'logo.png'))).toEqual(Buffer.from([1, 2, 3]))
+    const listed = listVaults().vaults.find((v) => v.path === dest)
+    expect(listed && listed.active === false).toBe(true)
+    expect(process.env.FLOWR_VAULT).toBe(activeDir)
+  })
+
+  it('imports into an existing vault with `vault` (always allow trusts it)', async () => {
+    const lib = await seedLibrary()
+    const other = path.join(root, 'Other')
+    await makeVault(other)
+    addVault(other)
+    const { ctx } = ctxWith('allow_always')
+    const out = await tool('vault_import').execute({ from: lib, vault: 'Other' }, ctx)
+    expect(out).toContain('into vault "Other"')
+    expect(out).toContain('agent access: allowed')
+    expect(await fs.readFile(path.join(other, 'notes', 'welcome.md'), 'utf8')).toContain('Hello from the library.')
+    expect(listVaults().vaults.find((v) => v.path === other)?.agentAccess).toBe('allow')
+  })
+
+  it('needs an explicit destination, refuses a vault folder as source, and deny leaves nothing', async () => {
+    const lib = await seedLibrary()
+    expect(parseError(await tool('vault_import').execute({ from: lib }, ctxWith('allow_once').ctx))).toMatch(/`to` = absolute path for a NEW vault, or `vault`/)
+    expect(parseError(await tool('vault_import').execute({ from: lib, to: path.join(root, 'A'), vault: 'Other' }, ctxWith('allow_once').ctx))).toMatch(/not both/)
+    expect(parseError(await tool('vault_import').execute({ from: activeDir, to: path.join(root, 'B') }, ctxWith('allow_once').ctx))).toMatch(/already a Flowr vault/)
+    expect(parseError(await tool('vault_import').execute({ from: lib, to: path.join(root, 'C') }, ctxWith().ctx))).toMatch(/confirmation/)
+    const denied = path.join(root, 'D')
+    const out = await tool('vault_import').execute({ from: lib, to: denied }, ctxWith('deny').ctx)
+    expect(parseError(out)).toMatch(/did not approve/)
+    await expect(fs.access(denied)).rejects.toThrow()
   })
 })

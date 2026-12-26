@@ -18,6 +18,9 @@ import {
   type VaultListing,
 } from '@/lib/vault/registry'
 import { inspectVaultPath } from '@/lib/vault/service'
+import type { VaultRepo } from '@/lib/vault/repo'
+import { planLibraryImport, runLibraryImport } from '@/lib/import/vaultImport'
+import { targetRepoFor } from './vaultTarget'
 import { errorResult, str } from './util'
 
 function resolvePath(raw: string): string {
@@ -98,6 +101,20 @@ function inspectReport(rawPath: string): string {
     }
     lines.push(`Content: notes ${notes} · canvases ${canvases} · tasks ${tasks} · chats ${chats} · memories ${memories} · asset files ${assets}`)
     if (top.length) lines.push(`Top-level entries: ${top.join(', ')}${info.entryCount > top.length ? ', …' : ''}`)
+    if (!check.ok) {
+      const scan = planLibraryImport(resolved)
+      if (scan.ok) {
+        const types = Object.entries(scan.plan.byFormat)
+          .map(([k, n]) => `${k} ${n}`)
+          .join(', ')
+        lines.push(
+          `Library scan: ${scan.plan.entries.length} file(s), ${fmtBytes(scan.plan.bytes)} by type: ${types} → ${scan.plan.notes} would become notes, ${scan.plan.assets} would become assets${scan.plan.skipped.length ? ` · ${scan.plan.skipped.length} skipped` : ''}.`,
+        )
+        lines.push('To import: vault_import with this folder as `from` and either `to` (new vault path) or `vault` (existing vault).')
+      } else {
+        lines.push(`Library scan: ${scan.error}`)
+      }
+    }
   }
   return lines.join('\n')
 }
@@ -134,7 +151,7 @@ function needsApproval(ctx: ToolContext, what: string): string | null {
  * vault_add (app capability, approval card first). They register folders in Flowr's vault list
  * but never switch to, remove or delete a vault — those stay user-only actions.
  */
-export function vaultAdminTools(): ToolDef[] {
+export function vaultAdminTools(activeRepo?: VaultRepo): ToolDef[] {
   const listTool: ToolDef = {
     name: 'vault_list',
     description:
@@ -361,5 +378,125 @@ export function vaultAdminTools(): ToolDef[] {
     },
   }
 
-  return [listTool, inspectTool, createTool, addTool, copyTool]
+  const importTool: ToolDef = {
+    name: 'vault_import',
+    description:
+      'Import a content library folder into a Flowr vault. Markdown, text, HTML, docx, xlsx, pptx, epub and csv/tsv files are converted into notes under notes/<same folders> (relative images and links point at the copied assets; wiki links between library notes become Flowr note links); images and every other file are copied into assets/<same folders>. Hidden entries, node_modules and symlinks are skipped. Target either a NEW vault with `to` (created, filled and registered — the "make a vault from my library" flow) OR an existing registered vault with `vault` (name or path; the open vault works too). The source folder is only read; files already in the target are never overwritten (a numeric suffix is added). The user approves a card naming both folders and the file counts first; "Always allow" also trusts the target vault. Never deletes or switches vaults.',
+    parameters: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'Absolute path of the content library folder to import.' },
+        to: { type: 'string', description: 'Absolute path for a NEW vault folder to create and fill (must be missing or empty). Omit when importing into an existing vault.' },
+        vault: { type: 'string', description: 'Existing registered vault to import into (name or path; the open vault works too). Omit when creating a new vault with `to`.' },
+      },
+      required: ['from'],
+      additionalProperties: false,
+    },
+    capability: 'app',
+    timeoutMs: 120_000,
+    async execute(args, ctx) {
+      const fromRaw = str(args, 'from')
+      const toRaw = str(args, 'to')
+      const vaultRaw = str(args, 'vault')
+      if (!fromRaw) return errorResult('from is required — the content library folder to import.')
+      if (toRaw && vaultRaw) return errorResult('Pass either `to` (create a new vault) OR `vault` (an existing vault), not both.')
+      if (!toRaw && !vaultRaw) {
+        return errorResult('Say where the content goes: `to` = absolute path for a NEW vault, or `vault` = an existing registered vault (name or path).')
+      }
+      const home = path.resolve(os.homedir())
+      const sourceDir = resolvePath(fromRaw)
+      if (sourceDir === path.parse(sourceDir).root || samePath(sourceDir, home)) {
+        return errorResult('Pick the library folder itself — never a drive root or the home folder.')
+      }
+      const planned = planLibraryImport(sourceDir)
+      if (!planned.ok) return errorResult(planned.error)
+      const plan = planned.plan
+
+      let destDir: string
+      let destName: string
+      let createNew = false
+      if (toRaw) {
+        const destResolved = resolvePath(toRaw)
+        if (destResolved === path.parse(destResolved).root || samePath(destResolved, home)) {
+          return errorResult('Pick a folder in the user\'s projects tree for the new vault — never a drive root or the home folder itself.')
+        }
+        const overlap = checkVaultOverlap(toRaw)
+        if (overlap) return errorResult(overlap.message)
+        const toCheck = checkNewVaultFolder(toRaw)
+        if (!toCheck.ok) return errorResult(`Cannot create a vault there — ${toCheck.rejection.message}`)
+        destDir = toCheck.path
+        destName = path.basename(destDir)
+        createNew = true
+      } else {
+        const listed = findRegisteredVault(vaultRaw as string)
+        if (!listed) {
+          const names = listVaults()
+            .vaults.map((v) => `${v.name} (${v.path})`)
+            .join(', ')
+          return errorResult(`Unknown vault "${vaultRaw}". Registered vaults: ${names || '(none)'}. Call vault_list first.`)
+        }
+        if (!listed.valid) return errorResult(`Vault "${listed.name}" is not readable right now — run vault_inspect on ${listed.path}.`)
+        destDir = listed.path
+        destName = listed.name
+        const a = path.resolve(sourceDir)
+        const b = path.resolve(destDir)
+        if (a === b || a.startsWith(b + path.sep) || b.startsWith(a + path.sep)) {
+          return errorResult('The library folder must be outside the target vault — it cannot be the vault itself, sit inside it or contain it.')
+        }
+      }
+
+      const fmtList = Object.entries(plan.byFormat)
+        .map(([k, n]) => `${k} ${n}`)
+        .join(', ')
+      const skippedNote = plan.skipped.length ? ` Skipped ${plan.skipped.length} hidden/system entr${plan.skipped.length === 1 ? 'y' : 'ies'}.` : ''
+      let decision: Awaited<ReturnType<NonNullable<ToolContext['requestApproval']>>> | null = null
+      if (!isVaultTrusted(destDir)) {
+        const missing = needsApproval(ctx, 'vault_import')
+        if (missing) return missing
+        const req: ApprovalRequest = {
+          id: `vault_import_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+          command: `vault_import "${sourceDir}" -> "${destDir}"`,
+          prefix: 'vault_import',
+          title: createNew
+            ? `Create vault "${destName}" at ${destDir} from library "${path.basename(sourceDir)}"?`
+            : `Import library "${path.basename(sourceDir)}" into vault "${destName}" (${destDir})?`,
+          note: `${plan.entries.length} file(s), ${fmtBytes(plan.bytes)} (${fmtList}): ${plan.notes} become notes under notes/, ${plan.assets} are copied to assets/.${skippedNote} ${createNew ? 'The new vault is created, filled, registered and stays closed.' : `Files are added to vault "${destName}"; existing items are never overwritten and the source folder is only read.`}`,
+          description: `Import content library into ${createNew ? 'a new vault' : `vault "${destName}"`}`,
+        }
+        decision = await ctx.requestApproval!(req)
+        if (decision !== 'allow_once' && decision !== 'allow_always') {
+          return errorResult('The user did not approve the import — nothing was changed.')
+        }
+      }
+
+      let repo: VaultRepo
+      if (createNew) {
+        const created = await createVaultAt(destDir)
+        if (!created.ok) return errorResult(`Could not create the vault — ${created.rejection.message}`)
+        destDir = created.path
+        repo = targetRepoFor(destDir)
+      } else {
+        const isActive = listVaults().vaults.some((v) => v.active && samePath(v.path, destDir))
+        if (isActive) {
+          if (!activeRepo) return errorResult(`Vault "${destName}" is the open vault, but no open-vault handle is available here — import into another vault or ask the user.`)
+          repo = activeRepo
+        } else {
+          repo = targetRepoFor(destDir)
+        }
+      }
+
+      const result = await runLibraryImport(plan, { repo, vaultDir: destDir })
+      if (decision === 'allow_always') setVaultTrusted(destDir, true)
+      const skipped = result.skipped.length
+        ? ` Skipped ${result.skipped.length}: ${result.skipped
+            .slice(0, 5)
+            .map((s) => `${s.rel} (${s.reason})`)
+            .join('; ')}${result.skipped.length > 5 ? ', …' : ''}.`
+        : ''
+      const truncated = result.truncated.length ? ` Truncated (source too long): ${result.truncated.slice(0, 5).join(', ')}.` : ''
+      return `Imported "${path.basename(sourceDir)}" into ${createNew ? `new vault "${destName}" at ${destDir}` : `vault "${destName}"`}: ${result.notes.length} note(s) created under notes/, ${result.assets.length} asset(s) copied to assets/${isVaultTrusted(destDir) ? ' (agent access: allowed)' : ''}.${skipped}${truncated}${createNew ? ' The vault is registered and stays closed — the user can switch to it from the vault switcher.' : ''}`
+    },
+  }
+
+  return [listTool, inspectTool, createTool, addTool, copyTool, importTool]
 }

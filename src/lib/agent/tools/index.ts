@@ -41,7 +41,7 @@ export interface BuiltinToolDeps {
 export function builtinTools(deps: BuiltinToolDeps): ToolDef[] {
   const { repo } = deps
   const preset = deps.preset ?? PRESETS.default
-  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), ...mediaTools(repo), ...createSkillTools(repo), ...designTools(repo), ...profileTools(repo), ...flowrTools(repo), ...maintenanceTools(repo), ...vaultAdminTools(), ...pageTools(repo), createAskUserTool(), createUpdatePlanTool()]
+  const tools = [...contentTools(repo), ...chatTools(repo), ...taskTools(repo), ...brainTools(repo), ...batchTools(repo), ...assetTools(repo), ...mediaTools(repo), ...createSkillTools(repo), ...designTools(repo), ...profileTools(repo), ...flowrTools(repo), ...maintenanceTools(repo), ...vaultAdminTools(repo), ...pageTools(repo), createAskUserTool(), createUpdatePlanTool()]
   if (deps.web && preset.capabilities.web) {
     tools.push(...createWebTools(deps.web.config, deps.web.env ?? {}).map((t) => ({ ...t, capability: 'web' as const })))
   }

@@ -61,11 +61,12 @@ export function targetRepoFor(dir: string): VaultRepo {
   return vaultRepoFor(dir)
 }
 
-/** Test helper: drop cached repos/grants (never call in app code). */
-export function resetVaultTargetCache(): void {
-  for (const repo of targetRepos.values()) void repo.close().catch(() => {})
+/** Drop cached repos/grants (tests and shutdown). Waits for every sqlite handle to close. */
+export async function resetVaultTargetCache(): Promise<void> {
+  const repos = [...targetRepos.values()]
   targetRepos.clear()
   chatGrants.clear()
+  await Promise.all(repos.map((r) => r.close().catch(() => {})))
 }
 
 function findVault(raw: string, activeDir: string): { dir: string; name: string; active: boolean } | null {
