@@ -1188,7 +1188,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const headerCenter = sliderCenter ?? 53;
   const headerPad = splitViewActive ? 0 : Math.max(0, headerCenter - 28);
   const headerRowH = splitViewActive ? 40 : 56;
-  const fadeSolidPct = Math.round(((headerPad + headerRowH) / (headerPad + headerRowH + 32)) * 100);
+  const fadeLen = splitViewActive ? 48 : 32;
+  const fadeSolidPct = Math.round(((headerPad + headerRowH) / (headerPad + headerRowH + fadeLen)) * 100);
   const STICKY_BTN =
     'flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
 
@@ -1348,7 +1349,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0"
             style={{
-              height: headerPad + headerRowH + 32,
+              height: headerPad + headerRowH + fadeLen,
               backgroundImage: `linear-gradient(to bottom, var(--app-background) 0%, var(--app-background) ${fadeSolidPct}%, transparent 100%)`,
             }}
           />
@@ -1360,7 +1361,12 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             )}
           >
             {/* Capped width, trimmed with a fade instead of an ellipsis. */}
-            <span className="relative w-[min(45%,420px)] shrink-0">
+            <span
+              className={cn(
+                'relative shrink-0',
+                splitViewActive ? 'w-[min(60%,420px)]' : 'w-[min(45%,420px)]',
+              )}
+            >
               <span
                 className={cn(
                   'block overflow-hidden whitespace-nowrap text-[15px] font-medium text-[var(--bone-100)]',
