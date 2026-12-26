@@ -9,6 +9,8 @@ import { resolveFileTarget } from '@/lib/files/access'
 import { trashVaultPath } from '@/lib/vault/trash'
 
 const READ_MAX_CHARS = 100_000
+/** 5o.5 body size cap for note create/update (characters). */
+export const MAX_NOTE_CONTENT_CHARS = 200_000
 const SEARCH_LIMIT_DEFAULT = 10
 const SEARCH_LIMIT_MAX = 50
 
@@ -210,7 +212,16 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         const title = str(args, 'title')
         if (!title) return errorResult('title is required.')
         const content = typeof args.content === 'string' ? args.content : ''
-        const parentPath = str(args, 'parent_path')
+        if (content.length > MAX_NOTE_CONTENT_CHARS) {
+          return errorResult(`content is too large (${content.length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split it into several notes or write a plain file with write_file.`)
+        }
+        const rawParent = str(args, 'parent_path')
+        let parentPath: string | undefined
+        if (rawParent) {
+          const safeParent = safeVaultRel(repo.vaultDir, rawParent, '.flowr')
+          if (!safeParent) return errorResult(`"${rawParent}" is not a valid folder inside the vault.`)
+          parentPath = safeParent
+        }
         const entity = await repo.createNote({
           title,
           parentPath,
@@ -242,6 +253,9 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
         const p = str(args, 'path')
         if (!id && !p) return errorResult('Pass either id or path of the note to update.')
         if (typeof args.content !== 'string') return errorResult('content is required (it may be empty to clear the body).')
+        if ((args.content as string).length > MAX_NOTE_CONTENT_CHARS) {
+          return errorResult(`content is too large (${(args.content as string).length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split the note or use write_file.`)
+        }
         const mode = str(args, 'mode') ?? 'replace'
         if (!['replace', 'append'].includes(mode)) return errorResult('mode must be "replace" or "append".')
 
@@ -262,6 +276,9 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
           mode === 'append'
             ? [rawCurrent.replace(/\s+$/, ''), incoming].filter((part) => part.length > 0).join('\n\n')
             : incoming
+        if (nextMarkdown.length > MAX_NOTE_CONTENT_CHARS) {
+          return errorResult(`The note would become too large (${nextMarkdown.length} chars; limit ${MAX_NOTE_CONTENT_CHARS}). Split it into several notes.`)
+        }
         const next = await repo.updateNote(noteId!, {
           // Raw Markdown keeps LaTeX backslashes and Flowr-only markers intact.
           markdown: nextMarkdown,

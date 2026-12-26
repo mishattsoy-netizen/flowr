@@ -120,11 +120,13 @@ async function runTurn(opts: {
             }),
           )
         } else {
+          const latest = await repo.listChats()
+          const ownerChatId = latest[latest.length - 1]?.id ?? ''
           const r = await approve(
             new Request('http://localhost/api/ai/chat/approval', {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ id: frame.id, decision: opts.decision ?? 'allow_once' }),
+              body: JSON.stringify({ id: frame.id, chatId: ownerChatId, decision: opts.decision ?? 'allow_once' }),
             }),
           )
           expect(r.status).toBe(200)

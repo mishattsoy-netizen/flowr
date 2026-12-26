@@ -15,6 +15,7 @@ import {
 } from '@/lib/vault/attachments'
 import { formatBytes, type AttachmentKind } from '@/lib/attachments/types'
 import { errorResult, num, str } from './util'
+import { wrapUntrusted } from '../untrusted'
 import { formatImageTwinForTool } from '../imageTwin'
 
 const ASSET_KINDS: AttachmentKind[] = ['image', 'pdf', 'text', 'video', 'audio', 'other']
@@ -323,9 +324,9 @@ export function assetTools(repo: VaultRepo): ToolDef[] {
         const asset = await findChatAsset(vaultDir(), { id, path: rel })
         if (!asset) return errorResult('Asset not found in assets/chat (or path is outside the chat assets folder).')
         const text = await readChatAssetText(vaultDir(), asset)
-        if (text.trim()) return `[${asset.name}]\n${text}`
+        if (text.trim()) return wrapUntrusted('attachment', `[${asset.name}]\n${text}`, { name: asset.name })
         const twinText = formatImageTwinForTool(asset)
-        if (twinText) return twinText
+        if (twinText) return wrapUntrusted('attachment', twinText, { name: asset.name })
         if (asset.caption) return `[${asset.name}] caption: ${asset.caption}`
         if (asset.kind === 'image') {
           return `[${asset.name}] is an image (${asset.width && asset.height ? `${asset.width}×${asset.height}` : 'dimensions unknown'}); no saved caption/OCR text is available.`

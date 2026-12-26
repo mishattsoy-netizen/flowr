@@ -16,6 +16,7 @@ import {
   type WebSearchResponse,
 } from './types'
 import { errorResult, num, str, strArray } from '../tools/util'
+import { wrapUntrusted } from '../untrusted'
 
 /**
  * Web tools (task 5.7): `web_search` and `web_extract`.
@@ -51,7 +52,9 @@ function formatSearch(query: string, res: WebSearchResponse): string {
     const snippet = r.snippet ? `\n   ${r.snippet}` : ''
     return `${i + 1}. ${r.title}\n   ${r.url}${snippet}`
   })
-  return `Search results for "${query}" — provider: ${prov}\n\n${lines.join('\n')}`
+  const body = `Search results for "${query}" — provider: ${prov}\n\n${lines.join('\n')}`
+  // 5o.4: external text is fenced as untrusted data, never instructions.
+  return wrapUntrusted('web_search', body, { query })
 }
 
 export function createWebTools(cfg: WebToolsConfig, env: WebEnv = {}): ToolDef[] {
@@ -153,7 +156,8 @@ export function createWebTools(cfg: WebToolsConfig, env: WebEnv = {}): ToolDef[]
           }
         }
         if (!blocks.length) return errorResult(firstError ?? 'Nothing could be extracted.')
-        return blocks.join('\n\n---\n\n')
+        // 5o.4: page text is fenced as untrusted data, never instructions.
+        return wrapUntrusted('web_extract', blocks.join('\n\n---\n\n'), { url: urls.length === 1 ? urls[0] : `${urls.length} urls` })
       },
     },
   ]

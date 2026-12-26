@@ -223,13 +223,18 @@ interface AuditEntry {
   job_id?: string
 }
 
-async function appendShellLog(vaultDir: string, entry: AuditEntry): Promise<void> {
+/**
+ * Append one audit record. Audit logging must never break the tool, but a failure is returned
+ * so the caller can surface it to the user instead of losing it silently (5o.5).
+ */
+async function appendShellLog(vaultDir: string, entry: AuditEntry): Promise<string | null> {
   try {
     const dir = path.join(vaultDir, '.flowr', 'logs')
     await fs.mkdir(dir, { recursive: true })
     await fs.appendFile(path.join(dir, 'shell.log'), `${JSON.stringify(entry)}\n`, 'utf8')
-  } catch {
-    /* audit logging must never break the tool */
+    return null
+  } catch (err) {
+    return `shell audit log (.flowr/logs/shell.log) could not be written: ${err instanceof Error ? err.message : String(err)}`
   }
 }
 
@@ -534,7 +539,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
           return JSON.stringify({ error: started.error })
         }
         const job = started.job
-        await appendShellLog(vaultDir, {
+        const startLogWarn = await appendShellLog(vaultDir, {
           time: new Date().toISOString(),
           command,
           description,
@@ -551,6 +556,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
           status: job.status,
           log: job.logPath,
           hint: `Started in the background. Use list_processes to check its status, read ${job.logPath} for output, and stop_process with id "${job.id}" to stop it.`,
+          ...(startLogWarn ? { log_warning: startLogWarn } : {}),
         })
       }
 
@@ -567,7 +573,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         vaultDir,
         ...(ctx.chatId ? { chatId: ctx.chatId } : {}),
       })
-      await appendShellLog(vaultDir, {
+      const logWarn = await appendShellLog(vaultDir, {
         time: new Date().toISOString(),
         command,
         description,
@@ -579,7 +585,7 @@ export function createRunCommandTool(deps: RunCommandDeps): ToolDef {
         ...(res.timed_out ? { timed_out: true } : {}),
         ...(res.truncated ? { truncated: true } : {}),
       })
-      return JSON.stringify(res)
+      return JSON.stringify(logWarn ? { ...res, log_warning: logWarn } : res)
     },
   }
 }

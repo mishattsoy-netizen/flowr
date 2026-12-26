@@ -420,8 +420,8 @@ export interface ChatState {
   setModelSelection: (patch: Partial<ModelSelection>) => Promise<void>
   setAgentPreset: (preset: ChatAgentPreset | null) => void
   setApprovalOverride: (mode: ApprovalMode | null) => void
-  /** Answer a pending run_command approval (POST /api/ai/chat/approval). */
-  resolveApproval: (id: string, decision: ApprovalChoice) => Promise<void>
+  /** Answer a pending run_command approval (POST /api/ai/chat/approval). chatId defaults to the owning chat. */
+  resolveApproval: (id: string, decision: ApprovalChoice, chatId?: string) => Promise<void>
   /** Persist + show a resolved in-chat card summary (questionnaire / deletion). */
   recordToolCard: (card: ToolCardRecord) => Promise<void>
 }
@@ -2550,7 +2550,17 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({ approvalOverride: mode })
     },
 
-    resolveApproval: async (id, decision) => {
+    resolveApproval: async (id, decision, chatId) => {
+      // 5o.5: approvals are bound to the chat that raised them — find the owner when not passed.
+      const ownerChatId = (() => {
+        if (chatId) return chatId
+        const st = useChatStore.getState()
+        if (st.activeChatId && st.messages.some((m) => (m.approvals ?? []).some((a) => a.id === id))) return st.activeChatId
+        for (const [cid, arr] of backgroundMessages) {
+          if (arr.some((m) => (m.approvals ?? []).some((a) => a.id === id))) return cid
+        }
+        return st.activeChatId ?? ''
+      })()
       const setDecision = (patch: Partial<UiApproval>) => {
         const patchMsgs = (arr: UiMessage[]): UiMessage[] =>
           arr.map((m) =>
@@ -2567,7 +2577,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const res = await fetch('/api/ai/chat/approval', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, decision }),
+          body: JSON.stringify({ id, chatId: ownerChatId, decision }),
         })
         if (!res.ok) {
           // 404 means the turn already ended / was cancelled — the denial is still the right final state.

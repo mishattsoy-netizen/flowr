@@ -8,6 +8,8 @@ import type { ApprovalDecision, ApprovalRequest } from './engine'
 
 interface Pending {
   req: ApprovalRequest
+  /** Chat that raised this request (5o.5) — decisions must come from that chat. */
+  chatId?: string
   finish: (decision: ApprovalDecision) => void
 }
 
@@ -15,7 +17,7 @@ export class ApprovalBridge {
   private pending = new Map<string, Pending>()
 
   /** Wait for a decision. Aborts (or denyAll) resolve as `deny`. */
-  request(req: ApprovalRequest, signal?: AbortSignal): Promise<ApprovalDecision> {
+  request(req: ApprovalRequest, signal?: AbortSignal, chatId?: string): Promise<ApprovalDecision> {
     return new Promise<ApprovalDecision>((resolve) => {
       if (signal?.aborted) {
         resolve('deny')
@@ -23,6 +25,7 @@ export class ApprovalBridge {
       }
       const p: Pending = {
         req,
+        ...(chatId ? { chatId } : {}),
         finish: (decision) => {
           if (!this.pending.has(req.id)) return
           this.pending.delete(req.id)
@@ -36,10 +39,14 @@ export class ApprovalBridge {
     })
   }
 
-  /** Resolve a pending approval. Returns false when the id is unknown / already settled. */
-  resolve(id: string, decision: ApprovalDecision): boolean {
+  /**
+   * Resolve a pending approval. Returns false when the id is unknown / already settled, or when
+   * the request is bound to a chat and the decision comes from a different (or missing) chat.
+   */
+  resolve(id: string, decision: ApprovalDecision, chatId?: string): boolean {
     const p = this.pending.get(id)
     if (!p) return false
+    if (p.chatId && p.chatId !== chatId) return false
     p.finish(decision)
     return true
   }

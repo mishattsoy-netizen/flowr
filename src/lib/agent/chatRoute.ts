@@ -983,7 +983,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               ...(approvalReq.note ? { note: approvalReq.note } : {}),
               ...(approvalReq.allowAlways === false ? { allowAlways: false } : {}),
             })
-            const decision = await approvalBridge.request(approvalReq, signal)
+            const decision = await approvalBridge.request(approvalReq, signal, chatId ?? undefined)
             session?.approvalIds.delete(approvalReq.id)
             if (session && session.status === 'waiting_approval') session.status = 'running'
             send({ type: 'approval_resolved', id: approvalReq.id, decision })

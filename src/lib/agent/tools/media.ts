@@ -2,6 +2,8 @@ import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { findChatAsset } from '@/lib/vault/attachments'
 import { errorResult, str } from './util'
+import { wrapUntrusted } from '../untrusted'
+import { validatePublicUrl } from '../web/extract'
 import { markdownToBlocks } from '@/lib/vault/noteFormat'
 import {
   formatTranscriptForTool,
@@ -61,6 +63,8 @@ export function mediaTools(repo: VaultRepo): ToolDef[] {
         try {
           let result
           if (url) {
+            // 5o.5: media_transcribe fetches user-supplied URLs — reuse the web SSRF guard.
+            validatePublicUrl(url, cfg?.security?.allow_private_urls === true)
             result = await transcribeUrl({ vaultDir, url, config: mediaCfg, language, force, deps })
           } else {
             const asset = await findChatAsset(vaultDir, { id: attachmentId })
@@ -70,7 +74,7 @@ export function mediaTools(repo: VaultRepo): ToolDef[] {
             }
             result = await transcribeAttachment({ vaultDir, asset, config: mediaCfg, language, force, deps })
           }
-          let out = formatTranscriptForTool(result)
+          let out = wrapUntrusted('media_transcribe', formatTranscriptForTool(result), { url: url || undefined, title: result.source.title || result.source.attachmentName || undefined })
           if (args.save_note === true) {
             try {
               const baseTitle = (result.source.title || result.source.attachmentName || 'Media transcript')

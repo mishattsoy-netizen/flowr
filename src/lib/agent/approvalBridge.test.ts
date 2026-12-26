@@ -56,8 +56,8 @@ describe('POST /api/ai/chat/approval', () => {
   it('resolves a pending approval with a valid decision', async () => {
     const b = new ApprovalBridge()
     const POST = createApprovalHandler({ bridge: b })
-    const p = b.request(req('id-1'))
-    const res = await POST(post({ id: 'id-1', decision: 'allow_always' }))
+    const p = b.request(req('id-1'), undefined, 'chat-1')
+    const res = await POST(post({ id: 'id-1', chatId: 'chat-1', decision: 'allow_always' }))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, id: 'id-1', decision: 'allow_always' })
     await expect(p).resolves.toBe('allow_always')
@@ -69,6 +69,19 @@ describe('POST /api/ai/chat/approval', () => {
     expect((await POST(new Request('http://x', { method: 'POST', body: 'not json' }))).status).toBe(400)
     expect((await POST(post({ decision: 'deny' }))).status).toBe(400)
     expect((await POST(post({ id: 'x', decision: 'maybe' }))).status).toBe(400)
-    expect((await POST(post({ id: 'missing', decision: 'deny' }))).status).toBe(404)
+    expect((await POST(post({ id: 'x', decision: 'deny' }))).status).toBe(400) // chatId required
+    expect((await POST(post({ id: 'missing', chatId: 'chat-1', decision: 'deny' }))).status).toBe(404)
+  })
+
+  it('refuses a decision from another chat (approval ownership, 5o.5)', async () => {
+    const b = new ApprovalBridge()
+    const POST = createApprovalHandler({ bridge: b })
+    const p = b.request(req('id-own'), undefined, 'chat-a')
+    const wrong = await POST(post({ id: 'id-own', chatId: 'chat-b', decision: 'allow_once' }))
+    expect(wrong.status).toBe(404)
+    expect(b.has('id-own')).toBe(true) // still waiting
+    const right = await POST(post({ id: 'id-own', chatId: 'chat-a', decision: 'deny' }))
+    expect(right.status).toBe(200)
+    await expect(p).resolves.toBe('deny')
   })
 })
