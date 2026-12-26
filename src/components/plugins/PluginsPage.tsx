@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   Code,
+  LayoutGrid,
   Palette,
   Plug,
   Plus,
@@ -41,12 +42,20 @@ import {
 
 type Filter = "all" | "connector" | "skill" | "design";
 
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "connector", label: "Connectors" },
-  { value: "skill", label: "Skills" },
-  { value: "design", label: "Design" },
-];
+/** Segmented tab label: icon on the left, name, count on the right. */
+function FilterTab({ icon: Icon, label, count }: { icon: typeof Plug; label: string; count?: number }) {
+  return (
+    <span className="flex w-full items-center justify-between gap-2">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+        <span className="truncate">{label}</span>
+      </span>
+      {typeof count === "number" ? (
+        <span className="shrink-0 text-[11px] leading-none tabular-nums text-[var(--bone-35)]">{count}</span>
+      ) : null}
+    </span>
+  );
+}
 
 const CONNECTORS = PLUGIN_CATALOG.filter((it) => it.kind === "connector");
 
@@ -611,6 +620,27 @@ export function PluginsPage() {
 
   const enabledCount = (installed ?? []).filter((s) => s.enabled !== false).length;
 
+  const skillAvailableCount = useMemo(
+    () => (bundles ?? []).reduce((n, b) => n + b.skills.filter((x) => !installedKeys.has(x.name.toLowerCase())).length, 0),
+    [bundles, installedKeys],
+  );
+  const skillTotal = installed === null ? undefined : (installed?.length ?? 0) + skillAvailableCount;
+  const designAvailableCount = (designLibrary ?? []).filter((d) => !d.installed).length;
+  const designTotal =
+    designSystems === null ? undefined : (designSystems?.length ?? 0) + designAvailableCount;
+  const allTotal =
+    skillTotal === undefined || designTotal === undefined ? undefined : CONNECTORS.length + skillTotal + designTotal;
+
+  const filterOptions = useMemo(
+    () => [
+      { value: "all" as Filter, label: <FilterTab icon={LayoutGrid} label="All" count={allTotal} /> },
+      { value: "connector" as Filter, label: <FilterTab icon={Plug} label="Connectors" count={CONNECTORS.length} /> },
+      { value: "skill" as Filter, label: <FilterTab icon={BookOpen} label="Skills" count={skillTotal} /> },
+      { value: "design" as Filter, label: <FilterTab icon={Palette} label="Design" count={designTotal} /> },
+    ],
+    [allTotal, skillTotal, designTotal],
+  );
+
   const toggleSkill = useCallback(
     (skill: LocalSkillInfo, enabled: boolean) => {
       void run(`skill:${skill.name}`, { action: enabled ? "enable" : "disable", name: skill.name });
@@ -651,9 +681,9 @@ export function PluginsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search skills, design and connectors…"
             aria-label="Search plugins"
-            className="min-w-0 flex-1"
+            className="min-w-[150px] flex-1"
           />
-          <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={FILTERS} />
+          <Segmented<Filter> ariaLabel="Plugin type" value={filter} onChange={setFilter} options={filterOptions} className="shrink-0" />
           <AddPluginMenu onAction={setActionPopup} />
         </div>
 
