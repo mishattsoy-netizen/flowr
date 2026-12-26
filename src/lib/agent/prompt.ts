@@ -130,6 +130,11 @@ function gatedRules(tools: Set<string>): string[] {
       '- Memory: use search_memories before saying you do not know a preference; save durable, concrete facts about the user with create_memory (a specific preference or decision and when to apply it — never vague feelings like "user dislikes the design"; a design system/model/style named for one task is a task instruction, not a preference — don\'t save it); remove a memory only through delete_memory (it opens a confirmation card); never store secrets.',
     )
   }
+  if (tools.has('vault_audit')) {
+    rules.push(
+      "- Vault maintenance: when the user asks to clean up, tidy, organize or declutter the vault (or after a big import), follow the vault-curator skill: run vault_audit first, explain findings with counts/bytes, run vault_tidy only for the categories the user approves (a card shows exact counts; files are archived to .flowr/archive/<timestamp>/, never deleted), then report what moved and how to undo. Never archive unasked, never touch files newer than 7 days, never use run_command for cleanup.",
+    )
+  }
   if (tools.has('flowr_health')) {
     rules.push(
       "- Flowr self-repair: when the user reports Flowr itself misbehaving (errors, invalid settings, missing folders/skills, stuck replies, cache/index problems), follow the flowr-doctor skill: run flowr_health first, run ONE matching flowr_repair action (destructive actions show the user an approval card — never use run_command or write_file to edit flowr.yaml or delete caches/vault files), then run flowr_health again to confirm. For how-to questions about the app use the flowr-guide skill. Never paste API keys or env values.",

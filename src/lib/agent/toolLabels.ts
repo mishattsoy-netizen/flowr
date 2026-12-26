@@ -107,6 +107,10 @@ function toolStatusCore(name: string, args?: unknown): string {
       const s = clip(str(a.name), 32)
       return s ? `Preparing to remove skill “${s}”` : 'Preparing skill removal'
     }
+    case 'vault_audit':
+      return 'Checking vault health'
+    case 'vault_tidy':
+      return 'Tidying the vault'
     case 'flowr_health':
       return 'Checking Flowr health'
     case 'flowr_repair': {
@@ -318,6 +322,10 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Updated a skill'
     case 'delete_skill':
       return 'Requested skill removal'
+    case 'vault_audit':
+      return 'Checked vault health'
+    case 'vault_tidy':
+      return 'Tidied the vault'
     case 'flowr_health':
       return 'Checked Flowr health'
     case 'flowr_repair':

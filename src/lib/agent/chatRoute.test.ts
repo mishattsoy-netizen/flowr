@@ -428,7 +428,7 @@ describe('chat route — plain answers and transcripts', () => {
     expect(m.toolLists[0]).toEqual(
       expect.arrayContaining(['create_task', 'read_content', 'brain_context', 'web_search', 'web_extract']),
     )
-    expect(m.toolLists[0]).toHaveLength(59)
+    expect(m.toolLists[0]).toHaveLength(61)
   })
 
   it('emits narration frames for tool-hop text and persists only the final answer', async () => {
@@ -605,7 +605,7 @@ describe('chat route — plain answers and transcripts', () => {
     const { chat } = handlers(m.client, { retryDelaysMs: [1, 1], contextWindow: 32000 })
     const res = await chat(postJson('http://localhost/api/ai/chat', { prompt: 'go', maxHops: 2, isTempChat: true }))
     const { frames } = await readSse(res)
-    expect(m.toolLists[0]).toHaveLength(59)
+    expect(m.toolLists[0]).toHaveLength(61)
     expect(m.toolLists[1]).toBeNull()
     expect(frames.at(-1)).toMatchObject({ type: 'done', final: 'Final without tools', steps: 2 })
   })

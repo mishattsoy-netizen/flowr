@@ -69,6 +69,45 @@ export type DesignAction = 'add' | 'remove' | 'set_default';
 
 export type ProfileAction = 'archive' | 'restore' | 'remove';
 
+export type MaintenanceCategoryId = 'empty_notes' | 'duplicate_notes' | 'stale_notes' | 'unused_assets' | 'old_chats' | 'old_tasks';
+
+export interface MaintenanceItem {
+  path: string;
+  title: string;
+  reason: string;
+  bytes?: number;
+  keepPath?: string;
+}
+
+export interface MaintenanceCategory {
+  id: MaintenanceCategoryId;
+  label: string;
+  description: string;
+  count: number;
+  bytes: number;
+  items: MaintenanceItem[];
+}
+
+export interface MaintenanceAudit {
+  generatedAt: string;
+  healthy: boolean;
+  totalItems: number;
+  totalBytes: number;
+  categories: MaintenanceCategory[];
+}
+
+export interface MaintenanceRun {
+  at: string;
+  archivedTo: string;
+  moved: number;
+  categories: Array<{ id: MaintenanceCategoryId; label: string; moved: number; paths: string[] }>;
+}
+
+export interface MaintenanceState {
+  audit: MaintenanceAudit;
+  lastRun: MaintenanceRun | null;
+}
+
 /** Context profile in the vault (profiles/<slug>/PROFILE.md). */
 export interface ProfileInfo {
   slug: string;
@@ -274,6 +313,12 @@ export const vaultClient = {
     api<{ ok: true; slug: string; profiles: ProfileInfo[] }>('/api/vault/profiles', json('POST', body)),
 
   // maintenance
+  getMaintenance: () => api<MaintenanceState>('/api/vault/maintenance'),
+  runMaintenance: (categories: MaintenanceCategoryId[]) =>
+    api<{ ok: true; run: MaintenanceRun; audit: MaintenanceAudit; lastRun: MaintenanceRun | null }>(
+      '/api/vault/maintenance',
+      json('POST', { categories }),
+    ),
   rebuildIndex: () => api<{ indexed: number; broken: number }>('/api/vault/rebuild', { method: 'POST' }),
   stats: () => api<VaultStats>('/api/vault/stats'),
   flush: () => api<{ ok: true }>('/api/vault/flush', { method: 'POST' }),

@@ -1,8 +1,10 @@
 "use client";
 
 import { useStore } from '@/data/store';
-import { Plus, X, ExternalLink, File, FileText, Layout, Edit2, Trash2, Link2, Check, ChevronDown, Folder, Frame, ChevronRight } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { Plus, X, ExternalLink, File, FileText, Layout, Edit2, Trash2, Link2, Check, ChevronDown, Folder, Frame, ChevronRight, Activity, RefreshCw, Archive, AlertTriangle, Copy, Image, MessageSquare, Clock } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Segmented } from '@/components/settings/kit';
+import { vaultClient, type MaintenanceCategory, type MaintenanceCategoryId, type MaintenanceRun, type MaintenanceState } from '@/data/vaultClient';
 import { useEscapeClose, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { createPortal } from 'react-dom';
 import { getEntityIcon } from '@/data/icons';
@@ -39,6 +41,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
   const placeholdersCount = Math.max(0, totalSlots - shortcuts.length);
   const placeholders = Array.from({ length: placeholdersCount });
 
+  const [tab, setTab] = useState<'shortcuts' | 'health'>('shortcuts');
   const [isAdding, setIsAdding] = useState(false);
   const [newLabel, setNewLabel] = useState('');
   const [newValue, setNewValue] = useState('');
@@ -109,14 +112,22 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
   return (
     <section className="bg-[var(--bone-2)] group/widget px-5 pb-5 pt-4 h-full flex flex-col relative">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[16px] font-widget-header font-semibold text-muted-foreground">
-          Shortcuts
-        </h2>
-        {shortcuts.length < 12 && (
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <Segmented<'shortcuts' | 'health'>
+          fit
+          ariaLabel="Widget view"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'shortcuts', label: 'Shortcuts', icon: <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} /> },
+            { value: 'health', label: 'Vault health', icon: <Activity className="h-3.5 w-3.5" strokeWidth={1.75} /> },
+          ]}
+        />
+        {tab === 'shortcuts' && shortcuts.length < 12 && (
           <button
             onClick={() => setIsAdding(true)}
-            className="w-6 h-7 flex items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out"
+            aria-label="Add shortcut"
+            className="w-6 h-7 flex shrink-0 items-center justify-center rounded-[7px] text-[var(--bone-100)] opacity-30 hover:opacity-100 hover:bg-[var(--hover-bg)] transition-all duration-200 ease-in-out"
           >
             <Plus strokeWidth={2} className="w-[18px] h-[18px]" />
           </button>
@@ -124,7 +135,9 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col no-scrollbar relative">
-        {isLoading ? (
+        {tab === 'health' ? (
+          <VaultHealthPanel />
+        ) : isLoading ? (
           <div
             className="grid gap-2 flex-1 grid-flow-row pointer-events-none"
             style={{
@@ -213,7 +226,7 @@ export function ShortcutsWidget({ contextId, isLoading }: { contextId: string; i
 
       </div>
 
-      {isAdding && (
+      {isAdding && tab === 'shortcuts' && (
         <div className="absolute inset-0 bg-transparent flex items-center justify-center p-5 z-40 transition-all duration-200 ease-in-out">
           <div className="w-full max-w-[280px] space-y-2 p-2.5 bg-[var(--bone-5)] rounded-[9px] border border-[var(--bone-10)] relative shadow-2xl">
             <div className="flex p-[3px] rounded-[9px]" style={{ background: 'var(--slider-track)' }}>
@@ -365,6 +378,349 @@ interface ShortcutItemProps {
   isDragOver: boolean;
   dropNonce: number;
   dragProps: any;
+}
+
+const MAINT_ICON: Record<MaintenanceCategoryId, typeof File> = {
+  empty_notes: FileText,
+  duplicate_notes: Copy,
+  stale_notes: Clock,
+  unused_assets: Image,
+  old_chats: MessageSquare,
+  old_tasks: Check,
+};
+
+function fmtBytes(n: number): string {
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fmtWhen(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Vault health tab: live audit, plain summary, review modal with per-category checkboxes. */
+function VaultHealthPanel() {
+  const [state, setState] = useState<MaintenanceState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [review, setReview] = useState(false);
+  const [selected, setSelected] = useState<Set<MaintenanceCategoryId>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<MaintenanceRun | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const d = await vaultClient.getMaintenance();
+      setState(d);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't check the vault.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!review) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) setReview(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [review, busy]);
+
+  const audit = state?.audit;
+  const categories = (audit?.categories ?? []).filter((c) => c.count > 0);
+  const selectedCats = categories.filter((c) => selected.has(c.id));
+  const selectedCount = selectedCats.reduce((n, c) => n + c.count, 0);
+  const selectedBytes = selectedCats.reduce((n, c) => n + c.bytes, 0);
+
+  const openReview = () => {
+    if (!audit) return;
+    setSelected(new Set(categories.map((c) => c.id)));
+    setResult(null);
+    setReview(true);
+  };
+
+  const toggle = (id: MaintenanceCategoryId) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const runTidy = async () => {
+    if (!selected.size) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await vaultClient.runMaintenance([...selected]);
+      setState({ audit: res.audit, lastRun: res.lastRun });
+      setResult(res.run ?? null);
+      setReview(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Tidy failed — nothing was changed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading && !state) {
+    return (
+      <div className="flex flex-1 items-center justify-center gap-2 p-4 text-[13px] text-[var(--bone-60)]">
+        <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+        Checking the vault…
+      </div>
+    );
+  }
+
+  if (error && !state) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
+        <AlertTriangle className="h-5 w-5 text-amber-500" strokeWidth={1.75} />
+        <p className="text-[12.5px] leading-snug text-[var(--bone-60)]">{error}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] px-2.5 text-[12px] font-medium text-[var(--bone-90)] hover:bg-[var(--hover-bg)]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (!audit) return null;
+
+  if (audit.healthy) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 bg-[var(--bone-3)] rounded-[9px] text-center min-h-[140px]">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+          <Check className="h-4.5 w-4.5" strokeWidth={2.25} />
+        </span>
+        <div>
+          <p className="text-[15px] font-semibold text-[var(--bone-100)]">Vault is healthy</p>
+          <p className="mt-1 text-[12.5px] leading-snug text-[var(--bone-60)]">
+            Nothing to tidy{state?.lastRun ? ` · last tidy ${fmtWhen(state.lastRun.at)}` : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="inline-flex h-7 items-center gap-1.5 rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-5)] px-2.5 text-[12px] font-medium text-[var(--bone-90)] hover:bg-[var(--bone-10)] disabled:opacity-50"
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} strokeWidth={1.75} />
+          Check now
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-semibold leading-snug text-[var(--bone-100)]">
+            {audit.totalItems} item{audit.totalItems === 1 ? '' : 's'} to tidy
+            {audit.totalBytes ? <span className="font-normal text-[var(--bone-60)]"> · {fmtBytes(audit.totalBytes)}</span> : null}
+          </p>
+          <p className="text-[11px] leading-snug text-[var(--bone-35)]">Archived, never deleted · checked {fmtWhen(audit.generatedAt)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          aria-label="Check vault now"
+          title="Check now"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-50"
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} strokeWidth={1.75} />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto no-scrollbar pr-0.5">
+        {categories.map((c) => {
+          const Icon = MAINT_ICON[c.id] ?? File;
+          return (
+            <div key={c.id} className="flex items-center gap-2 rounded-[8px] bg-[var(--bone-3)] px-2.5 py-1.5">
+              <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={1.75} />
+              <span className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--bone-90)]">{c.label}</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-[var(--bone-60)]">
+                {c.count}
+                {c.bytes ? ` · ${fmtBytes(c.bytes)}` : ''}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {result ? (
+        <p className="text-[11.5px] leading-snug text-emerald-500">
+          Archived {result.moved} item{result.moved === 1 ? '' : 's'} → {result.archivedTo}/
+        </p>
+      ) : state?.lastRun ? (
+        <p className="text-[11px] leading-snug text-[var(--bone-35)]">
+          Last tidy {fmtWhen(state.lastRun.at)} · {state.lastRun.moved} moved
+        </p>
+      ) : null}
+      {error ? <p className="text-[11.5px] leading-snug text-red-500">{error}</p> : null}
+
+      <button
+        type="button"
+        onClick={openReview}
+        className="flex h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] text-[12.5px] font-medium text-white transition-[filter] hover:brightness-110"
+      >
+        <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+        Review &amp; tidy
+      </button>
+
+      {review
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[600] flex items-center justify-center bg-black/45 p-4"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !busy) setReview(false);
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Tidy vault"
+                className="flex max-h-[82vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[16px] border border-[var(--bone-10)] bg-[var(--color-panel)] text-[var(--bone-100)] shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+                  <div>
+                    <h3 className="text-[16px] font-semibold leading-tight">Tidy vault</h3>
+                    <p className="mt-1 text-[12px] leading-snug text-[var(--bone-60)]">
+                      Everything selected moves into{' '}
+                      <span className="font-mono text-[11px]">.flowr/archive/&lt;timestamp&gt;/</span> — nothing is
+                      deleted. Move the files back to undo.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReview(false)}
+                    disabled={busy}
+                    aria-label="Close"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-2">
+                  {categories.map((c: MaintenanceCategory) => {
+                    const Icon = MAINT_ICON[c.id] ?? File;
+                    const on = selected.has(c.id);
+                    return (
+                      <label
+                        key={c.id}
+                        className={cn(
+                          'block cursor-pointer rounded-[12px] border p-3 transition-colors',
+                          on ? 'border-[var(--brand-blue)]/50 bg-[var(--bone-3)]' : 'border-[var(--bone-10)] hover:bg-[var(--hover-bg)]',
+                        )}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => toggle(c.id)}
+                            disabled={busy}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--brand-blue)]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={1.75} />
+                              <span className="truncate text-[13px] font-medium">{c.label}</span>
+                              <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[var(--bone-60)]">
+                                {c.count}
+                                {c.bytes ? ` · ${fmtBytes(c.bytes)}` : ''}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11.5px] leading-snug text-[var(--bone-60)]">{c.description}</p>
+                            {c.items.length > 0 ? (
+                              <div className="mt-1.5 space-y-0.5">
+                                {c.items.slice(0, 3).map((it) => (
+                                  <div key={it.path} className="truncate font-mono text-[10.5px] text-[var(--bone-35)]">
+                                    {it.path}
+                                    {it.reason ? ` — ${it.reason}` : ''}
+                                  </div>
+                                ))}
+                                {c.count > 3 ? (
+                                  <div className="text-[10.5px] text-[var(--bone-35)]">… {c.count - 3} more</div>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                  {error ? <p className="text-[12px] text-red-500">{error}</p> : null}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--bone-10)] px-5 py-4">
+                  <div className="flex items-center gap-2 text-[11.5px] text-[var(--bone-60)]">
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set(categories.map((c) => c.id)))}
+                      disabled={busy}
+                      className="underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      Select all
+                    </button>
+                    <span className="text-[var(--bone-20)]">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set())}
+                      disabled={busy}
+                      className="underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      None
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReview(false)}
+                      disabled={busy}
+                      className="inline-flex h-8 items-center rounded-[8px] border border-[var(--bone-10)] px-3.5 text-[12.5px] font-medium text-[var(--bone-90)] hover:bg-[var(--hover-bg)] disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void runTidy()}
+                      disabled={busy || selectedCount === 0}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--brand-blue)] px-3.5 text-[12.5px] font-medium text-white hover:brightness-110 disabled:opacity-50"
+                    >
+                      <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      {busy ? 'Archiving…' : `Archive ${selectedCount} item${selectedCount === 1 ? '' : 's'}`}
+                      {selectedBytes ? <span className="opacity-75">· {fmtBytes(selectedBytes)}</span> : null}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
 }
 
 function ShortcutItem({ shortcut, entities, rowSpan, onSelectEntity, onRemove, onEdit, isDragging, isDragOver, dropNonce, dragProps }: ShortcutItemProps) {
