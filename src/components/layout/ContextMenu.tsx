@@ -278,6 +278,8 @@ export function ContextMenu() {
     insertSidebarDivider,
     sidebarSectionSettings,
     hiddenEntityIds,
+    hiddenTaskFilterFolderIds,
+    toggleTaskFilterFolderHidden,
     activeEntityId,
     collapsedIds,
     toggleCollapsed,
@@ -677,6 +679,12 @@ export function ContextMenu() {
         label: 'Change icon',
         keepOpen: true,
         onClick: () => { setPickerEntityId(entity!.id); },
+      });
+      const hiddenInTasks = hiddenTaskFilterFolderIds.includes(entity!.id);
+      items.push({
+        icon: hiddenInTasks ? <Eye strokeWidth={2} className="w-4 h-4" /> : <EyeOff strokeWidth={2} className="w-4 h-4" />,
+        label: hiddenInTasks ? 'Show in task filters' : 'Hide in task filters',
+        onClick: () => { toggleTaskFilterFolderHidden(entity!.id); closeContextMenu(); },
       });
     }
 

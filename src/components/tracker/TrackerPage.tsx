@@ -158,6 +158,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
   const openTaskPanel = useStore(s => s.openTaskPanel);
   const entities = useStore(s => s.entities);
   const hiddenEntityIds = useStore(s => s.hiddenEntityIds);
+  const hiddenTaskFilterFolderIds = useStore(s => s.hiddenTaskFilterFolderIds);
   const allTasks = useStore(s => s.tasks);
   // Toolbar state: text query, priority filter, and the two anchored popups.
   const [query, setQuery] = useState('');
@@ -742,12 +743,14 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
     };
   }, [drag]);
 
-  // Folder filter chips mirror the sidebar's Folders section (top-level folders).
+  // Folder filter chips mirror the sidebar's Folders section (top-level folders),
+  // minus folders the user hid from the filter via the folder's context menu.
   const workspaceFilters = useMemo(() => {
     return entities.filter(e =>
-      e.type === 'folder' && !e.parentId && !hiddenEntityIds.includes(e.id) && !e.brainOnly
+      e.type === 'folder' && !e.parentId && !hiddenEntityIds.includes(e.id) && !e.brainOnly &&
+      !hiddenTaskFilterFolderIds.includes(e.id)
     );
-  }, [entities, hiddenEntityIds]);
+  }, [entities, hiddenEntityIds, hiddenTaskFilterFolderIds]);
 
   useEffect(() => {
     const el = boardScrollRef.current;

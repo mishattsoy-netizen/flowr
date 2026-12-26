@@ -666,3 +666,7 @@ Rename plan:
 - **Delete-all-data**: `DeleteAllDataModal` keeps the Settings → System entry but now asks to type the vault name and calls `clearLocalCache()` (removes `flowr-storage`, reloads; vault files untouched) — it no longer loops over spaces.
 - **Sidebar header**: the "Change vault icon" picker and per-space name are gone; header shows a static folder icon + "Home".
 - **Tests**: `store.setEntitiesSpaceOrder.test.ts` deleted (tested the removed activeSpaceId guard); `store.pendingModeWrites` payloads drop `spaceIds`; cascade test drops the `spaceId`-assigned task; `vaultMappers.test` drops `spaceId`/`VAULT_SPACE_ID`.
+
+## 2026-12-25 — Folder visibility in task filters; Folder/Project page deferred to v2
+- **Folder page postponed**: with FolderView/SpacePage gone, a folder row opens nothing. A dedicated Folder/Project page (notes + subfolders + tasks widgets using the existing `contextId` widget contract) is rescheduled for **v2**; for the MVP a folder is a sidebar container + the "Project" badge only.
+- **Folder context menu → "Hide in task filters" / "Show in task filters"** (root folders): toggles whether the folder appears as a chip in the Tracker's folder filter row. Shown by default. State is a UI pref: `hiddenTaskFilterFolderIds: string[]` in the store, persisted via `partialize` (folder ids are path-derived `folder:notes/<slug>` so they survive vault rehydration). `toggleTaskFilterFolderHidden(id)` also clears that folder from `trackerFilterEntityIds` when it is hidden; `TrackerPage.workspaceFilters` filters hidden ids out.

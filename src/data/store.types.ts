@@ -464,6 +464,8 @@ export interface AppState {
   vaultInfo: { path: string; name: string; exists: boolean } | null;
   trackerFilterTags: string[];
   trackerFilterEntityIds: string[];
+  /** Top-level folder ids hidden from the Tracker's folder filter chips (UI pref, default: none hidden). */
+  hiddenTaskFilterFolderIds: string[];
 
 
   activeEntityId: string | null;
@@ -663,6 +665,8 @@ export interface AppState {
   setTrackerFilterEntityIds: (ids: string[]) => void;
   toggleTrackerFilterTag: (tag: string) => void;
   toggleTrackerFilterEntityId: (id: string) => void;
+  /** Show/hide a folder in the Tracker's folder filter chips. */
+  toggleTaskFilterFolderHidden: (id: string) => void;
   clearTrackerFilters: () => void;
   clearTrackerFilterTags: () => void;
   clearTrackerFilterEntityIds: () => void;

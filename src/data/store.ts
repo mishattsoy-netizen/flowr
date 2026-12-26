@@ -185,6 +185,7 @@ export const useStore = create<AppState>()(
 
       trackerFilterTags: [],
       trackerFilterEntityIds: [],
+      hiddenTaskFilterFolderIds: [],
       shortcuts: {},
       cachedDisplayName: '',
       lastSaved: null,
@@ -749,6 +750,20 @@ export const useStore = create<AppState>()(
           } else {
             return { trackerFilterEntityIds: [...current, id] };
           }
+        });
+      },
+      toggleTaskFilterFolderHidden: (id: string) => {
+        set((state) => {
+          const current = state.hiddenTaskFilterFolderIds;
+          const hidden = current.includes(id);
+          // Hiding a folder also clears it from an active task filter selection.
+          const nextFilter = !hidden
+            ? state.trackerFilterEntityIds.filter(fid => fid !== id)
+            : state.trackerFilterEntityIds;
+          return {
+            hiddenTaskFilterFolderIds: hidden ? current.filter(i => i !== id) : [...current, id],
+            trackerFilterEntityIds: nextFilter,
+          };
         });
       },
       clearTrackerFilters: () => {
@@ -3941,6 +3956,7 @@ export const useStore = create<AppState>()(
       partialize: (state: AppState) => ({
         syncCursors: state.syncCursors,
         pendingModeWrites: state.pendingModeWrites,
+        hiddenTaskFilterFolderIds: state.hiddenTaskFilterFolderIds,
 
         activeEntityId: state.activeEntityId === 'brain' ? 'dashboard' : state.activeEntityId,
         activeTabId: state.activeTabId === 'brain' ? 'dashboard' : state.activeTabId,
