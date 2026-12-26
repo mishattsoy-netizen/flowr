@@ -1124,7 +1124,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       window.removeEventListener('resize', schedule);
       ro.disconnect();
     };
-  }, [entity.id, isLoading]);
+  }, [entity.id, isLoading, splitViewActive]);
 
   // In split view the column's own scroller scrolls the whole editor root, so an absolute bar would
   // scroll away with the content — pin it to the column scroller's rect instead.
@@ -1399,7 +1399,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           <div
             className={cn(
               'relative flex w-full items-center gap-2.5',
-              splitViewActive ? 'h-10 px-8' : 'h-14 px-10',
+              splitViewActive ? 'h-10 px-10' : 'h-14 px-10',
               titleScrolled && 'pointer-events-auto',
             )}
           >
@@ -1441,7 +1441,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         <div
           className={cn(
             'note-editor-bg mx-auto w-full max-w-[800px] px-10 pb-40 pt-12',
-            splitViewActive && 'px-8 pt-8',
+            splitViewActive && 'px-10 pt-12',
             entity.fontFamily === 'sans' && 'flowr-note-sans',
           )}
           dir="ltr"
