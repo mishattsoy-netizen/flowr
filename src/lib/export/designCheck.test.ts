@@ -16,9 +16,9 @@ function tmpHtml(name: string, html: string): string {
 
 const BAD = `<!doctype html><html><head><meta charset="utf-8"><style>
 @page { size: A4; margin: 0 }
-body { font-family: 'Crimson Pro', Georgia, serif; font-weight: 700; font-size: 16px; line-height: 1.8; margin: 0 }
+body { font-family: 'Crimson Text', Georgia, serif; font-weight: 700; font-size: 16px; line-height: 1.8; margin: 0 }
 .sheet { width: 210mm; height: 297mm; padding: 18mm; box-sizing: border-box; overflow: hidden; }
-h1, h2 { font-family: 'Crimson Pro', Georgia, serif; font-weight: 600; }
+h1, h2 { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; }
 h2 { border-bottom: 1px solid #222; }
 .kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 hr { margin: 4px 0; }
@@ -69,7 +69,7 @@ describe('design_check', () => {
     expect(out.text).toContain('Page 1: content overflows the sheet by 40px')
     expect(out.text).toContain('Page 2: blank sheet')
     expect(out.text).toContain('footer is clipped')
-    expect(out.text).toContain('Web fonts not loaded: Crimson Pro, DM Sans')
+    expect(out.text).toContain('Web fonts not loaded: Crimson Text, DM Sans')
     expect(out.text).toContain('kicker/eyebrow above the title')
     expect(out.text).toContain('Heading has a bottom rule')
     expect(out.text).toContain('TeX/LaTeX source')
@@ -84,7 +84,7 @@ describe('design_check', () => {
       htmlPath: '/x/good.html',
       pageCount: 1,
       sheets: [{ index: 1, overflowPx: 0, scrollHeight: 1123, clientHeight: 1123, blank: false, offenders: [], footerClipped: false, footerAbsolute: false, footerOverlapText: null }],
-      fonts: { crimson: true, dmSans: true, dmMono: true, headingFamily: 'Crimson Pro', bodyFamily: 'DM Sans', headingWeight: 500, bodyWeight: 400, bodySizePx: '16px', lineHeightRatio: 1.5, loaded: [] },
+      fonts: { crimson: true, dmSans: true, dmMono: true, headingFamily: 'Crimson Text', bodyFamily: 'DM Sans', headingWeight: 500, bodyWeight: 400, bodySizePx: '16px', lineHeightRatio: 1.5, loaded: [] },
       latexHits: [],
       headingBorderHits: [],
       hrIssues: [],
@@ -149,7 +149,7 @@ th { background: var(--fr-header-fill); font-weight: 500; color: #3A3A38 }
 </body></html>`
 
 describe('design_check with the real Flowr tokens.css (local fonts)', () => {
-  it.skipIf(!hasBrowser)('loads Crimson Pro + DM Sans + DM Mono from design/flowr/tokens.css and passes a clean sheet', async () => {
+  it.skipIf(!hasBrowser)('loads Crimson Text + DM Sans + DM Mono from design/flowr/tokens.css and passes a clean sheet', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-dcheck-good-'))
     const lib = path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr')
     const dest = path.join(root, 'design', 'flowr')

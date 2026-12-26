@@ -64,10 +64,10 @@ describe('design library + seeding (5q.2)', () => {
     }
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'editorial'))).toBe(false)
     const css = nodeFs.readFileSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'tokens.css'), 'utf8')
-    expect(css).toContain("@font-face { font-family: 'Crimson Pro'")
+    expect(css).toContain("@font-face { font-family: 'Crimson Text'")
     expect(css).toContain("@font-face { font-family: 'DM Sans'")
     expect(css).toContain("@font-face { font-family: 'DM Mono'")
-    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'crimsonpro-500-latin.woff2'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'crimsontext-400-latin.woff2'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmsans-400-latin.woff2'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src', 'lib', 'design', 'library', 'flowr', 'assets', 'fonts', 'dmmono-400-latin.woff2'))).toBe(true)
   })
@@ -81,7 +81,7 @@ describe('design library + seeding (5q.2)', () => {
     const cfg = readDesignConfig(vaultDir)
     expect(cfg.default).toBe('flowr')
     expect([...cfg.seeded].sort()).toEqual(LIB_SORTED)
-    expect(existsSync(path.join(vaultDir, 'design', 'flowr', 'assets', 'fonts', 'crimsonpro-500-latin.woff2'))).toBe(true)
+    expect(existsSync(path.join(vaultDir, 'design', 'flowr', 'assets', 'fonts', 'crimsontext-400-latin.woff2'))).toBe(true)
   })
 
   it('migrates an old editorial default to flowr and deletes the retired editorial folder if untouched', async () => {

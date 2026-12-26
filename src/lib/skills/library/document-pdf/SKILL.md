@@ -3,7 +3,7 @@ name: document-pdf
 description: Use when the user wants a document, report, one-pager or printable file delivered as a PDF
 bundle: core
 source: bundled
-version: 8
+version: 9
 ---
 
 # PDF Documents
@@ -86,7 +86,7 @@ NO PDF WITHOUT TEXT FIRST, ONE HTML SOURCE AND A FRESH FILE LISTING
 - Weights: same as dark — body 400, headings 500, strong 600; never bolder in light; bold serif headings read chunky.
 - Tables: 8px 12px padding, warm header fill `rgba(36,36,35,0.06)`, horizontal hairlines only, numeric `th.num` + `td.num` right-aligned tabular; no cool `#E9E9EC`; no triple framing.
 - Accent: one accent moment per page; blue only for links/actions; red only danger.
-- Light mono default: unless the user asks otherwise, use the `flowr` system (light paper `#F2F2F0`, Crimson headings 600, DM Sans body 500/strong 700, DM Mono code 500). Read `design-foundations` + `design-document` when installed and run the red-flag pass before export.
+- Light mono default: unless the user asks otherwise, use the `flowr` system (light paper `#F2F2F0`, Crimson Text headings 500, DM Sans body 400/strong 600, DM Mono code 400). Read `design-foundations` + `design-document` when installed and run the red-flag pass before export.
 - Never invent data, quotes, citations, statistics or references. Never shrink type below about 9.5pt or inflate margins to hit a page count — report the real length.
 - Long documents go chapter by chapter with `update_content({ path, append })`, never one giant call.
 - Every `run_command` call carries a plain-language `description` and `workdir` `assets/documents/<slug>`, with absolute paths for the HTML and PDF inside the command. Non-interactive only.

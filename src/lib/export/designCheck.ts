@@ -256,7 +256,7 @@ function measureScript(): string {
     }
     var usesMono = !!document.querySelector('code, pre, kbd, samp');
     out.fonts = {
-      crimson: checkFont('Crimson Pro'),
+      crimson: checkFont('Crimson Text'),
       dmSans: checkFont('DM Sans'),
       dmMono: checkFont('DM Mono') || !usesMono,
       headingFamily: hcs ? hcs.fontFamily.split(',')[0].replace(/["']/g, '').trim() : '',
@@ -483,7 +483,7 @@ export function formatDesignCheck(report: DesignCheckReport): { passed: boolean;
   report.latexHits.forEach((l) => issues.push(`TeX/LaTeX source left in HTML: "${l.slice(0, 80)}" — typeset formulas as HTML/CSS.`))
   const f = report.fonts
   const missing: string[] = []
-  if (!f.crimson) missing.push('Crimson Pro')
+  if (!f.crimson) missing.push('Crimson Text')
   if (!f.dmSans) missing.push('DM Sans')
   if (!f.dmMono) missing.push('DM Mono')
   if (missing.length) {
@@ -495,7 +495,7 @@ export function formatDesignCheck(report: DesignCheckReport): { passed: boolean;
   const header = [
     `DESIGN CHECK — ${path.basename(report.htmlPath)}`,
     `pages (sheets): ${report.pageCount}${report.sheets.some((s) => s.blank) ? ` (blank: ${report.sheets.filter((s) => s.blank).map((s) => s.index).join(', ')})` : ''}`,
-    `fonts: Crimson Pro ${f.crimson ? 'ok' : 'MISSING'} (${f.headingFamily || '?'} ${f.headingWeight ?? '?'}) · DM Sans ${f.dmSans ? 'ok' : 'MISSING'} (${f.bodyFamily || '?'} ${f.bodyWeight ?? '?'}, ${f.bodySizePx || '?'} / ${f.lineHeightRatio ?? '?'}) · DM Mono ${f.dmMono ? 'ok' : 'MISSING'}`,
+    `fonts: Crimson Text ${f.crimson ? 'ok' : 'MISSING'} (${f.headingFamily || '?'} ${f.headingWeight ?? '?'}) · DM Sans ${f.dmSans ? 'ok' : 'MISSING'} (${f.bodyFamily || '?'} ${f.bodyWeight ?? '?'}, ${f.bodySizePx || '?'} / ${f.lineHeightRatio ?? '?'}) · DM Mono ${f.dmMono ? 'ok' : 'MISSING'}`,
     `sheets: ${report.sheets.map((s) => `#${s.index} overflow ${s.overflowPx}px${s.footerClipped ? ', footer clipped' : ''}`).join(' · ') || 'none'}`,
   ]
   if (!issues.length) {

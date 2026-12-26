@@ -1,10 +1,10 @@
 ---
 name: Flowr
-description: Flowr light mono — the default look for documents, PDFs and UI. Light paper, Crimson 500 headings, DM Sans 400 body, DM Mono code, no decorative kickers or duplicate headers, footer in normal flow.
+description: Flowr light mono — the default look for documents, PDFs and UI. Light paper, Crimson Text headings, DM Sans 400 body, DM Mono code, no decorative kickers or duplicate headers, footer in normal flow.
 tags: [app, ui, flowr, document, default, light, mono]
 source: bundled
 default: true
-version: 4
+version: 5
 ---
 
 # Flowr — Light Mono (default)
@@ -27,7 +27,7 @@ Flowr's light theme as a document: light paper ground, near-black ink, hairline 
 - Forbidden for text: `#9A9A97` or lighter (fails contrast) — use `#6D6D6A` minimum.
 
 ## Typography (same weights in light and dark — never bolder in light)
-- **Headings — Crimson** (`'Crimson Pro', 'Crimson Text', Georgia, serif`), weight **500**, color `ink`, margin-bottom `8px`, letter-spacing `-0.01em`
+- **Headings — Crimson Text** (`'Crimson Text', Georgia, serif`), weight **500** (Crimson Text ships 400/600/700 faces — a 500 request resolves to the 400 regular; never request 600/700), color `ink`, margin-bottom `8px`, letter-spacing `-0.01em`
   - H1: `30px / 1.18` · H2: `21px / 1.26` · H3: `17px / 1.34`
   - Never bold 600/700 headings; bold Crimson reads chunky. No border-bottom under headings.
 - **Body — DM Sans**, weight **400**, `16px / 1.5`, letter-spacing `-0.005em`, color `ink`
@@ -81,11 +81,11 @@ The footer is the last flex child, so it always sits at the bottom inside the fr
 - Menu-style lists (prices/items): no grid box, no header fill — a single-column list with dotted leaders `Name ····· Price` (flex: name, dotted flex-1 border-bottom, price right, `white-space: nowrap`; use `&nbsp;` before `Kč`/units).
 
 ## Fonts (offline, always real Crimson/DM Sans/DM Mono)
-This system ships the real font files in `design/flowr/assets/fonts/` and `design/flowr/tokens.css` declares `@font-face` for Crimson Pro, DM Sans and DM Mono plus all CSS variables. **Every HTML document must load them** — in `<head>`:
+This system ships the real font files in `design/flowr/assets/fonts/` and `design/flowr/tokens.css` declares `@font-face` for Crimson Text (400/600/700 upright + italic, latin + latin-ext), DM Sans and DM Mono plus all CSS variables. **Every HTML document must load them** — in `<head>`:
 ```html
 <link rel="stylesheet" href="../../../design/flowr/tokens.css">
 ```
-(relative path when the HTML is at `assets/documents/<slug>/document.html`; adjust `../` depth if saved elsewhere). Do not rely on Google Fonts links alone and never ship with fallback fonts: verify with `design_check` that Crimson Pro and DM Sans loaded, and check the exported PDF embeds them.
+(relative path when the HTML is at `assets/documents/<slug>/document.html`; adjust `../` depth if saved elsewhere). Do not rely on Google Fonts links alone and never ship with fallback fonts: verify with `design_check` that Crimson Text and DM Sans loaded, and check the exported PDF embeds them.
 
 ## Component recipes
 - **Table** — see above.

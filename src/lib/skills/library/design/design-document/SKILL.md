@@ -3,7 +3,7 @@ name: design-document
 description: Use when designing a printable document, report, one-pager, proposal, study plan, menu or booklet (PDF craft) — layout, headers/footers, typography, tables, formulas, page fit and design_check
 bundle: design
 source: bundled
-version: 6
+version: 7
 ---
 
 # Design Document — Print / PDF Craft
@@ -26,14 +26,14 @@ Print has different physics: fixed pages, mm, no hover, no scroll. Build ONE sel
 Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid Premium, Dev Dark, Ledger) or a dark style, documents use **`design/flowr` — light mono**:
 
 - Paper `#F2F2F0`, ink `#242423`, surface `#F7F7F5`, table header band `rgba(36,36,35,0.06)` (warm neutral — never cool `#E9E9EC`), rules `rgba(0,0,0,0.12)`/`0.10`, accent `#E85A1F`, blue `#2A78D6`. No pure `#FFF`/`#000`, no colored surfaces, red only for danger.
-- **Headings: Crimson** weight **500** (`'Crimson Pro','Crimson Text',Georgia,serif`): H1 `30px/1.18`, H2 `21px/1.26`, H3 `17px/1.34`, margin-bottom `8px`. Never bold 600/700 headings.
+- **Headings: Crimson** weight **500** (`'Crimson Text',Georgia,serif`): H1 `30px/1.18`, H2 `21px/1.26`, H3 `17px/1.34`, margin-bottom `8px`. Never bold 600/700 headings.
 - **Body: DM Sans** weight **400** (same as dark — never bolder in light), `16px/1.5`, letter-spacing `-0.005em`, strong `600`, paragraph gap `10px`.
 - **Code: DM Mono** weight 400 — inline `0.86em` on `rgba(0,0,0,0.06)` radius 5; block `13px/1.55`, surface fill, radius 12, padding `11px 14px`.
 - Muted text minimum `#6D6D6A` (contrast 4.5:1+); `#9A9A97` is decoration only, never text.
 - Lists `6px 0 10px` margin, `22px` padding, `line-height 1.45`, `li+li margin-top 6px`; blockquote `2px rgba(0,0,0,0.15)` rule `#5A5A58`; `hr` `24px` margin between sections only.
 - Tables `14px/1.5`: wrapper `margin 14px 0`, `1px rgba(0,0,0,0.12)` outer, radius 0; cells `padding 8px 12px`, horizontal hairlines `rgba(0,0,0,0.10)` only (no vertical lines); `th` fill `rgba(36,36,35,0.06)` weight 500 `#3A3A38`; numeric `th.num` + `td.num` both right-aligned tabular.
 
-**Fonts (offline, mandatory)**: `design/flowr/tokens.css` ships `@font-face` for Crimson Pro, DM Sans and DM Mono. In `<head>` include exactly:
+**Fonts (offline, mandatory)**: `design/flowr/tokens.css` ships `@font-face` for Crimson Text, DM Sans and DM Mono. In `<head>` include exactly:
 ```html
 <link rel="stylesheet" href="../../../design/flowr/tokens.css">
 ```
@@ -56,14 +56,14 @@ Unless the user asks for another system (Slate Modern, Friendly Classic, Liquid 
 8. **Tables**: canonical recipe above. Numbers right-aligned with `class="num"` on **both** `th` and `td`; columns sized by content (`colgroup` percentages) — short label/number columns narrow, text columns wide; no triple framing (outer border + fill + row hairlines is fine; outer + fill + hairlines + vertical lines is not). Menu-style lists: no grid box — single-column rows `Name ····· Price` (dotted leader, price right, `&nbsp;` before currency).
 9. **Accent & status**: one accent moment per page (e.g. the single callout bar/label OR one key numeral — not every callout + every section number). Blue only for links/buttons/focus; static checkboxes are ink/rule tone. Red only for danger/negative numbers.
 10. **Math**: never leave TeX/LaTeX source in HTML or PDF — no `$…$`, `\frac{}{}`, `\cdot`, `\in`, `\mathbb{}`, `\implies`, raw `^`/`_`, and not inside `<span class="math">` or `<code>`. Typeset: italic Crimson variables, `·` `−` `∈` `ℕ` `…`, `<sup>`/`<sub>`, real stacked fractions (inline-flex column + 1.5px hairline + parentheses), formulas on a surface card. Grep the HTML for `\` and `$` — 0 matches.
-11. **Scripts & fonts**: font stack must cover the script — Cyrillic needs a Cyrillic face in the fallback (DM Sans/Crimson Pro are Latin-only; add `'PT Serif'`/`Georgia`/`'Segoe UI'` for Cyrillic, `'Segoe UI'` covers Cyrillic on Windows); Czech diacritics need latin-ext (tokens.css includes it). Use real `<sup>`/`<sub>`, not Unicode sub/superscript characters.
+11. **Scripts & fonts**: font stack must cover the script — Cyrillic needs a Cyrillic face in the fallback (DM Sans/Crimson Text are Latin-only; add `'PT Serif'`/`Georgia`/`'Segoe UI'` for Cyrillic, `'Segoe UI'` covers Cyrillic on Windows); Czech diacritics need latin-ext (tokens.css includes it). Use real `<sup>`/`<sub>`, not Unicode sub/superscript characters.
 12. **Self-containment**: one HTML file, inline `<style>`, no scripts, no CDN dependencies except the design system's `tokens.css` link (local) — images local to the vault.
 
 ## Verification gate (mandatory)
 
 Run `design_check({ html_path })` after writing the HTML and again after every fix. It renders the file in the same headless browser as PDF export and reports:
 - per-sheet overflow px + the text that runs off (or gets clipped), blank sheets, clipped or absolute footer, footer overlapping content;
-- whether Crimson Pro / DM Sans / DM Mono really loaded, heading/body weights, body line-height;
+- whether Crimson Text / DM Sans / DM Mono really loaded, heading/body weights, body line-height;
 - heading border rules, hr under/too close to a heading, stacked rules;
 - kicker above the title, header/footer repeating the title;
 - table issues (numeric header not right-aligned, clipped cells);
