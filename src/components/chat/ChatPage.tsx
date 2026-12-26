@@ -1740,9 +1740,9 @@ export default function ChatPage() {
       window.removeEventListener('resize', schedule)
     }
   }, [])
-  // Split: no slider alignment — 12px from the column top (pad 0 + (56-32)/2).
-  // Fullscreen fallback (no measurable slider): pad 25 → slider-default centre 53.
-  const headerPad = Math.max(0, (sliderCenter ?? (splitViewActive ? 28 : 53)) - 28)
+  // Split: no slider alignment, always 12px from the column top (pad 0 + (56-32)/2) so it matches
+  // the 12px side inset. Fullscreen: centred on the sidebar Home/Chat slider (fallback centre 53).
+  const headerPad = splitViewActive ? 0 : Math.max(0, (sliderCenter ?? 53) - 28)
   const headerRowH = 56
   const headerFadeLen = 48
   const headerSolidH = headerPad + headerRowH
