@@ -1,10 +1,11 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { FlowrConfig } from './schemas';
 import { closeVaultService, getVault, inspectVaultPath, resolveVaultDir } from './service';
-import { initVault } from './repo';
+import { ensureVaultDirs, initVault } from './repo';
+import { backupContent } from './backups';
 import { trashVaultFolder } from './trash';
 
 /**
@@ -20,6 +21,9 @@ import { trashVaultFolder } from './trash';
  * Electron reads at startup to pass FLOWR_VAULT.
  */
 
+/** Agent access for a vault: 'ask' shows an approval card first, 'allow' is the trusted allowlist. */
+export type VaultAgentAccess = 'ask' | 'allow';
+
 export interface VaultListing {
   path: string;
   name: string;
@@ -28,6 +32,8 @@ export interface VaultListing {
   exists: boolean;
   /** false when the folder vanished or no longer looks like a Flowr vault. */
   valid: boolean;
+  /** Whether the agent may work in this vault without an approval card (the trusted allowlist). */
+  agentAccess: VaultAgentAccess;
 }
 
 export type VaultRejectionCode = 'missing' | 'not-a-folder' | 'empty' | 'not-a-vault' | 'unsupported' | 'occupied' | 'already-vault' | 'active-vault' | 'unknown-vault' | 'delete-failed';
@@ -49,6 +55,8 @@ interface StoreShape {
   lastVaultPath?: unknown;
   /** Which vault to open at app start: 'last' (last opened) or 'default' (the vault marked Default). */
   openOnStart?: unknown;
+  /** Vault paths the agent may create/add/work in without an approval card (the allowlist). */
+  agentTrusted?: unknown;
   [key: string]: unknown;
 }
 
@@ -93,6 +101,71 @@ function writeStore(patch: Record<string, unknown>): void {
 function registeredPaths(store: StoreShape): string[] {
   if (!Array.isArray(store.vaults)) return [];
   return store.vaults.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+}
+
+function trustedPaths(store: StoreShape): string[] {
+  if (!Array.isArray(store.agentTrusted)) return [];
+  return store.agentTrusted.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+}
+
+/** True when the user allowed the agent to work in this vault without asking (the allowlist). */
+export function isVaultTrusted(raw: string): boolean {
+  const wanted = raw.trim();
+  if (!wanted) return false;
+  const resolved = path.resolve(expandHome(wanted));
+  return trustedPaths(readStore()).some((p) => samePath(p, resolved));
+}
+
+/** Turn the agent's access to a registered vault on ('allow') or off ('ask'). */
+export function setVaultTrusted(raw: string, allowed: boolean): { ok: true; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection } {
+  const wanted = raw.trim();
+  if (!wanted) return { ok: false, rejection: { code: 'missing', message: 'Missing vault path.' } };
+  const resolved = path.resolve(expandHome(wanted));
+  const store = readStore();
+  const known = [
+    resolveVaultDir(),
+    ...registeredPaths(store),
+    ...(typeof store.defaultVaultPath === 'string' && store.defaultVaultPath ? [store.defaultVaultPath] : []),
+  ];
+  if (!known.some((p) => samePath(p, resolved))) {
+    return { ok: false, rejection: { code: 'unknown-vault', message: 'That vault is not in the list.' } };
+  }
+  const cur = trustedPaths(store);
+  const next = allowed
+    ? cur.some((p) => samePath(p, resolved))
+      ? cur
+      : [...cur, resolved]
+    : cur.filter((p) => !samePath(p, resolved));
+  writeStore({ agentTrusted: next });
+  return { ok: true, vaults: listVaults().vaults };
+}
+
+/**
+ * Refuse a folder that is inside another vault or contains one — vaults must not overlap
+ * (nested folders would belong to two indexes and two settings files).
+ */
+export function checkVaultOverlap(raw: string): VaultRejection | null {
+  const wanted = raw.trim();
+  if (!wanted) return null;
+  const resolved = path.resolve(expandHome(wanted));
+  const norm = (s: string) => {
+    const r = path.resolve(s);
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  const target = norm(resolved);
+  const store = readStore();
+  const known = [resolveVaultDir(), ...registeredPaths(store)];
+  for (const p of known) {
+    const vp = norm(p);
+    if (vp === target) continue;
+    if (target.startsWith(vp + path.sep) || vp.startsWith(target + path.sep)) {
+      return {
+        code: 'unsupported',
+        message: `That folder overlaps the vault at ${p}. Vaults cannot be nested inside each other or contain one another — pick a folder outside the other vault's tree.`,
+      };
+    }
+  }
+  return null;
 }
 
 function vaultName(dir: string): string {
@@ -209,6 +282,7 @@ export function listVaults(): { vaults: VaultListing[]; activePath: string; defa
   }
   // Make sure the active vault (and an existing default) are remembered for next time.
   if (paths.length > registeredPaths(store).length) writeStore({ vaults: paths });
+  const trusted = trustedPaths(store);
   const vaults: VaultListing[] = paths.map((p) => {
     const exists = fs.existsSync(p);
     const check = exists ? checkExistingVault(p) : null;
@@ -219,9 +293,39 @@ export function listVaults(): { vaults: VaultListing[]; activePath: string; defa
       isDefault: !!defaultPath && samePath(p, defaultPath),
       exists,
       valid: !!check && check.ok,
+      agentAccess: trusted.some((t) => samePath(t, p)) ? 'allow' : 'ask',
     };
   });
   return { vaults, activePath: active, defaultPath, openOnStart: openOnStartOf(store) };
+}
+
+export interface VaultPromptEntry {
+  name: string;
+  path: string;
+  active: boolean;
+  isDefault: boolean;
+  agentAccess: VaultAgentAccess;
+  valid: boolean;
+}
+
+/** Read-only vault list for the system prompt (never writes the store). */
+export function vaultPromptIndex(): VaultPromptEntry[] {
+  const store = readStore();
+  const active = resolveVaultDir();
+  const defaultPath = typeof store.defaultVaultPath === 'string' && store.defaultVaultPath.trim() ? store.defaultVaultPath : null;
+  const trusted = trustedPaths(store);
+  const paths: string[] = [active];
+  for (const p of registeredPaths(store)) {
+    if (!paths.some((q) => samePath(q, p))) paths.push(p);
+  }
+  return paths.map((p) => ({
+    name: vaultName(p),
+    path: p,
+    active: samePath(p, active),
+    isDefault: !!defaultPath && samePath(defaultPath, p),
+    agentAccess: trusted.some((t) => samePath(t, p)) ? 'allow' : 'ask',
+    valid: fs.existsSync(p) ? checkExistingVault(p).ok : false,
+  }));
 }
 
 /** Register an existing vault folder after validating it. */
@@ -232,8 +336,8 @@ export function addVault(raw: string): { ok: true; vaults: VaultListing[] } | { 
   return { ok: true, vaults: listVaults().vaults };
 }
 
-/** Create a brand-new vault (or set one up in an empty folder), register it and open it. */
-export async function createVault(raw: string): Promise<{ ok: true; path: string; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection }> {
+/** Create a brand-new vault (or set one up in an empty folder) and register it WITHOUT switching to it. */
+export async function createVaultAt(raw: string): Promise<{ ok: true; path: string; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection }> {
   const check = checkNewVaultFolder(raw);
   if (!check.ok) return check;
   await initVault(check.path);
@@ -242,8 +346,58 @@ export async function createVault(raw: string): Promise<{ ok: true; path: string
   const cur = readStore();
   const def = typeof cur.defaultVaultPath === 'string' ? cur.defaultVaultPath : '';
   if (!def || !fs.existsSync(def)) setDefaultVault(check.path);
-  await activateVault(check.path);
   return { ok: true, path: check.path, vaults: listVaults().vaults };
+}
+
+/** Create a brand-new vault (or set one up in an empty folder), register it and open it. */
+export async function createVault(raw: string): Promise<{ ok: true; path: string; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection }> {
+  const res = await createVaultAt(raw);
+  if (!res.ok) return res;
+  await activateVault(res.path);
+  return { ok: true, path: res.path, vaults: listVaults().vaults };
+}
+
+/**
+ * Make a folder a valid Flowr vault without touching its content: rewrites a missing, unreadable
+ * or unsupported flowr.yaml from defaults (the broken file is backed up under .flowr/backups/config/),
+ * creates missing vault folders and seeds bundled skills/design. Notes, tasks, chats and assets stay.
+ * Does NOT register the vault — call addVault afterwards.
+ */
+export async function repairVaultAt(
+  raw: string,
+): Promise<{ ok: true; path: string; actions: string[]; backup: string | null } | { ok: false; rejection: VaultRejection }> {
+  const wanted = raw.trim();
+  if (!wanted) return { ok: false, rejection: { code: 'missing', message: 'Enter a folder path first.' } };
+  const resolved = path.resolve(expandHome(wanted));
+  const info = inspectVaultPath(resolved);
+  if (!info.exists) {
+    return { ok: false, rejection: { code: 'missing', message: `There is no folder at ${resolved}.` } };
+  }
+  if (!info.isDirectory) {
+    return { ok: false, rejection: { code: 'not-a-folder', message: `${resolved} is a file, not a folder.` } };
+  }
+  const home = path.resolve(os.homedir());
+  if (resolved === path.parse(resolved).root || samePath(resolved, home)) {
+    return { ok: false, rejection: { code: 'unsupported', message: 'Refusing to repair that folder.' } };
+  }
+  const existing = checkExistingVault(resolved);
+  if (existing.ok) return { ok: true, path: resolved, actions: [], backup: null };
+  const actions: string[] = [];
+  let backup: string | null = null;
+  const yamlPath = path.join(resolved, 'flowr.yaml');
+  if (fs.existsSync(yamlPath)) {
+    const rawYaml = fs.readFileSync(yamlPath, 'utf8');
+    backup = await backupContent(resolved, 'config', `flowr.yaml.broken-${Date.now()}.yaml`, rawYaml).catch(() => null);
+    fs.writeFileSync(yamlPath, stringifyYaml(FlowrConfig.parse({ version: 1 }), { lineWidth: 0 }), 'utf8');
+    actions.push(`rewrote flowr.yaml from defaults${backup ? ` (broken file backed up at ${backup})` : ''}`);
+  }
+  const missingDirs = await ensureVaultDirs(resolved);
+  if (missingDirs.length) actions.push(`created missing folders: ${missingDirs.join(', ')}`);
+  if (!fs.existsSync(yamlPath)) actions.push('created flowr.yaml with defaults');
+  await initVault(resolved);
+  const after = checkExistingVault(resolved);
+  if (!after.ok) return after;
+  return { ok: true, path: resolved, actions, backup };
 }
 
 /** Point the running server at a registered vault (no restart needed — the client reloads). */
@@ -293,7 +447,10 @@ export function removeVault(raw: string): { ok: true; vaults: VaultListing[] } |
   if (samePath(active, resolved)) {
     return { ok: false, rejection: { code: 'active-vault', message: 'Switch to another vault before removing this one from the list.' } };
   }
-  writeStore({ vaults: paths.filter((p) => !samePath(p, resolved)) });
+  writeStore({
+    vaults: paths.filter((p) => !samePath(p, resolved)),
+    agentTrusted: trustedPaths(store).filter((p) => !samePath(p, resolved)),
+  });
   const def = typeof store.defaultVaultPath === 'string' ? store.defaultVaultPath : '';
   if (def && samePath(def, resolved)) {
     const patch: Record<string, unknown> = { defaultVaultPath: '' };
@@ -333,7 +490,10 @@ export async function deleteVault(raw: string): Promise<{ ok: true; vaults: Vaul
       rejection: { code: 'delete-failed', message: err instanceof Error ? err.message : 'Could not move the vault folder to the Recycle Bin.' },
     };
   }
-  const patch: Record<string, unknown> = { vaults: paths.filter((p) => !samePath(p, resolved)) };
+  const patch: Record<string, unknown> = {
+    vaults: paths.filter((p) => !samePath(p, resolved)),
+    agentTrusted: trustedPaths(store).filter((p) => !samePath(p, resolved)),
+  };
   if (typeof store.defaultVaultPath === 'string' && samePath(store.defaultVaultPath, resolved)) patch.defaultVaultPath = '';
   if (typeof store.lastVaultPath === 'string' && samePath(store.lastVaultPath, resolved)) patch.lastVaultPath = active;
   if (typeof store.vaultPath === 'string' && samePath(store.vaultPath, resolved)) patch.vaultPath = active;

@@ -111,6 +111,20 @@ function toolStatusCore(name: string, args?: unknown): string {
       return 'Checking vault health'
     case 'vault_tidy':
       return 'Tidying the vault'
+    case 'vault_list':
+      return 'Checking vaults'
+    case 'vault_inspect': {
+      const p = clip(str(a.path), 40)
+      return p ? `Inspecting ${p}` : 'Inspecting a folder'
+    }
+    case 'vault_create': {
+      const p = clip(str(a.path), 40)
+      return p ? `Preparing vault ${p}` : 'Preparing a new vault'
+    }
+    case 'vault_add': {
+      const p = clip(str(a.path), 40)
+      return p ? `Adding vault ${p}` : 'Adding a vault'
+    }
     case 'flowr_health':
       return 'Checking Flowr health'
     case 'flowr_repair': {
@@ -326,6 +340,14 @@ export function toolTitle(name: string, args?: unknown): string {
       return 'Checked vault health'
     case 'vault_tidy':
       return 'Tidied the vault'
+    case 'vault_list':
+      return 'Listed vaults'
+    case 'vault_inspect':
+      return 'Inspected a folder'
+    case 'vault_create':
+      return 'Created a vault'
+    case 'vault_add':
+      return 'Added a vault'
     case 'flowr_health':
       return 'Checked Flowr health'
     case 'flowr_repair':
@@ -424,6 +446,10 @@ export function toolArgHint(name: string, args?: unknown): string {
       return clip(str(a.name), 52)
     case 'flowr_repair':
       return clip(str(a.action), 52)
+    case 'vault_inspect':
+    case 'vault_create':
+    case 'vault_add':
+      return clip(str(a.path), 52)
     case 'list_profiles':
     case 'read_profile':
     case 'create_profile':

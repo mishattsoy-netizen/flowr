@@ -35,6 +35,15 @@ export interface ProfilesIndexEntry {
   updated?: string | null
 }
 
+export interface VaultIndexEntry {
+  name: string
+  path: string
+  active?: boolean
+  isDefault?: boolean
+  agentAccess?: 'ask' | 'allow'
+  valid?: boolean
+}
+
 export interface SystemPromptParts {
   /** Override for tests; defaults from the OS. */
   platform?: string
@@ -49,6 +58,8 @@ export interface SystemPromptParts {
   skills?: SkillsIndexEntry[]
   designSystems?: DesignSystemsIndexEntry[]
   profiles?: ProfilesIndexEntry[]
+  /** Flowr vaults registered on this computer (the open one first). */
+  vaults?: VaultIndexEntry[]
   /** Names of the tools registered for this turn (the "Available tools" line and the tool-gated rules). */
   toolNames?: string[]
 }
@@ -133,6 +144,11 @@ function gatedRules(tools: Set<string>): string[] {
   if (tools.has('vault_audit')) {
     rules.push(
       "- Vault maintenance: when the user asks to clean up, tidy, organize or declutter the vault (or after a big import), follow the vault-curator skill: run vault_audit first, explain findings with counts/bytes, run vault_tidy only for the categories the user approves (a card shows exact counts; files are archived to .flowr/archive/<timestamp>/, never deleted), then report what moved and how to undo. Never archive unasked, never touch files newer than 7 days, never use run_command for cleanup.",
+    )
+  }
+  if (tools.has('vault_create')) {
+    rules.push(
+      "- Vaults: the Vaults section lists the registered Flowr vaults (the open one plus folders on disk). To add a folder the user transferred, to fix a folder Flowr cannot add yet, or to create a new vault, follow the vault-manager skill: run vault_inspect first, explain what is wrong in plain words, then call vault_add (repair: true only when the folder needs fixing) or vault_create — the user approves a card with the exact path. Never switch, remove or delete vaults, never edit the vault list by hand, never use run_command for vault management. Deleting a vault is always manual by the user.",
     )
   }
   if (tools.has('flowr_health')) {
@@ -278,6 +294,18 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
     )
   }
 
+  const vaultLines = (parts.vaults ?? [])
+    .filter((v) => v && v.name?.trim() && v.path?.trim())
+    .map((v) => {
+      const tags = [v.active ? 'open now' : '', v.isDefault ? 'default' : '', v.valid === false ? 'not readable' : ''].filter(Boolean)
+      return `- ${v.name.trim()} — ${v.path.trim()}${tags.length ? ` (${tags.join(', ')})` : ''}${v.agentAccess === 'allow' ? ' · agent allowed' : ''}`
+    })
+  if (vaultLines.length) {
+    sections.push(
+      `## Vaults\nFlowr vaults registered on this computer. Only the open vault's content tools apply to it; other vaults are folders on disk. A new vault needs vault_create and an existing folder needs vault_add — the user approves each on a card.\n${vaultLines.join('\n')}`,
+    )
+  }
+
   const rules = toolRules(tools)
   sections.push(toolNames.length ? `${rules}\n- Available tools right now: ${toolNames.join(', ')}` : rules)
 
@@ -293,6 +321,7 @@ export interface CollectSystemPromptDeps {
   skills?: SkillsIndexEntry[]
   designSystems?: DesignSystemsIndexEntry[]
   profiles?: ProfilesIndexEntry[]
+  vaults?: VaultIndexEntry[]
   toolNames?: string[]
   platform?: string
 }
@@ -318,6 +347,7 @@ export async function collectSystemPrompt(deps: CollectSystemPromptDeps): Promis
     skills: deps.skills,
     designSystems: deps.designSystems,
     profiles: deps.profiles,
+    vaults: deps.vaults,
     toolNames: deps.toolNames,
   })
 }

@@ -12,7 +12,7 @@ import { configOps } from './config';
 import { memoriesOps } from './memories';
 import type { RepoContext } from './util';
 
-export { initVault, migrateAgentsGuide, AGENTS_MD, LEGACY_AGENTS_MD, LEGACY_AGENTS_MD_V1, DEFAULT_GITIGNORE } from './init';
+export { initVault, ensureVaultDirs, migrateAgentsGuide, AGENTS_MD, LEGACY_AGENTS_MD, LEGACY_AGENTS_MD_V1, DEFAULT_GITIGNORE } from './init';
 export { CHAT_SUMMARY_MARKER } from '@/lib/chat/transcript';
 export type * from './types';
 

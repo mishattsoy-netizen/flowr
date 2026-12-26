@@ -174,6 +174,8 @@ export interface VaultListing {
   isDefault: boolean;
   exists: boolean;
   valid: boolean;
+  /** 'allow' = the agent may work in this vault without asking (trusted allowlist); 'ask' = approval card first. */
+  agentAccess: 'ask' | 'allow';
 }
 
 export interface VaultRegistryState {
@@ -334,6 +336,8 @@ export const vaultClient = {
   removeVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'remove', path })),
   deleteVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'delete', path })),
   setOpenOnStart: (mode: 'last' | 'default') => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'set-open-on-start', mode })),
+  setVaultAgentAccess: (path: string, allowed: boolean) =>
+    api<VaultRegistryState>('/api/vaults', json('POST', { action: 'set-agent-access', path, allowed })),
 };
 
 /**

@@ -17,7 +17,7 @@ import {
 } from './install'
 import { checkSkillStructure } from './structure'
 
-const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-doctor', 'flowr-guide', 'flowr-notes', 'import-to-note', 'profile-keeper', 'study-plan', 'vault-curator', 'weekly-review']
+const CORE = ['deep-research', 'document-office', 'document-pdf', 'flowr-doctor', 'flowr-guide', 'flowr-notes', 'import-to-note', 'profile-keeper', 'study-plan', 'vault-curator', 'vault-manager', 'weekly-review']
 const DESIGN = [
   'design-audit',
   'design-brief',

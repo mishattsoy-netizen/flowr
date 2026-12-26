@@ -181,4 +181,17 @@ describe('/api/vaults remove / delete / open-on-start', () => {
     const raw = JSON.parse(await fs.readFile(storeFile, 'utf8'));
     expect(raw.lastVaultPath).toBe(vaultB);
   });
+
+  it('toggles agent access for a registered vault (trusted allowlist) and refuses unknown vaults', async () => {
+    await addB();
+    const list = await body(await vaultsRoute.GET());
+    expect(list.vaults.find((v: Any) => v.path === vaultB).agentAccess).toBe('ask');
+    const allow = await vaultsRoute.POST(req('POST', { action: 'set-agent-access', path: vaultB, allowed: true }));
+    expect(allow.status).toBe(200);
+    expect((await body(allow)).vaults.find((v: Any) => v.path === vaultB).agentAccess).toBe('allow');
+    const revoke = await vaultsRoute.POST(req('POST', { action: 'set-agent-access', path: vaultB, allowed: false }));
+    expect((await body(revoke)).vaults.find((v: Any) => v.path === vaultB).agentAccess).toBe('ask');
+    const unknown = await vaultsRoute.POST(req('POST', { action: 'set-agent-access', path: path.join(root, 'nope'), allowed: true }));
+    expect(unknown.status).toBe(400);
+  });
 });

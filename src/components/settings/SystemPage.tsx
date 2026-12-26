@@ -255,6 +255,20 @@ export function SystemPage() {
     }
   };
 
+  const setAgentAccess = async (path: string, allowed: boolean) => {
+    if (vaultBusy) return;
+    setVaultBusy(`agent:${path}`);
+    setError(null);
+    try {
+      const res = await vaultClient.setVaultAgentAccess(path, allowed);
+      setVaults(res.vaults);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setVaultBusy(null);
+    }
+  };
+
   const saveOpenOnStart = async (mode: "last" | "default") => {
     const prev = openOnStart;
     setOpenOnStartState(mode);
@@ -355,7 +369,7 @@ export function SystemPage() {
     <SettingsPage title="System" lead="Your vault is an ordinary folder of plain files. Here you can find it, see how much space it uses and run maintenance.">
       <SettingsSection
         label="Vaults"
-        description="Each vault is its own Flowr folder on this computer. Switch between them here or from the sidebar. Removing takes a vault off this list; deleting moves the whole folder to the Recycle Bin / Trash."
+        description="Each vault is its own Flowr folder on this computer. Switch between them here or from the sidebar. Removing takes a vault off this list; deleting moves the whole folder to the Recycle Bin / Trash. Agent access: ask first shows an approval card before the agent creates, adds or works in a vault; allowed lets it work there without asking. The agent can never switch, remove or delete vaults."
       >
         {vaults
           ? vaults.map((v) => (
@@ -372,6 +386,11 @@ export function SystemPage() {
                     {v.active ? (
                       <span className="rounded-[6px] bg-[var(--tone-blue-soft)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-90)]">
                         Open now
+                      </span>
+                    ) : null}
+                    {v.agentAccess === "allow" ? (
+                      <span className="rounded-[6px] bg-[var(--bone-6)] px-1.5 py-[1px] text-[11px] font-medium leading-none text-[var(--bone-60)]">
+                        Agent allowed
                       </span>
                     ) : null}
                     {!v.valid ? (
@@ -394,6 +413,13 @@ export function SystemPage() {
                         {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
                       </SettingsButton>
                     ) : null}
+                    <SettingsButton
+                      variant="secondary"
+                      disabled={vaultBusy !== null}
+                      onClick={() => void setAgentAccess(v.path, v.agentAccess !== "allow")}
+                    >
+                      {vaultBusy === `agent:${v.path}` ? "Saving…" : v.agentAccess === "allow" ? "Revoke agent access" : "Allow agent"}
+                    </SettingsButton>
                     {!v.active ? (
                       <SettingsButton variant="secondary" disabled={vaultBusy !== null} onClick={() => void removeVault(v.path)}>
                         {vaultBusy === `remove:${v.path}` ? "Removing…" : "Remove"}

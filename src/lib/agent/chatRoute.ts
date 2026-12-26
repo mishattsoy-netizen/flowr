@@ -9,6 +9,7 @@ import { createBuiltinEngine, type BuiltinEngineDeps } from './loop'
 import { ToolRegistry } from './registry'
 import { collectSystemPrompt } from './prompt'
 import { listEnabledSkills } from '@/lib/vault/service'
+import { vaultPromptIndex } from '@/lib/vault/registry'
 import { effectivePresetConfig, normalizePreset } from './presets'
 import { GUARDRAIL_CONFIGS } from './guards'
 import { getApprovalBridge, type ApprovalBridge } from './approvalBridge'
@@ -609,6 +610,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             skills: listEnabledSkills(vaultDir),
             designSystems: designSystemsIndex(vaultDir),
             profiles: profilesIndex(vaultDir),
+            vaults: vaultPromptIndex(),
             toolNames: registry.names(),
           })
           const viewRow = describeViewRow(viewContext)

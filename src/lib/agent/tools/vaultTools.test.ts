@@ -100,13 +100,17 @@ describe('registerBuiltinTools', () => {
         'update_profile',
         'update_skill',
         'update_tasks',
+        'vault_add',
         'vault_audit',
+        'vault_create',
+        'vault_inspect',
+        'vault_list',
         'vault_tidy',
         'view_attachment',
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(59)
+    expect(builtinTools({ repo })).toHaveLength(63)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -145,6 +149,8 @@ describe('registerBuiltinTools', () => {
       'search_chats',
       'search_content',
       'vault_audit',
+      'vault_inspect',
+      'vault_list',
       'view_attachment',
     ])
   })
