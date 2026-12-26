@@ -3,6 +3,19 @@
 import { useEffect } from 'react';
 import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
 
+/**
+ * One tuning block for the app-wide wheel glide (chat, notes, Memory, Plugins, Settings, sidebar —
+ * every scrollable ancestor goes through this single handler).
+ *  - WHEEL_GAIN: how much one wheel tick accelerates the glide (bigger = faster scroll).
+ *  - FRICTION: per-frame damping (lower = more resistance / stops sooner; higher = longer float).
+ *  - MAX_VELOCITY: px per frame cap.
+ *  - MIN_VELOCITY: where the glide stops.
+ */
+const WHEEL_GAIN = 0.034;
+const FRICTION = 0.95;
+const MAX_VELOCITY = 24;
+const MIN_VELOCITY = 0.1;
+
 export function SmoothScroll() {
   useEffect(() => {
     let targetNode: HTMLElement | null = null;
@@ -48,7 +61,7 @@ export function SmoothScroll() {
       currentY += velocity;
       
       // Apply friction/resistance (0.96 = light glide; lower means more resistance)
-      velocity *= 0.96;
+      velocity *= FRICTION;
 
       // scrollHeight/clientHeight are re-read every 30 frames (not every frame) so the glide loop
       // does not force a layout read on each tick of a long list.
@@ -66,7 +79,7 @@ export function SmoothScroll() {
       targetNode.scrollTop = currentY;
 
       // Stop loop if velocity is tiny
-      if (Math.abs(velocity) < 0.1) {
+      if (Math.abs(velocity) < MIN_VELOCITY) {
         velocity = 0;
         rafId = null;
         return;
@@ -113,9 +126,9 @@ export function SmoothScroll() {
       // Slightly lighter glide than before: a bit more travel per wheel tick and higher cap.
       const rawDelta = Math.max(-100, Math.min(100, e.deltaY));
       
-      velocity += rawDelta * 0.034;
+      velocity += rawDelta * WHEEL_GAIN;
 
-      velocity = Math.max(-24, Math.min(24, velocity));
+      velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, velocity));
 
       if (!rafId) {
         rafId = requestAnimationFrame(update);
