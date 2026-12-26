@@ -2,7 +2,7 @@
 
 import { useStore, generateId, TaskAttachment, AppTask } from '@/data/store';
 import type { SubTask } from '@/data/store.types';
-import { X, Plus, Trash2, CheckSquare, Flag, Folder, Check, Loader, Tag, FileText, ChevronDown, Calendar, Paperclip, File, FileAudio, FileImage, FileVideo, Loader2, CircleDashed, SquarePen, Copy, ExternalLink } from 'lucide-react';
+import { X, Plus, Trash2, CheckSquare, Flag, Folder, Check, Loader, Tag, FileText, ChevronDown, Calendar, Paperclip, File, FileAudio, FileImage, FileVideo, Loader2, CircleDashed, SquarePen, Copy, ExternalLink, SignalLow, SignalMedium, SignalHigh } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { NotionDateTimePicker } from '@/components/ui/notion-datetime-picker';
@@ -661,15 +661,23 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
             <Flag className="w-3 h-3 opacity-60" /> Priority
           </div>
           <div className="flex w-full gap-1.5">
-            {(['low', 'medium', 'high'] as const).map(p => (
-              <button key={p} onClick={() => togglePriority(p)}
-                className={cn("h-8 flex-auto rounded-[8px] border-none px-2 text-center text-[12.5px] font-medium capitalize transition-colors cursor-pointer focus:outline-none",
-                  priority === p
-                    ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
-                      p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" : "bg-[var(--tone-blue-soft)] text-blue-400"
-                    : "bg-[var(--bone-5)] text-[var(--bone-50)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)]"
-                )}>{p}</button>
-            ))}
+            {(['low', 'medium', 'high'] as const).map(p => {
+              const PIcon = p === 'high' ? SignalHigh : p === 'medium' ? SignalMedium : SignalLow;
+              return (
+                <button key={p} onClick={() => togglePriority(p)}
+                  aria-pressed={priority === p}
+                  className={cn("flex h-8 flex-auto items-center justify-center gap-1.5 rounded-[8px] border-none px-2 text-[12.5px] font-medium capitalize transition-colors cursor-pointer focus:outline-none",
+                    priority === p
+                      ? p === 'high' ? "bg-[var(--tone-red-soft)] text-red-400" :
+                        p === 'medium' ? "bg-[var(--tone-amber-soft)] text-amber-400" : "bg-[var(--tone-blue-soft)] text-blue-400"
+                      : "bg-[var(--bone-5)] text-[var(--bone-50)] hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)] focus:bg-[var(--bone-10)] focus:text-[var(--bone-100)]"
+                  )}
+                >
+                  <PIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                  {p}
+                </button>
+              );
+            })}
           </div>
 
           {/* Due Date */}
@@ -829,9 +837,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           {subtasks.length > 0 && (
             <div className="space-y-2 max-h-[150px] overflow-y-auto pr-1 scrollbar-thin">
               {subtasks.map(sub => (
-                <div key={sub.id} className="flex items-start gap-2.5 group">
+                <div key={sub.id} className="group flex items-center gap-2.5">
                   <button onClick={() => toggleSubtask(sub.id)}
-                    className="w-4 h-4 mt-[3px] rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer border-[var(--bone-30)] hover:border-[var(--bone-70)] bg-[var(--bone-6)] transition-colors">
+                    className="mt-[2px] flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-[var(--bone-30)] bg-[var(--bone-6)] transition-colors cursor-pointer hover:border-[var(--bone-70)]">
                     {sub.completed && <Check className="w-[10px] h-[10px] text-[var(--bone-100)] stroke-[3px]" />}
                   </button>
                   <SubtaskTextEditor
@@ -839,8 +847,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     onEdit={(id, newText) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text: newText } : s))}
                   />
                   <button onClick={() => removeSubtask(sub.id)}
-                    className="mt-[3px] flex h-5 w-5 items-center justify-center rounded danger-soft transition-colors opacity-0 group-hover:opacity-100 cursor-pointer shrink-0">
-                    <Trash2 className="w-3 h-3" />
+                    aria-label="Delete subtask"
+                    className="danger-soft mt-0 flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] opacity-0 transition-opacity cursor-pointer group-hover:opacity-100 focus-visible:opacity-100">
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
                 </div>
               ))}
@@ -953,10 +962,10 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
       </div>
 
       {/* Footer */}
-      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-5 py-2.5">
+      <div className="flex shrink-0 items-center justify-between border-t border-[var(--bone-6)] bg-sidebar px-4 py-3">
         {isEditing ? (
           <button onClick={handleDelete}
-            className="btn-danger flex items-center gap-1.5 rounded-[var(--radius-regular)] px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer">
+            className="btn-danger flex h-10 items-center gap-1.5 rounded-[var(--radius-regular)] px-4 text-sm font-semibold transition-colors cursor-pointer">
             <Trash2 strokeWidth={2.5} className="h-4 w-4 shrink-0" />
             <span>Delete</span>
           </button>
@@ -964,13 +973,13 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
         <div className="flex items-center gap-2">
           {!completed && (
             <button onClick={() => { setCompleted(true); setStatus('done'); }}
-              className="btn-pop flex items-center gap-1.5 rounded-[var(--radius-regular)] bg-[var(--brand-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 cursor-pointer">
+              className="btn-pop flex h-10 items-center gap-1.5 rounded-[var(--radius-regular)] bg-[var(--brand-blue)] px-4 text-sm font-semibold text-white transition-all hover:brightness-110 cursor-pointer">
               <Check strokeWidth={2.5} className="h-4 w-4 shrink-0" />
               <span>Complete</span>
             </button>
           )}
           <button onClick={closePanel}
-            className="rounded-[var(--radius-regular)] border border-[var(--bone-15)] bg-[var(--bone-6)] px-5 py-2.5 text-sm font-semibold text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-12)] cursor-pointer">
+            className="h-10 rounded-[var(--radius-regular)] border border-[var(--bone-15)] bg-[var(--bone-6)] px-4 text-sm font-semibold text-[var(--bone-100)] transition-colors hover:bg-[var(--bone-12)] cursor-pointer">
             Done
           </button>
         </div>
@@ -1052,11 +1061,11 @@ export function TaskInspectorPanel() {
     <div className="h-full w-full flex flex-col bg-sidebar overflow-hidden">
       {/* Panel Header */}
       <div 
-        className="flex items-center justify-between px-3 border-b border-[var(--bone-6)] shrink-0"
+        className="flex shrink-0 items-center justify-between border-b border-[var(--bone-6)] px-4"
         style={{ height: headerHeight }}
       >
         {/* Left side: Creation timestamp & Sync status */}
-        <div className="flex items-center gap-2 select-none pl-1.5 text-[12px] tracking-normal">
+        <div className="flex min-w-0 items-center gap-2 select-none text-[12px] tracking-normal">
           {formattedCreatedAt && (
             <span className="text-[var(--bone-35)]">{formattedCreatedAt}</span>
           )}
@@ -1081,7 +1090,7 @@ export function TaskInspectorPanel() {
         </div>
 
         {/* Right side: Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           {activeTabId !== 'tracker' && (
             <Tooltip content="Open in tracker" position="bottom" delay={400}>
               <button 
