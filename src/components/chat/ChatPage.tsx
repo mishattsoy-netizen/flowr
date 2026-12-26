@@ -1703,6 +1703,9 @@ export default function ChatPage() {
   const sidebarShowsChats = splitViewActive
     ? (splitActiveColumn === 'right' ? splitViewRightId : splitViewLeftId) === 'chat'
     : sidebarTab === 'chat'
+  useEffect(() => {
+    if (sidebarShowsChats) setHistoryOpen(false)
+  }, [sidebarShowsChats])
   /** Chat has no inner header bar: the header floats over the thread as a transparent gradient in both modes. */
   const floatingHeader = true
   // Header buttons align with the sidebar Home/Chat slider line and the note's 40px page inset
@@ -1737,9 +1740,9 @@ export default function ChatPage() {
       window.removeEventListener('resize', schedule)
     }
   }, [])
-  // Fallback (no measurable slider, e.g. collapsed sidebar): pad 28 → the buttons' top offset is
-  // 40px, the same as their 40px side inset.
-  const headerPad = Math.max(0, (sliderCenter ?? 56) - 28)
+  // Split: no slider alignment — 12px from the column top (pad 0 + (56-32)/2).
+  // Fullscreen fallback (no measurable slider): pad 25 → slider-default centre 53.
+  const headerPad = Math.max(0, (sliderCenter ?? (splitViewActive ? 28 : 53)) - 28)
   const headerRowH = 56
   const headerFadeLen = 48
   const headerSolidH = headerPad + headerRowH
@@ -2045,7 +2048,10 @@ export default function ChatPage() {
           {promptAboveViewport && activePrompt ? stickyPromptPill : null}
         </div>
         <div
-          className="pointer-events-auto relative flex w-full min-w-0 items-center justify-between gap-3 px-10"
+          className={cn(
+            'pointer-events-auto relative flex w-full min-w-0 items-center justify-between gap-3',
+            splitViewActive ? 'px-3' : 'px-10',
+          )}
           style={{ marginTop: headerPad, height: headerRowH }}
         >
         <div className={cn('relative flex min-w-0 items-center gap-2', searchOpen && 'flex-1')}>

@@ -210,7 +210,7 @@ export function SplitViewLayout() {
       >
       <div
         ref={leftColRef}
-        onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('left')}
+        onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('[data-chat-history-trigger]')) return; useStore.getState().setSplitActiveColumn('left') }}
         className={cn(
           "flex flex-col flex-1 min-h-0 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(
@@ -292,7 +292,7 @@ export function SplitViewLayout() {
       <div className="flex flex-col flex-1 min-h-0 min-w-0">
       <div
         ref={rightColRef}
-        onMouseDownCapture={() => useStore.getState().setSplitActiveColumn('right')}
+        onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('[data-chat-history-trigger]')) return; useStore.getState().setSplitActiveColumn('right') }}
         className={cn(
           "flex flex-col flex-1 min-h-0 transition-colors duration-150 overflow-hidden relative",
           isDesktopEnv ? cn(
