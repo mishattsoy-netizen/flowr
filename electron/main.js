@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification } = require('electron');
 // macOS ships unsigned (no Apple Developer account) and electron-updater's
 // MacUpdater refuses to apply updates to an unsigned app — it silently fails
 // every check. ./updater-mac.js is a from-scratch replacement for mac only,
@@ -767,6 +767,31 @@ app.whenReady().then(() => {
       debugLog(`Zoom factor failed: ${err.message}`);
     }
     return clamped;
+  });
+
+  // Settings → Notifications: real OS notification (test button, task reminders, AI finished).
+  ipcMain.handle('notify:show', async (_event, opts) => {
+    try {
+      if (!Notification.isSupported()) return { shown: false };
+      const title = String(opts && opts.title ? opts.title : 'Flowr').slice(0, 120);
+      const body = String(opts && opts.body ? opts.body : '').slice(0, 400);
+      const n = new Notification({ title, body, silent: !!(opts && opts.silent) });
+      n.on('click', () => {
+        try {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        } catch (_) { /* best-effort */ }
+      });
+      n.show();
+      debugLog('notify:show sent ' + title);
+      return { shown: true };
+    } catch (err) {
+      debugLog('notify:show failed: ' + (err && err.message));
+      return { shown: false };
+    }
   });
 
   // Reveal a file/folder inside the vault in the OS file manager.

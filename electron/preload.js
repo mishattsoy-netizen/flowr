@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('flowrDesktop', {
   isFullscreen: () => ipcRenderer.invoke('window:is-fullscreen'),
   // Interface zoom percent (90–125); Electron applies setZoomFactor(pct / 100).
   setZoom: (pct) => ipcRenderer.invoke('window:set-zoom', pct),
+  // Real OS notification (Settings → Notifications: test button, task reminders, AI finished).
+  notify: (opts) => ipcRenderer.invoke('notify:show', opts),
   // Reveal a file or folder inside the vault in the OS file manager.
   revealItem: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath),
   // Native folder picker → { canceled, path }.

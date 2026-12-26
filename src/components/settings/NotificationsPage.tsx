@@ -1,41 +1,94 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SettingsButton, SettingsNote, SettingsPage, SettingsRow, SettingsSection, SettingsToggleRow, Select } from "./kit";
 import { useIslandEnabled, setIslandEnabled } from "@/data/islandSettings";
+import { localClient, peekLocalConfigCache } from "@/data/localClient";
+import {
+  DEFAULT_NOTIFICATIONS,
+  normalizeNotifications,
+  sendDesktopNotification,
+  updateNotificationSettings,
+  type NotificationSettings,
+  type ReminderLeadMin,
+} from "@/data/notificationSettings";
 
-/** Settings → Notifications: desktop alerts and task reminders. */
+/** Settings → Notifications: desktop alerts and task reminders (saved in flowr.yaml). */
 
 export function NotificationsPage() {
   const islandEnabled = useIslandEnabled();
-  const [desktop, setDesktop] = useState(true);
-  const [reminders, setReminders] = useState(true);
-  const [lead, setLead] = useState("15");
-  const [aiDone, setAiDone] = useState(true);
-  const [tested, setTested] = useState(false);
+  const cached = peekLocalConfigCache()?.notifications;
+  const [settings, setSettings] = useState<NotificationSettings>(() =>
+    normalizeNotifications((cached as Partial<NotificationSettings> | undefined) ?? DEFAULT_NOTIFICATIONS),
+  );
+  const [testState, setTestState] = useState<"idle" | "sent" | "failed">("idle");
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [sending, setSending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const test = () => {
-    setTested(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setTested(false), 2200);
+  useEffect(() => {
+    let alive = true;
+    void localClient
+      .getConfig({ base: true })
+      .then((cfg) => {
+        if (!alive) return;
+        setSettings(normalizeNotifications(cfg?.notifications as Partial<NotificationSettings> | undefined));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const save = async (patch: Partial<NotificationSettings>) => {
+    const prev = settings;
+    setSettings(normalizeNotifications({ ...settings, ...patch }));
+    setSaveFailed(false);
+    const ok = await updateNotificationSettings(patch);
+    if (!ok) {
+      setSettings(prev);
+      setSaveFailed(true);
+    }
   };
 
+  const test = async () => {
+    if (sending) return;
+    setSending(true);
+    const shown = await sendDesktopNotification({
+      title: "Flowr test notification",
+      body: "If you can see this, desktop notifications work on this computer.",
+    });
+    setSending(false);
+    setTestState(shown ? "sent" : "failed");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setTestState("idle"), 4000);
+  };
+
+  const { desktop, task_reminders: taskReminders, notify_on_ai_finish: aiDone, reminder_lead_min: lead } = settings;
+  const disabledReason = !desktop ? "Turn on Desktop notifications first." : null;
+
   return (
-    <SettingsPage title="Notifications" lead="When Flowr should get your attention.">
+    <SettingsPage title="Notifications" lead="When Flowr should get your attention. Saved to this vault.">
       <SettingsSection label="Desktop">
         <SettingsToggleRow
           title="Desktop notifications"
-          description="Show a system notification when something needs you."
+          description="Show a system notification when something needs you. Off = Flowr stays quiet everywhere."
           checked={desktop}
-          onChange={setDesktop}
+          onChange={(v) => void save({ desktop: v })}
         />
         <SettingsRow
           title="Test notification"
-          description={tested ? "Test notification sent." : "See how a notification looks on this computer."}
+          description={
+            testState === "sent"
+              ? "Test notification sent — check your system notifications."
+              : testState === "failed"
+                ? "Could not show a notification on this system."
+                : "See how a notification looks on this computer."
+          }
           control={
-            <SettingsButton variant="secondary" disabled={!desktop} onClick={test}>
-              Send test
+            <SettingsButton variant="secondary" disabled={!desktop || sending} onClick={() => void test()}>
+              {sending ? "Sending…" : "Send test"}
             </SettingsButton>
           }
         />
@@ -53,19 +106,25 @@ export function NotificationsPage() {
       <SettingsSection label="Reminders">
         <SettingsToggleRow
           title="Task reminders"
-          description="Remind you about tasks that have a due date."
-          checked={reminders}
-          onChange={setReminders}
+          description="Notify you about unfinished tasks that have a due date while Flowr is running."
+          checked={taskReminders}
+          onChange={(v) => void save({ task_reminders: v })}
         />
         <SettingsRow
           title="Remind me"
-          description="How early before the due time to remind you."
+          description={
+            disabledReason ??
+            "How early before the due time to remind you. Tasks without a time are due at the end of that day."
+          }
           control={
             <Select
               ariaLabel="Remind me"
-              value={lead}
-              onChange={setLead}
-              disabled={!reminders}
+              value={String(lead)}
+              onChange={(v) => {
+                const n = Number(v);
+                void save({ reminder_lead_min: (n === 0 || n === 60 || n === 1440 ? n : 15) as ReminderLeadMin });
+              }}
+              disabled={!desktop || !taskReminders}
               options={[
                 { value: "0", label: "At due time" },
                 { value: "15", label: "15 minutes before" },
@@ -78,13 +137,17 @@ export function NotificationsPage() {
         />
         <SettingsToggleRow
           title="When an AI task finishes"
-          description="Notify you when a long agent run is done, even if Flowr is in the background."
+          description="Notify you when a reply finishes while Flowr is in the background."
           checked={aiDone}
-          onChange={setAiDone}
+          onChange={(v) => void save({ notify_on_ai_finish: v })}
         />
       </SettingsSection>
 
-      <SettingsNote>Desktop alerts and reminders are a preview — not wired yet. The activity island toggle works today.</SettingsNote>
+      {saveFailed ? (
+        <SettingsNote>Could not save notification settings — check that the vault is writable and try again.</SettingsNote>
+      ) : (
+        <SettingsNote>Task reminders are checked every 30 seconds while Flowr is open. Notifications are only shown while the app is running.</SettingsNote>
+      )}
     </SettingsPage>
   );
 }

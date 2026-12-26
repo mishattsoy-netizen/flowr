@@ -6,6 +6,8 @@ import { flushVaultSync, hydrateFromVault, startVaultEvents, startVaultSync } fr
 import { useStore } from '@/data/store';
 import { loadRuntimeSettings, readLastEntity, rememberLastEntity, resolveStartupEntityId } from '@/data/runtimeSettings';
 import { getAppearance, loadAppearance, updateAppearance } from '@/data/appearanceSettings';
+import { loadNotificationSettings } from '@/data/notificationSettings';
+import { NotificationWatchers } from '@/data/notificationWatchers';
 import { zoomForEvent } from '@/lib/zoom';
 import { useChatStore } from '@/data/chatStore';
 import { FirstRunWizard } from '@/components/onboarding/FirstRunWizard';
@@ -91,6 +93,8 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
     (async () => {
       // Settings → Appearance (accent, font, density, reduce motion) applies as soon as config lands.
       void loadAppearance();
+      // Settings → Notifications (desktop alerts, task reminders, AI finished) for the watchers below.
+      void loadNotificationSettings();
       try {
         await hydrateFromVault();
       } catch (err) {
@@ -169,6 +173,7 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
 
   return (
     <>
+      <NotificationWatchers />
       <Shell initialEntityId={initialEntityId}>
         <WorkspaceRouter initialEntityId={initialEntityId} />
       </Shell>
