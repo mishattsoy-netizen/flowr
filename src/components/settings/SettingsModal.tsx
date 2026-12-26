@@ -161,7 +161,7 @@ const NAV: NavGroup[] = [
         icon: HardDrive,
         Page: SystemPage,
         terms: [
-          "Vault folder", "Data folder", "Vaults", "Add or create a vault", "Vault files", "Files",
+          "Vault folder", "Data folder", "Vaults", "Add or create a vault", "Remove vault", "Delete vault", "Vault to open on app start", "Last opened", "Default vault", "Vault files", "Files",
           "Disk space", "Storage", "Search index", "Rebuild index", "Config file",
           "Clear local cache", "Cache", "Shell", "Approval mode", "Allowed commands",
           "Denied commands", "Shell command timeout", "Timeout", "Shell log", "Export diagnostics",

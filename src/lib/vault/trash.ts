@@ -44,7 +44,7 @@ function newRequestId(): string {
   return `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function trashViaElectronParent(abs: string): Promise<void> {
+function trashViaElectronParent(abs: string, messageType = 'flowr:trash'): Promise<void> {
   return new Promise((resolve, reject) => {
     const send = process.send?.bind(process);
     if (!send) {
@@ -69,7 +69,7 @@ function trashViaElectronParent(abs: string): Promise<void> {
     }, 10_000);
     process.on('message', onMessage);
     try {
-      send({ type: 'flowr:trash', id, path: abs });
+      send({ type: messageType, id, path: abs });
     } catch (err) {
       cleanup();
       reject(err);
@@ -169,4 +169,32 @@ export async function trashAbsPath(abs: string): Promise<TrashOutcome> {
 export async function trashVaultPath(vaultDir: string, relOrAbs: string): Promise<TrashOutcome> {
   const abs = resolveTrashTarget(vaultDir, relOrAbs);
   return trashAbsPath(abs);
+}
+
+/**
+ * Send a whole vault folder (never the active one — the caller checks that) to the OS trash.
+ * Electron validates the path against the registered vault list before trashing.
+ */
+export async function trashVaultFolder(abs: string): Promise<TrashOutcome> {
+  const target = path.resolve(abs);
+  try {
+    await fs.lstat(target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw err;
+  }
+  if (customRunner) {
+    await customRunner(target);
+    return 'trashed';
+  }
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+    await fs.rm(target, { recursive: true, force: true });
+    return 'trashed';
+  }
+  if (process.env.FLOWR_DESKTOP === '1' && typeof process.send === 'function') {
+    await trashViaElectronParent(target, 'flowr:trash-vault');
+  } else {
+    await trashWithOsCommand(target);
+  }
+  return 'trashed';
 }

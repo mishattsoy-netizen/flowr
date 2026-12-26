@@ -40,8 +40,17 @@ function configuredVaultDir(): string | null {
   try {
     const cfg = process.env.FLOWR_CONFIG_PATH?.trim();
     const file = cfg && cfg.length > 0 ? cfg : path.join(os.homedir(), '.flowr', 'vaults.json');
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { defaultVaultPath?: unknown; vaultPath?: unknown };
-    for (const v of [parsed.defaultVaultPath, parsed.vaultPath]) {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      defaultVaultPath?: unknown;
+      vaultPath?: unknown;
+      lastVaultPath?: unknown;
+      openOnStart?: unknown;
+    };
+    const order =
+      parsed.openOnStart === 'default'
+        ? [parsed.defaultVaultPath, parsed.lastVaultPath, parsed.vaultPath]
+        : [parsed.lastVaultPath, parsed.vaultPath, parsed.defaultVaultPath];
+    for (const v of order) {
       if (typeof v === 'string' && v.trim().length > 0) return v.trim();
     }
   } catch {

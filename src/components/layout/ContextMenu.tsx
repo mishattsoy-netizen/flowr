@@ -4,7 +4,7 @@ import { useStore } from '@/data/store';
 import { requestDelete } from '@/data/deleteActions';
 import type { SidebarSectionId } from '@/data/store';
 import { isDesktop } from '@/lib/env';
-import { Star, Link2, FolderInput, Trash2, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2, BookOpen, Pencil, Download, FileCode, FileText, FileJson, Globe } from 'lucide-react';
+import { Star, Link2, FolderInput, Trash2, Minus, Edit2, Copy, Palette, ChevronRight, ChevronDown, ArrowUp, ArrowDown, EyeOff, Eye, LayoutPanelLeft, Grid, Type, Calendar, Layers, Settings, Plus, Check, ExternalLink, PanelLeftClose, PanelLeftOpen, Pin, FolderOpen, File, MoreVertical, Columns2, BookOpen, Pencil, Download, FileCode, FileText, FileJson, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -308,6 +308,8 @@ export function ContextMenu() {
   const [vaultList, setVaultList] = useState<VaultListing[] | null>(null);
   const [vaultOptionsPath, setVaultOptionsPath] = useState<string | null>(null);
   const [vaultOptionsPos, setVaultOptionsPos] = useState({ x: 0, y: 0 });
+  const [vaultDeleteConfirm, setVaultDeleteConfirm] = useState<string | null>(null);
+  const [vaultActionBusy, setVaultActionBusy] = useState<string | null>(null);
   // Vault "…" options: a side submenu that opens on hover (90ms intent, 150ms close grace)
   // or on click, and stays open while the pointer is inside the popover.
   const vaultOptOpenRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -331,6 +333,7 @@ export function ContextMenu() {
       x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4,
       y: Math.max(8, Math.min(rowRect.top - 4, window.innerHeight - 8 - 96)),
     });
+    setVaultDeleteConfirm(null);
     setVaultOptionsPath(path);
   };
   const hoverVaultChip = (path: string, el: HTMLElement) => {
@@ -804,26 +807,99 @@ export function ContextMenu() {
               {(() => {
                 const v = (vaultList ?? []).find((x) => x.path === vaultOptionsPath);
                 if (!v) return null;
+                const busy = vaultActionBusy === v.path;
+                if (vaultDeleteConfirm === v.path) {
+                  return (
+                    <div className="w-[220px] p-2">
+                      <div className="px-1 pb-2 text-[12.5px] leading-[1.5] text-[var(--bone-90)]">
+                        Delete <span className="font-medium">{v.name}</span> and all its files? The folder moves to the Recycle Bin / Trash, where you can restore it.
+                      </div>
+                      <div className="flex items-center gap-1.5 px-1">
+                        <button
+                          onClick={() => {
+                            setVaultActionBusy(v.path);
+                            void vaultClient
+                              .deleteVault(v.path)
+                              .then((res) => {
+                                setVaultList(res.vaults);
+                                setVaultDeleteConfirm(null);
+                                setVaultOptionsPath(null);
+                                closeContextMenu();
+                              })
+                              .catch(() => setVaultDeleteConfirm(null))
+                              .finally(() => setVaultActionBusy(null));
+                          }}
+                          disabled={busy}
+                          className="flowr-menu-item-danger flex-1 justify-center rounded-[7px]"
+                        >
+                          <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
+                          <span>{busy ? 'Deleting…' : 'Delete vault'}</span>
+                        </button>
+                        <button
+                          onClick={() => setVaultDeleteConfirm(null)}
+                          disabled={busy}
+                          className="flowr-menu-item flex-1 justify-center rounded-[7px]"
+                        >
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
                 return (
-                  <button
-                    onClick={() => {
-                      setVaultOptionsPath(null);
-                      closeContextMenu();
-                      if (v.isDefault) return;
-                      void vaultClient
-                        .setDefaultVault(v.path)
-                        .then((res) => setVaultList(res.vaults))
-                        .catch(() => {});
-                    }}
-                    disabled={v.isDefault}
-                    className={cn(
-                      "flowr-menu-item",
-                      v.isDefault && "opacity-50 cursor-default",
-                    )}
-                  >
-                    <Star strokeWidth={2} className={cn("w-4 h-4 shrink-0", v.isDefault && "text-accent")} />
-                    <span>{v.isDefault ? 'Default vault' : 'Set as default'}</span>
-                  </button>
+                  <>
+                    <button
+                      onClick={() => {
+                        setVaultOptionsPath(null);
+                        closeContextMenu();
+                        if (v.isDefault) return;
+                        void vaultClient
+                          .setDefaultVault(v.path)
+                          .then((res) => setVaultList(res.vaults))
+                          .catch(() => {});
+                      }}
+                      disabled={v.isDefault}
+                      className={cn(
+                        "flowr-menu-item",
+                        v.isDefault && "opacity-50 cursor-default",
+                      )}
+                    >
+                      <Star strokeWidth={2} className={cn("w-4 h-4 shrink-0", v.isDefault && "text-accent")} />
+                      <span>{v.isDefault ? 'Default vault' : 'Set as default'}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (v.active || busy) return;
+                        setVaultActionBusy(v.path);
+                        void vaultClient
+                          .removeVault(v.path)
+                          .then((res) => {
+                            setVaultList(res.vaults);
+                            setVaultOptionsPath(null);
+                          })
+                          .catch(() => {})
+                          .finally(() => setVaultActionBusy(null));
+                      }}
+                      disabled={v.active || busy}
+                      className={cn("flowr-menu-item", v.active && "opacity-40 cursor-default")}
+                      title={v.active ? "Switch to another vault before removing this one" : undefined}
+                    >
+                      <Minus strokeWidth={2} className="w-4 h-4 shrink-0" />
+                      <span>Remove from list</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (v.active || busy) return;
+                        setVaultDeleteConfirm(v.path);
+                      }}
+                      disabled={v.active || busy}
+                      className={cn("flowr-menu-item-danger", v.active && "opacity-40 cursor-default")}
+                      title={v.active ? "Switch to another vault before deleting this one" : undefined}
+                    >
+                      <Trash2 strokeWidth={2} className="w-4 h-4 shrink-0" />
+                      <span>Delete vault…</span>
+                    </button>
+                  </>
                 );
               })()}
             </div>,

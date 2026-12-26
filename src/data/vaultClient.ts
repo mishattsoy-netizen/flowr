@@ -180,6 +180,8 @@ export interface VaultRegistryState {
   vaults: VaultListing[];
   activePath: string;
   defaultPath: string | null;
+  /** Which vault opens at app start: last opened or the default vault. */
+  openOnStart?: 'last' | 'default';
   /** Set by create / switch: the vault that was just opened. */
   path?: string;
 }
@@ -329,6 +331,9 @@ export const vaultClient = {
   createVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'create', path })),
   switchVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'switch', path })),
   setDefaultVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'set-default', path })),
+  removeVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'remove', path })),
+  deleteVault: (path: string) => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'delete', path })),
+  setOpenOnStart: (mode: 'last' | 'default') => api<VaultRegistryState>('/api/vaults', json('POST', { action: 'set-open-on-start', mode })),
 };
 
 /**

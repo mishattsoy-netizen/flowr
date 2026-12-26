@@ -1,5 +1,5 @@
 import { fail, fromError, ok, readJson } from '@/lib/vault/http';
-import { activateVault, addVault, createVault, listVaults, setDefaultVault } from '@/lib/vault/registry';
+import { activateVault, addVault, createVault, deleteVault, listVaults, removeVault, setDefaultVault, setOpenOnStart } from '@/lib/vault/registry';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
  * /api/vaults — the multi-vault registry (Settings → System, sidebar switcher).
  *
  * GET  → { vaults, activePath, defaultPath }
- * POST { action: 'add' | 'create' | 'switch' | 'set-default', path }
+ * POST { action: 'add' | 'create' | 'switch' | 'set-default' | 'remove' | 'delete' | 'set-open-on-start', path?, mode? }
  *      → the same shape on success; 400 { error, code } with a human explanation
  *        when the folder is not a Flowr vault this build can open.
  */
@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
 
 export async function POST(req: Request): Promise<Response> {
   try {
-    const body = await readJson<{ action?: string; path?: string }>(req);
+    const body = await readJson<{ action?: string; path?: string; mode?: string }>(req);
     const target = typeof body.path === 'string' ? body.path : '';
     let result: { ok: true; path?: string } | { ok: false; rejection: { code: string; message: string } };
     switch (body.action) {
@@ -37,6 +37,15 @@ export async function POST(req: Request): Promise<Response> {
         break;
       case 'set-default':
         result = setDefaultVault(target);
+        break;
+      case 'remove':
+        result = removeVault(target);
+        break;
+      case 'delete':
+        result = await deleteVault(target);
+        break;
+      case 'set-open-on-start':
+        result = setOpenOnStart(body.mode);
         break;
       default:
         return fail(400, 'unknown action');

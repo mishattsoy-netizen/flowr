@@ -124,3 +124,61 @@ describe('/api/vaults', () => {
     expect((await body(res)).error).toMatch(/already has files/i);
   });
 });
+
+describe('/api/vaults remove / delete / open-on-start', () => {
+  const addB = async () => {
+    const res = await vaultsRoute.POST(req('POST', { action: 'add', path: vaultB }));
+    expect(res.status).toBe(200);
+  };
+
+  it('removes a vault from the list but keeps its folder', async () => {
+    await addB();
+    const res = await vaultsRoute.POST(req('POST', { action: 'remove', path: vaultB }));
+    expect(res.status).toBe(200);
+    const data = await body(res);
+    expect(data.vaults.map((v: Any) => v.path)).toEqual([vaultA]);
+    await expect(fs.access(vaultB)).resolves.toBeUndefined();
+  });
+
+  it('refuses to remove or delete the active vault', async () => {
+    await addB();
+    const rm = await vaultsRoute.POST(req('POST', { action: 'remove', path: vaultA }));
+    expect(rm.status).toBe(400);
+    expect((await body(rm)).code).toBe('active-vault');
+    const del = await vaultsRoute.POST(req('POST', { action: 'delete', path: vaultA }));
+    expect(del.status).toBe(400);
+    expect((await body(del)).code).toBe('active-vault');
+    await expect(fs.access(vaultA)).resolves.toBeUndefined();
+  });
+
+  it('deletes a non-active vault folder from disk and clears it from the list', async () => {
+    await addB();
+    await vaultsRoute.POST(req('POST', { action: 'set-default', path: vaultB }));
+    const res = await vaultsRoute.POST(req('POST', { action: 'delete', path: vaultB }));
+    expect(res.status).toBe(200);
+    const data = await body(res);
+    expect(data.vaults.map((v: Any) => v.path)).toEqual([vaultA]);
+    expect(data.defaultPath).toBeFalsy();
+    await expect(fs.access(vaultB)).rejects.toThrow();
+  });
+
+  it('saves which vault opens at app start', async () => {
+    const list = await body(await vaultsRoute.GET());
+    expect(list.openOnStart).toBe('last');
+    const set = await vaultsRoute.POST(req('POST', { action: 'set-open-on-start', mode: 'default' }));
+    expect(set.status).toBe(200);
+    expect((await body(set)).openOnStart).toBe('default');
+    const g = await body(await vaultsRoute.GET());
+    expect(g.openOnStart).toBe('default');
+    const bad = await vaultsRoute.POST(req('POST', { action: 'set-open-on-start', mode: 'sometimes' }));
+    expect(bad.status).toBe(400);
+  });
+
+  it('switching records the last opened vault for the "last opened" startup choice', async () => {
+    await addB();
+    const sw = await vaultsRoute.POST(req('POST', { action: 'switch', path: vaultB }));
+    expect(sw.status).toBe(200);
+    const raw = JSON.parse(await fs.readFile(storeFile, 'utf8'));
+    expect(raw.lastVaultPath).toBe(vaultB);
+  });
+});

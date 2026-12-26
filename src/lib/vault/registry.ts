@@ -5,6 +5,7 @@ import { parse as parseYaml } from 'yaml';
 import { FlowrConfig } from './schemas';
 import { closeVaultService, getVault, inspectVaultPath, resolveVaultDir } from './service';
 import { initVault } from './repo';
+import { trashVaultFolder } from './trash';
 
 /**
  * Multi-vault registry (Settings → System / sidebar vault switcher).
@@ -29,7 +30,7 @@ export interface VaultListing {
   valid: boolean;
 }
 
-export type VaultRejectionCode = 'missing' | 'not-a-folder' | 'empty' | 'not-a-vault' | 'unsupported' | 'occupied' | 'already-vault';
+export type VaultRejectionCode = 'missing' | 'not-a-folder' | 'empty' | 'not-a-vault' | 'unsupported' | 'occupied' | 'already-vault' | 'active-vault' | 'unknown-vault' | 'delete-failed';
 
 export interface VaultRejection {
   code: VaultRejectionCode;
@@ -38,11 +39,21 @@ export interface VaultRejection {
 
 export type CheckResult = { ok: true; path: string; name: string } | { ok: false; rejection: VaultRejection };
 
+export type VaultOpenOnStart = 'last' | 'default';
+
 interface StoreShape {
   vaults?: unknown;
   defaultVaultPath?: unknown;
   vaultPath?: unknown;
+  /** Vault that was open when Flowr last ran (used when openOnStart = 'last'). */
+  lastVaultPath?: unknown;
+  /** Which vault to open at app start: 'last' (last opened) or 'default' (the vault marked Default). */
+  openOnStart?: unknown;
   [key: string]: unknown;
+}
+
+function openOnStartOf(store: StoreShape): VaultOpenOnStart {
+  return store.openOnStart === 'default' ? 'default' : 'last';
 }
 
 function expandHome(p: string): string {
@@ -188,7 +199,7 @@ function rememberVault(resolved: string): void {
 }
 
 /** Every known vault: the active one first, then registered ones in the order added. */
-export function listVaults(): { vaults: VaultListing[]; activePath: string; defaultPath: string | null } {
+export function listVaults(): { vaults: VaultListing[]; activePath: string; defaultPath: string | null; openOnStart: VaultOpenOnStart } {
   const store = readStore();
   const active = resolveVaultDir();
   const defaultPath = typeof store.defaultVaultPath === 'string' && store.defaultVaultPath.trim() ? store.defaultVaultPath : null;
@@ -210,7 +221,7 @@ export function listVaults(): { vaults: VaultListing[]; activePath: string; defa
       valid: !!check && check.ok,
     };
   });
-  return { vaults, activePath: active, defaultPath };
+  return { vaults, activePath: active, defaultPath, openOnStart: openOnStartOf(store) };
 }
 
 /** Register an existing vault folder after validating it. */
@@ -241,6 +252,8 @@ export async function activateVault(raw: string): Promise<{ ok: true; path: stri
   if (!check.ok) return check;
   rememberVault(check.path);
   process.env.FLOWR_VAULT = check.path;
+  // Remember this as the vault that was last opened (and mirror it for older desktop builds).
+  writeStore({ lastVaultPath: check.path, vaultPath: check.path });
   await closeVaultService();
   await getVault();
   return { ok: true, path: check.path };
@@ -253,6 +266,77 @@ export function setDefaultVault(raw: string): { ok: true; vaults: VaultListing[]
   rememberVault(check.path);
   const patch: Record<string, unknown> = { defaultVaultPath: check.path };
   if (process.env.FLOWR_CONFIG_PATH?.trim()) patch.vaultPath = check.path; // Electron boots into this vault
+  writeStore(patch);
+  return { ok: true, vaults: listVaults().vaults };
+}
+
+/** Choose which vault to open on the next launch. */
+export function setOpenOnStart(raw: unknown): { ok: true; vaults: VaultListing[]; openOnStart: VaultOpenOnStart } | { ok: false; rejection: VaultRejection } {
+  if (raw !== 'last' && raw !== 'default') {
+    return { ok: false, rejection: { code: 'missing', message: 'Choose whether Flowr opens the last opened vault or the default vault.' } };
+  }
+  writeStore({ openOnStart: raw });
+  return { ok: true, ...listVaults() };
+}
+
+/** Remove a vault from the list (files stay on disk). The active vault cannot be removed. */
+export function removeVault(raw: string): { ok: true; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection } {
+  const wanted = raw.trim();
+  if (!wanted) return { ok: false, rejection: { code: 'missing', message: 'Missing vault path.' } };
+  const resolved = path.resolve(expandHome(wanted));
+  const store = readStore();
+  const paths = registeredPaths(store);
+  if (!paths.some((p) => samePath(p, resolved))) {
+    return { ok: false, rejection: { code: 'unknown-vault', message: 'That vault is not in the list.' } };
+  }
+  const active = resolveVaultDir();
+  if (samePath(active, resolved)) {
+    return { ok: false, rejection: { code: 'active-vault', message: 'Switch to another vault before removing this one from the list.' } };
+  }
+  writeStore({ vaults: paths.filter((p) => !samePath(p, resolved)) });
+  const def = typeof store.defaultVaultPath === 'string' ? store.defaultVaultPath : '';
+  if (def && samePath(def, resolved)) {
+    const patch: Record<string, unknown> = { defaultVaultPath: '' };
+    if (typeof store.vaultPath === 'string' && samePath(store.vaultPath, resolved)) patch.vaultPath = active;
+    if (typeof store.lastVaultPath === 'string' && samePath(store.lastVaultPath, resolved)) patch.lastVaultPath = active;
+    writeStore(patch);
+  }
+  return { ok: true, vaults: listVaults().vaults };
+}
+
+/** Delete a vault folder from disk (moved to the OS trash / Recycle Bin). The active vault is refused. */
+export async function deleteVault(raw: string): Promise<{ ok: true; vaults: VaultListing[] } | { ok: false; rejection: VaultRejection }> {
+  const wanted = raw.trim();
+  if (!wanted) return { ok: false, rejection: { code: 'missing', message: 'Missing vault path.' } };
+  const resolved = path.resolve(expandHome(wanted));
+  const active = resolveVaultDir();
+  if (samePath(active, resolved)) {
+    return { ok: false, rejection: { code: 'active-vault', message: 'Switch to another vault before deleting this one.' } };
+  }
+  const store = readStore();
+  const paths = registeredPaths(store);
+  const known = paths.some((p) => samePath(p, resolved))
+    || (typeof store.defaultVaultPath === 'string' && samePath(store.defaultVaultPath, resolved));
+  if (!known) {
+    return { ok: false, rejection: { code: 'unknown-vault', message: 'That vault is not in the list.' } };
+  }
+  // Safety: never trash a drive root or the user's home directory.
+  const home = path.resolve(os.homedir());
+  if (resolved === path.parse(resolved).root || samePath(resolved, home)) {
+    return { ok: false, rejection: { code: 'unsupported', message: 'Refusing to delete that folder.' } };
+  }
+  try {
+    await trashVaultFolder(resolved);
+  } catch (err) {
+    return {
+      ok: false,
+      rejection: { code: 'delete-failed', message: err instanceof Error ? err.message : 'Could not move the vault folder to the Recycle Bin.' },
+    };
+  }
+  const patch: Record<string, unknown> = { vaults: paths.filter((p) => !samePath(p, resolved)) };
+  if (typeof store.defaultVaultPath === 'string' && samePath(store.defaultVaultPath, resolved)) patch.defaultVaultPath = '';
+  if (typeof store.lastVaultPath === 'string' && samePath(store.lastVaultPath, resolved)) patch.lastVaultPath = active;
+  if (typeof store.vaultPath === 'string' && samePath(store.vaultPath, resolved)) patch.vaultPath = active;
   writeStore(patch);
   return { ok: true, vaults: listVaults().vaults };
 }

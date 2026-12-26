@@ -14,13 +14,12 @@ import {
 import { usePendingMemoryCount } from '@/data/memoryPending';
 // Cloud auth, sign-out dialog and PWA install button were removed in the fork.
 const useAuth = () => ({ user: null as any, tier: 'max' as any });
-const SignOutDialog = (_props: any) => null;
 const InstallButton = (_props: any) => null;
 import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, LogOut, Tag, Inbox, LibraryBig } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -481,7 +480,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   const isChatTabVisible = useStore(state => state.isChatTabVisible);
   const showChatNav = isChatTabVisible;
   const chatNavVisible = showChatNav;
-  const [signOutOpen, setSignOutOpen] = useState(false);
   const cachedDisplayName = useStore(state => state.cachedDisplayName);
   const setCachedDisplayName = useStore(state => state.setCachedDisplayName);
   const sidebarDisplayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || cachedDisplayName || 'Guest';
@@ -2523,20 +2521,9 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               </>
             )}
 
-            <button
-              onClick={() => {
-                setSignOutOpen(true);
-                setProfilePopupPos(null);
-              }}
-              className="flowr-menu-item-danger"
-            >
-              <LogOut strokeWidth={2} className="shrink-0" />
-              <span className="flex-1 text-left tracking-wide">Log out</span>
-            </button>
           </div>
         </>
       )}
-      <SignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} />
 
       {/* Drag morph overlay: compact rail cross-fades in over the frozen expanded layer */}
       {morphing && (

@@ -245,8 +245,30 @@ function resolveVaultTrashTarget(targetPath) {
   return abs;
 }
 
+/** A whole registered vault folder (never the active one) may be sent to the OS trash. */
+function resolveRegisteredVaultTrashTarget(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath) throw new Error('missing path');
+  const desktopConfig = readDesktopConfig();
+  const abs = path.resolve(targetPath);
+  const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const active = desktopConfig.vaultPath || process.env.FLOWR_VAULT;
+  if (typeof active === 'string' && active.trim() && norm(active) === norm(abs)) {
+    throw new Error('refusing to trash the active vault');
+  }
+  const known = [];
+  if (Array.isArray(desktopConfig.vaults)) known.push(...desktopConfig.vaults);
+  for (const k of ['defaultVaultPath', 'lastVaultPath', 'vaultPath']) {
+    if (typeof desktopConfig[k] === 'string') known.push(desktopConfig[k]);
+  }
+  if (!known.some((p) => typeof p === 'string' && p.trim() && norm(p) === norm(abs))) {
+    throw new Error('refusing to trash a folder that is not a registered vault');
+  }
+  return abs;
+}
+
 async function handleVaultTrashMessage(child, msg) {
-  if (!msg || msg.type !== 'flowr:trash') return;
+  if (!msg || (msg.type !== 'flowr:trash' && msg.type !== 'flowr:trash-vault')) return;
+  const isVaultFolder = msg.type === 'flowr:trash-vault';
   const id = msg.id;
   const reply = (payload) => {
     try {
@@ -256,7 +278,7 @@ async function handleVaultTrashMessage(child, msg) {
     }
   };
   try {
-    const target = resolveVaultTrashTarget(msg.path);
+    const target = isVaultFolder ? resolveRegisteredVaultTrashTarget(msg.path) : resolveVaultTrashTarget(msg.path);
     let exists = true;
     try {
       await fsp.lstat(target);
@@ -294,7 +316,13 @@ async function startNextServer(port) {
     // Secrets and settings live in the vault (<vault>/.flowr/.env, flowr.yaml).
     // The desktop config (userData/flowr.json) only remembers where the vault is.
     const desktopConfig = readDesktopConfig();
-    if (desktopConfig.vaultPath) debugLog('Vault: ' + desktopConfig.vaultPath);
+    // Which vault opens at app start (Settings → System → Vaults): last opened, or the default vault.
+    const openOnStart = desktopConfig.openOnStart === 'default' ? 'default' : 'last';
+    const startupVault =
+      (openOnStart === 'default'
+        ? desktopConfig.defaultVaultPath || desktopConfig.vaultPath || desktopConfig.lastVaultPath
+        : desktopConfig.lastVaultPath || desktopConfig.vaultPath || desktopConfig.defaultVaultPath) || '';
+    if (startupVault) debugLog('Vault: ' + startupVault + ' (' + openOnStart + ')');
 
     const STDERR_LOG = path.join(os.tmpdir(), 'flowr-server-stderr.log');
     let resolved = false;
@@ -309,7 +337,7 @@ async function startNextServer(port) {
         ELECTRON_RUN_AS_NODE: '1',
         FLOWR_DESKTOP: '1',
         FLOWR_CONFIG_PATH: desktopConfigPath(),
-        ...(desktopConfig.vaultPath ? { FLOWR_VAULT: desktopConfig.vaultPath } : {}),
+        ...(startupVault ? { FLOWR_VAULT: startupVault } : {}),
       },
       stdio: 'pipe'
     });
