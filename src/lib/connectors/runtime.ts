@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import { readEnv } from '@/lib/vault/env'
 import { storeAttachment } from '@/lib/vault/attachments'
 import { listCloudModels, probeLocalProvider } from '@/lib/local/providers'
+import { getModelCapabilities } from '@/lib/agent/modelCapabilities'
 import { listConnectors, listRoutines, patchConnector, patchRoutine, routineDue, type ConnectorRecord, type RoutineRecord } from './store'
 
 /**
@@ -51,6 +52,24 @@ export interface ModelChoice {
   provider: string
   model: string
   label: string
+  favorite?: boolean
+}
+
+export interface InlineKeyboardButton {
+  text: string
+  callback_data: string
+}
+
+/** A Telegram reply: plain text, optionally with an inline keyboard (or an edit of an existing message). */
+export interface TelegramReply {
+  text: string
+  keyboard?: InlineKeyboardButton[][]
+  editMessageId?: number
+}
+
+interface ModelGroup {
+  provider: string
+  models: ModelChoice[]
 }
 
 interface TelegramState {
@@ -195,11 +214,19 @@ async function tgFetch(
   }
 }
 
+/** Telegram shows Flowr pill links as raw markdown — turn [Title](flowr:…) into plain text. */
+export function formatForTelegram(input: string): string {
+  return input
+    .replace(/\[([^\]\n]+)\]\(flowr:[^)\s]+\)/g, '$1')
+    .replace(/\[([^\]\n]+)\]\(flowr:file\/[^)]*\)/g, '$1')
+    .replace(/`?(flowr:(?:note|file|task|canvas|chat)\/[^\s`)]+)`?/g, '$1')
+}
+
 export async function telegramSend(vaultDir: string, chatId: string, text: string, deps: ConnectorDeps = {}): Promise<{ ok: boolean; error?: string }> {
   const token = telegramToken(vaultDir)
   if (!token) return { ok: false, error: 'TELEGRAM_BOT_TOKEN is not set' }
   const chunks: string[] = []
-  const clean = text.trim() || '(empty reply)'
+  const clean = formatForTelegram(text.trim() || '(empty reply)')
   for (let i = 0; i < clean.length; i += MAX_REPLY_CHARS) chunks.push(clean.slice(i, i + MAX_REPLY_CHARS))
   for (const chunk of chunks) {
     const r = await tgFetch(deps, token, 'sendMessage', { chat_id: chatId, text: chunk, disable_web_page_preview: true })
@@ -231,6 +258,13 @@ export interface TelegramMessage {
   media?: TelegramMedia[]
 }
 
+interface TelegramCallbackQuery {
+  id?: string
+  data?: string
+  from?: { first_name?: string; username?: string }
+  message?: { message_id?: number; chat?: { id?: number | string } }
+}
+
 interface TelegramUpdateMessage {
   message_id?: number
   chat?: { id?: number | string }
@@ -250,73 +284,139 @@ interface TelegramUpdateMessage {
 const pendingTemp = new Set<string>()
 /** Model picked with /model for the next chat of a Telegram chat (until a Flowr chat exists). */
 const pendingModel = new Map<string, ModelChoice>()
-/** Last numbered /model list per Telegram chat. */
-const modelChoices = new Map<string, ModelChoice[]>()
+/** Cached /model provider groups per Telegram chat (callbacks reference provider/model indexes). */
+const modelGroupsCache = new Map<string, ModelGroup[]>()
+/** Chats where /stop was requested while a turn was running (suppresses the partial reply). */
+const stoppedChats = new Set<string>()
 
 /** Available models for Telegram /model: configured default + cloud keys + reachable local servers. */
 export async function listTelegramModels(vaultDir: string): Promise<ModelChoice[]> {
-  const out: ModelChoice[] = []
-  const seen = new Set<string>()
+  const providerOrder: string[] = []
+  const byProvider = new Map<string, string[]>()
+  const favKeys = new Set<string>()
+  const hiddenKeys = new Set<string>()
+  let defaultProvider = ''
   const add = (provider: string, model: string) => {
     const m = model.trim()
-    const key = `${provider}:${m}`
-    if (!m || seen.has(key)) return
-    seen.add(key)
-    out.push({ provider, model: m, label: m })
+    if (!m) return
+    if (!byProvider.has(provider)) {
+      byProvider.set(provider, [])
+      providerOrder.push(provider)
+    }
+    const list = byProvider.get(provider)!
+    if (!list.includes(m)) list.push(m)
   }
   try {
     const r = await fetch(`${selfBaseUrl()}/api/vault`)
-    const j = (await r.json()) as { config?: { model?: { provider?: string; model?: string }; local?: { ollama_url?: string; lmstudio_url?: string } } }
+    const j = (await r.json()) as {
+      config?: {
+        model?: { provider?: string; model?: string; favourite_models?: string[]; hidden_models?: string[] }
+        local?: { ollama_url?: string; lmstudio_url?: string }
+      }
+    }
     const cfg = j.config
+    defaultProvider = cfg?.model?.provider ?? ''
+    for (const k of cfg?.model?.favourite_models ?? []) favKeys.add(String(k).toLowerCase())
+    for (const k of cfg?.model?.hidden_models ?? []) hiddenKeys.add(String(k).toLowerCase())
     if (cfg?.model?.provider && cfg?.model?.model) add(cfg.model.provider, cfg.model.model)
     const env = readEnv(vaultDir)
     if (env.OPENROUTER_API_KEY) {
       const ms = await listCloudModels('openrouter', env.OPENROUTER_API_KEY).catch(() => [] as string[])
-      ms.slice(0, 12).forEach((m) => add('openrouter', m))
+      ms.forEach((m) => add('openrouter', m))
     }
     if (env.GEMINI_API_KEY) {
       const ms = await listCloudModels('gemini', env.GEMINI_API_KEY).catch(() => [] as string[])
-      ms.slice(0, 8).forEach((m) => add('gemini', m))
+      ms.forEach((m) => add('gemini', m))
     }
     if (cfg?.local?.ollama_url) {
       const p = await probeLocalProvider('ollama', cfg.local.ollama_url).catch(() => null)
-      ;((p?.models as string[] | undefined) ?? []).slice(0, 8).forEach((m) => add('ollama', m))
+      ;((p?.models as string[] | undefined) ?? []).forEach((m) => add('ollama', m))
     }
     if (cfg?.local?.lmstudio_url) {
       const p = await probeLocalProvider('lmstudio', cfg.local.lmstudio_url).catch(() => null)
-      ;((p?.models as string[] | undefined) ?? []).slice(0, 8).forEach((m) => add('lmstudio', m))
+      ;((p?.models as string[] | undefined) ?? []).forEach((m) => add('lmstudio', m))
     }
   } catch {
     /* return what we have */
   }
-  return out.slice(0, 20)
+  const out: ModelChoice[] = []
+  const order = [...new Set([defaultProvider, 'openrouter', 'gemini', 'ollama', 'lmstudio', ...providerOrder])].filter((p) => byProvider.has(p))
+  for (const provider of order) {
+    const models = (byProvider.get(provider) ?? []).filter((m) => !hiddenKeys.has(`${provider}:${m}`.toLowerCase()))
+    // Favourite models first, then the rest in catalog order.
+    models.sort(
+      (a, b) => Number(favKeys.has(`${provider}:${b}`.toLowerCase())) - Number(favKeys.has(`${provider}:${a}`.toLowerCase())),
+    )
+    const cap = provider === 'openrouter' ? 30 : provider === 'gemini' ? 20 : 12
+    for (const m of models.slice(0, cap)) {
+      out.push({ provider, model: m, label: m, favorite: favKeys.has(`${provider}:${m}`.toLowerCase()) })
+    }
+  }
+  return out.slice(0, 60)
 }
 
-async function telegramModelCommand(
-  vaultDir: string,
-  conn: ConnectorRecord,
-  chatId: string,
-  arg: string,
-  deps: ConnectorDeps,
-): Promise<string> {
-  const key = `${conn.id}:${chatId}`
+function groupChoices(choices: ModelChoice[]): ModelGroup[] {
+  const map = new Map<string, ModelChoice[]>()
+  for (const c of choices) {
+    const arr = map.get(c.provider) ?? []
+    arr.push(c)
+    map.set(c.provider, arr)
+  }
+  return [...map.entries()].map(([provider, models]) => ({ provider, models }))
+}
+
+function flattenGroups(groups: ModelGroup[]): ModelChoice[] {
+  return groups.flatMap((g) => g.models)
+}
+
+async function modelGroupsFor(vaultDir: string, deps: ConnectorDeps): Promise<ModelGroup[]> {
   const choices = deps.listModels ? await deps.listModels(vaultDir) : await listTelegramModels(vaultDir)
-  if (!arg) {
-    modelChoices.set(key, choices)
-    if (!choices.length) return '🤖 No models available — add an API key in Flowr or start a local model server first.'
-    return ['🤖 Models — reply /model <number> to switch this chat:', ...choices.map((c, i) => `${i + 1}. ${c.model} · ${c.provider}`)].join('\n')
+  return groupChoices(choices)
+}
+
+function providersKeyboard(groups: ModelGroup[]): InlineKeyboardButton[][] {
+  const rows: InlineKeyboardButton[][] = []
+  for (let i = 0; i < groups.length; i += 2) {
+    rows.push(
+      groups.slice(i, i + 2).map((g, j) => ({
+        text: `${g.provider} (${g.models.length})`,
+        callback_data: `m:p:${i + j}`,
+      })),
+    )
   }
-  let pick: ModelChoice | undefined
-  if (/^\d+$/.test(arg)) pick = choices[Number(arg) - 1]
-  else {
-    const q = arg.toLowerCase()
-    pick =
-      choices.find((c) => `${c.provider}:${c.model}`.toLowerCase() === q) ||
-      choices.find((c) => c.model.toLowerCase().includes(q)) ||
-      choices.find((c) => c.provider.toLowerCase() === q)
+  rows.push([{ text: '✖ Close', callback_data: 'm:x' }])
+  return rows
+}
+
+const MODELS_PER_PAGE = 6
+
+function providerKeyboard(groups: ModelGroup[], pi: number, page: number): { text: string; keyboard: InlineKeyboardButton[][] } {
+  const g = groups[pi]
+  if (!g) return { text: 'That provider is no longer available. Send /model again.', keyboard: providersKeyboard(groups) }
+  const pages = Math.max(1, Math.ceil(g.models.length / MODELS_PER_PAGE))
+  const p = Math.min(Math.max(0, page), pages - 1)
+  const slice = g.models.slice(p * MODELS_PER_PAGE, p * MODELS_PER_PAGE + MODELS_PER_PAGE)
+  const rows: InlineKeyboardButton[][] = slice.map((m, i) => [
+    { text: `${m.favorite ? '⭐ ' : ''}${m.model}`, callback_data: `m:s:${pi}:${p * MODELS_PER_PAGE + i}` },
+  ])
+  const nav: InlineKeyboardButton[] = [{ text: '⬅ Back', callback_data: 'm:root' }]
+  if (pages > 1) {
+    nav.push({ text: '◀ Prev', callback_data: `m:p:${pi}:${p - 1}` })
+    nav.push({ text: `Next ▶ (${p + 2}/${pages})`, callback_data: `m:p:${pi}:${p + 1}` })
   }
-  if (!pick) return `🤖 Model "${arg}" not found. Send /model to see the list.`
+  rows.push(nav)
+  const from = p * MODELS_PER_PAGE + 1
+  const to = p * MODELS_PER_PAGE + slice.length
+  return {
+    text: `🤖 ${g.provider} — choose a model (${from}–${to} of ${g.models.length}):`,
+    keyboard: rows,
+  }
+}
+
+async function applyModelChoice(vaultDir: string, conn: ConnectorRecord, chatId: string, pick: ModelChoice): Promise<string> {
+  const key = `${conn.id}:${chatId}`
   const mapped = (conn.config.chatMap ?? {})[chatId]
+  let scope: string
   if (mapped) {
     try {
       const r = await fetch(`${selfBaseUrl()}/api/vault/chats/${encodeURIComponent(mapped)}`, {
@@ -326,13 +426,98 @@ async function telegramModelCommand(
       })
       if (!r.ok) return `🤖 Could not switch the model (${r.status}).`
       pendingModel.delete(key)
-      return `✅ This chat now uses ${pick.model} (${pick.provider}).`
+      scope = 'This chat now uses this model — the agent will answer with it from now on.'
     } catch (e) {
       return `🤖 Could not switch the model: ${e instanceof Error ? e.message : String(e)}`
     }
+  } else {
+    pendingModel.set(key, pick)
+    scope = 'The next message will start a chat with this model.'
   }
-  pendingModel.set(key, pick)
-  return `✅ Next message will use ${pick.model} (${pick.provider}).`
+  let context: number | undefined
+  try {
+    const caps = await getModelCapabilities(pick.provider, pick.model)
+    context = caps?.contextWindow
+  } catch {
+    /* context unknown */
+  }
+  return [
+    '✅ Model selected',
+    '',
+    `Model: ${pick.model}`,
+    `Provider: ${pick.provider}`,
+    `Context window: ${context ? `~${context.toLocaleString()} tokens` : 'unknown'}`,
+    '',
+    scope,
+  ].join('\n')
+}
+
+async function telegramModelCommand(
+  vaultDir: string,
+  conn: ConnectorRecord,
+  chatId: string,
+  arg: string,
+  deps: ConnectorDeps,
+): Promise<TelegramReply> {
+  const key = `${conn.id}:${chatId}`
+  const groups = await modelGroupsFor(vaultDir, deps)
+  modelGroupsCache.set(key, groups)
+  if (!arg) {
+    if (!groups.length) return { text: '🤖 No models available — add an API key in Flowr or start a local model server first.' }
+    const total = flattenGroups(groups).length
+    return { text: `🤖 Choose a provider (${total} models):`, keyboard: providersKeyboard(groups) }
+  }
+  const flat = flattenGroups(groups)
+  let pick: ModelChoice | undefined
+  if (/^\d+$/.test(arg)) pick = flat[Number(arg) - 1]
+  else {
+    const q = arg.toLowerCase()
+    pick =
+      flat.find((c) => `${c.provider}:${c.model}`.toLowerCase() === q) ||
+      flat.find((c) => c.model.toLowerCase().includes(q)) ||
+      flat.find((c) => c.provider.toLowerCase() === q)
+  }
+  if (!pick) return { text: `🤖 Model "${arg}" not found. Send /model to pick from buttons.` }
+  return { text: await applyModelChoice(vaultDir, conn, chatId, pick) }
+}
+
+/** Inline-keyboard callbacks for the /model picker (m:root, m:p:<provider>:<page>, m:s:<provider>:<model>, m:x). */
+export async function handleTelegramCallback(
+  vaultDir: string,
+  conn: ConnectorRecord,
+  cb: { chatId: string; messageId: number; data: string },
+  deps: ConnectorDeps = {},
+): Promise<TelegramReply> {
+  const fresh = listConnectors(vaultDir).find((c) => c.id === conn.id) ?? conn
+  const allow = (fresh.config.allow ?? []).map((x) => String(x).trim()).filter(Boolean)
+  if (!allow.includes(cb.chatId)) return { text: 'Not allowed.' }
+  const key = `${fresh.id}:${cb.chatId}`
+  let groups = modelGroupsCache.get(key)
+  if (!groups) {
+    groups = await modelGroupsFor(vaultDir, deps)
+    modelGroupsCache.set(key, groups)
+  }
+  const parts = cb.data.split(':')
+  if (parts[0] !== 'm') return { text: 'Unknown action.', editMessageId: cb.messageId }
+  if (parts[1] === 'x') return { text: 'Model selection closed.', editMessageId: cb.messageId }
+  if (parts[1] === 'root') {
+    const total = flattenGroups(groups).length
+    return { text: `🤖 Choose a provider (${total} models):`, keyboard: providersKeyboard(groups), editMessageId: cb.messageId }
+  }
+  if (parts[1] === 'p') {
+    const pi = Number(parts[2])
+    const page = Number(parts[3] ?? '0')
+    const v = providerKeyboard(groups, pi, page)
+    return { text: v.text, keyboard: v.keyboard, editMessageId: cb.messageId }
+  }
+  if (parts[1] === 's') {
+    const pi = Number(parts[2])
+    const mi = Number(parts[3])
+    const pick = groups[pi]?.models[mi]
+    if (!pick) return { text: 'That model is no longer available. Send /model again.', editMessageId: cb.messageId }
+    return { text: await applyModelChoice(vaultDir, fresh, cb.chatId, pick), editMessageId: cb.messageId }
+  }
+  return { text: 'Unknown action.', editMessageId: cb.messageId }
 }
 
 const TG_HELP = [
@@ -341,6 +526,7 @@ const TG_HELP = [
   '/new — start a new chat',
   '/temp — next message as a temporary chat (not saved)',
   '/model — choose the model for this chat',
+  '/stop — stop the reply that is currently running',
   '/context — show context usage',
   '/compress — compress older turns into a summary',
   '/help — show this list',
@@ -389,12 +575,12 @@ async function telegramCompress(chatId: string | undefined): Promise<string> {
 }
 
 /** Handle one incoming Telegram message (exported for tests). Returns the reply text if any. */
-export async function handleTelegramMessage(
+export async function processTelegramMessage(
   vaultDir: string,
   conn: ConnectorRecord,
   msg: TelegramMessage,
   deps: ConnectorDeps = {},
-): Promise<string | null> {
+): Promise<TelegramReply | null> {
   const text = (msg.text ?? '').trim()
   const media = msg.media ?? []
   if (!text && !media.length) return null
@@ -402,40 +588,63 @@ export async function handleTelegramMessage(
   const fresh = listConnectors(vaultDir).find((c) => c.id === conn.id) ?? conn
   const allow = (fresh.config.allow ?? []).map((x) => String(x).trim()).filter(Boolean)
   if (!allow.includes(msg.chatId)) {
-    return `This Flowr vault is not connected to this Telegram chat yet.\nAllowlist this chat id in Flowr → Plugins → Connectors: ${msg.chatId}`
+    return {
+      text: `This Flowr vault is not connected to this Telegram chat yet.\nAllowlist this chat id in Flowr → Plugins → Connectors: ${msg.chatId}`,
+    }
   }
   const chatMap = fresh.config.chatMap ?? {}
   const tempKey = `${fresh.id}:${msg.chatId}`
 
-  // Slash-command menu: /new, /temp, /model, /context, /compress, /help
+  // Slash-command menu: /new, /temp, /model, /stop, /context, /compress, /help
   const cmdMatch = /^\/([a-zA-Z_]+)(?:@\w+)?(?:\s|$)/.exec(text)
   const cmd = cmdMatch?.[1]?.toLowerCase()
   if (cmd) {
     switch (cmd) {
       case 'start':
       case 'help':
-        return TG_HELP
+        return { text: TG_HELP }
       case 'new': {
         const next = { ...chatMap }
         delete next[msg.chatId]
         pendingTemp.delete(tempKey)
         pendingModel.delete(tempKey)
         patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: next } })
-        return '🆕 New chat started — your next message opens a fresh Flowr chat.'
+        return { text: '🆕 New chat started — your next message opens a fresh Flowr chat.' }
       }
       case 'temp':
         pendingTemp.add(tempKey)
-        return '🕶️ Next message will run as a temporary chat (not saved in Flowr). Send /new to return to a normal saved chat.'
+        return {
+          text: '🕶️ Next message will run as a temporary chat (not saved in Flowr). Send /new to return to a normal saved chat.',
+        }
       case 'model': {
         const arg = text.replace(/^\/\w+(?:@\w+)?\s*/, '').trim()
         return telegramModelCommand(vaultDir, fresh, msg.chatId, arg, deps)
       }
+      case 'stop': {
+        const mapped = chatMap[msg.chatId]
+        if (!mapped) return { text: '⏹ Nothing is running.' }
+        try {
+          const r = await fetch(`${selfBaseUrl()}/api/ai/chat/stop`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chatId: mapped }),
+          })
+          const j = (await r.json().catch(() => ({}))) as { stopped?: boolean }
+          if (j.stopped) {
+            stoppedChats.add(mapped)
+            return { text: '⏹ Stopped the running reply.' }
+          }
+          return { text: '⏹ Nothing is running in this chat.' }
+        } catch (e) {
+          return { text: `⏹ Could not stop: ${e instanceof Error ? e.message : String(e)}` }
+        }
+      }
       case 'context':
-        return telegramContext(vaultDir, chatMap[msg.chatId])
+        return { text: await telegramContext(vaultDir, chatMap[msg.chatId]) }
       case 'compress':
-        return telegramCompress(chatMap[msg.chatId])
+        return { text: await telegramCompress(chatMap[msg.chatId]) }
       default:
-        return `Unknown command /${cmd}. Send /help to see the menu.`
+        return { text: `Unknown command /${cmd}. Send /help to see the menu.` }
     }
   }
 
@@ -463,7 +672,9 @@ export async function handleTelegramMessage(
         /* skip a file that failed to download; others may still work */
       }
     }
-    if (!text && !attachments.length) return '⚠️ Could not download the Telegram attachment — try sending it again or as a file.'
+    if (!text && !attachments.length) {
+      return { text: '⚠️ Could not download the Telegram attachment — try sending it again or as a file.' }
+    }
   }
 
   // Model: pending /model choice for a new chat, else the mapped chat's stored model.
@@ -499,12 +710,28 @@ export async function handleTelegramMessage(
     },
     deps,
   )
+  // A /stop arrived while the turn was running: drop the partial reply.
+  if (mappedChatId && stoppedChats.has(mappedChatId)) {
+    stoppedChats.delete(mappedChatId)
+    return null
+  }
   if (!isTemp && res.ok && res.chatId && res.chatId !== chatMap[msg.chatId]) {
     patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: { ...chatMap, [msg.chatId]: res.chatId } } })
     pendingModel.delete(tempKey)
   }
-  if (!res.ok) return `Flowr error: ${res.error || 'unknown error'}`
-  return res.text || '(no reply text)'
+  if (!res.ok) return { text: `Flowr error: ${res.error || 'unknown error'}` }
+  return { text: res.text || '(no reply text)' }
+}
+
+/** Text-only wrapper (tests / simple callers). */
+export async function handleTelegramMessage(
+  vaultDir: string,
+  conn: ConnectorRecord,
+  msg: TelegramMessage,
+  deps: ConnectorDeps = {},
+): Promise<string | null> {
+  const r = await processTelegramMessage(vaultDir, conn, msg, deps)
+  return r ? r.text : null
 }
 
 async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state: RuntimeState): Promise<void> {
@@ -532,11 +759,23 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
       { command: 'new', description: 'Start a new chat' },
       { command: 'temp', description: 'Next message as a temporary chat' },
       { command: 'model', description: 'Choose the model for this chat' },
+      { command: 'stop', description: 'Stop the running reply' },
       { command: 'context', description: 'Show context usage' },
       { command: 'compress', description: 'Compress older turns' },
       { command: 'help', description: 'Show commands' },
     ],
   }).catch(() => undefined)
+  const sendReply = async (chatId: string, reply: TelegramReply) => {
+    if (reply.keyboard) {
+      await tgFetch(deps, token, 'sendMessage', {
+        chat_id: chatId,
+        text: formatForTelegram(reply.text),
+        reply_markup: { inline_keyboard: reply.keyboard },
+      })
+    } else {
+      await telegramSend(vaultDir, chatId, reply.text, deps)
+    }
+  }
   void (async () => {
     let offset = 0
     while (!abort.signal.aborted && state.telegram?.connectorId === conn.id) {
@@ -544,7 +783,7 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
         deps,
         token,
         'getUpdates',
-        { offset, timeout: 20, allowed_updates: ['message'] },
+        { offset, timeout: 20, allowed_updates: ['message', 'callback_query'] },
         abort.signal,
       )
       if (abort.signal.aborted) break
@@ -554,9 +793,42 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
         continue
       }
       tg.error = undefined
-      const updates = Array.isArray(r.result) ? (r.result as Array<{ update_id: number; message?: TelegramUpdateMessage }>) : []
+      const updates = Array.isArray(r.result)
+        ? (r.result as Array<{ update_id: number; message?: TelegramUpdateMessage; callback_query?: TelegramCallbackQuery }>)
+        : []
       for (const u of updates) {
         if (typeof u.update_id === 'number') offset = Math.max(offset, u.update_id + 1)
+
+        // Inline keyboard buttons (/model picker).
+        const cq = u.callback_query
+        if (cq?.id && cq.message?.chat?.id) {
+          const chatId = String(cq.message.chat.id)
+          const messageId = cq.message.message_id ?? 0
+          const data = cq.data ?? ''
+          const cbId = cq.id
+          // Fire-and-forget so a slow provider fetch never blocks /stop or new messages.
+          void (async () => {
+            try {
+              const reply = await handleTelegramCallback(vaultDir, conn, { chatId, messageId, data }, deps)
+              await tgFetch(deps, token, 'answerCallbackQuery', { callback_query_id: cbId }).catch(() => undefined)
+              if (reply.editMessageId) {
+                const edited = await tgFetch(deps, token, 'editMessageText', {
+                  chat_id: chatId,
+                  message_id: reply.editMessageId,
+                  text: formatForTelegram(reply.text),
+                  reply_markup: { inline_keyboard: reply.keyboard ?? [] },
+                })
+                if (!edited.ok) await sendReply(chatId, { ...reply, editMessageId: undefined })
+              } else {
+                await sendReply(chatId, reply)
+              }
+            } catch {
+              /* ignore callback errors */
+            }
+          })()
+          continue
+        }
+
         const m = u.message
         if (!m?.chat?.id) continue
         const media: TelegramMedia[] = []
@@ -564,26 +836,43 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
           const best = m.photo[m.photo.length - 1]
           if (best?.file_id) media.push({ fileId: best.file_id, fileName: `photo-${m.message_id ?? Date.now()}.jpg`, mime: 'image/jpeg' })
         }
-        if (m.document?.file_id) media.push({ fileId: m.document.file_id, fileName: m.document.file_name || `document-${m.message_id ?? Date.now()}`, ...(m.document.mime_type ? { mime: m.document.mime_type } : {}) })
-        else if (m.audio?.file_id) media.push({ fileId: m.audio.file_id, fileName: m.audio.file_name || `audio-${m.message_id ?? Date.now()}.mp3` })
-        else if (m.voice?.file_id) media.push({ fileId: m.voice.file_id, fileName: `voice-${m.message_id ?? Date.now()}.ogg` })
-        else if (m.video?.file_id) media.push({ fileId: m.video.file_id, fileName: m.video.file_name || `video-${m.message_id ?? Date.now()}.mp4` })
-        else if (m.video_note?.file_id) media.push({ fileId: m.video_note.file_id, fileName: `video-note-${m.message_id ?? Date.now()}.mp4` })
-        else if (m.animation?.file_id) media.push({ fileId: m.animation.file_id, fileName: m.animation.file_name || `animation-${m.message_id ?? Date.now()}.mp4` })
+        if (m.document?.file_id) {
+          media.push({
+            fileId: m.document.file_id,
+            fileName: m.document.file_name || `document-${m.message_id ?? Date.now()}`,
+            ...(m.document.mime_type ? { mime: m.document.mime_type } : {}),
+          })
+        } else if (m.audio?.file_id) {
+          media.push({ fileId: m.audio.file_id, fileName: m.audio.file_name || `audio-${m.message_id ?? Date.now()}.mp3` })
+        } else if (m.voice?.file_id) {
+          media.push({ fileId: m.voice.file_id, fileName: `voice-${m.message_id ?? Date.now()}.ogg` })
+        } else if (m.video?.file_id) {
+          media.push({ fileId: m.video.file_id, fileName: m.video.file_name || `video-${m.message_id ?? Date.now()}.mp4` })
+        } else if (m.video_note?.file_id) {
+          media.push({ fileId: m.video_note.file_id, fileName: `video-note-${m.message_id ?? Date.now()}.mp4` })
+        } else if (m.animation?.file_id) {
+          media.push({ fileId: m.animation.file_id, fileName: m.animation.file_name || `animation-${m.message_id ?? Date.now()}.mp4` })
+        }
         const text = (m.text ?? m.caption ?? '').trim()
         if (!text && !media.length) continue
         const chatId = String(m.chat.id)
-        try {
-          const reply = await handleTelegramMessage(
-            vaultDir,
-            conn,
-            { chatId, text, fromName: m.from?.username || m.from?.first_name, ...(media.length ? { media } : {}) },
-            deps,
-          )
-          if (reply) await telegramSend(vaultDir, chatId, reply, deps)
-        } catch (e) {
-          await telegramSend(vaultDir, chatId, `Flowr error: ${e instanceof Error ? e.message : String(e)}`, deps).catch(() => undefined)
-        }
+        const fromName = m.from?.username || m.from?.first_name
+        // Fire-and-forget per update: a running agent turn must not block /stop or other commands.
+        void (async () => {
+          try {
+            const reply = await processTelegramMessage(
+              vaultDir,
+              conn,
+              { chatId, text, fromName, ...(media.length ? { media } : {}) },
+              deps,
+            )
+            if (reply) await sendReply(chatId, reply)
+          } catch (e) {
+            await telegramSend(vaultDir, chatId, `Flowr error: ${e instanceof Error ? e.message : String(e)}`, deps).catch(
+              () => undefined,
+            )
+          }
+        })()
       }
     }
   })()

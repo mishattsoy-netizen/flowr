@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { setEnvKey, clearEnvKey } from '@/lib/vault/env'
 import { upsertConnector } from './store'
-import { handleTelegramMessage } from './runtime'
+import { handleTelegramMessage, processTelegramMessage, handleTelegramCallback, formatForTelegram } from './runtime'
 
 function resp(json: unknown, status = 200): Response {
   return new Response(JSON.stringify(json), { status, headers: { 'Content-Type': 'application/json' } })
@@ -69,15 +69,52 @@ describe('Telegram attachments + /model', () => {
     expect(fetched).toBe(0)
   })
 
+  it('strips Flowr pill links for Telegram and handles callback model selection', async () => {
+    expect(formatForTelegram('Saved [Aceternity UI](flowr:note/aceternity-ui.md) and **bold**')).toBe('Saved Aceternity UI and **bold**')
+    expect(formatForTelegram('[Report](flowr:file/docs/report.pdf)')).toBe('Report')
+    const c = upsertConnector(dir, { kind: 'telegram', name: 'Telegram', config: { allow: ['555'] } })
+    const models = [
+      { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1214', label: 'deepseek', favorite: true },
+      { provider: 'gemini', model: 'gemini-3.5-flash-lite', label: 'gemini' },
+    ]
+    const deps = { listModels: async () => models }
+    const root = await processTelegramMessage(dir, c, { chatId: '555', text: '/model' }, deps)
+    const kb = root?.keyboard ?? []
+    // provider button → provider model list with Back/Next nav
+    const provBtn = kb.flat().find((b) => b.callback_data === 'm:p:0')
+    expect(provBtn).toBeTruthy()
+    const step2 = await handleTelegramCallback(dir, c, { chatId: '555', messageId: 42, data: 'm:p:0' }, deps)
+    expect(step2.text).toContain('openrouter')
+    expect(step2.editMessageId).toBe(42)
+    const modelBtns = (step2.keyboard ?? []).flat()
+    expect(modelBtns.some((b) => b.text.startsWith('⭐ deepseek/'))).toBe(true)
+    expect(modelBtns.some((b) => b.callback_data === 'm:root' && b.text.includes('Back'))).toBe(true)
+    // model click → confirmation with model id, provider and context size
+    const picked = await handleTelegramCallback(dir, c, { chatId: '555', messageId: 42, data: 'm:s:0:0' }, deps)
+    expect(picked.text).toContain('Model selected')
+    expect(picked.text).toContain('deepseek/deepseek-v4.1-flash-1214')
+    expect(picked.text).toContain('openrouter')
+    expect(picked.text).toContain('Context window:')
+    expect(picked.keyboard).toBeUndefined()
+    // non-allowlisted chat callbacks are refused
+    const denied = await handleTelegramCallback(dir, c, { chatId: '999', messageId: 42, data: 'm:p:0' }, deps)
+    expect(denied.text).toBe('Not allowed.')
+    // /stop without a chat says nothing is running
+    const stop = await handleTelegramMessage(dir, c, { chatId: '555', text: '/stop' }, deps)
+    expect(stop).toContain('Nothing is running')
+  })
+
   it('/model lists models and applies the chosen one to the next new chat', async () => {
     const c = upsertConnector(dir, { kind: 'telegram', name: 'Telegram', config: { allow: ['555'] } })
     const models = [
       { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1214', label: 'deepseek' },
       { provider: 'gemini', model: 'gemini-3.5-flash-lite', label: 'gemini' },
     ]
-    const list = await handleTelegramMessage(dir, c, { chatId: '555', text: '/model' }, { listModels: async () => models })
-    expect(list).toContain('1. deepseek/deepseek-v4.1-flash-1214')
-    expect(list).toContain('2. gemini-3.5-flash-lite')
+    const list = await processTelegramMessage(dir, c, { chatId: '555', text: '/model' }, { listModels: async () => models })
+    expect(list?.text).toContain('Choose a provider')
+    const buttons = (list?.keyboard ?? []).flat().map((b) => b.text)
+    expect(buttons.some((t) => t.includes('openrouter (1)'))).toBe(true)
+    expect(buttons.some((t) => t.includes('gemini (1)'))).toBe(true)
     const bad = await handleTelegramMessage(dir, c, { chatId: '555', text: '/model nope' }, { listModels: async () => models })
     expect(bad).toContain('not found')
     const picked = await handleTelegramMessage(dir, c, { chatId: '555', text: '/model 2' }, { listModels: async () => models })

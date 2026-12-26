@@ -24,6 +24,8 @@ export interface VaultService {
   vaultDir: string;
   repo: VaultRepo;
   subscribe(fn: (e: VaultEvent) => void): () => void;
+  /** Fan out a synthetic vault event (e.g. a server-created chat) to SSE subscribers. */
+  emit(e: VaultEvent): void;
   close(): Promise<void>;
 }
 
@@ -134,6 +136,15 @@ function buildService(dir: string): VaultService {
   return {
     vaultDir: dir,
     repo,
+    emit(e) {
+      for (const fn of subscribers) {
+        try {
+          fn(e);
+        } catch {
+          // a broken subscriber must never break the emitter
+        }
+      }
+    },
     subscribe(fn) {
       subscribers.add(fn);
       return () => {

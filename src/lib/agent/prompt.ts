@@ -245,7 +245,7 @@ export function buildSystemPrompt(parts: SystemPromptParts = {}): string {
   sections.push(contextLines.join('\n'))
   if (parts.surface === 'telegram') {
     sections.push(
-      '## Channel: Telegram (phone)\nThe user is messaging you through Telegram on a phone, not from the Flowr desktop app. Keep replies compact and phone-friendly: lead with the answer, use short paragraphs, bullets or small headings instead of long prose and big tables, and trim anything that is not needed. A few fitting emojis are welcome, but do not overuse them. Still be accurate and complete enough to be useful.',
+      '## Channel: Telegram (phone)\nThe user is messaging you through Telegram on a phone, not from the Flowr desktop app. Keep replies compact and phone-friendly: lead with the answer, use short paragraphs, bullets or small headings instead of long prose and big tables, and trim anything that is not needed. A few fitting emojis are welcome, but do not overuse them. Telegram cannot render Flowr pills — never write Flowr link syntax such as [Title](flowr:note/...) or flowr:file/... links; mention notes/files by their plain title or path instead. Still be accurate and complete enough to be useful.',
     )
   }
 

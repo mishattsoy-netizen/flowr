@@ -1439,6 +1439,12 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   })
                 }
                 chatPath = saved.path
+                // Fan out a synthetic event so the app refreshes its chat list live (Telegram/routine chats included).
+                try {
+                  vault.emit({ type: 'file_changed', path: saved.path, id: chatId ?? null, kind: 'chat' })
+                } catch {
+                  /* non-fatal */
+                }
                 if (journalVaultDir && journalChatId) discardTurnJournal(journalVaultDir, journalChatId)
               } catch {
                 // Journal stays dirty so the recovery card can offer Continue/Discard next time.
@@ -1516,6 +1522,11 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                 })
               }
               chatPath = saved.path
+              try {
+                vault.emit({ type: 'file_changed', path: saved.path, id: chatId ?? null, kind: 'chat' })
+              } catch {
+                /* non-fatal */
+              }
             }
             writeJournal({
               type: 'done',
