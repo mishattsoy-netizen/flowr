@@ -3,7 +3,7 @@ name: design-audit
 description: Use when a visual deliverable is built and must be checked before delivery — red-flag pass, token compliance, contrast, real-size check, then fix and re-audit
 bundle: design
 source: bundled
-version: 5
+version: 6
 ---
 
 # Design Audit — Would a Senior Designer Ship This?
@@ -20,7 +20,7 @@ A critique with teeth. You inspect the **actual output** (the HTML, the generate
 
 **Audit the artifact, not the intention.** Read the written file and check real values (hex, px, fonts, radii, spacing) against `tokens.json`; fix every red flag you find; then re-audit the fixed file before saying it is done.
 
-- **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary for PDFs.
+- **Never use `run_command` for document work** — no `copy`/`dir`/`findstr`/`powershell`/`node` checks: `design_check` re-reads the HTML fresh on every call (no caching — never copy the file to "force a fresh check"), fonts ship inside `design/<slug>/tokens.css` + `assets/fonts` (never search the disk for fonts), and `write_file`/`edit_file` update the file in place, `export_document` overwrites the target. Any shell call stalls the chat on an approval card and is unnecessary — use `search_files` for `$`/raw-TeX scans (`design_check` already scans for raw TeX).
 ## Rules
 
 1. Load the design system (`read_design_system`); keep `tokens.json` open as the reference.

@@ -3,8 +3,10 @@ name: design-brief
 description: Use when the visual request is vague or the user supplies a reference (screenshot, site, brand) — turn it into an art direction and a saved design system
 bundle: design
 source: bundled
-version: 5
+version: 6
 ---
+
+- **Never use `run_command` for design/document work** — no `findstr`/`dir`/`copy`/`powershell`/`node` checks. To scan generated HTML for leftover `$`/raw TeX, fonts or text, use `search_files` (or `read_file`); `design_check` already scans HTML/PDF source for raw TeX and reports it, re-reads the file fresh every call (never copy the file to "force a fresh check"), and fonts ship in `design/<slug>/tokens.css` + `assets/fonts` (never search the disk). `write_file`/`edit_file` update in place and `export_document` overwrites the target. Shell calls stall the chat on an approval card.
 
 # Design Brief — From Vague Ask or Reference to Art Direction
 
