@@ -465,7 +465,11 @@ export async function executeRoutine(vaultDir: string, r: RoutineRecord, deps: C
       error = res.error
       text = res.text
       if (ok && r.action.notifyTelegramChatId && text) {
-        await telegramSend(vaultDir, r.action.notifyTelegramChatId, `Routine "${r.name}":\n${text}`, deps).catch(() => undefined)
+        const delivery = await telegramSend(vaultDir, r.action.notifyTelegramChatId, `Routine "${r.name}":\n${text}`, deps)
+        if (!delivery.ok) {
+          ok = false
+          error = `Telegram delivery failed: ${delivery.error || 'unknown error'}`
+        }
       }
     } else {
       const res = await runConnector(vaultDir, r.action.connectorId, r.action.action, r.action.payload ?? {}, deps)

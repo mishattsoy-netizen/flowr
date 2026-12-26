@@ -115,9 +115,11 @@ describe('registerBuiltinTools', () => {
         'read_page',
         'create_page',
         'update_page',
+        'telegram_send',
+        'connector_fetch',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(70)
+    expect(builtinTools({ repo })).toHaveLength(72)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

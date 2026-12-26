@@ -9,7 +9,7 @@ export interface RoutineView {
   name: string
   enabled: boolean
   trigger: { type: 'interval' | 'daily'; minutes?: number; time?: string }
-  action: { type: 'agent_prompt' | 'connector_action'; prompt?: string; chatId?: string; connectorId?: string; action?: string }
+  action: { type: 'agent_prompt' | 'connector_action'; prompt?: string; chatId?: string; connectorId?: string; action?: string; notifyTelegramChatId?: string }
   lastRunAt?: string
   lastStatus?: 'ok' | 'error'
   lastError?: string
@@ -41,6 +41,9 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
   const [minutes, setMinutes] = useState('60')
   const [time, setTime] = useState('09:00')
   const [prompt, setPrompt] = useState('')
+  const [notifyTg, setNotifyTg] = useState(false)
+  const [notifyChat, setNotifyChat] = useState('')
+  const [defaultTgChat, setDefaultTgChat] = useState('')
   const nameRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -53,11 +56,18 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
   const refresh = useCallback(async () => {
     try {
       const r = await fetch('/api/connectors')
-      const j = (await r.json()) as { routines?: RoutineView[]; error?: string }
+      const j = (await r.json()) as {
+        routines?: RoutineView[]
+        connectors?: Array<{ kind: string; enabled?: boolean; config?: { allow?: string[] } }>
+        error?: string
+      }
       if (!r.ok) throw new Error(j.error || 'failed to load routines')
       const list = j.routines ?? []
       setRoutines(list)
       onCount?.(list.length)
+      const tg = j.connectors?.find((c) => c.kind === 'telegram' && c.enabled !== false)
+      const firstAllow = (tg?.config?.allow ?? []).map(String).filter(Boolean)[0] ?? ''
+      setDefaultTgChat(firstAllow)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -126,6 +136,9 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
                     {r.trigger.type === 'interval' ? `every ${r.trigger.minutes}m` : `daily ${r.trigger.time}`}
                   </span>
                   {!r.enabled ? <span className="shrink-0 text-[10.5px] text-[var(--bone-45)]">paused</span> : null}
+                  {r.action.type === 'agent_prompt' && r.action.notifyTelegramChatId ? (
+                    <span className="shrink-0 rounded-[5px] bg-[var(--bone-8)] px-1.5 py-0.5 text-[10.5px] font-normal text-[var(--bone-60)]">→ Telegram</span>
+                  ) : null}
                 </div>
                 <div className="mt-0.5 truncate text-[12.5px] text-[var(--bone-60)]">
                   {r.action.type === 'agent_prompt' ? r.action.prompt : `connector ${r.action.connectorId} · ${r.action.action}`}
@@ -200,7 +213,11 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
                   action: 'add_routine',
                   name: name.trim(),
                   trigger: trigger === 'interval' ? { type: 'interval', minutes: Math.max(1, Number(minutes) || 1) } : { type: 'daily', time },
-                  routineAction: { type: 'agent_prompt', prompt: prompt.trim() },
+                  routineAction: {
+                    type: 'agent_prompt',
+                    prompt: prompt.trim(),
+                    ...(notifyTg && (notifyChat.trim() || defaultTgChat) ? { notifyTelegramChatId: notifyChat.trim() || defaultTgChat } : {}),
+                  },
                 })
                 if (ok) {
                   setName('')
@@ -221,6 +238,28 @@ export function RoutinesPanel({ query = '', createNonce = 0, onCount }: { query?
               onChange={(e) => setPrompt(e.target.value)}
             />
           </label>
+          <div className="flex flex-wrap items-center gap-3 md:col-span-4">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-[var(--bone-70)]">
+              <input
+                type="checkbox"
+                checked={notifyTg}
+                onChange={(e) => setNotifyTg(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[var(--brand-blue)]"
+              />
+              Send result to Telegram
+            </label>
+            {notifyTg ? (
+              <input
+                className={cn(INPUT, 'w-[220px]')}
+                placeholder={defaultTgChat ? `chat id (default ${defaultTgChat})` : 'Telegram chat id'}
+                value={notifyChat}
+                onChange={(e) => setNotifyChat(e.target.value)}
+              />
+            ) : null}
+            {notifyTg && !notifyChat.trim() && !defaultTgChat ? (
+              <span className="text-[11.5px] text-[var(--bone-45)]">Add an allowlisted chat id in Plugins → Connectors → Telegram first.</span>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
