@@ -1214,7 +1214,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
   const MAST_BTN =
     'inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]';
   const headerCenter = sliderCenter ?? 53;
-  const headerPad = splitViewActive ? 0 : Math.max(0, headerCenter - 28);
+  const headerPad = splitViewActive ? 8 : Math.max(0, headerCenter - 28);
   const headerRowH = splitViewActive ? 40 : 56;
   // Split: extra solid cushion under the title before the fade starts.
   const solidCushion = splitViewActive ? 12 : 0;
@@ -1382,7 +1382,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       >
         <div
           className="relative"
-          style={splitViewActive ? undefined : { paddingTop: headerPad }}
+          style={{ paddingTop: headerPad }}
         >
           {/* No solid bar: one gradient that starts at the top of the editor and dissolves the
               scrolling content underneath the small title and the action buttons. */}
