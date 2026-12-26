@@ -2517,7 +2517,6 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   <RefreshCw strokeWidth={2} className="w-[18px] h-[18px] shrink-0 text-[var(--bone-100)] opacity-70 group-hover:opacity-100" />
                   <span className="flex-1 text-left tracking-wide">Check for Updates</span>
                 </button>
-                <div className="h-px bg-[var(--bone-6)] my-[3px]" />
               </>
             )}
 
