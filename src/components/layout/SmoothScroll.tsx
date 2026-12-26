@@ -13,17 +13,30 @@ export function SmoothScroll() {
     // gesture, not per event -- see smoothScrollGesture.ts for why.
     const isHighPrecisionGesture = createHighPrecisionGestureDetector();
 
-    const getScrollableParent = (node: HTMLElement | null): HTMLElement | null => {
-      if (!node || node === document.body || node === document.documentElement) return null;
-      const style = window.getComputedStyle(node);
-      const overflowY = style.overflowY;
-      const isScrollable = overflowY === 'auto' || overflowY === 'scroll';
-      
-      if (isScrollable && node.scrollHeight > node.clientHeight) {
-        return node;
+    // getComputedStyle per ancestor on every wheel tick forced a style/layout walk on long pages
+    // (Skills grid: 1000+ nodes → janky). Cache only the static CSS fact (overflow is auto/scroll)
+    // per element; the cheap scrollHeight check still runs so newly-filled scrollers work.
+    const overflowCache = new WeakMap<Element, boolean>();
+    const hasScrollOverflow = (node: HTMLElement): boolean => {
+      let cached = overflowCache.get(node);
+      if (cached === undefined) {
+        const overflowY = window.getComputedStyle(node).overflowY;
+        cached = overflowY === 'auto' || overflowY === 'scroll';
+        overflowCache.set(node, cached);
       }
-      return getScrollableParent(node.parentElement);
+      return cached;
     };
+    const getScrollableParent = (node: HTMLElement | null): HTMLElement | null => {
+      let cur: HTMLElement | null = node;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        if (hasScrollOverflow(cur) && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    };
+
+    let maxScroll = 0;
+    let frames = 0;
 
     const update = () => {
       if (!targetNode) {
@@ -37,7 +50,9 @@ export function SmoothScroll() {
       // Apply friction/resistance (0.96 = light glide; lower means more resistance)
       velocity *= 0.96;
 
-      const maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
+      // scrollHeight/clientHeight are re-read every 30 frames (not every frame) so the glide loop
+      // does not force a layout read on each tick of a long list.
+      if (++frames % 30 === 0) maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
 
       // Bounce/clamp at edges
       if (currentY < 0) {
@@ -70,16 +85,10 @@ export function SmoothScroll() {
         return; // Let the native OS handle the scroll
       }
 
-      // Full-page settings-style scrollers (Memory, Plugins, Settings) are long card lists: the
-      // per-wheel getComputedStyle walk + JS glide made scrolling janky there. Let the browser's
-      // native (composited) scroll handle them — no preventDefault, no rAF loop.
-      const origin = e.target as HTMLElement | null;
-      if (origin?.closest?.('.flowr-settings-scroll')) return;
-
       // Runs only for hijacked (mouse-wheel) gestures: walking the DOM with
       // getComputedStyle forces synchronous layout, so it must not run for
       // natively-handled trackpad events (up to 120/sec).
-      const scrollable = getScrollableParent(origin);
+      const scrollable = getScrollableParent(e.target as HTMLElement);
       if (!scrollable) return;
 
       e.preventDefault();
@@ -97,6 +106,8 @@ export function SmoothScroll() {
         targetNode = scrollable;
         currentY = targetNode.scrollTop;
         velocity = 0;
+        maxScroll = targetNode.scrollHeight - targetNode.clientHeight;
+        frames = 0;
       }
 
       // Slightly lighter glide than before: a bit more travel per wheel tick and higher cap.
