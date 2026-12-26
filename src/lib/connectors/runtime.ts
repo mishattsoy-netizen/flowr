@@ -1,6 +1,8 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { readEnv } from '@/lib/vault/env'
+import { storeAttachment } from '@/lib/vault/attachments'
+import { listCloudModels, probeLocalProvider } from '@/lib/local/providers'
 import { listConnectors, listRoutines, patchConnector, patchRoutine, routineDue, type ConnectorRecord, type RoutineRecord } from './store'
 
 /**
@@ -26,12 +28,29 @@ export interface AgentPromptResult {
 export interface ConnectorDeps {
   fetchImpl?: typeof fetch
   /** Test hook: run an agent prompt without hitting the chat route. */
-  runAgent?: (vaultDir: string, input: { prompt: string; chatId?: string; approvalMode?: string; isTemp?: boolean; surface?: string }) => Promise<AgentPromptResult>
+  runAgent?: (vaultDir: string, input: {
+    prompt: string
+    chatId?: string
+    approvalMode?: string
+    isTemp?: boolean
+    surface?: string
+    attachments?: Array<{ id: string }>
+    provider?: string
+    model?: string
+  }) => Promise<AgentPromptResult>
   /** Telegram API base override (tests). */
   telegramApiBase?: string
   /** Skip starting background loops (tests). */
   manualOnly?: boolean
   now?: () => Date
+  /** Test hook: model list for /model. */
+  listModels?: (vaultDir: string) => Promise<ModelChoice[]>
+}
+
+export interface ModelChoice {
+  provider: string
+  model: string
+  label: string
 }
 
 interface TelegramState {
@@ -69,7 +88,17 @@ export function selfBaseUrl(): string {
 
 export async function runAgentPrompt(
   vaultDir: string,
-  input: { prompt: string; chatId?: string; approvalMode?: string; source?: string; isTemp?: boolean; surface?: 'telegram' },
+  input: {
+    prompt: string
+    chatId?: string
+    approvalMode?: string
+    source?: string
+    isTemp?: boolean
+    surface?: 'telegram'
+    attachments?: Array<{ id: string }>
+    provider?: string
+    model?: string
+  },
   deps: ConnectorDeps = {},
 ): Promise<AgentPromptResult> {
   if (deps.runAgent) {
@@ -79,6 +108,9 @@ export async function runAgentPrompt(
       approvalMode: input.approvalMode,
       ...(input.isTemp ? { isTemp: true } : {}),
       ...(input.surface ? { surface: input.surface } : {}),
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      ...(input.provider ? { provider: input.provider } : {}),
+      ...(input.model ? { model: input.model } : {}),
     })
   }
   const base = selfBaseUrl()
@@ -91,6 +123,9 @@ export async function runAgentPrompt(
         ...(input.isTemp ? { isTempChat: true } : input.chatId ? { chatId: input.chatId } : {}),
         approvalMode: input.approvalMode ?? 'auto',
         ...(input.surface === 'telegram' ? { surface: 'telegram' } : {}),
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+        ...(input.provider ? { provider: input.provider } : {}),
+        ...(input.model ? { model: input.model } : {}),
       }),
     })
     if (!res.ok || !res.body) {
@@ -182,20 +217,130 @@ export async function telegramMe(vaultDir: string, deps: ConnectorDeps = {}): Pr
   return { ok: true, username: u?.username }
 }
 
+export interface TelegramMedia {
+  fileId: string
+  fileName?: string
+  mime?: string
+}
+
 export interface TelegramMessage {
   chatId: string
   text: string
   fromName?: string
+  /** Attachments (photo/document/audio/voice/video) downloaded and passed to the agent. */
+  media?: TelegramMedia[]
+}
+
+interface TelegramUpdateMessage {
+  message_id?: number
+  chat?: { id?: number | string }
+  from?: { first_name?: string; username?: string }
+  text?: string
+  caption?: string
+  photo?: Array<{ file_id?: string }>
+  document?: { file_id?: string; file_name?: string; mime_type?: string }
+  audio?: { file_id?: string; file_name?: string }
+  voice?: { file_id?: string }
+  video?: { file_id?: string; file_name?: string }
+  video_note?: { file_id?: string }
+  animation?: { file_id?: string; file_name?: string }
 }
 
 /** Chats where the next Telegram message should run as a temporary chat (not saved). */
 const pendingTemp = new Set<string>()
+/** Model picked with /model for the next chat of a Telegram chat (until a Flowr chat exists). */
+const pendingModel = new Map<string, ModelChoice>()
+/** Last numbered /model list per Telegram chat. */
+const modelChoices = new Map<string, ModelChoice[]>()
+
+/** Available models for Telegram /model: configured default + cloud keys + reachable local servers. */
+export async function listTelegramModels(vaultDir: string): Promise<ModelChoice[]> {
+  const out: ModelChoice[] = []
+  const seen = new Set<string>()
+  const add = (provider: string, model: string) => {
+    const m = model.trim()
+    const key = `${provider}:${m}`
+    if (!m || seen.has(key)) return
+    seen.add(key)
+    out.push({ provider, model: m, label: m })
+  }
+  try {
+    const r = await fetch(`${selfBaseUrl()}/api/vault`)
+    const j = (await r.json()) as { config?: { model?: { provider?: string; model?: string }; local?: { ollama_url?: string; lmstudio_url?: string } } }
+    const cfg = j.config
+    if (cfg?.model?.provider && cfg?.model?.model) add(cfg.model.provider, cfg.model.model)
+    const env = readEnv(vaultDir)
+    if (env.OPENROUTER_API_KEY) {
+      const ms = await listCloudModels('openrouter', env.OPENROUTER_API_KEY).catch(() => [] as string[])
+      ms.slice(0, 12).forEach((m) => add('openrouter', m))
+    }
+    if (env.GEMINI_API_KEY) {
+      const ms = await listCloudModels('gemini', env.GEMINI_API_KEY).catch(() => [] as string[])
+      ms.slice(0, 8).forEach((m) => add('gemini', m))
+    }
+    if (cfg?.local?.ollama_url) {
+      const p = await probeLocalProvider('ollama', cfg.local.ollama_url).catch(() => null)
+      ;((p?.models as string[] | undefined) ?? []).slice(0, 8).forEach((m) => add('ollama', m))
+    }
+    if (cfg?.local?.lmstudio_url) {
+      const p = await probeLocalProvider('lmstudio', cfg.local.lmstudio_url).catch(() => null)
+      ;((p?.models as string[] | undefined) ?? []).slice(0, 8).forEach((m) => add('lmstudio', m))
+    }
+  } catch {
+    /* return what we have */
+  }
+  return out.slice(0, 20)
+}
+
+async function telegramModelCommand(
+  vaultDir: string,
+  conn: ConnectorRecord,
+  chatId: string,
+  arg: string,
+  deps: ConnectorDeps,
+): Promise<string> {
+  const key = `${conn.id}:${chatId}`
+  const choices = deps.listModels ? await deps.listModels(vaultDir) : await listTelegramModels(vaultDir)
+  if (!arg) {
+    modelChoices.set(key, choices)
+    if (!choices.length) return '🤖 No models available — add an API key in Flowr or start a local model server first.'
+    return ['🤖 Models — reply /model <number> to switch this chat:', ...choices.map((c, i) => `${i + 1}. ${c.model} · ${c.provider}`)].join('\n')
+  }
+  let pick: ModelChoice | undefined
+  if (/^\d+$/.test(arg)) pick = choices[Number(arg) - 1]
+  else {
+    const q = arg.toLowerCase()
+    pick =
+      choices.find((c) => `${c.provider}:${c.model}`.toLowerCase() === q) ||
+      choices.find((c) => c.model.toLowerCase().includes(q)) ||
+      choices.find((c) => c.provider.toLowerCase() === q)
+  }
+  if (!pick) return `🤖 Model "${arg}" not found. Send /model to see the list.`
+  const mapped = (conn.config.chatMap ?? {})[chatId]
+  if (mapped) {
+    try {
+      const r = await fetch(`${selfBaseUrl()}/api/vault/chats/${encodeURIComponent(mapped)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: { provider: pick.provider, model: pick.model, label: pick.model } }),
+      })
+      if (!r.ok) return `🤖 Could not switch the model (${r.status}).`
+      pendingModel.delete(key)
+      return `✅ This chat now uses ${pick.model} (${pick.provider}).`
+    } catch (e) {
+      return `🤖 Could not switch the model: ${e instanceof Error ? e.message : String(e)}`
+    }
+  }
+  pendingModel.set(key, pick)
+  return `✅ Next message will use ${pick.model} (${pick.provider}).`
+}
 
 const TG_HELP = [
   '🤖 Flowr on Telegram',
   '',
   '/new — start a new chat',
   '/temp — next message as a temporary chat (not saved)',
+  '/model — choose the model for this chat',
   '/context — show context usage',
   '/compress — compress older turns into a summary',
   '/help — show this list',
@@ -250,8 +395,9 @@ export async function handleTelegramMessage(
   msg: TelegramMessage,
   deps: ConnectorDeps = {},
 ): Promise<string | null> {
-  const text = msg.text.trim()
-  if (!text) return null
+  const text = (msg.text ?? '').trim()
+  const media = msg.media ?? []
+  if (!text && !media.length) return null
   // Always use the freshest connector config (chat map / allowlist change while the loop runs).
   const fresh = listConnectors(vaultDir).find((c) => c.id === conn.id) ?? conn
   const allow = (fresh.config.allow ?? []).map((x) => String(x).trim()).filter(Boolean)
@@ -261,7 +407,7 @@ export async function handleTelegramMessage(
   const chatMap = fresh.config.chatMap ?? {}
   const tempKey = `${fresh.id}:${msg.chatId}`
 
-  // Slash-command menu: /new, /temp, /context, /compress, /help
+  // Slash-command menu: /new, /temp, /model, /context, /compress, /help
   const cmdMatch = /^\/([a-zA-Z_]+)(?:@\w+)?(?:\s|$)/.exec(text)
   const cmd = cmdMatch?.[1]?.toLowerCase()
   if (cmd) {
@@ -273,12 +419,17 @@ export async function handleTelegramMessage(
         const next = { ...chatMap }
         delete next[msg.chatId]
         pendingTemp.delete(tempKey)
+        pendingModel.delete(tempKey)
         patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: next } })
         return '🆕 New chat started — your next message opens a fresh Flowr chat.'
       }
       case 'temp':
         pendingTemp.add(tempKey)
         return '🕶️ Next message will run as a temporary chat (not saved in Flowr). Send /new to return to a normal saved chat.'
+      case 'model': {
+        const arg = text.replace(/^\/\w+(?:@\w+)?\s*/, '').trim()
+        return telegramModelCommand(vaultDir, fresh, msg.chatId, arg, deps)
+      }
       case 'context':
         return telegramContext(vaultDir, chatMap[msg.chatId])
       case 'compress':
@@ -290,20 +441,67 @@ export async function handleTelegramMessage(
 
   const isTemp = pendingTemp.has(tempKey)
   if (isTemp) pendingTemp.delete(tempKey)
+
+  // Download Telegram attachments (photo/document/audio/voice/video) into the vault attachment store.
+  const attachments: Array<{ id: string }> = []
+  if (media.length) {
+    const token = telegramToken(vaultDir)
+    const base = deps.telegramApiBase ?? TELEGRAM_API_BASE
+    const doFetch = deps.fetchImpl ?? fetch
+    for (const m of media.slice(0, 3)) {
+      try {
+        const gf = await tgFetch(deps, token, 'getFile', { file_id: m.fileId })
+        const fp = (gf.result as { file_path?: string } | undefined)?.file_path
+        if (!gf.ok || !fp) continue
+        const fr = await doFetch(`${base}/file/bot${token}/${fp}`, { signal: AbortSignal.timeout(30_000) })
+        if (!fr.ok) continue
+        const buf = Buffer.from(await fr.arrayBuffer())
+        const name = m.fileName || fp.split('/').pop() || 'telegram-file'
+        const meta = await storeAttachment(vaultDir, { name, bytes: buf }, { temp: isTemp })
+        attachments.push({ id: meta.id })
+      } catch {
+        /* skip a file that failed to download; others may still work */
+      }
+    }
+    if (!text && !attachments.length) return '⚠️ Could not download the Telegram attachment — try sending it again or as a file.'
+  }
+
+  // Model: pending /model choice for a new chat, else the mapped chat's stored model.
+  const mappedChatId = isTemp ? undefined : chatMap[msg.chatId]
+  let modelArgs: { provider?: string; model?: string } = {}
+  if (!isTemp) {
+    if (mappedChatId) {
+      try {
+        const cr = await fetch(`${selfBaseUrl()}/api/vault/chats/${encodeURIComponent(mappedChatId)}`)
+        if (cr.ok) {
+          const cj = (await cr.json()) as { model_provider?: string; model_id?: string }
+          if (cj.model_provider && cj.model_id) modelArgs = { provider: cj.model_provider, model: cj.model_id }
+        }
+      } catch {
+        /* fall back to default model */
+      }
+    }
+    const pending = pendingModel.get(tempKey)
+    if (pending) modelArgs = { provider: pending.provider, model: pending.model }
+  }
+
   const res = await runAgentPrompt(
     vaultDir,
     {
-      prompt: text,
-      chatId: isTemp ? undefined : chatMap[msg.chatId],
+      prompt: text || 'The user sent this attachment from Telegram with no text. Look at it and respond helpfully.',
+      chatId: mappedChatId,
       approvalMode: fresh.config.approvalMode ?? 'auto',
       source: 'telegram',
       surface: 'telegram',
       ...(isTemp ? { isTemp: true } : {}),
+      ...(attachments.length ? { attachments } : {}),
+      ...modelArgs,
     },
     deps,
   )
   if (!isTemp && res.ok && res.chatId && res.chatId !== chatMap[msg.chatId]) {
     patchConnector(vaultDir, fresh.id, { config: { ...fresh.config, chatMap: { ...chatMap, [msg.chatId]: res.chatId } } })
+    pendingModel.delete(tempKey)
   }
   if (!res.ok) return `Flowr error: ${res.error || 'unknown error'}`
   return res.text || '(no reply text)'
@@ -333,6 +531,7 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
     commands: [
       { command: 'new', description: 'Start a new chat' },
       { command: 'temp', description: 'Next message as a temporary chat' },
+      { command: 'model', description: 'Choose the model for this chat' },
       { command: 'context', description: 'Show context usage' },
       { command: 'compress', description: 'Compress older turns' },
       { command: 'help', description: 'Show commands' },
@@ -355,17 +554,30 @@ async function startTelegramLoop(vaultDir: string, conn: ConnectorRecord, state:
         continue
       }
       tg.error = undefined
-      const updates = Array.isArray(r.result) ? (r.result as Array<{ update_id: number; message?: { chat?: { id?: number | string }; text?: string; from?: { first_name?: string; username?: string } } }>) : []
+      const updates = Array.isArray(r.result) ? (r.result as Array<{ update_id: number; message?: TelegramUpdateMessage }>) : []
       for (const u of updates) {
         if (typeof u.update_id === 'number') offset = Math.max(offset, u.update_id + 1)
         const m = u.message
-        if (!m?.chat?.id || !m.text) continue
+        if (!m?.chat?.id) continue
+        const media: TelegramMedia[] = []
+        if (Array.isArray(m.photo) && m.photo.length) {
+          const best = m.photo[m.photo.length - 1]
+          if (best?.file_id) media.push({ fileId: best.file_id, fileName: `photo-${m.message_id ?? Date.now()}.jpg`, mime: 'image/jpeg' })
+        }
+        if (m.document?.file_id) media.push({ fileId: m.document.file_id, fileName: m.document.file_name || `document-${m.message_id ?? Date.now()}`, ...(m.document.mime_type ? { mime: m.document.mime_type } : {}) })
+        else if (m.audio?.file_id) media.push({ fileId: m.audio.file_id, fileName: m.audio.file_name || `audio-${m.message_id ?? Date.now()}.mp3` })
+        else if (m.voice?.file_id) media.push({ fileId: m.voice.file_id, fileName: `voice-${m.message_id ?? Date.now()}.ogg` })
+        else if (m.video?.file_id) media.push({ fileId: m.video.file_id, fileName: m.video.file_name || `video-${m.message_id ?? Date.now()}.mp4` })
+        else if (m.video_note?.file_id) media.push({ fileId: m.video_note.file_id, fileName: `video-note-${m.message_id ?? Date.now()}.mp4` })
+        else if (m.animation?.file_id) media.push({ fileId: m.animation.file_id, fileName: m.animation.file_name || `animation-${m.message_id ?? Date.now()}.mp4` })
+        const text = (m.text ?? m.caption ?? '').trim()
+        if (!text && !media.length) continue
         const chatId = String(m.chat.id)
         try {
           const reply = await handleTelegramMessage(
             vaultDir,
             conn,
-            { chatId, text: m.text, fromName: m.from?.username || m.from?.first_name },
+            { chatId, text, fromName: m.from?.username || m.from?.first_name, ...(media.length ? { media } : {}) },
             deps,
           )
           if (reply) await telegramSend(vaultDir, chatId, reply, deps)
