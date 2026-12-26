@@ -1329,6 +1329,8 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
       ) : null}
 
       {/* Sticky compact masthead — slides in only after the big title scrolls out of view. */}
+      {(() => {
+        const sticky = (
       <div
         aria-hidden={!titleScrolled}
         className={cn(
@@ -1392,6 +1394,12 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
           </div>
         </div>
       </div>
+        );
+        // Split columns mask their scroller with a top scroll-fade, which also dims anything rendered
+        // inside it (the bar is fixed, so it lands in the top 40px fade band). Portal it to body in
+        // split so the fade never darkens the small title.
+        return splitViewActive ? <Portal>{sticky}</Portal> : sticky;
+      })()}
 
       <ScrollWrapper isSplit={splitViewActive} scrollRef={attachNoteScroller}>
         <div
