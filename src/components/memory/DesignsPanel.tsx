@@ -103,6 +103,7 @@ function DesignPreviewTile({ slug, hasPreview }: { slug: string; hasPreview: boo
           tabIndex={-1}
           loading="lazy"
           sandbox="allow-same-origin"
+          scrolling="no"
           className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
           style={{
             width: PREVIEW_WIDTH,
@@ -167,7 +168,7 @@ export function InstalledDesignCard({
               aria-label={`Remove design system ${system.name}`}
               disabled={busy}
               onClick={onRemove}
-              className={ICON_BUTTON}
+              className={cn(ICON_BUTTON, 'delete-hover')}
             >
               <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} />
             </button>
