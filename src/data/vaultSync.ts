@@ -332,7 +332,18 @@ async function flushCanvas(id: string): Promise<void> {
     prevEntities.set(id, e);
     return;
   }
-  const res = await vaultClient.updateCanvas(id, patch);
+  let res: Awaited<ReturnType<typeof vaultClient.updateCanvas>>;
+  try {
+    res = await vaultClient.updateCanvas(id, patch);
+  } catch (err) {
+    // Transient failure (server restart, index rebuild, offline): retry with backoff instead of
+    // dropping the change — otherwise the engine's save dot sticks on "saving" forever.
+    const msg = String(err instanceof Error ? err.message : err);
+    if (!/not found/i.test(msg) && !/\b404\b/.test(msg)) {
+      schedule(`canvas:${id}`, () => flushCanvas(id), 2500);
+    }
+    throw err;
+  }
   applyPathToEntity(id, res.path);
   prevCanvasFingerprints.set(id, fp);
   prevEntities.set(id, { ...e, filePath: res.path });

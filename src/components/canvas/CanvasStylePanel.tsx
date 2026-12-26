@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
 import { EditorBlock, CanvasStyleExt } from '@/data/store';
 import { useCanvasStore } from './CanvasEngineContext';
+import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { useDragState } from '@/lib/canvasDragState';
@@ -871,7 +872,7 @@ export function CanvasStylePanel({
   const hasSelection = selected.length > 0;
   const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
-  const isShapeTool = ['rect', 'ellipse', 'diamond', 'freedraw', 'line', 'arrow'].includes(activeTool);
+  const isShapeTool = isGeoShapeKind(activeTool) || (['freedraw', 'line', 'arrow', 'note'] as string[]).includes(activeTool);
   const showShapeCustomization = hasSelection || isShapeTool;
 
   // ─── Frame / Group selection analysis ──────────────────────

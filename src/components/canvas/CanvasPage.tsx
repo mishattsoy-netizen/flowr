@@ -4,7 +4,7 @@ import { Entity, useStore, generateId, EditorBlock, CanvasStyleExt } from '@/dat
 import { Copy, ArrowUp, ArrowDown, Trash2, PanelRight, Layers, Magnet, Download, Check } from 'lucide-react';
 import { computeGroupBounds } from '@/lib/frameLayout';
 import { CanvasBlock } from './CanvasBlock';
-import { CanvasToolbar, CanvasTool, CanvasGeoTool } from './CanvasToolbar';
+import { CanvasToolbar, CanvasTool } from './CanvasToolbar';
 import { CanvasContextBar } from './CanvasContextBar';
 import { ScreenLayer } from './canvasChrome';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
@@ -45,7 +45,8 @@ import { classifyBindingAt, findBindableBlockAt, sideCenterBinding, nearestBindD
 import { blockOutlineKind } from '@/lib/geometry/binding';
 import { nearestPointOnOutline } from '@/lib/geometry/outline';
 import { getBoundText } from '@/lib/canvas/boundText';
-import type { ArrowBinding } from '@/data/store.types';
+import type { ArrowBinding, GeoShapeKind } from '@/data/store.types';
+import { GEO_DEFAULT_SIZE, STICKY_DEFAULT_SIZE, STICKY_FONT_SIZE, STICKY_STYLE, geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 
 export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: boolean }) {
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
@@ -60,9 +61,9 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const hoveredFrameRef = useRef<string | null>(null);
   const updateEntityMeta = useStore(s => s.updateEntityMeta);
 
-  const [shapeTool, setShapeTool] = useState<CanvasGeoTool>('rect');
+  const [shapeTool, setShapeTool] = useState<GeoShapeKind>('rect');
   useEffect(() => {
-    if (activeTool === 'rect' || activeTool === 'ellipse' || activeTool === 'diamond') setShapeTool(activeTool);
+    if (isGeoShapeKind(activeTool)) setShapeTool(activeTool);
   }, [activeTool]);
   const [canvasBgColor, setCanvasBgColorState] = useState<string>(entity?.canvasBgColor || 'default');
   const [canvasBgOpacity, setCanvasBgOpacityState] = useState<number>(entity?.canvasBgOpacity ?? 1);
@@ -635,6 +636,47 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     history.push(engine.getState().blocks);
   }, [selectedBlocks, updateCanvasBlocks, history, engine]);
 
+  /** Sticky note = 'sticky' shape + an empty bound label that starts in edit mode. */
+  const createStickyAt = useCallback((x: number, y: number, w: number, h: number) => {
+    const stickyId = generateId();
+    const labelId = generateId();
+    addCanvasBlock({
+      id: stickyId, type: 'shape', shapeKind: 'sticky', content: '', canvasId: entity.id,
+      x, y, width: w, height: h,
+      canvasStyleExt: { ...activeStyle, ...STICKY_STYLE },
+    });
+    addCanvasBlock({
+      id: labelId, type: 'text', content: '', canvasId: entity.id, containerId: stickyId,
+      x: x + w / 2, y: y + h / 2, width: 20, height: 26,
+      fontSize: STICKY_FONT_SIZE, textAlign: 'center',
+      canvasStyleExt: { stroke: 'var(--bone-100)' },
+    });
+    setSelectedIds(new Set([stickyId]));
+    history.push(engine.getState().blocks);
+    setEditingTextId(labelId);
+    setActiveTool('select');
+  }, [addCanvasBlock, entity.id, activeStyle, history, engine]);
+
+  /** Tab / Shift+Tab with a sticky selected: drops a new note beside it and starts typing. */
+  const handleStickyTab = useCallback((dir: 1 | -1): boolean => {
+    if (selectedBlocks.length !== 1) return false;
+    const cur = selectedBlocks[0];
+    if (cur.type !== 'shape' || cur.shapeKind !== 'sticky') return false;
+    const w = cur.width ?? STICKY_DEFAULT_SIZE.w;
+    const h = cur.height ?? STICKY_DEFAULT_SIZE.h;
+    createStickyAt((cur.x ?? 0) + dir * (w + 16), cur.y ?? 0, w, h);
+    return true;
+  }, [selectedBlocks, createStickyAt]);
+
+  /** Context bar shape-type menu: switch geo kind keeping size, label and bindings. */
+  const handleShapeKindChange = useCallback((kind: GeoShapeKind) => {
+    const targets = selectedBlocks.filter(b => b.type === 'shape' && isGeoShapeKind(b.shapeKind));
+    if (targets.length === 0) return;
+    targets.forEach(b => updateCanvasBlock(b.id, { shapeKind: kind }));
+    setShapeTool(kind);
+    history.push(engine.getState().blocks);
+  }, [selectedBlocks, updateCanvasBlock, history, engine]);
+
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
     selectedIds.forEach(id => deleteCanvasBlock(id));
@@ -1028,7 +1070,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   }, [selectedBlocks, selectionBoundingBox, viewport, updateCanvasBlocks, commitHistory]);
 
   useEffect(() => {
-    const isShapeTool = ['rect', 'ellipse', 'diamond', 'freedraw', 'line', 'arrow'].includes(activeTool);
+    const isShapeTool = isGeoShapeKind(activeTool) || ['freedraw', 'line', 'arrow', 'note'].includes(activeTool);
     if (selectedIds.size > 0 || isShapeTool) {
       setShowStylePanel(true);
     }
@@ -1053,6 +1095,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     handleGroup,
     handleUngroup,
     handleDuplicateSelection,
+    onStickyTab: handleStickyTab,
   });
 
   // Active Click-and-Flow dynamic path engine tracker
@@ -1408,8 +1451,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       return;
     }
 
-    const SHAPE_TOOLS = ['rect', 'ellipse', 'diamond', 'freedraw', 'frame'];
-    if (SHAPE_TOOLS.includes(activeTool) && e.button === 0) {
+    const DRAW_TOOLS: string[] = [...Object.keys(GEO_DEFAULT_SIZE), 'freedraw', 'frame', 'note'];
+    if (DRAW_TOOLS.includes(activeTool) && e.button === 0) {
       // Starting a new shape drops any existing selection, same as starting an arrow.
       setSelectedIds(prev => (prev.size > 0 ? new Set() : prev));
       const { x, y } = screenToCanvas(e.clientX, e.clientY);
@@ -1481,25 +1524,41 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
           });
           setSelectedIds(new Set([newBlockId]));
           history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
-        } else if (!isPoint) {
+        } else if (kind === 'note') {
+          // Sticky note: click = default size centred on the cursor, drag = sized; opens its text editor.
+          const dw = isPoint ? STICKY_DEFAULT_SIZE.w : Math.max(finalW, 80);
+          const dh = isPoint ? STICKY_DEFAULT_SIZE.h : Math.max(finalH, 60);
+          const nx = isPoint ? currentShape.startX - dw / 2 : finalX;
+          const ny = isPoint ? currentShape.startY - dh / 2 : finalY;
+          createStickyAt(nx, ny, dw, dh);
+        } else if (!isPoint || isGeoShapeKind(kind)) {
           const newBlockId = generateId();
+          // Click-to-create (no drag): any geo shape lands at its default size, centred on the click.
+          let bx = finalX, by = finalY;
+          let bw2 = Math.max(finalW, 20), bh2 = Math.max(finalH, 20);
+          if (isPoint && isGeoShapeKind(kind)) {
+            const def = GEO_DEFAULT_SIZE[kind];
+            bw2 = def.w; bh2 = def.h;
+            bx = currentShape.startX - bw2 / 2;
+            by = currentShape.startY - bh2 / 2;
+          }
           // A shape drawn fully inside a section joins it immediately (same rule as
           // handleDragCommit) — otherwise it wouldn't clip or move with the section
           // until its first drag.
-          const bw = isLineish ? 0 : Math.max(finalW, 20);
-          const bh = isLineish ? 0 : Math.max(finalH, 20);
+          const bw = isLineish ? 0 : bw2;
+          const bh = isLineish ? 0 : bh2;
           let parentId: string | undefined;
           if (!isLineish) {
             const frames = engine.getState().blocks.filter(b => b.canvasId === entity.id && b.type === 'frame');
             for (const f of frames) {
               const fx = f.x ?? 0, fy = f.y ?? 0, fw = f.width ?? 0, fh = f.height ?? 0;
-              if (finalX >= fx && finalY >= fy && finalX + bw <= fx + fw && finalY + bh <= fy + fh) { parentId = f.id; break; }
+              if (bx >= fx && by >= fy && bx + bw <= fx + fw && by + bh <= fy + fh) { parentId = f.id; break; }
             }
           }
           addCanvasBlock({
             id: newBlockId, type: 'shape', content: '', canvasId: entity.id,
             shapeKind: kind as any,
-            x: isLineish ? 0 : finalX, y: isLineish ? 0 : finalY,
+            x: isLineish ? 0 : bx, y: isLineish ? 0 : by,
             width: bw,
             height: bh,
             points: isLineish ? currentShape.points : undefined,
@@ -1727,7 +1786,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
               ? 'grab'
               : activeTool === 'eraser'
                 ? 'cell'
-                : ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'freedraw', 'text', 'frame'].includes(activeTool)
+                : (isGeoShapeKind(activeTool) || ['arrow', 'line', 'freedraw', 'text', 'frame', 'note'].includes(activeTool))
                   ? 'crosshair'
                   : undefined,
             backgroundColor: resolvedBgColor,
@@ -1814,39 +1873,51 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   hoverBindTargetId={hoverBindTargetId}
                 />
 
-                {drawingShape && (
-                  <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-[4998]">
-                    {(['rect', 'frame'].includes(drawingShape.kind)) && (
-                      <rect x={drawingShape.x} y={drawingShape.y} width={drawingShape.w} height={drawingShape.h}
-                        fill={activeStyle.fill || '#ffffff'} fillOpacity={activeStyle.fillOpacity ?? 1}
-                        stroke={activeStyle.stroke || '#ffffff'} strokeWidth={activeStyle.strokeWidth ?? 2}
-                        strokeDasharray={activeStyle.strokeStyle === 'dashed' ? '4 3' : activeStyle.strokeStyle === 'dotted' ? '1 2' : undefined}
-                        rx={drawingShape.kind === 'frame' ? 0 : getCornerRadius(activeStyle.roundCorners, drawingShape.w, drawingShape.h)} />
-                    )}
-                    {(drawingShape.kind === 'ellipse') && (
-                      <ellipse cx={drawingShape.x + drawingShape.w / 2} cy={drawingShape.y + drawingShape.h / 2}
-                        rx={drawingShape.w / 2} ry={drawingShape.h / 2}
-                        fill={activeStyle.fill || '#ffffff'} fillOpacity={activeStyle.fillOpacity ?? 1}
-                        stroke={activeStyle.stroke || '#ffffff'} strokeWidth={activeStyle.strokeWidth ?? 2}
-                        strokeDasharray={activeStyle.strokeStyle === 'dashed' ? '4 3' : activeStyle.strokeStyle === 'dotted' ? '1 2' : undefined} />
-                    )}
-                    {(drawingShape.kind === 'diamond') && (() => {
-                      const { x, y, w, h } = drawingShape;
-                      const r = getCornerRadius(activeStyle.roundCorners, w, h);
-                      return <path d={getDiamondSvgPath(x, y, w, h, r)}
-                        fill={activeStyle.fill || '#ffffff'} fillOpacity={activeStyle.fillOpacity ?? 1}
-                        stroke={activeStyle.stroke || '#ffffff'} strokeWidth={activeStyle.strokeWidth ?? 2}
-                        strokeDasharray={activeStyle.strokeStyle === 'dashed' ? '4 3' : activeStyle.strokeStyle === 'dotted' ? '1 2' : undefined} />;
-                    })()}
-                    {(['line', 'arrow', 'freedraw'].includes(drawingShape.kind)) && drawingShape.points.length > 1 && (
-                      <path d={drawingShape.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ')}
-                        fill="none" stroke={resolveArrowStroke(activeStyle)} strokeWidth={activeStyle.strokeWidth ?? 2}
-                        strokeDasharray={activeStyle.strokeStyle === 'dashed' ? '4 3' : activeStyle.strokeStyle === 'dotted' ? '1 2' : undefined} strokeLinecap="round" strokeLinejoin="round" />
-                    )}
-                  </svg>
-                )}
-
-
+                {drawingShape && (() => {
+                  const ds = drawingShape;
+                  const isNote = ds.kind === 'note';
+                  const kind = isNote ? 'sticky' : ds.kind;
+                  const style = isNote ? { ...activeStyle, ...STICKY_STYLE } : activeStyle;
+                  const f = style.fill || '#ffffff';
+                  const fop = style.fillOpacity ?? 1;
+                  const st = style.stroke || '#ffffff';
+                  const sw = style.strokeWidth ?? 2;
+                  const dash = style.strokeStyle === 'dashed' ? '4 3' : style.strokeStyle === 'dotted' ? '1 2' : undefined;
+                  const geoPreview = isGeoShapeKind(kind) || kind === 'sticky';
+                  return (
+                    <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-[4998]">
+                      {ds.kind === 'frame' && (
+                        <rect x={ds.x} y={ds.y} width={ds.w} height={ds.h}
+                          fill={f} fillOpacity={fop} stroke={st} strokeWidth={sw} strokeDasharray={dash} rx={0} />
+                      )}
+                      {geoPreview && kind === 'ellipse' && (
+                        <ellipse cx={ds.x + ds.w / 2} cy={ds.y + ds.h / 2} rx={ds.w / 2} ry={ds.h / 2}
+                          fill={f} fillOpacity={fop} stroke={st} strokeWidth={sw} strokeDasharray={dash} />
+                      )}
+                      {geoPreview && kind === 'pill' && (
+                        <rect x={ds.x} y={ds.y} width={ds.w} height={ds.h}
+                          rx={Math.min(ds.w, ds.h) / 2} ry={Math.min(ds.w, ds.h) / 2}
+                          fill={f} fillOpacity={fop} stroke={st} strokeWidth={sw} strokeDasharray={dash} />
+                      )}
+                      {geoPreview && kind !== 'ellipse' && kind !== 'pill' && (() => {
+                        const r = kind === 'sticky' ? Math.min(12, ds.w * 0.12) : getCornerRadius(style.roundCorners, ds.w, ds.h);
+                        return (
+                          <g>
+                            <path d={geoPathData(kind, ds.x, ds.y, ds.w, ds.h, r)} fill={f} fillOpacity={fop} stroke={st} strokeWidth={sw} strokeDasharray={dash} strokeLinejoin="round" />
+                            {geoOverlayPaths(kind, ds.x, ds.y, ds.w, ds.h).map((d, i) => (
+                              <path key={i} d={d} fill="none" stroke={st} strokeWidth={sw} strokeDasharray={dash} />
+                            ))}
+                          </g>
+                        );
+                      })()}
+                      {(['line', 'arrow', 'freedraw'].includes(ds.kind)) && ds.points.length > 1 && (
+                        <path d={ds.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ')}
+                          fill="none" stroke={resolveArrowStroke(activeStyle)} strokeWidth={activeStyle.strokeWidth ?? 2}
+                          strokeDasharray={activeStyle.strokeStyle === 'dashed' ? '4 3' : activeStyle.strokeStyle === 'dotted' ? '1 2' : undefined} strokeLinecap="round" strokeLinejoin="round" />
+                      )}
+                    </svg>
+                  );
+                })()}
 
                 {multiSelect.selectionRect && (
                   <svg className="absolute inset-0 pointer-events-none w-full h-full overflow-visible z-[4999]">
@@ -1939,6 +2010,29 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                   onRotateStart={handleGroupRotateStart}
                 />
 
+                {/* Sticky clone handle: one click drops a copy at +28/+28 and selects it */}
+                {activeTool === 'select' && selectionBoundingBox && selectedBlocks.length === 1
+                  && selectedBlocks[0].type === 'shape' && selectedBlocks[0].shapeKind === 'sticky' && (() => {
+                  const bb = selectionBoundingBox;
+                  return (
+                    <button
+                      type="button"
+                      aria-label="Clone note"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const newIds = duplicateBlocks([selectedBlocks[0].id], { dx: 28, dy: 28 });
+                        if (newIds.length > 0) setSelectedIds(new Set([newIds[0]]));
+                        history.push(engine.getState().blocks);
+                      }}
+                      className="absolute z-[5002] flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--bone-15)] bg-panel text-[var(--bone-70)] shadow-[0_4px_12px_rgba(0,0,0,0.2)] transition-colors duration-150 hover:border-[var(--brand-blue)] hover:text-[var(--bone-100)]"
+                      style={{ left: bb.x + bb.w, top: bb.y + bb.h, transform: `translate(-50%, -50%) scale(${1 / viewport.scale})` }}
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  );
+                })()}
+
                 {selectionBoundingBox && selectedBlocks.length > 0 && activeTool === 'select'
                   && !editingTextId && !editingBlockId && selectedPointIndex == null && !drawingShape && (() => {
                   // Portal to <body>: inside the scaled canvas subtree the bar would paint under the
@@ -1967,6 +2061,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                         onLayerOrder={handleLayerOrder}
                         onDelete={handleDeleteSelection}
                         onToggleStyle={() => setShowStylePanel(v => !v)}
+                        onShapeKind={handleShapeKindChange}
                       />
                     </ScreenLayer>
                   );

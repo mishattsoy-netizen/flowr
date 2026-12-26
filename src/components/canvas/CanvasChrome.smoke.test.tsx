@@ -80,6 +80,7 @@ const barProps = {
   onLayerOrder: noop,
   onDelete: noop,
   onToggleStyle: noop,
+  onShapeKind: noop,
 };
 
 describe('CanvasContextBar (contextual style bar above the selection)', () => {
@@ -96,6 +97,13 @@ describe('CanvasContextBar (contextual style bar above the selection)', () => {
   it('shows the text size control with the current size when a text block is selected', () => {
     const html = renderToStaticMarkup(<CanvasContextBar {...barProps} selected={[textBlock]} />);
     expect(html).toContain('aria-label="Text size: 28"');
+  });
+
+  it('shape-type control appears for a single geo shape (S3), not for multi-selection', () => {
+    const single = renderToStaticMarkup(<CanvasContextBar {...barProps} />);
+    expect(single).toContain('aria-label="Shape type: Rectangle"');
+    const multi = renderToStaticMarkup(<CanvasContextBar {...barProps} selected={[shapeBlock, { ...shapeBlock, id: 'S2' } as EditorBlock]} />);
+    expect(multi).not.toContain('Shape type:');
   });
 
   it('lock button reflects an all-locked selection', () => {

@@ -2,27 +2,22 @@
 
 import React, { useRef, useState } from 'react';
 import {
-  MousePointer2, Hand, Square, Circle, Diamond,
+  MousePointer2, Hand, StickyNote,
   MoveUpRight, Minus, Pencil, Type, Image as ImageIcon,
   Frame, Eraser, Undo2, Redo2, ChevronDown, Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
+import type { GeoShapeKind } from '@/data/store.types';
 import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
+import { GEO_SHAPES, geoLabel, isGeoShapeKind } from '@/lib/canvas/geoShapes';
+import { GeoIcon } from './GeoIcon';
 import { AnchoredPopover, ChromeButton, ChromeDivider } from './canvasChrome';
 
 export type CanvasTool =
   | 'select' | 'move'
-  | 'rect' | 'ellipse' | 'diamond' | 'arrow' | 'line' | 'freedraw'
+  | GeoShapeKind | 'arrow' | 'line' | 'freedraw' | 'note'
   | 'text' | 'image' | 'frame' | 'eraser';
-
-export type CanvasGeoTool = 'rect' | 'ellipse' | 'diamond';
-
-export const GEO_TOOLS: { id: CanvasGeoTool; Icon: typeof Square; label: string; shortcut: string }[] = [
-  { id: 'rect', Icon: Square, label: 'Rectangle', shortcut: 'R' },
-  { id: 'ellipse', Icon: Circle, label: 'Ellipse', shortcut: 'O' },
-  { id: 'diamond', Icon: Diamond, label: 'Diamond', shortcut: 'D' },
-];
 
 const PEN_LABELS: Record<string, string> = { thin: 'Thin', medium: 'Medium', bold: 'Bold' };
 
@@ -30,7 +25,7 @@ export interface CanvasToolbarProps {
   activeTool: CanvasTool;
   setActiveTool: (tool: CanvasTool) => void;
   /** Last-used geo shape — the shape button draws this until the picker changes it. */
-  shapeTool: CanvasGeoTool;
+  shapeTool: GeoShapeKind;
   /** Current pen / stroke width preset (shared with the style panel's Weight control). */
   strokeWidth: number;
   strokeColor?: string;
@@ -61,9 +56,9 @@ export function CanvasToolbar({
   const shapeAnchorRef = useRef<HTMLButtonElement>(null);
   const penAnchorRef = useRef<HTMLButtonElement>(null);
 
-  const geoActive = activeTool === 'rect' || activeTool === 'ellipse' || activeTool === 'diamond';
-  const currentGeo = geoActive ? (activeTool as CanvasGeoTool) : shapeTool;
-  const ActiveGeoIcon = GEO_TOOLS.find((g) => g.id === currentGeo)?.Icon ?? Square;
+  const geoActive = isGeoShapeKind(activeTool);
+  const currentGeo: GeoShapeKind = geoActive ? (activeTool as GeoShapeKind) : shapeTool;
+  const currentMeta = GEO_SHAPES.find((g) => g.id === currentGeo);
   const penPreset = strokeWidthToPreset(strokeWidth);
 
   return (
@@ -87,12 +82,12 @@ export function CanvasToolbar({
       {/* Shape tool with picker ▾ */}
       <div className="flex items-center">
         <ChromeButton
-          label={`${GEO_TOOLS.find((g) => g.id === currentGeo)?.label ?? 'Shape'} (${GEO_TOOLS.find((g) => g.id === currentGeo)?.shortcut ?? 'R'})`}
+          label={`${geoLabel(currentGeo)}${currentMeta?.shortcut ? ` (${currentMeta.shortcut})` : ''}`}
           active={geoActive}
           onClick={() => setActiveTool(currentGeo)}
           className="rounded-r-[5px]"
         >
-          <ActiveGeoIcon className="w-4 h-4 text-[var(--bone-100)]" />
+          <GeoIcon kind={currentGeo} className="w-4 h-4 text-[var(--bone-100)]" />
         </ChromeButton>
         <button
           ref={shapeAnchorRef}
@@ -151,6 +146,9 @@ export function CanvasToolbar({
 
       <ChromeDivider />
 
+      <ChromeButton label="Sticky note (N)" active={activeTool === 'note'} onClick={() => setActiveTool('note')}>
+        <StickyNote className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
       <ChromeButton label="Text (T)" active={activeTool === 'text'} onClick={() => setActiveTool('text')}>
         <Type className="w-4 h-4 text-[var(--bone-100)]" />
       </ChromeButton>
@@ -220,8 +218,8 @@ export function CanvasToolbar({
         align="center"
       >
         <div className="flowr-menu-label">Shapes</div>
-        <div className="grid grid-cols-3 gap-1 p-1 pt-0">
-          {GEO_TOOLS.map(({ id, Icon, label, shortcut }) => {
+        <div className="grid grid-cols-5 gap-1 p-1 pt-0">
+          {GEO_SHAPES.map(({ id, label, shortcut }) => {
             const selected = currentGeo === id;
             return (
               <button
@@ -229,21 +227,21 @@ export function CanvasToolbar({
                 type="button"
                 role="menuitemradio"
                 aria-checked={selected}
-                aria-label={`${label} (${shortcut})`}
+                aria-label={`${label}${shortcut ? ` (${shortcut})` : ''}`}
                 title={label}
                 onClick={() => {
                   setActiveTool(id);
                   setMenu(null);
                 }}
                 className={cn(
-                  'flex h-[40px] w-[42px] items-center justify-center rounded-[8px] border cursor-pointer',
+                  'flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border cursor-pointer',
                   'transition-[background-color,border-color,color] duration-150 ease-in-out',
                   selected
                     ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
                     : 'border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
                 )}
               >
-                <Icon className="w-4 h-4" />
+                <GeoIcon kind={id} className="w-4 h-4" />
               </button>
             );
           })}

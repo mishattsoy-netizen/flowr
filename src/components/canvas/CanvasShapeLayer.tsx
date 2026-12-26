@@ -5,7 +5,8 @@ import { useCanvasStore, useCanvasEngineApi } from './CanvasEngineContext';
 import { useMemo, useRef, useEffect } from 'react';
 import { useDrag } from '@/hooks/useDrag';
 import { activeDragOffsets } from '@/lib/canvasDragState';
-import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
+import { getCornerRadius } from '@/lib/geometry/outline';
+import { geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { byZIndexAscending } from '@/lib/canvas/zOrder';
 import type { CanvasTool } from './CanvasToolbar';
 
@@ -72,14 +73,45 @@ function ShapeEl({ block, isSelected, activeTool, onPointerDown, onContextMenu }
     onContextMenu,
   };
 
-  if (block.shapeKind === 'rect') {
+  const kind = block.shapeKind ?? 'rect';
+  if (kind === 'rect') {
     return <rect x={x} y={y} width={w} height={h} rx={r} ry={r} {...sharedProps} />;
   }
-  if (block.shapeKind === 'ellipse') {
+  if (kind === 'ellipse') {
     return <ellipse cx={x + w/2} cy={y + h/2} rx={w/2} ry={h/2} {...sharedProps} />;
   }
-  if (block.shapeKind === 'diamond') {
-    return <path d={getDiamondSvgPath(x, y, w, h, r)} {...sharedProps} />;
+  if (kind === 'pill') {
+    const pr = Math.min(w, h) / 2;
+    return <rect x={x} y={y} width={w} height={h} rx={pr} ry={pr} {...sharedProps} />;
+  }
+  if (kind === 'sticky') {
+    const sr = Math.min(12, w * 0.12);
+    return <rect x={x} y={y} width={w} height={h} rx={sr} ry={sr} {...sharedProps} />;
+  }
+  // Every other geo kind: one filled path + optional stroke-only detail lines (x-box, check, cylinder lip).
+  if (block.shapeKind === 'diamond' || isGeoShapeKind(block.shapeKind)) {
+    const overlays = geoOverlayPaths(kind, x, y, w, h);
+    if (overlays.length === 0) return <path d={geoPathData(kind, x, y, w, h, r)} {...sharedProps} />;
+    return (
+      <g>
+        <path d={geoPathData(kind, x, y, w, h, r)} {...sharedProps} />
+        {overlays.map((d, i) => (
+          <path
+            key={i}
+            d={d}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeOpacity={style.strokeOpacity ?? 1}
+            strokeDasharray={da}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={opacity}
+            style={{ pointerEvents: 'none' }}
+          />
+        ))}
+      </g>
+    );
   }
 
   return null;

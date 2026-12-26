@@ -5,6 +5,9 @@ import {
   ArrowDown, ArrowUp, Check, ChevronDown, Copy, Lock, LockOpen, SlidersHorizontal, Trash2, Type,
 } from 'lucide-react';
 import type { EditorBlock } from '@/data/store';
+import type { GeoShapeKind } from '@/data/store.types';
+import { GEO_SHAPES, geoLabel, isGeoShapeKind } from '@/lib/canvas/geoShapes';
+import { GeoIcon } from './GeoIcon';
 import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
 import { cn } from '@/lib/utils';
 import { AnchoredPopover, ChromeButton, ChromeDivider } from './canvasChrome';
@@ -57,6 +60,8 @@ interface CanvasContextBarProps {
   onLayerOrder: (dir: 'front' | 'back') => void;
   onDelete: () => void;
   onToggleStyle: () => void;
+  /** Switch the selected geo shape's type, keeping its size, text and bindings. */
+  onShapeKind: (kind: GeoShapeKind) => void;
 }
 
 function CustomSizeRow({ onApply }: { onApply: (size: number) => void }) {
@@ -91,9 +96,10 @@ function CustomSizeRow({ onApply }: { onApply: (size: number) => void }) {
 export function CanvasContextBar({
   selected, styleOpen,
   onFill, onStroke, onStrokeWidth, onFontSize,
-  onToggleLock, onDuplicate, onLayerOrder, onDelete, onToggleStyle,
+  onToggleLock, onDuplicate, onLayerOrder, onDelete, onToggleStyle, onShapeKind,
 }: CanvasContextBarProps) {
-  const [menu, setMenu] = useState<'color' | 'weight' | 'text' | null>(null);
+  const [menu, setMenu] = useState<'shape' | 'color' | 'weight' | 'text' | null>(null);
+  const shapeAnchorRef = useRef<HTMLButtonElement>(null);
   const colorAnchorRef = useRef<HTMLButtonElement>(null);
   const weightAnchorRef = useRef<HTMLButtonElement>(null);
   const textAnchorRef = useRef<HTMLButtonElement>(null);
@@ -109,6 +115,10 @@ export function CanvasContextBar({
   const textSize = textBlocks[0]?.fontSize ?? 20;
   const hasText = textBlocks.length > 0;
   const allLocked = selected.length > 0 && selected.every((b) => b.canvasStyleExt?.locked);
+  const shapeKind: GeoShapeKind | null =
+    selected.length === 1 && selected[0].type === 'shape' && isGeoShapeKind(selected[0].shapeKind)
+      ? (selected[0].shapeKind as GeoShapeKind)
+      : null;
 
   const closeMenu = () => setMenu(null);
 
@@ -120,6 +130,29 @@ export function CanvasContextBar({
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
+      {/* Shape type (single geo shape): switches kind keeping size, text and bindings */}
+      {shapeKind && (
+        <button
+          ref={shapeAnchorRef}
+          type="button"
+          aria-label={`Shape type: ${geoLabel(shapeKind)}`}
+          aria-haspopup="menu"
+          aria-expanded={menu === 'shape'}
+          title="Shape type"
+          onClick={() => setMenu((m) => (m === 'shape' ? null : 'shape'))}
+          className={cn(
+            'group flex h-[30px] items-center gap-0.5 rounded-[8px] border px-1.5 cursor-pointer',
+            'transition-[background-color,border-color,color] duration-150 ease-in-out',
+            menu === 'shape'
+              ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]'
+              : 'border-transparent hover:bg-[var(--hover-bg)]',
+          )}
+        >
+          <GeoIcon kind={shapeKind} className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+          <ChevronDown className="w-3 h-3 text-[var(--bone-60)] group-hover:text-[var(--bone-100)]" aria-hidden />
+        </button>
+      )}
+
       {/* Colour: fill + stroke swatches */}
       <button
         ref={colorAnchorRef}
@@ -221,6 +254,38 @@ export function CanvasContextBar({
       >
         <Trash2 className="w-3.5 h-3.5 text-[var(--color-danger)]" />
       </ChromeButton>
+
+      {/* Shape-type popover */}
+      {shapeKind && (
+        <AnchoredPopover anchor={shapeAnchorRef.current} open={menu === 'shape'} onClose={closeMenu} label="Shape type" align="start">
+          <div className="flowr-menu-label">Shape</div>
+          <div className="grid grid-cols-5 gap-1 p-1 pt-0">
+            {GEO_SHAPES.map(({ id, label, shortcut }) => {
+              const isCurrent = shapeKind === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isCurrent}
+                  aria-label={`${label}${shortcut ? ` (${shortcut})` : ''}`}
+                  title={label}
+                  onClick={() => { onShapeKind(id); closeMenu(); }}
+                  className={cn(
+                    'flex h-[38px] w-[38px] items-center justify-center rounded-[8px] border cursor-pointer',
+                    'transition-[background-color,border-color,color] duration-150 ease-in-out',
+                    isCurrent
+                      ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
+                      : 'border-transparent text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+                  )}
+                >
+                  <GeoIcon kind={id} className="w-4 h-4" />
+                </button>
+              );
+            })}
+          </div>
+        </AnchoredPopover>
+      )}
 
       {/* Colour popover: fill + stroke quick swatches */}
       <AnchoredPopover anchor={colorAnchorRef.current} open={menu === 'color'} onClose={closeMenu} label="Colour" align="start">

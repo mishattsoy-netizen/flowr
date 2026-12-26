@@ -35,7 +35,10 @@ import {
   ArrowUp,
   ArrowDown,
   Edit2,
+  StickyNote,
 } from 'lucide-react';
+import { GeoIcon } from './GeoIcon';
+import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
 
 interface Props {
   canvasId: string;
@@ -58,15 +61,12 @@ interface DragTargetState {
 function getBlockIcon(b: EditorBlock) {
   if (b.type === 'frame') return <Frame className="w-3.5 h-3.5 stroke-[2]" />;
   if (b.type === 'shape') {
-    switch (b.shapeKind) {
-      case 'ellipse': return <Circle className="w-3.5 h-3.5" />;
-      case 'diamond': return <Diamond className="w-3.5 h-3.5" />;
-      case 'arrow': return <MoveUpRight className="w-3.5 h-3.5" />;
-      case 'line': return <Minus className="w-3.5 h-3.5" />;
-      case 'freedraw': return <Pencil className="w-3.5 h-3.5" />;
-      case 'rect':
-      default: return <Square className="w-3.5 h-3.5" />;
-    }
+    if (b.shapeKind === 'sticky') return <StickyNote className="w-3.5 h-3.5" />;
+    if (b.shapeKind === 'arrow') return <MoveUpRight className="w-3.5 h-3.5" />;
+    if (b.shapeKind === 'line') return <Minus className="w-3.5 h-3.5" />;
+    if (b.shapeKind === 'freedraw') return <Pencil className="w-3.5 h-3.5" />;
+    if (isGeoShapeKind(b.shapeKind)) return <GeoIcon kind={b.shapeKind} className="w-3.5 h-3.5" />;
+    return <Square className="w-3.5 h-3.5" />;
   }
   if (b.type === 'text') return <Type className="w-3.5 h-3.5 font-bold" />;
   if (b.type === 'image') return <ImageIcon className="w-3.5 h-3.5" />;

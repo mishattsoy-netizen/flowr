@@ -59,7 +59,12 @@ export type BlockType =
 /** @deprecated Use 'frame' instead. Migrated on canvas load. */
 export type DeprecatedSectionType = 'section';
 
-export type ShapeKind = 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow' | 'freedraw';
+export type GeoShapeKind =
+  | 'rect' | 'ellipse' | 'diamond' | 'pill' | 'triangle' | 'pentagon' | 'hexagon' | 'octagon'
+  | 'star' | 'parallelogram' | 'trapezoid' | 'cylinder' | 'document' | 'bubble' | 'cloud'
+  | 'heart' | 'block-arrow' | 'x-box' | 'check-box';
+
+export type ShapeKind = GeoShapeKind | 'sticky' | 'line' | 'arrow' | 'freedraw';
 
 export interface ArrowBinding {
   blockId: string;

@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1 + S2 shipped (engine core + format v2 + chrome v2) — S3 next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1 + S2 + S3 shipped — S4 (connectors v2) next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,25 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 + S2 shipped same day)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1 + S2 + S3 shipped)
+
+**S3 (shape set) shipped.** `src/lib/canvas/geoShapes.ts` = the single source for the geo set:
+`GEO_SHAPES` (19 kinds: rect, ellipse, diamond, pill, triangle, pentagon, hexagon, octagon, star,
+parallelogram, trapezoid, cylinder, document, speech bubble, cloud, heart, block arrow, X box, check
+box), `geoPathData()` (SVG path inside the box for every kind), `geoOverlayPaths()` (x-box
+diagonals, check mark, cylinder lip), `GEO_DEFAULT_SIZE` (click-to-create sizes) and the sticky
+defaults. `GeoIcon` renders any kind as a 20×20 glyph (toolbar button, picker grid, context-bar
+shape-type menu, layers panel icons). `CanvasShapeLayer` draws all kinds; `CanvasToolbar` shape
+picker is a 5-column grid of all 19; the contextual style bar gained a **shape-type button ▾**
+(single geo shape → switch kind keeping size, label and bindings). **Click-to-create**: with a
+geo tool active a plain click drops the shape at its default size centred on the cursor. **Sticky
+notes**: `shapeKind: 'sticky'` (amber card `STICKY_STYLE`) + an empty bound label that opens in
+edit mode right away; the new **Sticky note** tool (`N`, `note`) click-creates a 180×120 note
+(drag sizes it); labels wrap inside the note, grow the note's height via the bound-label
+`containerGrowsTo` path, double-click edits; **clone handle** (round button on the selected
+note's bottom-right corner) drops a copy at +28/+28; **Tab / Shift+Tab** with a note selected
+spawns the next note beside it and starts typing. `vaultSync.flushCanvas` now retries a failed
+canvas PATCH (backoff 2.5 s) instead of leaving the save dot on "saving" forever.
 
 **S2 (chrome v2) shipped.** One floating bottom pill (`CanvasToolbar`) holds tools + shape
 picker (`▾` grid) + pen presets (`▾` popover: Thin/Medium/Bold with live line preview) + zoom ·
@@ -142,8 +160,8 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Draw / pen (P) | T E | ✅ | freedraw; see G for quality |
 | Text (T) | T E | ✅ | |
 | Sticky note | T E | ❌ | no note tool; see F |
-| Shape picker ▾ grid (full geo set) | T E | 🟡 | grid popover on the shape tool ▾ (S2); only 3 geo shapes until S3 |
-| Click-to-create at default size (shape tool click, no drag) | T | ❌ | drag-only today |
+| Shape picker ▾ grid (full geo set) | T E | ✅ | 5-column grid of all 19 geo kinds (S3) |
+| Click-to-create at default size (shape tool click, no drag) | T | ✅ | geo shapes + sticky (S3) |
 | Eraser (E) | T E | ✅ | |
 | Highlighter | T | ❌ | |
 | Laser pointer | E T | ⏭ | nice-to-have |
@@ -182,11 +200,11 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
 | Rectangle (rounded default), ellipse, diamond | T E | ✅ | |
-| full geo set: oval/pill, triangle, pentagon, hexagon, octagon, star, rhombus ×2, trapezoid, block arrows ×4, cloud, heart, x-box, check-box | T | ❌ | our spec (F) also wants cylinder, document, speech bubble, cloud, parallelogram |
+| full geo set: oval/pill, triangle, pentagon, hexagon, octagon, star, rhombus ×2, trapezoid, block arrows ×4, cloud, heart, x-box, check-box | T | 🟡 | 19 kinds shipped (S3): rect, ellipse, diamond, pill, triangle, pentagon, hexagon, octagon, star, parallelogram, trapezoid, cylinder, document, speech bubble, cloud, heart, block arrow (right only), X box, check box. Open: arrow directions ×4, hand-drawn roughness, rounded-corner variants per shape |
 | Label inside any geo, auto-contrast, wrap | T E | 🟡 | bound text works; overflow grow/clamp ❌ |
-| Switch geo type of a selected shape, keeping size + text | T | ❌ | |
+| Switch geo type of a selected shape, keeping size + text | T | ✅ | context bar shape-type button ▾ (S3); keeps size, label, bindings |
 | Checkbox toggle by clicking the label (x-box/check-box) | T | ⏭ | |
-| Text auto-resize when label outgrows the shape (growY) | T | ❌ | |
+| Text auto-resize when label outgrows the shape (growY) | T | ✅ | bound-label `containerGrowsTo` grows the shape height (verified on a sticky: 120 → 249) |
 | Click / double-click enters label editing | T E | ✅ | |
 | Dynamic resize mode (shape vs scale) | T | ⏭ | |
 
@@ -209,12 +227,12 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 ### F. Sticky notes (new shape type)
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Note tool: click places a note, typing starts immediately | T E | ❌ | |
-| Auto-size note to content (grow, wrap at width) | T | ❌ | |
-| Note palette colours, dark-aware | T E | ❌ | |
-| Clone handles (drag copy handle) | T | ❌ | |
-| Adjacent snapping between notes | T | ❌ | |
-| Tab / Shift+Tab to move between notes | T | ❌ | |
+| Note tool: click places a note, typing starts immediately | T E | ✅ | Sticky note tool (N) → `shapeKind: 'sticky'` + bound label in edit mode (S3) |
+| Auto-size note to content (grow, wrap at width) | T | ✅ | wraps at width, height grows (S3); shrink-on-delete not wired |
+| Note palette colours, dark-aware | T E | 🟡 | amber default + fill swatches from the context bar (S3); a dedicated note palette row is open |
+| Clone handles (drag copy handle) | T | 🟡 | round clone handle on the selected note's corner — click drops a copy at +28/+28 (S3); drag-copy not wired |
+| Adjacent snapping between notes | T | ❌ | open — notes move independently for now |
+| Tab / Shift+Tab to move between notes | T | ✅ | spawns the next note beside the selected one and starts typing (S3) |
 
 ### G. Draw / pen
 | Capability | Ref | Status | Notes |
@@ -281,7 +299,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Font size, text align, text colour | T E | ✅ | |
 | Colour picker palette (fill + stroke swatches, custom colour) | T E | ✅ | `ColorPickerPopover` (554 LOC) |
 | **Contextual style bar floating above the selection** (the tldraw feel) | F T | ✅ | `CanvasContextBar` (S2): colour fill+stroke, weight, text size (+custom), lock, duplicate, z-order, style-panel toggle, delete — portal layer above the panels |
-| Shape-type dropdown inside the style bar | F T | ❌ | arrives with switch-geo-type in S3 |
+| Shape-type dropdown inside the style bar | F T | ✅ | shape-type button ▾ on the contextual bar (S3) |
 | Copy styles / paste styles (Ctrl+Alt+C / V) | E | ❌ | |
 | Draw-tool defaults remembered: last used style becomes next shape's style | T E | 🟡 | verify per-tool defaults |
 | Canvas background colour + pattern (none/grid/dots) + opacity | F E | ✅ | |

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { EditorBlock } from '@/data/store';
 import { getCanvasEngine } from '@/lib/canvas/engine/registry';
 import type { CanvasTool } from '@/components/canvas/CanvasToolbar';
@@ -22,6 +22,8 @@ export interface UseCanvasKeyboardArgs {
   handleGroup: () => void;
   handleUngroup: () => void;
   handleDuplicateSelection: () => void;
+  /** Sticky notes: Tab / Shift+Tab jumps to a new note beside the selected one. Return false to let Tab through. */
+  onStickyTab?: (dir: 1 | -1) => boolean;
 }
 
 // All window-level keydown/keyup handling for the canvas: undo/redo, group/ungroup,
@@ -48,11 +50,19 @@ export function useCanvasKeyboard({
   handleGroup,
   handleUngroup,
   handleDuplicateSelection,
+  onStickyTab,
 }: UseCanvasKeyboardArgs) {
+  const onStickyTabRef = useRef(onStickyTab);
+  onStickyTabRef.current = onStickyTab;
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+
+      // Sticky notes: Tab / Shift+Tab spawns the next note beside the selected one (tldraw-style).
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (onStickyTabRef.current?.(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }
+      }
 
       if (e.ctrlKey || e.metaKey) {
         if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo(); return; }
@@ -116,6 +126,7 @@ export function useCanvasKeyboard({
         case 'a': setActiveTool('arrow'); break;
         case 'l': setActiveTool('line'); break;
         case 'p': setActiveTool('freedraw'); break;
+        case 'n': setActiveTool('note'); break;
         case 't': setActiveTool('text'); break;
         case 'i': setActiveTool('image'); break;
         case 'f': setActiveTool('frame'); break;
