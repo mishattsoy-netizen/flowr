@@ -145,7 +145,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
   // Unfocused column showing a note / canvas → hovering its tab pill previews the content.
   const colEntity = entityId ? entities.find(e => e.id === entityId) : undefined;
   const previewTarget =
-    splitViewActiveHdr && splitActiveColumnHdr !== column && colEntity && (colEntity.type === 'note' || colEntity.type === 'canvas')
+    splitViewActiveHdr && splitActiveColumnHdr !== column && colEntity && (colEntity.type === 'note' || colEntity.type === 'canvas' || colEntity.type === 'page')
       ? { kind: 'entity' as const, id: colEntity.id, title: stripHtml(colEntity.title || '') }
       : null;
 

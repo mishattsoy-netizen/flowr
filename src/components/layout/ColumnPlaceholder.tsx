@@ -6,7 +6,7 @@ import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml, cn } from '@/lib/utils';
-import { Tooltip } from './Tooltip';
+import { Tooltip } from './Tooltip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
 interface ColumnPlaceholderProps {
@@ -105,7 +105,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
 
   const recentEntities = recentEntityIds
     .map((id) => entities.find((e) => e.id === id))
-    .filter((e): e is NonNullable<typeof e> => !!e && (e.type === 'note' || e.type === 'canvas'))
+    .filter((e): e is NonNullable<typeof e> => !!e && (e.type === 'note' || e.type === 'canvas' || e.type === 'page'))
     .slice(0, 4);
 
   const handleNewEntity = (type: 'note' | 'canvas') => {

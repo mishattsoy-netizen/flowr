@@ -14,7 +14,7 @@ import { VaultRefPill } from './VaultRefPill'
 import { useCardTimeout } from './useCardTimeout'
 
 export interface DeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
+  kind: 'note' | 'canvas' | 'page' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
   id: string
   title: string
   path?: string
@@ -195,7 +195,7 @@ export function DeleteConfirmCard({ payload, timeoutMin }: { payload: DeletePayl
                 {on ? <Check className="h-3 w-3" strokeWidth={2.6} /> : null}
               </span>
               <VaultRefPill
-                kind={it.kind === 'memory' ? 'brain' : it.kind}
+                kind={it.kind === 'memory' ? 'brain' : it.kind === 'page' ? 'note' : it.kind}
                 title={it.title}
                 path={it.path}
                 status={it.status as TaskStatus | undefined}

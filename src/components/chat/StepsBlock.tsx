@@ -816,7 +816,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
             ))}
             {singleDelete ? (
               <VaultRefPill
-                kind={singleDelete.kind === 'memory' ? 'brain' : singleDelete.kind}
+                kind={singleDelete.kind === 'memory' ? 'brain' : singleDelete.kind === 'page' ? 'note' : singleDelete.kind}
                 title={singleDelete.title}
                 path={singleDelete.path}
                 status={singleDelete.status}
@@ -858,7 +858,7 @@ function ToolStep({ tool, first }: { tool: UiToolCall; first: boolean }) {
               {deleteItems.map((it) => (
                 <VaultRefPill
                   key={`${it.kind}:${it.id}`}
-                  kind={it.kind === 'memory' ? 'brain' : it.kind}
+                  kind={it.kind === 'memory' ? 'brain' : it.kind === 'page' ? 'note' : it.kind}
                   title={it.title}
                   path={it.path}
                   status={it.status}

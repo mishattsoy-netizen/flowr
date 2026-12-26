@@ -5,7 +5,7 @@ import { focusedEntityId } from '@/lib/splitLayout';
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 import { selectSidebarEntity, openEntityInNewTab } from '@/lib/sidebarNavigation';
-import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreVertical, StarOff, Tag } from 'lucide-react';
+import { ChevronRight, ChevronDown, FileText, Frame, Folder, Plus, MoreVertical, StarOff, Tag , AppWindow} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -421,7 +421,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
       }
       if (sectionId === 'unsorted') {
         return entities.filter(e =>
-          (e.type === 'note' || e.type === 'canvas') &&
+          (e.type === 'note' || e.type === 'canvas' || e.type === 'page') &&
           (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
           !hiddenEntityIds.includes(e.id)
         );
@@ -1035,6 +1035,7 @@ export const TreeItem = React.memo(function TreeItem({ entity, depth, idOverride
     switch (type) {
       case 'note': return <FileText strokeWidth={2} className={cn(cls, iconColorClass)} />;
       case 'canvas': return <Frame strokeWidth={2} className={cn(cls, iconColorClass)} />;
+      case 'page': return <AppWindow strokeWidth={2} className={cn(cls, iconColorClass)} />;
     }
   };
 

@@ -116,7 +116,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
   const recentEntities = useMemo(() => {
     const list = recentEntityIds
       .map(id => entities.find(e => e.id === id))
-      .filter((e): e is Entity => !!e && (e.type === 'note' || e.type === 'canvas'))
+      .filter((e): e is Entity => !!e && (e.type === 'note' || e.type === 'canvas' || e.type === 'page'))
       .slice(0, 10);
     if (recentSort === 'edited') {
       return [...list].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0));

@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
+import { docFromFile, kindForPath } from '@/lib/vault/index'
+import { pageTools, MAX_WIDGET_CHARS } from '@/lib/agent/tools/pages'
+
+describe('interactive pages repo + tools (5g)', () => {
+  let dir: string
+  let repo: VaultRepo
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowr-pages-'))
+    await initVault(dir)
+    repo = createRepo(dir, { debounceMs: 5 })
+  })
+  afterEach(async () => {
+    await repo.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('creates, indexes, reads, updates and deletes a .page.html page', async () => {
+    const page = await repo.createPage({ title: 'Budget Tracker', code: '<div id="app"><h1>Budget</h1></div><script>document.title="x"</script>' })
+    expect(page.id).toMatch(/^p_[0-9a-f]{8}$/)
+    expect(page.path).toBe('notes/budget-tracker.page.html')
+    expect(page.code).toContain('<meta name="flowr-id"')
+    expect(page.code).toContain('<meta name="flowr-title" content="Budget Tracker">')
+    // indexed for tree/sidebar + searchable
+    const tree = await repo.listTree()
+    expect(tree.some((e) => e.kind === 'page' && e.id === page.id && e.title === 'Budget Tracker')).toBe(true)
+    expect((await repo.listPages()).map((p) => p.id)).toContain(page.id)
+    const docs = (await repo.search('Budget')).map((r) => r.id)
+    expect(docs).toContain(page.id)
+
+    // edits (find/replace) — preferred path
+    const edited = await repo.updatePage(page.id, { edits: [{ find: '<h1>Budget</h1>', replace: '<h1>Budget 2027</h1>' }] })
+    expect(edited.code).toContain('Budget 2027')
+    expect(edited.version).not.toBe(page.version)
+    // a stale edit find is rejected
+    await expect(repo.updatePage(page.id, { edits: [{ find: 'NOPE', replace: 'x' }] })).rejects.toThrow(/not found/)
+
+    // full rewrite requires baseVersion + matching current version
+    await expect(repo.updatePage(page.id, { code: '<p>new</p>' })).rejects.toThrow(/baseVersion/)
+    await expect(repo.updatePage(page.id, { code: '<p>new</p>', baseVersion: page.version })).rejects.toThrow(/changed since/)
+    const rewritten = await repo.updatePage(page.id, { code: '<p>fresh</p>', baseVersion: edited.version })
+    expect(rewritten.code).toContain('<p>fresh</p>')
+
+    // rename moves the file and updates meta/title
+    const renamed = await repo.updatePage(page.id, { title: 'Spending Tracker' })
+    expect(renamed.path).toBe('notes/spending-tracker.page.html')
+    expect(renamed.title).toBe('Spending Tracker')
+    expect(fs.existsSync(path.join(dir, 'notes/budget-tracker.page.html'))).toBe(false)
+
+    // delete via the shared entity path (delete_vault_items confirm uses it)
+    await repo.deleteEntity(page.id)
+    expect((await repo.listPages()).some((p) => p.id === page.id)).toBe(false)
+  })
+
+  it('rejects empty titles/code and oversized pages', async () => {
+    await expect(repo.createPage({ title: '', code: '<p>x</p>' })).rejects.toThrow(/title/)
+    await expect(repo.createPage({ title: 'X', code: '  ' })).rejects.toThrow(/code/)
+    await expect(repo.createPage({ title: 'Huge', code: `<p>${'x'.repeat(520_000)}</p>` })).rejects.toThrow(/too large/)
+  })
+
+  it('render_widget validates code + size and the page tools round-trip', async () => {
+    const tools = pageTools(repo)
+    const tool = (name: string) => tools.find((t) => t.name === name)!
+    const rw = tool('render_widget')
+    expect(await rw.execute({ title: 'chart', widget_code: '<svg viewBox="0 0 10 10"></svg>' }, {})).toContain('rendered')
+    expect(await rw.execute({ title: 'x', widget_code: '   ' }, {})).toMatch(/widget_code is required/)
+    expect(await rw.execute({ title: 'x', widget_code: `<svg>${'x'.repeat(MAX_WIDGET_CHARS)}</svg>` }, {})).toMatch(/too large/)
+    expect(await rw.execute({ title: 'x', widget_code: 'plain text' }, {})).toMatch(/SVG starting with <svg/)
+
+    const created = (await tool('create_page').execute({ title: 'Habit Grid', code: '<div class="grid">Habits</div>' }, {})) as string
+    expect(created).toContain('Created page "Habit Grid"')
+    const id = /id: (p_[0-9a-f]{8})/.exec(created)?.[1] ?? ''
+    expect((await tool('list_pages').execute({}, {})).toString()).toContain('Habit Grid')
+    const read = (await tool('read_page').execute({ id }, {})) as string
+    expect(read).toContain('Habits')
+    const version = /Version: ([0-9a-f]+)/.exec(read)?.[1] ?? ''
+    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Habits', replace: 'Habits ✓' }] }, {})) as string
+    expect(updated).toContain('Updated page')
+    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Habits ✓')
+    const rewrite = (await tool('update_page').execute({ id, code: '<p>rewritten</p>', base_version: version }, {})) as string
+    expect(rewrite).toMatch(/changed since|Updated page/)
+  })
+})

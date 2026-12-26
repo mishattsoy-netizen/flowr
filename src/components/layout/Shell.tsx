@@ -271,13 +271,13 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
         eid === 'tracker' ||
         eid === 'plugins' ||
         eid === 'brain' ||
-        st.entities.some((e) => e.id === eid && (e.type === 'note' || e.type === 'canvas')));
+        st.entities.some((e) => e.id === eid && (e.type === 'note' || e.type === 'canvas' || e.type === 'page')));
     if (valid) return;
 
     // Never leave fullscreen in the old "Select an item from the sidebar" state: fall back to
     // Dashboard (or the last document for split-only surfaces like browser/launcher).
     const docFallback = [...cleaned].reverse().find((id) =>
-      st.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas')),
+      st.entities.some((e) => e.id === id && (e.type === 'note' || e.type === 'canvas' || e.type === 'page')),
     );
     const fallback = eid === 'browser' || eid === 'launcher' ? (docFallback ?? 'dashboard') : 'dashboard';
     useStore.setState({

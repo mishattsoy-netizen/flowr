@@ -19,7 +19,7 @@ import type { EntityType, Entity, SidebarSectionId, AppTask } from '@/data/store
 import { getDescendantIds } from '@/data/store.helpers';
 import { getEntityIcon } from '@/data/icons';
 
-import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig } from 'lucide-react';
+import { Search, Home, LayoutDashboard, Star, ChevronRight, ChevronDown, Moon, Plus, ChevronLeft, Folder, Sun, X, FileText, Frame, MoreVertical, GitBranch, Settings, Columns, GripVertical, Activity, ListTodo, ChevronsUpDown, MessageCircle, Calendar, Clock, Trash2, RefreshCw, Pencil, ExternalLink, PanelLeftClose, PanelLeftOpen, MessageCircleDashed, Pen, CheckSquare, Settings2, Tag, Inbox, LibraryBig, AppWindow } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { Toggle } from '../ui/Toggle';
 import { cn } from '@/lib/utils';
@@ -771,7 +771,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       // Unsorted holds only loose content. Folders (any kind) live in the
       // Folders section — a folder with no parent is a top-level folder there.
       entities.filter(e =>
-        (e.type === 'note' || e.type === 'canvas') &&
+        (e.type === 'note' || e.type === 'canvas' || e.type === 'page') &&
         (!e.parentId || !entities.some(p => p.id === e.parentId)) &&
         isEntityVisible(e)
       ),
@@ -874,7 +874,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
               }
               if (sectionId === 'unsorted') {
                 return freshEntities.filter(e =>
-                  (e.type === 'note' || e.type === 'canvas') &&
+                  (e.type === 'note' || e.type === 'canvas' || e.type === 'page') &&
                   (!e.parentId || !freshEntities.some(p => p.id === e.parentId)) &&
                   !hiddenEntityIds.includes(e.id)
                 );
@@ -1167,6 +1167,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
       }
       switch (type) {
         case 'canvas': return <Frame strokeWidth={2} className={cls} />;
+        case 'page': return <AppWindow strokeWidth={2} className={cls} />;
         case 'note': return <FileText strokeWidth={2} className={cls} />;
         case 'folder': return <Folder strokeWidth={2} className={cls} />;
         default: return <Frame strokeWidth={2} className={cls} />;

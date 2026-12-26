@@ -68,6 +68,7 @@ import { useComposerDraft } from '@/data/composerDraft'
 import { useStore } from '@/data/store'
 import { DEFAULT_CONTEXT_WINDOW, formatTokens, freshTokensOf } from '@/lib/chat/meter'
 import { StepsBlock } from './StepsBlock'
+import { WidgetBlock } from './WidgetBlock'
 import { ChangedFilesStrip } from './ChangedFilesStrip'
 import { CodeSteps } from './CodeSteps'
 import { PromptRail } from './PromptRail'
@@ -787,7 +788,8 @@ const MessageRow = memo(function MessageRow({
       </div>
     )
   }
-  const hasSteps = !!m.reasoning || m.tools.length > 0
+  const visibleTools = m.tools.filter((t) => t.name !== 'render_widget')
+  const hasSteps = !!m.reasoning || visibleTools.length > 0
   const codeSkin = settings.mode === 'code'
   const hideProcess = !m.streaming && !codeSkin && settings.processAfter === 'hide'
   const showProcess = !hideProcess && !m.quiet && (!!m.streaming || hasSteps || !!m.finalStatus)
@@ -821,7 +823,7 @@ const MessageRow = memo(function MessageRow({
           <CodeSteps
             reasoning={settings.showThinking ? m.reasoning : undefined}
             plan={m.plan ?? null}
-            tools={m.tools}
+            tools={visibleTools}
             streaming={!!m.streaming}
             status={m.status}
             startedAt={m.startedAt}
@@ -833,7 +835,7 @@ const MessageRow = memo(function MessageRow({
           <StepsBlock
             reasoning={settings.showThinking ? m.reasoning : undefined}
             plan={m.plan ?? null}
-            tools={m.tools}
+            tools={visibleTools}
             streaming={!!m.streaming}
             status={m.status}
             progress={!!m.statusProgress}
@@ -847,6 +849,17 @@ const MessageRow = memo(function MessageRow({
         )
       ) : null}
       {m.commentary && settings.showWorkingNotes ? <CommentaryNotes text={m.commentary} /> : null}
+      {(m.widgets?.length ?? 0) > 0 ? (
+        <div className="flex w-full flex-col gap-3">
+          {m.widgets!.map((w) => (
+            <WidgetBlock
+              key={w.id}
+              widget={w}
+              onSendPrompt={(text) => void useChatStore.getState().send(text)}
+            />
+          ))}
+        </div>
+      ) : null}
       {m.workers && m.workers.length > 0 ? <TeamPanel workers={m.workers} /> : null}
       {settings.toolCards === 'keep' && (m.toolCards?.length ?? 0) > 0 ? (
         <div className="flex flex-col items-start gap-1.5">

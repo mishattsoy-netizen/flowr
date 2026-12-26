@@ -34,6 +34,13 @@ export const CHAT_SUMMARY_MARKER = SUMMARY_END_MARKER
 /** Rounds kept verbatim when compressing: 2 rounds = 4 turns (user+assistant pairs). */
 export const KEEP_RECENT_TURNS = 4
 
+/** Inline chat widget rendered by render_widget (Slice 5g.3) — persisted so reloads re-render it. */
+export interface WidgetRecord {
+  id: string
+  title: string
+  code: string
+}
+
 export interface TurnMeta {
   /** Epoch ms when the turn happened (user: sent time; assistant: reply finished time). */
   at?: number
@@ -66,6 +73,8 @@ export interface TurnMeta {
   activeVariant?: number
   /** Task plan recorded by update_plan during this reply (Slice 5m.6) — kept for reload and Continue. */
   plan?: PlanState
+  /** Inline widgets rendered by render_widget during this reply (Slice 5g.3). */
+  widgets?: WidgetRecord[]
 }
 
 /** One complete alternate reply of an assistant turn (content + tools + process state). */
@@ -84,6 +93,8 @@ export interface ReplyVariant {
   at?: number
   /** Task plan recorded by update_plan during this reply variant (Slice 5m.6). */
   plan?: PlanState
+  /** Inline widgets rendered by render_widget during this reply variant (Slice 5g.3). */
+  widgets?: WidgetRecord[]
 }
 
 export interface TranscriptTurn {

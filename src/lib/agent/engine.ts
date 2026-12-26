@@ -72,7 +72,7 @@ export type AgentEvent =
 
 /** Client-side surface action requested by a tool (e.g. open_in_split, 5m.7c). */
 export type UiActionTarget =
-  | { kind: 'note' | 'canvas'; path?: string; title?: string }
+  | { kind: 'note' | 'canvas' | 'page'; path?: string; title?: string }
   | { kind: 'skill'; name: string }
   | { kind: 'file'; path: string; title?: string }
   | { kind: 'diff'; path: string; title?: string }

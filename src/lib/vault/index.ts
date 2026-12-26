@@ -17,7 +17,7 @@ import { blocksToPlainText, markdownToBlocks } from './noteFormat';
 
 export const SCHEMA_VERSION = '1';
 
-export type DocKind = 'note' | 'canvas' | 'task' | 'brain' | 'chat' | 'skill' | 'plugin' | 'config';
+export type DocKind = 'note' | 'canvas' | 'page' | 'task' | 'brain' | 'chat' | 'skill' | 'plugin' | 'config';
 
 export interface DocInput {
   id: string;
@@ -108,6 +108,7 @@ function frontmatterOf(raw: string): { data: Loose; body: string } | null {
 export function kindForPath(rel: string): DocKind | null {
   if (rel === 'flowr.yaml') return 'config';
   if (rel.startsWith('notes/')) {
+    if (rel.endsWith('.page.html')) return 'page';
     if (rel.endsWith('.flowr.json')) return 'canvas';
     if (rel.endsWith('.md')) return 'note';
     return null;
@@ -167,6 +168,20 @@ export function docFromFile(rel: string, raw: string, mtime: number): DocInput |
         .filter(Boolean)
         .join('\n');
       return { ...base, id: c.id, title: c.title, tags: [], updated: mtime, body };
+    }
+    case 'page': {
+      const meta = (name: string) => {
+        const tags = raw.match(/<meta\b[^>]*>/gi) ?? []
+        for (const tag of tags) {
+          const n = tag.match(/\bname=["']([^"']+)["']/i)?.[1]
+          if (n === name) return tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? ''
+        }
+        return ''
+      }
+      const title = meta('flowr-title') || raw.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() || path.posix.basename(rel).replace(/\.page\.html$/, '')
+      const id = meta('flowr-id') || `page:${rel}`
+      const body = raw.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20000)
+      return { ...base, id, title, tags: [], updated: mtime, body }
     }
     case 'chat': {
       const fm = frontmatterOf(raw);

@@ -5,6 +5,7 @@ import { DeletedNotice } from './DeletedNotice';
 import { Dashboard } from './dashboard/Dashboard';
 import { NotePage } from './editor/NotePage';
 import { CanvasPage } from './canvas/CanvasPage';
+import { PageView } from './pages/PageView';
 import { TrackerPage } from './tracker/TrackerPage';
 import ChatPage from './chat/ChatPage';
 import { MemoryPage } from '@/components/memory/MemoryPage';
@@ -93,6 +94,8 @@ export function EntityPageRenderer({ entityId }: { entityId: string }) {
       return <NotePage entity={entity} isLoading={isLoading} />;
     case 'canvas':
       return <CanvasPage entity={entity} />;
+    case 'page':
+      return <PageView entityId={entity.id} title={entity.title} />;
     default:
       return (
         <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">

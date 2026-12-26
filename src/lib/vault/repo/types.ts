@@ -84,9 +84,44 @@ export interface ChatEntity extends ChatSummary {
 export interface TreeEntry {
   path: string;
   parent: string | null;
-  kind: 'folder' | 'note' | 'canvas';
+  kind: 'folder' | 'note' | 'canvas' | 'page';
   id: string | null;
   title: string;
+}
+
+export interface PageEntity {
+  id: string
+  title: string
+  path: string
+  code: string
+  /** Content hash (12 hex chars) — pass back as baseVersion on a full rewrite. */
+  version: string
+  created: string
+  updated: string
+}
+
+export interface PageSummary {
+  id: string
+  title: string
+  path: string
+  updated: string
+}
+
+export interface CreatePageInput {
+  id?: string
+  title: string
+  code: string
+  /** Folder under notes/ (default "notes"). */
+  parentPath?: string
+}
+
+export interface UpdatePagePatch {
+  title?: string
+  code?: string
+  /** Find/replace edits (preferred over a full rewrite). */
+  edits?: Array<{ find: string; replace: string }>
+  /** Required with `code`: must match the current version. */
+  baseVersion?: string
 }
 
 export interface CreateNoteInput {

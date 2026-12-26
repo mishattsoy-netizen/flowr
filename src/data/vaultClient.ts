@@ -7,6 +7,10 @@ import type {
   CreateNoteInput,
   CreateTaskInput,
   NoteEntity,
+  PageEntity,
+  PageSummary,
+  CreatePageInput,
+  UpdatePagePatch,
   TaskEntity,
   TreeEntry,
   UpdateNotePatch,
@@ -254,6 +258,13 @@ export const vaultClient = {
   // notes
   createNote: (input: CreateNoteInput) => api<NoteEntity>('/api/vault/notes', json('POST', input)),
   getNote: (id: string) => api<NoteEntity>(`/api/vault/notes/${enc(id)}`),
+  // interactive pages (.page.html)
+  listPages: () => api<{ pages: PageSummary[] }>('/api/vault/pages'),
+  getPage: (id: string) => api<PageEntity>(`/api/vault/pages/${enc(id)}`),
+  createPage: (input: CreatePageInput) => api<PageEntity>('/api/vault/pages', json('POST', input)),
+  updatePage: (id: string, patch: UpdatePagePatch) => api<PageEntity>(`/api/vault/pages/${enc(id)}`, json('PATCH', patch)),
+  /** Default design system tokens.css for the sandboxed renderer. */
+  getDesignTokens: () => api<{ slug: string | null; css: string }>('/api/vault/design/tokens'),
   updateNote: (id: string, patch: UpdateNotePatch) => api<NoteEntity>(`/api/vault/notes/${enc(id)}`, json('PATCH', patch)),
   moveEntity: (id: string, parentPath: string) =>
     api<{ id: string; path: string }>(`/api/vault/notes/${enc(id)}`, json('PATCH', { parentPath })),

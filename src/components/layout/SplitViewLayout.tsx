@@ -26,7 +26,7 @@ export function SplitViewLayout() {
     !!splitViewLeftId &&
     splitViewLeftId !== 'launcher' &&
     (isPaneSurfaceId(splitViewLeftId) ||
-      (!!leftEntity && (leftEntity.type === 'note' || leftEntity.type === 'canvas')));
+      (!!leftEntity && (leftEntity.type === 'note' || leftEntity.type === 'canvas' || leftEntity.type === 'page')));
   // A wide main page (Memory, Dashboard, Plugins, Tasks) needs at least 50% of the split,
   // whichever column it sits in; shrinking that column into the red hide zone starts at 40%.
   // The persisted position is untouched, so returning to a note / browser / preview tab

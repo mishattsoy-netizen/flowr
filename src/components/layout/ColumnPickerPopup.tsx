@@ -126,14 +126,14 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
   const openPageDocIds = new Set(
     openTabIds.filter((id) => {
       const e = entities.find((x) => x.id === id);
-      return !!e && (e.type === 'note' || e.type === 'canvas');
+      return !!e && (e.type === 'note' || e.type === 'canvas' || e.type === 'page');
     }),
   );
   const recentCandidates: typeof entities = [];
   const seenRecent = new Set<string>();
   for (const id of recentEntityIds) {
     if (openPageDocIds.has(id) || seenRecent.has(id)) continue;
-    const ent = entities.find((e) => e.id === id && (e.type === 'note' || e.type === 'canvas'));
+    const ent = entities.find((e) => e.id === id && (e.type === 'note' || e.type === 'canvas' || e.type === 'page'));
     if (ent) {
       seenRecent.add(ent.id);
       recentCandidates.push(ent);

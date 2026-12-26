@@ -26,7 +26,7 @@ function pathBase(p: string): string {
   return (parts[parts.length - 1] ?? p).replace(/\.(md|excalidraw)$/, '')
 }
 
-const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas' }
+const TREE_KIND: Record<string, string> = { note: 'note', canvas: 'canvas', page: 'page' }
 
 const VAULT_PARAM_NOTE = ' Pass `vault: "<name>"` to work in another registered vault instead of the open one (approval card first unless the vault is trusted).'
 
@@ -58,7 +58,7 @@ function searchEveryVault(activeRepo: VaultRepo, query: string, limit: number): 
 }
 
 interface ResolvedDeleteItem {
-  kind: 'note' | 'canvas' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
+  kind: 'note' | 'canvas' | 'page' | 'task' | 'chat' | 'memory' | 'skill' | 'file' | 'design'
   id: string
   title: string
   path?: string
@@ -365,7 +365,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
             items: {
               type: 'object',
               properties: {
-                kind: { type: 'string', enum: ['note', 'canvas', 'task', 'chat', 'memory', 'file'] },
+                kind: { type: 'string', enum: ['note', 'canvas', 'page', 'task', 'chat', 'memory', 'file'] },
                 id: { type: 'string', description: 'Exact item id when known (b_…, t_…, n_…, c_…, k_…).' },
                 title: { type: 'string', description: 'Human title (preferred when you know it).' },
                 path: { type: 'string', description: 'Vault path when known (notes/…, canvases/…, chats/…, brain/…, or for kind "file" the file path, e.g. assets/report.html).' },
@@ -531,7 +531,7 @@ export function contentTools(repo: VaultRepo): ToolDef[] {
             if (pool.length === 1) hit = pool[0]
           }
           const hitId = hit?.id ?? hit?.path ?? ''
-          if (hit && hitId) resolved.push({ kind: tk as 'note' | 'canvas', id: hitId, title: hit.title || pathBase(hit.path ?? ''), path: hit.path ?? undefined })
+          if (hit && hitId) resolved.push({ kind: tk as 'note' | 'canvas' | 'page', id: hitId, title: hit.title || pathBase(hit.path ?? ''), path: hit.path ?? undefined })
           else missing.push(`${kind} ${title || path}`)
         }
 

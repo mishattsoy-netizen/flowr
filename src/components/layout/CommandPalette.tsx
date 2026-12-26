@@ -257,7 +257,7 @@ export function CommandPalette() {
     const out: Entity[] = [];
     const seen = new Set<string>();
     for (const id of recentEntityIds) {
-      const e = entities.find((x) => x.id === id && (x.type === 'note' || x.type === 'canvas'));
+      const e = entities.find((x) => x.id === id && (x.type === 'note' || x.type === 'canvas' || x.type === 'page'));
       if (e && !seen.has(e.id)) {
         seen.add(e.id);
         out.push(e);

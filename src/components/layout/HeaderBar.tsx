@@ -239,7 +239,7 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
   const recents: typeof entities = [];
   const seen = new Set<string>();
   for (const id of recentEntityIds) {
-    const ent = entities.find(e => e.id === id && (e.type === "note" || e.type === "canvas"));
+    const ent = entities.find(e => e.id === id && (e.type === "note" || e.type === "canvas" || e.type === "page"));
     if (ent && !seen.has(ent.id)) { seen.add(ent.id); recents.push(ent); }
     if (recents.length === 3) break;
   }

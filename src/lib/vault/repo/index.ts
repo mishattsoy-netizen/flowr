@@ -5,6 +5,7 @@ import { openIndex } from '../index';
 import { patchReliabilityState } from '../reliabilityState';
 import { createVaultWatcher, type VaultEvent } from '../watch';
 import { notesOps } from './notes';
+import { pagesOps } from './pages';
 import { tasksOps } from './tasks';
 import { brainOps } from './brain';
 import { chatsOps } from './chats';
@@ -71,6 +72,7 @@ export function createRepo(
   return {
     vaultDir,
     ...notesOps(ctx),
+    ...pagesOps(ctx),
     ...tasksOps(ctx),
     ...brainOps(ctx),
     ...chatsOps(ctx),

@@ -22,11 +22,11 @@ function cleanBody(body: string): string {
   return body.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
 }
 
-async function findDoc(ctx: RepoContext, id: string, kinds: Array<'note' | 'canvas'>): Promise<{ path: string; kind: 'note' | 'canvas' } | null> {
+async function findDoc(ctx: RepoContext, id: string, kinds: Array<'note' | 'canvas' | 'page'>): Promise<{ path: string; kind: 'note' | 'canvas' | 'page' } | null> {
   const hit = ctx.index
     .listDocs()
     .find((d) => d.id === id && !d.broken && (kinds as string[]).includes(d.kind));
-  return hit ? { path: hit.path, kind: hit.kind as 'note' | 'canvas' } : null;
+  return hit ? { path: hit.path, kind: hit.kind as 'note' | 'canvas' | 'page' } : null;
 }
 
 export function notesOps(ctx: RepoContext) {
@@ -56,7 +56,7 @@ export function notesOps(ctx: RepoContext) {
   }
 
   async function getEntity(id: string): Promise<NoteEntity | CanvasEntity | null> {
-    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    const doc = await findDoc(ctx, id, ['note', 'canvas', 'page']);
     if (!doc) return null;
     try {
       return doc.kind === 'note' ? await readNote(doc.path) : await readCanvas(doc.path);
@@ -172,7 +172,7 @@ export function notesOps(ctx: RepoContext) {
   }
 
   async function moveEntity(id: string, parentPath: string): Promise<string> {
-    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    const doc = await findDoc(ctx, id, ['note', 'canvas', 'page']);
     if (!doc) throw new Error(`entity not found: ${id}`);
     const parent = parentPath.replace(/\\/g, '/').replace(/\/+$/, '');
     const target = `${parent}/${relBasename(doc.path)}`;
@@ -187,14 +187,32 @@ export function notesOps(ctx: RepoContext) {
   }
 
   async function renameEntity(id: string, newTitle: string): Promise<string> {
-    const doc = await findDoc(ctx, id, ['note', 'canvas']);
+    const doc = await findDoc(ctx, id, ['note', 'canvas', 'page']);
     if (!doc) throw new Error(`entity not found: ${id}`);
     if (doc.kind === 'note') return (await updateNote(id, { title: newTitle })).path;
+    if (doc.kind === 'page') {
+      // Pages keep their title in <meta name="flowr-title"> + <title>; rename file to match.
+      const raw = (await readText(ctx, doc.path))!
+      const esc = newTitle.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+      let next = raw
+        .replace(/(<meta\s+name="flowr-title"\s+content=")[^"]*(")/i, `$1${esc}$2`)
+        .replace(/<title>[^<]*<\/title>/i, `<title>${esc}</title>`)
+      if (!/name="flowr-title"/i.test(next)) next = next.replace(/(<meta\s+name="flowr-id"[^>]*>)/i, `$1
+<meta name="flowr-title" content="${esc}">`)
+      const target = await uniquePath(ctx, relDirname(doc.path), newTitle, '.page.html', doc.path)
+      await ctx.writer.write(target, next)
+      if (target !== doc.path) {
+        await ctx.writer.remove(doc.path)
+        ctx.index.removeDoc(id)
+      }
+      indexDoc(ctx, target, next)
+      return target
+    }
     return (await updateCanvas(id, { title: newTitle })).path;
   }
 
   async function deleteEntity(idOrPath: string): Promise<void> {
-    const doc = await findDoc(ctx, idOrPath, ['note', 'canvas']);
+    const doc = await findDoc(ctx, idOrPath, ['note', 'canvas', 'page']);
     if (doc) {
       await ctx.writer.trash(doc.path);
       ctx.index.removeDoc(idOrPath);
@@ -228,13 +246,13 @@ export function notesOps(ctx: RepoContext) {
   }
 
   function listTree(): TreeEntry[] {
-    const docs = ctx.index.listDocs().filter((d) => (d.kind === 'note' || d.kind === 'canvas') && !d.broken);
+    const docs = ctx.index.listDocs().filter((d) => (d.kind === 'note' || d.kind === 'canvas' || d.kind === 'page') && !d.broken);
     const entries: TreeEntry[] = [];
     walkFolders('notes', entries);
     const folderPaths = new Set(entries.map((e) => e.path));
     for (const d of docs) {
       if (!d.path.startsWith('notes/') || folderPaths.has(d.path)) continue;
-      entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas', id: d.id, title: d.title });
+      entries.push({ path: d.path, parent: relDirname(d.path), kind: d.kind as 'note' | 'canvas' | 'page', id: d.id, title: d.title });
     }
     return entries.sort((a, b) => a.path.localeCompare(b.path));
   }

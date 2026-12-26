@@ -49,6 +49,16 @@ export function treeToEntities(tree: TreeEntry[], now: number = Date.now()): Ent
         content: [],
         filePath: t.path,
       });
+    } else if (t.kind === 'page') {
+      out.push({
+        ...base,
+        id: t.id ?? `page:${t.path}`,
+        title: t.title,
+        type: 'page',
+        parentId: parentIdForVaultParent(t.parent),
+        sortOrder: order++,
+        filePath: t.path,
+      });
     } else {
       out.push({
         ...base,

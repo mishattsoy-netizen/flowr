@@ -62,6 +62,13 @@ export interface UiApproval {
   sending?: boolean
 }
 
+/** Inline chat widget rendered by render_widget (Slice 5g.3). */
+export interface UiWidget {
+  id: string
+  title: string
+  code: string
+}
+
 export interface UiSummary {
   text: string
   covers: number
@@ -87,6 +94,8 @@ export interface UiVariant {
   at?: number
   /** Task plan recorded by update_plan during this reply variant (Slice 5m.6). */
   plan?: PlanState
+  /** Inline widgets rendered during this reply variant (Slice 5g.3). */
+  widgets?: UiWidget[]
 }
 
 export interface UiMessage {
@@ -117,6 +126,8 @@ export interface UiMessage {
   reasoning?: string
   /** Task plan recorded by update_plan during this reply (Slice 5m.6) — shown above the process steps. */
   plan?: PlanState
+  /** Inline widgets rendered by render_widget during this reply (Slice 5g.3). */
+  widgets?: UiWidget[]
   /** Live-only pre-tool narration / activity draft (never persisted in the final answer). */
   narration?: string
   /** Hop that produced the current narration, so consecutive narrations never merge. */
@@ -771,6 +782,7 @@ function uiVariantsFromMeta(variants: ReplyVariant[]): UiVariant[] {
     ...(Array.isArray(v.commentary) && v.commentary.length ? { commentary: v.commentary.join('\n\n') } : {}),
     ...(typeof v.at === 'number' ? { at: v.at } : {}),
     ...(v.plan ? { plan: v.plan } : {}),
+    ...(v.widgets?.length ? { widgets: v.widgets } : {}),
   }))
 }
 
@@ -791,6 +803,7 @@ function variantFromMessage(m: UiMessage): UiVariant {
     ...(m.commentary ? { commentary: m.commentary } : {}),
     ...(typeof m.at === 'number' ? { at: m.at } : {}),
     ...(m.plan ? { plan: m.plan } : {}),
+    ...(m.widgets?.length ? { widgets: m.widgets } : {}),
   }
 }
 
@@ -815,6 +828,7 @@ function applyVariantToMessage(m: UiMessage, idx: number): UiMessage {
     commentary: v.commentary,
     at: v.at,
     plan: v.plan,
+    widgets: v.widgets,
   }
 }
 
@@ -835,6 +849,7 @@ function turnToUi(turn: TranscriptTurn, idx: number): UiMessage {
     ...('quote' in parsed && parsed.quote ? { quote: parsed.quote } : {}),
     ...(meta?.reasoning ? { reasoning: meta.reasoning } : {}),
     ...(meta?.plan ? { plan: meta.plan } : {}),
+    ...(meta?.widgets?.length ? { widgets: meta.widgets } : {}),
     ...(typeof meta?.durationMs === 'number' ? { durationMs: meta.durationMs } : {}),
     ...(typeof meta?.at === 'number' ? { at: meta.at } : {}),
     ...(meta?.tokens ? { tokens: meta.tokens } : {}),
@@ -1764,6 +1779,20 @@ export const useChatStore = create<ChatState>()((set, get) => {
                       }
                     : t,
                 ),
+                ...(() => {
+                  // render_widget succeeded → show the visual in the chat right away (Slice 5g.3).
+                  if (frame.name !== 'render_widget' || frame.ok === false) return {}
+                  const tool = m.tools.find((t) => t.id === frame.id)
+                  const wArgs = (tool?.args ?? {}) as { title?: unknown; widget_code?: unknown }
+                  if (typeof wArgs.widget_code !== 'string' || !wArgs.widget_code.trim()) return {}
+                  if ((m.widgets ?? []).some((w) => w.id === String(frame.id))) return {}
+                  const widget = {
+                    id: String(frame.id),
+                    title: typeof wArgs.title === 'string' && wArgs.title.trim() ? wArgs.title.trim() : 'widget',
+                    code: wArgs.widget_code,
+                  }
+                  return { widgets: [...(m.widgets ?? []), widget] }
+                })(),
               }))
               break
             case 'approval_request': {

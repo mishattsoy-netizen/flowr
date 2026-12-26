@@ -109,9 +109,14 @@ describe('registerBuiltinTools', () => {
         'vault_tidy',
         'view_attachment',
         'write_file',
+        'render_widget',
+        'list_pages',
+        'read_page',
+        'create_page',
+        'update_page',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(64)
+    expect(builtinTools({ repo })).toHaveLength(69)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -134,6 +139,7 @@ describe('registerBuiltinTools', () => {
       'list_content',
       'list_design_systems',
       'list_files',
+      'list_pages',
       'list_processes',
       'list_profiles',
       'list_tasks',
@@ -143,6 +149,7 @@ describe('registerBuiltinTools', () => {
       'read_content',
       'read_design_system',
       'read_file',
+      'read_page',
       'read_profile',
       'read_skill',
       'request_capability',

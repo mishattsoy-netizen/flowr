@@ -24,7 +24,7 @@ export interface ChatMessageRecord {
  * Directory entities are all `folder`; a top-level folder (parentId === null)
  * is what older code called a "workspace" (e.g. `folder:notes/project`).
  */
-export type EntityType = 'folder' | 'note' | 'canvas' | 'divider' | 'tag';
+export type EntityType = 'folder' | 'note' | 'canvas' | 'page' | 'divider' | 'tag';
 
 export type SidebarSectionId = 'pinned' | 'unsorted' | 'folders';
 export type SortMode = 'lastModified' | 'alphabetical' | 'manual';

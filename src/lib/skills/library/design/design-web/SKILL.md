@@ -59,3 +59,12 @@ You are building one self-contained HTML file (or repo code when asked) styled *
 4. Style top-down: layout → type scale → spacing rhythm → surfaces/borders → color.
 5. Add states, responsive breakpoints, reduced-motion guard.
 6. Open in pane, run `design-audit`, fix, re-check at 360px and 1280px.
+
+
+## Interactive widgets and pages (Flowr 5g)
+
+- Inline visual in chat: `render_widget({ title, widget_code })` — SVG or HTML fragment, ≤ 100 000 chars.
+- Saved interactive page: `create_page({ title, code })` (.page.html in the vault sidebar); edit with `update_page` find/replace edits, full rewrites need `base_version`; read with `read_page`.
+- Both run in a sandboxed iframe with **no network**: use only CSS variables (`--text-primary`, `--text-secondary`, `--text-muted`, `--surface`, `--surface-2`, `--border`, `--accent`, `--danger`, `--success`, `--warning`, `--radius`, `--font-sans`, `--font-mono`) so light and dark both work; flat style, weights 400/500, sentence case, no emoji, no fixed positioning, no nested scrolling.
+- Bridge: widgets get `sendPrompt(text)` + `openLink(url)`; pages get `page.storage.get/set/delete/list` and read-only `vault.notes.list/read`, `vault.tasks.list`, `vault.search`. Render bridge data with `textContent`, never `innerHTML`.
+- Alternate short text, widget, text — never stack widgets back to back; the visual contains no prose answer.
