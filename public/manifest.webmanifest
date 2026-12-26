@@ -9,13 +9,13 @@
   "theme_color": "#0a0a0a",
   "icons": [
     {
-      "src": "/Desktop shortcut.svg",
+      "src": "/Main brand icons/Desktop shortcut.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     },
     {
-      "src": "/Favicon.svg",
+      "src": "/Main brand icons/Favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

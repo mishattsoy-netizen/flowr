@@ -13,10 +13,8 @@ const CACHE_NAME = 'flowr-shell-v2';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/Shortcut app Icon.png',
-  '/Shortcut app Icon.svg',
-  '/Empty logo.svg',
-  '/Logo-header.svg',
+  '/Main brand icons/Shortcut app Icon.svg',
+  '/Main brand icons/Logo-header.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -37,9 +35,7 @@ function isStaticAsset(url) {
   return url.pathname.startsWith('/_next/static/')
     || url.pathname.startsWith('/icons/')
     || url.pathname === '/manifest.webmanifest'
-    || url.pathname === '/Empty logo.svg'
-    || url.pathname === '/Shortcut app Icon.png'
-    || url.pathname === '/Shortcut app Icon.svg'
+    || url.pathname.startsWith('/Main brand icons/')
     || url.pathname === '/favicon.svg'
     || url.pathname === '/favicon.ico';
 }
