@@ -2,6 +2,14 @@
 
 Owner notes (2026-12-26) after testing inline widgets, pages, genui and Claude's native visuals.
 
+## Decisions locked (owner, 2026-12-27)
+
+- **1a — Agent vision = workspace summary + tools.** Every turn carries a compact workspace block (open tabs, active entity type/id/title/version, split mode, page sections + visible section); agent reads details with `read_page` / `read_note` / `search`. No screenshot per turn. Optional later: screenshot on explicit "look at the screen".
+- **2a — Hybrid visuals.** Structured blocks (data-only, Flowr renders) for common visuals; freeform HTML/SVG widgets with validator + guidelines for unique things; interactive pages for long-form.
+- **3a — Three-dot menu = Open as full page + Download PNG + Copy as image + Download HTML + Save as page.** SVG/blocks rasterize exactly; framed HTML best-effort; complex games fall back to "open full page → print/PDF".
+- **4a — Empty IP presets = instant starter template + agent refines.** Preset click creates a consistent starter page immediately; follow-up chat refines it in place.
+- **5a — Chat widget state persists per widget id** in the vault (ticks/toggles survive reload); saved pages already persist via `page.storage`.
+
 ## What is broken today (root causes, not symptoms)
 
 1. **No contract.** The model writes arbitrary HTML into an iframe. Nothing enforces type, size, title, colors,
@@ -122,27 +130,85 @@ calculator, flow/schematic, callout/pros-cons). Freeform stays for everything el
 - Follow-up flow: user edits/continues in chat → agent sees the open page → targeted `edits` → SSE/wiki refresh updates the open tab live without reload or clobbering `page.storage`.
 
 
-## Open questions for the owner (asked 2026-12-27 — defaults assumed until answered)
+## Gap closures (technical spec — decided in the plan, not open questions)
 
-1. **Agent "vision" of the open workspace.** Default: workspace summary + tools (open tabs, active page id/version, visible section; agent calls `read_page` for details) — no screenshot each turn. Optional later: screenshot on explicit "look at the screen".
-2. **Visuals architecture.** Default: hybrid — structured blocks (data-only, Flowr renders) for common visuals + freeform HTML with validator/guidelines for unique ones + interactive pages.
-3. **Three-dot menu actions.** Default: two actions — "Open as full page" (agent rebuilds the widget as a responsive interactive page) and "Download PNG" (client canvas capture; exact for SVG/blocks, best-effort for complex games); "Copy as image" and "Download HTML" stay.
-4. **Empty Interactive Page presets.** Default: both — preset click instantly creates a consistent starter template (Dashboard, Calendar, Landing, Study page, Blank), then the agent refines it from chat.
-5. **Chat widget state.** Default: persist per widget id in the vault (ticks/toggles survive reload); saved pages already persist through `page.storage`.
+### A. Frame, height and lifecycle
+- Document: `html, body { margin:0; padding:0; height:auto; overflow:hidden; background:transparent }`; widget content lives inside `#flowr-root` (Flowr wraps fragment body content).
+- Height = `flowr-root.getBoundingClientRect().height` (never `documentElement.scrollHeight`); clamp 48–720 for framed/bare, fixed 240–560 for canvas; ignore <2px changes; debounce 70ms in frame + 60ms host; re-measure after `document.fonts.ready` and images; hard stop if the root height did not change but the requested height grew (kills the grow loop).
+- Theme changes: postMessage updates the CSS variables in place (no iframe reload → interactive state survives).
+- Lifecycle: `IntersectionObserver` mounts widgets 300px before visible; unmounts far-offscreen ones while keeping a height placeholder so the chat doesn't jump; skeleton 96px then 150ms fade.
+- UI contract inside the frame: 12px body padding only for `framed`; `bare` and `canvas` get zero padding/frame; no title/header inside the widget (validator warns on inner title/heading); one hover/focus three-dot button is drawn by Flowr, never by the widget.
 
-Still open (decide in build): which preset list/order; page theme param (`auto | light | dark | brand`); whether `visual_pick` replaces or extends `ask_user`; default `surface` per content type (bare diagram vs framed widget vs canvas).
+### B. Freeform widgets: `surface`, width, height
+- `render_widget({ title, widget_code, surface?, width?, height? })`: `surface: 'auto' | 'framed' | 'bare' | 'canvas'` (default `auto`), `width: 'compact' (≤380) | 'wide' (≤680, default) | 'full'`, `height` only for `canvas` (240–560).
+- Auto inference: chat/diagram/math illustration/chart/mockup/artwork → `bare`; game/simulation/physics/sandbox → `canvas`; tracker/quiz/calculator/small dashboard/checklist → `framed`; scrollable long content → suggest `create_page` instead.
+- `bare` gets Flowr-owned zoom controls (− / + / fit) when the content is an SVG or a large diagram (shown on hover/focus).
+- `framed` is the only surface with an app container (hairline border, rounded 14px, subtle surface); no header bar. Saved-as-page wraps the widget in the page shell (responsive, centered) and can optionally be refined by the agent.
 
-## Build order
+### C. Validator (tool refuses + asks for fix; two attempts, then fallback)
+- **Errors (block the call):** `<html>/<head>/<body>`/doctype in a widget; external URLs other than `http://www.w3.org/2000/svg`; `fetch`/XHR/WebSocket/EventSource/`import(`; `innerHTML`/`outerHTML`/`document.write`/`eval`/`new Function`; `<iframe>`/`<form>`; fixed `width` > 680px; `height` > 560px (unless `canvas`); `overflow: auto|scroll`; `position: fixed`; `font-size` < 11px; color literals (`#hex`, `rgb()`, `hsl()`, named colors except `transparent`/`currentColor`); gradients, `box-shadow`, `text-shadow`; emoji; `<h1>`; missing `aria-label`/text on buttons; non-gesture `sendPrompt` on load.
+- **Warnings (returned, allowed):** inner `<h2>–<h4>`/title-like heading (frame has the title); more than ~28 interactive elements; text-muted dressed as primary body text; fixed widths 300–680px.
+- Pages get a lighter validator (no fixed widths > 100%, no overflow-x, required `max-width` shell, heading order, font floor 12px for body) plus a runtime **layout probe**: after mount the frame reports horizontal overflow, clipped text, first-screen height and element count; failures go back to the agent once for an automatic fix.
+- Errors are returned as `{"error":"<rule> at line N: fix …"}` so models fix them deterministically (genui lesson).
 
-1. **Stabilize the frame** (bug 1 + card UX): content-wrapper height, cap, hover three-dot menu + exports (PNG via canvas snapshot of iframe? fallback: html-to-image lib or serverless render; document SVG/widgets), remove forced header, add `bare | framed | canvas` surfaces + zoom wrapper for bare diagrams/art.
-2. **Visual picker** tool + `sendPrompt` batching (interaction contract).
-3. **Page pipeline fixes**: `.page.html` always a sidebar page (write_file indexing), page shell/responsive defaults,
-   "Build as full page" from widget, breakpoint presets in page skills.
-4. **Structured blocks** MVP (8–10 kinds) + lazy `visual_guide` + validation; route common asks to blocks, keep
-   freeform for the rest.
-5. **Skills/guidelines library** (families + page types) + router prompt rules for intuitive use.
-6. **Validator + quality loop**: enforce tokens/min font/no named colors/no innerHTML/no external URLs/aria;
-   responsive smoke check for pages (no horizontal overflow at 380/768/1200).
+### D. Structured blocks (MVP 10, data-only)
+`chart` (line/bar/donut/area/histogram), `table` (typed columns, sort, pagination, totals), `kpis` (stat tiles + trend), `comparison` (pricing / pros-cons cards), `timeline`, `checklist` (states + progress), `calendar` (month + events), `quiz` (question + options + explanation), `calculator` (inputs/sliders + result + chart), `flow` (nodes + edges schematic). Each block is a JSON object with a `type`; Flowr renders native tokens/light-dark/a11y/responsive and formats numbers by locale. Short menu in `render_visual`/`render_widget` description; per-block fields + example loaded lazily via a `visual_guide` tool (no giant prompt). Blocks work on every model including local ones; freeform is gated on model capability (if output truncates or model is weak → blocks/text).
+Pages may embed blocks in a later phase via a `block` placeholder; MVP keeps them separate.
+
+### E. Pages / IP (Interactive Pages)
+- **Entity registry** `src/lib/entities/types.ts`: note = blue file icon, canvas = purple grid, interactive = amber sparkle (same icon + colour in New Page popup, sidebar row, tab, page header, empty workspace, preset cards). Interactive is no longer "Soon".
+- **Creation:** New Page popup → Interactive creates the page entity immediately, opens split mode (chat left, IP workspace right) and selects the new page. Empty `code` → right pane shows the dimmed "Ask the agent to create anything…" + preset cards (Dashboard · Calendar · Landing · Study page · Blank). Clicking a preset writes the consistent template (page shell + sections) immediately, sets the title, and tells the agent via workspace (`template: "dashboard"`); it does not auto-send a chat message.
+- **Page shell** injected by Flowr when the page lacks it: centered `max-width 960px` (1040 wide variant), padding 24px (16 on narrow), section rhythm 28px, heading scale 28/20/16/14, container queries at 640/960, `overflow-x: hidden`, theme from `theme` param (`auto` follows app; `light`/`dark`; `brand` for landing pages — final call in final questions). Pages are validated and probed at 380/640/960 pane widths.
+- **Indexing:** every `.page.html` — created via `create_page` or written by `write_file`/`edit_file` — gets the Flowr meta block, is indexed as a page entity and appears in the sidebar (never as a file preview). One-time migration for old `.page.html` files without meta. The old `open_in_split` on a `.page.html` route must open the page renderer, not the file preview.
+- **Editing from chat:** `update_page` prefers `edits:[{find,replace}]` with `base_version`; full rewrite requires a fresh version. Edits never touch `.flowr/page-state/<id>.json`. Agent edits via workspace-aware follow-ups; SSE pushes `file_changed` so the open tab updates live.
+- **Page states preserve interaction data**; on an agent update the iframe reloads only when code changed, then re-hydrates `page.storage`.
+- **Telegram fallback:** agent describes the visual briefly and can export PNG/PDF via `telegram_send_file`; never dumps HTML.
+
+### F. Workspace awareness ("vision") contract
+- `/api/ai/chat` body gains `workspace`: `{ mode: 'chat'|'split'|'home', active: { kind: 'page'|'note'|'canvas'|'chat'|null, id, title, version, sectionIds?, visibleSectionId?, template? }, tabs: [{kind,id,title,active}], selection?: {kind:'note-text'|'widget', text?} }`. Prompt serializer renders a ≤ 6-line block ("The user has the Interactive Page 'TradeMind' open (id p_…, version 7) in split mode, visible section: Trades. Tabs: …").
+- New tool `workspace_state()` to refresh mid-turn (user may switch tabs while the agent works).
+- Agent flow for follow-ups: workspace block → `read_page` (section-aware read: `sections: true` returns outline with ids + line ranges) → `update_page` with edits → confirmation sentence. Notes use the same contract with `read_note` / `update_content` (notes are editable; conflict = version mismatch error, agent re-reads).
+- Canvas joins the same shape later (`canvas_state` / node tools); the embedded browser gets its own tools (`browser_navigate/click/type/screenshot/read_dom`) and the same `workspace.active.kind = 'browser'`.
+
+### G. Interaction: selection, pickers, sendPrompt
+- New `present_choices` tool (kept separate from `ask_user`): `{ title, description?, mode: 'single'|'multi', options:[{ id, title, description?, preview?: { kind:'block', block } | { kind:'widget', widget_code, surface? } }], submitLabel? }`. Flowr renders selectable cards (local selection only, no message per click); **one Submit** sends the selected ids/labels + optional note as a single turn; Cancel sends nothing. `ask_user` stays for plain text questions/forms.
+- Inside widgets/pages: `sendPrompt(text)` only from a trusted user gesture (`event.isTrusted`), rate-limited (1 per 1.5s), visible action buttons only; never on load; pages open in the chat and send once.
+- Selecting options inside a quiz/tracker widget is local state; a "Send" / "Discuss with AI" button is the only thing that calls `sendPrompt`.
+
+### H. Exports and dependencies
+- "Copy as image" → ClipboardItem `image/png` when available, else Download PNG. "Download PNG" renders at 2× scale; background follows the app surface (or transparent toggle in the menu); SVG/blocks via serialization → canvas (exact); framed HTML via best-effort rasterizer; on failure the menu falls back to "Open as full page → Print/Save as PDF".
+- "Open as full page" sends the widget code + title + captured intent to the agent with a page brief (shell + responsive + theme) and opens the resulting page in split mode.
+- Dependencies: prefer zero new runtime deps; if a small MIT rasterizer is accepted it lives behind a dynamic import so the chat bundle doesn't grow.
+
+### I. Skills, routing and evals
+- `visuals` router skill: when a visual helps vs plain text; propose proactively (diagram to confirm app structure, calendar page for a study plan, chart after price research, calculator for what-if); never for a simple answer; pick block vs widget vs page; choose surface; read the matching family guide.
+- Family guides (lazy, ~12): chart · diagram/schematic · dashboard/kpis · timeline/plan · table/comparison/pricing · checklist/calendar · quiz/study · calculator/simulator · mockup/wireframe · game/art · math/math-illustration · landing/marketing; page guides: reading/study, dashboard, landing, docs/notes.
+- Evals: ~15 golden prompts across families run against DeepSeek + Gemini with assertions (validator clean, height 48–720, no overflow at 380/640/960, min font ≥11, contrast, no inner title) + screenshot snapshots for the screenshot harness; run before shipping guidelines changes.
+
+### J. Security
+- Sandbox/CSP unchanged (`allow-scripts`, `default-src 'none'`, no same-origin). Bridges: widget storage for `framed`/`canvas` widgets only (per widget id, ≤60 KB, reset button in menu); pages keep `page.storage`. Rate/size caps; links confirmed; vault reads fenced as untrusted content; `sendPrompt` requires gesture; no network; PNG export runs locally.
+- Deleting a chat removes its widget-state files.
+
+## Final verification questions (owner — answer with codes like 1a 2b)
+
+1. **Preset cards in an empty IP workspace:** (a) Dashboard · Calendar · Landing · Study page · Blank (recommended) · (b) those five + Tracker and Quiz · (c) other list (say which).
+2. **Landing/brand pages theme:** (a) pages follow the app theme by default, with `theme: 'brand'` only when requested (landing pages may carry their own light/dark look) (recommended) · (b) landing pages always their own brand theme; dashboards/study always follow app · (c) everything always follows the app theme.
+3. **New dependencies for PNG capture + eval/screenshots:** (a) allow two small free MIT tools: `html-to-image` (lazy-loaded, PNG for framed HTML) and Playwright (dev-only, eval/screenshot tests) (recommended) · (b) zero new deps: own SVG→canvas + Electron offscreen only, manual visual checks · (c) `html-to-image` only, no Playwright.
+4. **Where Interactive Pages live in the sidebar:** (a) dedicated "Pages" section above Notes with the amber sparkle icon, notes tree stays plain notes (recommended) · (b) keep inside the Notes tree with amber icon · (c) both: Pages section + also listed in Notes tree.
+5. **Ask-user vs visual choices:** (a) new `present_choices` tool for visual option cards, `ask_user` stays for plain questions/forms (recommended) · (b) extend `ask_user` with optional visual previews · (c) widgets with a Submit button only, no new tool.
+6. **Block MVP list:** (a) chart, table, kpis, comparison/pricing, timeline, checklist, calendar, quiz, calculator, flow/schematic (10) (recommended) · (b) drop calendar + flow, add kanban + progress/gauge · (c) other (say which).
+7. **PNG background for Copy as image / Download PNG:** (a) follow the app theme surface + 12px padding (shareable) with a "transparent" option in the menu (recommended) · (b) transparent by default · (c) always theme surface, no transparent option.
+8. **Agent-updated page while open:** (a) auto-refresh the open page when the agent saves (state rehydrates from page.storage) (recommended) · (b) show a subtle "Updated — Reload" pill and refresh only on click · (c) auto-refresh only if the page is not focused, otherwise show the pill.
+
+## Build order (revised)
+
+1. **Frame stabilization + menu (quick wins):** content-wrapper height (kills the grow loop), no forced header, hover/focus three-dot menu (Copy as image · Download PNG · Download HTML · Save as page · Open as full page), `framed | bare | canvas` surfaces, theme via postMessage, zoom controls for bare, lazy mount/unmount.
+2. **Interactive Page path:** amber entity registry across popup/sidebar/tab/header/empty state; New Page → Interactive opens split empty workspace with dim text + presets (instant starter templates); `.page.html` auto-index everywhere (write_file/file preview bug fixed); page shell + responsive/breakpoint validation; page theme param.
+3. **Workspace awareness + live follow-ups:** `workspace` block in chat body/prompt, `workspace_state` tool, section-aware `read_page`, `update_page` edit loop + SSE refresh preserving `page.storage`; same for notes.
+4. **Interaction contract:** `present_choices` tool + Submit-once UI; `sendPrompt` gesture/rate guard; widget state persistence per widget id.
+5. **Validator + auto-fix loop + block MVP (10):** data-only blocks, lazy guide, renderer components, structured validation errors; freeform validator; layout probe.
+6. **Skills + evals:** visuals router, 12 family guides, 4 page guides, golden prompt suite run on DeepSeek + Gemini; screenshot harness.
+7. **Later:** canvas workspace awareness, embedded browser tools (navigate/click/type/screenshot), block embeds inside pages, screenshot-on-request vision.
 
 ## Non-goals / honest limits
 - Don't try to fix consistency with prompts alone or with 100 freeform skills; freeform code from a model will
