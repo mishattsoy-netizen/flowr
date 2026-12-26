@@ -623,6 +623,12 @@ export function MemoryPage() {
     { value: 'designs', label: <MemoryTabLabel icon={Palette} label="Designs" count={designs?.length ?? 0} /> },
   ];
 
+  const shownDesigns = useMemo(() => {
+    const list = designs ?? [];
+    if (!q) return list;
+    return list.filter((d) => `${d.name}\n${d.description ?? ''}\n${(d.tags ?? []).join(' ')}`.toLowerCase().includes(q));
+  }, [designs, q]);
+
   // One blue action button whose label + behaviour follows the active tab.
   const primaryLabel = tab === 'memories' ? 'New memory' : tab === 'profiles' ? 'New profile' : 'New design system';
   const primaryAction = () => {
@@ -634,16 +640,14 @@ export function MemoryPage() {
 
   const toolbar = (
     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-      {tab === 'memories' && (
-        <SearchField
-          size="sm"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search memories…"
-          aria-label="Search memories"
-          className="min-w-0 flex-1"
-        />
-      )}
+      <SearchField
+        size="sm"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={tab === 'memories' ? 'Search memories…' : tab === 'profiles' ? 'Search profiles…' : 'Search designs…'}
+        aria-label={tab === 'memories' ? 'Search memories' : tab === 'profiles' ? 'Search profiles' : 'Search designs'}
+        className="min-w-0 flex-1"
+      />
       <Segmented<MemoryTab> ariaLabel="Memory view" value={tab} onChange={setTab} options={tabOptions} />
       {tab === 'memories' && (
         <>
@@ -679,7 +683,7 @@ export function MemoryPage() {
 
           {tab === 'profiles' ? (
             <div className="mt-6">
-              <ProfilesPanel />
+              <ProfilesPanel query={query} />
             </div>
           ) : tab === 'designs' ? (
             <>
@@ -701,19 +705,19 @@ export function MemoryPage() {
                       {designs.length} {designs.length === 1 ? 'design system' : 'design systems'} · manage in Plugins → Design
                     </span>
                   </div>
-                  {designs.length === 0 ? (
+                  {shownDesigns.length === 0 ? (
                     <div className="rounded-[16px] border border-[var(--bone-6)] bg-[var(--bone-2)] px-5 py-10 text-center">
                       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[8px] bg-[var(--bone-6)] text-[var(--bone-60)]">
                         <Palette className="h-4 w-4" strokeWidth={2} />
                       </div>
                       <div className="mt-3 text-[14px] font-medium text-[var(--bone-90)]">No designs yet</div>
                       <div className="mx-auto mt-1 max-w-[440px] text-[12.5px] leading-[1.55] text-[var(--bone-60)]">
-                        Install a design system in Plugins → Design to reuse its tokens and rules in documents, slides and pages.
+                        {q ? 'No designs match this search.' : 'Install a design system in Plugins → Design to reuse its tokens and rules in documents, slides and pages.'}
                       </div>
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-3">
-                      {designs.map((d) => (
+                      {shownDesigns.map((d) => (
                         <DesignCard key={d.slug} system={d} />
                       ))}
                     </div>

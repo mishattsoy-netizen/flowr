@@ -121,7 +121,7 @@ function ProfileCard({
   );
 }
 
-export function ProfilesPanel() {
+export function ProfilesPanel({ query: externalQuery }: { query?: string } = {}) {
   const [query, setQuery] = useState('');
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -186,7 +186,8 @@ export function ProfilesPanel() {
     }
   }, []);
 
-  const q = query.trim().toLowerCase();
+  // The Memory page keeps one search bar in the header across all tabs and feeds it down here.
+  const q = (externalQuery ?? query).trim().toLowerCase();
 
   const shownProfiles = useMemo(
     () => (profiles ?? []).filter((p) => matchesQuery(q, p.name, p.slug, p.description, p.status, ...p.tags)),
@@ -209,16 +210,18 @@ export function ProfilesPanel() {
             {(profiles ?? []).length} total · context for ongoing projects
           </div>
         </div>
-        <div className="mb-3 px-4">
-          <SearchField
-            size="sm"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search profiles…"
-            aria-label="Search profiles"
-            className="max-w-[280px]"
-          />
-        </div>
+        {externalQuery === undefined ? (
+          <div className="mb-3 px-4">
+            <SearchField
+              size="sm"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search profiles…"
+              aria-label="Search profiles"
+              className="max-w-[280px]"
+            />
+          </div>
+        ) : null}
         {profileError ? (
           <div role="alert" className="danger-soft mx-4 mb-3 inline-flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-[12px]">
             {profileError}
