@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/react'
 import { cn } from '@/lib/utils'
 import {
@@ -19,11 +20,17 @@ import {
 } from '@/lib/chat/promptMarks'
 
 interface NoteOutlineRailProps {
-  scroller: HTMLDivElement | null
+  scroller: HTMLElement | null
   title: string
   editor: Editor | null
   /** Split view (another column beside the note): bar strip sits closer to the edge (30px vs 40px). */
   splitView?: boolean
+  /**
+   * Pin the rail to the scroller's viewport (split columns scroll the whole editor root, so an
+   * absolutely-positioned rail scrolls away with the note). Portaled to body + fixed to the
+   * column scroller's rect, like the chat prompt rail.
+   */
+  pinned?: boolean
 }
 
 interface OutlineItem {
@@ -44,7 +51,31 @@ const ACTIVE_LINE = 72
  * proportional bars (or dots on narrow panes), hover expansion, drag scrubbing and
  * delayed tooltips. Click / drag scrolls the note to that title or heading.
  */
-export function NoteOutlineRail({ scroller, title, editor, splitView = false }: NoteOutlineRailProps) {
+export function NoteOutlineRail({ scroller, title, editor, splitView = false, pinned = false }: NoteOutlineRailProps) {
+  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
+  useEffect(() => {
+    if (!pinned || !scroller) {
+      setBox(null)
+      return
+    }
+    const measure = () => {
+      const r = scroller.getBoundingClientRect()
+      setBox((prev) =>
+        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
+          ? prev
+          : { top: r.top, left: r.left, width: r.width, height: r.height },
+      )
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(scroller)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [pinned, scroller])
+
   const [railH, setRailH] = useState(0)
   const [ys, setYs] = useState<number[]>([])
   const [labels, setLabels] = useState<string[]>([])
@@ -63,7 +94,7 @@ export function NoteOutlineRail({ scroller, title, editor, splitView = false }: 
   titleRef.current = title
 
   const syncActive = useCallback(
-    (el: HTMLDivElement) => {
+    (el: HTMLElement) => {
       const tops = topsRef.current
       if (tops.length === 0) return
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight
@@ -252,12 +283,19 @@ export function NoteOutlineRail({ scroller, title, editor, splitView = false }: 
   const dots = mode === 'dots'
   const barThickness = dots ? PROMPT_RAIL_DOT : 2
 
-  return (
+  const rightOffset = dots ? PROMPT_RAIL_DOTS_RIGHT_OFFSET : splitView ? RAIL_RIGHT_OFFSET_SPLIT : RAIL_RIGHT_OFFSET
+  const rail = (
     <div
-      className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center"
-      style={{
-        marginRight: dots ? PROMPT_RAIL_DOTS_RIGHT_OFFSET : splitView ? RAIL_RIGHT_OFFSET_SPLIT : RAIL_RIGHT_OFFSET,
-      }}
+      className={
+        pinned && box
+          ? 'pointer-events-none fixed z-20 flex items-center justify-end'
+          : 'pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center'
+      }
+      style={
+        pinned && box
+          ? { top: box.top, left: box.left, width: box.width, height: box.height, paddingRight: rightOffset }
+          : { marginRight: rightOffset }
+      }
     >
       <div
         ref={railRef}
@@ -339,4 +377,9 @@ export function NoteOutlineRail({ scroller, title, editor, splitView = false }: 
       </div>
     </div>
   )
+  // Split columns scroll the whole editor root: portal the rail and pin it to the column viewport.
+  if (pinned && box && typeof document !== 'undefined') {
+    return createPortal(rail, document.body)
+  }
+  return rail
 }

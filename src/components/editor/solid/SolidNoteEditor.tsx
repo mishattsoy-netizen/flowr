@@ -1646,7 +1646,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
         </div>
       </ScrollWrapper>
 
-      <NoteOutlineRail scroller={noteScroller} title={title} editor={editor} splitView={splitViewActive} />
+      <NoteOutlineRail scroller={noteScroller ? scrollContainerFor(noteScroller) : null} title={title} editor={editor} splitView={splitViewActive} pinned={splitViewActive} />
 
       {editor && toolbarPos && !isReadMode ? (
         <EditorToolbar editor={editor} position={toolbarPos} />
