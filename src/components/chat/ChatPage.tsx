@@ -1748,8 +1748,8 @@ export default function ChatPage() {
   const headerPad = splitViewActive ? 0 : Math.max(0, (sliderCenter ?? 53) - 28)
   const headerRowH = 56
   const headerFadeLen = 32
-  // Solid part ends at the row centre (was the full row height) so the fade starts under the buttons.
-  const headerSolidH = headerPad + 28
+  // Solid part ends a bit past the row centre so the fade starts under the buttons.
+  const headerSolidH = headerPad + 40
   const headerFadePct = Math.round((headerSolidH / (headerSolidH + headerFadeLen)) * 100)
   const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const attachmentTokens = attachments.reduce(

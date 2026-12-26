@@ -1140,7 +1140,7 @@ export function Composer(props: ComposerProps) {
                         <span className="block text-[13px] font-medium leading-tight text-[var(--bone-100)]">
                           {APPROVAL_META[m].label}
                         </span>
-                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-50)]">
+                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-35)]">
                           {APPROVAL_META[m].desc}
                         </span>
                       </span>
