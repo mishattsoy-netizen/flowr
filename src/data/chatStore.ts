@@ -374,6 +374,8 @@ export interface ChatState {
   agentPreset: ChatAgentPreset | null
   /** Per-chat shell approval override (5m.8d); null = flowr.yaml `shell.mode`. Resets on chat switch/restart. */
   approvalOverride: ApprovalMode | null
+  /** True while a manual Compact click is queued — it runs after the current reply finishes, never interrupting it. */
+  compressQueued: boolean
   /** Real context window reported by the server for the current model (null = default). */
   contextWindow: number | null
   /** Message the composer is currently replying to (quote strip above the input). */
@@ -432,6 +434,10 @@ const nextId = (prefix: string) => `${prefix}-${++seq}`
 // Slice 5d: multiple chats can stream at once — controllers/turn ids are per session key.
 const sessionControllers = new Map<string, AbortController>()
 const sessionTurnIds = new Map<string, string>()
+/** Chat-model metadata PATCHes deferred until the running turn finishes (never interrupt a turn). */
+const pendingChatModel = new Map<string, { provider: string; model: string; label: string }>()
+/** Chats with a Compact click queued for after the running turn finishes. */
+const pendingCompressKeys = new Set<string>()
 const backgroundMessages = new Map<string, UiMessage[]>()
 /** Approvals known only to the server (after a refresh) — merged into pendingApprovalsFor. */
 const serverApprovals = new Map<string, UiApproval[]>()
@@ -1121,6 +1127,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     messages: [],
     isStreaming: false,
     isCompressing: false,
+    compressQueued: false,
     notice: null,
     deletedChat: null,
     modelLabel: null,
@@ -2009,6 +2016,21 @@ export const useChatStore = create<ChatState>()((set, get) => {
           if (activeKeyNow === sessionKey) set({ isStreaming: false })
           else syncActiveStreaming()
         }
+        // Apply settings queued during the turn now that it has finished (never mid-turn).
+        void flushPendingChatModels()
+        const after = get()
+        const activeKeyAfter = chatSessionKey(after)
+        if (pendingCompressKeys.has(sessionKey)) {
+          pendingCompressKeys.delete(sessionKey)
+          if (activeKeyAfter === sessionKey && !after.isCompressing) {
+            set({ compressQueued: false })
+            setTimeout(() => {
+              void get().compress()
+            }, 0)
+          } else if (activeKeyAfter === sessionKey) {
+            set({ compressQueued: false })
+          }
+        }
         if (get().mode !== 'temp') await get().loadConversations()
         // A finished/stopped/errored turn may have removed its journal — re-check interrupted notices.
         notifyHealthRefresh()
@@ -2326,13 +2348,20 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     compress: async () => {
       const st = get()
-      if (st.isStreaming || st.isCompressing) return
+      if (st.isCompressing) return
+      // Manual Compact must never interrupt the running reply: queue it for when the turn finishes.
+      if (st.isStreaming) {
+        pendingCompressKeys.add(chatSessionKey(st))
+        set({ compressQueued: true, notice: null })
+        return
+      }
       const isTemp = st.mode === 'temp'
       if (!isTemp && !st.activeChatId) {
         set({ notice: { kind: 'error', text: 'Send a message first — then /compress can summarise the chat.' } })
         return
       }
-      set({ isCompressing: true, notice: null })
+      pendingCompressKeys.delete(chatSessionKey(st))
+      set({ isCompressing: true, notice: null, compressQueued: false })
       try {
         const payload: Record<string, unknown> = isTemp
           ? {
@@ -2531,10 +2560,18 @@ export const useChatStore = create<ChatState>()((set, get) => {
             c.id === chatId ? { ...c, model: label, model_provider: next.provider, model_id: next.model } : c,
           ),
         }))
-        try {
-          await vaultClient.setChatModel(chatId, { provider: next.provider, model: next.model, label })
-        } catch {
-          /* optimistic: the next turn body still sends this model and the server re-syncs the chat */
+        const payload = { provider: next.provider, model: next.model, label }
+        // Switching model/effort mid-turn only applies to the NEXT turn — defer the chat metadata
+        // PATCH until the running turn has finished so nothing touches the streaming chat.
+        const turnRunning = st.isStreaming || !!st.sessions[key]?.isStreaming || !!st.sessions[chatId]?.isStreaming
+        if (turnRunning) {
+          pendingChatModel.set(chatId, payload)
+        } else {
+          try {
+            await vaultClient.setChatModel(chatId, payload)
+          } catch {
+            /* optimistic: the next turn body still sends this model and the server re-syncs the chat */
+          }
         }
       }
     },
@@ -2662,4 +2699,24 @@ export function lastUserRequestFor(chatId: string | null, sessionKey?: string | 
     }
   }
   return null
+}
+
+
+/** Send chat-model metadata PATCHes that were deferred while their chat's turn was running. */
+async function flushPendingChatModels(): Promise<void> {
+  if (!pendingChatModel.size) return
+  const st = useChatStore.getState()
+  for (const [chatId, payload] of [...pendingChatModel]) {
+    const running =
+      (st.mode === 'chat' && st.activeChatId === chatId && st.isStreaming) ||
+      !!st.sessions[chatId]?.isStreaming ||
+      !!st.sessions[chatId]?.isCompressing
+    if (running) continue
+    pendingChatModel.delete(chatId)
+    try {
+      await vaultClient.setChatModel(chatId, payload)
+    } catch {
+      /* optimistic: the next turn body still sends this model */
+    }
+  }
 }

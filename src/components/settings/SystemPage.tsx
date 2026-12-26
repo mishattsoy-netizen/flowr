@@ -115,6 +115,8 @@ export function SystemPage() {
   const [canReveal, setCanReveal] = useState(false);
   const [vaults, setVaults] = useState<VaultListing[] | null>(null);
   const [vaultBusy, setVaultBusy] = useState<string | null>(null);
+  const [openOnStart, setOpenOnStartState] = useState<"last" | "default">("last");
+  const [vaultDeleteConfirm, setVaultDeleteConfirm] = useState<string | null>(null);
   const cachedShell = peekLocalConfigCache()?.shell ?? null;
   const [shell, setShell] = useState<ShellCfg | null>(cachedShell);
   const [shellBusy, setShellBusy] = useState(false);
@@ -207,6 +209,7 @@ export function SystemPage() {
     try {
       const res = await vaultClient.listVaults();
       setVaults(res.vaults);
+      setOpenOnStartState(res.openOnStart === "default" ? "default" : "last");
     } catch {
       /* keep last list */
     }
@@ -236,6 +239,49 @@ export function SystemPage() {
       setError(errorText(err));
     } finally {
       setVaultBusy(null);
+    }
+  };
+
+  const removeVault = async (path: string) => {
+    if (vaultBusy) return;
+    setVaultBusy(`remove:${path}`);
+    setError(null);
+    try {
+      const res = await vaultClient.removeVault(path);
+      setVaults(res.vaults);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setVaultBusy(null);
+    }
+  };
+
+  const deleteVault = async (path: string) => {
+    if (vaultBusy) return;
+    setVaultBusy(`delete:${path}`);
+    setError(null);
+    try {
+      const res = await vaultClient.deleteVault(path);
+      setVaults(res.vaults);
+      setVaultDeleteConfirm(null);
+    } catch (err) {
+      setError(errorText(err));
+      setVaultDeleteConfirm(null);
+    } finally {
+      setVaultBusy(null);
+    }
+  };
+
+  const saveOpenOnStart = async (mode: "last" | "default") => {
+    const prev = openOnStart;
+    setOpenOnStartState(mode);
+    setError(null);
+    try {
+      const res = await vaultClient.setOpenOnStart(mode);
+      setOpenOnStartState(res.openOnStart === "default" ? "default" : "last");
+    } catch (err) {
+      setOpenOnStartState(prev);
+      setError(errorText(err));
     }
   };
 
@@ -326,7 +372,7 @@ export function SystemPage() {
     <SettingsPage title="System" lead="Your vault is an ordinary folder of plain files. Here you can find it, see how much space it uses and run maintenance.">
       <SettingsSection
         label="Vaults"
-        description="Each vault is its own Flowr folder on this computer. Switch between them here or from the sidebar; the default vault opens the next time Flowr starts."
+        description="Each vault is its own Flowr folder on this computer. Switch between them here or from the sidebar. Removing takes a vault off this list; deleting moves the whole folder to the Recycle Bin / Trash."
       >
         {vaults
           ? vaults.map((v) => (
@@ -354,22 +400,68 @@ export function SystemPage() {
                 }
                 description={<span className="break-all font-mono text-[11.5px] text-[var(--bone-60)]">{v.path}</span>}
                 control={
-                  <>
-                    {!v.isDefault ? (
-                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void setDefaultVault(v.path)}>
-                        {vaultBusy === `default:${v.path}` ? "Saving…" : "Set as default"}
+                  vaultDeleteConfirm === v.path ? (
+                    <>
+                      <SettingsButton variant="secondary" disabled={vaultBusy !== null} onClick={() => setVaultDeleteConfirm(null)}>
+                        Cancel
                       </SettingsButton>
-                    ) : null}
-                    {!v.active ? (
-                      <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void switchToVault(v.path)}>
-                        {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
+                      <SettingsButton
+                        variant="secondary"
+                        className="text-[#CC3925] hover:bg-[var(--tone-red-soft)]"
+                        disabled={vaultBusy !== null}
+                        onClick={() => void deleteVault(v.path)}
+                      >
+                        {vaultBusy === `delete:${v.path}` ? "Deleting…" : "Delete vault"}
                       </SettingsButton>
-                    ) : null}
-                  </>
+                    </>
+                  ) : (
+                    <>
+                      {!v.isDefault ? (
+                        <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void setDefaultVault(v.path)}>
+                          {vaultBusy === `default:${v.path}` ? "Saving…" : "Set as default"}
+                        </SettingsButton>
+                      ) : null}
+                      {!v.active ? (
+                        <SettingsButton variant="secondary" disabled={vaultBusy !== null || !v.valid} onClick={() => void switchToVault(v.path)}>
+                          {vaultBusy === `switch:${v.path}` ? "Opening…" : "Switch to"}
+                        </SettingsButton>
+                      ) : null}
+                      {!v.active ? (
+                        <SettingsButton variant="ghost" disabled={vaultBusy !== null} onClick={() => void removeVault(v.path)}>
+                          {vaultBusy === `remove:${v.path}` ? "Removing…" : "Remove"}
+                        </SettingsButton>
+                      ) : null}
+                      {!v.active ? (
+                        <SettingsButton
+                          variant="ghost"
+                          className="text-[#CC3925] hover:bg-[var(--tone-red-soft)]"
+                          disabled={vaultBusy !== null}
+                          onClick={() => setVaultDeleteConfirm(v.path)}
+                        >
+                          Delete
+                        </SettingsButton>
+                      ) : null}
+                    </>
+                  )
                 }
               />
             ))
           : null}
+        <SettingsRow
+          title="Vault to open on app start"
+          description="Last opened continues with the vault you used last. Default vault always opens the vault marked Default above."
+          control={
+            <Segmented
+              ariaLabel="Vault to open on app start"
+              value={openOnStart}
+              onChange={(v) => void saveOpenOnStart(v === "default" ? "default" : "last")}
+              options={[
+                { value: "last", label: "Last opened" },
+                { value: "default", label: "Default vault" },
+              ]}
+            />
+          }
+        />
         <SettingsRow
           title="Add or create a vault"
           description="Add an existing Flowr vault folder from disk, or set up a brand-new one in a new or empty folder."
@@ -477,8 +569,10 @@ export function SystemPage() {
                   : shell.mode === "ask"
                     ? "Every command shows an approval card in chat before it runs."
                     : shell.mode === "allowlist"
-                      ? "Listed programs and prefixes run silently; everything else asks first."
-                      : "No approval prompts — any command that is not denied runs immediately."
+                      ? "Commands on the allow list run silently; everything else asks first."
+                      : shell.mode === "auto"
+                        ? "Safe commands run silently; risky ones (git reset --hard, global installs, writes outside the vault) ask first; dangerous ones stay blocked."
+                        : "No restrictions at all — every command runs without asking or blocking."
               }
               control={
                 <Segmented
@@ -496,7 +590,7 @@ export function SystemPage() {
             />
             {shell.mode === "auto" ? (
               <SettingsNote>
-                <span className="text-[#d9a441]">Auto mode runs every non-denied command without asking.</span> Only use it with a model and shell allow/deny setup you trust.
+                <span className="text-[#d9a441]">Auto is the default: safe commands run silently, risky commands ask, dangerous commands are blocked.</span> Switching this only affects the next turn — a running reply is never interrupted.
               </SettingsNote>
             ) : null}
             <CommandListEditor
@@ -510,7 +604,7 @@ export function SystemPage() {
             />
             <CommandListEditor
               label="Denied commands"
-              hint="Prefixes that are always blocked, in every mode. Built-in blocks such as rm -rf /, shutdown, curl | sh and git push --force apply even when this list is empty."
+              hint="Prefixes always blocked in Ask, Allowlist and Auto modes. Built-in blocks such as rm -rf /, curl | sh and git push --force apply even when this list is empty. Off mode runs everything."
               items={shell.deny}
               placeholder="e.g. docker rm"
               busy={shellBusy}

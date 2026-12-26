@@ -62,9 +62,9 @@ const ROW = 'flowr-menu-item disabled:cursor-default'
 const APPROVAL_MODES: ApprovalMode[] = ['ask', 'allowlist', 'auto', 'off']
 const APPROVAL_META: Record<ApprovalMode, { label: string; desc: string }> = {
   ask: { label: 'Ask', desc: 'Every shell command needs your approval.' },
-  allowlist: { label: 'Allowlist', desc: 'Only programs on the allow list run without asking.' },
-  auto: { label: 'Auto', desc: 'Shell commands run without asking. Dangerous commands stay blocked.' },
-  off: { label: 'Off', desc: 'Approvals off — the agent runs every command without asking.' },
+  allowlist: { label: 'Allowlist', desc: 'Only commands on the allow list run without asking (every segment must match).' },
+  auto: { label: 'Auto', desc: 'Safe shell commands run; risky ones ask; dangerous ones stay blocked.' },
+  off: { label: 'Off', desc: 'No restrictions at all — every command runs without asking or blocking.' },
 }
 const ICON = 'h-4 w-4 shrink-0 opacity-60'
 
@@ -201,6 +201,7 @@ function ContextRing({
   window: win,
   onCompress,
   compressing,
+  queued = false,
   disabled,
   shape = 'linear',
   visible = true,
@@ -210,6 +211,8 @@ function ContextRing({
   window: number
   onCompress: () => void
   compressing: boolean
+  /** A Compact click was queued while the agent is replying — runs after the turn finishes. */
+  queued?: boolean
   disabled: boolean
   /** Meter shape from Settings → Appearance (default linear). */
   shape?: 'linear' | 'circle' | 'percent'
@@ -256,7 +259,7 @@ function ContextRing({
   const fillColor = info.tone === 'ok' ? 'var(--brand-blue)' : toneColor(info.tone)
   const threshold = Math.round((autoCompressAt > 0 && autoCompressAt < 1 ? autoCompressAt : DANGER_AT) * 100)
   const canCompress = info.pct >= 5
-  const compressOff = !onCompress || disabled || compressing || !canCompress
+  const compressOff = !onCompress || compressing || queued || !canCompress
 
   // Prompt breakdown with the app's budget palette (same segments as the Memory page).
   const seg = breakdown?.segments
@@ -350,11 +353,13 @@ function ContextRing({
             <span className="text-[13.5px] font-medium leading-none text-[var(--bone-100)]">Context</span>
             <Tooltip
               content={
-                !canCompress
-                  ? 'Needs at least 5% of context used.'
-                  : compressing
-                    ? 'Compressing…'
-                    : 'Summarise older messages into a shorter summary.'
+                queued
+                  ? 'Queued — compacts right after the current reply finishes.'
+                  : !canCompress
+                    ? 'Needs at least 5% of context used.'
+                    : compressing
+                      ? 'Compressing…'
+                      : 'Summarise older messages into a shorter summary. Applies after the current reply.'
               }
             >
               <button
@@ -366,12 +371,12 @@ function ContextRing({
                   compressOff ? 'cursor-not-allowed opacity-35' : 'hover:brightness-110',
                 )}
               >
-                {compressing ? (
+                {compressing || queued ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
                 ) : (
                   <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
                 )}
-                {compressing ? 'Compressing…' : 'Compact'}
+                {compressing ? 'Compressing…' : queued ? 'Queued' : 'Compact'}
               </button>
             </Tooltip>
           </div>
@@ -522,6 +527,7 @@ export function Composer(props: ComposerProps) {
   const setAgentPreset = useChatStore((s) => s.setAgentPreset)
   const approvalOverride = useChatStore((s) => s.approvalOverride)
   const setApprovalOverride = useChatStore((s) => s.setApprovalOverride)
+  const compressQueued = useChatStore((s) => s.compressQueued)
   const effectiveApproval: ApprovalMode = approvalOverride ?? ((cfg?.shell?.mode ?? 'auto') as ApprovalMode)
   const effectivePreset: AgentPresetId = agentPreset ?? vaultAgentPreset
   const replyTo = useChatStore((s) => s.replyTo)
@@ -1163,7 +1169,8 @@ export function Composer(props: ComposerProps) {
           window={selMeta?.contextWindow ?? props.window}
           onCompress={props.onCompress}
           compressing={isCompressing}
-          disabled={isStreaming}
+          queued={compressQueued}
+          disabled={false}
           shape={contextBarShape === 'off' ? 'linear' : contextBarShape}
           visible={hasMessages && contextBarShape !== 'off' && (!contextBarCodeOnly || chatProcessMode === 'code')}
         />

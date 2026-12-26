@@ -361,37 +361,38 @@ async function runPolicyGate(
     }
   }
 
-  // Safety: shell deletion/move is blocked inside the vault so it can never bypass the
-  // in-chat delete confirmation card (delete_vault_items).
-  const mutationReason = vaultMutationCommandReason(command)
-  if (mutationReason) {
-    await appendShellLog(vaultDir, {
-      time: new Date().toISOString(),
-      command,
-      description,
-      cwd: vaultDir,
-      exit: null,
-      decision: 'deny',
-      decision_source: 'vault delete guard',
-    })
-    return {
-      ok: false,
-      output: JSON.stringify({
-        error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — call delete_vault_items so the user can confirm in the chat (kind "file" for plain files like assets/…).`,
-        blocked: true,
-      }),
-    }
-  }
-
   const cfg = await deps.repo.getConfig()
   const basePolicy: ShellPolicy = shellPolicyFromConfig(cfg.shell)
   // Per-chat override (5m.8d): only the mode changes; allow/deny lists and timeout stay from flowr.yaml.
   const policy: ShellPolicy = ctx.approvalModeOverride ? { ...basePolicy, mode: ctx.approvalModeOverride } : basePolicy
+  // Safety: shell deletion/move inside the vault goes through delete_vault_items so the user
+  // confirms in chat. Skipped in `off` mode (no approval restrictions at all).
+  if (policy.mode !== 'off') {
+    const mutationReason = vaultMutationCommandReason(command)
+    if (mutationReason) {
+      await appendShellLog(vaultDir, {
+        time: new Date().toISOString(),
+        command,
+        description,
+        cwd: vaultDir,
+        exit: null,
+        decision: 'deny',
+        decision_source: 'vault delete guard',
+      })
+      return {
+        ok: false,
+        output: JSON.stringify({
+          error: `Blocked: ${mutationReason}. run_command cannot delete or move vault files — call delete_vault_items so the user can confirm in the chat (kind "file" for plain files like assets/…).`,
+          blocked: true,
+        }),
+      }
+    }
+  }
   const extraRoots = Array.isArray(cfg.files?.roots) ? cfg.files.roots : []
   const work = await resolveAllowedWorkdir(vaultDir, typeof args.workdir === 'string' ? args.workdir : undefined, extraRoots)
   if (!work.ok) return { ok: false, output: JSON.stringify({ error: work.error }) }
 
-  const cls = classifyCommand(command, policy)
+  const cls = classifyCommand(command, policy, vaultDir)
   if (cls.decision === 'deny') {
     await appendShellLog(vaultDir, {
       time: new Date().toISOString(),

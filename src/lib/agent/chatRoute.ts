@@ -489,6 +489,9 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
               },
             }
           }
+          // Snapshot the approval mode at turn start: changing it mid-turn (composer or Settings)
+          // must only affect the NEXT turn, never the running agent.
+          const turnApprovalMode = approvalMode ?? cfg.shell.mode
           const env = readEnv(vaultDir)
           errorProvider = cfg.model.provider
           errorModel = cfg.model.model
@@ -1205,7 +1208,7 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
             thinking,
             suppressInitialStatus: true,
             slowFirstTokenMs: localProvider ? 0 : 20_000,
-            context: { vaultDir, approved, ...(approvalMode ? { approvalMode } : {}) },
+            context: { vaultDir, approved, approvalMode: turnApprovalMode },
             ...(maxHops !== undefined ? { maxHops } : {}),
           })) {
             if (ev.type !== 'status') stopPoll()

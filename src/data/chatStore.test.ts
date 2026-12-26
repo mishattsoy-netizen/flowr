@@ -1200,3 +1200,73 @@ it('messagesFromTranscript carries persisted message timestamps (meta.at)', () =
   expect(msgs[0].at).toBeUndefined()
   expect(msgs[1].at).toBe(1700000000000)
 })
+
+// ── mid-turn settings changes never interrupt the agent ─────────────────────
+describe('settings changes during a streaming turn', () => {
+  it('queues a manual Compact click instead of interrupting the reply', async () => {
+    useChatStore.setState({
+      mode: 'chat',
+      activeChatId: 'k_stream',
+      isStreaming: true,
+      compressQueued: false,
+      messages: [
+        { id: 'u1', role: 'user', content: 'q', tools: [] },
+        { id: 'a1', role: 'assistant', content: 'partial', tools: [], streaming: true },
+      ],
+    })
+    const calls = mockFetch(() => json({ error: 'unexpected' }, 500))
+    await useChatStore.getState().compress()
+    const st = useChatStore.getState()
+    expect(st.compressQueued).toBe(true)
+    expect(st.isStreaming).toBe(true) // still streaming — nothing was interrupted
+    expect(st.isCompressing).toBe(false)
+    expect(calls).toHaveLength(0)
+    useChatStore.setState({ isStreaming: false, compressQueued: false })
+  })
+
+  it('defers the chat-model PATCH while streaming; applies selection for the next turn', async () => {
+    useChatStore.setState({
+      mode: 'chat',
+      activeChatId: 'k_model',
+      isStreaming: true,
+      modelSelection: { provider: 'gemini', model: 'gemini-3.5-flash-lite', effort: 'high', thinking: true },
+      conversations: [summary('k_model', '2026-12-26T10:00:00.000Z')],
+      sessions: {},
+    })
+    const calls = mockFetch(() => json({ error: 'unexpected' }, 500))
+    await useChatStore.getState().setModelSelection({ provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1214', effort: 'max' })
+    const st = useChatStore.getState()
+    // Selection is updated immediately for the NEXT turn (the running turn keeps its snapshot).
+    expect(st.modelSelection?.model).toBe('deepseek/deepseek-v4.1-flash-1214')
+    expect(st.modelSelection?.effort).toBe('max')
+    // No chat metadata write raced the streaming turn.
+    expect(calls).toHaveLength(0)
+    useChatStore.setState({ isStreaming: false })
+  })
+
+  it('applies model selection immediately when no turn is running', async () => {
+    useChatStore.setState({
+      mode: 'chat',
+      activeChatId: 'k_idle',
+      isStreaming: false,
+      modelSelection: { provider: 'gemini', model: 'gemini-3.5-flash-lite', effort: 'high', thinking: true },
+      conversations: [summary('k_idle', '2026-12-26T10:00:00.000Z')],
+      sessions: {},
+    })
+    const calls = mockFetch((c) => {
+      if (c.url.startsWith('/api/vault/chats/k_idle')) return json(chatEntity('k_idle', ''))
+      return json({ ok: true })
+    })
+    await useChatStore.getState().setModelSelection({ effort: 'low' })
+    expect(calls.some((c) => c.url.startsWith('/api/vault/chats/k_idle') && c.method === 'PATCH')).toBe(true)
+    expect(useChatStore.getState().modelSelection?.effort).toBe('low')
+  })
+
+  it('approval override changes apply to the next turn only (no interrupt)', () => {
+    useChatStore.setState({ mode: 'chat', activeChatId: 'k_appr', isStreaming: true, approvalOverride: null })
+    useChatStore.getState().setApprovalOverride('off')
+    expect(useChatStore.getState().approvalOverride).toBe('off')
+    expect(useChatStore.getState().isStreaming).toBe(true)
+    useChatStore.setState({ isStreaming: false, approvalOverride: null })
+  })
+})
