@@ -1,7 +1,7 @@
 import type { AgentEngine, AgentEvent, AgentTurn, ToolContext, ToolDef } from './engine'
 import type { ChatMessage, ModelClient, ModelResponse, ModelToolCall } from './models/types'
 import { ModelError } from './models/types'
-import { isDeleteRequestTool } from '@/lib/chat/toolCards'
+import { CARD_DETAIL_MAX_CHARS, isCardPayloadTool, isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { toolStatusLabel } from './toolLabels'
 import type { ToolRegistry } from './registry'
 import { ToolGuard, type GuardrailConfig } from './guards'
@@ -154,10 +154,13 @@ function summarizeForEvent(text: string): string {
 }
 
 const DETAIL_MAX_CHARS = 6000
-/** Result text kept for the expandable step details (structure/newlines preserved). */
-function detailForEvent(text: string): string {
+/** Result text kept for the expandable step details (structure/newlines preserved). Card payloads
+ *  (delete confirmations, questionnaires, capability requests) keep a much higher ceiling so the
+ *  JSON stays parseable for the in-chat card. */
+function detailForEvent(text: string, name: string): string {
+  const max = isCardPayloadTool(name) ? CARD_DETAIL_MAX_CHARS : DETAIL_MAX_CHARS
   const trimmed = text.trim()
-  return trimmed.length > DETAIL_MAX_CHARS ? `${trimmed.slice(0, DETAIL_MAX_CHARS)}\n… [truncated]` : trimmed
+  return trimmed.length > max ? `${trimmed.slice(0, max)}\n… [truncated]` : trimmed
 }
 
 function eventArgs(call: ModelToolCall): unknown {
@@ -606,7 +609,9 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           if (g.note) text += g.note
           if (g.halt) halted = g.halt
         }
-        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(text) })
+        // Card payloads: capResult may have swapped the model's copy for a preview; the UI event needs the raw JSON.
+        const detailSource = isCardPayloadTool(item.call.name) ? rawText : text
+        emit({ type: 'tool_result', id: item.call.id, name: item.call.name, ok, summary: summarizeForEvent(text), detail: detailForEvent(detailSource, item.call.name) })
         messages.push({ role: 'tool', tool_call_id: item.call.id, name: item.call.name, content: text })
         // update_plan: keep the plan state for the next hop and let the UI render it live.
         if (ok && item.call.name === 'update_plan' && item.exec) {

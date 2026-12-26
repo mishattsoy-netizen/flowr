@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@/lib/agent/models/types'
 import type { AgentErrorInfo } from '@/lib/agent/errors'
-import { formatToolCardComment, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
+import { CARD_DETAIL_MAX_CHARS, formatToolCardComment, isCardPayloadTool, parseToolCardLine, type ToolCardRecord } from '@/lib/chat/toolCards'
 import type { AttachmentMeta } from '@/lib/attachments/types'
 import { attachmentManifestBlock } from '@/lib/attachments/manifest'
 import { formatPlanForContinue, type PlanState } from '@/lib/agent/plan'
@@ -203,8 +203,9 @@ export function formatToolLog(name: string, args: unknown, ok: boolean, detail?:
   const payload: Record<string, unknown> = { name, ok }
   if (args !== undefined && args !== null) payload.args = args
   if (detail) {
-    // Questionnaires must survive intact so the card can still be rendered after a reload.
-    const max = name === 'ask_user' ? 6000 : TOOL_DETAIL_MAX_CHARS
+    // Card payloads (questionnaires, delete confirmations, capability requests) must survive
+    // intact so their cards can still be rendered after a reload — a clipped JSON cannot be parsed.
+    const max = isCardPayloadTool(name) ? CARD_DETAIL_MAX_CHARS : TOOL_DETAIL_MAX_CHARS
     payload.detail = detail.length > max ? `${detail.slice(0, max)}…` : detail
   }
   return JSON.stringify(payload).replace(/-->/g, '--\\u003e')

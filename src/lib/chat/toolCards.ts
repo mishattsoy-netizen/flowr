@@ -297,6 +297,18 @@ export function isDeleteRequestTool(name: string): boolean {
   return name === 'delete_vault_items' || name === 'brain_remove_node'
 }
 
+/**
+ * Tools whose result payload is a JSON card the chat re-renders after a reload (delete
+ * confirmation, questionnaire, capability switch). Their detail must stay intact: a clipped
+ * payload no longer parses and the card silently disappears (a 22-item delete payload is ~4k chars).
+ */
+export function isCardPayloadTool(name: string): boolean {
+  return name === 'ask_user' || name === 'request_capability' || isDeleteRequestTool(name)
+}
+
+/** Ceiling for card payloads so whole batches fit (150 chat items ≈ 30k chars); other tools keep the small clip. */
+export const CARD_DETAIL_MAX_CHARS = 60_000
+
 export function cardDeadline(at: number | undefined, timeoutMin: number | undefined): number | null {
   if (typeof timeoutMin !== 'number' || !Number.isFinite(timeoutMin) || timeoutMin <= 0) return null
   if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null

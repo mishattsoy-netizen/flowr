@@ -684,6 +684,30 @@ describe('built-in loop — context management', () => {
     })
   })
 
+  it('keeps a large delete confirmation payload whole in the tool_result detail', async () => {
+    // 120 items > 20k chars: capResult swaps the model's copy for a preview, and the old 6000-char
+    // detail clip cut the JSON mid-item — the card then had nothing to parse.
+    const items = Array.from({ length: 120 }, (_, i) => ({
+      kind: 'chat',
+      id: `k_${String(i).padStart(8, '0')}`,
+      title: `Cleanup test chat number ${i} with a fairly long descriptive title`,
+      path: `chats/2026-12-25-cleanup-test-chat-number-${i}.md`,
+    }))
+    const payload = JSON.stringify({ confirmation: 'delete', id: 'del_big120', at: 1798250648281, items, missing: [] })
+    expect(payload.length).toBeGreaterThan(20_000)
+    const del = vi.fn(async () => payload)
+    const { client, calls } = scriptedModel([
+      { toolCalls: [call('d1', 'delete_vault_items', { items: [{ kind: 'chat', path: 'chats/x.md' }] })] },
+      { deltas: ['This second hop must never run.'] },
+    ])
+    const tools = makeTools([{ name: 'delete_vault_items', execute: del }])
+    const events = await run(makeEngine(client, tools), { prompt: 'delete them all' })
+    expect(calls).toHaveLength(1)
+    const ev = events.find((e) => e.type === 'tool_result' && e.name === 'delete_vault_items')
+    expect(ev && ev.type === 'tool_result' ? ev.detail : null).toBe(payload)
+    expect(ev && ev.type === 'tool_result' && ev.detail ? JSON.parse(ev.detail).items : []).toHaveLength(120)
+  })
+
   it('hard-stops the turn after a brain_remove_node confirmation payload too', async () => {
     const del = vi.fn(async () =>
       JSON.stringify({

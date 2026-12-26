@@ -174,6 +174,25 @@ Second answer.`
     expect(formatToolLog('web_search', { query: 'a-->b' }, true)).toContain('--\\u003e')
   })
 
+  it('keeps a delete confirmation payload intact so the card still renders after a reload', () => {
+    // 22 items is a realistic duplicate-cleanup batch (~4k chars): past the 1500-char step clip,
+    // and the card parsed nothing once the JSON was cut mid-item.
+    const items = Array.from({ length: 22 }, (_, i) => ({
+      kind: 'chat',
+      id: `k_c${String(i).padStart(7, '0')}`,
+      title: `Cleanup duplicate chat number ${i} with a long descriptive title`,
+      path: `chats/2026-12-25-cleanup-duplicate-chat-number-${i}.md`,
+    }))
+    const payload = JSON.stringify({ confirmation: 'delete', id: 'del_big22', at: 1798250648281, items, missing: [] })
+    expect(payload.length).toBeGreaterThan(1500)
+    const stored = JSON.parse(formatToolLog('delete_vault_items', { items: [] }, true, payload)) as { detail: string }
+    expect(stored.detail).toBe(payload)
+    expect(JSON.parse(stored.detail).items).toHaveLength(22)
+    // Non-card tools keep the small clip.
+    const clipped = JSON.parse(formatToolLog('delete_other_tool', {}, true, payload)) as { detail: string }
+    expect(clipped.detail.length).toBe(1501)
+  })
+
   it('compressibleTurns keeps the last 2 rounds (4 turns)', () => {
     const turns = parseChatTurns(body)
     const { covered, kept } = compressibleTurns(turns)
