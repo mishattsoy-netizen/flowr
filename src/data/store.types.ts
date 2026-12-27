@@ -150,6 +150,14 @@ export interface EditorBlock {
   points?: [number, number][];
   fontSize?: number;
   textAlign?: 'left' | 'center' | 'right';
+  /** Text blocks: 'sans' = app font (default), 'serif' or 'mono' (S5). */
+  fontFamily?: 'sans' | 'serif' | 'mono';
+  /** Text blocks: fixed-width box — wraps at `width`, grows only taller (S5). */
+  fixedWidth?: boolean;
+  /** Text blocks: hyperlink target (Ctrl+K on the selected text). */
+  link?: string;
+  /** Bound labels: vertical alignment inside the container shape (S5). */
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   startBinding?: ArrowBinding;
   endBinding?: ArrowBinding;
   editMode?: EditMode;

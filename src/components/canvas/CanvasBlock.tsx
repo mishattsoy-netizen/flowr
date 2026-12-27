@@ -13,6 +13,7 @@ import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
 import { blockOutlineKind } from '@/lib/geometry/binding';
 import { activeDragOffsets } from '@/lib/canvasDragState';
 import { CanvasTextElement } from './CanvasTextElement';
+import { textFontCss } from '@/lib/canvas/textFonts';
 import { getBoundText, layoutLabelInShape, layoutLabelOnPath } from '@/lib/canvas/boundText';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { computeRenderPoints } from '@/lib/geometry/arrowPath';
@@ -188,9 +189,9 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
           return b ? { x: b.x ?? 0, y: b.y ?? 0, width: b.width ?? 280, height: b.height ?? 100 } : null;
         },
       );
-      labelLayout = layoutLabelOnPath(rendered, block.fontSize ?? 16, block.content ?? '');
+      labelLayout = layoutLabelOnPath(rendered, block.fontSize ?? 16, block.content ?? '', block.fontFamily);
     } else {
-      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '');
+      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '', { fontFamily: block.fontFamily, verticalAlign: block.verticalAlign });
     }
   }
 
@@ -472,7 +473,16 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
       // Update local state size too to match
       setSize({ width: finalSizeRef.current.w, height: finalSizeRef.current.h });
 
-      if (block.type === 'text') {
+      if (block.type === 'text' && (handle === 'w' || handle === 'e')) {
+        // Side handles on a text block switch it to FIXED WIDTH at the dragged width (S5):
+        // the text wraps at that width and only grows taller.
+        updateCanvasBlock(block.id, {
+          x: finalPosRef.current.x,
+          y: finalPosRef.current.y,
+          width: Math.max(40, finalSizeRef.current.w),
+          fixedWidth: true,
+        });
+      } else if (block.type === 'text') {
         // Text auto-sizes from fontSize/content, so corner-resize scales the font instead
         // of committing raw width/height (which CanvasTextElement's measure effect would
         // immediately overwrite anyway).
@@ -1035,7 +1045,7 @@ function BoundTextLabel({ block, isEditing, isChip, onStartEdit, onEndEdit }: {
   }, [isEditing]);
 
   const textStyle: React.CSSProperties = {
-    fontSize, lineHeight: 1.25, color, textAlign: 'center',
+    fontSize, lineHeight: 1.25, color, textAlign: 'center', fontFamily: textFontCss(block.fontFamily),
     whiteSpace: 'pre-wrap', wordBreak: 'break-word', width: '100%', height: '100%',
   };
 

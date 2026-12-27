@@ -17,6 +17,17 @@ describe('layoutLabelInShape', () => {
     const l = layoutLabelInShape(container, 20, long);
     expect(l.containerGrowsTo).toBeGreaterThan(100);
   });
+  it('vertical align: middle centers, top pins to the padding, bottom pins to the bottom edge (S5)', () => {
+    const mid = layoutLabelInShape(container, 20, 'Hi');
+    const top = layoutLabelInShape(container, 20, 'Hi', { verticalAlign: 'top' });
+    const bottom = layoutLabelInShape(container, 20, 'Hi', { verticalAlign: 'bottom' });
+    expect(top.y).toBe(100 + LABEL_PADDING);
+    expect(mid.y).toBeGreaterThan(top.y);
+    expect(bottom.y + bottom.height + LABEL_PADDING).toBeCloseTo(200, 3);
+    expect(bottom.y).toBeGreaterThan(mid.y);
+    // unknown value falls back to the historical middle behaviour
+    expect(layoutLabelInShape(container, 20, 'Hi', { verticalAlign: undefined as never }).y).toBeCloseTo(mid.y, 3);
+  });
 });
 
 describe('pathMidpoint', () => {

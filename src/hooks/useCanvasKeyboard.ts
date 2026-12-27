@@ -26,6 +26,10 @@ export interface UseCanvasKeyboardArgs {
   onStickyTab?: (dir: 1 | -1) => boolean;
   /** Flowchart keyboard (S4): Ctrl+Arrow spawns a connected node ('extend'), Alt+Arrow hops to the connected node in that direction ('navigate'). Return true when handled. */
   onFlowchartArrow?: (key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', mode: 'extend' | 'navigate') => boolean;
+  /** Text v2 (S5): W / Alt+W toggles fixed-width on the selected text. Return true when handled. */
+  onToggleTextWidth?: () => boolean;
+  /** Text v2 (S5): Ctrl+K opens the link editor for the selected text. Return true when handled. */
+  onLinkEdit?: () => boolean;
 }
 
 // All window-level keydown/keyup handling for the canvas: undo/redo, group/ungroup,
@@ -54,15 +58,26 @@ export function useCanvasKeyboard({
   handleDuplicateSelection,
   onStickyTab,
   onFlowchartArrow,
+  onToggleTextWidth,
+  onLinkEdit,
 }: UseCanvasKeyboardArgs) {
   const onStickyTabRef = useRef(onStickyTab);
   onStickyTabRef.current = onStickyTab;
   const onFlowchartArrowRef = useRef(onFlowchartArrow);
   onFlowchartArrowRef.current = onFlowchartArrow;
+  const onToggleTextWidthRef = useRef(onToggleTextWidth);
+  onToggleTextWidthRef.current = onToggleTextWidth;
+  const onLinkEditRef = useRef(onLinkEdit);
+  onLinkEditRef.current = onLinkEdit;
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+
+      // Text v2 (S5): Ctrl/Cmd+K opens the hyperlink editor for the selected text block.
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (onLinkEditRef.current?.()) { e.preventDefault(); return; }
+      }
 
       // Sticky notes: Tab / Shift+Tab spawns the next note beside the selected one (tldraw-style).
       if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -131,6 +146,11 @@ export function useCanvasKeyboard({
         updateCanvasBlocks(updates);
         scheduleNudgeHistoryPush();
         return;
+      }
+
+      // Text v2 (S5): W / Alt+W toggles auto ↔ fixed width on the selected text.
+      if (e.key.toLowerCase() === 'w' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (onToggleTextWidthRef.current?.()) { e.preventDefault(); return; }
       }
 
       switch (e.key.toLowerCase()) {

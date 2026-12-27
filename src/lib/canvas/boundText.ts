@@ -7,15 +7,15 @@ export function getBoundText(containerBlockId: string, blocks: EditorBlock[]): E
   return blocks.find(b => b.type === 'text' && b.containerId === containerBlockId);
 }
 
-/** Greedy word-wrap against a max width using the DOM measurer. */
-export function wrapText(text: string, fontSize: number, maxWidth: number): string {
+/** Greedy word-wrap against a max width using the DOM measurer (font-aware since S5). */
+export function wrapText(text: string, fontSize: number, maxWidth: number, fontFamily?: string): string {
   const out: string[] = [];
   for (const rawLine of text.split('\n')) {
     const words = rawLine.split(' ');
     let line = '';
     for (const w of words) {
       const candidate = line ? `${line} ${w}` : w;
-      if (measureTextSize(candidate, fontSize).width <= maxWidth || !line) line = candidate;
+      if (measureTextSize(candidate, fontSize, fontFamily).width <= maxWidth || !line) line = candidate;
       else { out.push(line); line = w; }
     }
     out.push(line);
@@ -23,20 +23,31 @@ export function wrapText(text: string, fontSize: number, maxWidth: number): stri
   return out.join('\n');
 }
 
-export function layoutLabelInShape(container: EditorBlock, fontSize: number, text: string):
-  { x: number; y: number; width: number; height: number; wrapped: string; containerGrowsTo?: number } {
+export function layoutLabelInShape(
+  container: EditorBlock,
+  fontSize: number,
+  text: string,
+  opts?: { fontFamily?: string; verticalAlign?: 'top' | 'middle' | 'bottom' },
+): { x: number; y: number; width: number; height: number; wrapped: string; containerGrowsTo?: number } {
   const cw = container.width ?? 0, ch = container.height ?? 0;
   const maxW = Math.max(cw - 2 * LABEL_PADDING, fontSize);
-  const wrapped = wrapText(text, fontSize, maxW);
-  const size = measureTextSize(wrapped, fontSize);
+  const wrapped = wrapText(text, fontSize, maxW, opts?.fontFamily);
+  const size = measureTextSize(wrapped, fontSize, opts?.fontFamily);
   const width = Math.min(size.width, maxW);
   const height = size.height;
   const neededH = height + 2 * LABEL_PADDING;
   const containerGrowsTo = neededH > ch ? neededH : undefined;
   const effectiveH = containerGrowsTo ?? ch;
+  // Vertical alignment inside the shape (S5): middle is the historical behaviour.
+  const vAlign = opts?.verticalAlign ?? 'middle';
+  const y = vAlign === 'top'
+    ? (container.y ?? 0) + LABEL_PADDING
+    : vAlign === 'bottom'
+      ? (container.y ?? 0) + effectiveH - height - LABEL_PADDING
+      : (container.y ?? 0) + (effectiveH - height) / 2;
   return {
     x: (container.x ?? 0) + (cw - width) / 2,
-    y: (container.y ?? 0) + (effectiveH - height) / 2,
+    y,
     width, height, wrapped, containerGrowsTo,
   };
 }
@@ -77,10 +88,11 @@ export function layoutLabelOnPath(
   pts: [number, number][],
   fontSize: number,
   text: string,
+  fontFamily?: string,
 ): { x: number; y: number; width: number; height: number; wrapped: string } {
   const [mx, my] = pathMidpoint(pts);
-  const wrapped = wrapText(text, fontSize, ARROW_LABEL_MAX_WIDTH);
-  const size = measureTextSize(wrapped, fontSize);
+  const wrapped = wrapText(text, fontSize, ARROW_LABEL_MAX_WIDTH, fontFamily);
+  const size = measureTextSize(wrapped, fontSize, fontFamily);
   const width = Math.min(size.width, ARROW_LABEL_MAX_WIDTH);
   const height = size.height;
   return { x: mx - width / 2, y: my - height / 2, width, height, wrapped };

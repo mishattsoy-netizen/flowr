@@ -159,6 +159,51 @@ export function ScreenLayer({ left, top, placement, children }: {
   );
 }
 
+/** Small hyperlink editor for a text block (Ctrl+K, S5), rendered inside a ScreenLayer. */
+export function LinkEditPopover({ initial, onSave, onClose }: {
+  initial: string;
+  onSave: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
+  useEscapeClose(true, onClose);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest?.('[data-link-popover]')) onClose();
+    };
+    document.addEventListener('mousedown', onDown, true);
+    return () => document.removeEventListener('mousedown', onDown, true);
+  }, [onClose]);
+  return (
+    <div data-link-popover className="flex items-center gap-1.5 rounded-[11px] border border-[var(--bone-12)] bg-panel p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
+      <input
+        ref={inputRef}
+        type="text"
+        value={value}
+        aria-label="Link URL"
+        placeholder="https://…"
+        onChange={e => setValue(e.target.value)}
+        onKeyDown={e => {
+          e.stopPropagation();
+          if (e.key === 'Enter') onSave(value);
+          if (e.key === 'Escape') onClose();
+        }}
+        className="h-7 w-[220px] rounded-[8px] border border-transparent bg-[var(--sys-color)] px-2 text-[12px] text-[var(--bone-100)] outline-none focus:border-[var(--brand-blue)]"
+      />
+      <button
+        type="button"
+        aria-label="Save link"
+        onClick={() => onSave(value)}
+        className="flex h-7 items-center rounded-[8px] border border-[var(--bone-12)] bg-[var(--bone-6)] px-2.5 text-[11px] font-medium text-[var(--bone-100)] cursor-pointer hover:border-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)]"
+      >
+        Save
+      </button>
+    </div>
+  );
+}
+
 /** Thin vertical separator between chrome button groups. */
 export function ChromeDivider() {
   return <div className="mx-[3px] h-[18px] w-px bg-[var(--bone-12)]" />;

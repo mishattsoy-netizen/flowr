@@ -6,7 +6,7 @@ import { computeGroupBounds } from '@/lib/frameLayout';
 import { CanvasBlock } from './CanvasBlock';
 import { CanvasToolbar, CanvasTool } from './CanvasToolbar';
 import { CanvasContextBar } from './CanvasContextBar';
-import { ScreenLayer } from './canvasChrome';
+import { ScreenLayer, LinkEditPopover } from './canvasChrome';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
 import { CanvasConnections } from './CanvasConnections';
@@ -55,6 +55,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [linkEditId, setLinkEditId] = useState<string | null>(null);
+  const textDragStartRef = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [hoveredFrameId, setHoveredFrameId] = useState<string | null>(null);
@@ -479,12 +481,13 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   // Shared by text-tool click and double-click-on-empty-canvas: create a transparent,
   // auto-sizing (Excalidraw-style) text block at the given canvas coords and immediately
   // enter edit mode so the caret is ready for typing.
-  const createTextAt = useCallback((x: number, y: number) => {
+  const createTextAt = useCallback((x: number, y: number, fixedWidthPx?: number) => {
     const id = generateId();
     addCanvasBlock({
       id, type: 'text', content: '', canvasId: entity.id,
-      x, y: y - 12, width: 20, height: 26,
+      x, y: y - 12, width: fixedWidthPx ?? 20, height: 26,
       fontSize: 20, textAlign: 'left',
+      ...(fixedWidthPx ? { fixedWidth: true } : {}),
       canvasStyleExt: { stroke: 'var(--bone-90)' },
     });
     setSelectedIds(new Set([id]));
@@ -749,6 +752,29 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
     return true;
   }, [selectedBlocks, engine, entity.id, activeStyle, addCanvasBlock, history]);
+
+  /** Text v2 (S5): W / Alt+W — auto width ↔ fixed width on the selected text block. */
+  const handleToggleTextWidth = useCallback((): boolean => {
+    if (selectedBlocks.length !== 1) return false;
+    const b = selectedBlocks[0];
+    if (b.type !== 'text' || b.containerId) return false;
+    if (b.fixedWidth) {
+      updateCanvasBlock(b.id, { fixedWidth: false });
+    } else {
+      updateCanvasBlock(b.id, { fixedWidth: true, width: Math.max(b.width ?? 0, 140) });
+    }
+    history.push(engine.getState().blocks);
+    return true;
+  }, [selectedBlocks, updateCanvasBlock, history, engine]);
+
+  /** Text v2 (S5): Ctrl+K — open the link editor for the selected text block. */
+  const handleLinkEdit = useCallback((): boolean => {
+    if (selectedBlocks.length !== 1) return false;
+    const b = selectedBlocks[0];
+    if (b.type !== 'text' || b.containerId) return false;
+    setLinkEditId(b.id);
+    return true;
+  }, [selectedBlocks]);
 
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
@@ -1170,6 +1196,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     handleDuplicateSelection,
     onStickyTab: handleStickyTab,
     onFlowchartArrow: handleFlowchartArrow,
+    onToggleTextWidth: handleToggleTextWidth,
+    onLinkEdit: handleLinkEdit,
   });
 
   // Active Click-and-Flow dynamic path engine tracker
@@ -1549,6 +1577,14 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       return;
     }
 
+    if (activeTool === 'text' && e.button === 0) {
+      // Remember where the press started so the click handler (pointer-up) can tell a drag
+      // (fixed-width text box, S5) from a click (auto-width text).
+      const { x, y } = screenToCanvas(e.clientX, e.clientY);
+      textDragStartRef.current = { sx: e.clientX, sy: e.clientY, x, y };
+      return;
+    }
+
     const DRAW_TOOLS: string[] = [...Object.keys(GEO_DEFAULT_SIZE), 'freedraw', 'frame', 'note'];
     if (DRAW_TOOLS.includes(activeTool) && e.button === 0) {
       // Starting a new shape drops any existing selection, same as starting an arrow.
@@ -1703,6 +1739,13 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (target.closest('.ResizeHandle')) return;
     if (target.closest('[id]') && pageBlocks.some(b => b.id === target.closest('[id]')?.id)) return;
     const { x, y } = screenToCanvas(e.clientX, e.clientY);
+    const drag = textDragStartRef.current;
+    textDragStartRef.current = null;
+    if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) {
+      // Drag → fixed-width text box (S5): the box spans from the press point to the release point.
+      createTextAt(Math.min(drag.x, x), drag.y, Math.max(40, Math.abs(x - drag.x)));
+      return;
+    }
     createTextAt(x, y);
   };
 
@@ -2160,6 +2203,32 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
                         onDelete={handleDeleteSelection}
                         onToggleStyle={() => setShowStylePanel(v => !v)}
                         onShapeKind={handleShapeKindChange}
+                      />
+                    </ScreenLayer>
+                  );
+                })()}
+
+                {/* Text link editor (Ctrl+K, S5) */}
+                {linkEditId && (() => {
+                  const lb = pageBlocks.find(b => b.id === linkEditId);
+                  if (!lb) return null;
+                  const container = canvasContainerRef.current?.getBoundingClientRect();
+                  const scale = viewport.scale;
+                  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+                  const left = Math.max(160, Math.min(viewportW - 160, (container?.left ?? 0) + viewport.x + ((lb.x ?? 0) + (lb.width ?? 0) / 2) * scale));
+                  const top = (container?.top ?? 0) + viewport.y + (lb.y ?? 0) * scale;
+                  return (
+                    <ScreenLayer left={left} top={top - 10} placement="above">
+                      <LinkEditPopover
+                        initial={lb.link ?? ''}
+                        onSave={(v) => {
+                          const trimmed = v.trim();
+                          const url = trimmed ? (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`) : undefined;
+                          updateCanvasBlock(lb.id, { link: url });
+                          history.push(engine.getState().blocks);
+                          setLinkEditId(null);
+                        }}
+                        onClose={() => setLinkEditId(null)}
                       />
                     </ScreenLayer>
                   );

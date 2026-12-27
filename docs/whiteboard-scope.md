@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1–S4 shipped — S5 (text v2) next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1–S5 shipped — S6 (editing UX) next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,22 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S4 shipped)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S5 shipped)
+
+**S5 (text v2) shipped.** Text fields on `EditorBlock`: `fontFamily: 'sans' | 'serif' | 'mono'`
+(CSS stacks, offline-safe — `src/lib/canvas/textFonts.ts`), `fixedWidth`, `link`,
+`verticalAlign` (bound labels). **Font family**: style-panel Text section Font row (`Aa`
+swatches), applied to free text, bound labels and the measurer/wrapper (`measureTextSize`,
+`measureWrappedTextSize`, `wrapText`, `layoutLabelInShape`, `layoutLabelOnPath` are font-aware).
+**Fixed-width text**: dragging with the text tool draws a fixed-width box (width = drag span,
+min 40, edit mode opens); right/left resize handles on a text block switch it to fixed width;
+`W` / `Alt+W` toggles auto ↔ fixed (style-panel Width row too). Auto-width measures single-line
+box; fixed-width wraps at `width` (`white-space: pre-wrap`, `word-break: break-word`) and only
+grows in height. **Hyperlink**: Ctrl/Cmd+K on a selected text block opens a portal link popover
+(`LinkEditPopover`), auto-prefixes `https://`; the style panel has a Link field; a linked text
+renders as an underlined brand-blue anchor opening in a new tab. **Vertical alignment**:
+bound labels inside geo shapes can be pinned top / middle / bottom (style panel "Label vertical
+align", `layoutLabelInShape` honours it). Empty text deleted on blur verified live.
 
 **S4 (connectors v2) shipped.** Arrow tool = tldraw-style two-point: click start → click end, or
 drag and release; the arrow commits immediately either way (binding targets resolved at both
@@ -228,16 +243,16 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
 | Text tool click → auto-size text | T E | ✅ | |
-| Text tool drag → fixed-width text box | T E | ❌ | |
+| Text tool drag → fixed-width text box | T E | ✅ | S5: press-drag-release with the text tool creates a fixed-width box (width = drag span, min 40); right/left handles on a text block do the same |
 | Double-click / Enter to edit, Esc to commit | T E | ✅ | |
 | Inline rich text: bold, italic, underline, strike, H1–H3, bullet/numbered list, align | T E | ✅ | `CanvasTextToolbar` |
 | Font size presets S/M/L/XL + custom | T E | ✅ | `CanvasStylePanel` |
-| Font family choice (draw / sans / serif / mono, or hand / normal / code) | T E | ❌ | one font today |
-| Vertical alignment | T | ❌ | |
-| Auto-size ↔ fixed-width toggle (W / Alt+W) | T E | ❌ | |
-| Empty text deleted on blur | T E | 🟡 | verify |
-| Hyperlink on text (Ctrl+K) | T E | ❌ | |
-| Link inside rich text | T | ❌ | |
+| Font family choice (draw / sans / serif / mono, or hand / normal / code) | T E | 🟡 | Sans / Serif / Mono via `fontFamily` (CSS stacks) for text + bound labels, font-aware measuring/wrapping (S5); draw/hand fonts not included |
+| Vertical alignment | T | 🟡 | bound labels inside geo shapes: top / middle / bottom (S5); free text auto-grows so align has no box to act on |
+| Auto-size ↔ fixed-width toggle (W / Alt+W) | T E | ✅ | S5: W / Alt+W, style-panel Width row, or side handles |
+| Empty text deleted on blur | T E | ✅ | verified live (S5 QA: click-create → blur → no block on disk) |
+| Hyperlink on text (Ctrl+K) | T E | ✅ | S5: Ctrl/Cmd+K → link popover on the selected text block; style-panel Link field; underlined anchor opens a new tab |
+| Link inside rich text | T | ❌ | per-block link only; inline links within a text block need rich-text nodes (deferred) |
 | Scale text with shape (font scale factor) | T | 🟡 | text stays same size on shape resize |
 
 ### F. Sticky notes (new shape type)

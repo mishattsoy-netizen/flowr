@@ -5,6 +5,8 @@ import { useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui
 import { EditorBlock, CanvasStyleExt } from '@/data/store';
 import { useCanvasStore } from './CanvasEngineContext';
 import { isGeoShapeKind } from '@/lib/canvas/geoShapes';
+import { textFontCss } from '@/lib/canvas/textFonts';
+import { getBoundText } from '@/lib/canvas/boundText';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { calculateSplineBounds } from '@/lib/geometry/splines';
 import { useDragState } from '@/lib/canvasDragState';
@@ -1615,6 +1617,59 @@ export function CanvasStylePanel({
               />
             </div>
 
+            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Font</div>
+            <div className="mb-2">
+              <SliderGroup
+                options={['sans', 'serif', 'mono'] as const}
+                value={ref.fontFamily ?? 'sans'}
+                onChange={fam => updateCanvasBlock(ref.id, { fontFamily: fam })}
+                getTooltip={fam => fam === 'sans' ? 'Sans' : fam === 'serif' ? 'Serif' : 'Mono'}
+                renderLabel={fam => (
+                  <span style={{ fontFamily: textFontCss(fam), fontSize: 12, lineHeight: 1 }}>Aa</span>
+                )}
+              />
+            </div>
+
+            {!ref.containerId && (
+              <>
+                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Width</div>
+                <div className="mb-2">
+                  <SliderGroup
+                    options={['auto', 'fixed'] as const}
+                    value={ref.fixedWidth ? 'fixed' : 'auto'}
+                    onChange={mode => {
+                      if (mode === 'fixed') updateCanvasBlock(ref.id, { fixedWidth: true, width: Math.max(ref.width ?? 0, 140) });
+                      else updateCanvasBlock(ref.id, { fixedWidth: false });
+                    }}
+                    getTooltip={mode => mode === 'auto' ? 'Auto width (W)' : 'Fixed width (Alt+W)'}
+                    renderLabel={mode => (
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                        {mode === 'auto'
+                          ? <path d="M2 4h12M2 8h7M2 12h11" />
+                          : <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" strokeDasharray="2 2" />}
+                      </svg>
+                    )}
+                  />
+                </div>
+
+                <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Link</div>
+                <div className="mb-2">
+                  <input
+                    type="text"
+                    value={ref.link ?? ''}
+                    placeholder="Ctrl+K to set…"
+                    aria-label="Text link"
+                    onChange={e => updateCanvasBlock(ref.id, { link: e.target.value || undefined })}
+                    onBlur={e => {
+                      const v = e.target.value.trim();
+                      if (v && !/^[a-z][a-z0-9+.-]*:/i.test(v)) updateCanvasBlock(ref.id, { link: `https://${v}` });
+                    }}
+                    className="w-full h-7 rounded-[var(--radius-small)] bg-[var(--sys-color)] border border-transparent px-2 text-[11px] text-[var(--bone-90)] outline-none focus:border-[var(--brand-blue)]"
+                  />
+                </div>
+              </>
+            )}
+
             <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Color</div>
             <div className="flex items-center gap-2">
               <div className={cn(
@@ -1642,6 +1697,33 @@ export function CanvasStylePanel({
               </div>
             </div>
           </PanelSection>
+        );
+      })()}
+
+      {selected.length === 1 && selected[0].type === 'shape' && isGeoShapeKind(selected[0].shapeKind) && (() => {
+        // Vertical alignment of the label inside the selected geo shape (S5).
+        const cont = selected[0];
+        const lbl = getBoundText(cont.id, blocks);
+        if (!lbl) return null;
+        return (
+          <>
+            <div className="text-[10px] font-ui-label text-[var(--bone-30)] mb-1">Label vertical align</div>
+            <div className="mb-2">
+              <SliderGroup
+                options={['top', 'middle', 'bottom'] as const}
+                value={lbl.verticalAlign ?? 'middle'}
+                onChange={v => updateCanvasBlock(lbl.id, { verticalAlign: v })}
+                getTooltip={v => v.charAt(0).toUpperCase() + v.slice(1)}
+                renderLabel={v => (
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <path d="M2 2h12" opacity={v === 'top' ? 1 : 0.25} />
+                    <path d="M4 8h8" />
+                    <path d="M2 14h12" opacity={v === 'bottom' ? 1 : 0.25} />
+                  </svg>
+                )}
+              />
+            </div>
+          </>
         );
       })()}
 

@@ -117,7 +117,7 @@ export function VectorPath({ block, selected, editing, activeTool, viewportScale
   const labelMask = useMemo(() => {
     const label = getBoundText(block.id, canvasBlocks);
     if (!label || !(label.content ?? '').trim() || !bounds) return null;
-    const layout = layoutLabelOnPath(renderPts, label.fontSize ?? 16, label.content ?? '');
+    const layout = layoutLabelOnPath(renderPts, label.fontSize ?? 16, label.content ?? '', label.fontFamily);
     const rect = labelMaskRect(layout);
     if (!shouldGapPathForLabel(rect, { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h })) return null;
     return rect;

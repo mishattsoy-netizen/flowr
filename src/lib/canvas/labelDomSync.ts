@@ -22,7 +22,7 @@ export function syncArrowLabelDom(
   const label = getBoundText(arrowId, allBlocks);
   if (!label || !(label.content ?? '').trim()) return;
 
-  const layout = layoutLabelOnPath(pts, label.fontSize ?? 16, label.content ?? '');
+  const layout = layoutLabelOnPath(pts, label.fontSize ?? 16, label.content ?? '', label.fontFamily);
 
   // Scoped to the canvas container, and every match updated: block ids are not unique in the
   // document — the layers panel gives its rows the same id, and a frame member renders both as
