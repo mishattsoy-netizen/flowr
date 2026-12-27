@@ -1,4 +1,5 @@
 import { EditorBlock } from '@/data/store.types';
+import { resolveMediaSrc } from '@/lib/note-editor/mediaSrc';
 
 // Renders the block tree to plain, semantic, read-only HTML for PDF export.
 // Deliberately does not reuse BlockRenderer: that component renders interactive editor
@@ -10,51 +11,117 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+const LIST_TYPES = new Set<string>(['bulletList', 'dashedList', 'numberedList', 'checklist']);
+
+function isListType(type: string): boolean {
+  return LIST_TYPES.has(type);
+}
+
+/** Inline alignment for a block; 'left' is the default so it needs no style. */
+function textAlignAttr(align?: string | null): string {
+  if (!align || align === 'left') return '';
+  return ` style="text-align:${align}"`;
+}
+
+/** Editor media sizing: 1..4 → 25%..100%, unset → half width (see NodeViews mediaWidthPercent). */
+function mediaWidthPercent(width?: number): string {
+  if (!width || !Number.isFinite(width)) return '50%';
+  if (width >= 4) return '100%';
+  return `${Math.round((width / 4) * 100)}%`;
+}
+
+function figureAlignItems(align?: string | null): string {
+  if (align === 'center') return 'center';
+  if (align === 'right') return 'flex-end';
+  return 'flex-start';
+}
+
 function renderTable(block: EditorBlock): string {
   const data = block.tableData ?? [];
   if (data.length === 0) return '';
   const [header, ...rows] = data;
-  const theadHtml = `<thead><tr>${header.map(c => `<th>${c}</th>`).join('')}</tr></thead>`;
+  const cols = Math.max(header.length, ...rows.map(r => r.length), 1);
+  const pad = (row: string[]) => {
+    const out = row.slice(0, cols);
+    while (out.length < cols) out.push('');
+    return out;
+  };
+  const colAlign = block.tableAlign ?? [];
+  const cellAttr = (col: number) => {
+    const align = colAlign[col] ?? block.align;
+    return textAlignAttr(align);
+  };
+  const theadHtml = `<thead><tr>${pad(header).map((c, i) => `<th${cellAttr(i)}>${c}</th>`).join('')}</tr></thead>`;
   const tbodyHtml = rows.length
-    ? `<tbody>${rows.map(row => `<tr>${row.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`
+    ? `<tbody>${rows.map(row => `<tr>${pad(row).map((c, i) => `<td${cellAttr(i)}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`
     : '';
-  return `<table class="pdf-export-table">${theadHtml}${tbodyHtml}</table>`;
+  const cls = [
+    'pdf-export-table',
+    block.tableBorder === 'horizontal' ? 'pdf-export-table-border-horizontal' : '',
+    block.tableBorder === 'none' ? 'pdf-export-table-border-none' : '',
+  ].filter(Boolean).join(' ');
+  // The table-level alignment is also mirrored onto the table itself so a GFM table
+  // with a `<!-- flowr:align=... -->` marker carries it even before cell CSS applies.
+  const tableAttr = block.align && block.align !== 'left' ? ` style="text-align:${block.align}"` : '';
+  return `<table class="${cls}"${tableAttr}>${theadHtml}${tbodyHtml}</table>`;
 }
 
 function renderListItems(blocks: EditorBlock[], type: 'bulletList' | 'numberedList' | 'dashedList' | 'checklist'): string {
   const tag = type === 'numberedList' ? 'ol' : 'ul';
   const cls = type === 'dashedList' ? ' class="pdf-export-dashed"' : '';
 
-  const li = (b: EditorBlock, inner: string) => {
+  // Children of an item can be nested list items (one block per item at the next depth,
+  // grouped here so consecutive siblings share one <ul>/<ol>) or ordinary continuation
+  // blocks (e.g. a second paragraph). Legacy block trees store both in `children`.
+  const renderItemChildren = (b: EditorBlock): string => {
+    const kids = b.children ?? [];
+    let html = '';
+    let i = 0;
+    while (i < kids.length) {
+      const child = kids[i];
+      if (isListType(child.type)) {
+        const kind = child.type as 'bulletList' | 'numberedList' | 'dashedList' | 'checklist';
+        const group: EditorBlock[] = [];
+        while (i < kids.length && kids[i].type === kind) {
+          group.push(kids[i]);
+          i++;
+        }
+        html += renderListItems(group, kind);
+      } else {
+        html += renderBlock(child, kids, i);
+        i++;
+      }
+    }
+    return html;
+  };
+
+  const renderItem = (b: EditorBlock): string => {
+    const inner = renderItemChildren(b);
     if (type === 'checklist') {
       // The nested list must sit in the content column (not directly in the flex li,
       // where it would land beside the text instead of below it).
-      return `<li class="pdf-export-checklist-item${b.checked ? ' checked' : ''}"><span class="pdf-export-checkbox">${b.checked ? '☑' : '☐'}</span><div>${b.content}${inner}</div></li>`;
+      return `<li class="pdf-export-checklist-item${b.checked ? ' checked' : ''}"><span class="pdf-export-checkbox" aria-hidden="true"></span><div>${b.content}${inner}</div></li>`;
     }
     return `<li>${b.content}${inner}</li>`;
   };
 
-  // Grandchildren and deeper nest normally: a child <ul>/<ol> inside the <li>.
-  const renderNested = (b: EditorBlock): string => {
-    const kids = b.children?.length ? `<${tag}${cls}>${b.children.map(renderNested).join('')}</${tag}>` : '';
-    return li(b, kids);
-  };
-
-  // The editor's ListBlock flattens a list block's DIRECT children onto the same visual
-  // depth as the block's own content row (flattenRows pushes the root at depth 0 and then
-  // walks block.children also starting at depth 0 - see ListBlock.tsx). Mirror that: each
-  // block's own <li> is followed by its children as sibling <li>s in the same list, and
-  // only the levels below those nest one step deeper.
-  const items = blocks.map(b =>
-    li(b, '') + (b.children ?? []).map(renderNested).join('')
-  ).join('');
-
-  return `<${tag}${cls}>${items}</${tag}>`;
+  return `<${tag}${cls}>${blocks.map(renderItem).join('')}</${tag}>`;
 }
 
 function renderChildren(block: EditorBlock): string {
   if (!block.children || block.children.length === 0) return '';
   return renderBlocks(block.children);
+}
+
+function renderFigure(block: EditorBlock, src: string, isVideo: boolean, caption?: string): string {
+  const resolved = resolveMediaSrc(src);
+  const width = mediaWidthPercent(block.mediaWidth);
+  const align = figureAlignItems(block.align);
+  const media = isVideo
+    ? `<video src="${escapeHtml(resolved)}" controls style="width:${width}"></video>`
+    : `<img src="${escapeHtml(resolved)}" alt="${escapeHtml(caption ?? '')}" style="width:${width}" />`;
+  const captionHtml = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : '';
+  return `<figure class="pdf-export-figure" style="align-items:${align}">${media}${captionHtml}</figure>`;
 }
 
 function renderBlock(block: EditorBlock, siblings: EditorBlock[], index: number): string {
@@ -66,12 +133,14 @@ function renderBlock(block: EditorBlock, siblings: EditorBlock[], index: number)
         : block.style === 'mono' ? 'pre'
         : 'p';
       if (tag === 'pre') {
-        return `<pre class="pdf-export-code"><code>${block.content}</code></pre>`;
+        // Code block content is plain text (not inline HTML) — escape it so code that
+        // contains `<tag>` or `&` renders literally instead of being parsed as markup.
+        return `<pre class="pdf-export-code"><code>${escapeHtml(block.content ?? '')}</code></pre>`;
       }
-      return `<${tag}>${block.content}</${tag}>${renderChildren(block)}`;
+      return `<${tag}${textAlignAttr(block.align)}>${block.content}</${tag}>${renderChildren(block)}`;
     }
     case 'quote':
-      return `<blockquote>${block.content}${renderChildren(block)}</blockquote>`;
+      return `<blockquote${textAlignAttr(block.align)}>${block.content}${renderChildren(block)}</blockquote>`;
     case 'divider':
       return `<hr />`;
     case 'table':
@@ -94,23 +163,19 @@ function renderBlock(block: EditorBlock, siblings: EditorBlock[], index: number)
       if (block.mediaItems && block.mediaItems.length > 1) {
         // Multi-cell grid export
         const cells = block.mediaItems.filter(it => it.mediaUrl).map(it =>
-          it.mediaType === 'video'
-            ? `<figure class="pdf-export-figure"><video src="${escapeHtml(it.mediaUrl!)}" controls></video></figure>`
-            : `<figure class="pdf-export-figure"><img src="${escapeHtml(it.mediaUrl!)}" alt="" /></figure>`
+          renderFigure(block, it.mediaUrl!, it.mediaType === 'video', it.mediaCaption)
         ).join('');
         return `<div class="pdf-export-media-grid">${cells}</div>`;
       }
       // Single-cell export
       if (!block.mediaUrl) return '';
       const isVideo = block.mediaType === 'video' || block.type === 'video';
-      const tag = isVideo ? 'video' : 'img';
-      const extra = isVideo ? ' controls' : ' alt=""';
-      return `<figure class="pdf-export-figure"><${tag} src="${escapeHtml(block.mediaUrl)}"${extra} />${block.mediaCaption ? `<figcaption>${escapeHtml(block.mediaCaption)}</figcaption>` : ''}</figure>`;
+      return renderFigure(block, block.mediaUrl, isVideo, block.mediaCaption);
     }
     case 'link':
-      return `<p>${block.content}</p>`;
+      return `<p${textAlignAttr(block.align)}>${block.content}</p>`;
     default:
-      return block.content ? `<p>${block.content}</p>` : '';
+      return block.content ? `<p${textAlignAttr(block.align)}>${block.content}</p>` : '';
   }
 }
 

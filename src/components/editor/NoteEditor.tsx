@@ -2894,7 +2894,7 @@ export function NoteEditor({ entity, isMixed = false, isLoading }: NoteEditorPro
                 <div data-popup-state="open" data-popup-motion="left" className="absolute right-[calc(100%+4px)] top-0 z-[10000] flowr-menu min-w-[140px] flex flex-col gap-[2px]">
                   <button
                     onClick={() => {
-                      openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks });
+                      openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks, fontFamily: entity.fontFamily });
                       setOptionsMenuPos(null);
                       setShowExportMenu(false);
                     }}

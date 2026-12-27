@@ -628,6 +628,7 @@ function serializeInlineNodes(nodes: NoteNode[]): string {
 // ───────────────────────────── markdown → JSON: blocks ─────────────────────────────
 
 type ListKind = 'bulletList' | 'dashedList' | 'numberedList' | 'checklist';
+type TableColumnAlign = 'left' | 'center' | 'right' | null;
 
 interface RawEntry {
   kind:
@@ -659,6 +660,7 @@ interface RawEntry {
   rows?: NoteNode[][][];
   tableWidths?: number[] | null;
   tableBorder?: string | null;
+  tableAlign?: TableColumnAlign[] | null;
   // media
   src?: string;
   alt?: string;
@@ -681,6 +683,19 @@ function isTableSeparator(line: string): boolean {
   const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
   if (!t.includes('-')) return false;
   return t.split('|').every((cell) => /^\s*:?-{1,}:?\s*$/.test(cell));
+}
+
+/** GFM column alignment from the separator row: `:---` left, `---:` right, `:---:` center. */
+function parseTableSeparatorAlign(line: string): TableColumnAlign[] {
+  const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return t.split('|').map((cell) => {
+    const m = /^\s*(:?)-+(:?)\s*$/.exec(cell);
+    if (!m) return null;
+    if (m[1] && m[2]) return 'center';
+    if (m[2]) return 'right';
+    if (m[1]) return 'left';
+    return null;
+  });
 }
 
 function splitTableCells(line: string): string[] {
@@ -945,9 +960,12 @@ export function markdownToDoc(md: string): NoteDoc {
       const next = lines[li + 1];
       if (next !== undefined && (isTableSeparator(next) || isTableRow(next))) {
         const rows: NoteNode[][][] = [];
+        let tableAlign: TableColumnAlign[] | null = null;
         let j = li;
         while (j < lines.length && isTableRow(lines[j])) {
-          if (!isTableSeparator(lines[j])) {
+          if (isTableSeparator(lines[j])) {
+            if (!tableAlign) tableAlign = parseTableSeparatorAlign(lines[j]);
+          } else {
             rows.push(
               splitTableCells(lines[j]).map((cell) => parseInlineOrEmpty(cell)),
             );
@@ -959,6 +977,13 @@ export function markdownToDoc(md: string): NoteDoc {
           ...row,
           ...Array(cols - row.length).fill([] as NoteNode[]),
         ]);
+        if (tableAlign && !tableAlign.some((a) => a !== null)) tableAlign = null;
+        if (tableAlign) {
+          tableAlign = [
+            ...tableAlign.slice(0, cols),
+            ...Array(Math.max(0, cols - tableAlign.length)).fill(null),
+          ];
+        }
         const attrs = consumePending(pending, depth);
         attach(
           {
@@ -968,6 +993,7 @@ export function markdownToDoc(md: string): NoteDoc {
             textAlign: attrs.textAlign,
             tableWidths: attrs.tableWidths,
             tableBorder: attrs.tableBorder,
+            tableAlign,
             children: [],
           },
           depth,
@@ -1270,7 +1296,14 @@ function convertEntry(entry: RawEntry): NoteNode[] {
         withAlign(
           {
             type: NOTE_NODE.table,
-            ...(entry.tableBorder ? { attrs: { tableBorder: entry.tableBorder } } : {}),
+            ...(entry.tableBorder || entry.tableAlign
+              ? {
+                  attrs: {
+                    ...(entry.tableBorder ? { tableBorder: entry.tableBorder } : {}),
+                    ...(entry.tableAlign ? { tableAlign: entry.tableAlign } : {}),
+                  },
+                }
+              : {}),
             content,
           },
           entry.textAlign,
@@ -1504,12 +1537,21 @@ function serializeBlockNode(node: NoteNode, depth: number): string[] {
         borderAttr === 'horizontal' || borderAttr === 'none'
           ? [`${indent}<!-- flowr:table-border=${borderAttr} -->`]
           : [];
+      const rawAlign = node.attrs?.tableAlign;
+      const tableAlign = Array.isArray(rawAlign) ? rawAlign : null;
+      const sepCells = Array.from({ length: cols }, (_, col) => {
+        const a = tableAlign?.[col];
+        if (a === 'center') return ':---:';
+        if (a === 'right') return '---:';
+        if (a === 'left') return ':---';
+        return '---';
+      });
       return [
         ...alignLine,
         ...borderLine,
         ...widthLine,
         rowLine(padRow(rows[0])),
-        `${indent}|${' --- |'.repeat(cols)}`,
+        `${indent}| ${sepCells.join(' | ')} |`,
         ...rows.slice(1).map((row) => rowLine(padRow(row))),
       ];
     }

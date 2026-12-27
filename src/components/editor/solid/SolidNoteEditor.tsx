@@ -1701,7 +1701,7 @@ export function SolidNoteEditor({ entity, isLoading }: SolidNoteEditorProps) {
             <button
               type="button"
               onClick={() => {
-                openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks: currentBlocks() });
+                openModal({ kind: 'pdfExport', entityId: entity.id, entityTitle: entity.title, blocks: currentBlocks(), fontFamily: entity.fontFamily });
                 setExportMenuPos(null);
               }}
               className="flowr-menu-item"

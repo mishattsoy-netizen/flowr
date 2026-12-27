@@ -53,6 +53,18 @@ function isTableSeparator(line: string): boolean {
   return t.split('|').every(cell => /^\s*:?-{1,}:?\s*$/.test(cell));
 }
 
+function parseTableSeparatorAlign(line: string): Array<'left' | 'center' | 'right' | null> {
+  const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return t.split('|').map(cell => {
+    const m = /^\s*(:?)-+(:?)\s*$/.exec(cell);
+    if (!m) return null;
+    if (m[1] && m[2]) return 'center';
+    if (m[2]) return 'right';
+    if (m[1]) return 'left';
+    return null;
+  });
+}
+
 function splitTableCells(line: string): string[] {
   let t = line.trim();
   if (t.startsWith('|')) t = t.slice(1);
@@ -266,9 +278,12 @@ export function parseMarkdownToBlocks(md: string): EditorBlock[] {
       const startsTable = next !== undefined && (isTableSeparator(next) || isTableRow(next));
       if (startsTable) {
         const tableData: string[][] = [];
+        let tableAlign: Array<'left' | 'center' | 'right' | null> | null = null;
         let j = li;
         while (j < lines.length && isTableRow(lines[j])) {
-          if (!isTableSeparator(lines[j])) {
+          if (isTableSeparator(lines[j])) {
+            if (!tableAlign) tableAlign = parseTableSeparatorAlign(lines[j]);
+          } else {
             tableData.push(splitTableCells(lines[j]).map(inlineToHtml));
           }
           j++;
@@ -280,7 +295,14 @@ export function parseMarkdownToBlocks(md: string): EditorBlock[] {
             while (row.length < cols) row.push('');
             return row;
           });
-          pushBlock({ id: generateId(), type: 'table', content: '', tableData: normalized }, 0);
+          if (tableAlign && !tableAlign.some(a => a !== null)) tableAlign = null;
+          pushBlock({
+            id: generateId(),
+            type: 'table',
+            content: '',
+            tableData: normalized,
+            ...(tableAlign ? { tableAlign } : {}),
+          }, 0);
           li = j - 1;
           continue;
         }

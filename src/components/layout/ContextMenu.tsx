@@ -681,7 +681,7 @@ export function ContextMenu() {
               label: 'PDF',
               icon: <Download strokeWidth={2} className="w-4 h-4" />,
               onClick: () =>
-                openModal({ kind: 'pdfExport', entityId: entity!.id, entityTitle: entity!.title, blocks: noteBlocksFromMarkdown(md) }),
+                openModal({ kind: 'pdfExport', entityId: entity!.id, entityTitle: entity!.title, blocks: noteBlocksFromMarkdown(md), fontFamily: entity!.fontFamily }),
             },
           ],
         },

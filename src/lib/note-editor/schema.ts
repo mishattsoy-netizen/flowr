@@ -38,6 +38,23 @@ const FlowrAlign = Extension.create({
             renderHTML: (attributes) =>
               attributes.textAlign ? { 'data-align': attributes.textAlign } : {},
           },
+          tableAlign: {
+            default: null,
+            parseHTML: (element) => {
+              const raw = element.getAttribute('data-table-align');
+              if (!raw) return null;
+              try {
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : null;
+              } catch {
+                return null;
+              }
+            },
+            renderHTML: (attributes) =>
+              attributes.tableAlign
+                ? { 'data-table-align': JSON.stringify(attributes.tableAlign) }
+                : {},
+          },
         },
       },
     ];

@@ -203,12 +203,21 @@ function blockNodeToLegacy(node: NoteNode): EditorBlock[] {
           return inlineNodesToHtml(p?.content ?? []);
         }),
       );
+      const rawAlign = node.attrs?.tableAlign;
+      const tableAlign = Array.isArray(rawAlign)
+        ? rawAlign.map((value) =>
+            value === 'left' || value === 'center' || value === 'right' ? value : null,
+          )
+        : undefined;
+      const border = attr(node.attrs?.tableBorder);
       return [
         withAlign(
           block({
             type: 'table',
             content: '',
             tableData: tableData.length ? tableData : [['', '']],
+            ...(tableAlign && tableAlign.some((a) => a) ? { tableAlign } : {}),
+            ...(border === 'horizontal' || border === 'none' ? { tableBorder: border } : {}),
           }),
           node,
         ),
@@ -225,7 +234,7 @@ function blockNodeToLegacy(node: NoteNode): EditorBlock[] {
             mediaType: 'image',
             mediaCaption: attr(node.attrs?.alt),
             mediaWidth:
-              typeof mediaWidth === 'number' ? (mediaWidth as 1 | 2 | 3 | 4) : 4,
+              typeof mediaWidth === 'number' ? (mediaWidth as 1 | 2 | 3 | 4) : undefined,
           }),
           node,
         ),

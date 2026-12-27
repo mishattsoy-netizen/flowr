@@ -121,6 +121,10 @@ export interface EditorBlock {
   checked?: boolean;
   children?: EditorBlock[];
   tableData?: string[][];
+  /** Per-column alignment from GFM pipe-table separator rows (`:---`, `---:`, `:---:`). */
+  tableAlign?: Array<'left' | 'center' | 'right' | null>;
+  /** Table border style persisted via the `flowr:table-border` marker. */
+  tableBorder?: 'horizontal' | 'none';
   align?: 'left' | 'center' | 'right' | 'justify';
   mediaUrl?: string;
   mediaType?: 'image' | 'video' | 'audio' | 'file';
@@ -300,7 +304,7 @@ export type ModalType =
   | { kind: 'addVault'; fromSettings?: boolean }
   | { kind: 'mediaViewer'; url: string; mediaType: 'image' | 'audio' | 'video' | 'file' | 'pdf'; description?: string; messageId?: string; title?: string }
   | { kind: 'summaryPreview'; summary: string }
-  | { kind: 'pdfExport'; entityId: string; entityTitle: string; blocks: EditorBlock[] }
+  | { kind: 'pdfExport'; entityId: string; entityTitle: string; blocks: EditorBlock[]; fontFamily?: 'sans' | 'serif' | 'mono' }
   | { kind: 'deleteAllDataConfirm' }
   | { kind: 'deleteVaultConfirm'; path: string; name: string }
   | { kind: 'deleteAccountConfirm' };
