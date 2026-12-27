@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1–S7 shipped — S8 (AI) next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1–S8 shipped** (S8 design agent, 2026-12-27).
 > Direction (2026-12-27, owner): **Design pages** — keep Layers + style panel, remove the Assets tab, rename Canvas → Design pages in the UI (file kind stays `canvas`), S8 = design agent (posters/mockups/UI boards per design systems + export). QA report: `docs/qa/canvas-2026-12-27/report.md`.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
@@ -531,8 +531,7 @@ Each slice ends with: `tsc` clean, tests, a manual verify pass, one commit.
   internal copy/cut/paste (+ cross-canvas), plain-text paste, image paste, file drop, zoom-to-fit.
 - **S7 — Pages & navigation.** Page switcher, add/rename/duplicate/delete, move shapes between
   pages, find in canvas, shortcuts sheet, minimap, read-only mode, command palette actions.
-- **S8 — AI.** Board read/write agent tools + "Ask AI" pill + export tools; register in the tool
-  registry with approval cards.
+- **S8 — AI ✅ (2026-12-27).** Board read/write agent tools (`list_design_pages`, `read_design_page`, `create_design_page`, `add_shapes`, `update_shape`, `delete_shapes` (approval), `connect_shapes`, `arrange_shapes`, `edit_design_pages`, `export_design_page` → svg/png/pdf; plan `docs/s8-design-agent-plan.md`); board SVG renderer + `htmlToPng`; "Ask AI" pill passes the open board as the chat's view context; `design-pages` bundled skill + prompt rule; dirty-engine guard so external writes never clobber unsaved edits.
 
 ## 7. Non-goals (first cut)
 

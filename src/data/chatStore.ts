@@ -16,6 +16,7 @@ import type { WorkerState } from '@/lib/agent/workers'
 import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import type { PlanPhase, PlanState, PlanStep } from '@/lib/agent/plan'
 import { currentViewContext } from '@/data/viewContext'
+import { applyAskCanvasView } from '@/data/askContext'
 import { applyUiAction } from '@/data/paneActions'
 import { useChatTabsStore } from '@/data/chatTabsStore'
 import { useChatSwitchStore } from '@/data/chatSwitchStore'
@@ -1575,7 +1576,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           signal: ctrl.signal,
           body: JSON.stringify({
             prompt: promptForModel,
-            ...(currentViewContext() ? { view: currentViewContext() } : {}),
+            ...(applyAskCanvasView(currentViewContext()) ? { view: applyAskCanvasView(currentViewContext()) } : {}),
             ...(s.modelSelection?.provider ? { provider: s.modelSelection.provider } : {}),
             ...(s.modelSelection?.model ? { model: s.modelSelection.model } : {}),
             ...(mode !== 'normal' ? { mode } : {}),

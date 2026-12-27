@@ -13,6 +13,8 @@ import { CanvasShortcutsSheet } from './CanvasShortcutsSheet';
 import { CanvasBgMenu, type BgMenuItem } from './CanvasBgMenu';
 import { setCanvasCommands, clearCanvasCommands } from '@/lib/canvas/canvasCommands';
 import { labelColorForFill } from '@/lib/canvas/labelColor';
+import { setAskCanvasContext } from '@/data/askContext';
+import { reloadCanvasFromVault } from '@/data/vaultSync';
 import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
@@ -71,6 +73,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const [findIndex, setFindIndex] = useState(-1);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [viewOnly, setViewOnly] = useState(false);
+  // S8.3: an external write (agent tools) hit this board while local edits were unsaved.
+  const [remoteDirty, setRemoteDirty] = useState(false);
   const viewOnlyRef = useRef(viewOnly);
   viewOnlyRef.current = viewOnly;
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
@@ -230,6 +234,15 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const updateCanvasBlocks = useCanvasEngine(entity.id, s => s.updateCanvasBlocks);
   const deleteCanvasBlock = useCanvasEngine(entity.id, s => s.deleteCanvasBlock);
   const duplicateBlocks = useCanvasEngine(entity.id, s => s.duplicateBlocks);
+
+  useEffect(() => {
+    const onRemoteDirty = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ id?: string }>).detail;
+      if (!detail || detail.id === entity.id) setRemoteDirty(true);
+    };
+    window.addEventListener('flowr:canvas-remote-dirty', onRemoteDirty as EventListener);
+    return () => window.removeEventListener('flowr:canvas-remote-dirty', onRemoteDirty as EventListener);
+  }, [entity.id]);
 
   const pageBlocks = useMemo(
     () => blocks.filter(b => b.canvasId === entity.id).sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
@@ -2245,6 +2258,26 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     <CanvasEngineContext.Provider value={entity.id}>
     <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]" onContextMenu={handleCanvasContextMenu}>
       {/* S7: page switcher chip (top-left) + find bar (top-centre) */}
+      {remoteDirty && (
+        <div
+          data-canvas-remote-notice
+          role="status"
+          className="absolute left-1/2 top-3 -translate-x-1/2 z-[1700] flex items-center gap-2.5 rounded-[10px] border border-[var(--bone-12)] bg-[#242423] px-3 py-1.5 text-[12px] text-[var(--bone-100)] shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+        >
+          <span>This board changed on disk — your unsaved edits were kept.</span>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await reloadCanvasFromVault(entity.id);
+              if (ok) setRemoteDirty(false);
+            }}
+            className="rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[var(--brand-blue)] hover:bg-[var(--hover-bg)] cursor-pointer"
+          >
+            Reload board
+          </button>
+        </div>
+      )}
+
       <div className="absolute left-[280px] top-3 z-[1600]">
         <CanvasPagesMenu
           pages={pageInfos}
@@ -2301,7 +2334,11 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         onRedo={handleRedo}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
-        onAskAi={() => useStore.getState().setActiveEntityId('chat')}
+        onAskAi={() => {
+          // S8.3: keep the board as the agent's view context after switching to the chat.
+          setAskCanvasContext({ id: entity.id, title: entity.title, path: entity.filePath });
+          useStore.getState().setActiveEntityId('chat');
+        }}
         toolLock={toolLock}
         onToggleToolLock={() => setToolLock(v => !v)}
       />

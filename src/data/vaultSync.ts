@@ -683,6 +683,17 @@ async function handleFileChanged(e: Extract<VaultEvent, { type: 'file_changed' }
     };
     const ent = applyCanvasBackground(base, c.background);
     applyRemoteEntity(ent, parentDir(c.path));
+    // S8.3: an external write (the design agent's tools) must never clobber unsaved local edits
+    // inside the flush debounce. A dirty engine keeps its state; the board shows a notice with
+    // a manual reload instead. A clean engine rehydrates from the file as before.
+    const liveEngine = peekCanvasEngine(c.id);
+    const live = liveEngine?.getState();
+    if (liveEngine && live && live.hydrated && live.revision !== live.savedRevision) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('flowr:canvas-remote-dirty', { detail: { id: c.id, title: c.title } }));
+      }
+      return;
+    }
     const engine = hydrateCanvasEngine(documentFromCanvasFile(c));
     prevCanvasFingerprints.set(c.id, JSON.stringify(scenePatchFromDocument(engine.getState().toDocument())));
   } else if (kind === 'task' && e.id) {
@@ -814,6 +825,17 @@ export function startVaultEvents(
     unsubscribeEvents?.();
     unsubscribeEvents = null;
   };
+}
+
+/** Force-reload a canvas engine from its vault file (the "board changed on disk" notice's Reload button). */
+export async function reloadCanvasFromVault(id: string): Promise<boolean> {
+  const c = await vaultClient.getCanvas(id).catch(() => null);
+  if (!c) return false;
+  const engine = hydrateCanvasEngine(documentFromCanvasFile(c));
+  prevCanvasFingerprints.set(c.id, JSON.stringify(scenePatchFromDocument(engine.getState().toDocument())));
+  const ent = useStore.getState().entities.find((x) => x.id === id);
+  if (ent) prevEntities.set(id, { ...ent });
+  return true;
 }
 
 /** Flush pending debounced writes right now (used before closing the window). */

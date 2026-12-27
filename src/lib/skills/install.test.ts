@@ -27,6 +27,7 @@ const DESIGN = [
   'design-document',
   'design-foundations',
   'design-graphics',
+  'design-pages',
   'design-slides',
   'design-system-builder',
   'design-web',

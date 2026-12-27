@@ -26,7 +26,8 @@ vi.mock('./vaultClient', () => ({
 }));
 
 import { vaultClient } from './vaultClient';
-import { hydrateFromVault, startVaultSync } from './vaultSync';
+import { hydrateFromVault, reloadCanvasFromVault, startVaultEvents, startVaultSync } from './vaultSync';
+import { subscribeVaultEvents } from './vaultClient';
 import { peekCanvasEngine, resetCanvasEngines } from '@/lib/canvas/engine/registry';
 
 const CANVAS_ID = 'c_aaaaaaaa';
@@ -129,6 +130,62 @@ describe('hydrateFromVault → canvas engine (whiteboard S1)', () => {
       expect(engine.getState().savedRevision).toBeGreaterThan(0);
     } finally {
       stop();
+    }
+  });
+});
+
+describe('hydrateFromVault → canvas engine: external writes (S8.3)', () => {
+  it('dirty engine keeps local edits and fires a notice; clean engine rehydrates from the file', async () => {
+    const dispatched: { type: string; detail?: { id?: string } }[] = [];
+    const win = {
+      dispatchEvent: (ev: { type: string; detail?: { id?: string } }) => { dispatched.push({ type: ev.type, detail: ev.detail }); return true; },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    (globalThis as unknown as { window?: unknown }).window = win;
+    try {
+      await hydrateFromVault();
+      const engine = peekCanvasEngine(CANVAS_ID)!;
+      // unsaved local edit: revision moves, savedRevision does not (inside the flush debounce)
+      engine.getState().addCanvasBlock({ id: 'LOCAL', type: 'shape', shapeKind: 'rect', content: '', x: 1, y: 1, width: 20, height: 20 } as never);
+      expect(engine.getState().revision).not.toBe(engine.getState().savedRevision);
+
+      const remote = {
+        ...canvasScene,
+        path: 'notes/Board.flowr.json',
+        scene: {
+          ...canvasScene.scene,
+          pages: [{
+            ...canvasScene.scene.pages[0],
+            shapes: [...canvasScene.scene.pages[0].shapes, { id: 'S_REMOTE', type: 'shape', shapeKind: 'rect', content: '', x: 5, y: 5, width: 10, height: 10 }],
+          }],
+        },
+      };
+      (vaultClient.getCanvas as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(remote);
+
+      const stop = startVaultEvents();
+      try {
+        const cb = (subscribeVaultEvents as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0] as (e: unknown) => void;
+        cb({ type: 'file_changed', kind: 'canvas', id: CANVAS_ID, path: 'notes/Board.flowr.json' });
+        await new Promise((r) => setTimeout(r, 60));
+        // local edits survived, no remote shape mixed in, and the board was told to show a notice
+        expect(engine.getState().blocks.map((b) => b.id)).toEqual(['S1', 'A1', 'LOCAL']);
+        expect(dispatched.some((d) => d.type === 'flowr:canvas-remote-dirty' && d.detail?.id === CANVAS_ID)).toBe(true);
+
+        // clean engine (nothing pending) → the same event rehydrates from the remote file
+        engine.setState({ savedRevision: engine.getState().revision });
+        cb({ type: 'file_changed', kind: 'canvas', id: CANVAS_ID, path: 'notes/Board.flowr.json' });
+        await new Promise((r) => setTimeout(r, 100));
+        expect(peekCanvasEngine(CANVAS_ID)!.getState().blocks.map((b) => b.id)).toContain('S_REMOTE');
+      } finally {
+        stop();
+      }
+
+      // manual reload helper does the same hydrate on demand
+      const ok = await reloadCanvasFromVault(CANVAS_ID);
+      expect(ok).toBe(true);
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window;
     }
   });
 });

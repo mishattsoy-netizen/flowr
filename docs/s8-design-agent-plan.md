@@ -1,6 +1,6 @@
 # S8 — Design agent: board tools, export, skills — plan (2026-12-27)
 
-**Status**: S8.1 ✅ · S8.2 ✅ · S8.3 ⏳ · S8.4 ⏳
+**Status**: S8.1 ✅ · S8.2 ✅ · S8.3 ✅ · S8.4 ⏳
 
 Goal (from `docs/whiteboard-scope.md` §6 S8 + the Design pages direction): the Flowr agent can compose
 **design pages** on the board — posters, app mockups, UI/UX boards, wireframes — with the canvas as its
@@ -67,6 +67,7 @@ the open design page.
 - `files.ts` message stays ("use the canvas tools" — now true).
 - Docs: `docs/whiteboard-scope.md` S8 ✅ + status line, `docs/plan-v0.1.md` Task 3.3 S8, `docs/DECISIONS.md`.
 **Done when**: tests pass; prompt index shows the new skill; `skills/design-pages` installs into a fresh vault.
+**Result (done)**: `vaultSync` dirty guard + `reloadCanvasFromVault` + `flowr:canvas-remote-dirty` notice in `CanvasPage` (notice pill with a Reload board button); `src/data/askContext.ts` + chatStore view fallback + Ask AI pill wiring; bundled skill `src/lib/skills/library/design/design-pages/SKILL.md` (checked by `checkSkillStructure`: title, When to Use, Rules, numbered Process, rationalisations table, Red flags), `design-workflow` row, `prompt.ts` rule when `add_shapes` exists; install tests updated (13 design skills) and `chatRoute.test` tool count 78 → 88. Tests: askContext (4), vaultSync guard (1, with a window stub), install/prompt suites pass.
 
 ### S8.4 — Smoke test + report
 - Refresh dev server if a route 500s (known Next dev worker crash). Browser QA: open QA canvas, click **Ask AI**, confirm view row names the canvas; run a live prompt if a model is configured (check `flowr.yaml` / model picker; if none, call the chat API with the configured provider and report honestly), else drive tools via the vitest harness and verify UI/SSE refresh with a tool-written board.

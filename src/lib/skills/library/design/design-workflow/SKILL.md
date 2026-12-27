@@ -41,7 +41,8 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 | Dashboard, KPI cards, charts, tables, interactive widget | `design-dashboard` |
 | PDF/document/report/one-pager/study plan (print craft; mechanics in `document-pdf`) | `design-document` |
 | Slide deck (`.pptx` mechanics in `document-office` / `export_document`) | `design-slides` |
-| Poster, flyer, social post, carousel, thumbnail | `design-graphics` |
+| Editable Flowr design page / board: poster, mockup, UI board, wireframe the user keeps editing (canvas tools, `export_design_page`) | `design-pages` |
+| Poster, flyer, social post, carousel, thumbnail as HTML/PDF | `design-graphics` |
 | Diagram, flowchart, architecture, mind map | `design-diagram` |
 | New/updated system, brand tokens, “make it look like this” | `design-system-builder`, `design-brief` |
 | Feedback / corrections / tidying own content (taste memory, skills, systems, memories) | `design-curator` |
