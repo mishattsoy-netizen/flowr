@@ -59,6 +59,8 @@ export interface CanvasEngineState {
   groupBlocks(ids: string[]): string;
   ungroupBlocks(groupId: string): void;
   duplicateBlocks(ids: string[], offset?: { dx: number; dy: number }): string[];
+  /** S6 paste: clone external snapshots into this canvas (fresh ids, remapped bindings/groups), returning the new top-level ids. */
+  pasteBlocks(snapshots: EditorBlock[], offset?: { dx: number; dy: number }): string[];
 
   // pages
   setActivePage(pageId: string): void;
@@ -375,6 +377,20 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
 
         set(withBlocks(s, [...s.blocks, ...zClones]));
         return ids.map((id) => idMap.get(id)).filter((x): x is string => !!x);
+      },
+
+      pasteBlocks(snapshots, offset) {
+        if (snapshots.length === 0) return [];
+        const s = get();
+        const dx = offset?.dx ?? 0;
+        const dy = offset?.dy ?? 0;
+        // cloneShapes gives every block a fresh id, remaps containerId / groupId / parentId
+        // and internal start/end bindings to the copied set (bindings pointing outside are dropped).
+        const { clones } = cloneShapes(snapshots, canvasId, { dx, dy });
+        let nextZ = nextZIndex(s.blocks);
+        const zClones = clones.map((c) => ({ ...c, zIndex: nextZ++ }));
+        set(withBlocks(s, [...s.blocks, ...zClones]));
+        return zClones.map((c) => c.id);
       },
 
       // ── pages ─────────────────────────────────────────────────────────

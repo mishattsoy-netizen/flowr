@@ -7,6 +7,7 @@ import { CanvasBlock } from './CanvasBlock';
 import { CanvasToolbar, CanvasTool } from './CanvasToolbar';
 import { CanvasContextBar } from './CanvasContextBar';
 import { ScreenLayer, LinkEditPopover } from './canvasChrome';
+import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
 import { CanvasConnections } from './CanvasConnections';
@@ -56,6 +57,10 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [linkEditId, setLinkEditId] = useState<string | null>(null);
+  const [gridSnap, setGridSnap] = useState(false);
+  const [toolLock, setToolLock] = useState(false);
+  const toolLockRef = useRef(toolLock);
+  toolLockRef.current = toolLock;
   const textDragStartRef = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -249,7 +254,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     if (nudgeHistoryTimerRef.current) clearTimeout(nudgeHistoryTimerRef.current);
   }, []);
 
-  const { snapWithObjects, snapForResize } = useCanvasSnap(snapEnabled, pageBlocks, viewport.scale);
+  const { snapWithObjects, snapForResize } = useCanvasSnap(snapEnabled, pageBlocks, viewport.scale, gridSnap);
   const multiSelect = useCanvasMultiSelect(pageBlocks);
   const { markedIds: eraserMarkedIds, handleEraserDown } = useEraser({
     canvasId: entity.id,
@@ -492,7 +497,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     });
     setSelectedIds(new Set([id]));
     setEditingTextId(id);
-    setActiveTool('select');
+    if (!toolLockRef.current) setActiveTool('select');
     history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
   }, [addCanvasBlock, entity.id, history]);
 
@@ -657,7 +662,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     setSelectedIds(new Set([stickyId]));
     history.push(engine.getState().blocks);
     setEditingTextId(labelId);
-    setActiveTool('select');
+    if (!toolLockRef.current) setActiveTool('select');
   }, [addCanvasBlock, entity.id, activeStyle, history, engine]);
 
   /** Tab / Shift+Tab with a sticky selected: drops a new note beside it and starts typing. */
@@ -775,6 +780,105 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     setLinkEditId(b.id);
     return true;
   }, [selectedBlocks]);
+
+  /** S6: Ctrl+A — select every unlocked top-level block on the page. */
+  const handleSelectAll = useCallback((): boolean => {
+    const ids = new Set(
+      engine.getState().blocks
+        .filter(b => b.canvasId === entity.id && !b.containerId && !b.canvasStyleExt?.locked)
+        .map(b => b.id),
+    );
+    setSelectedIds(ids);
+    return true;
+  }, [engine, entity.id]);
+
+  /** S6: Shift+1 fit all / Shift+2 fit selection. */
+  const handleZoomToFit = useCallback((mode: 'all' | 'selection'): boolean => {
+    const rect = canvasContainerRef.current?.getBoundingClientRect();
+    if (!rect || rect.width < 10 || rect.height < 10) return false;
+    const target = mode === 'selection' && selectedBlocks.length > 0 ? selectedBlocks : pageBlocks;
+    const box = computeBlocksBoundingBox(target, pageBlocks);
+    if (!box) return false;
+    const pad = 48;
+    const availW = Math.max(rect.width - pad * 2, 50);
+    const availH = Math.max(rect.height - pad * 2, 50);
+    const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min(availW / Math.max(box.w, 1), availH / Math.max(box.h, 1))));
+    setViewport({
+      scale,
+      x: rect.width / 2 - (box.x + box.w / 2) * scale,
+      y: rect.height / 2 - (box.y + box.h / 2) * scale,
+    });
+    return true;
+  }, [selectedBlocks, pageBlocks, setViewport]);
+
+  /** S6: Ctrl+C — snapshot the selection (plus labels / frame children) into the internal clipboard. */
+  const handleCopy = useCallback((): boolean => {
+    if (selectedIds.size === 0) return false;
+    const live = engine.getState().blocks.filter(b => b.canvasId === entity.id);
+    const collected = collectBlocksForClipboard(new Set(selectedIds), live);
+    if (collected.length === 0) return false;
+    setCanvasClipboard(collected);
+    return true;
+  }, [selectedIds, engine, entity.id]);
+
+  /** S6: Ctrl+X — copy, then delete the copied set (labels included). */
+  const handleCut = useCallback((): boolean => {
+    if (selectedIds.size === 0) return false;
+    const live = engine.getState().blocks.filter(b => b.canvasId === entity.id);
+    const collected = collectBlocksForClipboard(new Set(selectedIds), live);
+    if (collected.length === 0) return false;
+    setCanvasClipboard(collected);
+    collected.forEach(b => deleteCanvasBlock(b.id));
+    history.push(engine.getState().blocks);
+    setSelectedIds(new Set());
+    return true;
+  }, [selectedIds, engine, entity.id, deleteCanvasBlock, history]);
+
+  /** Paste snapshots into this canvas at (x, y) — defaults to the viewport centre. */
+  const pasteAt = useCallback((snapshots: EditorBlock[], at?: { x: number; y: number }): boolean => {
+    const rect = canvasContainerRef.current?.getBoundingClientRect();
+    const scale = viewport.scale;
+    const cx = at?.x ?? ((rect ? rect.width / 2 : 400) - viewport.x) / scale;
+    const cy = at?.y ?? ((rect ? rect.height / 2 : 300) - viewport.y) / scale;
+    const { dx, dy } = pasteOffsetFor(snapshots, cx, cy);
+    const newIds = engine.getState().pasteBlocks(snapshots, { dx, dy });
+    if (newIds.length === 0) return false;
+    const live = engine.getState().blocks;
+    const topLevel = newIds.filter(id => {
+      const b = live.find(x => x.id === id);
+      return !!b && !b.containerId && !(b.type === 'text' && b.containerId);
+    });
+    setSelectedIds(new Set(topLevel.length > 0 ? topLevel : newIds));
+    setActiveTool('select');
+    history.push(engine.getState().blocks);
+    return true;
+  }, [engine, viewport, history]);
+
+  /** S6: Ctrl+V — internal clipboard first (any canvas), else the system clipboard as plain text. */
+  const handlePaste = useCallback((): boolean => {
+    const internal = getCanvasClipboard();
+    if (internal && internal.length > 0) return pasteAt(internal);
+    const rect = canvasContainerRef.current?.getBoundingClientRect();
+    const scale = viewport.scale;
+    const px = ((rect ? rect.width / 2 : 400) - viewport.x) / scale;
+    const py = ((rect ? rect.height / 2 : 300) - viewport.y) / scale;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
+      navigator.clipboard.readText().then((text) => {
+        if (!text || !text.trim()) return;
+        const id = generateId();
+        addCanvasBlock({
+          id, type: 'text', content: text, canvasId: entity.id,
+          x: px, y: py, width: 20, height: 26,
+          fontSize: 20, textAlign: 'left',
+          canvasStyleExt: { stroke: 'var(--bone-90)' },
+        });
+        setSelectedIds(new Set([id]));
+        setActiveTool('select');
+        history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
+      }).catch(() => { /* clipboard permission denied */ });
+    }
+    return true;
+  }, [pasteAt, entity.id, viewport, addCanvasBlock, history]);
 
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
@@ -1198,7 +1302,90 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     onFlowchartArrow: handleFlowchartArrow,
     onToggleTextWidth: handleToggleTextWidth,
     onLinkEdit: handleLinkEdit,
+    onSelectAll: handleSelectAll,
+    onCopy: handleCopy,
+    onCut: handleCut,
+    onPaste: handlePaste,
+    onZoomToFit: handleZoomToFit,
+    onToggleGridSnap: () => { setGridSnap(v => !v); return true; },
+    onToggleToolLock: () => { setToolLock(v => !v); return true; },
   });
+
+  // S6: image paste + drag-and-drop files onto the canvas (images → image blocks, text files → text blocks).
+  useEffect(() => {
+    const pointFromClient = (clientX: number, clientY: number): [number, number] => {
+      const c = canvasContainerRef.current?.getBoundingClientRect();
+      const v = viewportRef.current;
+      return [(clientX - (c?.left ?? 0) - v.x) / v.scale, (clientY - (c?.top ?? 0) - v.y) / v.scale];
+    };
+    const insertImageFile = (file: File, cx: number, cy: number) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = String(reader.result || '');
+        if (!url) return;
+        const [px, py] = pointFromClient(cx, cy);
+        const id = generateId();
+        addCanvasBlock({ id, type: 'image', content: '', canvasId: entity.id, x: px - 160, y: py - 110, width: 320, height: 220, mediaUrl: url });
+        setSelectedIds(new Set([id]));
+        history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
+      };
+      reader.readAsDataURL(file);
+    };
+    const insertTextFile = (text: string, cx: number, cy: number) => {
+      const [px, py] = pointFromClient(cx, cy);
+      const id = generateId();
+      addCanvasBlock({ id, type: 'text', content: text.slice(0, 20000), canvasId: entity.id, x: px, y: py, width: 20, height: 26, fontSize: 20, textAlign: 'left', canvasStyleExt: { stroke: 'var(--bone-90)' } });
+      setSelectedIds(new Set([id]));
+      history.push(engine.getState().blocks.filter(b => b.canvasId === entity.id));
+    };
+    const isTypingTarget = (t: EventTarget | null): boolean => {
+      const el = t as HTMLElement | null;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      const items = e.clipboardData?.items ?? [];
+      for (const it of items) {
+        if (it.kind === 'file' && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) {
+            const rect = canvasContainerRef.current?.getBoundingClientRect();
+            insertImageFile(f, (rect?.left ?? 0) + (rect?.width ?? 800) / 2, (rect?.top ?? 0) + (rect?.height ?? 600) / 2);
+            e.preventDefault();
+            return;
+          }
+        }
+      }
+    };
+    const onDragOver = (e: DragEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.dataTransfer?.types?.includes('Files') && t?.closest?.('#canvas-bg')) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest?.('#canvas-bg')) return;
+      const files = e.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+      e.preventDefault();
+      let offset = 0;
+      for (const f of Array.from(files)) {
+        const cx = e.clientX + offset, cy = e.clientY + offset;
+        offset += 24;
+        if (f.type.startsWith('image/')) insertImageFile(f, cx, cy);
+        else if (f.type.startsWith('text/') || /\.(txt|md|markdown)$/i.test(f.name)) {
+          f.text().then(txt => insertTextFile(txt, cx, cy)).catch(() => {});
+        }
+      }
+    };
+    document.addEventListener('paste', onPaste);
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('drop', onDrop);
+    return () => {
+      document.removeEventListener('paste', onPaste);
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('drop', onDrop);
+    };
+  }, [addCanvasBlock, entity.id, engine, history]);
 
   // Active Click-and-Flow dynamic path engine tracker
   useEffect(() => {
@@ -1902,6 +2089,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         onAskAi={() => useStore.getState().setActiveEntityId('chat')}
+        toolLock={toolLock}
+        onToggleToolLock={() => setToolLock(v => !v)}
       />
 
       <div className="flex-1 relative overflow-hidden">

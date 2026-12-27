@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1–S5 shipped — S6 (editing UX) next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1–S6 shipped — S7 (pages & navigation) next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,24 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S5 shipped)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S6 shipped)
+
+**S6 (editing UX) shipped.** Ctrl+A selects every unlocked top-level block on the page (labels
+follow their container). Shift+1 fits the page, Shift+2 fits the selection (`handleZoomToFit`,
+padding 48px, clamped to MIN/MAX_ZOOM). Ctrl+`'` toggles **grid snapping** (20-unit grid, state
+`gridSnap` in CanvasPage, threaded into `useCanvasSnap`): during move and resize an axis with no
+object snap rounds to the nearest grid line; object snaps still win. **Tool lock** (`Q` or the
+lock tile in the bottom pill) keeps the active tool after placing a sticky/text instead of
+jumping back to select. **Internal clipboard** (`src/lib/canvas/clipboard.ts` + engine
+`pasteBlocks`): Ctrl+C copies the selection plus bound labels and frame children, Ctrl+X cuts,
+Ctrl+V pastes fresh clones at the viewport centre with labels/groups/parents and internal arrow
+bindings remapped (bindings to blocks outside the copied set are dropped) — module-level, so it
+survives switching canvases (cross-canvas paste); with an empty internal clipboard Ctrl+V falls
+back to the system clipboard as plain text (new text block). Image paste (clipboard `paste`
+event) and drag-and-drop files on the canvas create image blocks (dataURL) or text blocks for
+.txt/.md files. **Locked blocks are not hit-testable**: `CanvasBlock` sets pointer-events none
+when `canvasStyleExt.locked`, so canvas clicks fall through to whatever is underneath; select
+them from the Layers panel to unlock.
 
 **S5 (text v2) shipped.** Text fields on `EditorBlock`: `fontFamily: 'sans' | 'serif' | 'mono'`
 (CSS stacks, offline-safe — `src/lib/canvas/textFonts.ts`), `fixedWidth`, `link`,
@@ -170,11 +187,11 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Zoom at cursor (ctrl/cmd+wheel, pinch) | T E | ✅ | |
 | Zoom limits | T E | 🟡 | 10%–400% now → widen to 5%–800% |
 | Zoom controls − / 100% / + | T E | ✅ | `CanvasBottomBar` |
-| Zoom to fit all (Shift+1) | T E | ❌ | |
-| Zoom to fit selection (Shift+2 / Shift+3) | T E | ❌ | |
+| Zoom to fit all (Shift+1) | T E | ✅ | S6: fits every block with 48px padding |
+| Zoom to fit selection (Shift+2 / Shift+3) | T E | 🟡 | S6: Shift+2 fits the selection; Shift+3 (zoom to selection 1:1) not wired |
 | Background none / grid / dots | F | ✅ | `canvasPattern` |
 | Grid/dot scale adapts to zoom | T | 🟡 | verify; grid is fixed px |
-| Grid-mode snapping toggle (Ctrl+') | E | ❌ | |
+| Grid-mode snapping toggle (Ctrl+') | E | ✅ | S6: toggles 20-unit grid fallback snapping (no visual grid overlay yet) |
 | Edge auto-scroll while dragging near viewport edge | T | ❌ | |
 | Minimap | E | ⏭ | cheap once culling exists |
 | Zen / view-only mode | E | ❌ | read-only canvas entity |
@@ -198,7 +215,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Laser pointer | E T | ⏭ | nice-to-have |
 | Image / media (I) | T E | ✅ | image + video |
 | Frame / section (F) | T E | ✅ | |
-| Tool lock (Q — keep tool after drawing) | T E | ❌ | |
+| Tool lock (Q — keep tool after drawing) | T E | ✅ | S6: Q key or the lock tile in the bottom pill; sticky/text creation keeps the tool |
 | Pen presets popover above the pen tool (pencil, marker, highlighter, brush) with live preview | F | 🟡 | pen ▾ popover with Thin/Medium/Bold live stroke preview (S2); pencil/marker/highlighter/brush styles come with S3/G |
 | Command palette (Ctrl+/) canvas actions | E F | 🟡 | palette only has "New canvas" |
 
@@ -207,7 +224,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 |---|---|---|---|
 | Click select, Shift-click add/remove | T E | ✅ | |
 | Marquee select | T E | ✅ | |
-| Select all (Ctrl+A) | T E | ❌ | |
+| Select all (Ctrl+A) | T E | ✅ | S6: unlocked top-level blocks; bound labels excluded (they follow containers) |
 | Multi-select bounding box, group move | T E | ✅ | |
 | Resize handles (corners + edges) | T E | ✅ | |
 | Aspect-ratio lock (Shift resize, lock field) | T E | ✅ | `aspectRatioLocked`, Shift in `useDrag` |
@@ -219,7 +236,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Focused groups — double-click enters, Esc exits, click picks inside | T E | 🟡 | click-inside-when-selected exists; no focus layer/Esc semantics |
 | Smart duplicate-move locked to one axis (Shift) | T | ❌ | |
 | Snap to objects: translation + resize guides | T E | ✅ | `useCanvasSnap` |
-| Snap to grid | E | ❌ | |
+| Snap to grid | E | ✅ | S6: 20-unit grid fallback when Ctrl+' is on (object snaps take priority; no drawn grid) |
 | Gap snapping (equal spacing / adjacent) | T | ❌ | |
 | Snap guides drawn | T E | ✅ | |
 | Lock / unlock shape (Ctrl+Shift+L) | T E | ✅ | |
@@ -312,8 +329,8 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Insert image from file picker / media popover | T E | ✅ | `MediaUploadPopover` |
 | Image resize, aspect lock | T E | ✅ | |
 | Image crop | E | ❌ | |
-| Paste image from clipboard onto canvas | T E | ❌ | |
-| Drag & drop files onto canvas (image, text, .md, .flowr.json?) | T E | ❌ | |
+| Paste image from clipboard onto canvas | T E | 🟡 | S6: `paste` event with image files → image block (dataURL, 320×220, centred); live-untested with a real clipboard |
+| Drag & drop files onto canvas (image, text, .md, .flowr.json?) | T E | 🟡 | S6: images → image block (dataURL), .txt/.md → text block at the drop point; .flowr.json / other files ignored; live-untested with real OS drag |
 | Video block (Flowr extra: local video playback in canvas) | F | ✅ | keep |
 | Web embed / bookmark / embeddable URL | T E | ⏭ | |
 | Shape/sticker library (Excalidraw libraries, own stickers) | E F | ⏭ | |
@@ -346,14 +363,14 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Flip horizontal / vertical | E T | ✅ | `flipH`, `flipV` |
 | Duplicate (Ctrl+D) | T E | ✅ | |
 | Delete (Del / Backspace) — arrows too, bound labels go with them | T E | ✅ | |
-| Lock | T E | ✅ | |
+| Lock | T E | ✅ | locked blocks are pointer-events none on the canvas (S6) — select via Layers to unlock |
 
 ### M. Clipboard, import/export
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Copy / cut / paste selection (Ctrl+C/X/V) inside a board; pasted at cursor, +offset, bindings inside the copied set remapped | T E | ❌ | no internal clipboard at all |
+| Copy / cut / paste selection (Ctrl+C/X/V) inside a board; pasted at cursor, +offset, bindings inside the copied set remapped | T E | ✅ | S6: internal clipboard + engine `pasteBlocks`; labels & frame children collected; internal bindings/parents/groups remapped; pasted at the viewport centre (not cursor) |
 | Copy between canvases / tabs | T E | ❌ | |
-| Plain-text paste → text shape at cursor | T E | ❌ | |
+| Plain-text paste → text shape at cursor | T E | 🟡 | S6: Ctrl+V with an empty internal clipboard reads the system clipboard as text (viewport centre, not cursor); live-untested (clipboard permission) |
 | Paste URL/link onto a shape → hyperlink | T | ❌ | |
 | Copy selection as PNG to clipboard (2×) | E F | ✅ | `copyCanvasToClipboard` |
 | Export PNG / JPG / SVG + scale | E F | ✅ | style panel export block (`format: png\|jpg\|svg`, `scale`) |

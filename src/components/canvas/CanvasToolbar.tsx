@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import {
   MousePointer2, Hand, StickyNote,
   MoveUpRight, Minus, Pencil, Type, Image as ImageIcon,
-  Frame, Eraser, Undo2, Redo2, ChevronDown, Check,
+  Frame, Eraser, Undo2, Redo2, ChevronDown, Check, Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
@@ -40,6 +40,9 @@ export interface CanvasToolbarProps {
   canUndo: boolean;
   canRedo: boolean;
   onAskAi: () => void;
+  /** S6 tool lock: keep the active tool after drawing (Q). */
+  toolLock: boolean;
+  onToggleToolLock: () => void;
 }
 
 /**
@@ -50,7 +53,7 @@ export function CanvasToolbar({
   activeTool, setActiveTool, shapeTool,
   strokeWidth, strokeColor, onStrokeWidthChange,
   viewportScale, onZoomIn, onZoomOut, onZoomReset, onUndo, onRedo, canUndo, canRedo,
-  onAskAi,
+  onAskAi, toolLock, onToggleToolLock,
 }: CanvasToolbarProps) {
   const [menu, setMenu] = useState<'shape' | 'pen' | null>(null);
   const shapeAnchorRef = useRef<HTMLButtonElement>(null);
@@ -163,6 +166,9 @@ export function CanvasToolbar({
 
       <ChromeButton label="Eraser (E)" active={activeTool === 'eraser'} onClick={() => setActiveTool('eraser')}>
         <Eraser className="w-4 h-4 text-[var(--bone-100)]" />
+      </ChromeButton>
+      <ChromeButton label="Tool lock (Q)" active={toolLock} onClick={onToggleToolLock}>
+        <Lock className="w-3.5 h-3.5 text-[var(--bone-100)]" />
       </ChromeButton>
 
       <ChromeDivider />

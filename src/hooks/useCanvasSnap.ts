@@ -4,7 +4,7 @@ import type { EditorBlock } from '@/data/store';
 const GRID = 20;
 const SCREEN_SNAP_THRESHOLD = 5;
 
-export function useCanvasSnap(snapEnabled: boolean, blocks: EditorBlock[], scale: number) {
+export function useCanvasSnap(snapEnabled: boolean, blocks: EditorBlock[], scale: number, gridSnap: boolean = false) {
   const snapToGrid = useCallback((x: number, y: number): { x: number; y: number } => {
     if (!snapEnabled) return { x, y };
     return {
@@ -125,8 +125,14 @@ export function useCanvasSnap(snapEnabled: boolean, blocks: EditorBlock[], scale
       }
     }
 
+    // Grid fallback (S6, Ctrl+'): an axis without an object snap lands on the nearest grid line.
+    if (gridSnap) {
+      if (!(minDiffX < threshold)) snappedX = Math.round(x / GRID) * GRID;
+      if (!(minDiffY < threshold)) snappedY = Math.round(y / GRID) * GRID;
+    }
+
     return { x: snappedX, y: snappedY, guides };
-  }, [snapEnabled, blocks, scale]);
+  }, [snapEnabled, blocks, scale, gridSnap]);
 
   const snapForResize = useCallback((
     x: number, y: number, width: number, height: number, handle: string, excludeId: string
@@ -293,8 +299,30 @@ export function useCanvasSnap(snapEnabled: boolean, blocks: EditorBlock[], scale
       }
     }
 
+    // Grid fallback (S6): edges without an object guide land on the nearest grid line.
+    if (gridSnap) {
+      if (guideX === null) {
+        if (handle.includes('w')) {
+          const gx = Math.round(x / GRID) * GRID;
+          snappedX = gx;
+          snappedW = rightEdge - gx;
+        } else {
+          snappedW = Math.round((x + width) / GRID) * GRID - x;
+        }
+      }
+      if (guideY === null) {
+        if (handle.includes('n')) {
+          const gy = Math.round(y / GRID) * GRID;
+          snappedY = gy;
+          snappedH = bottomEdge - gy;
+        } else {
+          snappedH = Math.round((y + height) / GRID) * GRID - y;
+        }
+      }
+    }
+
     return { x: snappedX, y: snappedY, width: snappedW, height: snappedH, guides };
-  }, [snapEnabled, blocks, scale]);
+  }, [snapEnabled, blocks, scale, gridSnap]);
 
   return { snapToGrid, snapWithObjects, snapForResize };
 }

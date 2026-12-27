@@ -31,6 +31,7 @@ export function useCanvasMultiSelect(blocks: EditorBlock[]) {
 
     const intersecting = new Set<string>();
     for (const b of blocks) {
+      if (b.canvasStyleExt?.locked) continue; // locked blocks are not hit-testable (S6)
       let bx = b.x ?? 0, by = b.y ?? 0, bw = b.width ?? 100, bh = b.height ?? 40;
 
       const pointArray = b.points;

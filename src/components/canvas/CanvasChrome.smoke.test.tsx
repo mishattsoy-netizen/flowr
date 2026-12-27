@@ -28,6 +28,8 @@ const toolbarProps: CanvasToolbarProps = {
   canUndo: false,
   canRedo: false,
   onAskAi: noop,
+  toolLock: false,
+  onToggleToolLock: noop,
 };
 
 describe('CanvasToolbar (S2 single bottom pill)', () => {
@@ -35,7 +37,7 @@ describe('CanvasToolbar (S2 single bottom pill)', () => {
     const html = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} />);
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Canvas tools"');
-    for (const label of ['Select (V)', 'Pan (H)', 'Arrow (A)', 'Line (L)', 'Draw (P)', 'Text (T)', 'Image (I)', 'Section (F)', 'Eraser (E)']) {
+    for (const label of ['Select (V)', 'Pan (H)', 'Arrow (A)', 'Line (L)', 'Draw (P)', 'Text (T)', 'Image (I)', 'Section (F)', 'Eraser (E)', 'Tool lock (Q)']) {
       expect(html).toContain(`aria-label="${label}"`);
     }
     // Shape picker + pen presets triggers are menu buttons.

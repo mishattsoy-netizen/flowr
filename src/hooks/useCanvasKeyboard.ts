@@ -30,6 +30,17 @@ export interface UseCanvasKeyboardArgs {
   onToggleTextWidth?: () => boolean;
   /** Text v2 (S5): Ctrl+K opens the link editor for the selected text. Return true when handled. */
   onLinkEdit?: () => boolean;
+  /** Editing UX (S6): Ctrl+A / Ctrl+C / Ctrl+X / Ctrl+V. Return true when handled. */
+  onSelectAll?: () => boolean;
+  onCopy?: () => boolean;
+  onCut?: () => boolean;
+  onPaste?: () => boolean;
+  /** S6: Shift+1 fit all, Shift+2 fit selection. */
+  onZoomToFit?: (mode: 'all' | 'selection') => boolean;
+  /** S6: Ctrl+' toggles grid snapping. */
+  onToggleGridSnap?: () => boolean;
+  /** S6: Q toggles tool lock (keep the active tool after drawing). */
+  onToggleToolLock?: () => boolean;
 }
 
 // All window-level keydown/keyup handling for the canvas: undo/redo, group/ungroup,
@@ -60,6 +71,13 @@ export function useCanvasKeyboard({
   onFlowchartArrow,
   onToggleTextWidth,
   onLinkEdit,
+  onSelectAll,
+  onCopy,
+  onCut,
+  onPaste,
+  onZoomToFit,
+  onToggleGridSnap,
+  onToggleToolLock,
 }: UseCanvasKeyboardArgs) {
   const onStickyTabRef = useRef(onStickyTab);
   onStickyTabRef.current = onStickyTab;
@@ -69,10 +87,33 @@ export function useCanvasKeyboard({
   onToggleTextWidthRef.current = onToggleTextWidth;
   const onLinkEditRef = useRef(onLinkEdit);
   onLinkEditRef.current = onLinkEdit;
+  const s6Ref = useRef({ onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock });
+  s6Ref.current = { onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+
+      // Editing UX (S6): select all, clipboard, grid snap, zoom-to-fit, tool lock.
+      {
+        const k = e.key.toLowerCase();
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.altKey && !e.shiftKey) {
+          if (k === 'a' && s6Ref.current.onSelectAll?.()) { e.preventDefault(); return; }
+          if (k === 'c' && s6Ref.current.onCopy?.()) { e.preventDefault(); return; }
+          if (k === 'x' && s6Ref.current.onCut?.()) { e.preventDefault(); return; }
+          if (k === 'v' && s6Ref.current.onPaste?.()) { e.preventDefault(); return; }
+        }
+        if (mod && (e.key === "'" || e.code === 'Quote')) {
+          if (s6Ref.current.onToggleGridSnap?.()) { e.preventDefault(); return; }
+        }
+        if (e.shiftKey && !mod && !e.altKey && (e.code === 'Digit1' || e.code === 'Digit2')) {
+          if (s6Ref.current.onZoomToFit?.(e.code === 'Digit1' ? 'all' : 'selection')) { e.preventDefault(); return; }
+        }
+        if (k === 'q' && !mod && !e.shiftKey && !e.altKey) {
+          if (s6Ref.current.onToggleToolLock?.()) { e.preventDefault(); return; }
+        }
+      }
 
       // Text v2 (S5): Ctrl/Cmd+K opens the hyperlink editor for the selected text block.
       if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey) {

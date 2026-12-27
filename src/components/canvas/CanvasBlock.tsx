@@ -667,7 +667,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
         // Frames do the same: the root div spans the whole section, and if it stayed
         // interactive it would eat every click on members inside — only the border strips,
         // label, and handles (each explicitly pointer-events-auto) form the click surface.
-        pointerEvents: (isBoundLabel && !isEditing) || block.type === 'frame' ? 'none' : undefined,
+        pointerEvents: (isBoundLabel && !isEditing) || block.type === 'frame' || block.canvasStyleExt?.locked ? 'none' : undefined,
         transform: (() => {
           // During drag, return undefined so React leaves useDrag's translate3d intact.
           if (isDraggingLocal) return undefined;
