@@ -69,8 +69,15 @@ process.on('unhandledRejection', (reason) => {
   app.quit();
 });
 
-// Disable hardware acceleration to fix white screen issues on some Windows machines/GPUs
-app.disableHardwareAcceleration();
+// Software rendering (no GPU) is only a workaround for white-screen bugs on some Windows
+// machines/GPUs. Forcing it on macOS made the Retina/120Hz build software-rasterise every
+// scroll frame → very laggy scrolling. Keep hardware acceleration on macOS/Linux; Windows keeps
+// the old workaround unless explicitly opted out with FLOWR_HW_ACCEL=1.
+const hwAccelDisabledForPlatform = process.platform === 'win32' && process.env.FLOWR_HW_ACCEL !== '1';
+const hwAccelForceOff = process.env.FLOWR_DISABLE_HW_ACCEL === '1';
+if (hwAccelDisabledForPlatform || hwAccelForceOff) {
+  app.disableHardwareAcceleration();
+}
 
 // ── Diagnostic logger ───────────────────────────────────────────────────────
 const LOG_FILE = path.join(os.tmpdir(), 'flowr-startup.log');
