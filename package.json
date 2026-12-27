@@ -137,6 +137,7 @@
         "pkg",
         "zip"
       ],
+      "identity": "-",
       "artifactName": "Flowr.${ext}",
       "icon": "icons/icon.png"
     },
