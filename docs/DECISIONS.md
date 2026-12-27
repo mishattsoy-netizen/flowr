@@ -1033,3 +1033,8 @@ Flowr's original code is MIT again (SPDX `MIT`), reverting the 2026-12-23 CC BY-
 - **Ask AI pill**: sets `askContext` (canvas id/title/path) before switching to chat; chat send view falls back to that canvas when the active view is chat/empty (`applyAskCanvasView`).
 - **Skill + prompt**: bundled `design-pages` skill (design bundle; sizes, rules, tool cheat sheet, rationalizations, red flags); `design-workflow` router row; prompt gated rule when `add_shapes` exists; install/qro tests updated (86 builtin tools; chatRoute offers 88).
 - Still open: no concurrent-edit merge (dirty engine → user reloads); export text width is estimated (≈ char-width factors), not DOM-measured; media blocks export from a placeholder (no asset embedding yet).
+
+## 2026-12-27 — S8 smoke (report: `docs/qa/canvas-2026-12-27/s8-report.md`)
+- Tools built "S8 Smoke Poster" (`c_f25c18d9`) on the QA vault (1080×1350 poster + flow page with 2 elbow connectors), exported PNG/SVG/PDF (PNG inspected: exact frame size, no guide, readable contrast), opened in the app (Layers/Pages correct, saved, no errors).
+- Live SSE verified: an `add_shapes` write while the board was open refreshed the board (blocks 9→11) with no notice (engine clean). Ask AI pill opens Chat with the canvas as view context (unit-tested override).
+- Not run: a real LLM chat turn — the app has no model selected (ollama provider, empty model, no keys). Pick a model in the app to run the full prompt → tools → export loop live.

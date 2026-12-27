@@ -1,6 +1,6 @@
 # S8 — Design agent: board tools, export, skills — plan (2026-12-27)
 
-**Status**: S8.1 ✅ · S8.2 ✅ · S8.3 ✅ · S8.4 ⏳
+**Status**: S8.1 ✅ · S8.2 ✅ · S8.3 ✅ · S8.4 ✅ (report: `docs/qa/canvas-2026-12-27/s8-report.md`)
 
 Goal (from `docs/whiteboard-scope.md` §6 S8 + the Design pages direction): the Flowr agent can compose
 **design pages** on the board — posters, app mockups, UI/UX boards, wireframes — with the canvas as its
@@ -79,3 +79,9 @@ the open design page.
 - Text width in exports is estimated, not DOM-measured — line breaks may differ by a few px from the board.
 - No image upload from tools (media blocks export from assets/ if already on the board, else placeholder).
 - No freehand smoothing changes; freedraw exports as a polyline.
+
+## S8.4 result
+
+- Smoke board **"S8 Smoke Poster"** (`c_f25c18d9`) built entirely with the agent tools on the real QA vault: 1080×1350 poster page + a 3-node flow page with 2 elbow connectors; exported PNG inspected (poster 1080×1350 exact, no frame guide; flow arrows/labels correct).
+- Opened in the app: renders, Layers/Pages correct, `saved`, no console errors. A tool write while the board was open refreshed it live via SSE (blocks 9 → 11) with no reload and no notice. Ask AI pill switches to chat with composer ready.
+- Blocked: no LLM configured (`No model is selected`; ollama provider with empty model, no keys) → the real chat turn was not run; tools exercised through the harness and the agent suite (chatRoute now expects 88 offered tools).
