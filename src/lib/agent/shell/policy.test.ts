@@ -172,7 +172,10 @@ describe('resolveWorkdir — vault jail', () => {
     expect(resolveWorkdir(vault, 'a/../notes')).toEqual({ ok: true, dir: path.join(vault, 'notes') })
   })
   it('rejects traversal and absolute escapes', () => {
-    for (const w of ['..', '../other', 'notes/../../etc', '/etc', 'C:\\Windows', '..\\..\\x']) {
+    const escapes = ['..', '../other', 'notes/../../etc', '/etc']
+    // Windows-style escapes only mean something on Windows; on POSIX they are plain file names.
+    if (process.platform === 'win32') escapes.push('C:\\Windows', '..\\..\\x')
+    for (const w of escapes) {
       const r = resolveWorkdir(vault, w)
       expect(r.ok, w).toBe(false)
       if (!r.ok) expect(r.error).toMatch(/inside the vault/i)

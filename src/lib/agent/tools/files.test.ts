@@ -41,7 +41,7 @@ beforeEach(() => {
   extraDir = path.join(base, 'extra')
   fs.mkdirSync(path.join(vaultDir, 'assets'), { recursive: true })
   fs.mkdirSync(path.join(extraDir, 'project'), { recursive: true })
-  const fakeRepo = { getConfig: async () => ({ files: { roots: [extraDir] } }) }
+  const fakeRepo = { vaultDir, getConfig: async () => ({ files: { roots: [extraDir] } }) }
   tools = createFileTools({ repo: fakeRepo as never })
 })
 

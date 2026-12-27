@@ -9,6 +9,7 @@ let tmp: string
 let vaultDir: string
 let events: AgentEvent[]
 let tools: ToolDef[]
+let extraRoots: string[] = []
 
 function tool(name: string): ToolDef {
   const t = tools.find((x) => x.name === name)
@@ -33,11 +34,12 @@ const repo = {
     { kind: 'note', path: 'notes/idea.md', id: 'n_1', title: 'Idea' },
     { kind: 'canvas', path: 'canvases/board.excalidraw', id: 'c_1', title: 'Board' },
   ],
-  getConfig: async () => ({ files: { roots: [] } }),
+  getConfig: async () => ({ files: { roots: extraRoots } }),
 } as unknown as PaneToolsDeps['repo']
 
 beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'flowr-pane-'))
+  extraRoots = []
   vaultDir = path.join(tmp, 'vault')
   await fs.mkdir(path.join(vaultDir, 'assets'), { recursive: true })
   await fs.mkdir(path.join(vaultDir, 'skills', 'tdd'), { recursive: true })
@@ -97,14 +99,17 @@ describe('open_in_split', () => {
     expect(out).toContain('[report.md](flowr:file/assets/report.md)')
   })
 
-  it('rejects vault_file for a file outside the vault, and allows kind file for it (home is an allowed root)', async () => {
+  it('rejects vault_file for a file outside the vault, and allows kind file for an allowed root', async () => {
+    // Allow the temp folder as an extra root so the file is reachable on every OS
+    // (on Linux/macOS the temp dir is outside home, on Windows it is inside home).
+    extraRoots = [tmp]
     const outside = path.join(tmp, 'outside.md')
     await fs.writeFile(outside, 'x', 'utf8')
     const a = await call('open_in_split', { kind: 'vault_file', path: outside })
     expect(JSON.parse(a).error).toContain('not inside the vault')
     expect(uiEvents()).toEqual([])
     const b = await call('open_in_split', { kind: 'file', path: outside })
-    expect(uiEvents()[0]).toEqual({ kind: 'open_in_split', target: { kind: 'file', path: outside.replace(/\\/g, path.sep) } })
+    expect(uiEvents()[0]).toEqual({ kind: 'open_in_split', target: { kind: 'file', path: await fs.realpath(outside) } })
     expect(b).toContain('Opened outside.md')
     const missing = await call('open_in_split', { kind: 'file', path: path.join(tmp, 'missing.md') })
     expect(JSON.parse(missing).error).toContain('File not found')

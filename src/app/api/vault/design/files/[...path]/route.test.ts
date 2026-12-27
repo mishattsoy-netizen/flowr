@@ -45,7 +45,7 @@ describe('GET /api/vault/design/files/<slug>/<file>', () => {
     expect(css.headers.get('content-type')).toContain('text/css');
     expect(await css.text()).toContain('@font-face');
 
-    const font = await get(['flowr', 'assets', 'fonts', 'crimsonpro-500-latin.woff2']);
+    const font = await get(['flowr', 'assets', 'fonts', 'crimsontext-400-latin.woff2']);
     expect(font.status).toBe(200);
     expect(font.headers.get('content-type')).toBe('font/woff2');
     expect((await font.arrayBuffer()).byteLength).toBeGreaterThan(1000);
