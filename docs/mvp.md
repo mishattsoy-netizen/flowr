@@ -1,6 +1,6 @@
 # Flowr Local — MVP & Rebuild Spec
 
-> **License note (2026-12-23):** Flowr's project license changed from MIT to **CC BY-NC-SA 4.0** (source-available, non-commercial, attribution + share-alike). MIT references below are historical planning notes; the current license is in `LICENSE` and `README.md`.
+> **License note (2026-12-27):** Flowr's project license is **MIT** again — it was briefly CC BY-NC-SA 4.0 between 2026-12-23 and 2026-12-27. The MIT references below apply; the current license is in `LICENSE` and `README.md`.
 
 
 **Date:** 2026-12-19

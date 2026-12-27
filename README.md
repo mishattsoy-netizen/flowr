@@ -2,8 +2,8 @@
 
 **Your second brain as a folder of files** — notes, canvas, tasks and a visible memory graph, open to any AI agent.
 
-> 🚧 **Status: active development — pre-release (v0.1 alpha).**  
-> Flowr is not installable yet; there are no public releases. The UI, vault format, APIs and roadmap can still change. Do not store important data in Flowr without a backup yet.
+> 🚧 **Status: pre-beta — the product is not finished.**  
+> Flowr is an early pre-beta build: features are incomplete, bugs are expected, and the UI, vault format, APIs and roadmap can still change between builds. Don't rely on Flowr for important data — keep backups.
 
 Flowr Local is a local-first desktop workspace: **Electron + Next.js** on the desktop, and **plain Markdown / JSON files** in one folder for everything else. Your notes, canvases, tasks, chats and AI memory live in a normal folder you can open, back up, sync with Git, or hand to another agent such as Claude Code or Hermes. SQLite is only a rebuildable search index; there is no Flowr cloud account.
 
@@ -19,7 +19,7 @@ Flowr Local is a local-first desktop workspace: **Electron + Next.js** on the de
 
 ## Development status
 
-**Current stage:** core foundation is built and usable in development builds; we are polishing the note editor, finishing the remaining v0.1 slices and preparing the first beta. Nothing below is a shipped release yet.
+**Current stage:** pre-beta. The core foundation is built and usable, and the rest of the v0.1 work is still in progress — this is not a finished product, and some areas below are missing or rough.
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Flowr Local is a local-first desktop workspace: **Electron + Next.js** on the de
 | Models & media | ✅ Built | Ollama, LM Studio, OpenRouter and Gemini API; per-chat model picker; local Whisper and cloud speech-to-text selection; capability overrides. |
 | Extensibility (MCP, skills, plugins) | 🔶 Foundation only | MCP client/server pieces exist (see `docs/mcp.md`); the full MCP + skills + plugins slice is planned for v0.1. |
 | Git sync | 📋 Planned | The vault is designed as a Git repo; the sync engine (commit/pull/push, conflict handling) is Slice 7. |
-| Packaging & release | 📋 Planned | Beta installers, migration and final polish are Slice 8. |
+| Packaging & release | 🔶 In progress | Installer pipeline for Windows and macOS is wired (GitHub Actions); no stable release yet. |
 
 ### Roadmap / plan
 
@@ -202,16 +202,13 @@ Built with open-source software including Next.js, React, Electron, Tiptap/Prose
 
 ## License
 
-**Flowr original code is source-available under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International license (CC BY-NC-SA 4.0).** It is **not** an OSI-approved open-source license.
+**Flowr is open source under the [MIT License](LICENSE).**
 
 In plain terms:
-- **Credit required** — give appropriate credit to **Mikhail Tsoy / Flowr**, link to the repository and license, and indicate if you changed the code.
-- **Non-commercial** — you may view, copy and adapt the code for personal, educational, research or other non-commercial projects; you may not sell it, use it commercially, or offer it as a paid/commercial product or service.
-- **Share-alike** — if you distribute or publish an adapted version, it must stay under CC BY-NC-SA 4.0 with the same credit.
-- **No endorsement / no warranty** — the software is provided as-is, without warranty.
+- **Use it any way you like** — copy, modify, merge, publish, distribute, sublicense or sell copies.
+- **Keep the notice** — include the copyright and permission notice (in [`LICENSE`](LICENSE)) in all copies or substantial portions of the software.
+- **No warranty** — the software is provided as-is, without warranty of any kind.
 
-Want to use Flowr code commercially or under different terms? Contact Mikhail via GitHub to discuss permission or a separate license.
+The project attribution notice is in [`NOTICE`](NOTICE). Third-party components (for example Excalidraw under `vendor/excalidraw/`, and npm dependencies) remain under their own licenses; the MIT license applies to Flowr's original code only.
 
-The full controlling terms are in [`LICENSE`](LICENSE); the project attribution notice is in [`NOTICE`](NOTICE). Third-party components (for example Excalidraw under `vendor/excalidraw/`, and npm dependencies) remain under their own licenses; this project license applies to Flowr's original code only.
-
-> License history: Flowr started as an MIT-licensed project; on 2026-12-23 the project license was changed to CC BY-NC-SA 4.0. Some older planning documents under `docs/` still mention MIT as an earlier goal.
+> License history: Flowr started under MIT; on 2026-12-23 the license was changed to CC BY-NC-SA 4.0, and on 2026-12-27 it was changed back to MIT. Some older planning documents under `docs/` still describe the temporary CC BY-NC-SA change.
