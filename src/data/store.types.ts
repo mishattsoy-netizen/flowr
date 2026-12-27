@@ -644,6 +644,8 @@ export interface AppState {
   toggleTabsHeader: () => void;
   setAppStyle: (style: 'v1' | 'v2' | 'v3') => void;
   setRecentEntityIds: (ids: string[]) => void;
+  /** Push a document (note/canvas/page) to the front of Dashboard → Recents. No-op for main pages, unknown ids and the already-first id. */
+  recordRecentEntity: (id: string | null | undefined) => void;
   setSyncCursor: (table: 'entities' | 'tasks', ts: number) => void;
   /** Clear the local UI cache (localStorage) and reload; vault files stay on disk. */
   clearLocalCache: () => void;

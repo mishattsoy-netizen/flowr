@@ -230,6 +230,15 @@ export const useStore = create<AppState>()(
           return { deletedPages: next };
         }),
       setRecentEntityIds: (recentEntityIds) => set({ recentEntityIds }),
+
+      recordRecentEntity: (id) => {
+        const s = get();
+        if (!id || isMainPageId(id)) return;
+        if (s.recentEntityIds[0] === id) return;
+        const ent = s.entities.find((e) => e.id === id);
+        if (!ent || (ent.type !== 'note' && ent.type !== 'canvas' && ent.type !== 'page')) return;
+        set({ recentEntityIds: [id, ...s.recentEntityIds.filter((rid) => rid !== id)].slice(0, 10) });
+      },
       setSyncCursor: (table: 'entities' | 'tasks', ts: number) =>
         set(s => ({ syncCursors: { ...s.syncCursors, [table]: ts } })),
 
@@ -3659,3 +3668,12 @@ if (typeof window !== 'undefined') {
     }
   });
 }
+
+// Any active view change (sidebar navigation, header tabs, launcher, chat links …) records the
+// opened document in Dashboard → Recents. Sidebar navigation sets activeEntityId directly instead
+// of calling setActiveEntityId, so recording only there left the Recents list stale for the
+// everyday sidebar path.
+useStore.subscribe((state, prev) => {
+  if (state.activeEntityId === prev.activeEntityId) return;
+  useStore.getState().recordRecentEntity(state.activeEntityId);
+});

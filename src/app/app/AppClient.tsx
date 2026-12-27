@@ -98,6 +98,23 @@ export function AppClient({ initialEntityId }: { initialEntityId?: string }) {
       void loadNotificationSettings();
       // Settings → General → Browser search engine: new browser tabs open the matching home page.
       void loadBrowserSearchEngine();
+      // The UI store persists to IndexedDB (async): wait for the persisted state to land before
+      // hydrating the vault. hydrateFromVault filters recentEntityIds/favoriteIds against the
+      // loaded entities — running while those lists were still the defaults overwrote the stored
+      // Recents with [] (Dashboard → Recents vanished after an app start / refresh).
+      await new Promise<void>((resolve) => {
+        if (useStore.persist.hasHydrated()) { resolve(); return; }
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          unsub();
+          resolve();
+        };
+        const unsub = useStore.persist.onFinishHydration(finish);
+        // Never block the app on a stuck IndexedDB read.
+        setTimeout(finish, 1500);
+      });
       try {
         await hydrateFromVault();
       } catch (err) {
