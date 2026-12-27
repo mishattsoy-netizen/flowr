@@ -1,4 +1,5 @@
 import type { EditorBlock } from '@/data/store.types';
+import type { CanvasPageRecord } from './records';
 
 /**
  * Canvas history — undo/redo over shape-level marks (whiteboard S1).
@@ -18,6 +19,11 @@ export interface CanvasHistoryEntry {
   pageId: string;
   before: ShapeMap;
   after: ShapeMap;
+  /** Page-structure operations (S7): full page list + active page before/after. Set instead of shape diffs. */
+  pagesBefore?: CanvasPageRecord[];
+  pagesAfter?: CanvasPageRecord[];
+  activeBefore?: string;
+  activeAfter?: string;
   at: number;
 }
 
@@ -108,7 +114,9 @@ export class CanvasHistory {
       last &&
       last.key === key &&
       last.pageId === entry.pageId &&
-      at - last.at <= windowMs
+      at - last.at <= windowMs &&
+      !entry.pagesBefore &&
+      !last.pagesBefore
     ) {
       // Merge: keep the original `before`, take the new `after`, drop ids that are back to
       // where they started so the merged entry stays minimal.

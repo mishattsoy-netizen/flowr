@@ -1,7 +1,7 @@
 # Flowr Canvas (whiteboard) — master scope
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
-> Engine: **Option B — own engine** (locked, see below). Status: **S1–S6 shipped — S7 (pages & navigation) next**.
+> Engine: **Option B — own engine** (locked, see below). Status: **S1–S7 shipped — S8 (AI) next**.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
@@ -26,7 +26,27 @@
   state machines — and keeping the tldraw-style chrome from the original spec.
 - The vault file stays **Flowr's own** `.flowr.json` canvas format.
 
-## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S6 shipped)
+## 2. What already exists (verified 2026-12-26, main @ b07a027; S1–S7 shipped)
+
+**S7 (pages & navigation) shipped.** Pages UI (`CanvasPagesMenu`): a "Page 1 ▾" chip beside the
+Layers panel opens a portalled menu — switch page (click row), rename inline (pencil → input),
+duplicate, delete (disabled on the last page), "+ New page"; active page shows `n / total` and its
+shape count. Page ops (add / rename / remove / duplicate) now push **undoable history entries**
+(`pagesBefore/pagesAfter` snapshots in `CanvasHistoryEntry`; undo/redo restore the page list +
+active page; `setActivePage` is not a history entry; `baseline` is refreshed after each page op so
+subsequent shape marks stay minimal). Switching pages clears selection / editing / popovers /
+in-flight strokes. **Move shapes between pages** = cut on one page, switch, paste (S6 clipboard is
+module-level; paste lands on the active page). **Find in canvas** (Ctrl+F → `CanvasFindBar`
+top-centre): matches block content including bound labels, shows `i / n`, Enter / Shift+Enter
+cycles and selects + centres the match, Esc closes. **Keyboard shortcuts sheet** (`?` or the bg
+menu): portalled modal listing Tools / Edit / Canvas shortcuts. **Canvas background right-click
+menu** (`CanvasBgMenu`): Select all, Paste, Zoom to fit, Find, Add page, Toggle grid snap, View
+only, Keyboard shortcuts. **View-only mode**: overlay blocks all canvas pointer interaction +
+capture-phase keyboard guard (Esc exits, banner "View only — press Esc to exit"); toggle from the
+bg menu or the palette. **Command palette canvas actions** (`canvasCommands.ts` registry filled
+by CanvasPage while mounted): `/canvas`, `/zoom`, `/find`, `/page`, `/view` … appear in the
+palette Commands section (zoom fit/in/out/100%, select all, undo/redo, find, shortcuts, grid snap,
+view-only, add page, paste, sticky tool).
 
 **S6 (editing UX) shipped.** Ctrl+A selects every unlocked top-level block on the page (labels
 follow their container). Shift+1 fits the page, Shift+2 fits the selection (`handleZoomToFit`,
@@ -194,7 +214,7 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 | Grid-mode snapping toggle (Ctrl+') | E | ✅ | S6: toggles 20-unit grid fallback snapping (no visual grid overlay yet) |
 | Edge auto-scroll while dragging near viewport edge | T | ❌ | |
 | Minimap | E | ⏭ | cheap once culling exists |
-| Zen / view-only mode | E | ❌ | read-only canvas entity |
+| Zen / view-only mode | E | 🟡 | S7: view-only mode state (overlay blocks canvas interaction, keyboard guard, Esc exits, banner); not yet a persisted read-only canvas entity |
 | Save-state indicator (saving / saved dot) | F | ✅ | top-right strip dot: blue pending / green saved (S2) |
 
 ### B. Toolbar & tools
@@ -391,19 +411,19 @@ Ref: **T** tldraw docs · **E** Excalidraw · **F** Flowr's earlier reference sp
 ### O. Pages
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Multiple pages per canvas file, page switcher ("Page 1 ▾" top-left) | T F | 🟡 | file format + engine support pages (S1); no UI yet (S7) |
-| Add / rename / delete / duplicate page | T | ❌ | |
-| Move shapes between pages (cut → switch → paste) | T | ❌ | |
-| Pages in the data model + undoable page ops | T | 🟡 | model + engine ops (`addPage`/`renamePage`/`removePage`/`duplicatePage`) shipped S1; UI S7; page ops not in history yet |
+| Multiple pages per canvas file, page switcher ("Page 1 ▾" top-left) | T F | ✅ | S7: `CanvasPagesMenu` chip + menu (switch, rename, duplicate, delete, add; `n / total` + shape counts) |
+| Add / rename / delete / duplicate page | T | ✅ | S7 (engine methods + menu; delete disabled on last page) |
+| Move shapes between pages (cut → switch → paste) | T | ✅ | S7 verified live: Ctrl+X → switch page → Ctrl+V lands on the active page |
+| Pages in the data model + undoable page ops | T | ✅ | S7: page ops push `pagesBefore/pagesAfter` history entries — undo/redo restore pages + active page (verified live: delete → undo → copy back, redo → gone) |
 
 ### P. Discovery & help
 | Capability | Ref | Status | Notes |
 |---|---|---|---|
-| Command palette: canvas-scoped actions (zoom fit, export, group, align…) | E | 🟡 | global palette has "New canvas" only |
-| Find text in canvas (Ctrl+F) | E | ❌ | |
-| Keyboard shortcuts sheet (?) | E T | ❌ | |
+| Command palette: canvas-scoped actions (zoom fit, export, group, align…) | E | 🟡 | S7: canvas action registry (`canvasCommands.ts`) feeds `/canvas`, `/zoom`, `/find`, `/page`… commands (zoom fit/in/out/100%, select all, undo/redo, find, shortcuts, grid snap, view-only, add page, paste, sticky tool); export/group/align not registered yet |
+| Find text in canvas (Ctrl+F) | E | ✅ | S7: `CanvasFindBar` — matches content + bound labels, `i / n`, Enter/Shift+Enter cycles, selects + centres, Esc closes |
+| Keyboard shortcuts sheet (?) | E T | ✅ | S7: `CanvasShortcutsSheet` (? key or bg menu), 3 groups × shortcuts, Esc/backdrop closes |
 | Right-click shape context menu | T E | ✅ | duplicate / z-order / lock / delete set |
-| Right-click canvas context menu (select all, paste, zoom fit, add page) | T | 🟡 | verify |
+| Right-click canvas context menu (select all, paste, zoom fit, add page) | T | ✅ | S7: `CanvasBgMenu` — Select all, Paste, Zoom to fit, Find, Add page, Toggle grid snap, View only, Shortcuts |
 
 ### Q. Feedback & polish
 | Capability | Ref | Status | Notes |

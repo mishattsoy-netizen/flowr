@@ -1,6 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
+import { getCanvasCommands } from '@/lib/canvas/canvasCommands';
 import type { Entity, EntityType } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
@@ -229,15 +230,27 @@ export function CommandPalette() {
   const filteredCommands = useMemo(() => {
     if (!isCommandMode) return [];
     const term = query.slice(1).toLowerCase().trim();
-    if (!term) return commands;
-    return commands.filter(
+    // Canvas-scoped actions registered by the open canvas page (whiteboard S7): /zoom, /find, /page…
+    const canvasCmds = getCanvasCommands().map((c) => ({
+      id: `canvas-${c.key}`,
+      label: c.label,
+      description: 'Canvas action',
+      color: undefined as string | undefined,
+      Icon: (c.Icon ?? Frame) as IconType,
+      shortcut: c.shortcut ?? '',
+      aliases: ['canvas', 'board'],
+      run: () => { close(); c.run(); },
+    }));
+    const all = [...commands, ...canvasCmds];
+    if (!term) return all;
+    return all.filter(
       (c) =>
         c.id.includes(term) ||
         c.label.toLowerCase().includes(term) ||
         c.aliases.some((a) => a.includes(term)) ||
         c.shortcut.slice(1).includes(term),
     );
-  }, [isCommandMode, query, commands]);
+  }, [isCommandMode, query, commands, close]);
 
   // ── Page matches ──────────────────────────────────────────────────────────
   const matches = useMemo(() => {

@@ -41,6 +41,10 @@ export interface UseCanvasKeyboardArgs {
   onToggleGridSnap?: () => boolean;
   /** S6: Q toggles tool lock (keep the active tool after drawing). */
   onToggleToolLock?: () => boolean;
+  /** S7: Ctrl+F opens find-in-canvas. */
+  onFind?: () => boolean;
+  /** S7: '?' opens the keyboard shortcuts sheet. */
+  onShortcuts?: () => boolean;
 }
 
 // All window-level keydown/keyup handling for the canvas: undo/redo, group/ungroup,
@@ -78,6 +82,8 @@ export function useCanvasKeyboard({
   onZoomToFit,
   onToggleGridSnap,
   onToggleToolLock,
+  onFind,
+  onShortcuts,
 }: UseCanvasKeyboardArgs) {
   const onStickyTabRef = useRef(onStickyTab);
   onStickyTabRef.current = onStickyTab;
@@ -87,8 +93,8 @@ export function useCanvasKeyboard({
   onToggleTextWidthRef.current = onToggleTextWidth;
   const onLinkEditRef = useRef(onLinkEdit);
   onLinkEditRef.current = onLinkEdit;
-  const s6Ref = useRef({ onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock });
-  s6Ref.current = { onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock };
+  const s6Ref = useRef({ onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts });
+  s6Ref.current = { onSelectAll, onCopy, onCut, onPaste, onZoomToFit, onToggleGridSnap, onToggleToolLock, onFind, onShortcuts };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -103,6 +109,7 @@ export function useCanvasKeyboard({
           if (k === 'c' && s6Ref.current.onCopy?.()) { e.preventDefault(); return; }
           if (k === 'x' && s6Ref.current.onCut?.()) { e.preventDefault(); return; }
           if (k === 'v' && s6Ref.current.onPaste?.()) { e.preventDefault(); return; }
+          if (k === 'f' && s6Ref.current.onFind?.()) { e.preventDefault(); return; }
         }
         if (mod && (e.key === "'" || e.code === 'Quote')) {
           if (s6Ref.current.onToggleGridSnap?.()) { e.preventDefault(); return; }
@@ -113,6 +120,7 @@ export function useCanvasKeyboard({
         if (k === 'q' && !mod && !e.shiftKey && !e.altKey) {
           if (s6Ref.current.onToggleToolLock?.()) { e.preventDefault(); return; }
         }
+        if (k === '?' && !mod && !e.altKey && s6Ref.current.onShortcuts?.()) { e.preventDefault(); return; }
       }
 
       // Text v2 (S5): Ctrl/Cmd+K opens the hyperlink editor for the selected text block.

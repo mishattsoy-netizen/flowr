@@ -141,6 +141,36 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
 
     const historyFlags = () => ({ canUndo: history.canUndo, canRedo: history.canRedo });
 
+    /** Push a page-structure op (S7: add/rename/remove/duplicate) so undo/redo restores pages. */
+    const pushPageOp = (
+      label: string,
+      before: { pages: CanvasPageRecord[]; active: string },
+      after: { pages: CanvasPageRecord[]; active: string },
+    ) => {
+      history.push({
+        pageId: after.active,
+        label,
+        before: {},
+        after: {},
+        pagesBefore: before.pages,
+        pagesAfter: after.pages,
+        activeBefore: before.active,
+        activeAfter: after.active,
+      });
+      set(historyFlags());
+    };
+
+    /** Re-state pages + active page from a page-op history snapshot. */
+    const restorePages = (state: CanvasEngineState, pages: CanvasPageRecord[], active: string): Partial<CanvasEngineState> => {
+      const activePageId = pages.some((p) => p.id === active) ? active : pages[0].id;
+      return {
+        pages,
+        activePageId,
+        blocks: pages.find((p) => p.id === activePageId)?.shapes ?? [],
+        revision: state.revision + 1,
+      };
+    };
+
     const applyShapeMap = (state: CanvasEngineState, map: ShapeMap, pageId: string): Partial<CanvasEngineState> => {
       const ids = Object.keys(map);
       const remaining = new Set(ids);
@@ -405,28 +435,34 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
 
       addPage(name) {
         const s = get();
+        const before = { pages: s.pages, active: s.activePageId };
         const page = createPageRecord(name ?? `Page ${s.pages.length + 1}`);
+        const pages = [...s.pages, page];
         set({
-          pages: [...s.pages, page],
+          pages,
           activePageId: page.id,
           blocks: page.shapes,
           revision: s.revision + 1,
         });
+        baseline = snapshotPages(pages);
+        pushPageOp('Add page', before, { pages, active: page.id });
         return page.id;
       },
 
       renamePage(pageId, name) {
         const s = get();
         if (!s.pages.some((p) => p.id === pageId)) return;
-        set({
-          pages: s.pages.map((p) => (p.id === pageId ? { ...p, name } : p)),
-          revision: s.revision + 1,
-        });
+        const before = { pages: s.pages, active: s.activePageId };
+        const pages = s.pages.map((p) => (p.id === pageId ? { ...p, name } : p));
+        set({ pages, revision: s.revision + 1 });
+        baseline = snapshotPages(pages);
+        pushPageOp('Rename page', before, { pages, active: s.activePageId });
       },
 
       removePage(pageId) {
         const s = get();
         if (s.pages.length <= 1 || !s.pages.some((p) => p.id === pageId)) return false;
+        const before = { pages: s.pages, active: s.activePageId };
         const pages = s.pages.filter((p) => p.id !== pageId);
         const activePageId = pageId === s.activePageId ? pages[0].id : s.activePageId;
         set({
@@ -435,6 +471,8 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
           blocks: pages.find((p) => p.id === activePageId)?.shapes ?? pages[0].shapes,
           revision: s.revision + 1,
         });
+        baseline = snapshotPages(pages);
+        pushPageOp('Delete page', before, { pages, active: activePageId });
         return true;
       },
 
@@ -442,6 +480,7 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
         const s = get();
         const src = s.pages.find((p) => p.id === pageId);
         if (!src) return null;
+        const before = { pages: s.pages, active: s.activePageId };
         const { clones } = cloneShapes(src.shapes, canvasId);
         const page: CanvasPageRecord = { id: createPageRecord().id, name: name ?? `${src.name} copy`, shapes: clones };
         const idx = s.pages.findIndex((p) => p.id === pageId);
@@ -452,6 +491,8 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
           blocks: page.shapes,
           revision: s.revision + 1,
         });
+        baseline = snapshotPages(pages);
+        pushPageOp('Duplicate page', before, { pages, active: page.id });
         return page.id;
       },
 
@@ -473,7 +514,11 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
       undo() {
         const entry = history.undo();
         if (entry) {
-          set(applyShapeMap(get(), entry.before, entry.pageId));
+          if (entry.pagesBefore) {
+            set(restorePages(get(), entry.pagesBefore, entry.activeBefore ?? entry.pageId));
+          } else {
+            set(applyShapeMap(get(), entry.before, entry.pageId));
+          }
           baseline = snapshotPages(get().pages);
         }
         set(historyFlags());
@@ -483,7 +528,11 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
       redo() {
         const entry = history.redo();
         if (entry) {
-          set(applyShapeMap(get(), entry.after, entry.pageId));
+          if (entry.pagesAfter) {
+            set(restorePages(get(), entry.pagesAfter, entry.activeAfter ?? entry.pageId));
+          } else {
+            set(applyShapeMap(get(), entry.after, entry.pageId));
+          }
           baseline = snapshotPages(get().pages);
         }
         set(historyFlags());

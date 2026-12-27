@@ -7,6 +7,11 @@ import { CanvasBlock } from './CanvasBlock';
 import { CanvasToolbar, CanvasTool } from './CanvasToolbar';
 import { CanvasContextBar } from './CanvasContextBar';
 import { ScreenLayer, LinkEditPopover } from './canvasChrome';
+import { CanvasPagesMenu, type CanvasPageInfo } from './CanvasPagesMenu';
+import { CanvasFindBar } from './CanvasFindBar';
+import { CanvasShortcutsSheet } from './CanvasShortcutsSheet';
+import { CanvasBgMenu, type BgMenuItem } from './CanvasBgMenu';
+import { setCanvasCommands, clearCanvasCommands } from '@/lib/canvas/canvasCommands';
 import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
@@ -59,6 +64,14 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const [linkEditId, setLinkEditId] = useState<string | null>(null);
   const [gridSnap, setGridSnap] = useState(false);
   const [toolLock, setToolLock] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findIndex, setFindIndex] = useState(-1);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [viewOnly, setViewOnly] = useState(false);
+  const viewOnlyRef = useRef(viewOnly);
+  viewOnlyRef.current = viewOnly;
+  const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const toolLockRef = useRef(toolLock);
   toolLockRef.current = toolLock;
   const textDragStartRef = useRef<{ sx: number; sy: number; x: number; y: number } | null>(null);
@@ -208,6 +221,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   const engine = getCanvasEngine(entity.id);
   const blocks = useCanvasEngine(entity.id, s => s.blocks);
   const saved = useCanvasEngine(entity.id, s => s.hydrated && s.revision === s.savedRevision);
+  const enginePages = useCanvasEngine(entity.id, s => s.pages);
+  const engineActivePageId = useCanvasEngine(entity.id, s => s.activePageId);
   const addCanvasBlock = useCanvasEngine(entity.id, s => s.addCanvasBlock);
   const updateCanvasBlock = useCanvasEngine(entity.id, s => s.updateCanvasBlock);
   const updateCanvasBlocks = useCanvasEngine(entity.id, s => s.updateCanvasBlocks);
@@ -880,6 +895,151 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     return true;
   }, [pasteAt, entity.id, viewport, addCanvasBlock, history]);
 
+  // ── S7: pages, find, shortcuts, view-only, canvas context menu ─────────────
+  const pageInfos = useMemo<CanvasPageInfo[]>(
+    () => enginePages.map(p => ({ id: p.id, name: p.name, shapeCount: (p.shapes ?? []).length })),
+    [enginePages],
+  );
+  const handleSwitchPage = useCallback((id: string) => { engine.getState().setActivePage(id); }, [engine]);
+  const handleAddPage = useCallback(() => { engine.getState().addPage(); }, [engine]);
+  const handleRenamePage = useCallback((id: string, name: string) => { engine.getState().renamePage(id, name); }, [engine]);
+  const handleDuplicatePage = useCallback((id: string) => { engine.getState().duplicatePage(id); }, [engine]);
+  const handleRemovePage = useCallback((id: string) => { engine.getState().removePage(id); }, [engine]);
+
+  // Switching pages drops canvas-local UI state (selection, editing, popovers, in-flight strokes).
+  const prevPageRef = useRef(engineActivePageId);
+  useEffect(() => {
+    if (prevPageRef.current === engineActivePageId) return;
+    prevPageRef.current = engineActivePageId;
+    setSelectedIds(new Set());
+    setEditingTextId(null);
+    setEditingBlockId(null);
+    setLinkEditId(null);
+    setSelectedPointIndex(null);
+    setHoverBindTargetIdFromDrag(null);
+    setFindOpen(false);
+    setFindQuery('');
+    setFindIndex(-1);
+    if (useFlowState.getState().isDrawing) useFlowState.getState().clear();
+  }, [engineActivePageId, setHoverBindTargetIdFromDrag]);
+
+  /** S7 find: blocks whose content (or bound label text) matches the query → their target ids. */
+  const findMatches = useMemo(() => {
+    const q = findQuery.trim().toLowerCase();
+    if (!q) return [] as string[];
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (const b of pageBlocks) {
+      if (!(b.content ?? '').toLowerCase().includes(q)) continue;
+      const targetId = b.containerId ?? b.id;
+      if (seen.has(targetId)) continue;
+      if (!pageBlocks.some(x => x.id === targetId)) continue;
+      seen.add(targetId);
+      ids.push(targetId);
+    }
+    return ids;
+  }, [findQuery, pageBlocks]);
+
+  const focusFindMatch = useCallback((idx: number) => {
+    if (findMatches.length === 0) return;
+    const n = ((idx % findMatches.length) + findMatches.length) % findMatches.length;
+    setFindIndex(n);
+    const id = findMatches[n];
+    const b = engine.getState().blocks.find(x => x.id === id);
+    if (!b) return;
+    setSelectedIds(new Set([id]));
+    const rect = canvasContainerRef.current?.getBoundingClientRect();
+    const box = computeBlocksBoundingBox([b], pageBlocks);
+    if (rect && box) {
+      const scale = viewportRef.current.scale;
+      setViewport(v => ({
+        ...v,
+        x: rect.width / 2 - (box.x + box.w / 2) * scale,
+        y: rect.height / 2 - (box.y + box.h / 2) * scale,
+      }));
+    }
+  }, [findMatches, engine, pageBlocks, setViewport]);
+
+  const handleOpenFind = useCallback((): boolean => {
+    if (viewOnlyRef.current) return true;
+    setFindOpen(true);
+    return true;
+  }, []);
+
+  const handleCloseFind = useCallback(() => {
+    setFindOpen(false);
+    setFindQuery('');
+    setFindIndex(-1);
+  }, []);
+
+  /** S7 view-only: drop selection / edits and block canvas shortcuts until Esc. */
+  useEffect(() => {
+    if (!viewOnly) return;
+    setSelectedIds(new Set());
+    setEditingTextId(null);
+    setEditingBlockId(null);
+    setBgMenu(null);
+    if (useFlowState.getState().isDrawing) useFlowState.getState().clear();
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable === true);
+      if (e.key === 'Escape') {
+        if (!typing) { setViewOnly(false); e.preventDefault(); e.stopImmediatePropagation(); }
+        return;
+      }
+      if (typing) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        // keep reload/devtools-ish combos out of the canvas but stop canvas shortcuts
+        if (!['r', 'w', 't', 'i', 'j'].includes(e.key.toLowerCase())) { e.stopImmediatePropagation(); e.preventDefault(); }
+        return;
+      }
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [viewOnly]);
+
+  const handleCanvasContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    if (viewOnlyRef.current) return;
+    setBgMenu({ x: e.clientX, y: e.clientY });
+  }, []);
+
+  const bgMenuItems = useMemo<BgMenuItem[]>(() => [
+    { key: 'select-all', label: 'Select all', shortcut: 'Ctrl+A', run: () => { handleSelectAll(); } },
+    { key: 'paste', label: 'Paste', shortcut: 'Ctrl+V', run: () => { handlePaste(); } },
+    { key: 'fit', label: 'Zoom to fit', shortcut: 'Shift+1', run: () => { handleZoomToFit('all'); } },
+    { key: 'find', label: 'Find in canvas…', shortcut: 'Ctrl+F', run: () => { handleOpenFind(); } },
+    { key: 'add-page', label: 'Add page', run: () => { engine.getState().addPage(); } },
+    { key: 'grid', label: 'Toggle grid snap', shortcut: "Ctrl+'", run: () => setGridSnap(v => !v) },
+    { key: 'viewonly', label: viewOnly ? 'Exit view-only' : 'View only', run: () => setViewOnly(v => !v) },
+    { key: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', run: () => setShortcutsOpen(true) },
+  ], [handleSelectAll, handlePaste, handleZoomToFit, handleOpenFind, engine, viewOnly]);
+
+  const handleToggleViewOnly = useCallback((): boolean => { setViewOnly(v => !v); return true; }, []);
+
+  // S7: register canvas actions in the command palette (`/` commands, e.g. `/zoom fit`).
+  useEffect(() => {
+    setCanvasCommands([
+      { key: 'zoom-fit', label: 'Canvas: Zoom to fit', shortcut: '/zoom-fit', run: () => { handleZoomToFit('all'); } },
+      { key: 'zoom-in', label: 'Canvas: Zoom in', run: () => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) })) },
+      { key: 'zoom-out', label: 'Canvas: Zoom out', run: () => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) })) },
+      { key: 'zoom-100', label: 'Canvas: Reset zoom to 100%', run: () => setViewport(p => ({ ...p, scale: 1 })) },
+      { key: 'select-all', label: 'Canvas: Select all', run: () => { handleSelectAll(); } },
+      { key: 'undo', label: 'Canvas: Undo', run: () => { handleUndo(); } },
+      { key: 'redo', label: 'Canvas: Redo', run: () => { handleRedo(); } },
+      { key: 'find', label: 'Canvas: Find in canvas', run: () => { handleOpenFind(); } },
+      { key: 'shortcuts', label: 'Canvas: Keyboard shortcuts', run: () => setShortcutsOpen(true) },
+      { key: 'grid-snap', label: 'Canvas: Toggle grid snap', run: () => setGridSnap(v => !v) },
+      { key: 'view-only', label: 'Canvas: Toggle view-only mode', run: () => setViewOnly(v => !v) },
+      { key: 'add-page', label: 'Canvas: Add page', run: () => { engine.getState().addPage(); } },
+      { key: 'paste', label: 'Canvas: Paste', run: () => { handlePaste(); } },
+      { key: 'sticky', label: 'Canvas: Sticky note tool', run: () => setActiveTool('note') },
+    ]);
+    return () => clearCanvasCommands();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleZoomToFit, handleSelectAll, handleOpenFind, handlePaste, engine]);
+
   const handleDeleteSelection = useCallback(() => {
     if (selectedIds.size === 0) return;
     selectedIds.forEach(id => deleteCanvasBlock(id));
@@ -1309,6 +1469,8 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     onZoomToFit: handleZoomToFit,
     onToggleGridSnap: () => { setGridSnap(v => !v); return true; },
     onToggleToolLock: () => { setToolLock(v => !v); return true; },
+    onFind: handleOpenFind,
+    onShortcuts: () => { setShortcutsOpen(true); return true; },
   });
 
   // S6: image paste + drag-and-drop files onto the canvas (images → image blocks, text files → text blocks).
@@ -2065,7 +2227,42 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
 
   return (
     <CanvasEngineContext.Provider value={entity.id}>
-    <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]">
+    <div className="flex-1 relative overflow-hidden flex flex-col bg-[var(--app-background)]" onContextMenu={handleCanvasContextMenu}>
+      {/* S7: page switcher chip (top-left) + find bar (top-centre) */}
+      <div className="absolute left-[280px] top-3 z-[1600]">
+        <CanvasPagesMenu
+          pages={pageInfos}
+          activePageId={engineActivePageId}
+          onSwitch={handleSwitchPage}
+          onAdd={handleAddPage}
+          onRename={handleRenamePage}
+          onDuplicate={handleDuplicatePage}
+          onRemove={handleRemovePage}
+        />
+      </div>
+      {findOpen && !viewOnly && (
+        <div className="absolute left-1/2 top-3 z-[1700] -translate-x-1/2">
+          <CanvasFindBar
+            query={findQuery}
+            onQueryChange={(q) => { setFindQuery(q); setFindIndex(-1); }}
+            count={findMatches.length}
+            index={findMatches.length > 0 ? (findIndex >= 0 ? findIndex : 0) : -1}
+            onPrev={() => focusFindMatch((findIndex < 0 ? 0 : findIndex) - 1)}
+            onNext={() => focusFindMatch((findIndex < 0 ? -1 : findIndex) + 1)}
+            onClose={handleCloseFind}
+          />
+        </div>
+      )}
+      <CanvasShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {bgMenu && <CanvasBgMenu x={bgMenu.x} y={bgMenu.y} items={bgMenuItems} onClose={() => setBgMenu(null)} />}
+      {viewOnly && (
+        <>
+          <div className="absolute inset-0 z-[1900] cursor-default" aria-hidden data-view-only-overlay />
+          <div className="pointer-events-none absolute left-1/2 top-3 z-[1950] -translate-x-1/2 rounded-[9px] border border-[var(--bone-12)] bg-panel px-3 py-1.5 text-[11px] font-medium text-[var(--bone-80)] shadow-[0_4px_12px_rgba(0,0,0,0.2)]" role="status">
+            View only — press Esc to exit
+          </div>
+        </>
+      )}
       <CanvasToolbar
         activeTool={activeTool}
         setActiveTool={setActiveTool}
