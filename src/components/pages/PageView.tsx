@@ -102,17 +102,17 @@ export function PageView({ entityId, title }: { entityId: string; title?: string
             <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-[12px] bg-[color-mix(in_srgb,#ffc46b_16%,transparent)] text-[#ffc46b]">
               <Sparkles className="h-5 w-5" strokeWidth={2} />
             </span>
-            <div className="text-[15px] font-medium text-[var(--bone-80)]">Ask the agent to create anything</div>
-            <p className="mt-1.5 max-w-[44ch] text-[12.5px] leading-relaxed text-[var(--bone-45)]">
+            <div className="text-[15px] font-medium text-[var(--bone-90)]">Ask the agent to create anything</div>
+            <p className="mt-1.5 max-w-[44ch] text-[12.5px] leading-relaxed text-[var(--bone-60)]">
               Describe what you want — a dashboard, a calendar, a study page — or start from one of the templates below.
               The agent builds it right here and edits it on request.
             </p>
           </div>
 
           <div className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--bone-35)]">
-            <span className="h-px w-8 bg-[var(--bone-8)]" />
+            <span className="h-px w-8 bg-[var(--bone-10)]" />
             or start from a template
-            <span className="h-px w-8 bg-[var(--bone-8)]" />
+            <span className="h-px w-8 bg-[var(--bone-10)]" />
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -125,7 +125,7 @@ export function PageView({ entityId, title }: { entityId: string; title?: string
                   type="button"
                   disabled={!!picking}
                   onClick={() => void applyPreset(preset)}
-                  className="group flex items-start gap-3 rounded-[12px] border border-[var(--bone-8)] bg-[var(--surface-nested)] p-3 pr-4 text-left transition-colors duration-150 ease-out hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)] disabled:opacity-60"
+                  className="group flex items-start gap-3 rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-nested)] p-3 pr-4 text-left transition-colors duration-150 ease-out hover:bg-[var(--hover-bg)] disabled:opacity-60"
                   style={preset.id === 'blank' ? { gridColumn: '1 / -1' } : undefined}
                 >
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[color-mix(in_srgb,#ffc46b_14%,transparent)] text-[#ffc46b]">
@@ -136,8 +136,8 @@ export function PageView({ entityId, title }: { entityId: string; title?: string
                     )}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-medium text-[var(--bone-85)]">{preset.label}</span>
-                    <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--bone-45)]">{preset.description}</span>
+                    <span className="block text-[13px] font-medium text-[var(--bone-90)]">{preset.label}</span>
+                    <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--bone-60)]">{preset.description}</span>
                   </span>
                 </button>
               )

@@ -511,7 +511,7 @@ export function SandboxedFrame({
     return (
       <div
         className={cn(
-          'flex w-full items-start gap-2 text-[12px] leading-relaxed text-[var(--bone-55)]',
+          'flex w-full items-start gap-2 text-[12px] leading-relaxed text-[var(--bone-60)]',
           surface === 'framed' ? 'rounded-[14px] border border-[var(--bone-10)] bg-[var(--bone-5)] px-3 py-3' : 'px-3 py-2',
           className,
         )}
@@ -519,7 +519,7 @@ export function SandboxedFrame({
         <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bone-35)]" aria-hidden />
         <span>
           This visual could not be displayed
-          <span className="text-[var(--bone-40)]"> — {error}</span>
+          <span className="text-[var(--bone-35)]"> — {error}</span>
         </span>
       </div>
     )
@@ -536,7 +536,7 @@ export function SandboxedFrame({
     <div ref={containerRef} className={cn(shellClass, className)} style={{ height: stageHeight }}>
       {!ready ? (
         <div className="absolute inset-0 flex flex-col gap-2 px-3.5 py-3" aria-hidden>
-          <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-8)]" />
+          <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--bone-10)]" />
           <div className="h-16 w-full animate-pulse rounded-[8px] bg-[var(--bone-5)]" />
         </div>
       ) : null}
