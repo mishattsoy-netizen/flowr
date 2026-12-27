@@ -44,6 +44,7 @@ import { getCornerRadius, getDiamondSvgPath } from '@/lib/geometry/outline';
 import { computeBlocksBoundingBox, computeCenteredViewport } from '@/lib/canvas/canvasBounds';
 import { Tooltip } from '@/components/layout/Tooltip';
 import { useDragState, activeDragOffsets } from '@/lib/canvasDragState';
+import { resolvePointerUpCoords, capturePointer, releasePointer, type PointerTrack } from '@/lib/canvas/pointer';
 const supabase: any = null;
 import { cn } from '@/lib/utils';
 import type { HandlePosition } from './ResizeHandle';
@@ -1942,8 +1943,16 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       const kind = activeTool;
       let currentShape = { kind, startX: x, startY: y, x, y, w: 0, h: 0, points: [[x, y]] as [number, number][] };
       setDrawingShape(currentShape);
+      const pointerId = e.pointerId;
+      const captureEl = e.currentTarget as Element | null;
+      capturePointer(captureEl, pointerId);
+      const pointerTrack: PointerTrack = { x: e.clientX, y: e.clientY, moved: false };
+      let shapeFinished = false;
 
       const onMove = (ev: PointerEvent) => {
+        pointerTrack.x = ev.clientX;
+        pointerTrack.y = ev.clientY;
+        pointerTrack.moved = true;
         const { x: cx, y: cy } = screenToCanvas(ev.clientX, ev.clientY);
         if (kind === 'freedraw') {
           currentShape = { ...currentShape, points: [...currentShape.points, [cx, cy]], w: cx - currentShape.startX, h: cy - currentShape.startY };
@@ -1965,7 +1974,10 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       };
 
       const onUp = (ev: PointerEvent) => {
-        const { x: cx, y: cy } = screenToCanvas(ev.clientX, ev.clientY);
+        if (shapeFinished) return;
+        shapeFinished = true;
+        const upPos = resolvePointerUpCoords(ev, pointerTrack);
+        const { x: cx, y: cy } = screenToCanvas(upPos.x, upPos.y);
 
         let finalW = currentShape.w;
         let finalH = currentShape.h;
@@ -2063,10 +2075,13 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
         setDrawingShape(null);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        releasePointer(captureEl, pointerId);
       };
 
       document.addEventListener('pointermove', onMove);
       document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
       return;
     }
 

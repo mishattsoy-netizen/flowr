@@ -7,6 +7,7 @@ import { buildArrowPaths, computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { syncArrowLabelDom } from '@/lib/canvas/labelDomSync';
 import { activeDragOffsets } from '@/lib/canvasDragState';
 import { canvasNodesForBlock } from '@/lib/canvas/canvasDom';
+import { resolvePointerUpCoords, capturePointer, releasePointer, type PointerTrack } from '@/lib/canvas/pointer';
 
 interface DragOptions {
   /** Canvas entity id — the drag hook reads/writes its engine store. */
@@ -57,6 +58,11 @@ export function useDrag({
     const startClientX = e.clientX;
     const startClientY = e.clientY;
     const scale = viewportRef.current.scale;
+    const pointerId = e.pointerId;
+    const captureEl = e.currentTarget as Element | null;
+    capturePointer(captureEl, pointerId);
+    const pointerTrack: PointerTrack = { x: startClientX, y: startClientY, moved: false };
+    let finished = false;
 
     // Retrieve absolute latest, synchronous positions of blocks directly from Zustand store
     let latestBlocks = getCanvasEngine(canvasId).getState().blocks;
@@ -249,6 +255,10 @@ export function useDrag({
     const handlePointerMove = (moveEvent: PointerEvent) => {
       if (!isDraggingRef.current) return;
 
+      pointerTrack.x = moveEvent.clientX;
+      pointerTrack.y = moveEvent.clientY;
+      pointerTrack.moved = true;
+
       let deltaX = (moveEvent.clientX - startClientX) / scale;
       let deltaY = (moveEvent.clientY - startClientY) / scale;
 
@@ -359,18 +369,26 @@ export function useDrag({
       }
     };
 
+    let cancelHandler: ((e: PointerEvent) => void) | null = null;
     const handlePointerUp = (upEvent: PointerEvent) => {
+      if (finished) return;
+      finished = true;
       isDraggingRef.current = false;
       document.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('pointerup', handlePointerUp);
+      if (cancelHandler) document.removeEventListener('pointercancel', cancelHandler);
+      releasePointer(captureEl, pointerId);
 
       const guidesContainer = document.getElementById('canvas-snap-guides');
       if (guidesContainer) {
         guidesContainer.innerHTML = '';
       }
 
-      let deltaX = (upEvent.clientX - startClientX) / scale;
-      let deltaY = (upEvent.clientY - startClientY) / scale;
+      // Prefer the last pointermove position: macOS trackpads can deliver a stale/zero
+      // pointerup coordinate, which used to drop the dragged shape far outside the canvas.
+      const upPos = resolvePointerUpCoords(upEvent, pointerTrack);
+      let deltaX = (upPos.x - startClientX) / scale;
+      let deltaY = (upPos.y - startClientY) / scale;
 
       const isShiftPressed = upEvent.shiftKey;
       if (isShiftPressed) {
@@ -506,8 +524,10 @@ export function useDrag({
       currentOptions.onCommit?.();
     };
 
+    cancelHandler = (cancelEvent: PointerEvent) => handlePointerUp(cancelEvent);
     document.addEventListener('pointermove', handlePointerMove);
     document.addEventListener('pointerup', handlePointerUp);
+    document.addEventListener('pointercancel', cancelHandler);
 
     // Defer transform application to a microtask so it runs after React's
     // DOM commit (from setIsDraggingLocal/onSelect state updates).
