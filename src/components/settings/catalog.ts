@@ -1,4 +1,5 @@
 import type { SettingsTab } from "@/data/store.types";
+import pkg from "../../../package.json";
 
 /** Static metadata shared by the settings pages (shortcuts, plugin catalog, …). */
 
@@ -51,8 +52,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 
 export const DEFAULT_SETTINGS_TAB: SettingsTab = "general";
 
-/** Shown on Settings → About (keep in sync with package.json version). */
-export const APP_VERSION = "0.1.0-alpha.1";
+/** Shown on Settings → About; comes from package.json so releases never show a stale version. */
+export const APP_VERSION: string = pkg.version;
 
 export const REPO_URL = "https://github.com/mishattsoy-netizen/flowr";
 
