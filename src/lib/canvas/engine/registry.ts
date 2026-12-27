@@ -47,15 +47,10 @@ export function remapCanvasEngine(oldId: string, newId: string): void {
   unsubscribers.set(newId, engine.subscribe(() => {
     for (const listener of listeners) listener(newId);
   }));
-  engine.setState((s) => {
-    const pages = s.pages.map((p) => ({ ...p, shapes: p.shapes.map((shape) => ({ ...shape, canvasId: newId })) }));
-    return {
-      id: newId,
-      pages,
-      blocks: pages.find((p) => p.id === s.activePageId)?.shapes ?? pages[0].shapes,
-      revision: s.revision + 1,
-    };
-  });
+  // `rekey` updates the engine's closed-over canvasId too — without it every block added
+  // after the remap (new canvas → temp entity id → vault c_… id) is stamped with the dead
+  // temp id and silently vanishes from the canvas + Layers panel.
+  engine.getState().rekey(newId);
 }
 
 export function hydrateCanvasEngine(doc: CanvasDocument): CanvasEngineStore {

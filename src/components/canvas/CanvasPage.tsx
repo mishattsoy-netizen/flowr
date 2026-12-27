@@ -12,6 +12,7 @@ import { CanvasFindBar } from './CanvasFindBar';
 import { CanvasShortcutsSheet } from './CanvasShortcutsSheet';
 import { CanvasBgMenu, type BgMenuItem } from './CanvasBgMenu';
 import { setCanvasCommands, clearCanvasCommands } from '@/lib/canvas/canvasCommands';
+import { labelColorForFill } from '@/lib/canvas/labelColor';
 import { getCanvasClipboard, setCanvasClipboard, collectBlocksForClipboard, pasteOffsetFor } from '@/lib/canvas/clipboard';
 import { CanvasLayersPanel } from './CanvasLayersPanel';
 import { CanvasStylePanel } from './CanvasStylePanel';
@@ -673,7 +674,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
       id: labelId, type: 'text', content: '', canvasId: entity.id, containerId: stickyId,
       x: x + w / 2, y: y + h / 2, width: 20, height: 26,
       fontSize: STICKY_FONT_SIZE, textAlign: 'center',
-      canvasStyleExt: { stroke: 'var(--bone-100)' },
+      canvasStyleExt: { stroke: labelColorForFill(STICKY_STYLE.fill, STICKY_STYLE.fillOpacity) },
     });
     setSelectedIds(new Set([stickyId]));
     history.push(engine.getState().blocks);

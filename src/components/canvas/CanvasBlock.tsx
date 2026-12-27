@@ -15,6 +15,7 @@ import { activeDragOffsets } from '@/lib/canvasDragState';
 import { CanvasTextElement } from './CanvasTextElement';
 import { textFontCss } from '@/lib/canvas/textFonts';
 import { getBoundText, layoutLabelInShape, layoutLabelOnPath } from '@/lib/canvas/boundText';
+import { labelColorForFill, effectiveLabelColor } from '@/lib/canvas/labelColor';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { canvasSvgGroupForBlock } from '@/lib/canvas/canvasDom';
@@ -627,7 +628,8 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
         id, type: 'text', content: '', canvasId: block.canvasId, containerId: block.id,
         x: (block.x ?? 0) + (block.width ?? 0) / 2, y: (block.y ?? 0) + (block.height ?? 0) / 2,
         width: 20, height: 26, fontSize: 20, textAlign: 'center',
-        canvasStyleExt: { stroke: 'var(--bone-100)' },
+        // Contrast: default light shape fill (#e8e8e1) needs dark text, not the light default.
+        canvasStyleExt: { stroke: labelColorForFill(block.canvasStyleExt?.fill, block.canvasStyleExt?.fillOpacity) },
       });
       onRequestLabelEdit?.(id);
     }
@@ -898,6 +900,8 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
           block={block}
           isEditing={isEditing}
           isChip={isArrowContainer}
+          containerFill={labelContainer?.canvasStyleExt?.fill}
+          containerFillOpacity={labelContainer?.canvasStyleExt?.fillOpacity}
           onStartEdit={() => { setIsEditing(true); onSelect?.(block.id, false); }}
           onEndEdit={() => { setIsEditing(false); onEditingEnded?.(); }}
         />
@@ -1024,10 +1028,12 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
  * the wrapper div's size/position always comes from CanvasBlock's layoutLabelInShape/pathMidpoint
  * computation, so this only owns the editable text content.
  */
-function BoundTextLabel({ block, isEditing, isChip, onStartEdit, onEndEdit }: {
+function BoundTextLabel({ block, isEditing, isChip, containerFill, containerFillOpacity, onStartEdit, onEndEdit }: {
   block: EditorBlock;
   isEditing: boolean;
   isChip: boolean;
+  containerFill?: string;
+  containerFillOpacity?: number;
   onStartEdit: () => void;
   onEndEdit: () => void;
 }) {
@@ -1035,7 +1041,8 @@ function BoundTextLabel({ block, isEditing, isChip, onStartEdit, onEndEdit }: {
   const deleteCanvasBlock = useCanvasStore(s => s.deleteCanvasBlock);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fontSize = block.fontSize ?? (isChip ? 16 : 20);
-  const color = block.canvasStyleExt?.stroke || 'var(--bone-100)';
+  // Default light label text flips to dark on a light container fill (white-on-white bug).
+  const color = effectiveLabelColor(block.canvasStyleExt?.stroke, containerFill, containerFillOpacity);
 
   useLayoutEffect(() => {
     if (isEditing) {

@@ -71,11 +71,22 @@ export function useDrag({
     // Identify all elements to drag as a group using the latest selection state
     const { selectedIds: currentSelectedIds } = optionsRef.current;
     const isAlreadySelected = currentSelectedIds.has(currentPrimaryBlock.id);
-    const baseDragIds = isAlreadySelected
-      ? Array.from(currentSelectedIds)
-      : currentPrimaryBlock.groupId
-        ? latestBlocks.filter(b => b.groupId === currentPrimaryBlock.groupId).map(b => b.id)
-        : [currentPrimaryBlock.id];
+    // QA fix: a grouped block always drags its whole group. Pressing a member of a fully
+    // selected group collapses the selection to that member (deep-select), so without
+    // expanding groupId here the drag moved just one member and left its siblings behind.
+    const groupOf = (b: EditorBlock | undefined): string | undefined => b?.groupId;
+    const addWithGroup = (set: Set<string>, id: string) => {
+      set.add(id);
+      const g = groupOf(latestBlocks.find((x) => x.id === id));
+      if (g) latestBlocks.forEach((m) => { if (m.groupId === g) set.add(m.id); });
+    };
+    const baseSet = new Set<string>();
+    if (isAlreadySelected) {
+      currentSelectedIds.forEach((id) => addWithGroup(baseSet, id));
+    } else {
+      addWithGroup(baseSet, currentPrimaryBlock.id);
+    }
+    const baseDragIds = Array.from(baseSet);
 
     // Add all children of any dragged frame block so they drag along live
     const dragIdsSet = new Set<string>(baseDragIds);

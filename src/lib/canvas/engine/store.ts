@@ -55,6 +55,9 @@ export interface CanvasEngineState {
   updateCanvasBlocks(batch: { id: string; updates: Partial<EditorBlock> }[]): void;
   deleteCanvasBlock(id: string): void;
   replaceCanvasBlocks(canvasId: string, blocks: EditorBlock[]): void;
+  /** Re-key the engine when its entity id changes (temp id → vault `c_…` id) — CRITICAL: stamps the
+   *  closed-over `canvasId` so blocks added afterwards are not dropped by `b.canvasId === entity.id` filters. */
+  rekey(newId: string): void;
   moveCanvasFrame(frameId: string, deltaX: number, deltaY: number): void;
   groupBlocks(ids: string[]): string;
   ungroupBlocks(groupId: string): void;
@@ -127,7 +130,7 @@ function cloneShapes(
 }
 
 export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: string }): CanvasEngineStore {
-  const canvasId = initial?.id ?? 'unknown';
+  let canvasId = initial?.id ?? 'unknown';
   const history = new CanvasHistory();
   let baseline: Map<string, EditorBlock> = new Map();
 
@@ -328,6 +331,19 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
             .filter((b) => b.id !== id && b.id !== boundLabel?.id)
             .map((b) => (rewritten.has(b.id) ? { ...b, ...rewritten.get(b.id) } : b)),
         ));
+      },
+
+      rekey(newId) {
+        if (!newId || newId === canvasId) return;
+        canvasId = newId;
+        const s = get();
+        const pages = stampPages(s.pages, canvasId);
+        set({
+          id: canvasId,
+          pages,
+          blocks: pages.find((p) => p.id === s.activePageId)?.shapes ?? pages[0]?.shapes ?? [],
+          revision: s.revision + 1,
+        });
       },
 
       replaceCanvasBlocks(targetCanvasId, blocks) {

@@ -2,6 +2,7 @@
 
 > Captured 2026-12-20 after seeing Claude's Whiteboard (tldraw-style). **Rewritten 2026-12-26.**
 > Engine: **Option B — own engine** (locked, see below). Status: **S1–S7 shipped — S8 (AI) next**.
+> Direction (2026-12-27, owner): **Design pages** — keep Layers + style panel, remove the Assets tab, rename Canvas → Design pages in the UI (file kind stays `canvas`), S8 = design agent (posters/mockups/UI boards per design systems + export). QA report: `docs/qa/canvas-2026-12-27/report.md`.
 > References: tldraw SDK docs (`apps/docs/content/sdk-features/*.mdx`, read 2026-12-26) and
 > Excalidraw (MIT, `packages/excalidraw/actions/*`, read 2026-12-26). We borrow **architecture
 > and behaviour**, never code.
