@@ -52,7 +52,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 export const DEFAULT_SETTINGS_TAB: SettingsTab = "general";
 
 /** Shown on Settings → About (keep in sync with package.json version). */
-export const APP_VERSION = "0.1.0-alpha.0";
+export const APP_VERSION = "0.1.0-alpha.1";
 
 export const REPO_URL = "https://github.com/mishattsoy-netizen/flowr";
 
