@@ -1,6 +1,6 @@
 # S8 — Design agent: board tools, export, skills — plan (2026-12-27)
 
-**Status**: S8.1 ✅ · S8.2 ⏳ · S8.3 ⏳ · S8.4 ⏳
+**Status**: S8.1 ✅ · S8.2 ✅ · S8.3 ⏳ · S8.4 ⏳
 
 Goal (from `docs/whiteboard-scope.md` §6 S8 + the Design pages direction): the Flowr agent can compose
 **design pages** on the board — posters, app mockups, UI/UX boards, wireframes — with the canvas as its
@@ -57,6 +57,7 @@ the open design page.
 - Every write tool: load `repo.getEntity(canvasId)` → `applyCanvasOps` → `repo.updateCanvas(id, {pages, activePageId})` → return summary + `[title](flowr:canvas/<id>)` pill.
 **Tests** `src/lib/canvas/agentOps.test.ts` (pure ops), `src/lib/agent/tools/canvas.test.ts` (temp vault repo, approval stub, round-trips: create page → add 3 shapes + text + bound label + arrow → read outline → update → arrange → delete → disk JSON valid via `parseCanvas`).
 **Done when**: tests pass; harness smoke on the QA vault: tools built the board in the file; `GET /api/vault/canvases/:id` reflects it.
+**Result (done)**: `src/lib/canvas/agentOps.ts` (`buildShapeEntry`, `applyShapePatch` incl. auto label-contrast flip in both directions, `connectShapes` with auto sides + bindings + label, `deleteShapes` with label/binding cleanup, `arrangeShapes` 11 ops) + 16 unit tests. `tools/canvas.ts` now has 10 tools (list/read/create/add/update/delete/connect/arrange/edit pages/export), all `capability: 'app'` (default preset registers 86 tools; 2 new parallelSafe). Live harness on the QA vault: created **"S8 Smoke Poster"** (`c_f25c18d9`, 1080×1350) — 7-shape poster page + a 2nd "Flow" page with 3 nodes, 2 elbow arrows and arrow labels; exported PNGs at 1080×1350 exact. Renderer change: a **frame is the artboard** — the export is exactly the frame's size (no padding, no dashed guide unless `includeFrames: true`).
 
 ### S8.3 — Live sync guard, Ask AI context, skills/prompt
 - `src/data/vaultSync.ts`: in `handleFileChanged` canvas branch, if a hydrated engine exists for that id and `engine.getState().revision !== engine.getState().savedRevision` → flush or skip? Decision: **skip the remote hydrate and dispatch `window` event `flowr:canvas-remote-dirty`** (a small toast owned by CanvasPage: "Board changed on disk — reload to see the agent's changes") so unsaved local edits are never silently dropped; clean engines rehydrate as today. Test in `vaultSync.hydrateCanvas.test.ts`.

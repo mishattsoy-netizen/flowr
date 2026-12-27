@@ -93,13 +93,20 @@ describe('renderPageSvg (S8.1 board export)', () => {
     expect(r.width).toBe(152); // 100 + stroke margin (1.5*2) + 2*24
   });
 
-  it('frames render a dashed box + title; media without resolver gets a placeholder', () => {
+  it('a frame IS the artboard: export is exactly the frame, no dashed guide/title by default', () => {
     const frame = { id: 'F', type: 'frame', content: 'Poster', x: 0, y: 0, width: 400, height: 300 } as EditorBlock;
     const img = { id: 'I', type: 'image', content: '', x: 20, y: 40, width: 100, height: 80 } as EditorBlock;
     const r = renderPageSvg({ shapes: [frame, img] });
-    expect(r.svg).toContain('stroke-dasharray="6 4"');
-    expect(r.svg).toContain('>Poster<');
-    expect(r.svg).toContain('>Image<');
+    expect(r.width).toBe(400);
+    expect(r.height).toBe(300);
+    expect(r.svg).toContain('viewBox="0 0 400 300"');
+    expect(r.svg).not.toContain('stroke-dasharray="6 4"');
+    expect(r.svg).not.toContain('>Poster<');
+    expect(r.svg).toContain('>Image<'); // media placeholder
+    // the authoring guide is still available on request
+    const guided = renderPageSvg({ shapes: [frame] }, { includeFrames: true });
+    expect(guided.svg).toContain('stroke-dasharray="6 4"');
+    expect(guided.svg).toContain('>Poster<');
   });
 
   it('svgHtmlDocument wraps the svg for headless capture, with page size for PDF', () => {

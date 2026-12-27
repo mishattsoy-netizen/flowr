@@ -1,12 +1,27 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import type { ToolDef } from '../engine'
+import type { ApprovalRequest, ToolDef, ToolContext } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { defaultRoots, resolveWriteTarget } from '@/lib/files/access'
 import { renderPageSvg, svgHtmlDocument } from '@/lib/canvas/export/renderPageSvg'
 import { htmlToPdf, htmlToPng } from '@/lib/export/browser'
 import type { CanvasEntity } from '@/lib/vault/repo/types'
 import type { EditorBlock } from '@/data/store.types'
+import {
+  agentId,
+  applyShapePatch,
+  arrangeShapes,
+  boundLabelOf,
+  buildShapeEntry,
+  connectShapes,
+  deleteShapes,
+  nextZ,
+  type AgentPage,
+  type ArrangeOp,
+  type ConnectEnd,
+  type ShapeInput,
+  type UpdatePatch,
+} from '@/lib/canvas/agentOps'
 import { errorResult, str } from './util'
 
 /**
@@ -103,26 +118,616 @@ async function resolveCanvasTarget(repo: VaultRepo, query: string): Promise<Canv
   }
 }
 
-async function loadCanvas(repo: VaultRepo, query: string): Promise<{ target: CanvasTarget; entity: CanvasEntity } | { error: string }> {
+interface LoadedCanvas {
+  target: CanvasTarget
+  entity: CanvasEntity
+  pages: AgentPage[]
+  activePageId: string | undefined
+}
+
+async function loadCanvas(repo: VaultRepo, query: string): Promise<LoadedCanvas | { error: string }> {
   const t = await resolveCanvasTarget(repo, query)
   if ('error' in t) return t
   const ent = await repo.getEntity(t.id)
   if (!ent || !('scene' in ent)) return { error: `Design page ${t.id} could not be read (the file may be broken; check flowr_health).` }
-  return { target: { id: t.id, title: ent.title, path: ent.path }, entity: ent }
+  const pages: AgentPage[] = (ent.scene.pages ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    shapes: [...((p.shapes ?? []) as unknown as EditorBlock[])],
+    bindings: [...((p.bindings ?? []) as unknown as AgentPage['bindings'])],
+  }))
+  if (pages.length === 0) pages.push({ id: `${t.id}:page-1`, name: 'Page 1', shapes: [], bindings: [] })
+  return { target: { id: t.id, title: ent.title, path: ent.path }, entity: ent, pages, activePageId: ent.scene.activePageId }
 }
 
-function pill(title: string, rel: string): string {
-  return `[${path.basename(rel)}](flowr:file/${rel.split(path.sep).join('/').replace(/\\/g, '/')})`
+async function saveCanvas(repo: VaultRepo, target: CanvasTarget, pages: AgentPage[], activePageId?: string): Promise<void> {
+  await repo.updateCanvas(target.id, {
+    pages: pages.map((p) => ({ id: p.id, name: p.name, shapes: p.shapes, bindings: p.bindings })) as never,
+    ...(activePageId ? { activePageId } : {}),
+  })
+}
+
+function pickPage(pages: AgentPage[], activeId: string | undefined, query: string): AgentPage | { error: string } {
+  if (query) {
+    const hit = pages.find((p) => p.id === query) ?? pages.find((p) => p.name === query) ?? pages.find((p) => p.name.toLowerCase() === query.toLowerCase())
+    if (!hit) return { error: `No page "${query}" in this design page. Pages: ${pages.map((p) => p.name).join(', ')}.` }
+    return hit
+  }
+  return pages.find((p) => p.id === activeId) ?? pages[0]
+}
+
+function pill(display: string): string {
+  const rel = display.split(path.sep).join('/').replace(/\\/g, '/')
+  return `[${path.basename(display)}](flowr:file/${rel})`
+}
+
+function canvasPill(title: string, id: string): string {
+  return `[${title}](flowr:canvas/${id})`
+}
+
+function clip(s: string, max: number): string {
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+}
+
+function shapeKindOf(b: EditorBlock): string {
+  if (b.type === 'shape') return b.shapeKind ?? 'rect'
+  return b.type
+}
+
+interface OutlineShape {
+  id: string
+  type: string
+  kind?: string
+  text?: string
+  x: number
+  y: number
+  w: number
+  h: number
+  z?: number
+  group?: string
+  labelId?: string
+  locked?: boolean
+  hidden?: boolean
+}
+
+function outlineShape(page: AgentPage, b: EditorBlock): OutlineShape {
+  const label = b.type === 'shape' || b.type === 'text' ? boundLabelOf(page, b.id) : undefined
+  const text = b.type === 'text' || b.type === 'frame' ? b.content || undefined : label?.content || undefined
+  return {
+    id: b.id,
+    type: b.type,
+    ...(b.type === 'shape' ? { kind: shapeKindOf(b) } : {}),
+    ...(text ? { text: clip(text, 80) } : {}),
+    x: Math.round(b.x ?? 0), y: Math.round(b.y ?? 0), w: Math.round(b.width ?? 0), h: Math.round(b.height ?? 0),
+    ...(b.zIndex != null ? { z: b.zIndex } : {}),
+    ...(b.groupId ? { group: b.groupId } : {}),
+    ...(label ? { labelId: label.id } : {}),
+    ...(b.canvasStyleExt?.locked ? { locked: true } : {}),
+    ...((b.canvasStyleExt?.opacity ?? 1) === 0 ? { hidden: true } : {}),
+  }
+}
+
+function pageOutline(page: AgentPage, activeId: string | undefined, pages: AgentPage[], limit = 250): string {
+  const rootShapes = page.shapes.filter((b) => !(b.type === 'text' && b.containerId))
+  const sorted = [...rootShapes].sort((a, b2) => (a.zIndex ?? 0) - (b2.zIndex ?? 0))
+  const lines = sorted.slice(0, limit).map((b) => JSON.stringify(outlineShape(page, b)))
+  const header = `Page "${page.name}" (${page.id})${page.id === activeId ? ' — active' : ''} · ${sorted.length} objects · bindings: ${page.bindings.length}`
+  const allPages = `Pages: ${pages.map((p) => `"${p.name}" [${p.id}] (${p.shapes.filter((s) => !(s.type === 'text' && s.containerId)).length} objects)`).join(' · ')}`
+  return [header, allPages, ...lines, ...(sorted.length > limit ? [`… ${sorted.length - limit} more (raise limit or read by page) — use update_shape/delete_shapes with ids from here`] : [])].join('\n')
+}
+
+function asNumber(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+}
+
+function parseEndArg(v: unknown): string | ConnectEnd {
+  if (typeof v === 'string') return v
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    const end: ConnectEnd = {}
+    if (typeof o.id === 'string' && o.id) end.id = o.id
+    if (typeof o.side === 'string' && ['top', 'right', 'bottom', 'left'].includes(o.side)) end.side = o.side as ConnectEnd['side']
+    if (Array.isArray(o.fixedPoint) && o.fixedPoint.length === 2) end.fixedPoint = [Number(o.fixedPoint[0]), Number(o.fixedPoint[1])]
+    if (typeof o.x === 'number') end.x = o.x
+    if (typeof o.y === 'number') end.y = o.y
+    return end
+  }
+  return {}
+}
+
+function needsApproval(ctx: ToolContext): string | null {
+  if (typeof ctx.requestApproval !== 'function') {
+    return 'This change deletes content and needs the user\'s approval, but no approval channel is available here — nothing was changed.'
+  }
+  return null
 }
 
 export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
   const { repo } = deps
 
+  // ── read ────────────────────────────────────────────────────────────────
+
+  const listDesignPages: ToolDef = {
+    name: 'list_design_pages',
+    description:
+      'List the design pages (canvases) in the vault: id, title, path, page names and object counts. ' +
+      'Call this first when the user mentions "this board", "the poster page", "my design page" and the id is unknown.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    capability: 'app',
+    parallelSafe: true,
+    async execute() {
+      const tree = await repo.listTree()
+      const canvases = tree.filter((e) => e.kind === 'canvas' && e.id)
+      if (!canvases.length) return 'No design pages in the vault yet. Create one with create_design_page.'
+      const lines: string[] = []
+      for (const c of canvases) {
+        const ent = await repo.getEntity(c.id!)
+        if (!ent || !('scene' in ent)) {
+          lines.push(`- **${c.title}** [${c.id}] ${c.path} — unreadable (broken file)`)
+          continue
+        }
+        const pages = (ent.scene.pages ?? []).map((p) => `${p.name}${p.id === ent.scene.activePageId ? '*' : ''} (${(p.shapes ?? []).filter((s) => !(s.type === 'text' && (s as { containerId?: string }).containerId)).length})`)
+        lines.push(`- **${c.title}** [${c.id}] ${c.path} — pages: ${pages.join(', ') || 'none'}  (* = active)`)
+      }
+      return `Design pages (${canvases.length}):\n${lines.join('\n')}`
+    },
+  }
+
+  const readDesignPage: ToolDef = {
+    name: 'read_design_page',
+    description:
+      'Read a design page (canvas): its pages, and one page\'s objects as one JSON object per line — ' +
+      '`{id,type,kind,text,x,y,w,h,z,group?,labelId?,locked?,hidden?}` (bound labels are inside their shape\'s `text`/`labelId`, not listed separately). ' +
+      'Use the ids with update_shape, delete_shapes, connect_shapes and arrange_shapes. Coordinates are canvas units; x,y is the top-left corner.',
+    parameters: {
+      type: 'object',
+      required: ['canvas'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string', description: 'Design page id or title.' },
+        page: { type: 'string', description: 'Optional page name or id (default: active page).' },
+        limit: { type: 'number', description: 'Max objects listed (default 250).' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: true,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const limit = Math.min(1000, Math.max(1, asNumber(args.limit) ?? 250))
+      const head = `# ${loaded.entity.title} [${loaded.target.id}] · ${loaded.target.path}`
+      return `${head}\n${pageOutline(page, loaded.activePageId, loaded.pages, limit)}`
+    },
+  }
+
+  // ── create ──────────────────────────────────────────────────────────────
+
+  const createDesignPage: ToolDef = {
+    name: 'create_design_page',
+    description:
+      'Create a new design page (a canvas file in notes/) with one page and a frame of the given size at (0,0) — ' +
+      'posters 1080×1350, square 1080×1080, story 1080×1920, social 1200×630, desktop mockup 1440×900, mobile 390×844. ' +
+      'Then add shapes to it with add_shapes. Returns the new id, path and pill.',
+    parameters: {
+      type: 'object',
+      required: ['title'],
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', description: 'Title (also the file name), e.g. "Autumn poster".' },
+        width: { type: 'number', description: 'Frame width in canvas units (default 1200).' },
+        height: { type: 'number', description: 'Frame height in canvas units (default 800).' },
+        parent: { type: 'string', description: 'Optional vault folder (default notes/).' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const title = (str(args, 'title') ?? '').trim()
+      if (!title) return errorResult('title is required.')
+      const w = Math.max(64, asNumber(args.width) ?? 1200)
+      const h = Math.max(64, asNumber(args.height) ?? 800)
+      try {
+        const created = await repo.createCanvas({ title, parentPath: str(args, 'parent') || undefined })
+        const p0 = created.scene.pages[0]
+        const frame: EditorBlock = {
+          id: agentId('f'), type: 'frame', content: '', x: 0, y: 0, width: w, height: h, zIndex: 0,
+          canvasStyleExt: { opacity: 1 },
+        } as unknown as EditorBlock
+        await repo.updateCanvas(created.id, {
+          pages: [{ id: p0.id, name: p0.name || 'Page 1', shapes: [frame] as never, bindings: [] }],
+          activePageId: p0.id,
+        })
+        return `Created design page "${title}" [${created.id}] at ${created.path} — page "${p0.name || 'Page 1'}", frame ${w}×${h} at (0,0).\nAdd to it with add_shapes. Pill: ${canvasPill(title, created.id)}`
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  // ── write shapes ────────────────────────────────────────────────────────
+
+  const addShapes: ToolDef = {
+    name: 'add_shapes',
+    description:
+      'Add several objects to a design page in ONE call (batches are much faster than one call per shape). ' +
+      'Each entry: {key?, type?: "shape"|"text"|"frame", kind?: geo kind (rect, ellipse, diamond, pill, triangle, hexagon, star, bubble, cloud, block-arrow, …) | "sticky" | "arrow" | "line", ' +
+      'x, y, width?, height?, text? (text block: its text; shape: a centred bound label; frame: title), fill? (#hex or "transparent"), fillOpacity?, stroke?, strokeWidth?, strokeStyle? ("dashed"|"dotted"), opacity?, rotation?, ' +
+      'fontSize?, fontFamily? ("sans"|"serif"|"mono"), textAlign?, verticalAlign?, textColor?, points? (arrow/line/freedraw: absolute [[x,y],…]), pathMode? ("elbow"|"curved"), startArrowhead?/endArrowhead? ("filled-triangle"|"triangle"|"arrow"|"none"|"circle"|"diamond"), group? (entries sharing a group key become one group), z?}. ' +
+      'Defaults: shape fill #e8e8e1 opaque with no outline, text dark on light fills and light on dark/transparent ones. ' +
+      'Draw back-to-front (background panels first, then text/accents). Returns JSON with each added object\'s id, key, size and labelId.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'shapes'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string', description: 'Design page id or title.' },
+        page: { type: 'string', description: 'Optional page name or id (default: active page).' },
+        shapes: {
+          type: 'array',
+          description: 'Objects to add.',
+          items: {
+            type: 'object',
+            required: ['x', 'y'],
+            properties: {
+              key: { type: 'string' },
+              type: { type: 'string', enum: ['shape', 'text', 'frame'] },
+              kind: { type: 'string' },
+              x: { type: 'number' }, y: { type: 'number' },
+              width: { type: 'number' }, height: { type: 'number' },
+              text: { type: 'string' },
+              fill: { type: 'string' }, fillOpacity: { type: 'number' },
+              stroke: { type: 'string' }, strokeOpacity: { type: 'number' }, strokeWidth: { type: 'number' },
+              strokeStyle: { type: 'string', enum: ['solid', 'dashed', 'dotted'] },
+              opacity: { type: 'number' }, rotation: { type: 'number' },
+              roundCorners: { type: 'boolean' }, cornerRadius: { type: 'number' }, locked: { type: 'boolean' },
+              fontSize: { type: 'number' }, fontFamily: { type: 'string', enum: ['sans', 'serif', 'mono'] },
+              textAlign: { type: 'string', enum: ['left', 'center', 'right'] },
+              verticalAlign: { type: 'string', enum: ['top', 'middle', 'bottom'] },
+              textColor: { type: 'string' },
+              points: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+              pathMode: { type: 'string', enum: ['elbow', 'curved'] },
+              startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
+              group: { type: 'string' }, z: { type: 'number' },
+            },
+          },
+        },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const raw = Array.isArray(args.shapes) ? (args.shapes as ShapeInput[]) : []
+      if (!raw.length) return errorResult('shapes must be a non-empty array of objects ({x, y, …}).')
+      if (raw.length > 200) return errorResult('Too many shapes in one call (max 200) — split it into batches.')
+      const groupIds = new Map<string, string>()
+      const added = []
+      try {
+        let z = nextZ(page)
+        for (const entry of raw) {
+          if (typeof entry !== 'object' || entry === null) return errorResult('Every shapes entry must be an object.')
+          if (typeof entry.x !== 'number' || typeof entry.y !== 'number') return errorResult('Every shape needs numeric x and y.')
+          let groupId: string | undefined
+          if (typeof entry.group === 'string' && entry.group) {
+            if (!groupIds.has(entry.group)) groupIds.set(entry.group, agentId('g'))
+            groupId = groupIds.get(entry.group)
+          }
+          const res = buildShapeEntry(page, entry, { groupId, zIndex: typeof entry.z === 'number' ? entry.z : z })
+          page.shapes.push(...res.blocks)
+          added.push(res.hit)
+          if (typeof entry.z !== 'number') z += 1
+        }
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+      await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+      return JSON.stringify({ ok: true, canvas: loaded.target.id, page: page.id, added })
+    },
+  }
+
+  const updateShape: ToolDef = {
+    name: 'update_shape',
+    description:
+      'Change one object on a design page: position/size (x, y, width, height), text ("text" on a shape sets/creates its centred label; on a text block its content), kind (switch geo kind), ' +
+      'style (fill, fillOpacity, opacity, rotation, locked, fontSize, fontFamily, textAlign, verticalAlign, textColor / stroke, strokeWidth, strokeStyle, roundCorners, cornerRadius), connectors (points, pathMode, startArrowhead, endArrowhead). ' +
+      'Returns which fields changed.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'id'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        page: { type: 'string' },
+        id: { type: 'string', description: 'Object id from read_design_page or add_shapes.' },
+        x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+        text: { type: 'string' }, kind: { type: 'string' },
+        fill: { type: 'string' }, fillOpacity: { type: 'number' },
+        stroke: { type: 'string' }, strokeOpacity: { type: 'number' }, strokeWidth: { type: 'number' },
+        strokeStyle: { type: 'string', enum: ['solid', 'dashed', 'dotted'] },
+        opacity: { type: 'number' }, rotation: { type: 'number' }, locked: { type: 'boolean' },
+        roundCorners: { type: 'boolean' }, cornerRadius: { type: 'number' },
+        fontSize: { type: 'number' }, fontFamily: { type: 'string', enum: ['sans', 'serif', 'mono'] },
+        textAlign: { type: 'string', enum: ['left', 'center', 'right'] },
+        verticalAlign: { type: 'string', enum: ['top', 'middle', 'bottom'] },
+        textColor: { type: 'string' },
+        points: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+        pathMode: { type: 'string', enum: ['elbow', 'curved'] },
+        startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const id = str(args, 'id') ?? ''
+      if (!id) return errorResult('id is required (from read_design_page).')
+      const patch: UpdatePatch = {}
+      const keys: (keyof UpdatePatch)[] = ['x', 'y', 'width', 'height', 'text', 'kind', 'fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'strokeStyle', 'opacity', 'rotation', 'locked', 'roundCorners', 'cornerRadius', 'fontSize', 'fontFamily', 'textAlign', 'verticalAlign', 'textColor', 'points', 'pathMode', 'startArrowhead', 'endArrowhead']
+      for (const k of keys) if (args[k] !== undefined) (patch as Record<string, unknown>)[k] = args[k]
+      try {
+        const res = applyShapePatch(page, id, patch)
+        await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+        return JSON.stringify({ ok: true, id, changed: res.changed })
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  const deleteShapesTool: ToolDef = {
+    name: 'delete_shapes',
+    description:
+      'Delete objects from a design page by id (bound labels and bindings pointing at them go too). ' +
+      'This asks the user to confirm with an approval card first — never try to delete through run_command or files.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'ids'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        page: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Object ids from read_design_page.' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    approvalGated: true,
+    async execute(args, ctx) {
+      const ids = Array.isArray(args.ids) ? (args.ids as unknown[]).filter((x): x is string => typeof x === 'string' && !!x) : []
+      if (!ids.length) return errorResult('ids must be a non-empty array of object ids.')
+      const noChannel = needsApproval(ctx)
+      if (noChannel) return errorResult(noChannel)
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const doomed = page.shapes.filter((b) => ids.includes(b.id)).map((b) => `${b.type}${b.type === 'shape' ? `(${shapeKindOf(b)})` : ''} ${b.id}${(b.type === 'text' || b.type === 'frame') && b.content ? ` "${clip(b.content, 30)}"` : ''}`)
+      if (!doomed.length) return errorResult(`None of ${ids.join(', ')} exist on page "${page.name}".`)
+      const req: ApprovalRequest = {
+        id: `canvas_${agentId('x')}`,
+        command: `delete ${doomed.length} object(s) on design page "${loaded.entity.title}" / ${page.name}`,
+        prefix: `canvas:${loaded.target.id}`,
+        title: `Delete ${doomed.length} object(s) from “${loaded.entity.title}”?`,
+        note: doomed.slice(0, 8).join(' · ') + (doomed.length > 8 ? ` … +${doomed.length - 8}` : ''),
+        description: `Delete objects from design page ${loaded.target.id}`,
+        allowAlways: false,
+      }
+      const decision = await ctx.requestApproval!(req)
+      if (decision !== 'allow_once' && decision !== 'allow_always') return errorResult('The user did not approve the deletion — nothing was changed.')
+      const res = deleteShapes(page, ids)
+      await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+      return JSON.stringify({ ok: true, removed: res.removed })
+    },
+  }
+
+  const connectShapesTool: ToolDef = {
+    name: 'connect_shapes',
+    description:
+      'Draw an arrow between two shapes (bound both ends, so it follows them) or between shapes/points. ' +
+      'from / to: an object id, or {id, side?: "top"|"right"|"bottom"|"left"|fixedPoint?:[x,y]} or a free point {x, y}. ' +
+      'Optional: pathMode "elbow"|"curved", stroke, strokeWidth, label (text on the arrow), startArrowhead/endArrowhead, waypoints (extra [[x,y],…] bends). ' +
+      'Returns JSON with the connector shapeId, labelId and binding records.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'from', 'to'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        page: { type: 'string' },
+        from: { description: 'Source: shape id string, or {id, side?, fixedPoint?}, or free point {x, y}.', anyOf: [{ type: 'string' }, { type: 'object' }] },
+        to: { description: 'Target: shape id string, or {id, side?, fixedPoint?}, or free point {x, y}.', anyOf: [{ type: 'string' }, { type: 'object' }] },
+        pathMode: { type: 'string', enum: ['elbow', 'curved'] },
+        stroke: { type: 'string' }, strokeWidth: { type: 'number' },
+        label: { type: 'string' },
+        startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
+        waypoints: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      try {
+        const res = connectShapes(page, {
+          from: parseEndArg(args.from),
+          to: parseEndArg(args.to),
+          pathMode: args.pathMode === 'elbow' || args.pathMode === 'curved' ? args.pathMode : undefined,
+          stroke: typeof args.stroke === 'string' ? args.stroke : undefined,
+          strokeWidth: asNumber(args.strokeWidth),
+          label: typeof args.label === 'string' ? args.label : undefined,
+          startArrowhead: typeof args.startArrowhead === 'string' ? (args.startArrowhead as never) : undefined,
+          endArrowhead: typeof args.endArrowhead === 'string' ? (args.endArrowhead as never) : undefined,
+          waypoints: Array.isArray(args.waypoints) ? (args.waypoints as [number, number][]) : undefined,
+        })
+        await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+        return JSON.stringify({ ok: true, ...res })
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  const arrangeShapesTool: ToolDef = {
+    name: 'arrange_shapes',
+    description:
+      'Align / distribute / lay out several objects on a design page: op = align-left | align-center-h | align-right | align-top | align-middle-v | align-bottom | distribute-h | distribute-v | row | column | grid. ' +
+      'row/column/grid use gap (default 24); grid takes cols. Returns the moved ids.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'ids', 'op'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        page: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' } },
+        op: { type: 'string', enum: ['align-left', 'align-center-h', 'align-right', 'align-top', 'align-middle-v', 'align-bottom', 'distribute-h', 'distribute-v', 'row', 'column', 'grid'] },
+        gap: { type: 'number' },
+        cols: { type: 'number' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const ids = Array.isArray(args.ids) ? (args.ids as unknown[]).filter((x): x is string => typeof x === 'string') : []
+      if (ids.length < 2) return errorResult('ids needs at least two object ids.')
+      try {
+        const res = arrangeShapes(page, ids, (str(args, 'op') ?? '') as ArrangeOp, { gap: asNumber(args.gap), cols: asNumber(args.cols) })
+        await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+        return JSON.stringify({ ok: true, ...res })
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  const editPages: ToolDef = {
+    name: 'edit_design_pages',
+    description:
+      'Manage the pages inside a design page (canvas): op = "add" (needs name?), "rename" (page?, name), "duplicate" (page?, name?), "activate" (page), "delete" (page — asks for approval; the last page cannot be deleted). ' +
+      'Returns the page list afterwards.',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'op'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        op: { type: 'string', enum: ['add', 'rename', 'duplicate', 'activate', 'delete'] },
+        page: { type: 'string', description: 'Page name or id (target of rename/duplicate/activate/delete).' },
+        name: { type: 'string', description: 'New page name (rename) or name for the new page (add / duplicate).' },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    approvalGated: true,
+    async execute(args, ctx) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const op = str(args, 'op') ?? ''
+      const { pages } = loaded
+      let activeId = loaded.activePageId ?? pages[0].id
+      const nameArg = (str(args, 'name') ?? '').trim()
+      const newPageId = () => {
+        let n = pages.length + 1
+        while (pages.some((p) => p.id === `${loaded.target.id}:page-${n}`)) n += 1
+        return `${loaded.target.id}:page-${n}`
+      }
+      try {
+        if (op === 'add') {
+          const np: AgentPage = { id: newPageId(), name: nameArg || `Page ${pages.length + 1}`, shapes: [], bindings: [] }
+          pages.push(np)
+          activeId = np.id
+          await saveCanvas(repo, loaded.target, pages, activeId)
+          return JSON.stringify({ ok: true, created: np.id, pages: pages.map((p) => ({ id: p.id, name: p.name })) })
+        }
+        const page = pickPage(pages, loaded.activePageId, str(args, 'page') ?? '')
+        if ('error' in page) return errorResult(page.error)
+        if (op === 'rename') {
+          if (!nameArg) return errorResult('name is required to rename a page.')
+          page.name = nameArg
+          await saveCanvas(repo, loaded.target, pages, activeId)
+          return JSON.stringify({ ok: true, renamed: page.id, name: page.name })
+        }
+        if (op === 'duplicate') {
+          const idMap = new Map<string, string>()
+          const groupMap = new Map<string, string>()
+          for (const s of page.shapes) idMap.set(s.id, agentId(s.type === 'text' ? 't' : s.type === 'frame' ? 'f' : 's'))
+          const clone: AgentPage = {
+            id: newPageId(),
+            name: nameArg || `${page.name} copy`,
+            shapes: page.shapes.map((s) => {
+              const c = { ...s, id: idMap.get(s.id)! } as EditorBlock & { containerId?: string }
+              if (s.containerId) c.containerId = idMap.get(s.containerId) ?? s.containerId
+              if (s.groupId) {
+                if (!groupMap.has(s.groupId)) groupMap.set(s.groupId, agentId('g'))
+                c.groupId = groupMap.get(s.groupId)!
+              }
+              if (s.parentId) c.parentId = idMap.get(s.parentId) ?? s.parentId
+              return c
+            }),
+            bindings: page.bindings
+              .filter((b) => idMap.has(b.shapeId) && idMap.has(b.targetId))
+              .map((b) => ({ ...b, id: `b_${idMap.get(b.shapeId)!}_${b.end}`, shapeId: idMap.get(b.shapeId)!, targetId: idMap.get(b.targetId)! })),
+          }
+          pages.push(clone)
+          activeId = clone.id
+          await saveCanvas(repo, loaded.target, pages, activeId)
+          return JSON.stringify({ ok: true, duplicated: clone.id, name: clone.name, pages: pages.map((p) => ({ id: p.id, name: p.name })) })
+        }
+        if (op === 'activate') {
+          activeId = page.id
+          await saveCanvas(repo, loaded.target, pages, activeId)
+          return JSON.stringify({ ok: true, active: activeId, name: page.name })
+        }
+        if (op === 'delete') {
+          if (pages.length <= 1) return errorResult('Cannot delete the last page of a design page.')
+          const noChannel = needsApproval(ctx)
+          if (noChannel) return errorResult(noChannel)
+          const req: ApprovalRequest = {
+            id: `canvas_${agentId('x')}`,
+            command: `delete page "${page.name}" from design page "${loaded.entity.title}"`,
+            prefix: `canvas:${loaded.target.id}`,
+            title: `Delete page “${page.name}” from “${loaded.entity.title}”?`,
+            note: `${page.shapes.length} objects on this page will be removed with it.`,
+            description: `Delete page ${page.id} from canvas ${loaded.target.id}`,
+            allowAlways: false,
+          }
+          const decision = await ctx.requestApproval!(req)
+          if (decision !== 'allow_once' && decision !== 'allow_always') return errorResult('The user did not approve the page deletion — nothing was changed.')
+          const idx = pages.findIndex((p) => p.id === page.id)
+          pages.splice(idx, 1)
+          if (activeId === page.id) activeId = pages[Math.max(0, idx - 1)].id
+          await saveCanvas(repo, loaded.target, pages, activeId)
+          return JSON.stringify({ ok: true, deleted: page.id, active: activeId, pages: pages.map((p) => ({ id: p.id, name: p.name })) })
+        }
+        return errorResult('op must be one of: add, rename, duplicate, activate, delete.')
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  // ── export ──────────────────────────────────────────────────────────────
+
   const exportDesignPage: ToolDef = {
     name: 'export_design_page',
     description:
       'Export a design page (canvas) as a file: format "svg" (vector, best for further edits), "png" (raster, scale 1–3; renders with the local Edge/Chrome — no installs) or "pdf". ' +
-      'Renders the page\'s shapes, stickies, text, bound labels and connectors exactly as saved. ' +
+      'Renders the page\'s shapes, stickies, text, bound labels and connectors as saved. ' +
       'Default output: assets/exports/<page>-<title>.<ext>. Returns the file path pill to show the user. Call after finishing a design page.',
     parameters: {
       type: 'object',
@@ -148,25 +753,17 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
 
       const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
       if ('error' in loaded) return errorResult(loaded.error)
-      const { target, entity } = loaded
-      const pages = entity.scene.pages ?? []
-      if (!pages.length) return errorResult(`Design page "${entity.title}" has no pages.`)
-
-      const pageQuery = str(args, 'page') ?? ''
-      const activeId = entity.scene.activePageId
-      let page = pageQuery
-        ? pages.find((p) => p.id === pageQuery) ?? pages.find((p) => p.name === pageQuery) ?? pages.find((p) => p.name.toLowerCase() === pageQuery.toLowerCase())
-        : pages.find((p) => p.id === activeId) ?? pages[0]
-      if (!page) return errorResult(`No page "${pageQuery}" in "${entity.title}". Pages: ${pages.map((p) => p.name).join(', ')}.`)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
 
       const rendered = renderPageSvg(
-        { shapes: (page.shapes ?? []) as unknown as EditorBlock[], bindings: (page.bindings ?? []) as never },
-        { background: entity.background },
+        { shapes: page.shapes as unknown as EditorBlock[], bindings: page.bindings as never },
+        { background: loaded.entity.background },
       )
 
       const rawOut = str(args, 'out') ?? ''
       const ext = format
-      const defaultOut = `assets/exports/${slug(entity.title)}-${slug(page.name)}.${ext}`
+      const defaultOut = `assets/exports/${slug(loaded.entity.title)}-${slug(page.name)}.${ext}`
       const outWithExt = rawOut
         ? (rawOut.toLowerCase().endsWith(`.${ext}`) ? rawOut : `${rawOut}.${ext}`)
         : defaultOut
@@ -183,7 +780,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       if (format === 'svg') {
         fs.mkdirSync(path.dirname(outAbs), { recursive: true })
         fs.writeFileSync(outAbs, rendered.svg, 'utf8')
-        return `Exported SVG ${rendered.width}×${rendered.height} of page "${page.name}" → ${display}\n${pill(page.name, display)}`
+        return `Exported SVG ${rendered.width}×${rendered.height} of page "${page.name}" → ${display}\n${pill(display)}`
       }
 
       const scaleRaw = typeof args.scale === 'number' ? args.scale : Number(args.scale)
@@ -196,9 +793,9 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       const bytes = fs.statSync(outAbs).size
       const kb = bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
       const dims = format === 'png' ? `${Math.round(rendered.width * scale)}×${Math.round(rendered.height * scale)} px` : `${rendered.width}×${rendered.height}`
-      return `Exported ${format.toUpperCase()} (${dims}, ${kb}) of page "${page.name}" → ${display}\n${pill(page.name, display)}`
+      return `Exported ${format.toUpperCase()} (${dims}, ${kb}) of page "${page.name}" → ${display}\n${pill(display)}`
     },
   }
 
-  return [exportDesignPage]
+  return [listDesignPages, readDesignPage, createDesignPage, addShapes, updateShape, deleteShapesTool, connectShapesTool, arrangeShapesTool, editPages, exportDesignPage]
 }

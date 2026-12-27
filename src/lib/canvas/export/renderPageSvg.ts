@@ -42,8 +42,10 @@ export interface RenderPageInput {
 
 export interface RenderPageOptions {
   background?: CanvasBackground;
-  /** Margin around the content box in canvas units (default 24). */
+  /** Margin around the content box in canvas units (default 24; ignored when frames define the page). */
   padding?: number;
+  /** Draw frame outlines/titles (authoring guides). Default false: exports are the artwork only. */
+  includeFrames?: boolean;
   /** Optional media resolver — returns a data: URI for an image/video block, or null. */
   resolveMedia?: (block: EditorBlock) => string | null;
 }
@@ -307,18 +309,30 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     grow(bounds, x, y, w, h);
   };
 
+  let frameBox: { x: number; y: number; w: number; h: number } | null = null;
   for (const block of ordered) {
     if (isHidden(block)) continue;
     if (isBoundLabel(block)) continue; // drawn with its container
     if (isLinear(block)) drawLinear(block);
     else if (block.type === 'shape') drawShape(block);
     else if (block.type === 'text') drawText(block);
-    else if (block.type === 'frame') drawFrame(block);
-    else if (block.type === 'image' || block.type === 'video') drawMedia(block);
+    else if (block.type === 'frame') {
+      const r = rectOfShape(block);
+      frameBox = frameBox
+        ? { x: Math.min(frameBox.x, r.x), y: Math.min(frameBox.y, r.y), w: Math.max(frameBox.x + frameBox.w, r.x + r.w) - Math.min(frameBox.x, r.x), h: Math.max(frameBox.y + frameBox.h, r.y + r.h) - Math.min(frameBox.y, r.y) }
+        : { x: r.x, y: r.y, w: r.w, h: r.h };
+      if (opts.includeFrames) drawFrame(block);
+    } else if (block.type === 'image' || block.type === 'video') drawMedia(block);
   }
 
   let vx: number, vy: number, vw: number, vh: number;
-  if (bounds.minX === Infinity) {
+  if (frameBox) {
+    // A frame IS the artboard: the export is exactly the frame (no padding), like Figma's frame export.
+    vx = Math.round(frameBox.x);
+    vy = Math.round(frameBox.y);
+    vw = Math.max(1, Math.round(frameBox.w));
+    vh = Math.max(1, Math.round(frameBox.h));
+  } else if (bounds.minX === Infinity) {
     vx = 0; vy = 0; vw = 800; vh = 600;
   } else {
     vx = Math.floor(bounds.minX - padding);
