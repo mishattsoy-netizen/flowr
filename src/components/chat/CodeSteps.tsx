@@ -125,7 +125,7 @@ function CodeRow({
         className={cn(
           'min-w-0 flex-1 truncate',
           step.mono
-            ? 'rounded-[4px] bg-[var(--bone-5)] px-1 py-[1px] font-mono text-[12px] text-[var(--bone-50)]'
+            ? 'rounded-[4px] bg-[var(--bone-5)] px-1 py-[1px] font-mono text-[12px] text-[var(--bone-60)]'
             : 'font-sans text-[13px] text-[var(--bone-90)]',
         )}
         title={step.subject}

@@ -29,7 +29,7 @@ export function StepText({
             ) : tok.t === 'path' ? (
               <code
                 key={j}
-                className="rounded-[4px] bg-[var(--bone-5)] px-1 py-[1px] font-mono text-[12px] text-[var(--bone-50)]"
+                className="rounded-[4px] bg-[var(--bone-5)] px-1 py-[1px] font-mono text-[12px] text-[var(--bone-60)]"
               >
                 {tok.text}
               </code>

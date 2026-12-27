@@ -34,7 +34,7 @@ function Elapsed({ startedAt, finishedAt }: { startedAt?: number; finishedAt?: n
   if (!startedAt) return null
   const ms = Math.max(0, (finishedAt ?? now) - startedAt)
   const s = Math.floor(ms / 1000)
-  return <span className="text-[11.5px] tabular-nums text-[var(--bone-45)]">{s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`}</span>
+  return <span className="text-[11.5px] tabular-nums text-[var(--bone-60)]">{s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`}</span>
 }
 
 /** Team panel inside the parent chat (Slice 5d.6 foundation; renders when workers exist). */
@@ -50,9 +50,9 @@ export function TeamPanel({
   return (
     <div className="w-full max-w-[560px] rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] px-3 py-2.5">
       <div className="flex items-center gap-2 pb-2">
-        <Users className="h-3.5 w-3.5 text-[var(--bone-45)]" strokeWidth={2} />
+        <Users className="h-3.5 w-3.5 text-[var(--bone-60)]" strokeWidth={2} />
         <span className="text-[12.5px] font-medium text-[var(--bone-90)]">Team</span>
-        <span className="text-[12px] text-[var(--bone-45)]">
+        <span className="text-[12px] text-[var(--bone-60)]">
           {workers.filter((w) => !['done', 'failed', 'cancelled'].includes(w.status)).length} active · {workers.length} total
         </span>
       </div>
@@ -82,11 +82,11 @@ export function TeamPanel({
                 ) : null}
               </div>
               {w.currentStep ? (
-                <p className="mt-1 truncate text-[11.5px] text-[var(--bone-55)]">
+                <p className="mt-1 truncate text-[11.5px] text-[var(--bone-60)]">
                   {w.currentStep} · {w.steps} step{w.steps === 1 ? '' : 's'}
                 </p>
               ) : w.steps > 0 ? (
-                <p className="mt-1 text-[11.5px] text-[var(--bone-55)]">{w.steps} step{w.steps === 1 ? '' : 's'}</p>
+                <p className="mt-1 text-[11.5px] text-[var(--bone-60)]">{w.steps} step{w.steps === 1 ? '' : 's'}</p>
               ) : null}
               {w.result ? <p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--bone-70)]">{w.result}</p> : null}
               {w.error ? <p className="mt-1 break-words text-[12px] text-danger">{w.error}</p> : null}

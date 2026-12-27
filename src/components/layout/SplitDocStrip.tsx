@@ -45,6 +45,7 @@ export function SplitDocStrip({
   activeId,
   onActivate,
   onNewTab,
+  newTabOpen = false,
   barH = 44,
   reserveControls = 40,
   showBrowserTabs = false,
@@ -52,6 +53,8 @@ export function SplitDocStrip({
   activeId: string | null
   onActivate: (id: string | null) => void
   onNewTab?: (x: number, y: number) => void
+  /** True while this column's new-tab popup (ColumnPickerPopup) is open — keeps the '+' highlighted. */
+  newTabOpen?: boolean
   barH?: number
   reserveControls?: number
   /** Split-only: include right-pane browser (preview) tabs in the workspace header strip. */
@@ -564,7 +567,10 @@ export function SplitDocStrip({
                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
                 onNewTab(r.left, r.bottom + 8)
               }}
-              className={cn(BAR_BTN, 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]')}
+              className={cn(
+                BAR_BTN,
+                newTabOpen ? 'bg-[var(--bone-10)] opacity-100' : 'opacity-70 hover:opacity-100 hover:bg-[var(--hover-bg)]',
+              )}
             >
               <Plus className="block w-[18px] h-[18px]" strokeWidth={2} />
             </button>

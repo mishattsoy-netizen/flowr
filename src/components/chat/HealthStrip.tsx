@@ -270,7 +270,7 @@ export function HealthStrip() {
             type="button"
             aria-label="Dismiss health warnings"
             onClick={dismiss}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
           >
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>

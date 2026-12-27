@@ -23,7 +23,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './Tooltip';
 import { ColumnPickerPopup } from './ColumnPickerPopup';
-import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
+import { NEW_PAGE_KINDS, NewPageKindRow, type NewPageType } from '@/components/ui/new-page-chip';
+import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuSearch, MenuSection, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
 import { Portal } from './Portal';
@@ -221,7 +222,16 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
     onClose();
   };
 
-  const createPage = (type: "note" | "canvas") => {
+  const createPage = (type: NewPageType) => {
+    if (type === "interactive") {
+      // Interactive pages live in the vault (.page.html): create one seeded with the EMPTY page
+      // marker so PageView shows the template picker / ask-agent screen, then open it as a tab.
+      void createEmptyInteractivePage().then((id) => {
+        if (id) openPage(id);
+        else onClose();
+      });
+      return;
+    }
     const newId = generateId();
     addEntity({
       id: newId,
@@ -266,7 +276,7 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
         label: k.label,
         Icon: k.Icon,
         color: k.color,
-        run: () => createPage(k.type as "note" | "canvas"),
+        run: () => createPage(k.type),
       }));
   const listItems: Item[] = q ? resultItems : [...recentItems, ...newItems];
 
@@ -1242,6 +1252,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                   <SplitDocStrip
                     activeId={splitViewLeftId}
                     barH={isDesktopEnv ? 44 : 40}
+                    newTabOpen={columnPicker?.column === 'left'}
                     onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
                     onNewTab={(x, y) => setColumnPicker({ column: 'left', x: Math.max(8, Math.min(x, window.innerWidth - 280 - 12)), y })}
                   />
@@ -1266,6 +1277,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
                 <SplitDocStrip
                   activeId={splitViewLeftId}
                   barH={BAR_H}
+                  newTabOpen={columnPicker?.column === 'left'}
                   onActivate={(id) => useStore.getState().setColumnEntity('left', id)}
                   onNewTab={(x, y) => setColumnPicker({ column: 'left', x: Math.max(8, Math.min(x, window.innerWidth - 280 - 12)), y })}
                 />
@@ -1279,6 +1291,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               <SplitDocStrip
                 activeId={splitViewRightId}
                 barH={BAR_H}
+                newTabOpen={columnPicker?.column === 'right'}
                 showBrowserTabs
                 onActivate={(id) => useStore.getState().setColumnEntity('right', id)}
                 onNewTab={(x, y) => setColumnPicker({ column: 'right', x, y, contentOnly: true })}

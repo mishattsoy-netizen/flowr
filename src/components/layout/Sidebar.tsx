@@ -1,9 +1,7 @@
 "use client";
 
 import { useStore, generateId } from '@/data/store';
-import { vaultClient } from '@/data/vaultClient';
-import { hydrateFromVault } from '@/data/vaultSync';
-import { blankPageHtml } from '@/lib/pages/presets';
+import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { focusedEntityId } from '@/lib/splitLayout';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
 import { updateAppearance } from '@/data/appearanceSettings';
@@ -1241,29 +1239,29 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
   );
 
   const createInteractivePage = async () => {
+    const pageId = await createEmptyInteractivePage();
+    if (!pageId) return;
     try {
-      const page = await vaultClient.createPage({ title: 'Untitled Interactive', code: blankPageHtml() });
-      await hydrateFromVault().catch(() => {});
       let st = useStore.getState();
-      st.addTab(page.id);
+      st.addTab(pageId);
       st.setActiveEntityId('chat', { keepTabs: true });
       st = useStore.getState();
       if (!st.splitViewActive) {
         st.toggleSplitView();
         st = useStore.getState();
       }
-      if (st.splitViewLeftId === 'chat') st.setColumnEntity('right', page.id);
-      else if (st.splitViewRightId === 'chat') st.setColumnEntity('left', page.id);
+      if (st.splitViewLeftId === 'chat') st.setColumnEntity('right', pageId);
+      else if (st.splitViewRightId === 'chat') st.setColumnEntity('left', pageId);
       else {
-        st.setColumnEntity('left', page.id);
+        st.setColumnEntity('left', pageId);
         useStore.getState().setColumnEntity('right', 'chat');
       }
       const after = useStore.getState();
-      const col: 'left' | 'right' = after.splitViewLeftId === page.id ? 'left' : 'right';
+      const col: 'left' | 'right' = after.splitViewLeftId === pageId ? 'left' : 'right';
       after.setSplitActiveColumn(col);
-      after.setActiveEntityId(page.id);
+      after.setActiveEntityId(pageId);
     } catch {
-      /* ignore creation errors — the popup just closes */
+      /* ignore wiring errors — the page was created in the vault */
     }
   };
 
@@ -2323,7 +2321,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
         </div>
       </div>
       <div className="sidebar-expanded-chunk sidebar-expanded-dock relative shrink-0">
-        {!effectiveCollapsed && <ActivityIsland />}
+        {!effectiveCollapsed && sidebarCtxId !== 'chat' && <ActivityIsland />}
         {!effectiveCollapsed && <UpdateBanner />}
         <SidebarUtilityLinks collapsed={effectiveCollapsed} />
       <div

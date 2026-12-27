@@ -145,7 +145,7 @@ function UserAttachment({ att, onOpen }: { att: AttachmentMeta; onOpen: (att: At
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
-        <span className="block truncate text-[11px] text-[var(--bone-50)]">{meta}</span>
+        <span className="block truncate text-[11px] text-[var(--bone-60)]">{meta}</span>
       </span>
     </button>
 </Tooltip>
@@ -229,12 +229,12 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
         <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
           <AttachmentKindIcon kind={att.kind} className="text-[var(--bone-60)]" />
           <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--bone-90)]">{att.name}</span>
-          <span className="shrink-0 text-[11.5px] text-[var(--bone-50)]">{formatBytes(att.size)}</span>
+          <span className="shrink-0 text-[11.5px] text-[var(--bone-60)]">{formatBytes(att.size)}</span>
           <a
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="flex h-7 items-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--hover-bg)]"
+            className="flex h-7 items-center rounded-[6px] bg-[var(--bone-6)] px-2 text-[12px] font-medium text-[var(--bone-90)] transition-colors hover:bg-[var(--hover-bg)]"
           >
             Open original
           </a>
@@ -256,7 +256,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
           ) : att.kind === 'audio' && !att.error ? (
             <audio src={url} controls className="mx-auto mt-4 w-full" />
           ) : (
-            <div className="space-y-2.5 text-[13px] leading-relaxed text-[var(--bone-80)]">
+            <div className="space-y-2.5 text-[13px] leading-relaxed text-[var(--bone-90)]">
               {att.error ? <p className="text-danger">{att.error}</p> : null}
               {att.notice ? <p className="text-amber-500">{att.notice}</p> : null}
               {att.chars ? (
@@ -268,7 +268,7 @@ function AttachmentViewerModal({ att, onClose }: { att: AttachmentMeta; onClose:
               {textLoading ? (
                 <p className="text-[12.5px] text-[var(--bone-60)]">Loading extracted text…</p>
               ) : shownText ? (
-                <pre className={cn("max-h-[62vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-4)] p-3 text-[12.5px] leading-[1.6] text-[var(--bone-80)]", att.kind === 'text' ? 'font-mono' : 'font-sans')}>{shownText}</pre>
+                <pre className={cn("max-h-[62vh] overflow-auto whitespace-pre-wrap break-words rounded-[10px] bg-[var(--bone-5)] p-3 text-[12.5px] leading-[1.6] text-[var(--bone-90)]", att.kind === 'text' ? 'font-mono' : 'font-sans')}>{shownText}</pre>
               ) : !att.notice && !att.error ? (
                 <p className="text-[var(--bone-60)]">No preview available. Use “Open original” to view this file.</p>
               ) : null}
@@ -1646,12 +1646,12 @@ export default function ChatPage() {
       <button
         type="button"
         onClick={() => jumpToPrompt(activePrompt.id)}
-        className="pointer-events-auto flex max-w-[min(80%,460px)] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-85)] transition-colors hover:text-[var(--bone-100)]"
+        className="pointer-events-auto flex max-w-[min(80%,460px)] items-center gap-2 rounded-b-[10px] border border-t-0 border-[var(--bone-12)] bg-[var(--surface-nested)] px-3 py-1.5 text-[12.5px] leading-none text-[var(--bone-90)] transition-colors hover:text-[var(--bone-100)]"
       >
         <span ref={stickyPromptTextRef} className="min-w-0 overflow-hidden whitespace-nowrap">
           {stickyPromptText}
         </span>
-        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--bone-55)]" strokeWidth={2} />
+        <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
       </button>
     </Tooltip>
   ) : null
@@ -1660,7 +1660,7 @@ export default function ChatPage() {
   const searchBar = searchOpen ? (
     <div className="flex min-w-0 flex-1 items-center gap-1.5">
       <div className="flex h-8 min-w-0 max-w-[420px] flex-1 items-center gap-1 rounded-[8px] border border-[var(--bone-12)] bg-[var(--surface-nested)] pl-2.5 pr-1">
-        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-50)]" strokeWidth={2} />
+        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--bone-60)]" strokeWidth={2} />
         <input
           ref={searchInputRef}
           value={searchQuery}
@@ -1677,9 +1677,9 @@ export default function ChatPage() {
           }}
           placeholder="Search in chat"
           aria-label="Search in chat"
-          className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-40)]"
+          className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--bone-100)] outline-none placeholder:text-[var(--bone-35)]"
         />
-        <span className="shrink-0 whitespace-nowrap px-1 text-[12px] tabular-nums text-[var(--bone-50)]">
+        <span className="shrink-0 whitespace-nowrap px-1 text-[12px] tabular-nums text-[var(--bone-60)]">
           {searchQuery.trim() ? (searchCount > 0 ? `${searchCurrent + 1}/${searchCount}` : 'No matches') : ''}
         </span>
         <button
@@ -2020,7 +2020,7 @@ export default function ChatPage() {
               type="button"
               aria-label="Dismiss notice"
               onClick={clearNotice}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-50)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bone-6)] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-100)]"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
@@ -2234,12 +2234,12 @@ export default function ChatPage() {
                 {mode === 'temp' ? (
                   <>
                     <div className="flex items-center justify-center gap-2.5">
-                      <MessageCircleDashed className="h-[30px] w-[30px] shrink-0 text-[var(--bone-45)]" strokeWidth={1.6} />
+                      <MessageCircleDashed className="h-[30px] w-[30px] shrink-0 text-[var(--bone-60)]" strokeWidth={1.6} />
                       <h1 className="font-display text-[38px] font-normal leading-tight tracking-tight text-[var(--bone-100)]">
                         Temporary chat
                       </h1>
                     </div>
-                    <p className="mt-2.5 max-w-[430px] text-[14px] leading-relaxed text-[var(--bone-55)]">
+                    <p className="mt-2.5 max-w-[430px] text-[14px] leading-relaxed text-[var(--bone-60)]">
                       Nothing here is saved to your vault. It disappears when you leave or start a new chat.
                     </p>
                   </>
@@ -2269,7 +2269,7 @@ export default function ChatPage() {
                 {i === newSinceIndex ? (
                   <div className="flex items-center gap-3" aria-label="New since you left">
                     <span className="h-px flex-1 bg-[var(--bone-10)]" aria-hidden="true" />
-                    <span className="shrink-0 text-[12px] leading-none text-[var(--bone-45)]">New since you left</span>
+                    <span className="shrink-0 text-[12px] leading-none text-[var(--bone-60)]">New since you left</span>
                     <span className="h-px flex-1 bg-[var(--bone-10)]" aria-hidden="true" />
                   </div>
                 ) : null}
@@ -2332,7 +2332,7 @@ export default function ChatPage() {
                   type="button"
                   aria-label="Scroll to bottom"
                   onClick={scrollToLatest}
-                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] text-[var(--bone-80)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
+                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--bone-12)] bg-[var(--surface-nested)] text-[var(--bone-90)] transition-colors hover:bg-[var(--surface-nested-hover)] hover:text-[var(--bone-100)]"
                 >
                   <ArrowDown className="h-4 w-4" strokeWidth={2} />
                 </button>

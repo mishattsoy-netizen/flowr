@@ -93,7 +93,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
             <span className="text-[11px] text-[var(--bone-35)]">{payload.mode === 'multi' ? 'Pick any' : 'Pick one'}</span>
           </div>
           {payload.description ? (
-            <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--bone-50)]">{payload.description}</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--bone-60)]">{payload.description}</p>
           ) : null}
         </div>
       </div>
@@ -112,7 +112,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
                 'flex w-full flex-col gap-2 rounded-[10px] border p-2.5 text-left transition-colors duration-150 ease-out disabled:opacity-60',
                 isSel
                   ? 'border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)]'
-                  : 'border-[var(--bone-8)] bg-[var(--bone-3)] hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]',
+                  : 'border-[var(--bone-10)] bg-[var(--bone-3)] hover:border-[var(--bone-15)] hover:bg-[var(--hover-bg)]',
               )}
             >
               {o.preview ? (
@@ -132,7 +132,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
                   className={cn(
                     'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
                     payload.mode === 'multi' ? 'rounded-[4px]' : 'rounded-full',
-                    isSel ? 'border-[var(--brand-blue)] bg-[var(--brand-blue)] text-white' : 'border-[var(--bone-20)]',
+                    isSel ? 'border-[var(--brand-blue)] bg-[var(--brand-blue)] text-white' : 'border-[var(--bone-15)]',
                   )}
                   aria-hidden
                 >
@@ -141,7 +141,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium leading-snug text-[var(--bone-90)]">{o.title}</span>
                   {o.description ? (
-                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[var(--bone-45)]">{o.description}</span>
+                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-[var(--bone-60)]">{o.description}</span>
                   ) : null}
                 </span>
               </div>
@@ -155,7 +155,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Add a note (optional)"
-          className="mt-3 h-8 w-full rounded-[8px] border border-[var(--bone-8)] bg-[var(--bone-3)] px-2.5 text-[12px] text-[var(--bone-85)] outline-none placeholder:text-[var(--bone-30)] focus:border-[var(--bone-15)]"
+          className="mt-3 h-8 w-full rounded-[8px] border border-[var(--bone-10)] bg-[var(--bone-3)] px-2.5 text-[12px] text-[var(--bone-90)] outline-none placeholder:text-[var(--bone-30)] focus:border-[var(--bone-15)]"
         />
       ) : null}
 
@@ -168,7 +168,7 @@ export function ChoicesCard({ payload, timeoutMin }: { payload: ChoicesPayload; 
             type="button"
             onClick={() => void cancel()}
             disabled={!!busy}
-            className="h-8 rounded-[8px] px-3 text-[12px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-8)] hover:text-[var(--bone-90)] disabled:opacity-50"
+            className="h-8 rounded-[8px] px-3 text-[12px] text-[var(--bone-60)] transition-colors hover:bg-[var(--bone-10)] hover:text-[var(--bone-90)] disabled:opacity-50"
           >
             Cancel
           </button>

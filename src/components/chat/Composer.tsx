@@ -901,7 +901,7 @@ export function Composer(props: ComposerProps) {
                             ? 'text-danger'
                             : st?.status === 'unsupported'
                               ? 'text-amber-500'
-                              : 'text-[var(--bone-50)]',
+                              : 'text-[var(--bone-60)]',
                         )}
                       >
                         {st?.label || `${formatBytes(a.size)} · reading…`}
@@ -914,7 +914,7 @@ export function Composer(props: ComposerProps) {
                     type="button"
                     onClick={() => props.onRemoveAttachment(a.id)}
                     aria-label={`Remove ${a.name}`}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--bone-60)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
@@ -1147,7 +1147,7 @@ export function Composer(props: ComposerProps) {
                         <span className="block text-[13px] font-medium leading-tight text-[var(--bone-100)]">
                           {APPROVAL_META[m].label}
                         </span>
-                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-45)]">
+                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-60)]">
                           {APPROVAL_META[m].desc}
                         </span>
                       </span>

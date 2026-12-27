@@ -751,7 +751,7 @@ const markdownComponents: Components = {
     const isLanguage = typeof cls === 'string' && cls.startsWith('language-')
     if (isLanguage) return <code className={cls}>{children}</code>
     return (
-      <code className="rounded-[5px] bg-[var(--bone-6)] px-[5.5px] py-[1.5px] font-mono text-[12.5px] text-[var(--bone-95)] [box-decoration-break:clone]">
+      <code className="rounded-[5px] bg-[var(--bone-6)] px-[5.5px] py-[1.5px] font-mono text-[12.5px] text-[var(--bone-90)] [box-decoration-break:clone]">
         {children}
       </code>
     )

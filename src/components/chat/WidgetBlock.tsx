@@ -207,7 +207,7 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
         aria-expanded={menuOpen}
         onClick={toggleMenu}
         className={cn(
-          'absolute right-1.5 top-1.5 z-20 flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-transparent text-[var(--bone-45)] transition-opacity duration-150 ease-out hover:bg-[var(--bone-8)]/60 hover:text-[var(--bone-85)] focus-visible:opacity-100',
+          'absolute right-1.5 top-1.5 z-20 flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-transparent text-[var(--bone-60)] transition-opacity duration-150 ease-out hover:bg-[var(--bone-10)]/60 hover:text-[var(--bone-90)] focus-visible:opacity-100',
           menuOpen || busy ? 'opacity-100' : 'opacity-0 group-hover/widget:opacity-100',
         )}
       >
@@ -260,7 +260,7 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
           )
         : null}
 
-      {notice ? <div className="mt-1.5 px-1 text-[11.5px] text-[var(--bone-55)]">{notice}</div> : null}
+      {notice ? <div className="mt-1.5 px-1 text-[11.5px] text-[var(--bone-60)]">{notice}</div> : null}
     </div>
   )
 }

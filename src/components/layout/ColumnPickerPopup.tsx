@@ -8,7 +8,8 @@ import { useLauncherTabsStore } from '@/data/launcherTabsStore';
 import { getEntityIcon } from '@/data/icons';
 import { cn, stripHtml } from '@/lib/utils';
 import { Portal } from './Portal';
-import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip } from '@/components/ui/new-page-chip';
+import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip, type NewPageType } from '@/components/ui/new-page-chip';
+import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuSearch, MenuSection } from '@/components/ui/menu';
 
@@ -103,7 +104,16 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
     onClose();
   };
 
-  const newPage = (type: 'note' | 'canvas') => {
+  const newPage = (type: NewPageType) => {
+    if (type === 'interactive') {
+      // Interactive pages are vault pages: create one with the EMPTY page marker (template picker
+      // shows in PageView), then place it in this column.
+      void createEmptyInteractivePage().then((id) => {
+        if (id) place(id);
+        else onClose();
+      });
+      return;
+    }
     const id = generateId();
     useStore.getState().addEntity({
       id,
@@ -179,7 +189,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
         label: k.label,
         Icon: k.Icon,
         color: k.color,
-        run: () => newPage(k.type as 'note' | 'canvas'),
+        run: () => newPage(k.type),
       }));
   const searchRows: Row[] = q
     ? results.map((e) => ({ key: `s-${e.id}`, label: stripHtml(e.title || 'Untitled'), Icon: pageIcon(e), run: () => place(e.id) }))

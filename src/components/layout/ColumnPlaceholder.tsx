@@ -6,9 +6,7 @@ import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
 import { getEntityIcon } from '@/data/icons';
 import { stripHtml, cn } from '@/lib/utils';
-import { vaultClient } from '@/data/vaultClient';
-import { hydrateFromVault } from '@/data/vaultSync';
-import { blankPageHtml } from '@/lib/pages/presets';
+import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { Tooltip } from './Tooltip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 
@@ -112,13 +110,8 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
     .slice(0, 4);
 
   const handleNewInteractive = async () => {
-    try {
-      const page = await vaultClient.createPage({ title: 'Untitled Interactive', code: blankPageHtml() });
-      await hydrateFromVault().catch(() => {});
-      onOpenEntity(page.id);
-    } catch {
-      /* ignore */
-    }
+    const id = await createEmptyInteractivePage();
+    if (id) onOpenEntity(id);
   };
 
   const handleNewEntity = (type: 'note' | 'canvas') => {

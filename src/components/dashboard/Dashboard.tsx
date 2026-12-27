@@ -6,6 +6,7 @@ import { Plus, FileText, Frame, ChevronLeft, ChevronRight, ChevronDown } from 'l
 import { cn } from '@/lib/utils';
 import { SearchFieldButton } from '@/components/ui/search-field';
 import { NEW_PAGE_KINDS, NewPageKindRow } from '@/components/ui/new-page-chip';
+import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { useStore, Entity, generateId } from '@/data/store';
 import { NoteBlockPreview, CanvasMiniPreview } from '@/components/preview/ContentPreview';
 import { useCanvasEngine } from '@/data/canvasEngine';
@@ -182,6 +183,14 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     key={kind.type}
                     kind={kind}
                     onPick={(type) => {
+                      setShowPlusPopup(false);
+                      if (type === 'interactive') {
+                        // Vault page seeded with the EMPTY page marker → PageView shows the picker.
+                        void createEmptyInteractivePage().then((id) => {
+                          if (id) setActiveEntityId(id);
+                        });
+                        return;
+                      }
                       const newId = generateId();
                       addEntity({
                         id: newId,
@@ -191,7 +200,6 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                         lastModified: Date.now(),
                       });
                       setActiveEntityId(newId);
-                      setShowPlusPopup(false);
                     }}
                   />
                 ))}
