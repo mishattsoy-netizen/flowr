@@ -66,3 +66,78 @@
   --fr-radius-sheet: 24px;
   --fr-hover-bg: rgba(0, 0, 0, 0.06);
 }
+
+/* ── Flowr app design system (v6): dark app default — extracted from globals.css + live UI ──
+   Later declarations override the light values above. Light stays available via .fr-light. */
+:root {
+  --fr-ground: #141413;
+  --fr-surface: #181817;
+  --fr-surface-strong: #1F1F1E;
+  --fr-surface-hover: #282826;
+  --fr-panel: #2A2A28;
+  --fr-app-dark: #121212;
+  --fr-card: #363633;
+  --fr-ink: #eeeee8;
+  --fr-bone-90: rgba(233, 233, 226, 0.90);
+  --fr-bone-70: rgba(233, 233, 226, 0.70);
+  --fr-bone-60: rgba(233, 233, 226, 0.60);
+  --fr-bone-30: rgba(233, 233, 226, 0.30);
+  --fr-rule-15: rgba(233, 233, 226, 0.15);
+  --fr-rule-12: rgba(233, 233, 226, 0.12);
+  --fr-rule-10: rgba(233, 233, 226, 0.10);
+  --fr-rule-06: rgba(233, 233, 226, 0.06);
+  --fr-header-fill: rgba(233, 233, 226, 0.06);
+  --fr-hover-fill: rgba(233, 233, 226, 0.09);
+  --fr-brand-blue: #2A78D6;
+  --fr-blue-soft: rgba(42, 120, 214, 0.22);
+  --fr-on-blue: #ffffff;
+  --fr-accent: #e48921;
+  --fr-on-accent: #242423;
+  --fr-brand: #FA6A2B;
+  --fr-success: #22C55E;
+  --fr-warning: #D9A441;
+  --fr-danger: #CC3925;
+  --fr-danger-soft: rgba(204, 57, 37, 0.20);
+  --fr-font-display: 'Libertinus Serif', 'Crimson Text', Georgia, 'Times New Roman', serif;
+  --fr-weight-body: 400;
+  --fr-weight-medium: 500;
+  --fr-weight-heading: 400;
+  --fr-weight-label: 500;
+  --fr-body-leading: 1.55;
+  --fr-h1-size: 24px;
+  --fr-h2-size: 20px;
+  --fr-h3-size: 16px;
+  --fr-radius-tiny: 4px;
+  --fr-radius-chip: 6px;
+  --fr-radius-control: 8px;
+  --fr-radius-strip: 10px;
+  --fr-radius-card: 12px;
+  --fr-radius-panel: 16px;
+  --fr-radius-sheet: 24px;
+  --fr-hover-bg: rgba(233, 233, 226, 0.06);
+  --fr-shadow-menu: 0 4px 12px rgba(0, 0, 0, 0.30);
+  --fr-shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.50);
+}
+
+/* Light variant — only for documents that explicitly ask for a light page */
+.fr-light {
+  --fr-ground: #ebebeb;
+  --fr-surface: #e7e7e7;
+  --fr-surface-strong: #e1e1e1;
+  --fr-panel: #e0e0e2;
+  --fr-ink: #242423;
+  --fr-bone-90: rgba(0, 0, 0, 0.90);
+  --fr-bone-70: rgba(0, 0, 0, 0.70);
+  --fr-bone-60: rgba(0, 0, 0, 0.60);
+  --fr-bone-30: rgba(0, 0, 0, 0.30);
+  --fr-rule-15: rgba(0, 0, 0, 0.15);
+  --fr-rule-12: rgba(0, 0, 0, 0.12);
+  --fr-rule-10: rgba(0, 0, 0, 0.10);
+  --fr-rule-06: rgba(0, 0, 0, 0.06);
+  --fr-header-fill: rgba(0, 0, 0, 0.06);
+  --fr-hover-fill: rgba(0, 0, 0, 0.09);
+  --fr-accent: #FA6A2B;
+  --fr-on-accent: #FFFFFF;
+  --fr-on-blue: #ffffff;
+  --fr-hover-bg: rgba(0, 0, 0, 0.06);
+}

@@ -551,7 +551,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
         return JSON.stringify({
           ok: true, canvas: loaded.target.id, page: page.id,
           system: theme.slug,
-          palette: { ground: theme.colors.ground, surface: theme.colors.surface, surfaceStrong: theme.colors.surfaceStrong, ink: theme.colors.ink, ink70: theme.colors.ink70, ink60: theme.colors.ink60, accent: theme.colors.accent, onAccent: theme.colors.onAccent, rule12: theme.colors.rule12, rule15: theme.colors.rule15, blue: theme.colors.blue, fonts: theme.fonts, radii: theme.radii },
+          palette: { ground: theme.colors.ground, surface: theme.colors.surface, surfaceStrong: theme.colors.surfaceStrong, panel: theme.colors.panel, appDark: theme.colors.appDark, ink: theme.colors.ink, ink90: theme.colors.ink90, ink70: theme.colors.ink70, ink60: theme.colors.ink60, ink30: theme.colors.ink30, blue: theme.colors.blue, blueSoft: theme.colors.blueSoft, onBlue: theme.colors.onBlue, accent: theme.colors.accent, onAccent: theme.colors.onAccent, rule06: theme.colors.rule06, rule10: theme.colors.rule10, rule12: theme.colors.rule12, rule15: theme.colors.rule15, headerFill: theme.colors.headerFill, fonts: theme.fonts, weights: theme.weights, radii: theme.radii },
           components: results,
         })
       } catch (err) {

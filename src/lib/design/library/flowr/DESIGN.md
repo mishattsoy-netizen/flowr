@@ -1,109 +1,80 @@
 ---
 name: Flowr
-description: Flowr light mono — the default look for documents, PDFs and UI. Light paper, Crimson Text headings, DM Sans 400 body, DM Mono code, no decorative kickers or duplicate headers, footer in normal flow.
-tags: [app, ui, flowr, document, default, light, mono]
+description: Flowr app design system (dark default) — the look of the running app. Dark #141413 ground, bone-ink #eeeee8, Libertinus Serif headings only, DM Sans for all bodies, DM Mono for code and labels, blue #2A78D6 action buttons, flat mono cards, orange #e48921 reserved for rare highlights.
+tags: [app, ui, flowr, document, default, dark, mono]
 source: bundled
 default: true
-version: 5
+version: 6
 ---
 
-# Flowr — Light Mono (default)
+# Flowr — App System (dark default)
 
 ## Identity
-Flowr's light theme as a document: light paper ground, near-black ink, hairline rules at low black alpha, **Crimson headings at weight 500**, **DM Sans body at 400**, **DM Mono code**. This is the **default look for every PDF/document and any visual deliverable unless the user asks for something else**. Weights are the same as dark mode — never heavier: light paper already reads thinner and bold Crimson looks chunky. No gradients, no blur, no colored surfaces, no pure `#000`/`#FFF`.
+This is the visual language of the running Flowr app, read off the live UI (notes, agent chat, settings, dashboard) and its primitive tokens in `src/app/globals.css`. Dark warm-neutral ground, bone-white ink, **Libertinus Serif only for headings and titles** (plus a rare special accent), **DM Sans for every body and every control**, **DM Mono for code and small meta labels**. Blue is the action colour; orange is a rare special highlight; cards are flat mono surfaces; buttons and pills are rounded squares (radius 6–8).
 
-## Palette roles (monochrome light)
-- **ground / page** `#F2F2F0` — paper (never `#FFF`)
-- **surface / card** `#F7F7F5` — cards, formula blocks, callouts, `pre`
-- **header-fill** `rgba(36,36,35,0.06)` — table header band, inline code fill (warm neutral, NOT blue-grey)
-- **ink** `#242423` — primary text (warm near-black)
-- **bone-90** `#3A3A38` — table header text, strong labels
-- **bone-70** `#5A5A58` — secondary text, deck, blockquotes
-- **bone-60** `#6D6D6A` — captions/meta; **the lightest tone allowed for text** (contrast 4.5:1+)
-- **rule-15** `rgba(0,0,0,0.15)` · **rule-12** `rgba(0,0,0,0.12)` · **rule-10** `rgba(0,0,0,0.10)` · **rule-06** `rgba(0,0,0,0.06)` — hairlines/fills (never text)
-- **accent** `#E85A1F` — **one accent moment per page** (a single callout bar/label, a key numeral, or one rule). Not every box, not every heading number.
-- **brand-blue** `#2A78D6` — **links, actions and focus only**; never static checkboxes or decoration
-- **success / warning / danger** `#2E7D4F` / `#B26A00` / `#C0392B` — red is **danger only**
-- Forbidden for text: `#9A9A97` or lighter (fails contrast) — use `#6D6D6A` minimum.
+## Palette roles
+- **ground / page** `#141413` — app background (never `#000`, never pure grey)
+- **surface / card** `#181817` — cards (2 % ink over ground); **surface-strong** `#1F1F1E` — nested panels, inset blocks (5 %); **surface-hover** `#282826` (9 %)
+- **panel** `#2A2A28` — popups, menus, dialog chrome; **app-dark** `#121212`; **card** `#363633` (raised chips on cards)
+- **ink** `#eeeee8` — primary text; **bone-90** `rgba(233,233,226,.9)` strong labels/table heads; **bone-70** `.7` secondary text; **bone-60** `.6` captions/meta — the lightest tone allowed for text; **bone-30** `.3` placeholders/icons/checkbox borders only — never text
+- **rule-15 / 12 / 10 / 06 / 05 / 03 / 02** `rgba(233,233,226,α)` — hairlines and fills (never text); **header-fill** `rgba(233,233,226,.06)`; **hover-fill** `rgba(233,233,226,.09)`
+- **brand-blue** `#2A78D6` — **action buttons, links, selected state, toggles, focus**; `blue-soft rgba(42,120,214,.22)` for selected pills; on-blue `#ffffff`
+- **accent** `#e48921` — **rare special accent only** (one moment: a highlight, a tiny label, an active sparkle); on-accent `#242423`
+- **success** `#22C55E` · **warning** `#D9A441` · **danger** `#CC3925` (red = danger only) · tones purple `#8B5CF6` cyan `#06B6D4` pink `#EC4899` orange `#F97316` gray `#7C8597` (status dots/tags only)
+- Page-kind dots: note `#7ea6ff`, canvas `#b18cff`, interactive `#ffc46b`
 
-## Typography (same weights in light and dark — never bolder in light)
-- **Headings — Crimson Text** (`'Crimson Text', Georgia, serif`), weight **500** (Crimson Text ships 400/600/700 faces — a 500 request resolves to the 400 regular; never request 600/700), color `ink`, margin-bottom `8px`, letter-spacing `-0.01em`
-  - H1: `30px / 1.18` · H2: `21px / 1.26` · H3: `17px / 1.34`
-  - Never bold 600/700 headings; bold Crimson reads chunky. No border-bottom under headings.
-- **Body — DM Sans**, weight **400**, `16px / 1.5`, letter-spacing `-0.005em`, color `ink`
-  - strong `600` (not 700), em italic, paragraph `margin: 0 0 10px`
-  - links: `brand-blue`, underline offset `2.5px`
-- **Code — DM Mono**, weight `400` (500 only in `pre` if needed)
-  - inline `0.86em`, bg `rule-06`, border `1px rule-10`, radius `5px`, padding `1px 5px`
-  - block: margin `12px 0`, padding `11px 14px`, bg `surface`, border `1px rule-12`, radius `12px`, `13px / 1.55`
-- **Tables**: `14px / 1.5`, weight 400; header weight **500**, color `#3A3A38`
-- Labels/meta (if used): `11px`, weight 500, letter-spacing `0.06em`, color `#6D6D6A` — labels only when they carry information (table headers, form labels, running header on later pages); **never an eyebrow/kicker above the main title**.
-- Blockquote: margin `12px 0`, padding `2px 0 2px 14px`, left border `2px rule-15`, color `bone-70`
-- Lists: margin `6px 0 10px`, padding-left `22px`; line-height `1.45`; `li + li { margin-top: 6px }`
-- Horizontal rule: margin `24px 0`, `1px rule-12`
+## Typography
+- **Headings & titles — Libertinus Serif** (`'Libertinus Serif', Georgia, serif`), weight **400** (600 for emphasis only — ships 400/600/700). Serif is allowed on headings/titles and rare editorial accents (a big numeral, a pull quote). Never set body text, buttons, labels or table cells in serif.
+  - H1 `24px / 1.2` · H2 `20px / 1.3` · H3 `16px / 1.35` (documents/posters may scale the same family and weight up)
+- **Everything else — DM Sans**, weight 400: body `16px / 1.55`, tracking `-0.005em`, colour `ink`; strong `600`; medium `500` used only for buttons, labels, tabs, table headers; secondary text `bone-70`, meta `bone-60`
+- **DM Mono** 400/500: code, URLs, small meta; tracking `0`; inline code bg `rule-06`, radius 4–5; code block bg `surface`, hairline `rule-10`, radius 12, 13px
+- **Small headers are never ALL CAPS**: section labels and table heads are sentence case, DM Sans 500 (11–12px meta labels may use mono + 0.06em tracking, still not uppercase hype)
+- Links: `brand-blue`, underline on hover
+
+## Controls
+- **Action button (primary)** — fill `brand-blue`, text `#ffffff`, radius **8**, height 36, padding 16, DM Sans 14 / 500, no stroke; optional single inset highlight (no glow). Only one or two per view.
+- **Secondary button** — fill `bone-10` (`rgba(233,233,226,.10)`), text `ink`, radius 8, **no stroke**; hover `bone-15`. This is the default "other" button.
+- **Ghost** — transparent, text `bone-70`, hover `bone-05`. **Outline** (`1px bone-15`) only when it sits on a surface where a fill is not readable.
+- **Danger** — fill `#CC3925`, text white (destructive confirms only). Hover states use `danger-soft`.
+- **Accent button** — fill `accent`, text `on-accent`, radius 8, small (12px / 600). Rare: a single highlighted action.
+- **Pills / chips / tabs** — rounded **squares**: radius **6** (chips, status pills, tags; height 22–26, DM Sans 12 / 500, fill `rule-06`, text `bone-90`) or radius **8–10** (tabs, sidebar pills, segmented controls: track `rule-06` radius 10 with 3px padding, active pill `rule-12` radius 8, text `ink`; inactive `bone-60`). Never fully round (avatars are the only circles). Selected choice pill: `blue-soft` fill + text `ink` + 1px brand-blue inset hint.
+- **Inputs** — height 36, radius 8, `1px rule-15` stroke, transparent fill, DM Sans 14, placeholder `bone-30`; focus ring `1px bone-30`. Search fields: fill `rule-02`, stroke `rule-10`, focus ring `brand-blue`.
+- **Toggle** — 38×22 pill-shaped track (radius 34 is fine for the switch), off `rule-15`, on `brand-blue`, white 16px knob at 2px inset.
+
+## Surfaces & data display
+- **Cards** — flat mono: fill `surface` `#181817`, hairline `1px rule-10`, radius **12**, **no shadow**; nested blocks use `surface-strong`; optional header band `header-fill`.
+- **Popups / menus** — fill `panel` `#2A2A28`, hairline `1px rule-12`, radius 12, shadow `0 4px 12px rgba(0,0,0,.3)`; dialogs radius 24, shadow `0 24px 60px rgba(0,0,0,.5)`. Only floating layers carry shadows.
+- **Tables** (chat + notes) — DM Sans 14px; header band `header-fill`, header text weight 500 colour `bone-90` in **sentence case**; row separators `1px rule-10`; no outer border; numbers right-aligned.
+- **Checklists** — checkbox 18px, radius 4, `1px bone-30` border; checked = `brand-blue` fill + white tick; label stays `ink` (no strikethrough); 8–10px gap, rows 28–32px apart.
+- **Callouts / quotes** — quote: left border `2px rule-15`, text `bone-70`; callout: `surface-strong`, hairline `rule-10`, radius 8, optional 3px `brand-blue` or `accent` left bar (that bar may be the page's one accent moment).
+- **Status dots/tags** — 6px dots in tone colours (`success`, `warning`, `danger`, `brand-blue`, `purple`) before 12–13px medium labels.
 
 ## Headers, titles, footers (strict)
-- **No decorative kicker/eyebrow above the H1.** A document starts with its title (H1) and optionally one muted deck line. Never stack a small-caps meta row ("STUDENT EDITION · PERSONAL FINANCE") above the title.
-- **No duplicate titles**: if the footer carries the document name, the running header must not repeat it. Same string in header and footer is forbidden.
-- **Running header is optional and must earn its place**: use it only on pages ≥ 2 and only to split parts (left: short section name; right: section number or current topic). Never put "TITLE · DOC TYPE" plus a second "N-PAGE GUIDE" label on page 1. If nothing useful can go in the header, omit the header entirely.
-- **Single-page documents**: no running header and no meta row; title (+ deck) is enough. Footer: only a page indicator if multi-page; a one-pager can omit the footer.
-- **Footer (multi-page)**: single line, `11px`, `#6D6D6A`, right-aligned `Page n / N` (or Czech `Strana n / N`); left side optional short doc name only if the header doesn't already carry it. Cover page carries no footer/page number.
-- **Footer is in normal flow, never `position:absolute`** (absolute footers collide with content and get clipped). Use the canonical sheet markup below.
-- If the main title already says what the document is, don't add a subtitle, meta line or header repeating it.
+- **No decorative kicker/eyebrow above the title.** Start with the title (+ optional one muted deck line).
+- **No duplicate titles** in header and footer. Running headers only on multi-page documents, single line, 11px `bone-60`, sentence case.
+- Footer: normal flow (never absolute), 11px `bone-60`, one line, right-aligned `Page n / N`.
+- Single-page pieces (posters, one-pagers): title + deck is enough; footer optional meta only.
 
-## Page & footer recipe (canonical, avoids blank pages and clipped footers)
+## Do not
+- No cream/paper light palettes, amber gradient orbs, glow shadows, neon, glassmorphism or gradient text for Flowr pieces.
+- No serif bodies, no serif buttons/labels/tables; no DM Sans headings.
+- No neutral buttons with black fills or visible strokes; no blue for decoration; no orange as a paint colour (accent is rare).
+- No ALL-CAPS small headers or hype kickers; no fully-rounded pill buttons; no shadows on cards.
+- No colour outside the token sheet; text lighter than `bone-60`.
+
+## Document CSS recipe
 ```css
 @page { size: A4; margin: 0; }
-html, body { margin: 0; background: #F2F2F0; color: #242423; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-body { font-family: 'DM Sans', system-ui, sans-serif; font-weight: 400; font-size: 16px; line-height: 1.5; letter-spacing: -0.005em; }
-.sheet { width: 210mm; height: 297mm; padding: 18mm 18mm 12mm; box-sizing: border-box; background: #F2F2F0; overflow: hidden; display: flex; flex-direction: column; }
-.sheet + .sheet { break-before: page; page-break-before: always; }   /* NEVER break-after: page */
-.sheet-body { flex: 1 1 auto; min-height: 0; }                        /* all content lives here */
-.sheet-footer { flex: 0 0 auto; margin-top: 10px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,0.12); display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: #6D6D6A; }
+html, body { margin: 0; background: #141413; color: #eeeee8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+body { font-family: 'DM Sans', system-ui, sans-serif; font-weight: 400; font-size: 16px; line-height: 1.55; letter-spacing: -0.005em; }
+h1, h2, h3 { font-family: 'Libertinus Serif', Georgia, serif; font-weight: 400; letter-spacing: 0; }
+h1 { font-size: 30px; line-height: 1.2; } h2 { font-size: 22px; line-height: 1.3; } h3 { font-size: 18px; }
+.card { background: #181817; border: 1px solid rgba(233,233,226,.10); border-radius: 12px; padding: 16px 20px; }
+.btn-primary { background: #2A78D6; color: #fff; border-radius: 8px; padding: 8px 16px; font-weight: 500; }
+.btn-secondary { background: rgba(233,233,226,.10); color: #eeeee8; border-radius: 8px; padding: 8px 16px; font-weight: 500; border: 0; }
+.sheet { width: 210mm; height: 297mm; padding: 18mm 18mm 12mm; box-sizing: border-box; background: #141413; overflow: hidden; display: flex; flex-direction: column; }
+.sheet + .sheet { break-before: page; page-break-before: always; }
 ```
-The footer is the last flex child, so it always sits at the bottom inside the frame. `.sheet-body` must not overflow: `design_check` measures every sheet before export — zero overflow allowed (if it overflows, cut content or move a block to the next sheet; never let `overflow:hidden` swallow a paragraph, table row or the footer).
 
-## Layout & spacing (tight, scannable, consistent)
-- Spacing steps: 4 · 6 · 8 · 10 · 12 · 14 · 16 · 18 · 22 · 24 · 28. No pt/px mixing.
-- Reading measure ≤ 75ch; body text column left-aligned; no forced centering of prose.
-- Section rhythm (use one scheme, never additive): `h2 { margin: 22px 0 8px }`, `h3 { margin: 14px 0 6px }`, `p { margin: 0 0 10px }`. Because `.sheet-body` is a normal block (not the flex container), margins collapse naturally; if you put blocks in a flex/grid column, use `gap` and zero the margins so gaps don't double.
-- **hr**: one hairline **between sections only** — `hr { margin: 24px 0 }`; never under a heading, never stacked within 24px of another full-width border (grid top border, another rule), and not as decoration on the cover/first block. When in doubt, omit the hr and separate with 24px space.
-- Cards/callouts: `align-items: start` (never stretch empty space inside cards); padding `10px 14px`; surface `#F7F7F5`, border `1px rule-12`, radius `12px`; callout left bar `3px accent` **only if it is the page's single accent moment**.
-- Formula block: surface `#F7F7F5`, border `1px rule-12`, radius `12px`, padding `10px 16px`, margin `10px 0 12px`, Crimson `20px`, centered, single weight; short equations stay on one line (`white-space: nowrap` on the equation or shrink to 18–19px); never split a symbol from its term onto an orphan line. Typeset math as HTML/CSS: italic serif variables, `·` `−` `∈` `ℕ` `…`, `<sup>`/`<sub>`, real stacked fractions — **never TeX/LaTeX source** (`$…$`, `\frac`, `\cdot`, `\in`, `\mathbb`, raw `^`), not even inside `.math`/`code` spans.
-- Radii family: code/chip 5, callout/control 8, card 12, panel 16. No shadow on inline elements. Consistent paddings across sibling blocks.
-
-## Tables (canonical)
-- Wrapper: `margin: 14px 0; border: 1px solid rgba(0,0,0,0.12); border-radius: 0; overflow-x: auto;`
-- `table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 1.5; }`
-- `th, td { padding: 8px 12px; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(0,0,0,0.10); }` — horizontal hairlines only, **no vertical cell borders**, outer wrapper border only.
-- `th { background: rgba(36,36,35,0.06); font-weight: 500; color: #3A3A38; }`; last row no bottom border.
-- **Numeric columns**: add `class="num"` to BOTH `th` and `td` with `text-align: right; font-variant-numeric: tabular-nums;` — header must align with its numbers.
-- Menu-style lists (prices/items): no grid box, no header fill — a single-column list with dotted leaders `Name ····· Price` (flex: name, dotted flex-1 border-bottom, price right, `white-space: nowrap`; use `&nbsp;` before `Kč`/units).
-
-## Fonts (offline, always real Crimson/DM Sans/DM Mono)
-This system ships the real font files in `design/flowr/assets/fonts/` and `design/flowr/tokens.css` declares `@font-face` for Crimson Text (400/600/700 upright + italic, latin + latin-ext), DM Sans and DM Mono plus all CSS variables. **Every HTML document must load them** — in `<head>`:
-```html
-<link rel="stylesheet" href="../../../design/flowr/tokens.css">
-```
-(relative path when the HTML is at `assets/documents/<slug>/document.html`; adjust `../` depth if saved elsewhere). Do not rely on Google Fonts links alone and never ship with fallback fonts: verify with `design_check` that Crimson Text and DM Sans loaded, and check the exported PDF embeds them.
-
-## Component recipes
-- **Table** — see above.
-- **Callout**: surface, border `1px rule-12`, radius 8, padding `10px 14px`; label `12px` weight 500 accent sentence case (uppercase turns `0!` into `0I`); body `14.5px / 1.5` color `#3A3A38`.
-- **Cards grid**: 2 columns, `gap: 12px`, `align-items: start`; card padding `10px 14px`; card title Crimson 17px (h3 `margin: 0 0 4px`), body 14px `#5A5A58`.
-- **Metric/stat**: Crimson 26–30px numeral `line-height: 1`, label 11px 500 `#6D6D6A` sentence case, one line — don't split compound labels across two lines awkwardly.
-- **Checklist**: 16–18px square radius 4, border `1.5px rule-15`; checked = ink fill with white tick (blue only if interactive in UI).
-
-## Do / Don't
-- Do default to this light mono system for PDFs; switch only when the user asks
-- Do keep weights at 400 body / 500 headings / 600 strong (same as dark — never heavier in light)
-- Do keep titles clean: H1 + optional deck, no kicker row, no duplicate title in header/footer
-- Do put the footer in flow inside the sheet frame and prove zero overflow with `design_check`
-- Do use Crimson for every heading, DM Sans for all non-code text, DM Mono for code only
-- Do separate sections with space; one `hr` between sections at most; never underline headings
-- Do typeset math as HTML/CSS — zero TeX commands or `$` in the output
-- Don't use `#E9E9EC`/cool blue-greys for header fills, don't use red for anything but danger, don't use blue for non-interactive marks
-- Don't use bold Crimson (600/700), don't use weights above 600, don't use `#9A9A97` for text
-
-## Voice
-Plain, direct, calm. Labels are nouns ("Plan & Tasks", "Terminal"); hints are one short sentence without exclamation marks. No filler adjectives, no meta intro that repeats the heading.
+## Design pages (board) mapping
+Same roles, canvas fontFamily mapping: display → `"serif"`, body → `"sans"`, mono → `"mono"`. `design_tokens` returns the live values; `add_components` is themed (primary button blue, secondary bone-10 no stroke, cards flat surface + hairline radius 12, pills radius 6–8, inputs radius 8 with rule-15 hairline). Backgrounds are a `ground` `#141413` rect covering the frame.

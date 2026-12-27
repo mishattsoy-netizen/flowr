@@ -1,10 +1,10 @@
 /**
- * UI-kit components for design pages — themed by the vault's design system (designTheme.ts).
- * Every colour, radius, weight and font comes from the design system tokens (default `flowr`),
- * so a design page, an HTML/PDF and an interactive page built from the same system match.
- * Components are groups of ordinary editable shapes.
+ * UI-kit components for design pages — themed by the vault's design system (designTheme.ts; the
+ * default `flowr` system is the running Flowr app: dark ground, blue action buttons, neutral
+ * bone-10 buttons without strokes, flat mono cards, rounded-square pills, Libertinus headings +
+ * DM Sans everything else). Components are groups of ordinary editable shapes.
  */
-import type { EditorBlock, CanvasStyleExt } from '@/data/store.types';
+import type { EditorBlock } from '@/data/store.types';
 import { agentId, buildShapeEntry, nextZ, type AgentPage, type ShapeInput, type ShapeHitResult } from './agentOps';
 import type { CanvasTheme } from './designTheme';
 
@@ -22,7 +22,8 @@ export interface ComponentInput {
   text?: string;
   /** Button / card URL — clickable in exports (and ctrl/cmd-click on the board). */
   link?: string;
-  variant?: 'primary' | 'accent' | 'secondary' | 'ghost' | 'light' | 'dark';
+  /** primary = brand-blue action (default); secondary = bone-10 fill no stroke; ghost; light (surface); outline; dark (surface-strong); accent (rare). */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'light' | 'outline' | 'dark' | 'accent';
   size?: 'sm' | 'md' | 'lg';
   /** Navbar links / tab labels. */
   items?: string[];
@@ -32,7 +33,7 @@ export interface ComponentInput {
   accent?: string;
   surface?: string;
   ink?: string;
-  /** Soft shadow (the system keeps cards flat; only mockup frames may use one). */
+  /** Soft shadow (the system keeps cards flat; only popup-like frames may use one). */
   shadow?: boolean;
   radius?: number;
   disabled?: boolean;
@@ -61,32 +62,18 @@ function makePush(page: AgentPage, zStart: number): { push: (i: ShapeInput) => S
   };
 }
 
-function palette(t: CanvasTheme, input: ComponentInput) {
-  return {
-    accent: input.accent ?? t.colors.accent,
-    onAccent: input.accent ? t.colors.onAccent : t.colors.onAccent,
-    surface: input.surface ?? t.colors.surface,
-    ground: t.colors.ground,
-    ink: input.ink ?? t.colors.ink,
-    ink90: t.colors.ink90,
-    ink70: t.colors.ink70,
-    ink60: t.colors.ink60,
-    rule: t.colors.rule12,
-    ruleStrong: t.colors.rule15,
-    headerFill: t.colors.headerFill,
-    blue: t.colors.blue,
-  };
-}
-
 export function buildComponent(page: AgentPage, input: ComponentInput, t: CanvasTheme): ComponentResult {
   if (!COMPONENT_TYPES.includes(input.type)) throw new Error(`Unknown component "${String(input.type)}" — one of: ${COMPONENT_TYPES.join(', ')}.`);
   if (typeof input.x !== 'number' || typeof input.y !== 'number') throw new Error('Component needs numeric x and y.');
   const groupId = agentId('g');
   const { push } = makePush(page, nextZ(page));
   const ids: string[] = [];
-  const p = palette(t, input);
   const before = page.shapes.length;
-  const W = { body: t.weights.body, heading: t.weights.heading, strong: t.weights.strong, label: t.weights.label };
+  const C = t.colors;
+  const surfaceOverride = input.surface;
+  const inkOverride = input.ink;
+  const accentColor = input.accent ?? C.accent;
+  const W = { body: t.weights.body, medium: t.weights.medium, heading: t.weights.heading, strong: t.weights.strong, label: t.weights.label };
   const F = t.fonts;
   const R = t.radii;
   let bounds: ComponentResult['bounds'];
@@ -100,23 +87,34 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
   switch (input.type) {
     case 'button': {
       const size = input.size ?? 'md';
-      const h = input.height ?? (size === 'sm' ? 36 : size === 'lg' ? 52 : 44);
-      const fs = input.fontSize ?? (size === 'sm' ? 13 : size === 'lg' ? 16 : 14);
+      const h = input.height ?? (size === 'sm' ? 32 : size === 'lg' ? 44 : 36);
+      const fs = input.fontSize ?? (size === 'sm' ? 12 : size === 'lg' ? 15 : 14);
       const label = input.text ?? 'Button';
-      const padX = size === 'sm' ? 16 : size === 'lg' ? 26 : 20;
-      const w = input.width ?? Math.max(88, Math.ceil(label.length * fs * 0.56 + padX * 2));
-      // Primary = system ink (mono, like the Flowr app); accent is the one-moment colour — use `accent` only when the page wants the accent on a CTA.
+      const padX = size === 'sm' ? 12 : size === 'lg' ? 28 : 16;
+      const w = input.width ?? Math.max(76, Math.ceil(label.length * fs * 0.56 + padX * 2));
       const variant = input.variant ?? 'primary';
-      const inkFill = t.theme === 'dark' ? t.colors.ink : t.colors.ink;
-      const inkText = t.theme === 'dark' ? t.colors.ground : t.colors.surface;
-      const fill = variant === 'primary' ? inkFill : variant === 'accent' ? p.accent : variant === 'light' ? p.surface : variant === 'secondary' ? t.colors.surfaceStrong : 'transparent';
-      const textColor = variant === 'primary' ? inkText : variant === 'accent' ? t.colors.onAccent : p.ink;
-      const stroke = variant === 'secondary' || variant === 'light' ? p.rule : variant === 'ghost' ? p.ruleStrong : 'transparent';
+      const fill =
+        variant === 'primary' ? C.blue
+          : variant === 'accent' ? accentColor
+            : variant === 'secondary' ? C.rule10
+              : variant === 'dark' ? C.surfaceStrong
+                : variant === 'light' ? (surfaceOverride ?? C.surface)
+                  : 'transparent';
+      const textColor =
+        variant === 'primary' ? C.onBlue
+          : variant === 'accent' ? C.onAccent
+            : variant === 'ghost' ? C.ink70
+              : (inkOverride ?? C.ink);
+      const stroke =
+        variant === 'outline' ? C.rule15
+          : variant === 'light' ? C.rule10
+            : 'transparent';
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h,
         fill, fillOpacity: fill === 'transparent' ? 0 : 1,
-        stroke, strokeWidth: 1, cornerRadius: input.radius ?? R.control,
-        text: label, fontSize: fs, fontFamily: F.body, fontWeight: W.strong, textColor,
+        stroke, strokeWidth: 1,
+        cornerRadius: input.radius ?? (size === 'sm' ? R.chip : size === 'lg' ? R.card : R.control),
+        text: label, fontSize: fs, fontFamily: F.body, fontWeight: W.medium, textColor,
         opacity: input.disabled ? 0.45 : 1,
         link: input.link,
         shadow: input.shadow ?? false,
@@ -125,15 +123,15 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
       break;
     }
     case 'input': {
-      const h = input.height ?? 44;
-      const w = input.width ?? 320;
+      const h = input.height ?? 36;
+      const w = input.width ?? 280;
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h,
-        fill: input.surface ?? p.ground, fillOpacity: 1,
-        stroke: p.ruleStrong, strokeWidth: 1, cornerRadius: input.radius ?? R.control,
+        fill: C.ground, fillOpacity: 0,
+        stroke: C.rule15, strokeWidth: 1, cornerRadius: input.radius ?? R.control,
         text: input.text ?? 'Placeholder', fontSize: input.fontSize ?? 14, fontFamily: F.body, fontWeight: W.body,
         textAlign: 'left', verticalAlign: 'middle',
-        textColor: input.text ? p.ink : p.ink60,
+        textColor: input.text ? (inkOverride ?? C.ink) : C.ink30,
         link: input.link, shadow: false,
         opacity: input.disabled ? 0.5 : 1,
       });
@@ -143,14 +141,12 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
     case 'card': {
       const w = input.width ?? 360;
       const h = input.height ?? 200;
-      const dark = input.variant === 'dark' || t.theme === 'dark';
-      const bg = input.surface ?? (dark ? t.colors.surfaceStrong : p.surface);
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h,
-        fill: bg, fillOpacity: 1,
-        stroke: p.rule, strokeWidth: 1, cornerRadius: input.radius ?? R.card,
-        text: input.text, fontSize: input.fontSize ?? t.heading.h3, fontFamily: F.display, fontWeight: W.heading,
-        textAlign: 'left', verticalAlign: 'top', textColor: input.ink ?? (dark ? t.colors.ink : t.colors.ink),
+        fill: surfaceOverride ?? C.surface, fillOpacity: 1,
+        stroke: C.rule10, strokeWidth: 1, cornerRadius: input.radius ?? R.card,
+        text: input.text, fontSize: input.fontSize ?? 18, fontFamily: F.display, fontWeight: W.heading,
+        textAlign: 'left', verticalAlign: 'top', textColor: inkOverride ?? C.ink,
         link: input.link, shadow: input.shadow ?? false,
       });
       bounds = { x: input.x, y: input.y, width: w, height: h };
@@ -159,29 +155,24 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
     case 'navbar': {
       const w = input.width ?? 1200;
       const h = input.height ?? 64;
-      const items = input.items?.length ? input.items : ['Product', 'Pricing', 'Docs'];
+      const items = input.items?.length ? input.items : ['Product', 'Templates', 'Pricing'];
       const brand = input.text ?? 'Brand';
-      const dark = input.variant === 'dark' || t.theme === 'dark';
-      const bg = dark ? t.colors.surfaceStrong : p.ground;
-      const text = p.ink;
-      add({ kind: 'rect', x: input.x, y: input.y, width: w, height: h, fill: bg, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
-      // hairline under the bar
-      add({ kind: 'rect', x: input.x, y: input.y + h - 1, width: w, height: 1, fill: p.ruleStrong, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
-      // brand mark: small ink square with accent dot? keep mono: ink square + brand name in display serif
-      add({ kind: 'rect', x: input.x + 24, y: input.y + (h - 24) / 2, width: 24, height: 24, fill: p.ink, fillOpacity: 1, stroke: 'transparent', cornerRadius: R.chip });
-      add({ type: 'text', x: input.x + 58, y: input.y + (h - 24) / 2, text: brand, fontSize: 20, fontFamily: F.display, fontWeight: W.heading, textColor: text });
+      add({ kind: 'rect', x: input.x, y: input.y, width: w, height: h, fill: surfaceOverride ?? C.ground, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
+      add({ kind: 'rect', x: input.x, y: input.y + h - 1, width: w, height: 1, fill: C.rule10, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
+      // Brand mark: small rounded-square in the action blue + wordmark in Libertinus Serif.
+      add({ kind: 'rect', x: input.x + 24, y: input.y + (h - 26) / 2, width: 26, height: 26, fill: C.blue, fillOpacity: 1, stroke: 'transparent', cornerRadius: R.chip });
+      add({ type: 'text', x: input.x + 60, y: input.y + (h - 24) / 2, text: brand, fontSize: 20, fontFamily: F.display, fontWeight: W.heading, textColor: inkOverride ?? C.ink });
       const ctaW = 104;
       let nx = input.x + w - 24 - ctaW - 28 - items.length * 76;
       for (const it of items) {
-        add({ type: 'text', x: nx, y: input.y + (h - 19) / 2, text: it, fontSize: 14, fontFamily: F.body, fontWeight: W.body, textColor: p.ink70 });
+        add({ type: 'text', x: nx, y: input.y + (h - 19) / 2, text: it, fontSize: 14, fontFamily: F.body, fontWeight: W.body, textColor: C.ink70 });
         nx += 76;
       }
-      // CTA button (primary, system-style)
       const ctaH = 34;
       add({
         kind: 'rect', x: input.x + w - 24 - ctaW, y: input.y + (h - ctaH) / 2, width: ctaW, height: ctaH,
-        fill: p.ink, fillOpacity: 1, stroke: 'transparent', cornerRadius: R.control,
-        text: 'Get started', fontSize: 13, fontFamily: F.body, fontWeight: W.strong, textColor: t.theme === 'dark' ? t.colors.ground : t.colors.surface,
+        fill: C.blue, fillOpacity: 1, stroke: 'transparent', cornerRadius: R.control,
+        text: 'Get started', fontSize: 13, fontFamily: F.body, fontWeight: W.medium, textColor: C.onBlue,
         link: input.link,
       });
       bounds = { x: input.x, y: input.y, width: w, height: h };
@@ -193,19 +184,19 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
       const chrome = 44;
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h,
-        fill: p.surface, fillOpacity: 1, stroke: p.ruleStrong, strokeWidth: 1,
-        cornerRadius: input.radius ?? R.panel, shadow: input.shadow ?? false,
+        fill: C.ground, fillOpacity: 1, stroke: C.rule12, strokeWidth: 1,
+        cornerRadius: input.radius ?? R.card, shadow: input.shadow ?? false,
       });
-      add({ kind: 'rect', x: input.x + 1, y: input.y + 1, width: w - 2, height: chrome, fill: t.colors.surfaceStrong, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
-      add({ kind: 'rect', x: input.x + 1, y: input.y + chrome, width: w - 2, height: 1, fill: p.rule, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
+      add({ kind: 'rect', x: input.x + 1, y: input.y + 1, width: w - 2, height: chrome, fill: C.panel, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
+      add({ kind: 'rect', x: input.x + 1, y: input.y + chrome, width: w - 2, height: 1, fill: C.rule10, fillOpacity: 1, stroke: 'transparent', cornerRadius: 0 });
       for (let i = 0; i < 3; i++) {
-        add({ kind: 'ellipse', x: input.x + 18 + i * 18, y: input.y + chrome / 2 - 5, width: 10, height: 10, fill: p.ruleStrong, fillOpacity: 1, stroke: 'transparent' });
+        add({ kind: 'ellipse', x: input.x + 18 + i * 18, y: input.y + chrome / 2 - 5, width: 10, height: 10, fill: C.ink30, fillOpacity: 1, stroke: 'transparent' });
       }
       const urlW = Math.min(420, Math.max(220, Math.floor(w * 0.34)));
       add({
         kind: 'rect', x: input.x + Math.floor((w - urlW) / 2), y: input.y + chrome / 2 - 13, width: urlW, height: 26,
-        fill: p.ground, fillOpacity: 1, stroke: p.rule, strokeWidth: 1, cornerRadius: R.chip,
-        text: input.text ?? 'https://flowr.local', fontSize: 12, fontFamily: F.mono, fontWeight: W.body, textAlign: 'center', textColor: p.ink60,
+        fill: C.rule06, fillOpacity: 1, stroke: 'transparent', cornerRadius: R.chip,
+        text: input.text ?? 'https://flowr.local', fontSize: 12, fontFamily: F.mono, fontWeight: W.body, textAlign: 'center', textColor: C.ink60,
       });
       bounds = { x: input.x, y: input.y, width: w, height: h };
       inner = { x: input.x + 1, y: input.y + chrome + 1, width: w - 2, height: h - chrome - 2 };
@@ -215,27 +206,27 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
       const w = input.width ?? 390;
       const h = input.height ?? 844;
       const bezel = 10;
-      const radius = input.radius ?? 44;
+      const radius = input.radius ?? R.sheet;
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h,
-        fill: p.ink, fillOpacity: 1, stroke: 'transparent', strokeWidth: 1,
+        fill: C.appDark, fillOpacity: 1, stroke: 'transparent', strokeWidth: 1,
         cornerRadius: radius, shadow: input.shadow ?? false,
       });
-      add({ kind: 'rect', x: input.x + bezel, y: input.y + bezel, width: w - bezel * 2, height: h - bezel * 2, fill: p.ground, fillOpacity: 1, stroke: 'transparent', cornerRadius: Math.max(0, radius - bezel) });
-      const notchW = 104;
-      add({ kind: 'pill', x: input.x + Math.floor((w - notchW) / 2), y: input.y + bezel + 10, width: notchW, height: 28, fill: p.ink, fillOpacity: 1, stroke: 'transparent' });
-      add({ type: 'text', x: input.x + 30, y: input.y + bezel + 15, text: input.text ?? '9:41', fontSize: 14, fontFamily: F.body, fontWeight: W.strong, textColor: p.ink });
+      add({ kind: 'rect', x: input.x + bezel, y: input.y + bezel, width: w - bezel * 2, height: h - bezel * 2, fill: C.ground, fillOpacity: 1, stroke: 'transparent', cornerRadius: Math.max(0, radius - bezel) });
+      const notchW = 100;
+      add({ kind: 'pill', x: input.x + Math.floor((w - notchW) / 2), y: input.y + bezel + 10, width: notchW, height: 26, fill: C.appDark, fillOpacity: 1, stroke: 'transparent' });
+      add({ type: 'text', x: input.x + 30, y: input.y + bezel + 12, text: input.text ?? '9:41', fontSize: 14, fontFamily: F.body, fontWeight: W.medium, textColor: C.ink });
       bounds = { x: input.x, y: input.y, width: w, height: h };
-      inner = { x: input.x + bezel + 16, y: input.y + bezel + 56, width: w - (bezel + 16) * 2, height: h - bezel * 2 - 88 };
+      inner = { x: input.x + bezel + 16, y: input.y + bezel + 54, width: w - (bezel + 16) * 2, height: h - bezel * 2 - 84 };
       break;
     }
     case 'toggle': {
       const on = input.variant !== 'secondary';
-      const w = input.width ?? 48;
-      const h = input.height ?? 26;
-      add({ kind: 'pill', x: input.x, y: input.y, width: w, height: h, fill: on ? p.ink : p.ruleStrong, fillOpacity: 1, stroke: on ? 'transparent' : p.ruleStrong, strokeWidth: 1 });
-      add({ kind: 'ellipse', x: on ? input.x + w - h + 3 : input.x + 3, y: input.y + 3, width: h - 6, height: h - 6, fill: p.surface, fillOpacity: 1, stroke: 'transparent' });
-      if (input.text?.trim()) add({ type: 'text', x: input.x + w + 10, y: input.y + (h - 20) / 2, text: input.text, fontSize: 14, fontFamily: F.body, fontWeight: W.body, textColor: p.ink70 });
+      const w = input.width ?? 38;
+      const h = input.height ?? 22;
+      add({ kind: 'pill', x: input.x, y: input.y, width: w, height: h, fill: on ? C.blue : C.rule15, fillOpacity: 1, stroke: 'transparent' });
+      add({ kind: 'ellipse', x: on ? input.x + w - h + 2 : input.x + 2, y: input.y + 2, width: h - 4, height: h - 4, fill: '#ffffff', fillOpacity: 1, stroke: 'transparent' });
+      if (input.text?.trim()) add({ type: 'text', x: input.x + w + 10, y: input.y + (h - 19) / 2, text: input.text, fontSize: 14, fontFamily: F.body, fontWeight: W.body, textColor: C.ink70 });
       bounds = { x: input.x, y: input.y, width: w + (input.text ? 10 + input.text.length * 8 : 0), height: h };
       break;
     }
@@ -245,8 +236,8 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
       const initials = (input.text ?? 'FL').slice(0, 3).toUpperCase();
       add({
         kind: 'ellipse', x: input.x, y: input.y, width: d, height: h,
-        fill: input.surface ?? p.headerFill, fillOpacity: 1, stroke: p.rule, strokeWidth: 1,
-        text: initials, fontSize: input.fontSize ?? Math.round(Math.min(d, h) * 0.36), fontFamily: F.body, fontWeight: W.strong, textColor: p.ink, link: input.link,
+        fill: surfaceOverride ?? C.headerFill, fillOpacity: 1, stroke: 'transparent',
+        text: initials, fontSize: input.fontSize ?? Math.round(Math.min(d, h) * 0.36), fontFamily: F.body, fontWeight: W.strong, textColor: inkOverride ?? C.ink, link: input.link,
       });
       bounds = { x: input.x, y: input.y, width: d, height: h };
       break;
@@ -254,14 +245,16 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
     case 'chip': {
       const label = input.text ?? 'Chip';
       const fs = input.fontSize ?? 12;
-      const h = input.height ?? (input.size === 'sm' ? 24 : 28);
+      const h = input.height ?? (input.size === 'sm' ? 22 : 24);
       const w = input.width ?? Math.ceil(label.length * fs * 0.56 + 20);
       const variant = input.variant ?? 'light';
-      const fill = variant === 'primary' ? p.accent : variant === 'dark' ? p.headerFill : variant === 'ghost' ? 'transparent' : t.theme === 'dark' ? p.headerFill : p.ground;
-      const color = variant === 'primary' ? t.colors.onAccent : p.ink90;
+      // Rounded-square pills (radius 6). primary/accent = the selected blue pill; ghost = hairline outline; light/default = rule-06 fill, no stroke.
+      const selected = variant === 'primary' || variant === 'accent';
+      const fill = selected ? C.blueSoft : variant === 'ghost' || variant === 'outline' ? 'transparent' : C.rule06;
+      const color = selected ? (inkOverride ?? C.ink) : (inkOverride ?? C.ink90);
       add({
         kind: 'rect', x: input.x, y: input.y, width: w, height: h, fill, fillOpacity: fill === 'transparent' ? 0 : 1,
-        stroke: variant === 'primary' ? 'transparent' : p.rule, strokeWidth: 1, cornerRadius: input.radius ?? R.chip,
+        stroke: selected ? C.blue : variant === 'ghost' || variant === 'outline' ? C.rule10 : 'transparent', strokeWidth: 1, cornerRadius: input.radius ?? R.chip,
         text: label, fontSize: fs, fontFamily: F.body, fontWeight: W.label, textColor: color, link: input.link,
       });
       bounds = { x: input.x, y: input.y, width: w, height: h };
@@ -272,12 +265,12 @@ export function buildComponent(page: AgentPage, input: ComponentInput, t: Canvas
       const active = Math.max(0, Math.min(items.length - 1, input.active ?? 0));
       const fs = input.fontSize ?? 13;
       const w = input.width ?? items.reduce((s, tx) => s + Math.ceil(tx.length * fs * 0.56 + 26), 0) + 8;
-      const h = input.height ?? 38;
-      add({ kind: 'rect', x: input.x, y: input.y, width: w, height: h, fill: t.colors.surfaceStrong, fillOpacity: 1, stroke: 'transparent', cornerRadius: input.radius ?? R.control });
+      const h = input.height ?? 34;
+      add({ kind: 'rect', x: input.x, y: input.y, width: w, height: h, fill: C.rule06, fillOpacity: 1, stroke: 'transparent', cornerRadius: input.radius ?? R.strip });
       const cell = (w - 8) / items.length;
-      add({ kind: 'rect', x: input.x + 4 + active * cell, y: input.y + 4, width: cell, height: h - 8, fill: p.surface, fillOpacity: 1, stroke: p.rule, strokeWidth: 1, cornerRadius: Math.max(0, (input.radius ?? R.control) - 3) });
+      add({ kind: 'rect', x: input.x + 4 + active * cell, y: input.y + 4, width: cell, height: h - 8, fill: C.rule12, fillOpacity: 1, stroke: 'transparent', cornerRadius: Math.max(R.chip, (input.radius ?? R.strip) - 2) });
       items.forEach((label, i) => {
-        add({ type: 'text', x: input.x + 4 + i * cell, y: input.y + (h - 18) / 2, width: cell, text: label, fontSize: fs, fontFamily: F.body, fontWeight: i === active ? W.strong : W.body, textColor: i === active ? p.ink : p.ink60, textAlign: 'center' });
+        add({ type: 'text', x: input.x + 4 + i * cell, y: input.y + (h - 18) / 2, width: cell, text: label, fontSize: fs, fontFamily: F.body, fontWeight: i === active ? W.medium : W.body, textColor: i === active ? C.ink : C.ink60, textAlign: 'center' });
       });
       bounds = { x: input.x, y: input.y, width: w, height: h };
       break;

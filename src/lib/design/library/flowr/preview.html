@@ -1,65 +1,102 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flowr — light mono (default) style tile</title>
+<title>Flowr — app system (dark default) style tile</title>
 <base href="../../../design/flowr/">
 <link rel="stylesheet" href="tokens.css">
 <style>
-  * { box-sizing:border-box; }
-  body { margin:0; padding:28px 32px; background:var(--fr-ground); color:var(--fr-ink); font-family:var(--fr-font-body); font-weight:400; font-size:16px; line-height:1.5; letter-spacing:-0.005em; }
-  .wrap { max-width:700px; }
-  h1 { font-family:var(--fr-font-display); font-weight:500; font-size:30px; line-height:1.18; letter-spacing:-0.01em; margin:0 0 6px; }
-  h2 { font-family:var(--fr-font-display); font-weight:500; font-size:21px; line-height:1.26; margin:22px 0 8px; }
-  h3 { font-family:var(--fr-font-display); font-weight:500; font-size:17px; line-height:1.34; margin:14px 0 6px; }
-  p { margin:0 0 10px; }
-  strong { font-weight:600; }
-  code { font-family:var(--fr-font-mono); font-size:.86em; background:var(--fr-header-fill); border:1px solid var(--fr-rule-10); border-radius:5px; padding:1px 5px; }
-  pre { margin:12px 0; padding:11px 14px; background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; font-family:var(--fr-font-mono); font-size:13px; line-height:1.55; }
-  hr { border:0; border-top:1px solid var(--fr-rule-12); margin:24px 0; }
-  .card { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; padding:10px 14px; margin:12px 0; }
-  .callout { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-left:3px solid var(--fr-accent); border-radius:8px; padding:10px 14px; margin:12px 0; }
-  .callout .label { color:var(--fr-accent); font-weight:500; font-size:12px; margin-bottom:2px; }
-  .formula { background:var(--fr-surface); border:1px solid var(--fr-rule-12); border-radius:12px; padding:10px 16px; margin:10px 0 12px; font-family:var(--fr-font-display); font-size:20px; text-align:center; white-space:nowrap; }
-  .tw { margin:14px 0; border:1px solid var(--fr-rule-12); }
-  table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; line-height:1.5; }
-  th, td { padding:8px 12px; text-align:left; vertical-align:top; border-bottom:1px solid var(--fr-rule-10); }
-  th { background:var(--fr-header-fill); font-weight:500; color:#3A3A38; }
-  tbody tr:last-child td { border-bottom:0; }
-  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  .swatches { display:flex; gap:6px; flex-wrap:wrap; }
-  .sw { width:86px; border:1px solid var(--fr-rule-10); border-radius:8px; overflow:hidden; background:var(--fr-surface); }
-  .sw i { display:block; height:26px; }
-  .sw b { display:block; font:500 10px var(--fr-font-body); color:#5A5A58; padding:3px 6px; }
-  .row { display:flex; gap:12px; align-items:flex-start; }
-  .row > .card { flex:1; }
-  .foot { display:flex; justify-content:space-between; border-top:1px solid var(--fr-rule-12); padding-top:6px; margin-top:18px; font-size:11px; color:#6D6D6A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px; background: var(--fr-ground); color: var(--fr-ink); font-family: var(--fr-font-body); font-weight: 400; font-size: 16px; line-height: 1.55; letter-spacing: -0.005em; }
+  .wrap { max-width: 720px; }
+  h1 { font-family: var(--fr-font-display); font-weight: 400; font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-family: var(--fr-font-display); font-weight: 400; font-size: 22px; line-height: 1.3; margin: 24px 0 8px; }
+  h3 { font-family: var(--fr-font-display); font-weight: 400; font-size: 18px; line-height: 1.35; margin: 16px 0 6px; }
+  p { margin: 0 0 10px; }
+  strong { font-weight: 600; } .muted { color: var(--fr-bone-70); } .meta { color: var(--fr-bone-60); font-size: 12px; }
+  a { color: var(--fr-brand-blue); text-decoration: none; } a:hover { text-decoration: underline; }
+  code { font-family: var(--fr-font-mono); font-size: 13px; background: var(--fr-rule-06); border-radius: 4px; padding: 1px 5px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  .btn { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 8px; font: 500 14px var(--fr-font-body); border: 0; cursor: pointer; }
+  .btn-primary { background: var(--fr-brand-blue); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 1px 2px rgba(0,0,0,.26); }
+  .btn-secondary { background: rgba(233,233,226,.10); color: var(--fr-ink); }
+  .btn-ghost { background: transparent; color: var(--fr-bone-70); }
+  .btn-accent { background: var(--fr-accent); color: var(--fr-on-accent); height: 28px; padding: 0 12px; font-size: 12px; font-weight: 600; }
+  .btn-danger { background: var(--fr-danger); color: #fff; }
+  .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 6px; background: var(--fr-rule-06); color: var(--fr-bone-90); font: 500 12px var(--fr-font-body); }
+  .pill.selected { background: rgba(42,120,214,.22); color: var(--fr-ink); box-shadow: inset 0 0 0 1px var(--fr-brand-blue); }
+  .tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--fr-rule-06); }
+  .tab { height: 26px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; font: 500 13px var(--fr-font-body); color: var(--fr-bone-60); }
+  .tab.on { background: var(--fr-rule-12); color: var(--fr-ink); }
+  .card { background: var(--fr-surface); border: 1px solid var(--fr-rule-10); border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
+  .nested { background: var(--fr-surface-strong); border: 1px solid var(--fr-rule-10); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+  input[type=text] { height: 36px; width: 260px; border-radius: 8px; border: 1px solid var(--fr-rule-15); background: transparent; color: var(--fr-ink); padding: 0 12px; font: 400 14px var(--fr-font-body); outline: none; }
+  input[type=text]::placeholder { color: var(--fr-bone-30); }
+  .search { background: var(--fr-rule-02); border-color: var(--fr-rule-10); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--fr-rule-10); }
+  th { background: var(--fr-header-fill); font-weight: 500; color: var(--fr-bone-90); }
+  td.num, th.num { text-align: right; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .check { display: flex; gap: 10px; align-items: center; margin: 6px 0; font-size: 14px; }
+  .box { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--fr-bone-30); display: inline-flex; align-items: center; justify-content: center; }
+  .box.on { background: var(--fr-brand-blue); border-color: var(--fr-brand-blue); color: #fff; font-size: 12px; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sw { width: 96px; border: 1px solid var(--fr-rule-10); border-radius: 8px; overflow: hidden; background: var(--fr-surface); }
+  .sw i { display: block; height: 28px; } .sw b { display: block; font: 500 11px var(--fr-font-body); color: var(--fr-bone-70); padding: 3px 6px; }
+  .foot { border-top: 1px solid var(--fr-rule-10); margin-top: 20px; padding-top: 8px; font-size: 11px; color: var(--fr-bone-60); }
 </style></head>
 <body><div class="wrap">
-  <h1>Light paper, quiet weights</h1>
-  <p>Flowr light mono is the default document look. Crimson headings at 500, DM Sans body at 400 — same weights as dark, never heavier — DM Mono for code. Load <code>tokens.css</code> for local fonts.</p>
-  <div class="formula"><i>n</i>! = <i>n</i> · (<i>n</i>−1) · (<i>n</i>−2) · … · 2 · 1</div>
-  <h2>Rules separate sections</h2>
-  <p>No line under headings; a single 24px hairline sits between sections only. Paragraphs 16px/1.5, lists 1.45 with 6px gaps.</p>
-  <div class="tw"><table>
-    <thead><tr><th>Item</th><th class="num">Value</th></tr></thead>
-    <tbody><tr><td>Design bundle</td><td class="num">12 skills</td></tr><tr><td>Design systems</td><td class="num">6 shipped</td></tr></tbody>
-  </table></div>
-  <div class="row">
-    <div class="card"><h3 style="margin-top:0">Cards hug content</h3><p style="margin:0;color:#5A5A58;font-size:14px">align-items: start — no stretched dead space, 10px 14px padding, radius 12.</p></div>
-    <div class="callout"><div class="label">One accent moment per page</div><p style="margin:0;font-size:14.5px;color:#3A3A38">Accent #E85A1F once; blue #2A78D6 only for links/actions.</p></div>
-  </div>
-  <h3>Code</h3>
-  <pre>$ design_check assets/documents/report/document.html
-RESULT: PASS — no issues</pre>
-  <hr>
-  <h2>Palette</h2>
+  <h1>Flowr app system</h1>
+  <p class="muted">Dark mono ground, serif headings, DM Sans for everything else, blue action buttons, flat cards, rare orange accent.</p>
+
+  <h2>Colour roles</h2>
   <div class="swatches">
-    <div class="sw"><i style="background:#F2F2F0"></i><b>ground</b></div>
-    <div class="sw"><i style="background:#F7F7F5"></i><b>surface</b></div>
-    <div class="sw"><i style="background:#E5E4E2"></i><b>header-fill</b></div>
-    <div class="sw"><i style="background:#242423"></i><b>ink</b></div>
-    <div class="sw"><i style="background:#6D6D6A"></i><b>bone-60</b></div>
-    <div class="sw"><i style="background:#E85A1F"></i><b>accent</b></div>
-    <div class="sw"><i style="background:#2A78D6"></i><b>blue</b></div>
+    <div class="sw"><i style="background:#141413"></i><b>ground #141413</b></div>
+    <div class="sw"><i style="background:#181817"></i><b>surface #181817</b></div>
+    <div class="sw"><i style="background:#1F1F1E"></i><b>nested #1F1F1E</b></div>
+    <div class="sw"><i style="background:#2A2A28"></i><b>panel #2A2A28</b></div>
+    <div class="sw"><i style="background:#eeeee8"></i><b>ink #eeeee8</b></div>
+    <div class="sw"><i style="background:#2A78D6"></i><b>blue #2A78D6</b></div>
+    <div class="sw"><i style="background:#e48921"></i><b>accent #e48921</b></div>
+    <div class="sw"><i style="background:#22C55E"></i><b>success</b></div>
+    <div class="sw"><i style="background:#D9A441"></i><b>warning</b></div>
+    <div class="sw"><i style="background:#CC3925"></i><b>danger</b></div>
   </div>
-  <div class="foot"><span>Flowr · default</span><span>Page 1 / 1</span></div>
+
+  <h2>Type</h2>
+  <h3>Libertinus Serif is for headings and titles only</h3>
+  <p>Every body, button, label and table cell is DM Sans. Secondary text drops to <span class="muted">bone-70</span>, meta to <span class="meta">bone-60</span>. Small headers are sentence case — never ALL CAPS.</p>
+
+  <h2>Buttons</h2>
+  <div class="row">
+    <button class="btn btn-primary">New page</button>
+    <button class="btn btn-secondary">Secondary</button>
+    <button class="btn btn-ghost">Ghost</button>
+    <button class="btn btn-accent">Accent</button>
+    <button class="btn btn-danger">Delete</button>
+  </div>
+  <div class="row">
+    <span class="pill">Draft</span>
+    <span class="pill selected">Selected</span>
+    <span class="tabs"><span class="tab on">To do</span><span class="tab">In progress</span><span class="tab">Done</span></span>
+  </div>
+
+  <h2>Cards, inputs, tables, checklists</h2>
+  <div class="card">
+    <h3 style="margin-top:0">Design pages</h3>
+    <p class="muted" style="font-size:14px">Flat mono surface, hairline border, radius 12 — no shadow.</p>
+    <div class="nested">Nested block on surface-strong</div>
+  </div>
+  <div class="row"><input type="text" placeholder="Field placeholder"><input type="text" class="search" placeholder="Search…"></div>
+  <table>
+    <thead><tr><th>Object</th><th>Role</th><th class="num">Z</th></tr></thead>
+    <tbody>
+      <tr><td>12 shapes</td><td>Editable blocks</td><td class="num">1</td></tr>
+      <tr><td>3 text blocks</td><td>Copy</td><td class="num">2</td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:10px">
+    <div class="check"><span class="box on">✓</span> Export as SVG, PNG or PDF</div>
+    <div class="check"><span class="box"></span> Every colour comes from tokens.json</div>
+  </div>
+  <div class="foot">flowr · app system v6 · dark default · tokens.css</div>
 </div></body></html>

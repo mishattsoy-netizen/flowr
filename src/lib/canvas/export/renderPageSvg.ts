@@ -12,7 +12,7 @@ import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { buildArrowPaths, computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { resolveArrowStroke, arrowDashArray, DEFAULT_ARROW_STROKE } from '@/lib/canvas/arrowDraw';
 import { arrowheadStrokeWidth } from '@/lib/geometry/arrowheads';
-import { textFontCss } from '@/lib/canvas/textFonts';
+import { exportFontCss } from '@/lib/canvas/textFonts';
 import { effectiveLabelColor } from '@/lib/canvas/labelColor';
 import { iconPaths } from '@/lib/canvas/icons';
 import { gradientVector, shadowSpec } from '@/lib/canvas/effects';
@@ -63,10 +63,7 @@ const n2 = (n: number) => String(Math.round(n * 100) / 100);
 const isLinear = (b: EditorBlock) => b.type === 'shape' && ['arrow', 'line', 'freedraw'].includes(b.shapeKind ?? '');
 const isBoundLabel = (b: EditorBlock) => b.type === 'text' && !!b.containerId;
 const isHidden = (b: EditorBlock) => (b.canvasStyleExt?.opacity ?? 1) === 0;
-const fontStack = (family?: string | null) => {
-  const css = textFontCss(family);
-  return css === 'inherit' ? DEFAULT_FONT_STACK : css;
-};
+const fontStack = (family?: string | null) => exportFontCss(family);
 const linkOf = (b: EditorBlock): string | undefined => b.link || b.canvasStyleExt?.link || undefined;
 
 /** rgba()/hex → { color: '#rrggbb', opacity } for SVG flood-color/flood-opacity. */
