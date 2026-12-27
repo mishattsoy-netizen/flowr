@@ -420,7 +420,9 @@ describe('path escape rejection', () => {
     const up = await call('write_file', { path: '../../../../../../../../flowr-escape.txt', content: 'x' })
     expect(isError(up)).toBe(true)
     expect(errorOf(up)).toContain('outside the vault')
-    const abs = await call('write_file', { path: 'C:/Windows/flowr-escape.txt', content: 'x' })
+    // An absolute path outside the vault and home: Windows-style on Windows, POSIX root elsewhere.
+    const escapeAbs = process.platform === 'win32' ? 'C:/Windows/flowr-escape.txt' : '/flowr-escape.txt'
+    const abs = await call('write_file', { path: escapeAbs, content: 'x' })
     expect(isError(abs)).toBe(true)
     for (const p of ['.flowr/state/evil.json', '.git/hooks/evil', 'assets']) {
       expect(isError(await call('write_file', { path: p, content: 'x' }))).toBe(true)
