@@ -188,6 +188,23 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     .sort((a, c) => (a.b.zIndex ?? 0) - (c.b.zIndex ?? 0) || a.i - c.i)
     .map((x) => x.b);
 
+  // Arrow-label chips and label backings sit on the PAGE colour, not the canvas colour: find the
+  // first opaque un-stroked rect in z-order (the page background), else fall back to the canvas bg.
+  let pageBg: string | null = null;
+  for (const b of ordered) {
+    if (b.type !== 'shape' || isLinear(b) || isHidden(b)) continue;
+    const st = b.canvasStyleExt ?? {};
+    if (st.gradient) continue;
+    const kind = b.shapeKind ?? 'rect';
+    if (kind !== 'rect' && kind !== 'sticky') continue;
+    if (!st.fill || st.fill === 'transparent' || (st.fillOpacity ?? 0.15) < 0.9) continue;
+    const w = b.width ?? 0, h = b.height ?? 0;
+    if (w < 100 || h < 100) continue;
+    pageBg = resolveCanvasColor(st.fill) ?? st.fill;
+    break;
+  }
+  const chipBg = pageBg ?? background;
+
   const getRect = (id: string) => {
     const b = byId.get(id);
     return b ? { x: b.x ?? 0, y: b.y ?? 0, width: b.width ?? 0, height: b.height ?? 0 } : null;
@@ -327,7 +344,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
       const fontSize = label.fontSize ?? 16;
       const layout = layoutLabelOnPathPure(renderPts, fontSize, label.content ?? '', label.fontFamily);
       const color = resolveCanvasColor(label.canvasStyleExt?.stroke) ?? FALLBACK_TEXT;
-      parts.push(`<rect x="${n2(layout.x - 4)}" y="${n2(layout.y - 2)}" width="${n2(layout.width + 8)}" height="${n2(layout.height + 4)}" rx="6" fill="${esc(background)}"/>`);
+      parts.push(`<rect x="${n2(layout.x - 6)}" y="${n2(layout.y - 3)}" width="${n2(layout.width + 12)}" height="${n2(layout.height + 6)}" rx="4" fill="${esc(chipBg)}"/>`);
       parts.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, {
         fontSize, family: label.fontFamily, color, anchor: 'middle', fontWeight: label.fontWeight, letterSpacing: label.letterSpacing,
       }));

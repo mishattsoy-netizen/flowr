@@ -444,6 +444,8 @@ export interface ConnectOptions {
   startArrowhead?: ArrowheadType;
   endArrowhead?: ArrowheadType;
   waypoints?: [number, number][];
+  /** Colour of the label chip text (default light 'var(--bone-100)' for dark boards; pass the system ink on light pages). */
+  labelColor?: string;
   zIndex?: number;
 }
 
@@ -510,7 +512,7 @@ export function connectShapes(page: AgentPage, opts: ConnectOptions): { shapeId:
     page.shapes.push({
       id: labelId, type: 'text', content: opts.label, containerId: shapeId, x: 0, y: 0, width: 20, height: 26,
       fontSize: 16, textAlign: 'center', zIndex: (arrow.zIndex ?? 0) + 0.5,
-      canvasStyleExt: { stroke: 'var(--bone-100)' },
+      canvasStyleExt: { stroke: opts.labelColor ?? 'var(--bone-100)' },
     } as unknown as EditorBlock);
   }
   return { shapeId, labelId, bindings };

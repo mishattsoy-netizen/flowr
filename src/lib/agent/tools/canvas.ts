@@ -23,6 +23,7 @@ import {
   type UpdatePatch,
 } from '@/lib/canvas/agentOps'
 import { buildComponent, COMPONENT_TYPES, type ComponentInput } from '@/lib/canvas/uiKit'
+import { designTokensSheet, resolveDesignTheme } from '@/lib/canvas/designTheme'
 import { errorResult, str } from './util'
 
 /**
@@ -501,9 +502,10 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     name: 'add_components',
     description:
       'Add ready-made UI-kit components to a design page in ONE call — the fast way to build polished app/web mockups. ' +
-      'type: "button" (text, link, variant primary|secondary|ghost|light, size sm|md|lg), "input" (text = placeholder, link), "card" (text = title, variant dark|light, shadow), ' +
+      'type: "button" (text, link, variant primary|accent|secondary|ghost|light — primary = system ink, accent = the one accent-colour CTA, size sm|md|lg), "input" (text = placeholder, link), "card" (text = title, variant dark|light, shadow), ' +
       '"navbar" (text = brand, items = link labels, link = CTA url), "browser" (text = URL, returns inner content box), "phone" (text = status time, returns inner content box), ' +
       '"toggle" (text), "avatar" (text = initials), "chip" (text, variant), "tabs" (items, active). ' +
+      'Every component is styled from the vault design system tokens (default system = vault default, usually flowr; pass system to switch) — same colours/fonts/radii as PDFs and interactive pages. Override accent/surface/ink only if the user asks. ' +
       'Every component is built from editable shapes in one group. Use the returned bounds / inner box to place other objects; use link on buttons/cards (ctrl/cmd-click on the board, clickable in SVG/PDF).',
     parameters: {
       type: 'object',
@@ -512,6 +514,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       properties: {
         canvas: { type: 'string' },
         page: { type: 'string' },
+        system: { type: 'string', description: 'Optional design system slug (default: vault default, usually flowr).' },
         components: {
           type: 'array',
           items: {
@@ -533,7 +536,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     },
     capability: 'app',
     parallelSafe: false,
-    async execute(args) {
+    async execute(args, ctx) {
       const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
       if ('error' in loaded) return errorResult(loaded.error)
       const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
@@ -541,9 +544,16 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       const raw = Array.isArray(args.components) ? (args.components as ComponentInput[]) : []
       if (!raw.length) return errorResult('components must be a non-empty array of {type, x, y, …}.')
       try {
-        const results = raw.map((c) => buildComponent(page, c))
+        const vaultDir = ctx.vaultDir || repo.vaultDir
+        const theme = resolveDesignTheme(vaultDir, str(args, 'system') || undefined)
+        const results = raw.map((c) => buildComponent(page, c, theme))
         await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
-        return JSON.stringify({ ok: true, canvas: loaded.target.id, page: page.id, components: results })
+        return JSON.stringify({
+          ok: true, canvas: loaded.target.id, page: page.id,
+          system: theme.slug,
+          palette: { ground: theme.colors.ground, surface: theme.colors.surface, surfaceStrong: theme.colors.surfaceStrong, ink: theme.colors.ink, ink70: theme.colors.ink70, ink60: theme.colors.ink60, accent: theme.colors.accent, onAccent: theme.colors.onAccent, rule12: theme.colors.rule12, rule15: theme.colors.rule15, blue: theme.colors.blue, fonts: theme.fonts, radii: theme.radii },
+          components: results,
+        })
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : String(err))
       }
@@ -615,6 +625,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
         pathMode: { type: 'string', enum: ['elbow', 'curved'] },
         stroke: { type: 'string' }, strokeWidth: { type: 'number' },
         label: { type: 'string' },
+        labelColor: { type: 'string', description: 'Label text colour (default light, for dark pages — pass the system ink on light pages).' },
         startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
         waypoints: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
       },
@@ -634,6 +645,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
           stroke: typeof args.stroke === 'string' ? args.stroke : undefined,
           strokeWidth: asNumber(args.strokeWidth),
           label: typeof args.label === 'string' ? args.label : undefined,
+          labelColor: typeof args.labelColor === 'string' ? args.labelColor : undefined,
           startArrowhead: typeof args.startArrowhead === 'string' ? (args.startArrowhead as never) : undefined,
           endArrowhead: typeof args.endArrowhead === 'string' ? (args.endArrowhead as never) : undefined,
           waypoints: Array.isArray(args.waypoints) ? (args.waypoints as [number, number][]) : undefined,
@@ -789,6 +801,25 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     },
   }
 
+  const designTokensTool: ToolDef = {
+    name: 'design_tokens',
+    description:
+      'Read the vault design system as a compact token sheet for design pages: colour ROLES (ground, surface, ink, ink-90/70/60, rule-15/12/10/06, header-fill, accent, brand-blue, success/warning/danger) with exact values, font role → canvas fontFamily mapping (display/body/mono) + weights, type scale, radii, shadows and the system rules (e.g. one accent moment per page, no kicker above the title). ' +
+      'ALWAYS call this before composing a design page (default system is the vault default, usually flowr) — the same tokens drive PDFs and interactive pages, so the canvas matches them. Use the exact returned values in add_shapes.',
+    parameters: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'Optional design system slug (default: the vault default, e.g. flowr).' } },
+      additionalProperties: false,
+    },
+    capability: 'app',
+    parallelSafe: true,
+    async execute(args, ctx) {
+      const vaultDir = ctx.vaultDir || repo.vaultDir
+      const theme = resolveDesignTheme(vaultDir, str(args, 'name') || undefined)
+      return designTokensSheet(theme)
+    },
+  }
+
   // ── export ──────────────────────────────────────────────────────────────
 
   const exportDesignPage: ToolDef = {
@@ -883,5 +914,5 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     },
   }
 
-  return [listDesignPages, readDesignPage, createDesignPage, addShapes, addComponents, updateShape, deleteShapesTool, connectShapesTool, arrangeShapesTool, editPages, exportDesignPage]
+  return [listDesignPages, readDesignPage, designTokensTool, createDesignPage, addShapes, addComponents, updateShape, deleteShapesTool, connectShapesTool, arrangeShapesTool, editPages, exportDesignPage]
 }
