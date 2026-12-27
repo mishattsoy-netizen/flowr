@@ -129,7 +129,7 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
     const id = generateId();
     useStore.getState().addEntity({
       id,
-      title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+      title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
       type,
       parentId: null,
       lastModified: Date.now(),

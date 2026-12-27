@@ -647,7 +647,7 @@ export function VectorPath({ block, selected, editing, activeTool, viewportScale
     // div carrying the same id (CanvasPage renders frame members without the linear-shape
     // filter the top-level list applies), and getElementById returns whichever comes first in
     // the document — so the path lookups silently missed and the arrow froze mid-drag.
-    <g id={block.id} data-arrow-root={block.id} transform={gTransform} style={erasing ? { opacity: 0.3 } : undefined}>
+    <g id={block.id} data-arrow-root={block.id} transform={gTransform} style={{ opacity: erasing ? 0.3 : (block.canvasStyleExt?.opacity ?? 1) }}>
       {/* HTML Selection frame via portal */}
       {selected && showIndividualSelection && !editing && draggingPt === null && bounds && viewportContent && createPortal(
         <div

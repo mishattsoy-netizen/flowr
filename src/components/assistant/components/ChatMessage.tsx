@@ -1970,7 +1970,7 @@ export const ChatMessage = memo(({
 
                           let actionText: string
                           if (actionName === 'create_content') {
-                            const type = (tr.type && tr.type !== actionName) ? tr.type : (isTask ? 'Task' : isCanvas ? 'Canvas' : isFolder ? 'Folder' : 'Note')
+                            const type = (tr.type && tr.type !== actionName) ? tr.type : (isTask ? 'Task' : isCanvas ? 'Design page' : isFolder ? 'Folder' : 'Note')
                             actionText = `New ${String(type).charAt(0).toUpperCase() + String(type).slice(1)}`
                           } else if (actionName === 'update_content' || actionName === 'append_to_note') {
                             actionText = 'Edited'

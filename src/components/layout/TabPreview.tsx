@@ -238,7 +238,7 @@ function TabPreviewPortal({ target, left, top }: { target: TabPreviewTarget; lef
       card = (
         <StatCard
           icon={<FileText className="h-3.5 w-3.5 shrink-0 text-[var(--bone-35)]" strokeWidth={2} />}
-          label={isCanvas ? 'Canvas' : 'Note'}
+          label={isCanvas ? 'Design page' : 'Note'}
           title={title}
         >
           <span className="text-[12px] italic text-[var(--bone-35)]">No preview available</span>

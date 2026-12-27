@@ -28,7 +28,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     label: "Create",
     items: [
       { id: "newNote", label: "New note", tokens: ["Mod", "N"] },
-      { id: "newCanvas", label: "New canvas", tokens: ["Mod", "Shift", "C"] },
+      { id: "newCanvas", label: "New design page", tokens: ["Mod", "Shift", "C"] },
       { id: "newTask", label: "New task", tokens: ["Mod", "Shift", "T"] },
     ],
   },

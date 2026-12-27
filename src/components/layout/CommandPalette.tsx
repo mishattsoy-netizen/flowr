@@ -148,7 +148,7 @@ export function CommandPalette() {
       const id = generateId();
       addEntity({
         id,
-        title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+        title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
         type: type as EntityType,
         parentId: null,
         lastModified: Date.now(),
@@ -162,7 +162,7 @@ export function CommandPalette() {
   const recommended = useMemo(
     () => [
       { key: 'new-note', label: 'New note', color: ACTION_COLORS.note, Icon: FileText as IconType, run: () => createPage('note') },
-      { key: 'new-canvas', label: 'New canvas', color: ACTION_COLORS.canvas, Icon: Frame as IconType, run: () => createPage('canvas') },
+      { key: 'new-canvas', label: 'New design page (posters, mockups, UI)', color: ACTION_COLORS.canvas, Icon: Frame as IconType, run: () => createPage('canvas') },
       {
         key: 'new-task',
         label: 'New task',
@@ -214,7 +214,7 @@ export function CommandPalette() {
   const commands = useMemo(
     () => [
       { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note as string | undefined, Icon: FileText as IconType, shortcut: '/note', aliases: [] as string[], run: () => createPage('note') },
-      { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas as string | undefined, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
+      { id: 'canvas-create', label: 'Create design page', description: 'New design page', color: ACTION_COLORS.canvas as string | undefined, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
       { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task as string | undefined, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateTaskId()); close(); } },
       { id: 'vault-create', label: 'Create vault', description: 'New vault setup dialog', color: ACTION_COLORS.vault as string | undefined, Icon: FolderPlus as IconType, shortcut: '/vault', aliases: ['new vault', 'create vault'], run: () => { openModal({ kind: 'newVault' }); close(); } },
       { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: undefined as string | undefined, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
@@ -234,7 +234,7 @@ export function CommandPalette() {
     const canvasCmds = getCanvasCommands().map((c) => ({
       id: `canvas-${c.key}`,
       label: c.label,
-      description: 'Canvas action',
+      description: 'Design page action',
       color: undefined as string | undefined,
       Icon: (c.Icon ?? Frame) as IconType,
       shortcut: c.shortcut ?? '',

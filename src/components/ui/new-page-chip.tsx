@@ -25,7 +25,7 @@ export const PAGE_KIND_COLORS = {
 
 export const NEW_PAGE_KINDS: NewPageKind[] = [
   { type: 'note', label: 'Note', color: PAGE_KIND_COLORS.note, Icon: FileText },
-  { type: 'canvas', label: 'Canvas', color: PAGE_KIND_COLORS.canvas, Icon: Frame },
+  { type: 'canvas', label: 'Design page', color: PAGE_KIND_COLORS.canvas, Icon: Frame },
   { type: 'interactive', label: 'Interactive', color: PAGE_KIND_COLORS.interactive, Icon: MousePointerClick },
 ];
 

@@ -91,7 +91,7 @@ export function CanvasPagesMenu({ pages, activePageId, onSwitch, onAdd, onRename
 
       {open && pos && typeof document !== 'undefined' && createPortal(
         <div ref={menuRef} className="fixed z-[5700] w-[264px]" style={{ left: pos.left, top: pos.top }}>
-          <div className="flowr-menu" role="menu" aria-label="Canvas pages" data-popup-state="open" data-popup-motion="down-left" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="flowr-menu" role="menu" aria-label="Design pages" data-popup-state="open" data-popup-motion="down-left" onPointerDown={(e) => e.stopPropagation()}>
             <div className="flowr-menu-label">Pages</div>
             {pages.map((p) => {
               const isActive = p.id === activePageId;

@@ -33,8 +33,8 @@ export function CanvasFindBar({ query, onQueryChange, count, index, onPrev, onNe
       <Search className="ml-1.5 w-3.5 h-3.5 text-[var(--bone-60)]" />
       <input
         ref={inputRef}
-        aria-label="Find in canvas"
-        placeholder="Find in canvas…"
+        aria-label="Find on page"
+        placeholder="Find on page…"
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {

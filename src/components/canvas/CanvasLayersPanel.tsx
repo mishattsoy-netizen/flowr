@@ -170,7 +170,6 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
   const groupBlocks = useCanvasStore(s => s.groupBlocks);
   const ungroupBlocks = useCanvasStore(s => s.ungroupBlocks);
 
-  const [tab, setTab] = useState<'layers' | 'assets'>('layers');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>('');
@@ -180,11 +179,13 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTargetState | null>(null);
 
-  const TAB_OPTIONS = ['layers', 'assets'] as const;
 
   // Filter blocks for current canvas
   const pageBlocks = useMemo(() => {
-    return blocks.filter(b => b.canvasId === canvasId);
+    // QA fix: bound labels are text children of their shape — listing them as top-level rows
+    // made them look like "invisible containers" whose deletion removed the shape's text.
+    // They stay editable by double-clicking the shape; Layers lists real objects only.
+    return blocks.filter(b => b.canvasId === canvasId && !(b.type === 'text' && b.containerId));
   }, [blocks, canvasId]);
 
   // Unified top-level items sorted strictly descending by zIndex (Top = frontmost, Bottom = backmost)
@@ -876,22 +877,22 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
               {(isLocked || isHidden) ? (
                 <div className="flex items-center gap-0.5">
                   {isLocked && (
-                    <button onClick={(e) => toggleLock(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] opacity-60">
+                    <button type="button" aria-label={isLocked ? 'Unlock' : 'Lock'} title={isLocked ? 'Unlock' : 'Lock'} onClick={(e) => toggleLock(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] opacity-60">
                       <Lock className="w-3 h-3" />
                     </button>
                   )}
                   {isHidden && (
-                    <button onClick={(e) => toggleVisibility(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] opacity-40">
+                    <button type="button" aria-label={isHidden ? 'Show' : 'Hide'} title={isHidden ? 'Show' : 'Hide'} onClick={(e) => toggleVisibility(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] text-[var(--bone-100)] opacity-40">
                       <EyeOff className="w-3 h-3" />
                     </button>
                   )}
                 </div>
               ) : (
                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--bone-100)]">
-                  <button onClick={(e) => toggleLock(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] opacity-60 hover:opacity-100">
+                  <button type="button" aria-label={isLocked ? 'Unlock' : 'Lock'} title={isLocked ? 'Unlock' : 'Lock'} onClick={(e) => toggleLock(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] opacity-60 hover:opacity-100">
                     <Unlock className="w-3 h-3" />
                   </button>
-                  <button onClick={(e) => toggleVisibility(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] opacity-60 hover:opacity-100">
+                  <button type="button" aria-label={isHidden ? 'Show' : 'Hide'} title={isHidden ? 'Show' : 'Hide'} onClick={(e) => toggleVisibility(block, e)} className="p-0.5 rounded-[var(--radius-small)] hover:bg-[var(--bone-10)] opacity-60 hover:opacity-100">
                     <Eye className="w-3 h-3" />
                   </button>
                 </div>
@@ -1042,34 +1043,10 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
         borderRadius: 12,
       }}
     >
-      {/* Header Tabs */}
-      <div className="h-10 flex items-center px-2.5 border-b border-[var(--bone-10)] flex-shrink-0">
-        <div
-          className="relative flex items-center p-[3px] rounded-[var(--radius-small)] w-full h-7"
-          style={{ background: 'var(--slider-track)' }}
-        >
-          <div
-            className="absolute top-[3px] bottom-[3px] rounded-[5px] bg-[var(--slider-pill)] pointer-events-none transition-all duration-300 ease-out"
-            style={{
-              width: 'calc((100% - 6px) / 2)',
-              left: `calc(3px + ${TAB_OPTIONS.indexOf(tab)} * (100% - 6px) / 2)`,
-              boxShadow: 'var(--slider-pill-shadow)',
-            }}
-          />
-          {TAB_OPTIONS.map(t => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "group relative z-10 flex-1 h-full flex items-center justify-center gap-1 text-[10px] font-semibold rounded-[5px] transition-all duration-150 ease-in-out cursor-pointer capitalize",
-                tab === t ? "text-[var(--bone-100)]" : "text-[var(--bone-100)] opacity-60 hover:opacity-100"
-              )}
-            >
-              {t === 'layers' ? <Layers className="w-3 h-3 opacity-80" /> : <Folder className="w-3 h-3 opacity-80" />}
-              {t}
-            </button>
-          ))}
-        </div>
+      {/* Header — Layers only (Assets tab removed with the Design pages direction) */}
+      <div className="h-10 flex items-center gap-1.5 px-3 border-b border-[var(--bone-10)] flex-shrink-0 text-[10px] font-semibold text-[var(--bone-100)]">
+        <Layers className="w-3 h-3 opacity-80" />
+        Layers
       </div>
 
       {/* Main Panel Content */}
@@ -1081,8 +1058,6 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
           if (e.target === e.currentTarget) setDragTarget(null);
         }}
       >
-        {tab === 'layers' && (
-          <>
             {/* Unified Top-Level Items (Sorted strictly by zIndex descending: top of list = frontmost) */}
             {topLevelItems.map(item => {
               if (item.kind === 'frame' || item.kind === 'block') {
@@ -1096,19 +1071,10 @@ export function CanvasLayersPanel({ canvasId, selectedIds, onSelect }: Props) {
             {pageBlocks.length === 0 && (
               <div className="flex flex-col items-center justify-center py-10 text-center px-4">
                 <Layers className="w-6 h-6 text-[var(--bone-100)] opacity-30 mb-2 stroke-[1.5]" />
-                <span className="text-[11px] text-[var(--bone-100)] opacity-40 font-medium">No layers on canvas</span>
-                <span className="text-[10px] text-[var(--bone-100)] opacity-30 mt-0.5">Add shapes, text, or frames to begin</span>
+                <span className="text-[11px] text-[var(--bone-100)] opacity-40 font-medium">No layers yet</span>
+                <span className="text-[10px] text-[var(--bone-100)] opacity-30 mt-0.5">Draw a shape or drop text to begin</span>
               </div>
             )}
-          </>
-        )}
-
-        {tab === 'assets' && (
-          <div className="flex flex-col items-center justify-center py-10 text-center px-4">
-            <Folder className="w-6 h-6 text-[var(--bone-100)] opacity-30 mb-2 stroke-[1.5]" />
-            <span className="text-[11px] text-[var(--bone-100)] opacity-40 font-medium">No components saved</span>
-          </div>
-        )}
       </div>
 
       {/* Custom Context Menu Portal matching App Default Context Menu */}

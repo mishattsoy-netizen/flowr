@@ -36,7 +36,7 @@ describe('CanvasToolbar (S2 single bottom pill)', () => {
   it('renders one toolbar with tools, zoom, history and Ask AI', () => {
     const html = renderToStaticMarkup(<CanvasToolbar {...toolbarProps} />);
     expect(html).toContain('role="toolbar"');
-    expect(html).toContain('aria-label="Canvas tools"');
+    expect(html).toContain('aria-label="Design tools"');
     for (const label of ['Select (V)', 'Pan (H)', 'Arrow (A)', 'Line (L)', 'Draw (P)', 'Text (T)', 'Image (I)', 'Section (F)', 'Eraser (E)', 'Tool lock (Q)']) {
       expect(html).toContain(`aria-label="${label}"`);
     }

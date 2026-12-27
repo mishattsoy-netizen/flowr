@@ -32,7 +32,7 @@ export function DeleteConfirmModal() {
   const whatFor = (type: string | undefined): string => {
     switch (type) {
       case 'canvas':
-        return 'This canvas';
+        return 'This design page';
       case 'folder':
         return 'This folder and everything inside it';
       default:

@@ -132,7 +132,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
     const newId = generateId();
     addEntity({
       id: newId,
-      title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+      title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
       type,
       parentId: null,
       lastModified: Date.now(),
@@ -295,7 +295,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
         {/* Action grid — 2 columns, coloured icons */}
         <div className="grid grid-cols-2 gap-2">
           <ActionButton icon={FileText} label="New note" color={COLOR.note} onClick={() => handleNewEntity('note')} />
-          <ActionButton icon={Frame} label="New canvas" color={COLOR.canvas} onClick={() => handleNewEntity('canvas')} />
+          <ActionButton icon={Frame} label="New design page" color={COLOR.canvas} onClick={() => handleNewEntity('canvas')} />
           <ActionButton icon={MousePointerClick} label="Interactive" color={COLOR.interactive} onClick={() => void handleNewInteractive()} />
           <ActionButton icon={Globe} label="Browser" color={COLOR.browser} onClick={() => onOpenEntity('browser')} />
           <ActionButton icon={Terminal} label="Terminal" color={COLOR.terminal} disabled span />

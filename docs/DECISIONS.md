@@ -1014,3 +1014,14 @@ Flowr's original code is MIT again (SPDX `MIT`), reverting the 2026-12-23 CC BY-
 - Keep the Figma/Canva-like direction: Layers panel + side style panel stay; **remove the Assets tab** (Layers only); UI rename Canvas → **Design pages** ("New design page" etc.; the file kind stays `canvas` / `.flowr.json`, no format change).
 - S8 becomes the **design agent**: board tools so the agent composes deliverable design pages (posters, app mockups, UI boards) following the design systems + design skills, then exports PNG/SVG/PDF. Board stays optimised for agent-authored layouts + light human edits (no minimap, no deeper editing micromanagement; delete the dead text-formatting toolbar).
 - Not yet done at report time: Assets tab removal + UI rename + S8 scoping.
+
+## 2026-12-27 — Canvas QA round 2 + Design pages rename
+- **Design pages direction applied**: Assets tab removed from the canvas panel (Layers-only header); UI strings Canvas → **Design page** across palette ("New design page (posters, mockups, UI)"), launcher, tabs, dashboard, placeholders ("Untitled Design page"), settings, delete confirm, recent widget; canvas commands "Design: …"; aria labels "Design tools", "Design pages", "Find on page", shortcuts sheet "Design page shortcuts". Entity kind stays `canvas` (no file/format change).
+- **QA #4** Ctrl+D on a group member duplicates the whole group (`duplicateBlocks` expands groupId; bound labels of copied shapes ride along) — `engine.duplicateGroup.test.ts`.
+- **QA #5** Layers hide now applies: `VectorPath` `<g>` opacity for arrows/lines, CanvasBlock wrapper opacity for non-shape blocks (`canvasStyleExt.opacity`).
+- **QA #6** Layers Lock/Hide/Expand buttons and `SliderGroup` options (Path: Straight/Curved/Elbow) got `aria-label` (+ `title`, `aria-pressed`).
+- **QA #7** Arrows never bind to a bound label: `isBindable()` returns false for `text` with `containerId` → drops on a shape's centred text bind the shape (verified: binding `targetId` = rect id).
+- **QA #8** Bottom toolbar wraps to multiple rows on narrow windows (was a hidden-scroll strip); all 20 tools in viewport at 764 px.
+- **QA #10** Bound labels hidden from Layers rows (still editable by double-click on the shape) — removes the "invisible container" row confusion.
+- Still open: QA #9 (stale empty text blocks in docs created before the rekey fix — new empty text deletes on blur).
+- Dev note: `GET /api/vault/canvases/:id` 500 with Next dev "Jest worker … child process exceptions" = dev build worker crash; restart `npm run dev`. Disk file stays intact; app shows an empty canvas until restart.

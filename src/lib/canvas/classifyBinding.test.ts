@@ -70,3 +70,12 @@ describe('resolveBindingAt', () => {
     expect(resolveBindingAt([-500, -500], rect).binding).toBeNull();
   });
 });
+
+describe('findBindableBlockAt — bound labels', () => {
+  it('a bound label is never a bind target; the container shape wins even when the label is on top', () => {
+    const label: EditorBlock = { id: 'L1', type: 'text', content: 'Box A', containerId: 'S1', x: 150, y: 130, width: 100, height: 40, canvasId: 'c1' };
+    // label sits later in the array (= painted on top) and covers the drop point
+    const found = findBindableBlockAt([165, 145], [rect, label])!;
+    expect(found.id).toBe('S1');
+  });
+});

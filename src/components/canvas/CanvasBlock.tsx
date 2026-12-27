@@ -663,7 +663,9 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
         width: labelLayout ? labelLayout.width : size.width,
         height: labelLayout ? labelLayout.height : size.height,
         zIndex: (block.zIndex ?? 0) + ((isSelected || isDraggingLocal || isResizing) ? 1000 : (block.type === 'frame' ? 2 : 10)),
-        opacity: erasing ? 0.3 : undefined,
+        // Shapes apply canvasStyleExt.opacity on their SVG layer; every other block type
+        // (text, bound labels, frames, media) honours it here so Layers eye/hide works.
+        opacity: erasing ? 0.3 : (block.type === 'shape' ? undefined : (block.canvasStyleExt?.opacity ?? 1)),
         // Bound labels pass pointer events through to the container underneath, except
         // while actively editing (so the caret/textarea remains interactive).
         // Frames do the same: the root div spans the whole section, and if it stayed

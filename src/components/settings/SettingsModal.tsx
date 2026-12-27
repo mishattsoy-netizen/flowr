@@ -97,7 +97,7 @@ const NAV: NavGroup[] = [
         Page: ShortcutsPage,
         terms: [
           "Keyboard shortcuts", "Hotkeys", "Bindings", "Keycaps", "Command palette", "Search",
-          "Open settings", "Toggle sidebar", "New note", "New canvas", "New task", "Split view",
+          "Open settings", "Toggle sidebar", "New note", "New design page", "New task", "Split view",
           "AI chat", "Chat navigation",
         ],
       },

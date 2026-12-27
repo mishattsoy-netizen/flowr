@@ -194,7 +194,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                       const newId = generateId();
                       addEntity({
                         id: newId,
-                        title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+                        title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
                         type,
                         parentId: null,
                         lastModified: Date.now(),
@@ -304,7 +304,7 @@ export function Dashboard({ isLoading }: { isLoading?: boolean }) {
                     <div className="flex items-center justify-between text-[12px] text-[var(--bone-30)] font-medium shrink-0 mb-1.5">
                       <div className="flex items-center gap-1.5">
                         <Icon className="w-4 h-4 text-[var(--bone-100)] opacity-30" />
-                        <span>{isNote ? 'Note' : 'Canvas'}</span>
+                        <span>{isNote ? 'Note' : 'Design page'}</span>
                         <span>·</span>
                         <span className="truncate max-w-[85px]">{locationLabel}</span>
                       </div>

@@ -247,7 +247,7 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
     const newId = generateId();
     addEntity({
       id: newId,
-      title: `Untitled ${type === "note" ? "Note" : "Canvas"}`,
+      title: `Untitled ${type === "note" ? "Note" : "Design page"}`,
       type,
       parentId: null,
       lastModified: Date.now(),

@@ -399,11 +399,20 @@ export function createCanvasEngine(initial?: Partial<CanvasDocument> & { id: str
         const seen = new Set<string>();
         ids.forEach((id) => {
           const b = s.blocks.find((x) => x.id === id);
-          if (b && !seen.has(b.id)) { seen.add(b.id); src.push(b); }
+          if (!b || seen.has(b.id)) return;
+          seen.add(b.id); src.push(b);
+          // Ctrl+D on one member of a group duplicates the WHOLE group (a lone copy wrapped in
+          // its own 1-item group was the bug); cloneShapes remaps groupId for the copied set.
+          if (b.groupId) {
+            s.blocks.forEach((m) => {
+              if (m.groupId === b.groupId && m.canvasId === b.canvasId && !seen.has(m.id)) { seen.add(m.id); src.push(m); }
+            });
+          }
         });
-        const requestedCount = src.length;
+        const requestedCount = ids.length; // return ids only for the explicitly requested blocks
+        // Bound labels of every copied shape ride along (labels aren't independently selectable).
         s.blocks.forEach((b) => {
-          if (b.type === 'text' && b.containerId && idSet.has(b.containerId) && !seen.has(b.id)) {
+          if (b.type === 'text' && b.containerId && seen.has(b.containerId) && !seen.has(b.id)) {
             seen.add(b.id);
             src.push(b);
           }

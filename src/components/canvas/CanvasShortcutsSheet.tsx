@@ -60,7 +60,7 @@ export function CanvasShortcutsSheet({ open, onClose }: { open: boolean; onClose
     >
       <div className="relative max-h-[82vh] w-[760px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[16px] border border-[var(--bone-12)] bg-panel p-6 shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[var(--bone-100)]">Canvas keyboard shortcuts</h2>
+          <h2 className="text-[15px] font-semibold text-[var(--bone-100)]">Design page shortcuts</h2>
           <button
             type="button"
             aria-label="Close shortcuts"

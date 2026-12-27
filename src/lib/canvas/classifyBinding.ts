@@ -7,6 +7,9 @@ export const EDGE_BIND_THRESHOLD = 12;
 const NON_BINDABLE_SHAPEKINDS = new Set(['arrow', 'line', 'freedraw']);
 
 export function isBindable(block: EditorBlock): boolean {
+  // Bound labels are text children of their container shape — an arrow dropped on a shape's
+  // centred text must bind the SHAPE, never the label block.
+  if (block.type === 'text' && block.containerId) return false;
   if (block.type === 'shape') return !NON_BINDABLE_SHAPEKINDS.has(block.shapeKind ?? '');
   return block.type === 'text' || block.type === 'image' || block.type === 'video' || block.type === 'frame';
 }

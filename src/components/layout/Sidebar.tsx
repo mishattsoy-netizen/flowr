@@ -2485,7 +2485,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   const newId = generateId();
                   addEntity({
                     id: newId,
-                    title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+                    title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
                     type,
                     parentId: null,
                     lastModified: Date.now()

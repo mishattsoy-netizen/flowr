@@ -452,7 +452,7 @@ export function ColumnHeader({ column, entityId }: ColumnHeaderProps) {
           >
             {([
               { type: 'note' as const, label: 'Note', icon: FileText },
-              { type: 'canvas' as const, label: 'Canvas', icon: Frame },
+              { type: 'canvas' as const, label: 'Design page', icon: Frame },
             ] as const).map(opt => (
               <button
                 key={opt.type}

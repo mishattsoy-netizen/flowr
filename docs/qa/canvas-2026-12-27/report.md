@@ -12,13 +12,13 @@
 | 1 | Critical | New canvases silently drop every block added after "New canvas" (canvasId rekey bug) | **Fixed** |
 | 2 | Critical | Text typed on a shape/sticky is white-on-white → invisible; bound label looks like an "invisible container" | **Fixed** |
 | 3 | High | Dragging a grouped block moved only that member (group left behind) | **Fixed** |
-| 4 | Medium | Ctrl+D on one member of a multi-member group makes a "Group 2 (1)" one-item group | Open |
-| 5 | Medium | Layers eye (hide) does nothing for text blocks / bound labels | Open |
-| 6 | Medium | Layers eye/lock buttons and style-panel Path buttons are unlabeled icon buttons | Open |
-| 7 | Medium | Arrows can bind to a bound label (text child) instead of its shape | Open |
-| 8 | Low | Bottom toolbar scrolls/clips on narrow windows (764 px QA window) | Open (scroll guard only) |
+| 4 | Medium | Ctrl+D on one member of a multi-member group makes a "Group 2 (1)" one-item group | **Fixed** |
+| 5 | Medium | Layers eye (hide) does nothing for text blocks / bound labels | **Fixed** |
+| 6 | Medium | Layers eye/lock buttons and style-panel Path buttons are unlabeled icon buttons | **Fixed** |
+| 7 | Medium | Arrows can bind to a bound label (text child) instead of its shape | **Fixed** |
+| 8 | Low | Bottom toolbar scrolls/clips on narrow windows (764 px QA window) | **Fixed** (wraps) |
 | 9 | Low | Old empty text block ("Text" row, 12×25) left in docs created before fix #1 | Heals for new docs |
-| 10 | UX | Bound labels listed as top-level Layers rows; deleting the row deletes the shape's text | Open (design call) |
+| 10 | UX | Bound labels listed as top-level Layers rows; deleting the row deletes the shape's text | **Fixed** (labels hidden from Layers) |
 
 ---
 
@@ -89,3 +89,19 @@ A bound label is a normal block with `containerId`, so Layers lists it as a top-
 ## Test canvas artifacts (kept)
 
 `notes/qa-canvas-2.flowr.json` — 2 rects, "Hello Flowr" text, "Box A" label, 3 arrows (one bound to the label — finding #7), "Group 1 (2)" (Rect + Hello Flowr), "Group 2 (1)" (duplicate text, finding #4), one legacy empty "Text" block (finding #9).
+
+---
+
+## Round 2 — fixes shipped after the first report (design pages direction)
+
+All open items except #9 were fixed and verified live on the QA canvas; the locked direction changes
+(remove Assets tab, rename Canvas → Design pages, contrast/dark fixes stay) also landed.
+
+- **#4 group duplicate** — `duplicateBlocks` now expands any requested grouped block to its whole group (labels of every copied shape ride along; clones share a fresh groupId). Live: Ctrl+D on a member of "Group 1 (2)" → "Group 3 (2)". Test: `engine.duplicateGroup.test.ts`.
+- **#5 Layers hide** — `vector` arrows/lines apply `canvasStyleExt.opacity` in `VectorPath`, other non-shape blocks apply it on the CanvasBlock wrapper. Live: hide on a text row → block `opacity: 0`, eye switches to "Show" and restores.
+- **#6 labels** — Layers rows: `aria-label` + `title` on Lock/Unlock, Hide/Show, Expand/Collapse (+group); `SliderGroup` buttons carry `aria-label`, `aria-pressed`, `title` (Path: Straight / Curved / Elbow verified in DOM).
+- **#7 binding target** — `isBindable()` excludes bound labels (`text` with `containerId`); an arrow dropped on a shape's centred text binds the shape. Live check on disk: new arrow's end binding `targetId` = rect id (`…39215_101`), not the label (`…54211_102`). Test added to `classifyBinding.test.ts`.
+- **#8 narrow toolbar** — the bottom pill wraps into rows instead of hiding tools in a no-scrollbar strip: at 764 px all 20 tools are in-viewport (bar 382 × 110).
+- **#10 labels in Layers** — bound labels are no longer listed as rows (they stay editable by double-clicking the shape); Layers lists real objects only.
+- **Direction changes** — Assets tab removed (Layers-only header); UI rename Canvas → **Design pages**: palette ("New design page (posters, mockups, UI)"), launcher, tabs, dashboard, header/sidebar placeholders ("Untitled Design page"), settings shortcuts, delete confirm, recent widget, canvas commands ("Design: …"), toolbar aria "Design tools", shortcuts sheet "Design page shortcuts", pages menu "Design pages", find bar "Find on page". Internal type/kind stays `canvas`.
+- **Dev-server note** — the `GET /api/vault/canvases/:id` route was returning HTTP 500 (Next dev "Jest worker … child process exceptions") while every other route was 200; restarted `npm run dev` on port 3000 (old PID killed) and the route answered 200 again. If canvases show "No layers yet" after edits, check that route first — it is a dev-worker crash, not canvas data loss (the file on disk was intact).

@@ -159,7 +159,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           const id = generateId();
           st.addEntity({
             id,
-            title: `Untitled ${type === 'note' ? 'Note' : 'Canvas'}`,
+            title: `Untitled ${type === 'note' ? 'Note' : 'Design page'}`,
             type,
             parentId: null,
             lastModified: Date.now(),

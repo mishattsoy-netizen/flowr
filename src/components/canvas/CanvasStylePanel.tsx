@@ -401,6 +401,9 @@ function SliderGroup<T extends string>({
           <button
             key={opt}
             onClick={() => onChange(opt)}
+            aria-label={text}
+            aria-pressed={value === opt}
+            title={text}
             className={cn(
               'relative z-10 flex-1 h-full flex items-center justify-center gap-1 text-[10px] font-semibold rounded-[5px] transition-colors duration-200 cursor-pointer',
               value === opt

@@ -1011,7 +1011,7 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
     { key: 'select-all', label: 'Select all', shortcut: 'Ctrl+A', run: () => { handleSelectAll(); } },
     { key: 'paste', label: 'Paste', shortcut: 'Ctrl+V', run: () => { handlePaste(); } },
     { key: 'fit', label: 'Zoom to fit', shortcut: 'Shift+1', run: () => { handleZoomToFit('all'); } },
-    { key: 'find', label: 'Find in canvas…', shortcut: 'Ctrl+F', run: () => { handleOpenFind(); } },
+    { key: 'find', label: 'Find on page…', shortcut: 'Ctrl+F', run: () => { handleOpenFind(); } },
     { key: 'add-page', label: 'Add page', run: () => { engine.getState().addPage(); } },
     { key: 'grid', label: 'Toggle grid snap', shortcut: "Ctrl+'", run: () => setGridSnap(v => !v) },
     { key: 'viewonly', label: viewOnly ? 'Exit view-only' : 'View only', run: () => setViewOnly(v => !v) },
@@ -1023,20 +1023,20 @@ export function CanvasPage({ entity, isLoading }: { entity: Entity; isLoading?: 
   // S7: register canvas actions in the command palette (`/` commands, e.g. `/zoom fit`).
   useEffect(() => {
     setCanvasCommands([
-      { key: 'zoom-fit', label: 'Canvas: Zoom to fit', shortcut: '/zoom-fit', run: () => { handleZoomToFit('all'); } },
-      { key: 'zoom-in', label: 'Canvas: Zoom in', run: () => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) })) },
-      { key: 'zoom-out', label: 'Canvas: Zoom out', run: () => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) })) },
-      { key: 'zoom-100', label: 'Canvas: Reset zoom to 100%', run: () => setViewport(p => ({ ...p, scale: 1 })) },
-      { key: 'select-all', label: 'Canvas: Select all', run: () => { handleSelectAll(); } },
-      { key: 'undo', label: 'Canvas: Undo', run: () => { handleUndo(); } },
-      { key: 'redo', label: 'Canvas: Redo', run: () => { handleRedo(); } },
-      { key: 'find', label: 'Canvas: Find in canvas', run: () => { handleOpenFind(); } },
-      { key: 'shortcuts', label: 'Canvas: Keyboard shortcuts', run: () => setShortcutsOpen(true) },
-      { key: 'grid-snap', label: 'Canvas: Toggle grid snap', run: () => setGridSnap(v => !v) },
-      { key: 'view-only', label: 'Canvas: Toggle view-only mode', run: () => setViewOnly(v => !v) },
-      { key: 'add-page', label: 'Canvas: Add page', run: () => { engine.getState().addPage(); } },
-      { key: 'paste', label: 'Canvas: Paste', run: () => { handlePaste(); } },
-      { key: 'sticky', label: 'Canvas: Sticky note tool', run: () => setActiveTool('note') },
+      { key: 'zoom-fit', label: 'Design: Zoom to fit', shortcut: '/zoom-fit', run: () => { handleZoomToFit('all'); } },
+      { key: 'zoom-in', label: 'Design: Zoom in', run: () => setViewport(p => ({ ...p, scale: Math.min(MAX_ZOOM, p.scale + ZOOM_STEP) })) },
+      { key: 'zoom-out', label: 'Design: Zoom out', run: () => setViewport(p => ({ ...p, scale: Math.max(MIN_ZOOM, p.scale - ZOOM_STEP) })) },
+      { key: 'zoom-100', label: 'Design: Reset zoom to 100%', run: () => setViewport(p => ({ ...p, scale: 1 })) },
+      { key: 'select-all', label: 'Design: Select all', run: () => { handleSelectAll(); } },
+      { key: 'undo', label: 'Design: Undo', run: () => { handleUndo(); } },
+      { key: 'redo', label: 'Design: Redo', run: () => { handleRedo(); } },
+      { key: 'find', label: 'Design: Find on page', run: () => { handleOpenFind(); } },
+      { key: 'shortcuts', label: 'Design: Keyboard shortcuts', run: () => setShortcutsOpen(true) },
+      { key: 'grid-snap', label: 'Design: Toggle grid snap', run: () => setGridSnap(v => !v) },
+      { key: 'view-only', label: 'Design: Toggle view-only mode', run: () => setViewOnly(v => !v) },
+      { key: 'add-page', label: 'Design: Add page', run: () => { engine.getState().addPage(); } },
+      { key: 'paste', label: 'Design: Paste', run: () => { handlePaste(); } },
+      { key: 'sticky', label: 'Design: Sticky note tool', run: () => setActiveTool('note') },
     ]);
     return () => clearCanvasCommands();
     // eslint-disable-next-line react-hooks/exhaustive-deps

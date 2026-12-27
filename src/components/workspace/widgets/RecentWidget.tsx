@@ -22,7 +22,7 @@ type Filter = 'all' | 'note' | 'canvas';
 const ALL_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'note', label: 'Note' },
-  { id: 'canvas', label: 'Canvas' },
+  { id: 'canvas', label: 'Design page' },
 ] as const;
 
 export function RecentWidget({ data, onUpdateData, contextId }: WidgetProps & { data?: { filter?: Filter } }) {

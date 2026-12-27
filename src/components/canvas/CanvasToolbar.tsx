@@ -67,12 +67,13 @@ export function CanvasToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Canvas tools"
+      aria-label="Design tools"
       className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[2000] flowr-editor-toolbar select-none"
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className={cn(CANVAS_BAR_CLASS, 'max-w-[calc(100vw-16px)] overflow-x-auto [scrollbar-width:none]')}>
+      {/* Narrow windows: wrap to a second row instead of hiding tools behind a no-scrollbar strip (QA #8) */}
+      <div className={cn(CANVAS_BAR_CLASS, 'max-w-[calc(100vw-16px)] h-auto min-h-11 py-1 flex-wrap justify-center gap-y-0.5')}>
       {/* Navigate */}
       <ChromeButton label="Select (V)" active={activeTool === 'select'} onClick={() => setActiveTool('select')}>
         <MousePointer2 className="w-4 h-4" />
