@@ -876,7 +876,7 @@ export const PATCHES: Patch[] = [
       {
         type: 'fixed',
         items: [
-          'macOS: if Gatekeeper says "Flowr can\'t be verified", right-click the app → Open, or run: xattr -dr com.apple.quarantine "/Applications/Flowr Beta.app"'
+          'macOS: if Gatekeeper says "Flowr can\'t be verified", right-click the app → Open, or run: xattr -dr com.apple.quarantine "/Applications/Flowr.app"'
         ]
       }
     ]

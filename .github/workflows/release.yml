@@ -31,9 +31,16 @@ jobs:
       - name: Attach installers to the GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          # Tags like v0.1.0-alpha.1 are published as GitHub pre-releases; plain
+          # v0.1.0 is a normal release. The updaters accept pre-releases on the
+          # alpha/beta channels.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/*.exe
             dist/*.dmg
             dist/*.pkg
             dist/*.zip
             dist/*.AppImage
+            dist/*.blockmap
+            dist/latest.yml
+            dist/latest-mac.yml

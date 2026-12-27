@@ -11,8 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "electron:dev": "electron electron/main.js",
-    "electron:build": "npm run build && electron-builder",
-    "release": "node release.js"
+    "electron:build": "npm run build && electron-builder"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^1.8.1",

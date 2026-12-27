@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs as root after the .pkg installs Flowr Beta.app into /Applications.
+# Runs as root after the .pkg installs Flowr.app into /Applications.
 #
 # Two things need fixing here, both because the app is unsigned (no Apple
 # Developer account):
@@ -12,7 +12,7 @@
 #      $USER is root here (postinstall scripts run as root), so the real
 #      console user has to be read from /dev/console instead.
 
-APP="/Applications/Flowr Beta.app"
+APP="/Applications/Flowr.app"
 CONSOLE_USER=$(stat -f '%Su' /dev/console)
 
 if [ -d "$APP" ]; then

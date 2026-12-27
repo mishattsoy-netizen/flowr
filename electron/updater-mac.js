@@ -21,7 +21,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const REPO_OWNER = 'mishattsoy-netizen';
-const REPO_NAME = 'flowr-app-releases';
+const REPO_NAME = 'flowr';
 const LOG_DIR = path.join(os.homedir(), 'Library', 'Logs', 'Flowr');
 const LOG_FILE = path.join(LOG_DIR, 'updater.log');
 
@@ -103,15 +103,49 @@ function findAppBundleRoot(execPath) {
   return null;
 }
 
-function compareVersions(a, b) {
-  const pa = a.replace(/^v/, '').split('.').map(Number);
-  const pb = b.replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const na = pa[i] || 0;
-    const nb = pb[i] || 0;
-    if (na !== nb) return na - nb;
+function parseVersion(v) {
+  const clean = String(v || '').trim().replace(/^v/i, '');
+  const [core, ...rest] = clean.split('-');
+  return {
+    nums: core.split('.').map((n) => parseInt(n, 10) || 0),
+    pre: rest.join('-'),
+  };
+}
+
+// Semver precedence for prerelease tags: 0.1.0-alpha.1 < 0.1.0-alpha.2 < 0.1.0-beta.1 < 0.1.0.
+function comparePrerelease(a, b) {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const as = a.split('.');
+  const bs = b.split('.');
+  for (let i = 0; i < Math.max(as.length, bs.length); i++) {
+    const x = as[i];
+    const y = bs[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = /^\d+$/.test(x);
+    const ny = /^\d+$/.test(y);
+    if (nx && ny) {
+      const d = Number(x) - Number(y);
+      if (d !== 0) return d;
+      continue;
+    }
+    if (nx !== ny) return nx ? -1 : 1;
+    if (x !== y) return x < y ? -1 : 1;
   }
   return 0;
+}
+
+function compareVersions(a, b) {
+  const pa = parseVersion(a);
+  const pb = parseVersion(b);
+  for (let i = 0; i < Math.max(pa.nums.length, pb.nums.length); i++) {
+    const na = pa.nums[i] || 0;
+    const nb = pb.nums[i] || 0;
+    if (na !== nb) return na - nb;
+  }
+  return comparePrerelease(pa.pre, pb.pre);
 }
 
 class MacUpdater extends EventEmitter {
@@ -122,14 +156,22 @@ class MacUpdater extends EventEmitter {
 
   async checkForUpdates() {
     log('checkForUpdates invoked');
-    const release = await fetchJson(
-      `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`
+    // Use the list endpoint (not /releases/latest) so alpha/beta tags marked as
+    // GitHub pre-releases are still seen; drafts are always ignored.
+    const list = await fetchJson(
+      `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases?per_page=30`
     );
-    if (!release || !release.tag_name) {
+    const currentVersion = app.getVersion();
+    const allowPre = this.allowPrerelease !== false;
+    const candidates = (Array.isArray(list) ? list : [])
+      .filter((r) => r && r.tag_name && !r.draft && (allowPre || !r.prerelease))
+      .sort((x, y) => compareVersions(y.tag_name, x.tag_name));
+    const release = candidates[0];
+    if (!release) {
+      log('No releases found on GitHub');
       throw new Error('Could not read latest release from GitHub');
     }
 
-    const currentVersion = app.getVersion();
     const latestVersion = release.tag_name;
     log(`current=${currentVersion} latest=${latestVersion}`);
 
