@@ -3,7 +3,7 @@ name: design-dashboard
 description: Use when building dashboards, KPI views, charts, tables, analytics pages or data widgets — chart rules, density, layout grid, filters, colorblind-safe encoding
 bundle: design
 source: bundled
-version: 6
+version: 7
 ---
 
 - **Never use `run_command` for design/document work** — no `findstr`/`dir`/`copy`/`powershell`/`node` checks. To scan generated HTML for leftover `$`/raw TeX, fonts or text, use `search_files` (or `read_file`); `design_check` already scans HTML/PDF source for raw TeX and reports it, re-reads the file fresh every call (never copy the file to "force a fresh check"), and fonts ship in `design/<slug>/tokens.css` + `assets/fonts` (never search the disk). `write_file`/`edit_file` update in place and `export_document` overwrites the target. Shell calls stall the chat on an approval card.
@@ -64,11 +64,11 @@ A dashboard answers "what is going on?" in 5 seconds and "why?" in 30. Data dens
 
 ## Interactive widgets and pages (Flowr 5g)
 
-- Inline visual in chat: `render_widget({ title, widget_code })` — SVG or HTML fragment, ≤ 100 000 chars.
+- Inline visual in chat: `render_widget({ title, widget_code, surface?, width?, height? })` — SVG or HTML fragment, ≤ 100 000 chars. Widgets stay compact and app-token styled (framed/bare/canvas); no inner page titles or outer chrome.
 - Saved interactive page: `create_page({ title, code })` (.page.html in the vault sidebar); edit with `update_page` find/replace edits, full rewrites need `base_version`; read with `read_page`.
-- Both run in a sandboxed iframe with **no network**: use only CSS variables (`--text-primary`, `--text-secondary`, `--text-muted`, `--surface`, `--surface-2`, `--border`, `--accent`, `--danger`, `--success`, `--warning`, `--radius`, `--font-sans`, `--font-mono`) so light and dark both work; flat style, weights 400/500, sentence case, no emoji, no fixed positioning, no nested scrolling.
-- Bridge: widgets get `sendPrompt(text)` + `openLink(url)`; pages get `page.storage.get/set/delete/list` and read-only `vault.notes.list/read`, `vault.tasks.list`, `vault.search`. Render bridge data with `textContent`, never `innerHTML`.
+- **Art direction is mandatory for pages:** call `page_kit({ style })` BEFORE `create_page` or a full rewrite and build from that starter system — `aurora` (glass gradient dashboards/landing/hubs), `editorial` (magazine study/reading/travel), `brutal` (neo-brutalist landing/portfolio), `terminal` (trading/finance/analytics deck), `paper` (journal/planner/calendar), `candy` (playful habits/quiz/learning), `swiss` (typographic studio/portfolio). Keep the kit's palette variables (`:root` + `:root[data-theme="dark"]`), display typography (Crimson Text / DM Sans / DM Mono are injected), atmosphere background, layout rhythm, signature visual and interactive patterns; replace the demo copy with real content and data, add sections, and persist state with `await window.page.storage.*`. Vary the kit to fit the brief — never ship a plain flat card grid, never hardcode a white/light page background (the app defaults to dark), never leave default browser controls.
+- Server-side validation rejects thin (<4 KB), unstyled, non-responsive, hardcoded-light or syntax-broken pages; read the error and fix it (usually by basing the page on the `page_kit` starter). Pages must stay readable/accessible (contrast ≥ 4.5:1, focus-visible, `prefers-reduced-motion`) and responsive at 900/640/380 px.
+- The sandbox has no network: fonts are injected (Crimson Text, DM Sans, DM Mono), Flowr tokens are available (`--surface`, `--text-primary`, `--text-secondary`, `--text-muted`, `--border`, `--accent`, `--danger`, `--success`, `--warning`, `--radius`, `--font-sans`, `--font-mono`) — use them for app surfaces/text, and pair with the kit's own theme-aware palette variables for expressive accents. Load vault images with `const src = await vault.image('assets/photo.jpg')`.
+- Bridge: widgets get `sendPrompt(text)` (user-gesture only) + `openLink(url)`; pages get `page.storage.get/set/delete/list` (always `await`!), read-only `vault.notes.list/read`, `vault.tasks.list`, `vault.search`. Render text with `textContent`, never `innerHTML`; scripts must pass the server syntax check.
 - Alternate short text, widget, text — never stack widgets back to back; the visual contains no prose answer.
-
-- Images: load vault images with `const src = await vault.image('assets/photo.jpg'); img.src = src` — the sandbox has no network, so never use remote URLs. Design-system fonts are injected automatically; use the font-family names from `tokens.css`.
-- Design options: render 2–3 options side by side in one widget/page and give each a button calling `sendPrompt('Use option A: <name>')`; then wait for the user's pick (pages: `sendPrompt` opens the chat and sends it).
+- Design options: use `present_choices` (cards with optional small preview widgets — include previews when options are visual styles) or render options side by side with a `sendPrompt` button per choice.

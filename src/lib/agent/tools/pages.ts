@@ -1,7 +1,52 @@
+import * as vm from 'node:vm'
 import type { ToolDef } from '../engine'
 import type { VaultRepo } from '@/lib/vault/repo'
 import { errorResult, str, strArray } from './util'
 import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
+import { getPageKit, pageKitCatalog, PAGE_KITS } from '@/lib/pages/pageKit'
+
+
+/** Compile inline <script> blocks (no execution) so broken JS is rejected before it reaches the sandbox. */
+export function checkScriptSyntax(html: string): string | null {
+  const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi
+  let m: RegExpExecArray | null
+  let idx = 0
+  while ((m = re.exec(html))) {
+    idx++
+    const src = m[1]
+    if (!src.trim()) continue
+    try {
+      // Compile-only (never run): validates syntax of generated inline JS before storing the page/widget.
+      new vm.Script(src, { filename: `inline-script-${idx}.js` })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      return `${msg} (inline script #${idx})`
+    }
+  }
+  return null
+}
+
+/**
+ * Server-side design gate for Interactive Pages: rejects thin/unstyled/hardcoded-light pages so the
+ * model retries with the Page Kit instead of shipping generic white boxes. Returns an actionable error.
+ */
+export function validatePageDesign(code: string): string | null {
+  const scriptErr = checkScriptSyntax(code)
+  if (scriptErr) return `JavaScript syntax error: ${scriptErr}. Fix the script and call the tool again.`
+  if (code.length < 4000) {
+    return `Page is too thin (${code.length} chars). Call page_kit({style}) first and build a full art-directed page from that starter (hero + 2–4 rich sections + real interactivity, usually 8–30 KB).`
+  }
+  if (!/<style[\s>]/i.test(code) || !/var\(--/i.test(code)) {
+    return 'Page has no design-system styling. Call page_kit({style}) for a palette + CSS system, keep Flowr tokens (var(--surface), var(--text-primary), …) and inline a <style> block.'
+  }
+  if (/(?:^|\})\s*(?:html|body)[^{}]*\{[^}]*(?:background(?:-color)?\s*:\s*(?:#fff(?:fff)?\b|white\b|#f[0-9a-f]{3,5}\b))/i.test(code)) {
+    return 'Page hardcodes a light (white/near-white) html/body background — it will look broken in the dark app. Use a theme-aware palette with :root and :root[data-theme="dark"] (see page_kit) so text and surfaces flip with Flowr.'
+  }
+  if (!/@media|clamp\(/i.test(code)) {
+    return 'Page is not responsive: add @media breakpoints (e.g. 900px and 640px) and fluid type via clamp().'
+  }
+  return null
+}
 
 /** Max widget source sent to the chat renderer (5g security baseline). */
 export const MAX_WIDGET_CHARS = 100_000
@@ -21,7 +66,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'render_widget',
       description:
-        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click (must be inside click/keypress handler — calls on load or timers are ignored); window.widget.storage.get/set/delete/list persists the widget state across reloads (≤60 KB, try/catch); window.openLink(url) opens links. Read the design-dashboard or design-web skill before building a visual so it matches Flowr. Never paste the code or the JSON arguments in your answer — if you catch yourself writing widget_code as text, stop and call render_widget instead; one short sentence before the call, never stack widgets back to back.',
+        'Insert a visual block into the chat: a diagram, chart, mockup, interactive tool, calculator, tracker, quiz, game or simulation. Use it proactively when a visual explains or confirms something better than text (structure diagram, research chart, timeline, comparison, plan) and whenever the user asks to see/draw/visualise something; do NOT use it for simple text answers. No header, title bar or outer card: Flowr adds only a hover ⋯ menu (copy image, PNG, HTML, save as page) and the title you pass is used there. Choose the surface: "bare" = transparent floating visual (SVG diagram, chart, mockup, artwork, no padding), "framed" = compact app widget container (trackers, quizzes, calculators, small dashboards; 12px padding), "canvas" = fixed-height stage for games/simulations (set height 240–560). width: compact (≤380) | wide (≤680, default) | full. Keep it compact (≤ ~520px tall, no nested scrollbars), 13px body / 11px+ labels / headings ≤ 15px, flat tokens only (--text-primary, --text-secondary, --text-muted, --surface, --surface-2, --border, --accent, --danger, --success, --warning, --radius, --font-sans, --font-mono; no hex/rgb/named colors, no gradients/shadows/emoji), CSS grid/flex, no fixed positioning, no network, no inner <h1>/page chrome; widget_code is SVG (starts with <svg) or an HTML fragment without <html>/<body>. window.sendPrompt(text) sends a chat message on a user click (must be inside click/keypress handler — calls on load or timers are ignored); window.widget.storage.get/set/delete/list persists the widget state across reloads (≤60 KB, try/catch; always await the calls — they return Promises, never compare a Promise to a string); window.openLink(url) opens links. Read the design-dashboard or design-web skill before building a visual so it matches Flowr. Never paste the code or the JSON arguments in your answer — if you catch yourself writing widget_code as text, stop and call render_widget instead; one short sentence before the call, never stack widgets back to back.',
       parameters: {
         type: 'object',
         required: ['title', 'widget_code'],
@@ -44,9 +89,48 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         if (!/^\s*(?:<svg[\s>]|<[a-z!/])/i.test(code)) {
           return errorResult('widget_code must be an SVG starting with <svg or an HTML fragment.')
         }
+        const syntaxErr = checkScriptSyntax(code)
+        if (syntaxErr) {
+          return errorResult(`Widget JavaScript syntax error: ${syntaxErr}. Fix the script (escape quotes carefully, no stray backslashes) and call render_widget again.`)
+        }
         const display = normalizeWidgetDisplay({ surface: args.surface, width: args.width, height: args.height, code })
         const shown = display.surface === 'canvas' ? `${display.surface} ${display.height}px tall` : display.surface
         return `Widget "${title}" rendered as ${shown} (${display.width}, ${code.length} chars). It is now visible in the chat — do not repeat its code in your answer; continue with a short explanation.`
+      },
+    },
+    {
+      name: 'page_kit',
+      description:
+        'Get the Flowr Page Kit: art-directed starter systems for Interactive Pages (clicked presets are built from these). Call this BEFORE create_page or a full page rewrite, with a style that fits the content — do not build another generic flat card page. Use the returned starter as your foundation: keep its CSS variables, atmosphere, typography, layout rhythm and interactive patterns, then replace the demo copy with real content for the user, add their sections/data, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
+        PAGE_KITS.map((k) => `${k.id} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ') +
+        '.',
+      parameters: {
+        type: 'object',
+        properties: {
+          style: { type: 'string', description: 'Kit id: aurora | editorial | brutal | terminal | paper | candy | swiss (aliases accepted). Omit to list all kits.' },
+        },
+        additionalProperties: false,
+      },
+      parallelSafe: true,
+      async execute(args) {
+        const style = str(args, 'style')?.trim()
+        if (!style) {
+          return `Flowr Page Kit catalog — call page_kit({style:"<id>"}) to get the full starter HTML for one:\n${pageKitCatalog()}`
+        }
+        const kit = getPageKit(style)
+        if (!kit) {
+          return errorResult(`Unknown page kit "${style}". Available: ${PAGE_KITS.map((k) => k.id).join(', ')}.\n${pageKitCatalog()}`)
+        }
+        return [
+          `PAGE KIT: ${kit.name} (style: ${kit.id})`,
+          `VIBE: ${kit.vibe}`,
+          `BEST FOR: ${kit.bestFor.join(', ')}`,
+          `SIGNATURE ELEMENTS: ${kit.signature.join(' · ')}`,
+          `AVOID: ${kit.avoid}`,
+          '',
+          'STARTER HTML — keep the palette variables, typography, atmosphere and layout classes; replace the demo content with the real page for the user (adapt sections, data, interactivity, persistence). Do not ship the starter unchanged and do not flatten it into plain cards.',
+          kit.starter,
+        ].join('\n')
       },
     },
     {
@@ -83,7 +167,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'create_page',
       description:
-        'Create a saved interactive page in the vault (HTML/CSS/JS, same capabilities as a chat widget plus window.page.storage and read-only window.vault notes/tasks/search). It appears in the sidebar and can be opened any time. title + code; code may be an HTML fragment or a full HTML document. Style with the design system tokens; no network requests.',
+        'Create a saved interactive page in the vault (HTML/CSS/JS, same capabilities as a chat widget plus window.page.storage and read-only window.vault notes/tasks/search). It appears in the sidebar and can be opened any time. BEFORE calling: call page_kit({style}) for an art-directed starter system (aurora/editorial/brutal/terminal/paper/candy/swiss), read design-web or design-dashboard, and build a distinctive designed page — theme-aware palette (:root + :root[data-theme="dark"]), display typography, atmosphere, real content, interactive state via await window.page.storage, responsive @media breakpoints. No hardcoded white page background, no plain unstyled card grids; no network requests. Validation rejects thin/unstyled pages.',
       parameters: {
         type: 'object',
         required: ['title', 'code'],
@@ -99,6 +183,8 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         const code = typeof args.code === 'string' ? args.code : ''
         if (!title) return errorResult('title is required.')
         if (!code.trim()) return errorResult('code is required.')
+        const designErr = validatePageDesign(code)
+        if (designErr) return errorResult(`${designErr} (Page not created — fix it and call create_page again.)`)
         try {
           const page = await repo.createPage({ title, code, ...(str(args, 'parent_path') ? { parentPath: str(args, 'parent_path') } : {}) })
           return `Created page "${page.title}" — id: ${page.id}, path: ${page.path}. Open it from the sidebar (notes folder).`
@@ -136,6 +222,10 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         const baseVersion = str(args, 'base_version')
         const title = str(args, 'title')
         if (!edits?.length && code === undefined && title === undefined) return errorResult('Pass edits, code (+ base_version) or title.')
+        if (code !== undefined) {
+          const designErr = validatePageDesign(code)
+          if (designErr) return errorResult(`${designErr} (Page not updated — fix it and call update_page again.)`)
+        }
         try {
           const page = await repo.updatePage(id, {
             ...(title ? { title } : {}),

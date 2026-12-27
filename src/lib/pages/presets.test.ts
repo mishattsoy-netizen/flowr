@@ -15,10 +15,11 @@ describe('interactive page presets', () => {
       }
       expect(pageIsEmpty(preset.code)).toBe(false)
       expect(pageTemplateName(preset.code)).toBe(preset.id)
-      expect(preset.code).toContain('class="flowr-page')
-      expect(preset.code).toContain('var(--surface)')
-      expect(preset.code).toContain('@media (max-width: 640px)')
-      expect(preset.code).not.toMatch(/#[0-9a-fA-F]{3,6}\b/) // tokens only, no raw hex
+      expect(preset.code).toContain('var(--')
+      expect(preset.code).toContain('@media')
+      expect(preset.code).toContain('data-theme="dark"')
+      expect(preset.code).toContain('<script')
+      expect(preset.code.length).toBeGreaterThan(4000)
     }
   })
 })

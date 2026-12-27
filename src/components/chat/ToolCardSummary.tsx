@@ -6,6 +6,7 @@ import type { ToolCardRecord } from '@/lib/chat/toolCards'
 import { cn } from '@/lib/utils'
 
 function summaryLabel(card: ToolCardRecord): string {
+  if (card.kind === 'choices') return choicesLabel(card)
   if (card.kind === 'ask_user') {
     if (card.status === 'answered') {
       const n = card.answers?.length ?? 0
@@ -22,13 +23,22 @@ function summaryLabel(card: ToolCardRecord): string {
   return 'Deletion cancelled'
 }
 
+function choicesLabel(card: ToolCardRecord): string {
+  if (card.status === 'answered') {
+    const picked = card.answers?.[0]?.answer
+    return picked ? `Choice submitted · ${picked}` : 'Choice submitted'
+  }
+  if (card.status === 'expired') return 'Choices timed out'
+  return 'Choices dismissed'
+}
+
 /**
  * Compact, expandable history row for a resolved in-chat card (questionnaire answers or deletion result).
  * Shown only when Settings → General → Chat → "Resolved tool cards in chat" is Keep.
  */
 export function ToolCardSummary({ card }: { card: ToolCardRecord }) {
   const [open, setOpen] = useState(false)
-  const Icon = card.kind === 'ask_user' ? ListChecks : Trash2
+  const Icon = card.kind === 'delete' ? Trash2 : ListChecks
   const answers = card.answers ?? []
   const items = card.items ?? []
   const hasDetails = answers.length > 0 || items.length > 0

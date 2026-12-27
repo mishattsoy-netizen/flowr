@@ -4,7 +4,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { createRepo, initVault, type VaultRepo } from '@/lib/vault/repo'
 import { docFromFile, kindForPath } from '@/lib/vault/index'
-import { pageTools, MAX_WIDGET_CHARS } from '@/lib/agent/tools/pages'
+import { pageTools, MAX_WIDGET_CHARS, validatePageDesign, checkScriptSyntax } from '@/lib/agent/tools/pages'
+import { pageKitDocument, PAGE_KITS, getPageKit } from '@/lib/pages/pageKit'
 
 describe('interactive pages repo + tools (5g)', () => {
   let dir: string
@@ -71,17 +72,34 @@ describe('interactive pages repo + tools (5g)', () => {
     expect(await rw.execute({ title: 'x', widget_code: `<svg>${'x'.repeat(MAX_WIDGET_CHARS)}</svg>` }, {})).toMatch(/too large/)
     expect(await rw.execute({ title: 'x', widget_code: 'plain text' }, {})).toMatch(/SVG starting with <svg/)
 
-    const created = (await tool('create_page').execute({ title: 'Habit Grid', code: '<div class="grid">Habits</div>' }, {})) as string
+    const pageCode = pageKitDocument('aurora', { title: 'Habit Grid' }) as string
+    const created = (await tool('create_page').execute({ title: 'Habit Grid', code: pageCode }, {})) as string
     expect(created).toContain('Created page "Habit Grid"')
     const id = /id: (p_[0-9a-f]{8})/.exec(created)?.[1] ?? ''
     expect((await tool('list_pages').execute({}, {})).toString()).toContain('Habit Grid')
     const read = (await tool('read_page').execute({ id }, {})) as string
-    expect(read).toContain('Habits')
+    expect(read).toContain('Plan with AI')
     const version = /Version: ([0-9a-f]+)/.exec(read)?.[1] ?? ''
-    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Habits', replace: 'Habits ✓' }] }, {})) as string
+    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Plan with AI', replace: 'Plan with AI ✓' }] }, {})) as string
     expect(updated).toContain('Updated page')
-    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Habits ✓')
-    const rewrite = (await tool('update_page').execute({ id, code: '<p>rewritten</p>', base_version: version }, {})) as string
+    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Plan with AI ✓')
+    const rewriteCode = pageKitDocument('swiss', { title: 'Habit Grid' }) as string
+    const rewrite = (await tool('update_page').execute({ id, code: rewriteCode, base_version: version }, {})) as string
     expect(rewrite).toMatch(/changed since|Updated page/)
+    const thin = (await tool('create_page').execute({ title: 'Bad', code: '<div>hi</div>' }, {})) as string
+    expect(thin).toMatch(/too thin|design-system styling/)
+    const child = (await tool('render_widget').execute({ title: 'bad_js', widget_code: '<div>x</div><script>const a = `oops\\`;</script>' }, {})) as string
+    expect(child).toMatch(/syntax error/i)
+    expect(validatePageDesign(pageKitDocument('paper') as string)).toBeNull()
+    expect(checkScriptSyntax('<script>function ok(){ return 1 }</script>')).toBeNull()
+    expect(validatePageDesign('<html><head><style>body{background:#fff}</style></head><body>' + '<p>hi</p>'.repeat(500) + '</body></html>')).toMatch(/light|styling|responsive/)
+    for (const kit of PAGE_KITS) {
+      expect(getPageKit(kit.id)?.id).toBe(kit.id)
+      expect(kit.starter.length).toBeGreaterThan(4000)
+      expect(kit.starter).toContain('@media')
+      expect(kit.starter).toContain('data-theme="dark"')
+      expect(validatePageDesign(kit.starter)).toBeNull()
+    }
+    expect(getPageKit('glass')?.id).toBe('aurora')
   })
 })

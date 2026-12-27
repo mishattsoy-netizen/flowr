@@ -120,9 +120,10 @@ describe('registerBuiltinTools', () => {
         'connector_fetch',
         'workspace_state',
         'present_choices',
+        'page_kit',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(75)
+    expect(builtinTools({ repo })).toHaveLength(76)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)
@@ -150,6 +151,7 @@ describe('registerBuiltinTools', () => {
       'list_profiles',
       'list_tasks',
       'list_vault_assets',
+      'page_kit',
       'read_attachment',
       'read_chat',
       'read_content',

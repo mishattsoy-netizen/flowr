@@ -878,7 +878,8 @@ const MessageRow = memo(function MessageRow({
         <QuestionnaireCard payload={pendingQuestionnaire} timeoutMin={settings.toolCardTimeoutMin} />
       ) : null}
       {isLast && !m.streaming && pendingChoices ? (
-        <ChoicesCard payload={pendingChoices} timeoutMin={settings.toolCardTimeoutMin} />
+        {/* Choice cards wait until the user picks — never auto-expire while they read options. */}
+        <ChoicesCard payload={pendingChoices} timeoutMin={0} />
       ) : null}
       {isLast && !m.streaming && capRequest ? (
         <CapabilitySwitchCard

@@ -43,6 +43,8 @@ const BRIDGE_SCRIPT = `<script>
     }
     if (d.type === 'ping') {
       parent.postMessage({ source: 'flowr-page', type: 'ready' }, '*');
+      // Force a fresh size report: a first resize message may have fired before React attached its listener.
+      lastH = 0;
       sendSizeNow();
       return;
     }

@@ -1,6 +1,6 @@
 import { designSystemsIndex } from '@/lib/design/store'
 import { normalizeWidgetDisplay } from '@/lib/widgets/surface'
-import { recoverPastedWidgets } from '@/lib/widgets/recover'
+import { recoverPastedWidgets, recoverPastedPageEdit } from '@/lib/widgets/recover'
 import { profilesIndex } from '@/lib/profiles/store'
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
@@ -1535,6 +1535,26 @@ export function createChatHandler(deps: ChatRouteDeps = {}) {
                   /* non-fatal */
                 }
               })
+            }
+            // Self-heal: model pasted update_page JSON ({id, edits}) as text instead of calling the tool.
+            const pageRec = recoverPastedPageEdit(final)
+            if (pageRec.edit) {
+              try {
+                const applied = await repo.updatePage(pageRec.edit.id, {
+                  ...(pageRec.edit.title ? { title: pageRec.edit.title } : {}),
+                  ...(pageRec.edit.edits?.length ? { edits: pageRec.edit.edits } : {}),
+                  ...(pageRec.edit.code !== undefined ? { code: pageRec.edit.code } : {}),
+                  ...(pageRec.edit.base_version ? { baseVersion: pageRec.edit.base_version } : {}),
+                })
+                final = pageRec.text || `Updated page "${applied.title}" (${applied.id}).`
+                try {
+                  vault.emit({ type: 'file_changed', path: applied.path, id: applied.id, kind: 'page' })
+                } catch {
+                  /* non-fatal */
+                }
+              } catch {
+                /* keep original text if the edit could not be applied */
+              }
             }
           }
           const stopped = aborted === true
