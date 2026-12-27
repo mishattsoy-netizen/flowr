@@ -115,6 +115,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         additionalProperties: false,
       },
       parallelSafe: true,
+      resultCapChars: 60_000,
       async execute(args) {
         const style = str(args, 'style')?.trim()
         if (!style) {
@@ -156,6 +157,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
         properties: { id: { type: 'string', description: 'Page id (p_…) or vault path ending in .page.html.' } },
       },
       parallelSafe: true,
+      resultCapChars: 60_000,
       async execute(args) {
         const id = str(args, 'id')?.trim()
         if (!id) return errorResult('id is required.')

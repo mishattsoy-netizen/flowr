@@ -147,6 +147,7 @@ export function createFileTools(deps: FileToolsDeps): ToolDef[] {
       },
       capability: 'app',
       parallelSafe: true,
+      resultCapChars: 48_000,
       async execute(args, ctx) {
         const raw = str(args, 'path')
         if (!raw) return errorResult('path is required.')

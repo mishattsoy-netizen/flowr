@@ -134,6 +134,8 @@ export interface ToolDef extends ToolSchema {
   capability?: 'web' | 'shell' | 'app' | 'mcp' | 'skills' | 'plugins' | 'routines' | 'delegation'
   /** True only for read-only tools — consecutive parallel-safe calls may run together. */
   parallelSafe?: boolean
+  /** Per-tool-result character cap override (e.g. read_page/page_kit return full pages) — default 20k. */
+  resultCapChars?: number
   /** Per-call timeout; defaults to the engine config (30s). */
   timeoutMs?: number
   /**

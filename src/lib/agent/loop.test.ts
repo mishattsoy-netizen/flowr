@@ -415,6 +415,19 @@ describe('built-in loop — tool failures and result caps', () => {
     expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ ok: true })
   })
 
+  it('honours a per-tool resultCapChars override (read_page/page_kit return full pages)', async () => {
+    const big = 'P'.repeat(8_000)
+    const persist = vi.fn(async (_text: string) => '/vault/.flowr/cache/tool-results/turn-1.txt')
+    const { client, snapshots } = scriptedModel([{ toolCalls: [call('c1', 'page')] }, { deltas: ['ok'] }])
+    await run(
+      makeEngine(client, makeTools([{ name: 'page', execute: async () => big, resultCapChars: 20_000 }]), { resultCapChars: 5_000, persistResult: persist, contextWindow: 200_000 }),
+      { prompt: 'go' },
+    )
+    expect(persist).not.toHaveBeenCalled()
+    const toolMsg = snapshots[1].find((m) => m.role === 'tool')!
+    expect(toolMsg.content).toHaveLength(8_000)
+  })
+
   it('truncates head+tail in-line when nothing can persist the result', async () => {
     const big = 'B'.repeat(30_000)
     const { client, snapshots } = scriptedModel([{ toolCalls: [call('c1', 'huge')] }, { deltas: ['ok'] }])

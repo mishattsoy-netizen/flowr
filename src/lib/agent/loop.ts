@@ -449,8 +449,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
       }
     }
 
-    async function capResult(text: string): Promise<string> {
-      if (text.length <= resultCapChars) return text
+    async function capResult(text: string, cap: number = resultCapChars): Promise<string> {
+      if (text.length <= cap) return text
       if (deps.persistResult) {
         try {
           const path = await deps.persistResult(text)
@@ -461,8 +461,8 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
           /* fall through to head/tail truncation */
         }
       }
-      const tailLen = Math.min(4000, Math.floor(resultCapChars * 0.2))
-      const headLen = Math.max(0, resultCapChars - tailLen - 80)
+      const tailLen = Math.min(4000, Math.floor(cap * 0.2))
+      const headLen = Math.max(0, cap - tailLen - 80)
       const cut = Math.max(0, text.length - headLen - tailLen)
       return `${text.slice(0, headLen)}\n… [truncated ${cut} chars] …\n${text.slice(-tailLen)}`
     }
@@ -602,7 +602,7 @@ export function createBuiltinEngine(deps: BuiltinEngineDeps): AgentEngine {
         if (item.call.name === 'ask_user' && isAskUserResult(rawText)) {
           pendingCard = 'ask'
         }
-        let text = await capResult(rawText)
+        let text = await capResult(rawText, item.exec?.def.resultCapChars ?? resultCapChars)
         const ok = pre ? pre.ok : !isToolResultFailure(rawText)
         if (item.exec) {
           const g = guard.afterCall(item.call.name, item.exec.args, ok, text)
