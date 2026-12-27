@@ -72,18 +72,18 @@ describe('interactive pages repo + tools (5g)', () => {
     expect(await rw.execute({ title: 'x', widget_code: `<svg>${'x'.repeat(MAX_WIDGET_CHARS)}</svg>` }, {})).toMatch(/too large/)
     expect(await rw.execute({ title: 'x', widget_code: 'plain text' }, {})).toMatch(/SVG starting with <svg/)
 
-    const pageCode = pageKitDocument('aurora', { title: 'Habit Grid' }) as string
+    const pageCode = pageKitDocument('flowr', { title: 'Habit Grid' }) as string
     const created = (await tool('create_page').execute({ title: 'Habit Grid', code: pageCode }, {})) as string
     expect(created).toContain('Created page "Habit Grid"')
     const id = /id: (p_[0-9a-f]{8})/.exec(created)?.[1] ?? ''
     expect((await tool('list_pages').execute({}, {})).toString()).toContain('Habit Grid')
     const read = (await tool('read_page').execute({ id }, {})) as string
-    expect(read).toContain('Plan with AI')
+    expect(read).toContain('Adapt the hero to your subject')
     const version = /Version: ([0-9a-f]+)/.exec(read)?.[1] ?? ''
-    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Plan with AI', replace: 'Plan with AI ✓' }] }, {})) as string
+    const updated = (await tool('update_page').execute({ id, edits: [{ find: 'Adapt the hero to your subject', replace: 'Adapt the hero to your subject ✓' }] }, {})) as string
     expect(updated).toContain('Updated page')
-    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Plan with AI ✓')
-    const rewriteCode = pageKitDocument('swiss', { title: 'Habit Grid' }) as string
+    expect((await tool('read_page').execute({ id }, {})).toString()).toContain('Adapt the hero to your subject ✓')
+    const rewriteCode = (pageKitDocument('flowr', { title: 'Habit Grid' }) as string).replace('A page with room to', 'A page with space to')
     const rewrite = (await tool('update_page').execute({ id, code: rewriteCode, base_version: version }, {})) as string
     expect(rewrite).toMatch(/changed since|Updated page/)
     const thin = (await tool('create_page').execute({ title: 'Bad', code: '<div>hi</div>' }, {})) as string
@@ -98,8 +98,15 @@ describe('interactive pages repo + tools (5g)', () => {
       expect(kit.starter.length).toBeGreaterThan(4000)
       expect(kit.starter).toContain('@media')
       expect(kit.starter).toContain('data-theme="dark"')
-      expect(validatePageDesign(kit.starter)).toBeNull()
+      if (kit.id === 'flowr') expect(validatePageDesign(kit.starter)).toBeNull()
     }
+    const flowrStarter = pageKitDocument('flowr') as string
+    expect(validatePageDesign(flowrStarter)).toBeNull()
+    expect(validatePageDesign(flowrStarter.replace('h1.display {', 'h1.display { font-style: italic;'))).toMatch(/Headings must not be italic/)
+    expect(validatePageDesign(flowrStarter.replace('#2A78D6', '#6aa4ff'))).toMatch(/non-Flowr blue/)
+    expect(validatePageDesign(flowrStarter.replace('--f-blue: #2A78D6;', '--f-blue: #3a7bff;'))).toMatch(/non-Flowr blue/)
+    // body <em> italics are still allowed (Flowr typography)
+    expect(validatePageDesign(flowrStarter)).toBeNull()
     expect(getPageKit('glass')?.id).toBe('aurora')
   })
 })

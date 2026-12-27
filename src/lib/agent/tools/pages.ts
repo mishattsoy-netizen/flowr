@@ -48,6 +48,45 @@ export function validatePageDesign(code: string): string | null {
   if (!/Crimson Text/i.test(code) || !/DM Sans/i.test(code) || !/DM Mono/i.test(code)) {
     return 'Page is not using the Flowr design system typography — Crimson Text for display headings, DM Sans for body text and DM Mono for labels/numbers. Call page_kit({style:"flowr"}) for the default Flowr system and keep its fonts and palette.'
   }
+  // Headings are always upright Crimson Text — never italic (body <em> may stay italic).
+  const italicInline = /<h[1-4]\b[^>]*style=["'][^"']*font-style\s*:\s*italic/i.test(code)
+  let italicHeading = italicInline
+  if (!italicHeading) {
+    const ruleRe = /([^{}]+)\{([^{}]*)\}/g
+    let m: RegExpExecArray | null
+    while ((m = ruleRe.exec(code))) {
+      const selector = m[1]
+      const decls = m[2]
+      if (/\b(?:h[1-4]|\.display)\b/i.test(selector) && /font-style\s*:\s*italic/i.test(decls)) {
+        italicHeading = true
+        break
+      }
+    }
+  }
+  if (italicHeading) {
+    return 'Headings must not be italic — Flowr headings are upright Crimson Text (font-style: normal). Remove font-style: italic from h1/h2/h3/.display rules or heading tags; only body <em> copy may be italic.'
+  }
+  // Palette guard: Flowr blue is #2A78D6 only (links, primary buttons, focus) — no invented blues.
+  const KNOWN_WRONG_BLUES = /#(?:7fb2f0|6aa4ff|2563eb|3b82f6|60a5fa|4a90e2|1d4ed8|4d7cff|5b8def|3b71ff)\b/i
+  const knownBlue = KNOWN_WRONG_BLUES.exec(code)
+  if (knownBlue) {
+    return `Page uses a non-Flowr blue (${knownBlue[0]}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons and focus rings only — use #2A78D6 or monochrome ink/bone hairlines/dots (call page_kit({style:"flowr"}) and keep its palette).`
+  }
+  const isFlowrPage = /name=["']flowr-style["']\s+content=["']flowr["']/i.test(code) || /--f-blue\s*:/.test(code)
+  if (isFlowrPage) {
+    for (const hm of code.matchAll(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)) {
+      const hex = hm[0].toLowerCase()
+      if (hex === '#2a78d6') continue
+      const full = hex.length === 4 ? '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3] : hex
+      const r = parseInt(full.slice(1, 3), 16)
+      const g = parseInt(full.slice(3, 5), 16)
+      const bl = parseInt(full.slice(5, 7), 16)
+      // Blue-dominant accent colors (not neutral ink/bone greys, not Flowr blue) are rejected.
+      if (bl > r + 28 && bl > g + 18 && bl - Math.min(r, g) > 40) {
+        return `Page uses a non-Flowr blue (${hex}). Flowr brand blue is #2A78D6 and is reserved for links, primary action buttons and focus rings only — remove other blue hues and use monochrome ink/bone tokens for charts, progress, checks and decoration.`
+      }
+    }
+  }
   return null
 }
 
