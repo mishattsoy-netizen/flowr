@@ -51,4 +51,18 @@ describe('createHighPrecisionGestureDetector', () => {
     expect(detect(40, 16)).toBe(true);
     expect(detect(120, 32)).toBe(true);
   });
+
+  it('recognises a fast trackpad flick by wheelDeltaY ratio even when the first delta is a big integer', () => {
+    // Chromium trackpads report wheelDeltaY ≈ 3 × deltaY; a mouse notch is ≈ 1.2 ×.
+    const detect = createHighPrecisionGestureDetector();
+    expect(detect(120, 0, -360)).toBe(true);
+    const mouse = createHighPrecisionGestureDetector();
+    expect(mouse(120, 0, -144)).toBe(false);
+  });
+
+  it('never hijacks when the platform scrolls natively (macOS trackpad)', () => {
+    const detect = createHighPrecisionGestureDetector({ nativeScrolling: true });
+    expect(detect(120, 0)).toBe(true);
+    expect(detect(100, 16)).toBe(true);
+  });
 });

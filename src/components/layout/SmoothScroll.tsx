@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect } from 'react';
-import { createHighPrecisionGestureDetector } from '@/lib/smoothScrollGesture';
+import { createHighPrecisionGestureDetector, isNativeScrollPlatform } from '@/lib/smoothScrollGesture';
 
 /**
  * App-wide wheel scrolling (chat, notes, Memory, Plugins, Settings, sidebar — every scrollable
@@ -21,6 +21,11 @@ const SETTLE_PX = 0.5;
 
 export function SmoothScroll() {
   useEffect(() => {
+    // macOS (MacBook trackpads, Magic Mouse): native scrolling already has OS momentum,
+    // rubber-banding and 120Hz ProMotion smoothing — hijacking it is what makes a touchpad
+    // feel wrong. Don't register the wheel interceptor at all; every scroller stays native.
+    if (isNativeScrollPlatform()) return;
+
     let targetNode: HTMLElement | null = null;
     let currentY = 0;
     let targetY = 0;
@@ -80,13 +85,35 @@ export function SmoothScroll() {
       rafId = requestAnimationFrame(update);
     };
 
+    // Drop any in-flight glide (used when a trackpad/precision gesture takes over mid-animation —
+    // otherwise the easing loop keeps writing scrollTop on top of native momentum → stutter).
+    const stopGlide = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      targetNode = null;
+      lastFrame = 0;
+    };
+
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 
-      // Cheap checks first: trackpad gestures bypass the custom smoothing
+      // Horizontal-only gestures (deltaX trackpad swipes, tilt wheels) and line/page-mode
+      // wheels (Firefox legacy) are always native.
+      if (e.deltaY === 0 || e.deltaMode !== 0) {
+        stopGlide();
+        return;
+      }
+
+      // Cheap checks first: trackpad / precision gestures bypass the custom smoothing
       // entirely -- they have native OS momentum. Only chunky mouse wheels
       // (integer deltas >= 50 for a whole gesture) get hijacked below.
-      if (isHighPrecisionGesture(e.deltaY, performance.now())) {
+      // wheelDeltaY (Chromium) distinguishes a fast trackpad flick (wheelDeltaY ≈ 3 × deltaY)
+      // from a mouse notch (≈ 1.2 ×) even when the first delta is a large integer.
+      const wheelDeltaY = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+      if (isHighPrecisionGesture(e.deltaY, performance.now(), wheelDeltaY)) {
+        stopGlide();
         return; // Let the native OS handle the scroll
       }
 

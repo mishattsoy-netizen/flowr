@@ -73,26 +73,41 @@ export function MediaViewerModal() {
     };
   }, [isDragging, dragStart]);
 
-  // Wheel listener for scroll zoom
+  // Wheel listener: pinch (ctrl/meta) or a classic mouse wheel zooms; a Mac trackpad's
+  // two-finger scroll pans the zoomed image instead of firing a burst of zoom steps.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !modalData || modalData.mediaType !== 'image') return;
 
     const handleWheel = (e: WheelEvent) => {
+      const wdy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+      const isTrackpad =
+        !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50 || (typeof wdy === 'number' && e.deltaY !== 0 && Math.abs(wdy / e.deltaY) >= 2.4);
+
+      if (e.ctrlKey || e.metaKey) {
+        // Trackpad pinch-to-zoom (and ctrl+wheel on a mouse)
+        e.preventDefault();
+        const step = Math.max(-40, Math.min(40, e.deltaY)) * 0.004;
+        setScale(prev => Math.max(0.5, Math.min(3.5, prev - step)));
+        return;
+      }
+
+      if (isTrackpad) {
+        // Two-finger scroll: pan when zoomed in; when at 1x do nothing (no hijack).
+        e.preventDefault();
+        if (scale > 1) {
+          setOffset(prev => ({ x: prev.x - e.deltaX, y: prev.y - e.deltaY }));
+        }
+        return;
+      }
+
       e.preventDefault();
-      
       const zoomFactor = 0.08;
-      let newScale = scale;
-      if (e.deltaY < 0) {
-        newScale = Math.min(scale + zoomFactor, 3.5);
-      } else {
-        newScale = Math.max(scale - zoomFactor, 0.5);
-      }
-      
-      if (newScale <= 1) {
-        setOffset({ x: 0, y: 0 });
-      }
-      setScale(newScale);
+      setScale(prev => {
+        const next = Math.max(0.5, Math.min(3.5, prev + (e.deltaY < 0 ? zoomFactor : -zoomFactor)));
+        if (next <= 1) setOffset({ x: 0, y: 0 });
+        return next;
+      });
     };
 
     container.addEventListener('wheel', handleWheel, { passive: false });

@@ -551,6 +551,7 @@ export function PdfExportModal() {
     if (!el) return;
 
     let wheelCooldown = false;
+    let wheelAcc = 0;
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
@@ -558,11 +559,20 @@ export function PdfExportModal() {
         return;
       }
       e.preventDefault();
+      const wdy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+      const isTrackpad =
+        !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50 || (typeof wdy === 'number' && e.deltaY !== 0 && Math.abs(wdy / e.deltaY) >= 2.4);
+      const rawDelta = layout === 'horizontal' ? (e.deltaX || e.deltaY) : e.deltaY;
+      // Mouse wheel: one notch = one page (classic paging). Trackpad: accumulate the many small
+      // momentum events and flip only once the gesture has actually travelled far enough, so a
+      // flick moves one page instead of skipping several.
+      const delta = isTrackpad ? ((wheelAcc += rawDelta), wheelAcc) : rawDelta;
       if (wheelCooldown) return;
-      const delta = layout === 'horizontal' ? (e.deltaX || e.deltaY) : e.deltaY;
-      if (Math.abs(delta) < 12) return;
+      const threshold = isTrackpad ? 140 : 12;
+      if (Math.abs(delta) < threshold) return;
+      wheelAcc = 0;
       wheelCooldown = true;
-      setTimeout(() => { wheelCooldown = false; }, 220);
+      setTimeout(() => { wheelCooldown = false; }, isTrackpad ? 260 : 220);
       setActivePage(prev => {
         const max = pageThumbs.length - 1;
         return Math.max(0, Math.min(max, prev + (delta > 0 ? 1 : -1)));

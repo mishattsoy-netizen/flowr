@@ -868,6 +868,19 @@ a {
 html {
   font-size: 100%;
   overscroll-behavior-x: contain;
+  /* macOS: stop the window itself from rubber-banding / dragging the page when a
+     scroller reaches its end (native touchpad scrolling stays in the scroller). */
+  overscroll-behavior-y: none;
+}
+
+/* Every in-app scroll container owns its overscroll: at the top/bottom edge the gesture
+   stops there instead of chaining to the page behind (and no rubber-band gap on Mac trackpads). */
+.flowr-settings-scroll,
+[class~="overflow-y-auto"],
+[class~="overflow-y-scroll"],
+[class~="overflow-auto"] {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Minimalist Custom Scrollbars - Universal */
