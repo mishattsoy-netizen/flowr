@@ -169,7 +169,7 @@ class MacUpdater extends EventEmitter {
     const release = candidates[0];
     if (!release) {
       log('No releases found on GitHub');
-      throw new Error('Could not read latest release from GitHub');
+      throw new Error('Could not read any Flowr release from GitHub.');
     }
 
     const latestVersion = release.tag_name;
@@ -180,9 +180,14 @@ class MacUpdater extends EventEmitter {
       return null;
     }
 
+    const assetNames = (release.assets || []).map((a) => a.name);
     const asset = (release.assets || []).find((a) => a.name.endsWith('.zip'));
     if (!asset) {
-      throw new Error('No .zip asset found in latest release');
+      const detail = assetNames.length ? `assets: ${assetNames.join(', ')}` : 'the release has no assets yet';
+      const message = `Release ${latestVersion} has no macOS update package (.zip) yet — ${detail}. The macOS build may still be running or failed; try again later or download the DMG from the release page.`;
+      log(`No .zip asset for ${latestVersion} — ${detail}`);
+      this.emit('error', new Error(message));
+      throw new Error(message);
     }
 
     this.emit('update-available', { version: latestVersion });

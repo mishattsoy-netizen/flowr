@@ -965,7 +965,7 @@ app.whenReady().then(() => {
       return await autoUpdater.checkForUpdatesAndNotify();
     } catch (err) {
       debugLog('Updater error checking: ' + err.message);
-      return null;
+      return { error: err && err.message ? err.message : 'Update check failed' };
     }
   });
 

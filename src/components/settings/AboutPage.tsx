@@ -24,6 +24,7 @@ type UpdaterBridge = {
   installUpdate?: () => Promise<void>;
   configure?: (opts: { auto: boolean; channel: UpdateChannel }) => Promise<unknown>;
   onUpdateDownloaded?: (cb: (info: { version?: string }) => void) => () => void;
+  onError?: (cb: (err: string) => void) => () => void;
 };
 
 function updaterBridge(): UpdaterBridge | undefined {
@@ -39,6 +40,7 @@ export function AboutPage() {
   const [error, setError] = useState<string | null>(null);
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const requestSeq = useRef(0);
 
@@ -61,10 +63,18 @@ export function AboutPage() {
 
   useEffect(() => {
     const bridge = updaterBridge();
-    const off = bridge?.onUpdateDownloaded?.((info) => {
+    const offDownloaded = bridge?.onUpdateDownloaded?.((info) => {
+      setDownloadError(null);
       setDownloadedVersion(info?.version || result?.latest?.version || "new");
     });
-    return () => off?.();
+    const offError = bridge?.onError?.((message) => {
+      setDownloading(false);
+      setDownloadError(message || "Update failed.");
+    });
+    return () => {
+      offDownloaded?.();
+      offError?.();
+    };
   }, [result?.latest?.version]);
 
   const save = async (patch: { auto?: boolean; channel?: UpdateChannel }) => {
@@ -117,10 +127,17 @@ export function AboutPage() {
     const bridge = updaterBridge();
     if (!bridge?.checkForUpdates) return;
     setDownloading(true);
+    setDownloadError(null);
+    setDownloadedVersion(null);
     try {
-      await bridge.checkForUpdates();
-    } catch {
-      /* electron-updater errors surface through its events */
+      const res = await bridge.checkForUpdates();
+      const err =
+        res && typeof res === "object" && "error" in res && typeof (res as { error?: unknown }).error === "string"
+          ? (res as { error: string }).error
+          : null;
+      if (err) setDownloadError(err);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : String(err));
     } finally {
       setDownloading(false);
     }
@@ -194,6 +211,12 @@ export function AboutPage() {
                 ) : null}
               </div>
             }
+          />
+        ) : null}
+        {downloadError ? (
+          <SettingsRow
+            title="Update failed"
+            description={downloadError}
           />
         ) : null}
         {downloadedVersion ? (
