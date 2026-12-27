@@ -52,6 +52,14 @@ interface ModelOption {
   providerLabel: string;
 }
 
+function friendlyCloudError(message: string): string {
+  if (/403|access denied by security policy|forbidden/i.test(message)) {
+    return `${message} — the current network/region is blocking this provider. Try another network or a VPN, or use a local model.`;
+  }
+  if (/timeout|aborted|timed out/i.test(message)) return "The provider did not answer in time — check the connection and retry.";
+  return message;
+}
+
 function availableModels(cfg: LocalConfigState): ModelOption[] {
   const out: ModelOption[] = [];
   const seen = new Set<string>();
@@ -217,6 +225,17 @@ export function ModelsPage() {
   }, []);
 
   const options = useMemo(() => (cfg ? availableModels(cfg) : []), [cfg]);
+  const cloudIssues = useMemo(() => {
+    if (!cfg) return [] as Array<{ provider: 'openrouter' | 'gemini'; label: string; message: string }>;
+    const out: Array<{ provider: 'openrouter' | 'gemini'; label: string; message: string }> = [];
+    for (const id of ['openrouter', 'gemini'] as const) {
+      const keyName = CLOUD_KEY[id];
+      const configured = keyName ? cfg.keys[keyName]?.configured : false;
+      const err = cfg.cloudErrors?.[id];
+      if (configured && err) out.push({ provider: id, label: PROVIDER_LABELS[id], message: friendlyCloudError(err) });
+    }
+    return out;
+  }, [cfg]);
   const chatOptions = useMemo(() => {
     if (!cfg) return [];
     return options.filter((o) => {
@@ -684,6 +703,25 @@ export function ModelsPage() {
             ) : undefined
           }
         />
+        {cloudIssues.map((issue) => (
+          <div
+            key={issue.provider}
+            className="mx-2 mb-2 flex items-start justify-between gap-3 rounded-[10px] border border-[var(--bone-10)] bg-[var(--bone-6)] px-3 py-2.5"
+          >
+            <div className="min-w-0 text-[12.5px] leading-snug text-[var(--bone-80)]">
+              <span className="font-medium text-[var(--bone-100)]">{issue.label} key is saved, but its model list could not load.</span>{" "}
+              <span className="text-[var(--bone-60)]">{issue.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={loading}
+              className="shrink-0 rounded-[8px] border border-[var(--bone-10)] px-2.5 py-1 text-[12px] font-medium text-[var(--bone-80)] transition-colors hover:bg-[var(--bone-6)] disabled:opacity-50"
+            >
+              {loading ? "Checking…" : "Retry"}
+            </button>
+          </div>
+        ))}
       </SettingsSection>
 
       <SettingsSection

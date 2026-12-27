@@ -218,6 +218,10 @@ function remapEntityId(oldId: string, nextId: string): void {
 function remapTaskId(oldId: string, nextId: string): void {
   setStoreQuietly((s) => ({
     tasks: s.tasks.map((t) => (t.id === oldId ? { ...t, id: nextId } : t)),
+    // Keep the open inspector pointing at the same task — otherwise the panel keeps
+    // thinking it is a new draft and re-creates the task on every keystroke.
+    ...(s.activeTaskId === oldId ? { activeTaskId: nextId } : {}),
+    selectedTaskIds: s.selectedTaskIds.map((id) => (id === oldId ? nextId : id)),
   }));
 }
 

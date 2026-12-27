@@ -30,7 +30,7 @@ export async function applyUiAction(raw: unknown): Promise<void> {
       const pane = usePaneStore.getState()
       const keep = action.keep === true
       const tkind = str(target.kind)
-      if (tkind === 'note' || tkind === 'canvas') {
+      if (tkind === 'note' || tkind === 'canvas' || tkind === 'page') {
         const path = str(target.path)
         const title = str(target.title)
         const find = (): EntityLike | undefined => {

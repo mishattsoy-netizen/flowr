@@ -1,6 +1,6 @@
 'use client';
 
-import { useStore, generateId, TaskAttachment, AppTask } from '@/data/store';
+import { useStore, generateId, generateTaskId, TaskAttachment, AppTask } from '@/data/store';
 import type { SubTask } from '@/data/store.types';
 import { X, Plus, Trash2, CheckSquare, Flag, Folder, Check, Loader, Tag, FileText, ChevronDown, Calendar, Paperclip, File, FileAudio, FileImage, FileVideo, Loader2, CircleDashed, SquarePen, Copy, ExternalLink, SignalLow, SignalMedium, SignalHigh } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -164,6 +164,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
 
   const lastActiveTaskRef = useRef<any>(null);
   const prevTaskIdRef = useRef<string | null>(null);
+  const createdDraftRef = useRef<string | null>(null);
 
   // Auto-focus title input when a new task is created
   useEffect(() => {
@@ -179,6 +180,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
   if (taskId !== prevTaskIdRef.current) {
     prevTaskIdRef.current = taskId;
     lastActiveTaskRef.current = activeTask;
+    createdDraftRef.current = null;
     
     if (activeTask) {
       setTitle(activeTask.title || '');
@@ -456,6 +458,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           .catch(() => setSyncState('error'));
       }
     } else {
+      // Never create the same draft twice if the effect re-runs while the store catches up.
+      if (createdDraftRef.current === taskId) return;
+      createdDraftRef.current = taskId;
       setSyncState('saving');
       addTask({
         id: taskId,
@@ -1032,7 +1037,7 @@ export function TaskInspectorPanel() {
 
   const handleDuplicate = () => {
     if (!activeTask) return;
-    const newTaskId = generateId();
+    const newTaskId = generateTaskId();
     const presets: Partial<AppTask> = {
       dueDate: activeTask.dueDate,
       userDueDate: activeTask.userDueDate,
@@ -1119,7 +1124,7 @@ export function TaskInspectorPanel() {
           <Tooltip content="New task" position="bottom" delay={400}>
             <button 
               onClick={() => {
-                const newTaskId = generateId();
+                const newTaskId = generateTaskId();
                 openTaskPanel(newTaskId);
               }}
               className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--bone-50)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] cursor-pointer"

@@ -29,7 +29,27 @@ function isHttpUrl(url: string): boolean {
 
 async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const text = await res.text();
+      try {
+        const parsed = JSON.parse(text) as { error?: unknown };
+        const msg =
+          typeof parsed.error === 'string'
+            ? parsed.error
+            : parsed.error && typeof parsed.error === 'object' && typeof (parsed.error as { message?: unknown }).message === 'string'
+              ? (parsed.error as { message: string }).message
+              : '';
+        if (msg) detail = `HTTP ${res.status}: ${msg}`;
+      } catch {
+        if (text.trim()) detail = `HTTP ${res.status}: ${text.trim().slice(0, 160)}`;
+      }
+    } catch {
+      /* keep status line */
+    }
+    throw new Error(detail);
+  }
   return res.json();
 }
 
@@ -75,17 +95,23 @@ const cloudModelsCache = new Map<string, { at: number; models: string[] }>();
  * embeddings/TTS). OpenRouter: GET /v1/models (public list). Cached for 10 min;
  * on failure the stale list (or []) is returned so settings still loads.
  */
-export async function listCloudModels(
+export interface CloudModelsResult {
+  models: string[];
+  /** Human-readable failure reason when the provider could not be reached (models may be stale/empty). */
+  error?: string;
+}
+
+export async function probeCloudModels(
   provider: CloudProviderId,
   apiKey: string,
   timeoutMs = CLOUD_MODELS_TIMEOUT_MS,
-): Promise<string[]> {
+): Promise<CloudModelsResult> {
   const key = apiKey.trim();
-  if (!key) return [];
+  if (!key) return { models: [] };
   // Cache key uses only a short suffix so the raw key is never held in the map key.
   const cacheKey = `${provider}:${key.slice(-6)}`;
   const hit = cloudModelsCache.get(cacheKey);
-  if (hit && Date.now() - hit.at < CLOUD_MODELS_TTL_MS) return hit.models;
+  if (hit && Date.now() - hit.at < CLOUD_MODELS_TTL_MS) return { models: hit.models };
   try {
     let models: string[] = [];
     if (provider === 'gemini') {
@@ -114,8 +140,17 @@ export async function listCloudModels(
         .sort((a, b) => a.localeCompare(b));
     }
     cloudModelsCache.set(cacheKey, { at: Date.now(), models });
-    return models;
-  } catch {
-    return hit?.models ?? [];
+    return { models };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    return { models: hit?.models ?? [], error };
   }
+}
+
+export async function listCloudModels(
+  provider: CloudProviderId,
+  apiKey: string,
+  timeoutMs = CLOUD_MODELS_TIMEOUT_MS,
+): Promise<string[]> {
+  return (await probeCloudModels(provider, apiKey, timeoutMs)).models;
 }

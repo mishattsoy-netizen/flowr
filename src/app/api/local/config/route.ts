@@ -1,7 +1,7 @@
 import { getVault, type VaultService } from '@/lib/vault/service';
 import { normalizeLanguageInput } from '@/lib/media/language'
 import { fail, fromError, noVault, ok, readJson } from '@/lib/vault/http';
-import { listCloudModels, probeLocalProvider, type LocalProbeResult } from '@/lib/local/providers';
+import { probeCloudModels, probeLocalProvider, type CloudModelsResult, type LocalProbeResult } from '@/lib/local/providers';
 import { readEnv } from '@/lib/vault/env';
 import { PROVIDER_KEY_SET, readKeyStates, type KeyState, type ProviderKeyName } from '@/lib/local/providerKeys';
 import type { FlowrConfig } from '@/lib/vault/schemas';
@@ -31,6 +31,8 @@ interface LocalState {
   local: { ollama: LocalProbeResult; lmstudio: LocalProbeResult };
   /** Model ids for cloud providers whose key is configured (empty when no key). */
   cloud: { openrouter: string[]; gemini: string[] };
+  /** Why a configured cloud provider's model list failed (403/network); omitted when fine. */
+  cloudErrors?: Partial<Record<'openrouter' | 'gemini', string>>;
   /** Per-model modalities / tools / reasoning metadata keyed by provider:model. */
   modelMeta: Record<string, ModelMeta>;
   keys: Record<ProviderKeyName, KeyState>;
@@ -39,12 +41,17 @@ interface LocalState {
 async function buildState(svc: VaultService): Promise<LocalState> {
   const config = await svc.repo.getConfig();
   const env = readEnv(svc.vaultDir);
-  const [ollama, lmstudio, openrouterModels, geminiModels] = await Promise.all([
+  const [ollama, lmstudio, openrouterRes, geminiRes]: [LocalProbeResult, LocalProbeResult, CloudModelsResult, CloudModelsResult] = await Promise.all([
     probeLocalProvider('ollama', config.local.ollama_url),
     probeLocalProvider('lmstudio', config.local.lmstudio_url),
-    env.OPENROUTER_API_KEY ? listCloudModels('openrouter', env.OPENROUTER_API_KEY) : Promise.resolve([]),
-    env.GEMINI_API_KEY ? listCloudModels('gemini', env.GEMINI_API_KEY) : Promise.resolve([]),
+    env.OPENROUTER_API_KEY ? probeCloudModels('openrouter', env.OPENROUTER_API_KEY) : Promise.resolve({ models: [] as string[] }),
+    env.GEMINI_API_KEY ? probeCloudModels('gemini', env.GEMINI_API_KEY) : Promise.resolve({ models: [] as string[] }),
   ]);
+  const openrouterModels = openrouterRes.models;
+  const geminiModels = geminiRes.models;
+  const cloudErrors: Partial<Record<'openrouter' | 'gemini', string>> = {};
+  if (env.OPENROUTER_API_KEY && openrouterRes.error) cloudErrors.openrouter = openrouterRes.error;
+  if (env.GEMINI_API_KEY && geminiRes.error) cloudErrors.gemini = geminiRes.error;
   const modelMeta = await buildModelMeta(config, { local: { ollama, lmstudio }, cloud: { openrouter: openrouterModels, gemini: geminiModels } })
   return {
     vaultPath: svc.vaultDir,
@@ -65,6 +72,7 @@ async function buildState(svc: VaultService): Promise<LocalState> {
     ui: config.ui,
     local: { ollama, lmstudio },
     cloud: { openrouter: openrouterModels, gemini: geminiModels },
+    cloudErrors,
     modelMeta,
     keys: readKeyStates(svc.vaultDir),
   };
@@ -95,6 +103,7 @@ async function buildBaseState(svc: VaultService): Promise<LocalState> {
       lmstudio: { url: config.local.lmstudio_url, reachable: false, models: [] },
     },
     cloud: { openrouter: [], gemini: [] },
+    cloudErrors: {},
     modelMeta: {},
     keys: readKeyStates(svc.vaultDir),
   };

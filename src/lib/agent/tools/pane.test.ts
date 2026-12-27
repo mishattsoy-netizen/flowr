@@ -33,6 +33,7 @@ const repo = {
   listTree: async () => [
     { kind: 'note', path: 'notes/idea.md', id: 'n_1', title: 'Idea' },
     { kind: 'canvas', path: 'canvases/board.excalidraw', id: 'c_1', title: 'Board' },
+    { kind: 'page', path: 'notes/landing.page.html', id: 'p_1', title: 'Landing' },
   ],
   getConfig: async () => ({ files: { roots: extraRoots } }),
 } as unknown as PaneToolsDeps['repo']
@@ -69,6 +70,25 @@ describe('open_in_split', () => {
     const out = await call('open_in_split', { kind: 'canvas', title: 'board' })
     expect(uiEvents()[0]).toEqual({ kind: 'open_in_split', target: { kind: 'canvas', path: 'canvases/board.excalidraw', title: 'Board' } })
     expect(out).toContain('Board')
+  })
+
+  it('opens an Interactive Page by path/title as its own page kind', async () => {
+    const out = await call('open_in_split', { kind: 'page', path: 'notes/landing.page.html' })
+    expect(uiEvents()[0]).toEqual({ kind: 'open_in_split', target: { kind: 'page', path: 'notes/landing.page.html', title: 'Landing' } })
+    expect(out).toContain('[Landing](flowr:page/notes/landing.page.html)')
+    const byTitle = await call('open_in_split', { kind: 'page', title: 'landing' })
+    expect(uiEvents()[0]).toMatchObject({ kind: 'open_in_split', target: { kind: 'page', path: 'notes/landing.page.html' } })
+    expect(byTitle).toContain('Opened Landing')
+  })
+
+  it('coerces .page.html vault_file/file targets into page targets (never a file preview)', async () => {
+    await fs.writeFile(path.join(vaultDir, 'notes.page.html'), '<html></html>', 'utf8')
+    const out = await call('open_in_split', { kind: 'vault_file', path: 'notes/landing.page.html' })
+    expect(uiEvents()[0]).toEqual({ kind: 'open_in_split', target: { kind: 'page', path: 'notes/landing.page.html', title: 'Landing' } })
+    expect(out).toContain('flowr:page/notes/landing.page.html')
+    const missing = await call('open_in_split', { kind: 'file', path: 'assets/missing.page.html' })
+    expect(JSON.parse(missing).error).toContain('Interactive Page')
+    expect(uiEvents().every((e) => !(e.kind === 'open_in_split' && e.target.kind === 'file'))).toBe(true)
   })
 
   it('passes keep: true through to the action', async () => {

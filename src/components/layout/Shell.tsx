@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore, generateId } from '@/data/store';
+import { useStore, generateId, generateTaskId } from '@/data/store';
 import { Sidebar } from './Sidebar';
 import { isDesktop } from '@/lib/env';
 import { useAppReady } from '@/hooks/useAppReady';
@@ -167,7 +167,7 @@ export function Shell({ children, initialEntityId }: { children: React.ReactNode
           st.setActiveEntityId(id);
         } else if (matchesShortcut(e, 'newTask')) {
           e.preventDefault();
-          useStore.getState().openTaskPanel(generateId());
+          useStore.getState().openTaskPanel(generateTaskId());
         } else if (matchesShortcut(e, 'splitView')) {
           e.preventDefault();
           useStore.getState().toggleSplitView();

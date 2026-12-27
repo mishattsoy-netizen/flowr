@@ -56,11 +56,11 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
   const openInSplit: ToolDef = {
     name: 'open_in_split',
     description:
-      'Open something in the right-hand side pane (the split work surface) so the user can see it next to the chat. It switches the split on when it is off and reuses the transient Focus tab unless keep: true (then a normal tab). Kinds: note / canvas — pass the vault path (e.g. notes/idea.md) or the exact title; skill — pass the skill name; vault_file — a file inside the vault (assets/…, projects/…), pass its path; file — any text, image, PDF or HTML file inside the vault, your home folder or allowed roots (absolute path or vault-relative); diff — the diff of a text file the agent wrote/edited (before the last edit vs now), pass its path; url — an http(s) address (opens the Preview tab, e.g. a dev server on localhost). Use it for deliverables and things worth seeing beside the work; do not re-open the note the user is already editing. Returns the opened target plus a pill link to cite in your answer.',
+      'Open something in the right-hand side pane (the split work surface) so the user can see it next to the chat. It switches the split on when it is off and reuses the transient Focus tab unless keep: true (then a normal tab). Kinds: note / canvas / page — pass the vault path (e.g. notes/idea.md or notes/foo.page.html) or the exact title (Interactive Pages are NOT files — never open a .page.html with vault_file/file; the tool opens it as a page); skill — pass the skill name; vault_file — a plain file inside the vault (assets/…, projects/…), pass its path; file — any text, image, PDF or HTML file inside the vault, your home folder or allowed roots (absolute path or vault-relative); diff — the diff of a text file the agent wrote/edited (before the last edit vs now), pass its path; url — an http(s) address (opens the Preview tab, e.g. a dev server on localhost). Use it for deliverables and things worth seeing beside the work; do not re-open the note the user is already editing. Returns the opened target plus a pill link to cite in your answer.',
     parameters: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['note', 'canvas', 'skill', 'vault_file', 'file', 'url', 'diff'], description: 'What to open.' },
+        kind: { type: 'string', enum: ['note', 'canvas', 'page', 'skill', 'vault_file', 'file', 'url', 'diff'], description: 'What to open. Interactive pages: use kind: page (never vault_file/file).' },
         path: { type: 'string', description: 'Vault path (note/canvas) or file path (vault_file/file).' },
         title: { type: 'string', description: 'Exact note/canvas title when you do not know the path.' },
         name: { type: 'string', description: 'Skill name (kind: skill).' },
@@ -84,7 +84,7 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : ''
 
       let target: UiActionTarget | null = null
-      if (kind === 'note' || kind === 'canvas') {
+      if (kind === 'note' || kind === 'canvas' || kind === 'page') {
         const tree = await deps.repo.listTree()
         const docs = tree.filter((e) => e.kind === kind)
         const hit = rawPath
@@ -112,12 +112,24 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
         target = { kind: 'skill', name: skill.name }
       } else if (kind === 'vault_file' || kind === 'file') {
         if (!rawPath) return errorResult(`path is required for kind: ${kind}.`)
-        const res = resolveFileTarget(vaultDir, rawPath, { roots: await allowedRoots(deps.repo, vaultDir) })
-        if (!res.ok) return errorResult(res.error)
-        if (kind === 'vault_file' && !res.file.inVault) {
-          return errorResult(`"${rawPath}" is not inside the vault — use kind: file for files outside the vault.`)
+        // Interactive Pages are Flowr entities, never plain files — open them in PageView.
+        if (/\.page\.html$/i.test(rawPath.replace(/\\/g, '/'))) {
+          const norm = rawPath.replace(/\\/g, '/').replace(/^\.?\/+/, '')
+          const tree = await deps.repo.listTree()
+          const hit = tree.find((e) => e.kind === 'page' && (e.path === norm || e.path.endsWith('/' + norm) || norm.endsWith(e.path)))
+          if (hit) {
+            target = { kind: 'page', path: hit.path, ...(hit.title ? { title: hit.title } : {}) }
+          } else {
+            return errorResult(`"${rawPath}" is an Interactive Page — open it with kind: page (pass its vault path or title), or create it with create_page. Never open .page.html as a plain file.`)
+          }
+        } else {
+          const res = resolveFileTarget(vaultDir, rawPath, { roots: await allowedRoots(deps.repo, vaultDir) })
+          if (!res.ok) return errorResult(res.error)
+          if (kind === 'vault_file' && !res.file.inVault) {
+            return errorResult(`"${rawPath}" is not inside the vault — use kind: file for files outside the vault.`)
+          }
+          target = { kind: 'file', path: displayPath(res.file) }
         }
-        target = { kind: 'file', path: displayPath(res.file) }
       } else if (kind === 'diff') {
         if (!rawPath) return errorResult('path is required for kind: diff.')
         const res = resolveFileTarget(vaultDir, rawPath, { roots: await allowedRoots(deps.repo, vaultDir) })
@@ -136,7 +148,7 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
         }
         target = { kind: 'preview', url: parsed.toString() }
       } else {
-        return errorResult('kind must be one of: note, canvas, skill, vault_file, file, url, diff.')
+        return errorResult('kind must be one of: note, canvas, page, skill, vault_file, file, url, diff.')
       }
 
       emitAction(ctx, { kind: 'open_in_split', target, ...(keep ? { keep: true } : {}) })
@@ -158,7 +170,9 @@ export function createPaneTools(deps: PaneToolsDeps): ToolDef[] {
           ? `[${title}](flowr:skill/${encodeURIComponent(target.name)})`
           : target.kind === 'preview'
             ? `<${url}>`
-            : `[${title}](flowr:file/${target.path})`
+            : target.kind === 'page'
+              ? `[${title}](flowr:page/${target.path})`
+              : `[${title}](flowr:file/${target.path})`
       return `Opened ${title} in the right side pane (${keep ? 'a new tab' : 'the Focus tab'}).
 ${pill}`
     },

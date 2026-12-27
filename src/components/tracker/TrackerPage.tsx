@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore, AppTask, generateId } from '@/data/store';
+import { useStore, AppTask, generateId, generateTaskId } from '@/data/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Plus, LayoutGrid, Inbox, Check, ChevronDown, ArrowUpDown, ListFilter, GripVertical, Clock, ArrowDownAZ, Flag, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
 import { AIAvatar } from '@/components/assistant/components/AIAvatar';
@@ -912,7 +912,7 @@ export function TrackerPage({ isLoading }: { isLoading?: boolean }) {
         </div>
         <button
           type="button"
-          onClick={() => openTaskPanel(generateId(), { entityId: trackerFilterEntityIds[0] && trackerFilterEntityIds[0] !== '__unsorted__' ? trackerFilterEntityIds[0] : undefined })}
+          onClick={() => openTaskPanel(generateTaskId(), { entityId: trackerFilterEntityIds[0] && trackerFilterEntityIds[0] !== '__unsorted__' ? trackerFilterEntityIds[0] : undefined })}
           className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 btn-pop rounded-[8px] bg-[var(--brand-blue)] px-3 text-[13px] font-medium leading-none text-white transition-[background-color,filter] duration-150 ease-out hover:brightness-110"
         >
           <Plus className="h-4 w-4" strokeWidth={2} />

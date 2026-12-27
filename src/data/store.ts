@@ -25,7 +25,7 @@ export type {
 } from './store.types';
 
 // Re-export helpers needed by external consumers
-export { generateId, robustParseJSON, blocksToMarkdown } from './store.helpers';
+export { generateId, generateTaskId, robustParseJSON, blocksToMarkdown } from './store.helpers';
 export { getSyncModeCascade } from './store.helpers';
 
 // Internal type imports (used within this file's store implementation)
@@ -2987,7 +2987,16 @@ export const useStore = create<AppState>()(
           userDueDate: task.userDueDate || task.dueDate || undefined,
           lastModified: Date.now(),
         } as AppTask;
-        set((state) => ({ tasks: [...state.tasks, finalTask] }));
+        // Idempotent for a known id: auto-save from the task panel can fire again while a new
+        // task is still being created — update that task instead of spawning duplicates.
+        set((state) => {
+          const exists = state.tasks.some((t) => t.id === finalTask.id);
+          return {
+            tasks: exists
+              ? state.tasks.map((t) => (t.id === finalTask.id ? { ...t, ...finalTask } : t))
+              : [...state.tasks, finalTask],
+          };
+        });
         debouncedPushTask(finalTask);
         // Push is now debounced (fires 1.5s after the last edit to this id), so the
         // real Supabase result isn't available synchronously. No caller of addTask()

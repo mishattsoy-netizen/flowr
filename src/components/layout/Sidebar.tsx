@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore, generateId } from '@/data/store';
+import { useStore, generateId, generateTaskId } from '@/data/store';
 import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { focusedEntityId } from '@/lib/splitLayout';
 import { requestDelete, requestDeleteChat } from '@/data/deleteActions';
@@ -1204,7 +1204,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                       <RailButton
                         label="New task"
                         icon={CheckSquare}
-                        onClick={() => openTaskPanel(generateId(), {
+                        onClick={() => openTaskPanel(generateTaskId(), {
                           entityId: trackerFilterEntityIds[0] || undefined,
                           tag: trackerFilterTags.length === 1 ? trackerFilterTags[0] : undefined,
                         })}
@@ -1816,7 +1816,7 @@ export const Sidebar = React.memo(function Sidebar({ forceFull, initialEntityId,
                   <div className="flex flex-col gap-[1px] px-[10px] pt-1.5 pb-0 shrink-0">
                     <button
                       data-tour-id="new-task-button"
-                      onClick={() => openTaskPanel(generateId(), { 
+                      onClick={() => openTaskPanel(generateTaskId(), { 
                         entityId: trackerFilterEntityIds[0] || undefined,
                         tag: trackerFilterTags.length === 1 ? trackerFilterTags[0] : undefined
                       })}

@@ -491,6 +491,7 @@ export function SandboxedFrame({
     return (
       <div className={cn('flex h-full w-full flex-1 flex-col overflow-hidden', className)}>
         <iframe
+          key={tokensCss ? 'tokens-ready' : 'tokens-boot'}
           ref={iframeRef}
           title={title || 'Interactive page'}
           sandbox="allow-scripts"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useStore, generateId } from '@/data/store';
+import { useStore, generateId, generateTaskId } from '@/data/store';
 import { getCanvasCommands } from '@/lib/canvas/canvasCommands';
 import type { Entity, EntityType } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
@@ -169,7 +169,7 @@ export function CommandPalette() {
         color: ACTION_COLORS.task,
         Icon: ListTodo as IconType,
         run: () => {
-          openTaskPanel(generateId());
+          openTaskPanel(generateTaskId());
           close();
         },
       },
@@ -215,7 +215,7 @@ export function CommandPalette() {
     () => [
       { id: 'note-create', label: 'Create note', description: 'New unsorted note', color: ACTION_COLORS.note as string | undefined, Icon: FileText as IconType, shortcut: '/note', aliases: [] as string[], run: () => createPage('note') },
       { id: 'canvas-create', label: 'Create canvas', description: 'New drawing canvas', color: ACTION_COLORS.canvas as string | undefined, Icon: Frame as IconType, shortcut: '/canvas', aliases: [] as string[], run: () => createPage('canvas') },
-      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task as string | undefined, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateId()); close(); } },
+      { id: 'task-open', label: 'Create task', description: 'Task creation window', color: ACTION_COLORS.task as string | undefined, Icon: ListTodo as IconType, shortcut: '/task', aliases: [] as string[], run: () => { openTaskPanel(generateTaskId()); close(); } },
       { id: 'vault-create', label: 'Create vault', description: 'New vault setup dialog', color: ACTION_COLORS.vault as string | undefined, Icon: FolderPlus as IconType, shortcut: '/vault', aliases: ['new vault', 'create vault'], run: () => { openModal({ kind: 'newVault' }); close(); } },
       { id: 'tasks', label: 'Open tasks', description: 'Tasks & kanban board', color: undefined as string | undefined, Icon: ListTodo as IconType, shortcut: '/tasks', aliases: ['kanban', 'board'], run: () => { setActiveEntityId('tracker'); close(); } },
       { id: 'chat', label: 'Go to chat', description: 'Chat page', color: undefined as string | undefined, Icon: MessageCircle as IconType, shortcut: '/chat', aliases: ['chat page'], run: () => { const st = useStore.getState(); if (st.splitViewActive) st.exitSplitView(); st.setActiveEntityId('chat'); close(); } },

@@ -1,6 +1,6 @@
 "use client";
 
-import { AppTask, useStore, generateId } from '@/data/store';
+import { AppTask, useStore, generateId, generateTaskId } from '@/data/store';
 import { TaskCard } from './TaskCard';
 import { OverlayScrollbar } from './OverlayScrollbar';
 import React, { useState, useRef, useEffect } from 'react';
@@ -238,7 +238,7 @@ function KanbanColumnInner({ id, title, tasks, gap, activeDragId, justDropped, i
                     d.setDate(d.getDate() - 1);
                     presets.dueDate = d.toISOString().split('T')[0];
                   }
-                  useStore.getState().openTaskPanel(generateId(), presets);
+                  useStore.getState().openTaskPanel(generateTaskId(), presets);
                 }}
                 className="flex items-center justify-center w-[22px] h-[22px] rounded-[var(--radius-small)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] transition-none"
               >

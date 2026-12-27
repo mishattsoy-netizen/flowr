@@ -37,6 +37,15 @@ export function generateId(): string {
   return `e${Date.now()}_${_idCounter++}`;
 }
 
+let _taskIdCounter = 0;
+/** Vault-native task id (t_ + 8 hex) — avoids the legacy e… → t_… remap right after create. */
+export function generateTaskId(): string {
+  _taskIdCounter += 1;
+  const hi = (Date.now() & 0xffff0000) >>> 0;
+  const lo = (((_taskIdCounter * 2654435761) ^ Math.floor(Math.random() * 0x10000)) & 0xffff) >>> 0;
+  return `t_${(((hi | lo) >>> 0)).toString(16).padStart(8, '0')}`;
+}
+
 export function getClientTime(manualTimezone: string | null): string {
   if (manualTimezone) {
     try {

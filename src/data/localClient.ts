@@ -128,6 +128,8 @@ export interface LocalConfigState {
   local: { ollama: LocalProbe; lmstudio: LocalProbe };
   /** Model ids for cloud providers whose key is configured. */
   cloud?: { openrouter?: string[]; gemini?: string[] };
+  /** Why a configured cloud provider's model list could not be loaded (403/network). */
+  cloudErrors?: { openrouter?: string; gemini?: string };
   modelMeta?: Record<string, ModelMetaState>;
   keys: KeysState;
 }

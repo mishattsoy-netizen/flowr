@@ -155,6 +155,7 @@ export function PageView({ entityId, title }: { entityId: string; title?: string
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <SandboxedFrame
+        key={`${state.version}-${state.code.length}`}
         code={state.code}
         title={state.title}
         mode="page"
