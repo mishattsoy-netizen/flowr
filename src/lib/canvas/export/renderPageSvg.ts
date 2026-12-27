@@ -1,8 +1,8 @@
 /**
- * Board page → standalone SVG (S8.1). Pure: no DOM, no React, no fs — runs in route handlers
- * and tests. Mirrors the board's own renderer rules (geo shapes, sticky, arrows with bindings
- * and waypoints, bound labels + contrast, frames, text blocks) closely enough that an export
- * reads like the board screenshot.
+ * Board page → standalone SVG (S8.1 + polish). Pure: no DOM, no React, no fs — runs in route
+ * handlers and tests. Mirrors the board's own renderer rules (geo shapes, sticky, icons,
+ * arrows with bindings and waypoints, bound labels + contrast, gradients/shadows, links,
+ * frames, text blocks) closely enough that an export reads like the board screenshot.
  */
 import type { ArrowBinding, EditorBlock, CanvasStyleExt } from '@/data/store.types';
 import type { CanvasBackground } from '@/lib/canvas/engine/records';
@@ -14,9 +14,10 @@ import { resolveArrowStroke, arrowDashArray, DEFAULT_ARROW_STROKE } from '@/lib/
 import { arrowheadStrokeWidth } from '@/lib/geometry/arrowheads';
 import { textFontCss } from '@/lib/canvas/textFonts';
 import { effectiveLabelColor } from '@/lib/canvas/labelColor';
+import { iconPaths } from '@/lib/canvas/icons';
+import { gradientVector, shadowSpec } from '@/lib/canvas/effects';
 import { DEFAULT_FONT_STACK, FALLBACK_TEXT, canvasBackgroundCss, linearStroke, resolveCanvasColor } from './tokens';
 import {
-  LABEL_PADDING,
   TEXT_LINE_HEIGHT,
   estimateTextSize,
   layoutLabelInShapePure,
@@ -66,6 +67,17 @@ const fontStack = (family?: string | null) => {
   const css = textFontCss(family);
   return css === 'inherit' ? DEFAULT_FONT_STACK : css;
 };
+const linkOf = (b: EditorBlock): string | undefined => b.link || b.canvasStyleExt?.link || undefined;
+
+/** rgba()/hex → { color: '#rrggbb', opacity } for SVG flood-color/flood-opacity. */
+function splitColor(input: string): { color: string; opacity: number } {
+  const m = /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*(?:,\s*([0-9.]+)\s*)?\)$/i.exec(input.trim());
+  if (m) {
+    const hex = '#' + [m[1], m[2], m[3]].map((v) => Math.max(0, Math.min(255, Math.round(Number(v)))).toString(16).padStart(2, '0')).join('');
+    return { color: hex, opacity: m[4] !== undefined ? Number(m[4]) : 1 };
+  }
+  return { color: input, opacity: 1 };
+}
 
 /** Lift separate binding records back onto their arrow/line (the file keeps them apart). */
 function attachBindings(shapes: EditorBlock[], bindings?: PageBindingRecord[]): EditorBlock[] {
@@ -93,24 +105,38 @@ function rotationTransform(block: EditorBlock, cx: number, cy: number): string |
   return `translate(${n2(cx)} ${n2(cy)}) rotate(${n2(rot)}) scale(${fx} ${fy}) translate(${n2(-cx)} ${n2(-cy)})`;
 }
 
-function svgTextLines(
-  text: string,
-  box: { x: number; y: number; width: number },
-  fontSize: number,
-  family: string | null | undefined,
-  color: string,
-  anchor: 'start' | 'middle' | 'end',
-  explicitAlignX?: number,
-): string {
+interface TextOpts {
+  fontSize: number;
+  family?: string | null;
+  color: string;
+  anchor: 'start' | 'middle' | 'end';
+  fontWeight?: number;
+  letterSpacing?: number;
+  filterId?: string;
+  href?: string;
+}
+
+function svgTextLines(text: string, box: { x: number; y: number; width: number }, o: TextOpts, explicitAlignX?: number): string {
   const lines = text.split('\n');
-  const lh = fontSize * TEXT_LINE_HEIGHT;
-  const x = explicitAlignX ?? (anchor === 'start' ? box.x : anchor === 'middle' ? box.x + box.width / 2 : box.x + box.width);
-  return lines
+  const lh = o.fontSize * TEXT_LINE_HEIGHT;
+  const x = explicitAlignX ?? (o.anchor === 'start' ? box.x : o.anchor === 'middle' ? box.x + box.width / 2 : box.x + box.width);
+  const attrs = [
+    `font-family="${esc(fontStack(o.family))}"`,
+    `font-size="${n2(o.fontSize)}"`,
+    `fill="${esc(o.color)}"`,
+    `text-anchor="${o.anchor}"`,
+    o.fontWeight ? `font-weight="${o.fontWeight}"` : '',
+    o.letterSpacing ? `letter-spacing="${n2(o.letterSpacing)}"` : '',
+    o.filterId ? `filter="url(#${o.filterId})"` : '',
+    'xml:space="preserve"',
+  ].filter(Boolean).join(' ');
+  const body = lines
     .map((line, i) => {
-      const y = box.y + i * lh + fontSize * 0.95;
-      return `<text x="${n2(x)}" y="${n2(y)}" font-family="${esc(fontStack(family))}" font-size="${n2(fontSize)}" fill="${esc(color)}" text-anchor="${anchor}" xml:space="preserve">${esc(line || ' ')}</text>`;
+      const y = box.y + i * lh + o.fontSize * 0.95;
+      return `<text x="${n2(x)}" y="${n2(y)}" ${attrs}>${esc(line || ' ')}</text>`;
     })
     .join('');
+  return o.href ? `<a href="${esc(o.href)}" target="_blank" rel="noopener noreferrer">${body}</a>` : body;
 }
 
 interface Bounds { minX: number; minY: number; maxX: number; maxY: number }
@@ -170,6 +196,22 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
   const labelsByContainer = new Map<string, EditorBlock>();
   for (const b of blocks) if (isBoundLabel(b) && b.containerId) labelsByContainer.set(b.containerId, b);
 
+  const defs: string[] = [];
+  const ensureGradient = (id: string, g: NonNullable<CanvasStyleExt['gradient']>): string => {
+    const key = `g-${id}`;
+    const v = gradientVector(g.angle ?? 135);
+    defs.push(`<linearGradient id="${key}" x1="${v.x1}" y1="${v.y1}" x2="${v.x2}" y2="${v.y2}"><stop offset="0%" stop-color="${esc(resolveCanvasColor(g.from) ?? g.from)}"/><stop offset="100%" stop-color="${esc(resolveCanvasColor(g.to) ?? g.to)}"/></linearGradient>`);
+    return `url(#${key})`;
+  };
+  const ensureShadow = (id: string, style: CanvasStyleExt): string | null => {
+    const s = shadowSpec(style.shadow);
+    if (!s) return null;
+    const key = `sh-${id}`;
+    const { color, opacity } = splitColor(resolveCanvasColor(s.color) ?? s.color);
+    defs.push(`<filter id="${key}" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feDropShadow dx="${n2(s.x)}" dy="${n2(s.y)}" stdDeviation="${n2(Math.max(0, s.blur / 2))}" flood-color="${esc(color)}" flood-opacity="${n2(opacity)}"/></filter>`);
+    return key;
+  };
+
   const bounds = emptyBounds();
   const body: string[] = [];
 
@@ -179,10 +221,26 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const layout = layoutLabelInShapePure(container, fontSize, label.content ?? '', {
       fontFamily: label.fontFamily,
       verticalAlign: label.verticalAlign,
+      align: label.textAlign,
     });
     const color = resolveCanvasColor(effectiveLabelColor(label.canvasStyleExt?.stroke, style.fill, style.fillOpacity)) ?? FALLBACK_TEXT;
-    out.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, fontSize, label.fontFamily, color, 'middle'));
+    out.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, {
+      fontSize, family: label.fontFamily, color, anchor: 'middle',
+      fontWeight: label.fontWeight, letterSpacing: label.letterSpacing,
+      href: label.link || undefined,
+    }));
     grow(bounds, layout.x, layout.y, layout.width, layout.height);
+  };
+
+  const drawIcon = (block: EditorBlock, style: CanvasStyleExt, x: number, y: number, w: number, h: number, opacity: number, filterAttr: string): void => {
+    const size = Math.min(w, h);
+    const ox = x + (w - size) / 2;
+    const oy = y + (h - size) / 2;
+    const scale = size / 24;
+    const stroke = resolveCanvasColor(style.stroke && style.stroke !== 'transparent' ? style.stroke : '#eeeee8') ?? '#eeeee8';
+    const paths = iconPaths(style.icon).map((d) => `<path d="${d}"/>`).join('');
+    body.push(`<g opacity="${n2(opacity)}"${filterAttr}><g transform="translate(${n2(ox)} ${n2(oy)}) scale(${n2(scale)})" fill="none" stroke="${esc(stroke)}" stroke-width="${n2(style.strokeWidth ?? 2)}" stroke-linecap="round" stroke-linejoin="round">${paths}</g></g>`);
+    grow(bounds, x, y, w, h);
   };
 
   const drawShape = (block: EditorBlock): void => {
@@ -191,14 +249,24 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const { x, y, w, h } = rectOfShape(block);
     const sw = style.strokeWidth ?? 1.5;
     const opacity = style.opacity ?? 1;
-    const r = getCornerRadius(style.roundCorners, w, h);
+    const shadowId = ensureShadow(block.id, style);
+    const filterAttr = shadowId ? ` filter="url(#${shadowId})"` : '';
+
+    if (kind === 'icon') {
+      drawIcon(block, style, x, y, w, h, opacity, filterAttr);
+      return;
+    }
+
+    const r = style.cornerRadius != null ? Math.max(0, Math.min(style.cornerRadius, Math.min(w, h) / 2)) : getCornerRadius(style.roundCorners, w, h);
     const strokeRaw = style.stroke && style.stroke !== 'transparent' ? style.stroke : 'rgba(233,233,226,0.35)';
     const stroke = resolveCanvasColor(strokeRaw) ?? strokeRaw;
+    const useGradient = !!(style.gradient?.from && style.gradient?.to);
+    const gradientUrl = useGradient ? ensureGradient(block.id, style.gradient!) : null;
     const fillRaw = style.fill ?? 'transparent';
-    const fill = fillRaw === 'transparent' || fillRaw === 'none' ? 'none' : (resolveCanvasColor(fillRaw) ?? fillRaw);
-    const fillOpacity = fill === 'none' ? 0 : style.fillOpacity ?? 0.15;
+    const fill = useGradient ? gradientUrl! : fillRaw === 'transparent' || fillRaw === 'none' ? 'none' : (resolveCanvasColor(fillRaw) ?? fillRaw);
+    const fillOpacity = useGradient ? 1 : fill === 'none' ? 0 : style.fillOpacity ?? 0.15;
     const dash = style.strokeStyle === 'dashed' ? '8 4' : style.strokeStyle === 'dotted' ? '2 4' : undefined;
-    const common = `fill="${esc(fill)}" fill-opacity="${n2(fillOpacity)}" stroke="${esc(stroke)}" stroke-width="${n2(sw)}" stroke-opacity="${n2(style.strokeOpacity ?? 1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" stroke-linecap="round" opacity="${n2(opacity)}"`;
+    const common = `fill="${esc(fill)}" fill-opacity="${n2(fillOpacity)}" stroke="${esc(stroke)}" stroke-width="${n2(sw)}" stroke-opacity="${n2(style.strokeOpacity ?? 1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" stroke-linecap="round" opacity="${n2(opacity)}"${filterAttr}`;
 
     const parts: string[] = [];
     if (kind === 'rect') {
@@ -222,17 +290,15 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const label = labelsByContainer.get(block.id);
     let inner = parts.join('');
     if (label && (label.content ?? '').trim()) {
-      const labelParts: string[] = [];
-      // drawShapeLabel grows global bounds; capture label svg separately.
       const tmp: string[] = [];
       drawShapeLabel(block, label, tmp);
-      labelParts.push(...tmp);
-      inner += labelParts.join('');
+      inner += tmp.join('');
     }
     const tf = rotationTransform(block, x + w / 2, y + h / 2);
-    body.push(tf ? `<g transform="${tf}">${inner}</g>` : `<g>${inner}</g>`);
-    if (!tf) grow(bounds, x - sw, y - sw, w + sw * 2, h + sw * 2);
-    else grow(bounds, x - sw, y - sw, w + sw * 2, h + sw * 2);
+    const link = linkOf(block);
+    const group = `<g${tf ? ` transform="${tf}"` : ''}>${inner}</g>`;
+    body.push(link && kind !== 'freedraw' ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${group}</a>` : group);
+    grow(bounds, x - sw, y - sw, w + sw * 2, h + sw * 2);
   };
 
   const drawLinear = (block: EditorBlock): void => {
@@ -247,22 +313,24 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const fallback = block.shapeKind === 'line' || block.shapeKind === 'freedraw' ? DEFAULT_ARROW_STROKE : resolveArrowStroke(style);
     const stroke = linearStroke(style, resolveCanvasColor(fallback) ?? fallback);
     const dash = arrowDashArray(style.strokeStyle);
+    const shadowId = ensureShadow(block.id, style);
+    const filterAttr = shadowId ? ` filter="url(#${shadowId})"` : '';
     const parts: string[] = [];
-    parts.push(`<path d="${paths.line}" fill="none" stroke="${esc(stroke)}" stroke-width="${n2(sw)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" opacity="${n2(op)}"/>`);
+    parts.push(`<path d="${paths.line}" fill="none" stroke="${esc(stroke)}" stroke-width="${n2(sw)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" opacity="${n2(op)}"${filterAttr}/>`);
     const hsw = arrowheadStrokeWidth(sw);
     for (const head of [paths.startHead, paths.endHead]) {
       if (!head) continue;
-      // Same rule as ArrowGlyph: fill 'stroke' = solid head in the stroke colour; 'none' = outline only.
-      parts.push(`<path d="${head.d}" fill="${head.fill === 'stroke' ? esc(stroke) : 'none'}" stroke="${esc(stroke)}" stroke-width="${n2(hsw)}" stroke-linejoin="round" stroke-linecap="round" opacity="${n2(op)}"/>`);
+      parts.push(`<path d="${head.d}" fill="${head.fill === 'stroke' ? esc(stroke) : 'none'}" stroke="${esc(stroke)}" stroke-width="${n2(hsw)}" stroke-linejoin="round" stroke-linecap="round" opacity="${n2(op)}"${filterAttr}/>`);
     }
     const label = labelsByContainer.get(block.id);
     if (label && (label.content ?? '').trim()) {
       const fontSize = label.fontSize ?? 16;
       const layout = layoutLabelOnPathPure(renderPts, fontSize, label.content ?? '', label.fontFamily);
       const color = resolveCanvasColor(label.canvasStyleExt?.stroke) ?? FALLBACK_TEXT;
-      // Mask behind the chip (the board cuts a gap in the line; an export paints the page bg).
-      parts.push(`<rect x="${n2(layout.x - 3)}" y="${n2(layout.y - 2)}" width="${n2(layout.width + 6)}" height="${n2(layout.height + 4)}" rx="4" fill="${esc(background)}"/>`);
-      parts.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, fontSize, label.fontFamily, color, 'middle'));
+      parts.push(`<rect x="${n2(layout.x - 4)}" y="${n2(layout.y - 2)}" width="${n2(layout.width + 8)}" height="${n2(layout.height + 4)}" rx="6" fill="${esc(background)}"/>`);
+      parts.push(svgTextLines(layout.wrapped, { x: layout.x, y: layout.y, width: layout.width }, {
+        fontSize, family: label.fontFamily, color, anchor: 'middle', fontWeight: label.fontWeight, letterSpacing: label.letterSpacing,
+      }));
       grow(bounds, layout.x, layout.y, layout.width, layout.height);
     }
     body.push(`<g>${parts.join('')}</g>`);
@@ -275,7 +343,12 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const layout = freeTextLayout(block);
     const align = block.textAlign ?? 'left';
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
-    const parts = [svgTextLines(layout.wrapped, layout, layout.fontSize, block.fontFamily, color, anchor)];
+    const shadowId = ensureShadow(block.id, style);
+    const parts = [svgTextLines(layout.wrapped, layout, {
+      fontSize: layout.fontSize, family: block.fontFamily, color, anchor,
+      fontWeight: block.fontWeight, letterSpacing: block.letterSpacing,
+      filterId: shadowId ?? undefined, href: block.link || undefined,
+    })];
     const tf = rotationTransform(block, layout.x + layout.width / 2, layout.y + layout.height / 2);
     body.push(tf ? `<g transform="${tf}">${parts.join('')}</g>` : `<g>${parts.join('')}</g>`);
     grow(bounds, layout.x, layout.y, layout.width, layout.height);
@@ -300,12 +373,13 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
     const { x, y, w, h } = rectOfShape(block);
     const op = block.canvasStyleExt?.opacity ?? 1;
     const uri = opts.resolveMedia?.(block) ?? null;
-    if (uri && block.type === 'image') {
-      body.push(`<g opacity="${n2(op)}"><image href="${esc(uri)}" x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="xMidYMid slice"/></g>`);
-    } else {
-      const label = block.type === 'video' ? 'Video' : 'Image';
-      body.push(`<g opacity="${n2(op)}"><rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="10" fill="rgba(233,233,226,0.06)" stroke="rgba(233,233,226,0.2)" stroke-width="1"/>${svgTextLines(label, { x, y: y + h / 2 - 8, width: w }, 12, null, 'rgba(233,233,226,0.55)', 'middle')}</g>`);
-    }
+    const shadowId = ensureShadow(block.id, block.canvasStyleExt ?? {});
+    const filterAttr = shadowId ? ` filter="url(#${shadowId})"` : '';
+    const link = linkOf(block);
+    const img = uri && block.type === 'image'
+      ? `<g opacity="${n2(op)}"${filterAttr}><image href="${esc(uri)}" x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="xMidYMid slice"/></g>`
+      : `<g opacity="${n2(op)}"${filterAttr}><rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="10" fill="rgba(233,233,226,0.06)" stroke="rgba(233,233,226,0.2)" stroke-width="1"/>${svgTextLines(block.type === 'video' ? 'Video' : 'Image', { x, y: y + h / 2 - 8, width: w }, { fontSize: 12, color: 'rgba(233,233,226,0.55)', anchor: 'middle' })}</g>`;
+    body.push(link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${img}</a>` : img);
     grow(bounds, x, y, w, h);
   };
 
@@ -343,6 +417,7 @@ export function renderPageSvg(input: RenderPageInput, opts: RenderPageOptions = 
 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="${vx} ${vy} ${vw} ${vh}">` +
+    (defs.length ? `<defs>${defs.join('')}</defs>` : '') +
     `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${esc(background)}"/>` +
     body.join('') +
     `</svg>`;

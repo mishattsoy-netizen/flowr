@@ -27,7 +27,7 @@ export function layoutLabelInShape(
   container: EditorBlock,
   fontSize: number,
   text: string,
-  opts?: { fontFamily?: string; verticalAlign?: 'top' | 'middle' | 'bottom' },
+  opts?: { fontFamily?: string; verticalAlign?: 'top' | 'middle' | 'bottom'; align?: 'left' | 'center' | 'right' },
 ): { x: number; y: number; width: number; height: number; wrapped: string; containerGrowsTo?: number } {
   const cw = container.width ?? 0, ch = container.height ?? 0;
   const maxW = Math.max(cw - 2 * LABEL_PADDING, fontSize);
@@ -45,8 +45,14 @@ export function layoutLabelInShape(
     : vAlign === 'bottom'
       ? (container.y ?? 0) + effectiveH - height - LABEL_PADDING
       : (container.y ?? 0) + (effectiveH - height) / 2;
+  const align = opts?.align ?? 'center';
+  const x = align === 'left'
+    ? (container.x ?? 0) + LABEL_PADDING
+    : align === 'right'
+      ? (container.x ?? 0) + cw - LABEL_PADDING - width
+      : (container.x ?? 0) + (cw - width) / 2;
   return {
-    x: (container.x ?? 0) + (cw - width) / 2,
+    x,
     y,
     width, height, wrapped, containerGrowsTo,
   };

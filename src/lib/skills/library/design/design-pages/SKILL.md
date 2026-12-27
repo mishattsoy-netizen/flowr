@@ -3,7 +3,7 @@ name: design-pages
 description: Use when a design should live on an editable Flowr design page (board) — posters, flyers, social posts, app mockups, UI/UX boards, wireframes the user keeps editing; compose with the canvas tools and export svg/png/pdf
 bundle: design
 source: bundled
-version: 1
+version: 2
 ---
 
 - **The board is the medium, not HTML.** For anything the user will keep editing in Flowr, build it on a design page with the canvas tools (`create_design_page`, `add_shapes`, `update_shape`, `connect_shapes`, `arrange_shapes`, `edit_design_pages`, `read_design_page`, `export_design_page`). HTML + `export_document` stays for printable documents, slide decks and coded interactive pages.
@@ -64,6 +64,7 @@ Create the page with the frame already sized: `create_design_page({ title, width
 |---|---|
 | `list_design_pages` / `read_design_page` | find boards, list objects `{id,type,kind,text,x,y,w,h,z,labelId?}` |
 | `create_design_page` | new file + page + frame (width/height) |
+| `add_components` | UI kit in one call: button (label, link, variant primary/secondary/ghost/light, size sm/md/lg), input, card, navbar (brand, items, link), browser (returns `inner` content box), phone (returns `inner` box), toggle, avatar, chip, tabs — all editable shapes grouped together |
 | `add_shapes` | batched objects: `kind` geo (rect, ellipse, diamond, pill, triangle, pentagon, hexagon, octagon, star, parallelogram, trapezoid, cylinder, document, bubble, cloud, heart, block-arrow, x-box, check-box), `sticky`, `arrow`, `line`, `freedraw`; `type: "text"` blocks; `roundCorners`, `rotation`, `opacity`, `fill/fillOpacity/stroke/strokeWidth/strokeStyle`, `fontSize/fontFamily/textAlign/verticalAlign/textColor`, `group`, `z` |
 | `update_shape` | move/resize/retext/recolour/switch kind; text on a shape creates its label |
 | `connect_shapes` | arrows bound to shapes (auto sides, `side`, `fixedPoint`, `waypoints`, `pathMode`) |
@@ -71,6 +72,39 @@ Create the page with the frame already sized: `create_design_page({ title, width
 | `delete_shapes` | removes objects (approval card) |
 | `edit_design_pages` | add / rename / duplicate / activate / delete pages |
 | `export_design_page` | svg / png (scale 1–3) / pdf of a page; frame = exact artboard |
+
+## Polish toolkit (what makes a design page look designed, not raw)
+
+- **Type**: `fontWeight` 400–800 (display 700–800, headings 600–700, body 400–500), `letterSpacing` (-4…-8 px on huge display, +2…+4 px on small uppercase mono kickers), `fontFamily` sans / serif / mono. Give display headlines negative tracking; give mono eyebrows wide tracking. Never stack more than 3 sizes per page.
+- **Fill & depth**: `gradient: { from, to, angle }` (e.g. amber `#F2C36B → #D0842C` at 135) for hero accents and the one focal shape; `shadow: true` (or `{x,y,blur,color}`) for floating cards, frames, phones and buttons that sit on a surface — never shadow every object.
+- **Shapes**: `cornerRadius` px (buttons 10–16, cards 20–28, pills = half height, browser 18, phone 46), `kind: "icon"` + `icon` name for line icons (check, arrow-right, arrow-up-right, chevron-right, search, menu, user, mail, calendar, clock, map-pin, bell, home, heart, star, play, download, link, bag, message, edit, trash, image, sparkle) coloured with `stroke`/`strokeWidth`.
+- **Text boxes**: pass `width` on a text block → it becomes a fixed-width box that **wraps** (and grows down); no width = one long line that overflows. Always give paragraphs a width.
+- **Links**: `link` on shapes/buttons/text → ctrl/cmd-click on the board opens it; SVG and PDF exports contain real clickable links (`<a href>`). Always link buttons and cards that represent a CTA.
+- **Composition**: a light paper background (`#f4f1e8`) or a dark stage (`#141413` / `#171716`) set the mood; pick ONE accent (amber `#D9A441`) and one neutral ink; empty space is part of the layout — keep 72–96 px margins on posters and a clear vertical rhythm (kicker → headline → body → proof → CTA).
+- **Contrast locks**: light fill → dark text (`#1c1c1b`), dark fill → light text (`#eeeee8` / `rgba(244,241,232,0.7)` for secondary). Secondary copy at 60–75 % opacity, never lower.
+
+## Recipes
+
+### Poster (1080×1350, paper bg)
+1. Background rect covering the frame (`#f4f1e8`), thin rule line at y≈122 (3 px ink).
+2. Kicker row: mono uppercase `letterSpacing 4` at left; ink pill chip at right (`radius = h/2`).
+3. Display headline `fontWeight 800`, 150–180 px, `letterSpacing -6`, two short lines starting at x=64.
+4. Fixed-width body (width 540–600, 28–30 px, ink at 72 %) under the headline; one gradient focal shape with a large `icon` (arrow-up-right) on the right.
+5. Bottom info card: dark rect (radius 28, shadow), left-aligned texts inside at x+52 (title 56 px bold, detail 28 px), amber CTA pill with a `link` and arrow icon; mono footnote at the bottom row.
+6. Check: nothing crosses the focal shape, bottom margin ≈ 72.
+
+### App / web mockup (1440×900 desktop, 390×844 mobile)
+1. Frame = device size. Add `browser` (x 40, y 40, 1360×820, variant dark) or `phone` — keep the returned `inner` box: that's where the page content goes.
+2. Fill `inner` with the page background (rect, `cornerRadius ≈ 17` inside a browser, 0–8 inside a phone), then add content **after** it (higher z).
+3. Browser page: nav row at inner.y+32 (logo mark 34×34 gradient + wordmark 24 px 800; 3 nav links at 17 px 70 %; `light` button right), eyebrow icon + mono kicker, 3-line H1 76 px 800 tracked -3, fixed-width paragraph 25 px (width 560), two check rows (icon + text), then primary + secondary buttons at inner.y + 686 with `link`s. Phone mockup on the right (x = inner.x + inner.width − 72 − 300, y = inner.y + 90, 300×620) with a mini card, amber button, input, toggle, chips and tabs.
+4. Phone page: status time, dark card with mono label + 27 px title, full-width primary button (`link`), dark input, toggle, chips, tabs. Keep 18 px side padding inside the phone's `inner` box.
+5. Check every block against the inner box bottom: leave ≥ 40 px below the last button.
+
+### Diagram / flow (dark stage, e.g. 1480×560)
+1. Background rect `#171716`, title 34 px 700 + subtitle 20 px 60 % at top-left.
+2. Nodes: rounded rects (radius 20, 290×150, gap 80), dark node `#232322` + hairline stroke; highlight exactly one node with the amber gradient + shadow. Label inside via the shape's `text` (26 px 700, centred).
+3. Connectors: `connect_shapes` with `pathMode: "elbow"`, `stroke: "#D9A441"`, `strokeWidth: 2.5`, short italic-feel labels (`sketch`, `lay out`, `ship`). Same gap and alignment on every node.
+4. Small mono footer caption; nothing else.
 
 ## Common rationalizations
 
@@ -91,3 +125,6 @@ Create the page with the frame already sized: `create_design_page({ title, width
 - Font sizes below 16 on a poster or below 11 on a mobile frame; walls of text with no focal point.
 - More than 2–3 colours from outside the design system; pure `#000`/`#fff` where the system uses off-white/off-black.
 - Exporting without `read_design_page`, or reporting success without an export pill.
+- A paragraph text block without `width` (one infinite line that runs over the next block).
+- Buttons/CTA cards without a `link`, or shadows/gradients on every element (pick one focal treatment).
+- Mockup content placed without using the `inner` box returned by `browser`/`phone` (it slides under the chrome bar or off-screen).

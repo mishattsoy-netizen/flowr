@@ -115,3 +115,49 @@ describe('renderPageSvg (S8.1 board export)', () => {
     expect(html).toContain('<svg/>');
   });
 });
+
+describe('renderPageSvg — design polish (gradients, shadows, icons, links, weights, label align)', () => {
+  it('gradient fill becomes a linearGradient def + url() fill (angle respected)', () => {
+    const shape1 = shape({ id: 'G', x: 0, y: 0, width: 200, height: 100, canvasStyleExt: { fill: '#000', fillOpacity: 1, gradient: { from: '#111111', to: '#ff8800', angle: 90 } } });
+    const r = renderPageSvg({ shapes: [shape1] });
+    expect(r.svg).toContain('<linearGradient id="g-G" x1="0.000" y1="0.500" x2="1.000" y2="0.500">');
+    expect(r.svg).toContain('stop-color="#111111"');
+    expect(r.svg).toContain('stop-color="#ff8800"');
+    expect(r.svg).toContain('fill="url(#g-G)"');
+  });
+
+  it('shadow becomes an feDropShadow filter with rgba split into flood-color + flood-opacity', () => {
+    const s = shape({ id: 'SH', canvasStyleExt: { fill: '#e8e8e1', fillOpacity: 1, shadow: { x: 0, y: 12, blur: 30, color: 'rgba(0,0,0,0.4)' } } });
+    const r = renderPageSvg({ shapes: [s] });
+    expect(r.svg).toContain('<filter id="sh-SH"');
+    expect(r.svg).toContain('dy="12"');
+    expect(r.svg).toContain('stdDeviation="15"');
+    expect(r.svg).toContain('flood-color="#000000" flood-opacity="0.4"');
+    expect(r.svg).toContain('filter="url(#sh-SH)"');
+  });
+
+  it('icon kind draws stroke paths scaled from the 24-unit grid; text weight, tracking and links are emitted', () => {
+    const icon = shape({ id: 'IC', shapeKind: 'icon', x: 10, y: 10, width: 48, height: 48, canvasStyleExt: { icon: 'arrow-right', stroke: '#D9A441', strokeWidth: 2 } });
+    const title = text({ id: 'TT', content: 'GO', x: 100, y: 60, fontSize: 40, fontWeight: 800, letterSpacing: 2, link: 'https://example.com', canvasStyleExt: { stroke: '#eeeee8' } });
+    const r = renderPageSvg({ shapes: [icon, title] });
+    expect(r.svg).toContain('translate(10 10) scale(2)');
+    expect(r.svg).toContain('stroke="#D9A441" stroke-width="2"');
+    expect(r.svg).toContain('font-weight="800"');
+    expect(r.svg).toContain('letter-spacing="2"');
+    expect(r.svg).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer">');
+  });
+
+  it('shape links wrap the shape in <a>, and left-aligned shape labels sit at the padding edge', () => {
+    const btn = shape({ id: 'B', x: 0, y: 0, width: 220, height: 56, canvasStyleExt: { fill: '#D9A441', fillOpacity: 1, cornerRadius: 12, link: 'https://flowr.local' } });
+    const lbl = text({ id: 'BL', content: 'Open', containerId: 'B', textAlign: 'left', fontWeight: 600, canvasStyleExt: { stroke: '#1c1c1b' } });
+    const r = renderPageSvg({ shapes: [btn, lbl] });
+    expect(r.svg).toMatch(/<a href="https:\/\/flowr\.local"[^>]*><g>/);
+    expect(r.svg).toContain('rx="12"');
+    // left-aligned label: x = container.x + 12 padding (bold text anchored middle, box starts at 12 → width/2 offset)
+    const m = /<text x="([0-9.]+)" y="([0-9.]+)"[^>]*text-anchor="middle"[^>]*>Open<\/text>/.exec(r.svg);
+    expect(m).toBeTruthy();
+    const x = Number(m![1]);
+    expect(x).toBeGreaterThan(12);
+    expect(x).toBeLessThan(60); // centred would be 110
+  });
+});

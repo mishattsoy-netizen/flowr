@@ -4,6 +4,7 @@ import type { EditorBlock } from '@/data/store';
 import { useCanvasStore } from './CanvasEngineContext';
 import { cn } from '@/lib/utils';
 import { textFontCss } from '@/lib/canvas/textFonts';
+import { shadowCss } from '@/lib/canvas/effects';
 
 export const TEXT_FONT_FAMILY = 'inherit'; // app font
 export const DEFAULT_FONT_SIZE = 20;
@@ -120,6 +121,9 @@ export function CanvasTextElement({ block, isEditing, onStartEdit, onEndEdit }: 
     fontFamily, width: '100%', height: '100%',
     whiteSpace: fixedWidth ? 'pre-wrap' : 'pre',
     wordBreak: fixedWidth ? 'break-word' : undefined,
+    ...(block.fontWeight ? { fontWeight: block.fontWeight } : {}),
+    ...(block.letterSpacing ? { letterSpacing: block.letterSpacing } : {}),
+    ...(shadowCss(block.canvasStyleExt?.shadow) ? { filter: shadowCss(block.canvasStyleExt?.shadow) } : {}),
   };
 
   if (isEditing) {

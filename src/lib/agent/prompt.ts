@@ -175,7 +175,7 @@ function gatedRules(tools: Set<string>): string[] {
   }
   if (tools.has('add_shapes')) {
     rules.push(
-      "- Design pages: when the deliverable should stay editable in Flowr (poster, app mockup, UI/UX board, wireframe, flow), read the `design-pages` skill and compose on the canvas — list_design_systems/read_design_system → create_design_page (frame = artboard size) → add_shapes (1–2 batches, back-to-front) → connect_shapes / arrange_shapes → read_design_page → export_design_page (png/svg/pdf) — then give the file pill and the board pill [title](flowr:canvas/<id>). Do not build HTML for these.",
+      "- Design pages: when the deliverable should stay editable in Flowr (poster, app mockup, UI/UX board, wireframe, flow), read the `design-pages` skill and compose on the canvas — list_design_systems/read_design_system → create_design_page (frame = artboard size) → add_shapes (1–2 batches, back-to-front) → connect_shapes / arrange_shapes → read_design_page → export_design_page (png/svg/pdf) — then give the file pill and the board pill [title](flowr:canvas/<id>). Do not build HTML for these. For polished results use the UI kit (add_components: button with link, input, card, navbar, browser, phone, toggle, avatar, chip, tabs), gradients, shadows, icons (kind \"icon\"), font weights/letterSpacing, and give paragraph text blocks a width so they wrap; follow the design-pages recipes.",
     )
   }
   if (tools.has('list_design_systems')) {

@@ -16,6 +16,7 @@ import { CanvasTextElement } from './CanvasTextElement';
 import { textFontCss } from '@/lib/canvas/textFonts';
 import { getBoundText, layoutLabelInShape, layoutLabelOnPath } from '@/lib/canvas/boundText';
 import { labelColorForFill, effectiveLabelColor } from '@/lib/canvas/labelColor';
+import { shadowCss } from '@/lib/canvas/effects';
 import { resolvePoints } from '@/lib/geometry/resolvePoints';
 import { computeRenderPoints } from '@/lib/geometry/arrowPath';
 import { canvasSvgGroupForBlock } from '@/lib/canvas/canvasDom';
@@ -192,7 +193,7 @@ export function CanvasBlock({ block, activeTool, viewport, isSelected, selectedI
       );
       labelLayout = layoutLabelOnPath(rendered, block.fontSize ?? 16, block.content ?? '', block.fontFamily);
     } else {
-      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '', { fontFamily: block.fontFamily, verticalAlign: block.verticalAlign });
+      labelLayout = layoutLabelInShape(labelContainer, block.fontSize ?? 20, block.content ?? '', { fontFamily: block.fontFamily, verticalAlign: block.verticalAlign, align: block.textAlign });
     }
   }
 
@@ -1054,8 +1055,11 @@ function BoundTextLabel({ block, isEditing, isChip, containerFill, containerFill
   }, [isEditing]);
 
   const textStyle: React.CSSProperties = {
-    fontSize, lineHeight: 1.25, color, textAlign: 'center', fontFamily: textFontCss(block.fontFamily),
+    fontSize, lineHeight: 1.25, color, textAlign: block.textAlign ?? 'center', fontFamily: textFontCss(block.fontFamily),
     whiteSpace: 'pre-wrap', wordBreak: 'break-word', width: '100%', height: '100%',
+    ...(block.fontWeight ? { fontWeight: block.fontWeight } : {}),
+    ...(block.letterSpacing ? { letterSpacing: block.letterSpacing } : {}),
+    ...(shadowCss(block.canvasStyleExt?.shadow) ? { filter: shadowCss(block.canvasStyleExt?.shadow) } : {}),
   };
 
   const content = isEditing ? (

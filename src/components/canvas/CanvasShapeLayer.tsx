@@ -7,6 +7,8 @@ import { useDrag } from '@/hooks/useDrag';
 import { activeDragOffsets } from '@/lib/canvasDragState';
 import { getCornerRadius } from '@/lib/geometry/outline';
 import { geoOverlayPaths, geoPathData, isGeoShapeKind } from '@/lib/canvas/geoShapes';
+import { iconPaths } from '@/lib/canvas/icons';
+import { gradientVector, shadowCss } from '@/lib/canvas/effects';
 import { byZIndexAscending } from '@/lib/canvas/zOrder';
 import type { CanvasTool } from './CanvasToolbar';
 
@@ -45,20 +47,22 @@ function strokeDasharray(style: CanvasStyleExt): string {
   return 'none';
 }
 
-function ShapeEl({ block, isSelected, activeTool, onPointerDown, onContextMenu }: {
-  block: EditorBlock; isSelected: boolean; activeTool?: CanvasTool; onPointerDown: (e: React.PointerEvent) => void;
+function ShapeEl({ block, isSelected, activeTool, gradientId, onPointerDown, onContextMenu }: {
+  block: EditorBlock; isSelected: boolean; activeTool?: CanvasTool; gradientId?: string; onPointerDown: (e: React.PointerEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }) {
   const style = block.canvasStyleExt ?? {};
   const x = block.x ?? 0, y = block.y ?? 0;
   const w = block.width ?? 100, h = block.height ?? 60;
   const sw = style.strokeWidth ?? 1.5;
-  const r = getCornerRadius(style.roundCorners, w, h);
+  const r = style.cornerRadius != null ? Math.max(0, Math.min(style.cornerRadius, Math.min(w, h) / 2)) : getCornerRadius(style.roundCorners, w, h);
   const stroke = shapeStroke(style);
-  const fill = shapeFill(style);
+  const fill = gradientId ? `url(#${gradientId})` : shapeFill(style);
+  const fillOpacity = gradientId ? 1 : undefined;
   const da = strokeDasharray(style);
   const opacity = style.opacity ?? 1;
-  
+  const filter = shadowCss(style.shadow);
+
   const sharedProps = {
     stroke: stroke,
     strokeWidth: sw,
@@ -67,13 +71,32 @@ function ShapeEl({ block, isSelected, activeTool, onPointerDown, onContextMenu }
     strokeLinejoin: 'round' as const,
     strokeLinecap: 'round' as const,
     fill,
+    ...(fillOpacity !== undefined ? { fillOpacity } : {}),
     opacity,
-    style: { cursor: activeTool === 'select' || activeTool === 'move' ? 'move' : activeTool === 'arrow' || activeTool === 'line' ? 'pointer' : 'crosshair' },
+    style: {
+      cursor: activeTool === 'select' || activeTool === 'move' ? 'move' : activeTool === 'arrow' || activeTool === 'line' ? 'pointer' : 'crosshair',
+      ...(filter ? { filter } : {}),
+    },
     onPointerDown,
     onContextMenu,
   };
 
   const kind = block.shapeKind ?? 'rect';
+  if (kind === 'icon') {
+    const size = Math.min(w, h);
+    const ox = x + (w - size) / 2;
+    const oy = y + (h - size) / 2;
+    const scale = size / 24;
+    const strokeColor = style.stroke && style.stroke !== 'transparent' ? style.stroke : 'var(--bone-100)';
+    return (
+      <g opacity={opacity} onPointerDown={onPointerDown} onContextMenu={onContextMenu}
+        style={{ cursor: activeTool === 'select' || activeTool === 'move' ? 'move' : 'crosshair', ...(filter ? { filter } : {}) }}>
+        <g transform={`translate(${ox} ${oy}) scale(${scale})`} fill="none" stroke={strokeColor} strokeWidth={style.strokeWidth ?? 2} strokeLinecap="round" strokeLinejoin="round">
+          {iconPaths(style.icon).map((d, i) => <path key={i} d={d} />)}
+        </g>
+      </g>
+    );
+  }
   if (kind === 'rect') {
     return <rect x={x} y={y} width={w} height={h} rx={r} ry={r} {...sharedProps} />;
   }
@@ -144,6 +167,12 @@ export function CanvasShapeLayer({ blocks: initialBlocks, selectedIds, viewport,
 
   const handleShapePointerDown = (e: React.PointerEvent, clickedBlock: EditorBlock) => {
     const canDrag = activeTool === 'select' || activeTool === 'move';
+    const link = clickedBlock.canvasStyleExt?.link;
+    if (link && (e.ctrlKey || e.metaKey)) {
+      e.stopPropagation();
+      window.open(link, '_blank', 'noopener,noreferrer');
+      return;
+    }
 
     // For selection tools: stop propagation and handle drag
     if (canDrag) {
@@ -167,6 +196,18 @@ export function CanvasShapeLayer({ blocks: initialBlocks, selectedIds, viewport,
       className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
       style={{ zIndex: 1 }}
     >
+      <defs>
+        {shapes.filter(b => b.canvasStyleExt?.gradient?.from && b.canvasStyleExt?.gradient?.to).map(b => {
+          const g = b.canvasStyleExt!.gradient!;
+          const v = gradientVector(g.angle ?? 135);
+          return (
+            <linearGradient key={b.id} id={`grad-${b.id}`} x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
+              <stop offset="0%" stopColor={g.from} />
+              <stop offset="100%" stopColor={g.to} />
+            </linearGradient>
+          );
+        })}
+      </defs>
       {shapes.filter(b => b.shapeKind !== 'arrow' && b.shapeKind !== 'line' && b.shapeKind !== 'freedraw').map(b => {
         return (
           <g 
@@ -191,6 +232,7 @@ export function CanvasShapeLayer({ blocks: initialBlocks, selectedIds, viewport,
               block={b}
               isSelected={selectedIds.has(b.id)}
               activeTool={activeTool}
+              gradientId={b.canvasStyleExt?.gradient?.from && b.canvasStyleExt?.gradient?.to ? `grad-${b.id}` : undefined}
               onPointerDown={(e) => handleShapePointerDown(e, b)}
               onContextMenu={(e) => {
                 e.preventDefault();

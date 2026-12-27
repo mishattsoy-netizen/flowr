@@ -64,7 +64,7 @@ export type GeoShapeKind =
   | 'star' | 'parallelogram' | 'trapezoid' | 'cylinder' | 'document' | 'bubble' | 'cloud'
   | 'heart' | 'block-arrow' | 'x-box' | 'check-box';
 
-export type ShapeKind = GeoShapeKind | 'sticky' | 'line' | 'arrow' | 'freedraw';
+export type ShapeKind = GeoShapeKind | 'sticky' | 'line' | 'arrow' | 'freedraw' | 'icon';
 
 export interface ArrowBinding {
   blockId: string;
@@ -111,6 +111,14 @@ export interface CanvasStyleExt {
   pathMode?: 'elbow' | 'curved';
   startBinding?: ArrowBinding;
   endBinding?: ArrowBinding;
+  /** Design-page polish: soft drop shadow on the shape/text (renderer + export). */
+  shadow?: boolean | { x?: number; y?: number; blur?: number; color?: string };
+  /** Linear gradient fill (from → to along `angle` degrees, default 135 = top-left → bottom-right). */
+  gradient?: { from: string; to: string; angle?: number };
+  /** Clickable URL. Shapes: ctrl/cmd-click on the board opens it; SVG/PDF exports emit a real <a>. */
+  link?: string;
+  /** Stroke-icon name for `shapeKind: 'icon'` blocks (see lib/canvas/icons.ts). */
+  icon?: string;
 }
 
 export interface EditorBlock {
@@ -158,6 +166,9 @@ export interface EditorBlock {
   fontFamily?: 'sans' | 'serif' | 'mono';
   /** Text blocks: fixed-width box — wraps at `width`, grows only taller (S5). */
   fixedWidth?: boolean;
+  /** Text blocks + bound labels: 400..800 weight and letter spacing in px (design polish). */
+  fontWeight?: number;
+  letterSpacing?: number;
   /** Text blocks: hyperlink target (Ctrl+K on the selected text). */
   link?: string;
   /** Bound labels: vertical alignment inside the container shape (S5). */

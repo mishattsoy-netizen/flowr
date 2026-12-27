@@ -45,6 +45,7 @@ describe('registerBuiltinTools', () => {
   it('registers the content, task and brain tools with final names', () => {
     expect(reg.names().sort()).toEqual(
       [
+        'add_components',
         'add_shapes',
         'archive_profile',
         'arrange_shapes',
@@ -133,7 +134,7 @@ describe('registerBuiltinTools', () => {
         'write_file',
       ].sort(),
     )
-    expect(builtinTools({ repo })).toHaveLength(86)
+    expect(builtinTools({ repo })).toHaveLength(87)
     // every registered tool exposes a provider-safe schema
     for (const schema of reg.list()) {
       expect(schema.name).toMatch(/^[a-zA-Z0-9_-]+$/)

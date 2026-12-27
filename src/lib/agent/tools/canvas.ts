@@ -22,6 +22,7 @@ import {
   type ShapeInput,
   type UpdatePatch,
 } from '@/lib/canvas/agentOps'
+import { buildComponent, COMPONENT_TYPES, type ComponentInput } from '@/lib/canvas/uiKit'
 import { errorResult, str } from './util'
 
 /**
@@ -356,6 +357,7 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       'x, y, width?, height?, text? (text block: its text; shape: a centred bound label; frame: title), fill? (#hex or "transparent"), fillOpacity?, stroke?, strokeWidth?, strokeStyle? ("dashed"|"dotted"), opacity?, rotation?, ' +
       'fontSize?, fontFamily? ("sans"|"serif"|"mono"), textAlign?, verticalAlign?, textColor?, points? (arrow/line/freedraw: absolute [[x,y],…]), pathMode? ("elbow"|"curved"), startArrowhead?/endArrowhead? ("filled-triangle"|"triangle"|"arrow"|"none"|"circle"|"diamond"), group? (entries sharing a group key become one group), z?}. ' +
       'Defaults: shape fill #e8e8e1 opaque with no outline, text dark on light fills and light on dark/transparent ones. ' +
+      'Design polish fields: gradient {from,to,angle} (or CSS-colour gradient), shadow (true | {x,y,blur,color}), link (URL), kind "icon" + icon name, fontWeight / letterSpacing (text + labels), cornerRadius px, textAlign/verticalAlign on shape labels. ' +
       'Draw back-to-front (background panels first, then text/accents). Returns JSON with each added object\'s id, key, size and labelId.',
     parameters: {
       type: 'object',
@@ -390,6 +392,13 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
               pathMode: { type: 'string', enum: ['elbow', 'curved'] },
               startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
               group: { type: 'string' }, z: { type: 'number' },
+              gradient: { type: 'object', description: '{from, to, angle?} linear gradient fill (overrides fill).', properties: { from: { type: 'string' }, to: { type: 'string' }, angle: { type: 'number' } } },
+              shadow: { description: 'true or {x?, y?, blur?, color?} — soft drop shadow.', anyOf: [{ type: 'boolean' }, { type: 'object' }] },
+              link: { type: 'string', description: 'Clickable URL (ctrl/cmd-click on the board; real links in SVG/PDF exports).' },
+              icon: { type: 'string', description: 'Icon name for kind "icon": check, x, plus, minus, arrow-right, arrow-left, arrow-up-right, chevron-right, chevron-down, search, menu, more, user, mail, phone, calendar, clock, map-pin, bell, home, heart, star, play, download, link, bag, message, edit, trash, image, sparkle.' },
+              fontWeight: { type: 'number', description: 'Text weight 400–800 (text blocks and shape labels).' },
+              letterSpacing: { type: 'number', description: 'Letter spacing in px (negative tightens display type).' },
+              fixedWidth: { type: 'boolean', description: 'Text blocks: wrap inside the given width (automatic when width is passed).' },
             },
           },
         },
@@ -458,6 +467,12 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
         points: { type: 'array', items: { type: 'array', items: { type: 'number' } } },
         pathMode: { type: 'string', enum: ['elbow', 'curved'] },
         startArrowhead: { type: 'string' }, endArrowhead: { type: 'string' },
+        gradient: { description: '{from, to, angle?} or null to remove', anyOf: [{ type: 'object' }, { type: 'null' }] },
+        shadow: { description: 'true | {x?, y?, blur?, color?} | null to remove', anyOf: [{ type: 'boolean' }, { type: 'object' }, { type: 'null' }] },
+        link: { description: 'URL, or null to remove', anyOf: [{ type: 'string' }, { type: 'null' }] },
+        icon: { type: 'string' },
+        fontWeight: { type: 'number' }, letterSpacing: { type: 'number' },
+        fixedWidth: { type: 'boolean' },
       },
     },
     capability: 'app',
@@ -470,12 +485,65 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       const id = str(args, 'id') ?? ''
       if (!id) return errorResult('id is required (from read_design_page).')
       const patch: UpdatePatch = {}
-      const keys: (keyof UpdatePatch)[] = ['x', 'y', 'width', 'height', 'text', 'kind', 'fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'strokeStyle', 'opacity', 'rotation', 'locked', 'roundCorners', 'cornerRadius', 'fontSize', 'fontFamily', 'textAlign', 'verticalAlign', 'textColor', 'points', 'pathMode', 'startArrowhead', 'endArrowhead']
+      const keys: (keyof UpdatePatch)[] = ['x', 'y', 'width', 'height', 'text', 'kind', 'fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'strokeStyle', 'opacity', 'rotation', 'locked', 'roundCorners', 'cornerRadius', 'fontSize', 'fontFamily', 'textAlign', 'verticalAlign', 'textColor', 'points', 'pathMode', 'startArrowhead', 'endArrowhead', 'gradient', 'shadow', 'link', 'icon', 'fontWeight', 'letterSpacing', 'fixedWidth']
       for (const k of keys) if (args[k] !== undefined) (patch as Record<string, unknown>)[k] = args[k]
       try {
         const res = applyShapePatch(page, id, patch)
         await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
         return JSON.stringify({ ok: true, id, changed: res.changed })
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err))
+      }
+    },
+  }
+
+  const addComponents: ToolDef = {
+    name: 'add_components',
+    description:
+      'Add ready-made UI-kit components to a design page in ONE call — the fast way to build polished app/web mockups. ' +
+      'type: "button" (text, link, variant primary|secondary|ghost|light, size sm|md|lg), "input" (text = placeholder, link), "card" (text = title, variant dark|light, shadow), ' +
+      '"navbar" (text = brand, items = link labels, link = CTA url), "browser" (text = URL, returns inner content box), "phone" (text = status time, returns inner content box), ' +
+      '"toggle" (text), "avatar" (text = initials), "chip" (text, variant), "tabs" (items, active). ' +
+      'Every component is built from editable shapes in one group. Use the returned bounds / inner box to place other objects; use link on buttons/cards (ctrl/cmd-click on the board, clickable in SVG/PDF).',
+    parameters: {
+      type: 'object',
+      required: ['canvas', 'components'],
+      additionalProperties: false,
+      properties: {
+        canvas: { type: 'string' },
+        page: { type: 'string' },
+        components: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['type', 'x', 'y'],
+            properties: {
+              key: { type: 'string' },
+              type: { type: 'string', enum: [...COMPONENT_TYPES] },
+              x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+              text: { type: 'string' }, link: { type: 'string' },
+              variant: { type: 'string' }, size: { type: 'string', enum: ['sm', 'md', 'lg'] },
+              items: { type: 'array', items: { type: 'string' } },
+              active: { type: 'number' }, accent: { type: 'string' }, surface: { type: 'string' }, ink: { type: 'string' },
+              shadow: { type: 'boolean' }, radius: { type: 'number' }, disabled: { type: 'boolean' }, fontSize: { type: 'number' },
+            },
+          },
+        },
+      },
+    },
+    capability: 'app',
+    parallelSafe: false,
+    async execute(args) {
+      const loaded = await loadCanvas(repo, str(args, 'canvas') ?? '')
+      if ('error' in loaded) return errorResult(loaded.error)
+      const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
+      if ('error' in page) return errorResult(page.error)
+      const raw = Array.isArray(args.components) ? (args.components as ComponentInput[]) : []
+      if (!raw.length) return errorResult('components must be a non-empty array of {type, x, y, …}.')
+      try {
+        const results = raw.map((c) => buildComponent(page, c))
+        await saveCanvas(repo, loaded.target, loaded.pages, loaded.activePageId)
+        return JSON.stringify({ ok: true, canvas: loaded.target.id, page: page.id, components: results })
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : String(err))
       }
@@ -756,9 +824,27 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
       const page = pickPage(loaded.pages, loaded.activePageId, str(args, 'page') ?? '')
       if ('error' in page) return errorResult(page.error)
 
+      const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+      const resolveMedia = (block: EditorBlock): string | null => {
+        const url = block.mediaUrl || '';
+        if (url.startsWith('data:')) return url;
+        let rel = url;
+        if (rel.startsWith('flowr:file/')) rel = rel.slice('flowr:file/'.length);
+        if (!/^assets\//.test(rel)) return null;
+        try {
+          const abs = path.join(vaultDir, rel);
+          if (!fs.existsSync(abs)) return null;
+          const ext = path.extname(abs).slice(1).toLowerCase();
+          const mime = MIME[ext];
+          if (!mime) return null;
+          return `data:${mime};base64,${fs.readFileSync(abs).toString('base64')}`;
+        } catch {
+          return null;
+        }
+      };
       const rendered = renderPageSvg(
         { shapes: page.shapes as unknown as EditorBlock[], bindings: page.bindings as never },
-        { background: loaded.entity.background },
+        { background: loaded.entity.background, resolveMedia },
       )
 
       const rawOut = str(args, 'out') ?? ''
@@ -797,5 +883,5 @@ export function canvasTools(deps: CanvasToolDeps): ToolDef[] {
     },
   }
 
-  return [listDesignPages, readDesignPage, createDesignPage, addShapes, updateShape, deleteShapesTool, connectShapesTool, arrangeShapesTool, editPages, exportDesignPage]
+  return [listDesignPages, readDesignPage, createDesignPage, addShapes, addComponents, updateShape, deleteShapesTool, connectShapesTool, arrangeShapesTool, editPages, exportDesignPage]
 }

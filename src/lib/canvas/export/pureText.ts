@@ -51,7 +51,7 @@ export function layoutLabelInShapePure(
   container: Pick<EditorBlock, 'x' | 'y' | 'width' | 'height'>,
   fontSize: number,
   text: string,
-  opts?: { fontFamily?: string | null; verticalAlign?: 'top' | 'middle' | 'bottom' },
+  opts?: { fontFamily?: string | null; verticalAlign?: 'top' | 'middle' | 'bottom'; align?: 'left' | 'center' | 'right' },
 ): LabelBox {
   const cw = container.width ?? 0;
   const ch = container.height ?? 0;
@@ -68,7 +68,13 @@ export function layoutLabelInShapePure(
     : vAlign === 'bottom'
       ? (container.y ?? 0) + effectiveH - height - LABEL_PADDING
       : (container.y ?? 0) + (effectiveH - height) / 2;
-  return { x: (container.x ?? 0) + (cw - width) / 2, y, width, height, wrapped };
+  const align = opts?.align ?? 'center';
+  const x = align === 'left'
+    ? (container.x ?? 0) + LABEL_PADDING
+    : align === 'right'
+      ? (container.x ?? 0) + cw - LABEL_PADDING - width
+      : (container.x ?? 0) + (cw - width) / 2;
+  return { x, y, width, height, wrapped };
 }
 
 export function pathMidpointPure(pts: [number, number][]): [number, number] {

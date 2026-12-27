@@ -7,7 +7,8 @@
 import type { ArrowheadType, ArrowBinding, CanvasStyleExt, EditorBlock } from '@/data/store.types';
 import { GEO_DEFAULT_SIZE, STICKY_FONT_SIZE, STICKY_STYLE, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { labelColorForFill } from '@/lib/canvas/labelColor';
-import { estimateTextSize } from '@/lib/canvas/export/pureText';
+import { estimateTextSize, wrapTextPure } from '@/lib/canvas/export/pureText';
+import { CANVAS_ICON_NAMES, isCanvasIcon } from '@/lib/canvas/icons';
 
 export interface AgentBinding {
   id: string;
@@ -63,6 +64,18 @@ export interface ShapeInput {
   pathMode?: 'elbow' | 'curved';
   startArrowhead?: ArrowheadType;
   endArrowhead?: ArrowheadType;
+  /** Linear gradient fill (from → to, angle in deg; default 135). Overrides fill. */
+  gradient?: { from: string; to: string; angle?: number };
+  /** Soft drop shadow: true or {x?, y?, blur?, color?}. */
+  shadow?: boolean | { x?: number; y?: number; blur?: number; color?: string };
+  /** Clickable URL — board: ctrl/cmd-click; SVG/PDF exports emit a real link. */
+  link?: string;
+  /** Icon name when kind === 'icon' (check, x, plus, arrow-right, search, menu, user, mail, calendar, clock, map-pin, bell, home, heart, star, play, download, link, bag, message, edit, trash, image, sparkle, …). */
+  icon?: string;
+  fontWeight?: number;
+  letterSpacing?: number;
+  /** Override the automatic "width given → fixed-width text box" rule. */
+  fixedWidth?: boolean;
   /** Group key shared by entries of the same add_shapes call — they get one fresh groupId. */
   group?: string;
   /** Explicit paint order (higher = in front). Defaults to after everything on the page. */
@@ -110,13 +123,17 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
     const text = input.text ?? '';
     const est = estimateTextSize(text, fontSize, family);
     const width = num(input.width, Math.max(20, Math.ceil(est.width)));
-    const height = num(input.height, Math.max(26, Math.ceil(est.height)));
+    const height = num(input.height, typeof input.width === 'number' ? Math.max(26, Math.ceil(estimateTextSize(wrapTextPure(text, fontSize, width, family), fontSize, family).height)) : Math.max(26, Math.ceil(est.height)));
     const block: EditorBlock = {
       id, type: 'text', content: text, x: input.x, y: input.y, width, height,
+      // A text block given a width is a fixed-width box: it wraps instead of running off.
+      ...(typeof input.width === 'number' ? { fixedWidth: true } : {}),
       fontSize, ...(family ? { fontFamily: family } : {}),
       textAlign: input.textAlign ?? 'left',
       ...(input.verticalAlign ? { verticalAlign: input.verticalAlign } : {}),
-      ...(input.opacity != null ? {} : {}),
+      ...(input.fontWeight ? { fontWeight: input.fontWeight } : {}),
+      ...(input.letterSpacing ? { letterSpacing: input.letterSpacing } : {}),
+      ...(input.link ? { link: input.link } : {}),
       zIndex: z,
       ...(opts.groupId ? { groupId: opts.groupId } : {}),
       canvasStyleExt: {
@@ -124,6 +141,7 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
         opacity: num(input.opacity, 1),
         ...(input.rotation ? { rotation: input.rotation } : {}),
         ...(input.locked ? { locked: true } : {}),
+        ...(input.shadow ? { shadow: input.shadow } : {}),
       },
     } as EditorBlock;
     return { blocks: [block], hit: { id, key: input.key, type: 'text', text, x: input.x, y: input.y, width, height } };
@@ -159,6 +177,10 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
   } else if (kind === 'sticky') {
     width = num(width, 180);
     height = num(height, 120);
+  } else if (kind === 'icon') {
+    if (!isCanvasIcon(input.icon)) throw new Error(`icon name required for kind "icon" — one of: ${CANVAS_ICON_NAMES.join(', ')}.`);
+    width = num(width, 32);
+    height = num(height, 32);
   } else {
     if (!isGeoShapeKind(kind)) kind = 'rect';
     const def = GEO_DEFAULT_SIZE[kind as keyof typeof GEO_DEFAULT_SIZE] ?? { w: 120, h: 80 };
@@ -170,6 +192,15 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
 
   const baseStyle: CanvasStyleExt = kind === 'sticky'
     ? { ...STICKY_STYLE, ...(input.fill ? { fill: input.fill } : {}), ...(input.fillOpacity != null ? { fillOpacity: input.fillOpacity } : {}), ...(input.stroke ? { stroke: input.stroke } : {}), ...(input.strokeWidth != null ? { strokeWidth: input.strokeWidth } : {}), opacity: num(input.opacity, 1) }
+    : kind === 'icon'
+      ? {
+          fill: 'transparent',
+          fillOpacity: 0,
+          stroke: input.stroke ?? input.textColor ?? '#eeeee8',
+          strokeWidth: input.strokeWidth ?? 2,
+          icon: input.icon,
+          opacity: num(input.opacity, 1),
+        }
     : linear
       ? {
           stroke: input.stroke ?? '#D9A441',
@@ -193,6 +224,10 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
         };
   if (input.rotation) baseStyle.rotation = input.rotation;
   if (input.locked) baseStyle.locked = true;
+  if (input.gradient?.from && input.gradient?.to) baseStyle.gradient = input.gradient;
+  if (input.shadow) baseStyle.shadow = input.shadow;
+  if (input.link) baseStyle.link = input.link;
+
 
   const block: EditorBlock = {
     id, type: 'shape', shapeKind: kind as EditorBlock['shapeKind'], content: '', x: linear ? 0 : input.x, y: linear ? 0 : input.y,
@@ -211,15 +246,17 @@ export function buildShapeEntry(page: AgentPage, input: ShapeInput, opts: { id?:
 
   const blocks: EditorBlock[] = [block];
   let labelId: string | undefined;
-  if (input.text && input.text.trim() && !linear && kind !== 'freedraw') {
+  if (input.text && input.text.trim() && !linear && kind !== 'freedraw' && kind !== 'icon') {
     const fontSize = num(input.fontSize, kind === 'sticky' ? STICKY_FONT_SIZE : 20);
     labelId = agentId('t');
     blocks.push({
       id: labelId, type: 'text', content: input.text, containerId: id,
       x: input.x + w / 2, y: input.y + h / 2, width: 20, height: 26,
-      fontSize, textAlign: 'center',
+      fontSize, textAlign: input.textAlign ?? 'center',
       ...(input.fontFamily ? { fontFamily: input.fontFamily } : {}),
       ...(input.verticalAlign ? { verticalAlign: input.verticalAlign } : {}),
+      ...(input.fontWeight ? { fontWeight: input.fontWeight } : {}),
+      ...(input.letterSpacing ? { letterSpacing: input.letterSpacing } : {}),
       zIndex: z + 0.5,
       canvasStyleExt: { stroke: input.textColor ?? labelColorForFill(baseStyle.fill, baseStyle.fillOpacity) },
     } as EditorBlock);
@@ -240,6 +277,12 @@ export interface UpdatePatch {
   textColor?: string;
   points?: [number, number][]; pathMode?: 'elbow' | 'curved';
   startArrowhead?: ArrowheadType; endArrowhead?: ArrowheadType;
+  gradient?: { from: string; to: string; angle?: number } | null;
+  shadow?: boolean | { x?: number; y?: number; blur?: number; color?: string } | null;
+  link?: string | null;
+  icon?: string;
+  fontWeight?: number; letterSpacing?: number;
+  fixedWidth?: boolean;
 }
 
 const STYLE_KEYS = ['fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'strokeStyle', 'opacity', 'rotation', 'roundCorners', 'cornerRadius', 'locked'] as const;
@@ -267,8 +310,29 @@ export function applyShapePatch(page: AgentPage, id: string, patch: UpdatePatch)
     for (const k of ['fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'strokeStyle', 'roundCorners', 'cornerRadius'] as const) {
       if (patch[k] !== undefined) { (style as unknown as Record<string, unknown>)[k] = patch[k]; changed.push(k); }
     }
+    if (patch.gradient !== undefined) {
+      if (patch.gradient && patch.gradient.from && patch.gradient.to) style.gradient = patch.gradient;
+      else delete style.gradient;
+      changed.push('gradient');
+    }
+    if (patch.shadow !== undefined) {
+      if (patch.shadow) style.shadow = patch.shadow;
+      else delete style.shadow;
+      changed.push('shadow');
+    }
+    if (patch.link !== undefined) {
+      if (patch.link) style.link = patch.link; else delete style.link;
+      if (block.type === 'text') { if (patch.link) block.link = patch.link; else delete block.link; }
+      changed.push('link');
+    }
+    if (typeof patch.icon === 'string' && block.type === 'shape') {
+      if (!isCanvasIcon(patch.icon)) throw new Error(`Unknown icon "${patch.icon}". Icons: ${CANVAS_ICON_NAMES.join(', ')}.`);
+      if (block.shapeKind !== 'icon') throw new Error('icon only applies to kind "icon" shapes.');
+      style.icon = patch.icon;
+      changed.push('icon');
+    }
     if (typeof patch.kind === 'string' && block.type === 'shape') {
-      const next = patch.kind === 'sticky' ? 'sticky' : isGeoShapeKind(patch.kind) ? patch.kind : null;
+      const next = patch.kind === 'sticky' ? 'sticky' : patch.kind === 'icon' ? 'icon' : isGeoShapeKind(patch.kind) ? patch.kind : null;
       if (!next) throw new Error(`kind "${patch.kind}" is not a geo shape kind (or "sticky").`);
       if (block.shapeKind !== next) { block.shapeKind = next as EditorBlock['shapeKind']; changed.push('kind'); }
     }
@@ -311,13 +375,18 @@ export function applyShapePatch(page: AgentPage, id: string, patch: UpdatePatch)
       }
     }
   }
+  if (typeof patch.fixedWidth === 'boolean' && block.type === 'text') { block.fixedWidth = patch.fixedWidth; changed.push('fixedWidth'); }
   // Font fields
   const label = block.type === 'shape' ? boundLabelOf(page, block.id) : undefined;
-  for (const k of ['fontSize', 'fontFamily', 'textAlign', 'verticalAlign'] as const) {
+  for (const k of ['fontSize', 'fontFamily', 'textAlign', 'verticalAlign', 'fontWeight', 'letterSpacing'] as const) {
     if (patch[k] !== undefined) {
       if (block.type === 'text') { (block as unknown as Record<string, unknown>)[k] = patch[k]; changed.push(k); }
       else if (label) { (label as unknown as Record<string, unknown>)[k] = patch[k]; changed.push(`label.${k}`); }
     }
+  }
+  if (patch.link !== undefined && block.type === 'text') {
+    if (patch.link) block.link = patch.link; else delete block.link;
+    if (!changed.includes('link')) changed.push('link');
   }
   if (typeof patch.textColor === 'string') {
     style.stroke = patch.textColor;
@@ -338,7 +407,7 @@ export function applyShapePatch(page: AgentPage, id: string, patch: UpdatePatch)
   }
   if (block.type !== 'text' || isLabel) block.canvasStyleExt = style;
   else block.canvasStyleExt = style;
-  if (changed.length === 0) throw new Error(`Nothing to change on "${id}" — pass at least one of x, y, width, height, text, fill, stroke, opacity, kind, points, pathMode, arrowheads, fontSize, fontFamily, textAlign, verticalAlign, textColor, rotation, locked.`);
+  if (changed.length === 0) throw new Error(`Nothing to change on "${id}" — pass at least one of x, y, width, height, text, fill, stroke, opacity, kind, points, pathMode, arrowheads, fontSize, fontFamily, textAlign, verticalAlign, textColor, rotation, locked, gradient, shadow, link, icon, fontWeight, letterSpacing.`);
   return { changed };
 }
 
