@@ -15,6 +15,7 @@ import { OverlayScrollbar } from '@/components/tracker/OverlayScrollbar';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { isDesktop } from '@/lib/env';
 import { splitLeftRange, SPLIT_MIN_PCT, SPLIT_MAX_PCT, clampSplitLeftPct } from '@/lib/splitLayout';
+import { useSplitDragStore } from '@/data/splitDragStore';
 const WIDTH_TRANSITION = 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)';
 
 export function SplitViewLayout() {
@@ -115,10 +116,15 @@ export function SplitViewLayout() {
     e.preventDefault();
     isResizingRef.current = true;
     setIsResizing(true);
+    useSplitDragStore.getState().begin();
     document.documentElement.classList.add('flowr-pane-resizing');
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
   }, []);
+
+  // If the layout unmounts mid-drag (column hidden / split closed), never leave the drag store
+  // stuck in "resizing" — headers would keep `transition: none`.
+  useEffect(() => () => useSplitDragStore.getState().end(), []);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -140,6 +146,8 @@ export function SplitViewLayout() {
       hideSideRef.current = side;
       setDragPct(pct);
       setHideSide(side);
+      // HeaderBar reads the same live position so the column headers move with the columns.
+      useSplitDragStore.getState().move(pct, side);
       // Store keeps a valid persisted position for other consumers; the red hide zone and
       // release-to-fullscreen are driven by dragPct/hideSide above.
       setSplitViewPosition(Math.max(SPLIT_MIN_PCT, Math.min(SPLIT_MAX_PCT, pct)));
@@ -155,6 +163,7 @@ export function SplitViewLayout() {
       hideSideRef.current = null;
       setDragPct(null);
       setHideSide(null);
+      useSplitDragStore.getState().end();
       setIsResizing(false);
       document.documentElement.classList.remove('flowr-pane-resizing');
       document.body.style.cursor = '';

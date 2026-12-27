@@ -2,7 +2,8 @@
 
 import { useStore, generateId } from '@/data/store';
 import { useTabPreview } from '@/components/layout/TabPreview';
-import { clampSplitLeftPct } from '@/lib/splitLayout';
+import { headerSplitPosition } from '@/lib/splitLayout';
+import { useSplitDragStore } from '@/data/splitDragStore';
 import { useChatStore } from '@/data/chatStore';
 import { PaneOptionsButton } from '@/components/pane/PaneTabStrip';
 import { ChatSessionTabs, activateSessionTab, closeSessionTab, useChatSessionTabs } from '@/components/chat/ChatSessionTabs';
@@ -870,7 +871,14 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
   const splitContentW = Math.max(0, winW - Math.max(0, liveW) - 32);
   // Same range as SplitViewLayout (incl. the 50% minimum for wide main pages) so the split header
   // tracks its column exactly.
-  const splitPosClamped = clampSplitLeftPct(splitViewPosition, splitViewLeftId, splitViewRightId);
+  const splitDragging = useSplitDragStore(s => s.resizing);
+  const splitDragPct = useSplitDragStore(s => s.pct);
+  const splitDragHideSide = useSplitDragStore(s => s.hideSide);
+  // While the divider is dragged the headers follow the live drag position (same rule as the
+  // columns) with no width transition — otherwise they animates 240ms behind the columns.
+  const splitPosClamped = headerSplitPosition(splitViewPosition, { pct: splitDragPct, hideSide: splitDragHideSide }, splitViewLeftId, splitViewRightId);
+  const splitHeadTransition = splitDragging ? 'none' : 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+  const splitLeftHeadTransition = splitDragging ? 'none' : 'width 240ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 240ms cubic-bezier(0.22, 1, 0.36, 1)';
   const splitLeftColW = Math.max(0, (splitContentW * splitPosClamped) / 100 - 4);
   const splitRightColW = Math.max(0, splitContentW - splitLeftColW - 8);
   const splitLeftNavTrim = Math.min(Math.max(0, navRight - splitContentLeft), Math.max(0, splitLeftColW - 60));
@@ -1227,7 +1235,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
         {splitViewActive && !isDesktopEnv && (
           <div className="flex flex-1 h-full relative min-w-0 overflow-hidden" style={{ gap: 0 }}>
             {/* Proportional halves of the header's tab area (matches the split ratio; the split-controls cluster is reserved via the right half's padding). */}
-            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitPosClamped}% - 0px)`, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px', transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+            <div className="flex items-end h-full min-w-0 group/split-header" style={{ width: `calc(${splitPosClamped}% - 0px)`, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px', transition: splitHeadTransition }}>
               {splitViewLeftId === 'chat' && <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />}
               <div className="flex items-end h-full min-w-0 gap-[6px]">
                 {splitViewLeftId !== 'chat' && (
@@ -1250,7 +1258,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
       {/* Desktop split header: aligned pixel-exact above its own column (same x and width as SplitViewLayout columns) */}
       {splitViewActive && isDesktopEnv && (
         <div className="hidden md:flex absolute z-20 items-stretch h-full pointer-events-none" style={{ left: splitContentLeft, width: splitContentW, top: 0 }}>
-          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: splitLeftNavTrim, width: splitLeftHeadW, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px', transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: splitLeftNavTrim, width: splitLeftHeadW, paddingLeft: 10, overflow: 'clip', overflowClipMargin: '2px', transition: splitLeftHeadTransition }}>
             {splitViewLeftId === 'chat' ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (
@@ -1264,7 +1272,7 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
               </div>
             )}
           </div>
-          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px', transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+          <div className="flex items-end h-full min-w-0 group/split-header pointer-events-auto" style={{ marginLeft: 8, width: splitRightColW, paddingLeft: 10, paddingRight: isMac ? 80 : 196, overflow: 'clip', overflowClipMargin: '2px', transition: splitHeadTransition }}>
             {rightIsChatSurface ? (
               <ChatSessionTabs tabs={chatSessionTabs.tabs} alwaysShow />
             ) : (

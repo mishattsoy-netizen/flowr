@@ -14,6 +14,28 @@ export const WIDE_MAIN_PAGE_IDS = new Set(['brain', 'dashboard', 'plugins', 'tra
 export const WIDE_MAIN_PAGE_MIN_PCT = 50
 export const WIDE_MAIN_PAGE_HIDE_THRESHOLD_PCT = 40
 
+/** Live divider position as the user drags it (null when no drag is active). */
+export interface SplitDragPosition {
+  pct: number | null
+  hideSide: 'left' | 'right' | null
+}
+
+/**
+ * Divider position (%) the split column HEADERS must use: the live drag position while the divider
+ * is dragged (unclamped inside a red hide zone, exactly like the columns), otherwise the persisted
+ * position clamped to the current columns' range. Keeps header geometry identical to the columns
+ * on every mousemove — the headers must not trail the columns with a width transition.
+ */
+export function headerSplitPosition(
+  splitViewPosition: number,
+  drag: SplitDragPosition,
+  leftId: string | null | undefined,
+  rightId: string | null | undefined,
+): number {
+  if (drag.pct != null) return drag.hideSide ? drag.pct : clampSplitLeftPct(drag.pct, leftId, rightId)
+  return clampSplitLeftPct(splitViewPosition, leftId, rightId)
+}
+
 export interface SplitRange {
   min: number
   max: number
