@@ -867,19 +867,30 @@ a {
 
 html {
   font-size: 100%;
-  overscroll-behavior-x: contain;
+  /* none (not just contain) on the root so macOS two-finger edge swipes can't trigger
+     browser back/forward navigation when a horizontal pane (kanban board, wide table,
+     tab strip) reaches its edge. */
+  overscroll-behavior-x: none;
   /* macOS: stop the window itself from rubber-banding / dragging the page when a
      scroller reaches its end (native touchpad scrolling stays in the scroller). */
   overscroll-behavior-y: none;
 }
 
 /* Every in-app scroll container owns its overscroll: at the top/bottom edge the gesture
-   stops there instead of chaining to the page behind (and no rubber-band gap on Mac trackpads). */
+   stops there instead of chaining to the page behind (and no rubber-band gap on Mac trackpads).
+   Horizontal scrollers (kanban board, table wrappers, tab strips) do the same on the x axis. */
 .flowr-settings-scroll,
 [class~="overflow-y-auto"],
 [class~="overflow-y-scroll"],
 [class~="overflow-auto"] {
   overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[class~="overflow-x-auto"],
+[class~="overflow-x-scroll"],
+[class~="overflow-auto"] {
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 
