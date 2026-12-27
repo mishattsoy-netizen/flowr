@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
+  Code,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -16,6 +17,7 @@ import {
   FolderOpen,
   GitBranch,
   Loader2,
+  MessageCircle,
   Minimize2,
   Mic,
   Plus,
@@ -45,6 +47,8 @@ import { ModelCapabilityIcons } from '@/components/models/ModelCapabilityIcons'
 
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuBackHeader, MenuSearch, MenuSection, useEscapeClose, usePopupLayer, usePopupPresence } from '@/components/ui/menu';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
+import { isInsidePopup, placeSideSubmenu, rectOf, viewportSize } from '@/lib/ui/popupPosition';
 import {
   PASTE_TEXT_CHARS,
   PASTE_TEXT_LINES,
@@ -55,7 +59,10 @@ import {
   type ModelCapabilities,
 } from '@/lib/attachments/types'
 
-const PANEL = 'flowr-menu absolute z-50'
+// Portaled to document.body and placed with fixed coordinates (see lib/ui/popupPosition.ts), so a
+// narrow chat column / split pane can never clip the composer menus. z-[300] sits above the chat
+// header (z-20) and drag overlay (z-60) but below modal dialogs (z-400).
+const PANEL = 'flowr-menu fixed z-[300]'
 const ROW = 'flowr-menu-item disabled:cursor-default'
 
 /** Per-chat shell approval modes (5m.8d) — mirrors flowr.yaml `shell.mode` (Settings → System). */
@@ -485,7 +492,7 @@ async function postTranscribe(blob: Blob, seq: number): Promise<string> {
 
 export function Composer(props: ComposerProps) {
   const { input, onInput, onKeyDown, onSend, onStop, isStreaming, isCompressing, sendDisabled } = props
-  const [openMenu, setOpenMenu] = useState<'plus' | 'model' | 'approval' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'plus' | 'model' | null>(null)
   const [modelView, setModelView] = useState<'main' | 'models'>('main')
   /** Direction of the last replace-view change: 'in' = drilled into a sub view, 'back' = returned. */
   const [modelViewDir, setModelViewDir] = useState<'in' | 'back'>('in')
@@ -515,6 +522,18 @@ export function Composer(props: ComposerProps) {
   const [transcribing, setTranscribing] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
+  // Triggers for the two portaled composer popups (they float over the app, not inside the column).
+  const plusBtnRef = useRef<HTMLButtonElement>(null)
+  const modelBtnRef = useRef<HTMLButtonElement>(null)
+  const plusPopup = useAnchoredPopup({
+    open: plusPresence.mounted,
+    anchor: plusBtnRef,
+    width: 224,
+    height: 132,
+    prefer: 'above',
+    align: 'start',
+    gap: 8,
+  })
 
   const selection = useChatStore((s) => s.modelSelection)
   const contextBarShape = useChatStore((s) => s.chatSettings.contextBar)
@@ -575,7 +594,7 @@ export function Composer(props: ComposerProps) {
 
   // Refresh preferences whenever the model menu opens (stars/hidden may have changed in Settings).
   useEffect(() => {
-    if (openMenu === 'model' || openMenu === 'approval') void loadCfg()
+    if (openMenu === 'model') void loadCfg()
   }, [openMenu, loadCfg])
 
   // Other chat surfaces (e.g. error card "Switch model") ask the composer to open its model picker.
@@ -626,6 +645,9 @@ export function Composer(props: ComposerProps) {
     const onDown = (e: MouseEvent) => {
       const target = e.target as Element | null
       if (target?.closest?.('[data-flowr-model-submenu]')) return
+      // The composer menus are portaled to document.body, so they are not DOM children of rootRef:
+      // a click inside any portaled popup must not count as an outside click.
+      if (isInsidePopup(target)) return
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpenMenu(null)
         setEffortOpen(false)
@@ -721,29 +743,28 @@ export function Composer(props: ComposerProps) {
   const modelName = shortModel(sel.model) || cfg?.model.model || 'No model'
   const hasContent = input.trim().length > 0 || props.attachments.length > 0
 
+  // Portaled model menu: floats above the composer, flips below only when there is no room above,
+  // and scrolls internally when the window is too short for the full list.
+  const modelPopup = useAnchoredPopup({
+    open: modelPresence.mounted,
+    anchor: modelBtnRef,
+    width: showPickerIcons ? 424 : 288,
+    height: 260,
+    prefer: 'above',
+    align: 'end',
+    gap: 6,
+  })
+
   // One submenu rule for the whole app: a side submenu overlaps the parent menu's edge by 4px
   // and lines up with the triggering row's top (flip to the left when there is no room).
-  const placeSubmenu = (row: HTMLElement, width: number, height: number): { left: number; top: number; side: 'right' | 'left' } => {
-    const pad = 8
-    const rect = row.getBoundingClientRect()
-    const panel = row.closest('.flowr-menu')?.getBoundingClientRect()
-    const panelLeft = panel ? panel.left : rect.left
-    const panelRight = panel ? panel.right : rect.right
-    let left = panelRight - 4
-    let side: 'right' | 'left' = 'right'
-    if (left + width > window.innerWidth - pad) {
-      left = panelLeft + 4 - width
-      side = 'left'
-    }
-    if (left < pad) {
-      left = Math.max(pad, window.innerWidth - width - pad)
-      side = 'right'
-    }
-    let top = rect.top - 4
-    if (top + height > window.innerHeight - pad) top = window.innerHeight - pad - height
-    if (top < pad) top = pad
-    return { left, top, side }
-  }
+  const placeSubmenu = (row: HTMLElement, width: number, height: number): { left: number; top: number; side: 'right' | 'left' } =>
+    placeSideSubmenu({
+      row: rectOf(row),
+      panel: row.closest('.flowr-menu') ? rectOf(row.closest('.flowr-menu') as Element) : null,
+      width,
+      height,
+      viewport: viewportSize(),
+    })
 
   // Submenu hover intent: short delay before opening, longer grace before closing so the
   // pointer can travel from the row into the submenu (WCAG 1.4.13). Only one submenu can be
@@ -802,7 +823,7 @@ export function Composer(props: ComposerProps) {
   }
   useEffect(() => clearSubTimers, [])
 
-  const toggleMenu = (menu: 'plus' | 'model' | 'approval') => {
+  const toggleMenu = (menu: 'plus' | 'model') => {
     setVoiceNote(null)
     closeSubsNow()
     setOpenMenu((cur) => {
@@ -811,6 +832,12 @@ export function Composer(props: ComposerProps) {
       if (next === 'plus') setQuery('')
       return next
     })
+  }
+
+  /** Chat ↔ Code process style (5m.8a): store first for instant UI, then persist to flowr.yaml. */
+  const setProcessMode = (m: 'chat' | 'code') => {
+    useChatStore.getState().setChatSettings({ mode: m })
+    void localClient.patchConfig({ ui: { chat: { mode: m } } }).catch(() => {})
   }
 
   const pickModel = (provider: string, model: string) => {
@@ -974,6 +1001,7 @@ export function Composer(props: ComposerProps) {
           <div className="relative">
             <button
               type="button"
+              ref={plusBtnRef}
               aria-label="Add"
               disabled={isCompressing}
               onClick={() => toggleMenu('plus')}
@@ -984,12 +1012,14 @@ export function Composer(props: ComposerProps) {
             >
               <Plus className={cn('h-4 w-4 transition-transform', openMenu === 'plus' && 'rotate-45')} strokeWidth={2} />
             </button>
-            {plusPresence.mounted ? (
+            {plusPresence.mounted && typeof document !== 'undefined' ? createPortal(
               <div
-                className={cn(PANEL, 'bottom-full left-0 mb-2 w-[224px]')}
+                ref={plusPopup.ref}
+                data-flowr-popup="composer"
+                className={cn(PANEL, 'w-[224px] overflow-y-auto')}
                 data-popup-state={plusPresence.state}
-                data-popup-motion="up-left"
-                style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
+                data-popup-motion={plusPopup.side === 'above' ? 'up-left' : 'down-left'}
+                style={{ ...plusPopup.style, '--popup-origin': plusPopup.side === 'above' ? 'bottom left' : 'top left' } as React.CSSProperties}
               >
                 <button
                   type="button"
@@ -1012,7 +1042,8 @@ export function Composer(props: ComposerProps) {
                   <span className="flex-1">Add from GitHub</span>
                   <span className="text-[11.5px] font-normal text-[var(--bone-35)]">Soon</span>
                 </button>
-              </div>
+              </div>,
+              document.body,
             ) : null}
           </div>
           <input
@@ -1104,62 +1135,21 @@ export function Composer(props: ComposerProps) {
       {/* Under the bar: Chat ↔ Code skin toggle (5m.8a) + context ring + model · effort */}
       <div className="mt-1.5 flex items-center justify-between gap-0.5">
         <div className="flex items-center">
-          <div className="relative">
-            <Tooltip content={APPROVAL_META[effectiveApproval].desc} delay={400} ignoreSuppression>
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={openMenu === 'approval'}
-                onClick={() => toggleMenu('approval')}
-                className={cn(
-                  'flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
-                  openMenu === 'approval' && 'bg-[var(--hover-bg)] text-[var(--bone-100)]',
-                )}
-              >
-                <ShieldCheck className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
-                {APPROVAL_META[effectiveApproval].label}
-              </button>
-            </Tooltip>
-            {openMenu === 'approval' ? (
-              <div
-                className={cn(PANEL, 'bottom-full left-0 mb-1.5 w-[216px]')}
-                data-popup-state="open"
-                data-popup-motion="up-left"
-                style={{ '--popup-origin': 'bottom left' } as React.CSSProperties}
-              >
-                {APPROVAL_MODES.map((m) => {
-                  const active = m === effectiveApproval
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setApprovalOverride(m)
-                        setOpenMenu(null)
-                      }}
-                      className={cn(
-                        'flex w-full cursor-pointer items-start gap-2 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-[var(--hover-bg)]',
-                        active && 'bg-[var(--bone-5)]',
-                      )}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium leading-tight text-[var(--bone-100)]">
-                          {APPROVAL_META[m].label}
-                        </span>
-                        <span className="mt-1 block text-[11.5px] leading-snug text-[var(--bone-60)]">
-                          {APPROVAL_META[m].desc}
-                        </span>
-                      </span>
-                      {active ? (
-                        <Check className="flowr-menu-check mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.4} />
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
+          <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500} ignoreSuppression>
+            <button
+              type="button"
+              aria-label="Process style"
+              onClick={() => setProcessMode(chatProcessMode === 'code' ? 'chat' : 'code')}
+              className="flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none"
+            >
+              {chatProcessMode === 'code' ? (
+                <Code className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
+              ) : (
+                <MessageCircle className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2} />
+              )}
+              {chatProcessMode === 'code' ? 'Code' : 'Chat'}
+            </button>
+          </Tooltip>
         </div>
         <div className="flex min-w-0 items-center gap-0.5">
         <ContextRing
@@ -1184,6 +1174,7 @@ export function Composer(props: ComposerProps) {
           <Tooltip content={sel.model || 'No model selected'} delay={400} ignoreSuppression>
             <button
               type="button"
+              ref={modelBtnRef}
               onClick={() => toggleMenu('model')}
               className={cn(
                 'flex h-8 max-w-[340px] items-center gap-1.5 rounded-[8px] px-2 text-[14px] font-medium tracking-wide text-[var(--bone-70)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)] focus-visible:bg-[var(--bone-10)] focus-visible:text-[var(--bone-100)] focus-visible:outline-none',
@@ -1197,12 +1188,14 @@ export function Composer(props: ComposerProps) {
             </button>
           </Tooltip>
 
-          {modelPresence.mounted ? (
+          {modelPresence.mounted && typeof document !== 'undefined' ? createPortal(
             <div
-              className={cn(PANEL, 'bottom-full right-0 mb-1.5', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}
+              ref={modelPopup.ref}
+              data-flowr-popup="composer"
+              className={cn(PANEL, 'overflow-y-auto', showPickerIcons ? 'w-[424px]' : 'w-[288px]')}
               data-popup-state={modelPresence.state}
-              data-popup-motion="up-right"
-              style={{ '--popup-origin': 'bottom right' } as React.CSSProperties}
+              data-popup-motion={modelPopup.side === 'above' ? 'up-right' : 'down-right'}
+              style={{ ...modelPopup.style, '--popup-origin': modelPopup.side === 'above' ? 'bottom right' : 'top right' } as React.CSSProperties}
             >
               {modelView === 'main' ? (
                 <div
@@ -1271,7 +1264,7 @@ export function Composer(props: ComposerProps) {
                                   data-flowr-model-submenu
                                   data-popup-state="open"
                                   data-popup-motion={effortPos.side === 'left' ? 'left' : 'right'}
-                                  className={cn(PANEL, 'fixed z-[70] w-[172px]')}
+                                  className={cn(PANEL, 'z-[310] w-[172px] overflow-y-auto')}
                                   style={{ left: effortPos.left, top: effortPos.top }}
                                   onMouseEnter={submenuStay}
                                   onMouseLeave={submenuLeave}
@@ -1335,7 +1328,7 @@ export function Composer(props: ComposerProps) {
                             data-flowr-model-submenu
                             data-popup-state="open"
                             data-popup-motion={agentPos.side === 'left' ? 'left' : 'right'}
-                            className={cn(PANEL, 'fixed z-[70] w-[148px]')}
+                            className={cn(PANEL, 'z-[310] w-[148px] overflow-y-auto')}
                             style={{ left: agentPos.left, top: agentPos.top }}
                             onMouseEnter={submenuStay}
                             onMouseLeave={submenuLeave}
@@ -1368,6 +1361,43 @@ export function Composer(props: ComposerProps) {
                           document.body,
                         )
                       : null}
+                  </div>
+                  <div className="popup-divider" />
+                  <div>
+                    <MenuSection className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                      Permissions
+                    </MenuSection>
+                    <div className="flex flex-col gap-[var(--menu-gap)]">
+                      {APPROVAL_MODES.map((m) => {
+                        const active = m === effectiveApproval
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setApprovalOverride(m)}
+                            style={{ whiteSpace: 'normal' }}
+                            className={cn(ROW, 'items-start', active && 'bg-[var(--bone-5)]')}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  'block text-[13px] font-medium leading-tight',
+                                  active ? 'text-[var(--bone-100)]' : 'text-[var(--bone-90)]',
+                                )}
+                              >
+                                {APPROVAL_META[m].label}
+                              </span>
+                              <span className="mt-0.5 block text-[11.5px] font-normal leading-snug text-[var(--bone-60)]">
+                                {APPROVAL_META[m].desc}
+                              </span>
+                            </span>
+                            {active ? <Check className="flowr-menu-check mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.4} /> : null}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                   <div className="popup-divider" />
                   <button
@@ -1455,7 +1485,8 @@ export function Composer(props: ComposerProps) {
                   </div>
                 </div>
               )}
-            </div>
+            </div>,
+            document.body,
           ) : null}
         </div>
         </div>

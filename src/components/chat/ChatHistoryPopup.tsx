@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useChatStore } from '@/data/chatStore';
 import { shortAgo } from '@/lib/chat/timeAgo';
 import { cn } from '@/lib/utils';
 import { useNowMinute } from './useNowMinute';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuMore, MenuSearch } from '@/components/ui/menu';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
 import { ChatTabContextMenu, type ChatTabMenuTarget } from './ChatTabContextMenu';
 
 /** How many recent chats the collapsed popup shows before "All chats…". */
@@ -24,11 +26,25 @@ const MAX_COLLAPSED_ROWS = 5;
 export function ChatHistoryPopup({
   onClose,
   popupState = 'open',
+  anchorRef,
 }: {
   onClose: () => void;
   /** 'closing' plays the exit animation while the parent keeps this mounted for one beat. */
   popupState?: 'open' | 'closing';
+  /** The History button this menu hangs off. Portaled to document.body, so it needs the trigger. */
+  anchorRef: RefObject<HTMLElement | null>;
 }) {
+  // Portaled menu: floats over the chat column / split pane instead of being clipped by its
+  // overflow-hidden edge; clamped to the viewport and scrolls internally when short on room.
+  const popup = useAnchoredPopup({
+    open: true,
+    anchor: anchorRef,
+    width: 300,
+    height: 280,
+    prefer: 'below',
+    align: 'start',
+    gap: 6,
+  });
   const conversations = useChatStore((s) => s.conversations);
   const activeChatId = useChatStore((s) => s.activeChatId);
   const mode = useChatStore((s) => s.mode);
@@ -111,14 +127,19 @@ export function ChatHistoryPopup({
     return null;
   };
 
-  return (
+  return createPortal(
     <div
-      ref={rootRef}
+      ref={(node) => {
+        rootRef.current = node;
+        popup.ref.current = node;
+      }}
       role="dialog"
       aria-label="Chat history"
+      data-flowr-popup="chat-history"
       data-popup-state={popupState}
-      data-popup-motion="down-left"
-      className="flowr-menu pointer-events-auto absolute left-0 top-[calc(100%+6px)] z-40 w-[300px] [-webkit-app-region:no-drag]"
+      data-popup-motion={popup.side === 'above' ? 'up-left' : 'down-left'}
+      className="flowr-menu pointer-events-auto fixed z-[300] w-[300px] overflow-y-auto [-webkit-app-region:no-drag]"
+      style={popup.style}
     >
       {showSearch ? (
         <MenuSearch
@@ -186,6 +207,7 @@ export function ChatHistoryPopup({
         </div>
       ) : null}
       <ChatTabContextMenu menu={rowMenu} onClose={() => setRowMenu(null)} />
-    </div>
+    </div>,
+    document.body,
   );
 }

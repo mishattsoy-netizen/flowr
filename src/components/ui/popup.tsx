@@ -95,7 +95,7 @@ export function Popup({
           aria-modal="true"
           aria-labelledby={titleId}
           className={cn(
-            "flowr-popup-card relative w-full rounded-[24px] border border-[var(--bone-10)] bg-[var(--sys-color)] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)]",
+            "flowr-popup-card relative max-h-[calc(100dvh-40px)] w-full overflow-y-auto rounded-[24px] border border-[var(--bone-10)] bg-[var(--sys-color)] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)]",
             className,
           )}
           style={{ maxWidth: Math.round(width * 0.86) }}

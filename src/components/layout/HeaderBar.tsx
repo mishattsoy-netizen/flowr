@@ -27,6 +27,7 @@ import { NEW_PAGE_KINDS, NewPageKindRow, type NewPageType } from '@/components/u
 import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuSearch, MenuSection, usePopupLayer, usePresenceValue } from '@/components/ui/menu';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
 import { Portal } from './Portal';
 import { stripHtml } from '@/lib/utils';
 import { isDesktop } from '@/lib/env';
@@ -200,6 +201,17 @@ const StaticTabPill = ({ tabId, BAR_H, isDragOver }: any) => {
  */
 
 function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: number; y: number }; onClose: () => void; popupState?: "open" | "closing" }) {
+  // Portaled to document.body (see Portal): placed with fixed coordinates, clamped to the
+  // viewport and flipped above the "+" button when the window is too short below it.
+  const popup = useAnchoredPopup({
+    open: true,
+    anchor,
+    width: 248,
+    height: 360,
+    prefer: 'below',
+    align: 'start',
+    gap: 0,
+  });
   const entities = useStore(s => s.entities);
   const recentEntityIds = useStore(s => s.recentEntityIds);
   const setActiveEntityId = useStore(s => s.setActiveEntityId);
@@ -337,10 +349,12 @@ function NewTabPopup({ anchor, onClose, popupState = "open" }: { anchor: { x: nu
     <Portal>
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
+        ref={popup.ref}
+        data-flowr-popup="new-tab"
+        className="flowr-menu fixed z-[9999] w-[248px] overflow-y-auto [-webkit-app-region:no-drag]"
         data-popup-state={popupState}
-        data-popup-motion="down-left"
-        style={{ left: anchor.x, top: anchor.y }}
+        data-popup-motion={popup.side === 'above' ? 'up-left' : 'down-left'}
+        style={popup.style}
         onClick={e => e.stopPropagation()}
       >
         {/* Search field — focused on open */}
@@ -530,6 +544,16 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
     return () => window.removeEventListener('resize', onWinResize);
   }, [markClipResize]);
   const [mainMenu, setMainMenu] = useState<{ x: number; y: number } | null>(null);
+  // Portaled overflow-tab menu: clamped to the viewport, flips above the chevron when short on room.
+  const mainMenuPopup = useAnchoredPopup({
+    open: mainMenu !== null,
+    anchor: mainMenu,
+    width: 260,
+    height: 320,
+    prefer: 'below',
+    align: 'start',
+    gap: 0,
+  });
   useEffect(() => {
     if (!mainMenu) return;
     const onDown = (e: MouseEvent) => {
@@ -1341,12 +1365,14 @@ export const HeaderBar = memo(function HeaderBar({ leftWidth, rightWidth, resolv
 
       {mainMenu && typeof document !== 'undefined' && createPortal(
         <div
+          ref={mainMenuPopup.ref}
           data-main-menu
+          data-flowr-popup="main-menu"
           role="menu"
           data-popup-state="open"
-          data-popup-motion="down-left"
-          className="flowr-menu fixed z-[9999] w-[260px] [-webkit-app-region:no-drag]"
-          style={{ left: mainMenu.x, top: mainMenu.y, maxHeight: 'min(360px, 70vh)', overflowY: 'auto' }}
+          data-popup-motion={mainMenuPopup.side === 'above' ? 'up-left' : 'down-left'}
+          className="flowr-menu fixed z-[9999] w-[260px] overflow-y-auto [-webkit-app-region:no-drag]"
+          style={mainMenuPopup.style}
           onMouseDown={e => e.stopPropagation()}
         >
           {mainHiddenTabIds.map(id => {

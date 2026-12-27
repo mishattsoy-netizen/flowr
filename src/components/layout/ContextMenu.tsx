@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconPicker } from './IconPicker';
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu';
+import { clampToViewport, placeSideSubmenu, rectOf, rootScale, viewportSize } from '@/lib/ui/popupPosition';
 import { switchVaultAndReload, vaultClient, type VaultListing } from '@/data/vaultClient';
 import { copyEntityPath } from '@/lib/copyPath';
 import {
@@ -141,16 +142,18 @@ function MenuItemComponent({
 
   const placeSubmenu = () => {
     const row = itemRef.current;
-    const rect = row?.getBoundingClientRect();
-    if (!row || !rect) return;
-    const panel = row.closest('.flowr-menu')?.getBoundingClientRect();
-    const panelLeft = panel ? panel.left : rect.left;
-    const panelRight = panel ? panel.right : rect.right;
-    const width = 180;
-    const flip = panelRight - 4 + width > window.innerWidth - 8;
-    const y = Math.max(8, Math.min(rect.top - 4, window.innerHeight - 8 - 100));
+    if (!row) return;
+    const panelEl = row.closest('.flowr-menu');
+    const { left, top, side } = placeSideSubmenu({
+      row: rectOf(row),
+      panel: panelEl ? rectOf(panelEl) : null,
+      width: 180,
+      height: 100,
+      viewport: viewportSize(),
+    });
+    const flip = side === 'left';
     setFlipped(flip);
-    setSubMenuPos({ x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4, y });
+    setSubMenuPos({ x: left, y: top });
   };
 
   const openNow = () => {
@@ -328,17 +331,16 @@ export function ContextMenu() {
     clearVaultOptTimers();
     // Same side-submenu rule as every other submenu: flush on the parent menu's edge, row top.
     const row = el.closest('.flowr-menu-item');
-    const rowRect = (row ?? el).getBoundingClientRect();
-    const panel = el.closest('.flowr-menu')?.getBoundingClientRect();
-    const panelLeft = panel ? panel.left : rowRect.left;
-    const panelRight = panel ? panel.right : rowRect.right;
-    const width = 160;
-    const flip = panelRight - 4 + width > window.innerWidth - 8;
-    setVaultOptionsFlipped(flip);
-    setVaultOptionsPos({
-      x: flip ? Math.max(8, panelLeft + 4 - width) : panelRight - 4,
-      y: Math.max(8, Math.min(rowRect.top - 4, window.innerHeight - 8 - 96)),
+    const panelEl = el.closest('.flowr-menu');
+    const { left, top, side } = placeSideSubmenu({
+      row: rectOf(row ?? el),
+      panel: panelEl ? rectOf(panelEl) : null,
+      width: 160,
+      height: 96,
+      viewport: viewportSize(),
     });
+    setVaultOptionsFlipped(side === 'left');
+    setVaultOptionsPos({ x: left, y: top });
     setVaultOptionsPath(path);
   };
   const hoverVaultChip = (path: string, el: HTMLElement) => {
@@ -413,8 +415,9 @@ export function ContextMenu() {
       // whenever the menu's own height changes (e.g. the vault list arriving after first open),
       // so a menu that opens upward always sits above its trigger.
       const place = () => {
-        const width = el.offsetWidth;
-        const height = el.offsetHeight;
+        const scale = rootScale();
+        const width = el.offsetWidth * scale;
+        const height = el.offsetHeight * scale;
         const padding = 12;
         let x = contextMenu.x;
         let y = contextMenu.y;
@@ -424,15 +427,12 @@ export function ContextMenu() {
           y -= (height + padding);
         }
 
-        if (x + width > window.innerWidth - padding) {
-          x = window.innerWidth - width - padding;
-        }
-        if (y + height > window.innerHeight - padding) {
-          y = window.innerHeight - height - padding;
-        }
-        if (y < padding) {
-          y = padding;
-        }
+        // Clamp inside the viewport (in the same px space as the measured menu) — the menu is
+        // portaled to document.body, so it must never run off a short / zoomed window.
+        const viewport = viewportSize();
+        const clamped = clampToViewport(x, y, { width, height }, viewport, padding);
+        x = clamped.left;
+        y = clamped.top;
 
         setMenuMotion(
           contextMenu.source === 'vault'
@@ -779,10 +779,11 @@ export function ContextMenu() {
 
   return (
     <>
-      {!showIconPicker && (
+      {!showIconPicker && typeof document !== 'undefined' && createPortal(
         <div
           ref={ref}
           role="menu"
+          data-flowr-popup="context-menu"
           data-popup-state={adjustedPos.x === 0 && adjustedPos.y === 0 ? undefined : presence.state}
           data-popup-motion={menuMotion}
           className={cn(
@@ -883,7 +884,8 @@ export function ContextMenu() {
             </div>,
             document.body,
           )}
-        </div>
+        </div>,
+        document.body,
       )}
 
       {showIconPicker && (

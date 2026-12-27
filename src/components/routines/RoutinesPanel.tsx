@@ -27,6 +27,9 @@ import {
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { readUiCache, writeUiCache } from '@/lib/ui/swrCache'
+import { createPortal } from 'react-dom'
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup'
+import { isInsidePopup } from '@/lib/ui/popupPosition'
 
 export interface RoutineView {
   id: string
@@ -176,6 +179,17 @@ function TriggerSelect({
   const btnRef = useRef<HTMLButtonElement | null>(null)
   const listboxId = useId()
   const selected = TRIGGER_OPTIONS.find((o) => o.value === value) ?? TRIGGER_OPTIONS[0]
+  // Portaled to document.body: floats over the page / scroll container instead of being clipped,
+  // clamped to the viewport and flipped above the trigger when there is no room below.
+  const popup = useAnchoredPopup({
+    open,
+    anchor: btnRef,
+    matchAnchorWidth: true,
+    height: 160,
+    prefer: 'below',
+    align: 'start',
+    gap: 4,
+  })
 
   const openMenu = useCallback(() => {
     if (disabled) return
@@ -187,6 +201,8 @@ function TriggerSelect({
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent | TouchEvent) => {
+      // The listbox is portaled to document.body — clicks inside it are not in wrapRef.
+      if (isInsidePopup(e.target)) return
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
@@ -265,14 +281,17 @@ function TriggerSelect({
           strokeWidth={2}
         />
       </button>
-      {open ? (
+      {open && typeof document !== 'undefined' ? createPortal(
         <div
+          ref={popup.ref}
+          data-flowr-popup="trigger-select"
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
           data-popup-state="open"
-          data-popup-motion="drop"
-          className="flowr-menu absolute left-0 right-0 top-full z-[300] mt-1"
+          data-popup-motion={popup.side === 'above' ? 'up' : 'drop'}
+          className="flowr-menu fixed z-[300] overflow-y-auto"
+          style={popup.style}
         >
           {TRIGGER_OPTIONS.map((o, i) => {
             const isSel = o.value === value
@@ -294,7 +313,8 @@ function TriggerSelect({
               </button>
             )
           })}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )

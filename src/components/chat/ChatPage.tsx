@@ -17,7 +17,6 @@ import {
   ChevronRight,
   Pencil,
   RotateCcw,
-  Code,
   Copy,
   Download,
   Eraser,
@@ -43,8 +42,6 @@ import {
   X,
 } from 'lucide-react'
 import { cn, stripHtml } from '@/lib/utils'
-import { Segmented } from '@/components/settings/kit'
-import { localClient } from '@/data/localClient'
 import {
   clearChatScroll,
   getChatScroll,
@@ -1084,6 +1081,8 @@ export default function ChatPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const historyPopup = usePopupPresence(historyOpen)
   usePopupLayer(historyOpen, () => setHistoryOpen(false))
+  // Trigger for the portaled chat-history menu (so it floats over the app, not inside the column).
+  const historyBtnRef = useRef<HTMLButtonElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
   const stickyPromptTextRef = useRef<HTMLSpanElement>(null)
@@ -1771,7 +1770,6 @@ export default function ChatPage() {
   // Solid part ends a bit past the row centre so the fade starts under the buttons.
   const headerSolidH = headerPad + 40
   const headerFadePct = Math.round((headerSolidH / (headerSolidH + headerFadeLen)) * 100)
-  const chatProcessMode = useChatStore((s) => s.chatSettings.mode)
   const attachmentTokens = attachments.reduce(
     (n, a) => n + (a.kind === 'image' ? IMAGE_TOKEN_ESTIMATE : 0) + Math.ceil((a.chars ?? 0) / 4),
     0,
@@ -2086,6 +2084,7 @@ export default function ChatPage() {
             <Tooltip content="Chat history" delay={500} ignoreSuppression>
               <button
                 type="button"
+                ref={historyBtnRef}
                 data-chat-history-trigger
                 aria-expanded={historyOpen}
                 onClick={() => setHistoryOpen((o) => !o)}
@@ -2102,25 +2101,12 @@ export default function ChatPage() {
               </button>
             </Tooltip>
           )}
-          {searchOpen ? null : (
-            <Tooltip content="Chat shows tucked steps · Code shows a technical log of writes, edits and runs" delay={500}>
-              <Segmented
-                ariaLabel="Process style"
-                value={chatProcessMode}
-                onChange={(v) => {
-                  const m = v === 'code' ? 'code' : 'chat'
-                  useChatStore.getState().setChatSettings({ mode: m })
-                  void localClient.patchConfig({ ui: { chat: { mode: m } } }).catch(() => {})
-                }}
-                options={[
-                  { value: 'chat' as const, label: splitViewActive ? '' : 'Chat', icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} /> },
-                  { value: 'code' as const, label: splitViewActive ? '' : 'Code', icon: <Code className="h-3.5 w-3.5" strokeWidth={2} /> },
-                ]}
-              />
-            </Tooltip>
-          )}
           {historyPopup.mounted ? (
-            <ChatHistoryPopup popupState={historyPopup.state} onClose={() => setHistoryOpen(false)} />
+            <ChatHistoryPopup
+              popupState={historyPopup.state}
+              anchorRef={historyBtnRef}
+              onClose={() => setHistoryOpen(false)}
+            />
           ) : null}
           {branchedFrom && !searchOpen && !splitViewActive ? (
             <Tooltip content={`Branch of “${branchedFrom.title}” — open the original chat`} delay={400} ignoreSuppression>

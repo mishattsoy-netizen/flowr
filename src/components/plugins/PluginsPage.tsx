@@ -13,6 +13,9 @@ import {
   Upload,
 } from "lucide-react";
 import { usePopupLayer, usePopupPresence } from '@/components/ui/menu'
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup'
+import { isInsidePopup } from '@/lib/ui/popupPosition'
+import { createPortal } from 'react-dom'
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { readUiCache, writeUiCache } from "@/lib/ui/swrCache";
@@ -117,12 +120,25 @@ const ADD_BUTTON =
 function AddPluginMenu({ onAction }: { onAction: (a: { title: string; description: string }) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const presence = usePopupPresence(open);
   usePopupLayer(open, () => setOpen(false));
+  // Portaled to document.body: the plugins page scrolls, so an inline menu got clipped at the
+  // page edge. Fixed placement from the button, clamped to the viewport, flips above if needed.
+  const popup = useAnchoredPopup({
+    open: presence.mounted,
+    anchor: btnRef,
+    width: 210,
+    height: 132,
+    prefer: 'below',
+    align: 'end',
+    gap: 6,
+  });
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
+      if (isInsidePopup(e.target)) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -143,6 +159,7 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
     <div ref={ref} className="relative shrink-0">
       <button
         type="button"
+        ref={btnRef}
         aria-label="Add plugin"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -152,8 +169,16 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
         <Plus className="h-4 w-4" strokeWidth={2} />
         <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-90")} strokeWidth={2} />
       </button>
-      {presence.mounted ? (
-        <div role="menu" data-popup-state={presence.state} data-popup-motion="down-right" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+      {presence.mounted && typeof document !== 'undefined' ? createPortal(
+        <div
+          ref={popup.ref}
+          data-flowr-popup="add-plugin"
+          role="menu"
+          data-popup-state={presence.state}
+          data-popup-motion={popup.side === 'above' ? 'up-right' : 'down-right'}
+          className="flowr-menu fixed z-[300] w-[210px] overflow-y-auto"
+          style={popup.style}
+        >
           {ADD_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id] ?? Plus;
             return (
@@ -172,7 +197,8 @@ function AddPluginMenu({ onAction }: { onAction: (a: { title: string; descriptio
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

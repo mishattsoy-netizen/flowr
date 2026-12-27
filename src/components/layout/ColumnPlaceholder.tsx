@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, FileText, Frame, Globe, Terminal, MousePointerClick, ArrowUp, CornerLeftDown } from 'lucide-react';
 import { useStore, generateId } from '@/data/store';
 import { useChatStore } from '@/data/chatStore';
@@ -9,6 +10,7 @@ import { stripHtml, cn } from '@/lib/utils';
 import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { Tooltip } from './Tooltip';
 import { ScrollFade } from '@/components/ui/ScrollFade';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
 
 interface ColumnPlaceholderProps {
   column: 'left' | 'right';
@@ -103,6 +105,18 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
   const showSend = askActive && q.length > 0;
   // Match popup under the input only while searching normally (ask off).
   const showPopup = !askActive && q.length > 0 && matches.length > 0;
+  // The page-match dropdown is portaled to document.body (the launcher scrolls, and the split
+  // column clips overflow), so it floats over the column and flips above the input near the bottom.
+  const inputWrapRef = useRef<HTMLDivElement>(null);
+  const matchesPopup = useAnchoredPopup({
+    open: showPopup,
+    anchor: inputWrapRef,
+    matchAnchorWidth: true,
+    height: 320,
+    prefer: 'below',
+    align: 'start',
+    gap: 6,
+  });
 
   const recentEntities = recentEntityIds
     .map((id) => entities.find((e) => e.id === id))
@@ -159,7 +173,7 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
       <div className="flex w-full max-w-[420px] flex-col gap-5">
         {/* Command input: search pages, or ask (morphing Ask chip → blue send) */}
         <div className="flex flex-col gap-1.5">
-          <div className="relative">
+          <div ref={inputWrapRef} className="relative">
             <div className="flex h-11 items-center gap-2.5 rounded-[12px] border border-[var(--bone-10)] bg-[var(--bone-3)] pl-3.5 pr-1.5 transition-colors focus-within:border-[var(--bone-30)]">
               <Search strokeWidth={2} className="h-4 w-4 shrink-0 text-[var(--bone-35)]" />
               <input
@@ -230,12 +244,17 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                 </Tooltip>
               )}
             </div>
-            {/* Page matches popup — same width as the input, overlays the content below */}
-            {showPopup ? (
+            {/* Page matches popup — same width as the input, portaled so the column can't clip it */}
+            {showPopup && typeof document !== 'undefined' ? createPortal(
               <div
+                ref={matchesPopup.ref}
+                data-flowr-popup="launcher-matches"
                 role="listbox"
                 aria-label="Matching pages"
-                className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+                data-popup-state="open"
+                data-popup-motion={matchesPopup.side === 'above' ? 'up' : 'drop'}
+                className="flowr-menu fixed z-[300] overflow-hidden rounded-[12px] border border-[var(--bone-10)] bg-[var(--surface-card)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+                style={matchesPopup.style}
               >
                 <ScrollFade innerRef={rowsRef} className="flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto scrollbar-thin">
                   {matches.map((entity, idx) => {
@@ -264,7 +283,8 @@ export function ColumnPlaceholder({ onOpenEntity }: ColumnPlaceholderProps) {
                     );
                   })}
                 </ScrollFade>
-              </div>
+              </div>,
+              document.body,
             ) : null}
           </div>
           {showSend ? (

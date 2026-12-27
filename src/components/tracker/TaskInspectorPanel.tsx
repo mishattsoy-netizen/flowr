@@ -4,6 +4,7 @@ import { useStore, generateId, generateTaskId, TaskAttachment, AppTask } from '@
 import type { SubTask } from '@/data/store.types';
 import { X, Plus, Trash2, CheckSquare, Flag, Folder, Check, Loader, Tag, FileText, ChevronDown, Calendar, Paperclip, File, FileAudio, FileImage, FileVideo, Loader2, CircleDashed, SquarePen, Copy, ExternalLink, SignalLow, SignalMedium, SignalHigh } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { NotionDateTimePicker } from '@/components/ui/notion-datetime-picker';
 import { isTaskOverdue } from '@/lib/task-overdue';
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/popover";
 import { Tooltip } from '@/components/layout/Tooltip';
 import { isDesktop } from '@/lib/env';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
 // Cloud auth and Supabase Storage uploads were removed in the fork; local asset
 // uploads arrive with the vault API (Slice 2).
 const useAuth = () => ({ user: { id: 'local' } as any });
@@ -149,6 +151,19 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
     if (!query) return allTags;
     return allTags.filter(t => t.toLowerCase().includes(query));
   }, [tag, allTags]);
+
+  // Tag suggestions: portaled to document.body so the inspector panel's overflow-hidden edge and
+  // the bottom of a short window can't clip the list (it flips above the input when needed).
+  const tagFieldRef = useRef<HTMLDivElement>(null);
+  const tagPopup = useAnchoredPopup({
+    open: isTagDropdownOpen && filteredTags.length > 0,
+    anchor: tagFieldRef,
+    matchAnchorWidth: true,
+    height: 160,
+    prefer: 'below',
+    align: 'start',
+    gap: 4,
+  });
 
   const [isDragActive, setIsDragActive] = useState(false);
   const dragCounterRef = useRef(0);
@@ -773,7 +788,7 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
           <div className="flex items-center gap-2 text-[12.5px] text-[var(--bone-50)]">
             <Tag className="w-3 h-3 opacity-60" /> Custom Tag
           </div>
-          <div className="relative min-w-0 w-full">
+          <div ref={tagFieldRef} className="relative min-w-0 w-full">
             <input
               type="text"
               placeholder="Tag..."
@@ -803,8 +818,15 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                 <X className="h-3 w-3" strokeWidth={2.2} />
               </span>
             )}
-            {isTagDropdownOpen && filteredTags.length > 0 && (
-              <div data-popup-state="open" data-popup-motion="drop" className="flowr-menu absolute left-0 right-0 z-[300] mt-1 flex max-h-[160px] flex-col gap-[2px] overflow-y-auto">
+            {isTagDropdownOpen && filteredTags.length > 0 && typeof document !== 'undefined' ? createPortal(
+              <div
+                ref={tagPopup.ref}
+                data-flowr-popup="tag-suggestions"
+                data-popup-state="open"
+                data-popup-motion={tagPopup.side === 'above' ? 'up' : 'drop'}
+                className="flowr-menu fixed z-[300] flex flex-col gap-[2px] overflow-y-auto"
+                style={tagPopup.style}
+              >
                 {filteredTags.map(t => (
                   <button
                     key={t}
@@ -817,8 +839,9 @@ function TaskPanelContent({ taskId, closePanel, isActive, setSyncState }: { task
                     {tag === t && <Check className="flowr-menu-check" strokeWidth={2.4} />}
                   </button>
                 ))}
-              </div>
-            )}
+              </div>,
+              document.body,
+            ) : null}
           </div>
         </div>
 

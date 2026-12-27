@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Archive,
@@ -38,6 +39,8 @@ import {
 import type { MemoryProposal, MemoryRecord, SkillProposal } from '@/lib/memory/types';
 import type { MemoryGroupDef } from '@/lib/memory/groups';
 import { MEMORY_BUDGET_PRESET_LABELS } from '@/lib/memory/budget';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
+import { isInsidePopup } from '@/lib/ui/popupPosition';
 import { MemoryCard } from './MemoryCard';
 import { MemoryDialog, type MemoryDialogInput } from './MemoryDialog';
 import { MemorySettingsPanel } from './MemorySettingsPanel';
@@ -292,9 +295,23 @@ export function MemoryPage() {
   const [tab, setTab] = useState<MemoryTab>('memories');
   const [addOpen, setAddOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement>(null);
+  const addBtnRef = useRef<HTMLButtonElement>(null);
+  // Portaled menu: floats over the scrolling page instead of being clipped by the page's
+  // overflow container; flips above the button when there is no room below.
+  const addPopup = useAnchoredPopup({
+    open: addOpen,
+    anchor: addBtnRef,
+    width: 210,
+    height: 76,
+    prefer: 'below',
+    align: 'end',
+    gap: 6,
+  });
   useEffect(() => {
     if (!addOpen) return;
     const onDown = (e: MouseEvent) => {
+      // The menu is portaled to document.body — clicks inside it are not in addMenuRef.
+      if (isInsidePopup(e.target, '[data-add-memory-menu]')) return;
       if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) setAddOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -640,6 +657,7 @@ export function MemoryPage() {
         <div ref={addMenuRef} className="relative shrink-0">
           <button
             type="button"
+            ref={addBtnRef}
             aria-label="Add memory"
             aria-haspopup="menu"
             aria-expanded={addOpen}
@@ -652,8 +670,17 @@ export function MemoryPage() {
             <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
             <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-150', addOpen && 'rotate-90')} strokeWidth={2} />
           </button>
-          {addOpen ? (
-            <div role="menu" data-popup-state="open" data-popup-motion="down-right" className="flowr-menu absolute right-0 top-[calc(100%+6px)] z-30 w-[210px]">
+          {addOpen && typeof document !== 'undefined' ? createPortal(
+            <div
+              ref={addPopup.ref}
+              data-add-memory-menu
+              data-flowr-popup="memory-add"
+              role="menu"
+              data-popup-state="open"
+              data-popup-motion={addPopup.side === 'above' ? 'up-right' : 'down-right'}
+              className="flowr-menu fixed z-[300] w-[210px] overflow-y-auto"
+              style={addPopup.style}
+            >
               <button
                 type="button"
                 role="menuitem"
@@ -672,7 +699,8 @@ export function MemoryPage() {
                 <AIAvatar className="h-4 w-4 shrink-0" />
                 Create with AI
               </button>
-            </div>
+            </div>,
+            document.body,
           ) : null}
         </div>
       ) : (

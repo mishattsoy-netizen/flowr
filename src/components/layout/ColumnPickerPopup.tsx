@@ -12,6 +12,7 @@ import { NEW_PAGE_KINDS, NewPageKindRow, PageTypeChip, type NewPageType } from '
 import { createEmptyInteractivePage } from '@/data/interactivePages';
 import { ScrollFade } from '@/components/ui/ScrollFade';
 import { MenuSearch, MenuSection } from '@/components/ui/menu';
+import { useAnchoredPopup } from '@/lib/ui/useAnchoredPopup';
 
 interface ColumnPickerPopupProps {
   column: 'left' | 'right';
@@ -42,6 +43,17 @@ interface Row {
  * (Chat, Browser, Launcher; Terminal soon) or a new Note/Canvas.
  */
 export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupState = 'open' }: ColumnPickerPopupProps) {
+  // Portaled to document.body: fixed placement from the anchor point, clamped to the viewport and
+  // flipped above the trigger when the column / window is too short below it.
+  const popup = useAnchoredPopup({
+    open: true,
+    anchor,
+    width: POPUP_W,
+    height: 420,
+    prefer: 'below',
+    align: 'start',
+    gap: 0,
+  });
   const entities = useStore((s) => s.entities);
   const openTabIds = useStore((s) => s.openTabIds);
   const recentEntityIds = useStore((s) => s.recentEntityIds);
@@ -266,18 +278,18 @@ export function ColumnPickerPopup({ column, anchor, onClose, contentOnly, popupS
     );
   };
 
-  const left = Math.max(8, Math.min(anchor.x, (typeof window !== 'undefined' ? window.innerWidth : 1440) - POPUP_W - 12));
-
   return (
     <Portal>
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
+        ref={popup.ref}
         role="dialog"
         aria-label="Open in column"
+        data-flowr-popup="column-picker"
         data-popup-state={popupState}
-        data-popup-motion="down-left"
-        className="flowr-menu fixed z-[9999] w-[248px] [-webkit-app-region:no-drag]"
-        style={{ left, top: anchor.y }}
+        data-popup-motion={popup.side === 'above' ? 'up-left' : 'down-left'}
+        className="flowr-menu fixed z-[9999] w-[248px] overflow-y-auto [-webkit-app-region:no-drag]"
+        style={popup.style}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search field — focused on open, same box as the fullscreen "+" popup */}
