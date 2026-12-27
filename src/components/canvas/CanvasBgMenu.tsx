@@ -38,7 +38,7 @@ export function CanvasBgMenu({ x, y, items, onClose }: { x: number; y: number; i
   const top = Math.max(8, Math.min(y, vh - (items.length * 34 + 28)));
   return createPortal(
     <div ref={ref} className="fixed z-[5700] w-[228px]" style={{ left, top }} data-canvas-bg-menu>
-      <div className="flowr-menu" role="menu" aria-label="Canvas actions">
+      <div className="flowr-menu" role="menu" aria-label="Canvas actions" data-popup-state="open" data-popup-motion="down-left">
         {items.map((it) => (
           <button
             key={it.key}

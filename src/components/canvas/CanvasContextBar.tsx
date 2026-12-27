@@ -10,7 +10,7 @@ import { GEO_SHAPES, geoLabel, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { GeoIcon } from './GeoIcon';
 import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
 import { cn } from '@/lib/utils';
-import { AnchoredPopover, ChromeButton, ChromeDivider } from './canvasChrome';
+import { AnchoredPopover, ChromeButton, ChromeDivider, CANVAS_BAR_CLASS } from './canvasChrome';
 
 /**
  * Contextual style bar (whiteboard S2) — floats above the current selection.
@@ -126,7 +126,7 @@ export function CanvasContextBar({
     <div
       role="toolbar"
       aria-label="Selection style"
-      className="pointer-events-auto flex items-center gap-[2px] select-none bg-panel/95 backdrop-blur-xl border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.24)] rounded-[12px] p-[4px]"
+      className={cn('pointer-events-auto flowr-editor-toolbar select-none', CANVAS_BAR_CLASS)}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -141,15 +141,15 @@ export function CanvasContextBar({
           title="Shape type"
           onClick={() => setMenu((m) => (m === 'shape' ? null : 'shape'))}
           className={cn(
-            'group flex h-[30px] items-center gap-0.5 rounded-[8px] border px-1.5 cursor-pointer',
-            'transition-[background-color,border-color,color] duration-150 ease-in-out',
+            'group flex h-8 items-center gap-0.5 rounded-[8px] px-1.5 cursor-pointer',
+            'transition-colors duration-100',
             menu === 'shape'
-              ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]'
-              : 'border-transparent hover:bg-[var(--hover-bg)]',
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+              : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
           )}
         >
-          <GeoIcon kind={shapeKind} className="w-3.5 h-3.5 text-[var(--bone-100)]" />
-          <ChevronDown className="w-3 h-3 text-[var(--bone-60)] group-hover:text-[var(--bone-100)]" aria-hidden />
+          <GeoIcon kind={shapeKind} className="w-3.5 h-3.5" />
+          <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
         </button>
       )}
 
@@ -162,11 +162,11 @@ export function CanvasContextBar({
         aria-expanded={menu === 'color'}
         onClick={() => setMenu((m) => (m === 'color' ? null : 'color'))}
         className={cn(
-          'group flex h-[30px] items-center gap-0.5 rounded-[8px] border px-1.5 cursor-pointer',
-          'transition-[background-color,border-color,color] duration-150 ease-in-out',
+          'group flex h-8 items-center gap-0.5 rounded-[8px] px-1.5 cursor-pointer',
+          'transition-colors duration-100',
           menu === 'color'
-            ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]'
-            : 'border-transparent hover:bg-[var(--hover-bg)]',
+            ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+            : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
         )}
       >
         <span
@@ -179,7 +179,7 @@ export function CanvasContextBar({
           }}
           aria-hidden
         />
-        <ChevronDown className="w-3 h-3 text-[var(--bone-60)] group-hover:text-[var(--bone-100)]" aria-hidden />
+        <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
       </button>
 
       {/* Stroke weight */}
@@ -191,17 +191,17 @@ export function CanvasContextBar({
         aria-expanded={menu === 'weight'}
         onClick={() => setMenu((m) => (m === 'weight' ? null : 'weight'))}
         className={cn(
-          'group flex h-[30px] items-center gap-0.5 rounded-[8px] border px-1.5 cursor-pointer',
-          'transition-[background-color,border-color,color] duration-150 ease-in-out',
+          'group flex h-8 items-center gap-0.5 rounded-[8px] px-1.5 cursor-pointer',
+          'transition-colors duration-100',
           menu === 'weight'
-            ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]'
-            : 'border-transparent hover:bg-[var(--hover-bg)]',
+            ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+            : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
         )}
       >
-        <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="var(--bone-100)" strokeLinecap="round" aria-hidden>
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden>
           <line x1="2" y1="6" x2="14" y2="6" strokeWidth={weight.iconStroke} />
         </svg>
-        <ChevronDown className="w-3 h-3 text-[var(--bone-60)] group-hover:text-[var(--bone-100)]" aria-hidden />
+        <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
       </button>
 
       {/* Text size — only when a text block is selected */}
@@ -214,35 +214,35 @@ export function CanvasContextBar({
           aria-expanded={menu === 'text'}
           onClick={() => setMenu((m) => (m === 'text' ? null : 'text'))}
           className={cn(
-            'group flex h-[30px] items-center gap-1 rounded-[8px] border px-1.5 cursor-pointer',
-            'transition-[background-color,border-color,color] duration-150 ease-in-out',
+            'group flex h-8 items-center gap-1 rounded-[8px] px-1.5 cursor-pointer',
+            'transition-colors duration-100',
             menu === 'text'
-              ? 'border-[var(--brand-blue)] bg-[var(--tone-blue-soft)]'
-              : 'border-transparent hover:bg-[var(--hover-bg)]',
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+              : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
           )}
         >
-          <Type className="w-3.5 h-3.5 text-[var(--bone-100)]" aria-hidden />
-          <span className="text-[11px] font-medium tabular-nums text-[var(--bone-90)]">{textSize}</span>
-          <ChevronDown className="w-3 h-3 text-[var(--bone-60)] group-hover:text-[var(--bone-100)]" aria-hidden />
+          <Type className="w-3.5 h-3.5" aria-hidden />
+          <span className="text-[11.5px] font-medium tabular-nums">{textSize}</span>
+          <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
         </button>
       )}
 
       <ChromeDivider />
 
       <ChromeButton label={allLocked ? 'Unlock' : 'Lock'} active={allLocked} onClick={onToggleLock} ariaPressed={allLocked}>
-        {allLocked ? <Lock className="w-3.5 h-3.5 text-[var(--bone-100)]" /> : <LockOpen className="w-3.5 h-3.5 text-[var(--bone-100)]" />}
+        {allLocked ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
       </ChromeButton>
       <ChromeButton label="Duplicate (Ctrl+D)" onClick={onDuplicate}>
-        <Copy className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <Copy className="w-3.5 h-3.5" />
       </ChromeButton>
       <ChromeButton label="Bring to front" onClick={() => onLayerOrder('front')}>
-        <ArrowUp className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <ArrowUp className="w-3.5 h-3.5" />
       </ChromeButton>
       <ChromeButton label="Send to back" onClick={() => onLayerOrder('back')}>
-        <ArrowDown className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <ArrowDown className="w-3.5 h-3.5" />
       </ChromeButton>
       <ChromeButton label="Style panel" active={styleOpen} onClick={onToggleStyle} ariaPressed={styleOpen}>
-        <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <SlidersHorizontal className="w-3.5 h-3.5" />
       </ChromeButton>
 
       <ChromeDivider />
@@ -352,7 +352,7 @@ export function CanvasContextBar({
           >
             <span className="flex items-center gap-2.5">
               <svg width="34" height="14" viewBox="0 0 34 14" fill="none" style={{ width: 34, height: 14, opacity: 1, flexShrink: 0 }}>
-                <line x1="3" y1="7" x2="31" y2="7" stroke="var(--bone-100)" strokeWidth={p.width} strokeLinecap="round" />
+                <line x1="3" y1="7" x2="31" y2="7" stroke="currentColor" strokeWidth={p.width} strokeLinecap="round" />
               </svg>
               <span>{WEIGHT_LABEL[p.key]}</span>
             </span>

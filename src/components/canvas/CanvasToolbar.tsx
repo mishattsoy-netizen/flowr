@@ -12,7 +12,7 @@ import type { GeoShapeKind } from '@/data/store.types';
 import { STROKE_WIDTH_PRESETS, strokeWidthToPreset } from '@/lib/canvas/strokePresets';
 import { GEO_SHAPES, geoLabel, isGeoShapeKind } from '@/lib/canvas/geoShapes';
 import { GeoIcon } from './GeoIcon';
-import { AnchoredPopover, ChromeButton, ChromeDivider } from './canvasChrome';
+import { AnchoredPopover, ChromeButton, ChromeDivider, CANVAS_BAR_CLASS } from './canvasChrome';
 
 export type CanvasTool =
   | 'select' | 'move'
@@ -68,16 +68,17 @@ export function CanvasToolbar({
     <div
       role="toolbar"
       aria-label="Canvas tools"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[2000] flex items-center max-w-[calc(100vw-24px)] bg-panel border border-[var(--bone-12)] shadow-[0_4px_12px_rgba(0,0,0,0.12)] rounded-[13px] p-[5px] gap-[2px] select-none canvas-floating-panel"
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[2000] flowr-editor-toolbar select-none"
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
+      <div className={cn(CANVAS_BAR_CLASS, 'max-w-[calc(100vw-16px)] overflow-x-auto [scrollbar-width:none]')}>
       {/* Navigate */}
       <ChromeButton label="Select (V)" active={activeTool === 'select'} onClick={() => setActiveTool('select')}>
-        <MousePointer2 className="w-4 h-4 text-[var(--bone-100)]" />
+        <MousePointer2 className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Pan (H)" active={activeTool === 'move'} onClick={() => setActiveTool('move')}>
-        <Hand className="w-4 h-4 text-[var(--bone-100)]" />
+        <Hand className="w-4 h-4" />
       </ChromeButton>
 
       <ChromeDivider />
@@ -88,9 +89,8 @@ export function CanvasToolbar({
           label={`${geoLabel(currentGeo)}${currentMeta?.shortcut ? ` (${currentMeta.shortcut})` : ''}`}
           active={geoActive}
           onClick={() => setActiveTool(currentGeo)}
-          className="rounded-r-[5px]"
         >
-          <GeoIcon kind={currentGeo} className="w-4 h-4 text-[var(--bone-100)]" />
+          <GeoIcon kind={currentGeo} className="w-4 h-4" />
         </ChromeButton>
         <button
           ref={shapeAnchorRef}
@@ -100,11 +100,11 @@ export function CanvasToolbar({
           aria-expanded={menu === 'shape'}
           onClick={() => setMenu((m) => (m === 'shape' ? null : 'shape'))}
           className={cn(
-            'flex h-[30px] w-[16px] items-center justify-center rounded-l-[5px] cursor-pointer',
-            'transition-[background-color,color] duration-150 ease-in-out',
+            'flex h-8 w-[18px] items-center justify-center rounded-[8px] cursor-pointer',
+            'transition-colors duration-100',
             menu === 'shape' || geoActive
-              ? 'bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
-              : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+              : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
           )}
         >
           <ChevronDown className="w-3 h-3" />
@@ -112,10 +112,10 @@ export function CanvasToolbar({
       </div>
 
       <ChromeButton label="Arrow (A)" active={activeTool === 'arrow'} onClick={() => setActiveTool('arrow')}>
-        <MoveUpRight className="w-4 h-4 text-[var(--bone-100)]" />
+        <MoveUpRight className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Line (L)" active={activeTool === 'line'} onClick={() => setActiveTool('line')}>
-        <Minus className="w-4 h-4 text-[var(--bone-100)]" />
+        <Minus className="w-4 h-4" />
       </ChromeButton>
 
       {/* Pen tool with presets ▾ */}
@@ -124,9 +124,8 @@ export function CanvasToolbar({
           label="Draw (P)"
           active={activeTool === 'freedraw'}
           onClick={() => setActiveTool('freedraw')}
-          className="rounded-r-[5px]"
         >
-          <Pencil className="w-4 h-4 text-[var(--bone-100)]" />
+          <Pencil className="w-4 h-4" />
         </ChromeButton>
         <button
           ref={penAnchorRef}
@@ -136,11 +135,11 @@ export function CanvasToolbar({
           aria-expanded={menu === 'pen'}
           onClick={() => setMenu((m) => (m === 'pen' ? null : 'pen'))}
           className={cn(
-            'flex h-[30px] w-[16px] items-center justify-center rounded-l-[5px] cursor-pointer',
-            'transition-[background-color,color] duration-150 ease-in-out',
+            'flex h-8 w-[18px] items-center justify-center rounded-[8px] cursor-pointer',
+            'transition-colors duration-100',
             menu === 'pen' || activeTool === 'freedraw'
-              ? 'bg-[var(--tone-blue-soft)] text-[var(--bone-100)]'
-              : 'text-[var(--bone-60)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
+              ? 'bg-[var(--tone-blue-soft)] text-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)] hover:text-[var(--brand-blue)]'
+              : 'text-[var(--bone-70)] hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]',
           )}
         >
           <ChevronDown className="w-3 h-3" />
@@ -150,43 +149,43 @@ export function CanvasToolbar({
       <ChromeDivider />
 
       <ChromeButton label="Sticky note (N)" active={activeTool === 'note'} onClick={() => setActiveTool('note')}>
-        <StickyNote className="w-4 h-4 text-[var(--bone-100)]" />
+        <StickyNote className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Text (T)" active={activeTool === 'text'} onClick={() => setActiveTool('text')}>
-        <Type className="w-4 h-4 text-[var(--bone-100)]" />
+        <Type className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Image (I)" active={activeTool === 'image'} onClick={() => setActiveTool('image')}>
-        <ImageIcon className="w-4 h-4 text-[var(--bone-100)]" />
+        <ImageIcon className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Section (F)" active={activeTool === 'frame'} onClick={() => setActiveTool('frame')}>
-        <Frame className="w-4 h-4 text-[var(--bone-100)]" />
+        <Frame className="w-4 h-4" />
       </ChromeButton>
 
       <ChromeDivider />
 
       <ChromeButton label="Eraser (E)" active={activeTool === 'eraser'} onClick={() => setActiveTool('eraser')}>
-        <Eraser className="w-4 h-4 text-[var(--bone-100)]" />
+        <Eraser className="w-4 h-4" />
       </ChromeButton>
       <ChromeButton label="Tool lock (Q)" active={toolLock} onClick={onToggleToolLock}>
-        <Lock className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <Lock className="w-3.5 h-3.5" />
       </ChromeButton>
 
       <ChromeDivider />
 
       {/* Zoom */}
       <ChromeButton label="Zoom out" onClick={onZoomOut}>
-        <Minus className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <Minus className="w-3.5 h-3.5" />
       </ChromeButton>
       <button
         type="button"
         onClick={onZoomReset}
         aria-label={`Zoom ${Math.round(viewportScale * 100)} percent, reset to 100%`}
-        className="h-[30px] min-w-[48px] px-1.5 flex items-center justify-center text-[11px] font-semibold tabular-nums text-[var(--bone-90)] hover:text-[var(--bone-100)] hover:bg-[var(--hover-bg)] rounded-[8px] cursor-pointer transition-colors duration-150 ease-in-out"
+        className="flex h-8 min-w-[48px] items-center justify-center rounded-[8px] px-1.5 text-[11.5px] font-medium tabular-nums text-[var(--bone-80)] cursor-pointer transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
       >
         {Math.round(viewportScale * 100)}%
       </button>
       <ChromeButton label="Zoom in" onClick={onZoomIn}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--bone-100)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
@@ -196,10 +195,10 @@ export function CanvasToolbar({
 
       {/* History */}
       <ChromeButton label="Undo (Ctrl+Z)" onClick={onUndo} disabled={!canUndo}>
-        <Undo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <Undo2 className="w-3.5 h-3.5" />
       </ChromeButton>
       <ChromeButton label="Redo (Ctrl+Y)" onClick={onRedo} disabled={!canRedo}>
-        <Redo2 className="w-3.5 h-3.5 text-[var(--bone-100)]" />
+        <Redo2 className="w-3.5 h-3.5" />
       </ChromeButton>
 
       <ChromeDivider />
@@ -209,11 +208,13 @@ export function CanvasToolbar({
         type="button"
         onClick={onAskAi}
         aria-label="Ask AI about this board"
-        className="ml-0.5 flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--bone-12)] bg-[var(--bone-6)] px-2.5 text-[12px] font-medium text-[var(--bone-100)] cursor-pointer transition-[background-color,border-color] duration-150 ease-in-out hover:border-[var(--brand-blue)] hover:bg-[var(--tone-blue-soft)]"
+        className="ml-0.5 flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12.5px] font-medium text-[var(--bone-90)] cursor-pointer transition-colors duration-100 hover:bg-[var(--hover-bg)] hover:text-[var(--bone-100)]"
       >
         <AIAvatar className="w-4 h-4" />
         Ask AI
       </button>
+
+      </div>
 
       {/* Shape picker grid */}
       <AnchoredPopover
