@@ -2571,7 +2571,9 @@ a:focus:not(:focus-visible),
    so their content lines up with the other pages. */
 .flowr-settings-scroll {
   overflow-anchor: none;
-  scrollbar-gutter: auto;
+  /* Always reserve the 4px scrollbar gutter so Memory, Plugins, Routines and Settings have the exact
+     same content width whether or not the page is currently long enough to scroll. */
+  scrollbar-gutter: stable;
 }
 
 /* Floating menu / select list scrollbar — same 4px track as the command palette, flush with the
