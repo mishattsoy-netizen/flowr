@@ -334,10 +334,10 @@ describe('rebuild + flush', () => {
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed One' }));
     await notesRoute.POST(req('/api/vault/notes', 'POST', { title: 'Indexed Two' }));
 
-    // 2 notes + flowr.yaml (config is indexed too) + the 41 seeded bundled skills
+    // 2 notes + flowr.yaml (config is indexed too) + the 42 seeded bundled skills
     const rebuilt = await body(await rebuildRoute.POST());
     expect(rebuilt).toEqual({ indexed: 45, broken: 0 });
-    expect((await body(await rebuildRoute.POST())).indexed).toBe(44);
+    expect((await body(await rebuildRoute.POST())).indexed).toBe(45);
 
     const flushed = await body(await flushRoute.POST());
     expect(flushed).toEqual({ ok: true });
