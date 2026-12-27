@@ -56,6 +56,7 @@ function flowrManagedReason(rel: string): string | null {
   const r = rel.replace(/\\/g, '/').replace(/^\/+/, '')
   const lower = r.toLowerCase()
   const top = lower.split('/')[0] ?? ''
+  if (lower.endsWith('.page.html')) return 'an Interactive Page — edit it with update_page (find/replace edits) instead of the raw file tools'
   const owned: Record<string, string> = {
     notes: 'a Flowr note — use create_content / update_content instead',
     canvases: 'a Flowr canvas — use the canvas tools instead',

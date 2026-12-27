@@ -45,6 +45,9 @@ export function validatePageDesign(code: string): string | null {
   if (!/@media|clamp\(/i.test(code)) {
     return 'Page is not responsive: add @media breakpoints (e.g. 900px and 640px) and fluid type via clamp().'
   }
+  if (!/Crimson Text/i.test(code) || !/DM Sans/i.test(code) || !/DM Mono/i.test(code)) {
+    return 'Page is not using the Flowr design system typography — Crimson Text for display headings, DM Sans for body text and DM Mono for labels/numbers. Call page_kit({style:"flowr"}) for the default Flowr system and keep its fonts and palette.'
+  }
   return null
 }
 
@@ -101,13 +104,13 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
     {
       name: 'page_kit',
       description:
-        'Get the Flowr Page Kit: art-directed starter systems for Interactive Pages (clicked presets are built from these). Call this BEFORE create_page or a full page rewrite, with a style that fits the content — do not build another generic flat card page. Use the returned starter as your foundation: keep its CSS variables, atmosphere, typography, layout rhythm and interactive patterns, then replace the demo copy with real content for the user, add their sections/data, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
-        PAGE_KITS.map((k) => `${k.id} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ') +
+        'Get the Flowr Page Kit: the design system starter for Interactive Pages. Call this BEFORE create_page or a full page rewrite. DEFAULT AND USUAL CHOICE: page_kit({style:"flowr"}) — the Flowr design system (Crimson Text display, DM Sans body, DM Mono labels, app surface tokens, warm accent once per page); clicked presets (dashboard/calendar/landing/study) are built from it. The other kits are alternate looks — use one ONLY when the user explicitly asks for that style. Use the returned starter as your foundation: keep its CSS variables, typography, layout rhythm and interactive patterns, replace the demo copy with real content for the user, add the sections they asked for, and persist state with await window.page.storage.*. Call with no style to list the catalog. Styles: ' +
+        PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (DEFAULT)' : ''} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ') +
         '.',
       parameters: {
         type: 'object',
         properties: {
-          style: { type: 'string', description: 'Kit id: aurora | editorial | brutal | terminal | paper | candy | swiss (aliases accepted). Omit to list all kits.' },
+          style: { type: 'string', description: 'Kit id: flowr (DEFAULT — Flowr design system) | aurora | editorial | brutal | terminal | paper | candy | swiss. Omit to list all kits.' },
         },
         additionalProperties: false,
       },
@@ -115,7 +118,7 @@ export function pageTools(repo: VaultRepo): ToolDef[] {
       async execute(args) {
         const style = str(args, 'style')?.trim()
         if (!style) {
-          return `Flowr Page Kit catalog — call page_kit({style:"<id>"}) to get the full starter HTML for one:\n${pageKitCatalog()}`
+          return `Flowr Page Kit catalog — call page_kit({style:"flowr"}) for the DEFAULT Flowr design system starter, or another id only for an explicitly requested alternate look:\n${pageKitCatalog()}`
         }
         const kit = getPageKit(style)
         if (!kit) {

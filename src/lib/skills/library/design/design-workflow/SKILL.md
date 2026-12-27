@@ -3,7 +3,7 @@ name: design-workflow
 description: Use when the user asks for any visual deliverable (page, dashboard, document, slide, poster, social image, diagram, mockup) — routes through system, brief, medium skill and audit
 bundle: design
 source: bundled
-version: 7
+version: 8
 vital: true
 ---
 
@@ -27,7 +27,7 @@ Any visual deliverable goes through four gates — **system → brief → medium
 2. Read `design-foundations` (100 golden rules + red-flag list) before making decisions; read the medium skill below.
 3. Write the brief (`design-brief`): audience, medium, three tone adjectives, one deliberate bold move, reference.
 4. Build with token values only; no raw hex/size/radius that isn't in `tokens.json`.
-5. For any HTML/PDF output run `design_check({ html_path })` until `RESULT: PASS`, then run `design-audit` (red-flag pass, token compliance, contrast, real-size check) and fix every hit before delivering.
+5. For any printable HTML/PDF output run `design_check({ html_path })` until `RESULT: PASS` (interactive pages are validated by `create_page` / `update_page` themselves — do NOT run design_check, run_command or edit_file on them), then run `design-audit` (red-flag pass, token compliance, contrast, real-size check) and fix every hit before delivering.
 6. Open the result in the pane (`open_in_split`) and cite the file; report audit pass/fail honestly.
 7. **Learning gate** (`design-curator`): after the user reacts — praise, correction, repeated edit, dissatisfaction — save/patch one durable taste note automatically (never wait for "remember this"); promote repeated corrections to hard preferences in the system Do/Don't.
 
@@ -36,6 +36,7 @@ Medium skills (read exactly the matching one, plus `design-foundations`):
 | Deliverable | Skill |
 |---|---|
 | Every visual deliverable including PDFs | `design-foundations` (100 golden rules + red flags) |
+| Interactive Page / inline chat widget (Flowr default) | `interactive-pages` first, then `design-web` / `design-dashboard` |
 | Coded page, landing page, app mockup, HTML invite | `design-web` |
 | Dashboard, KPI cards, charts, tables, interactive widget | `design-dashboard` |
 | PDF/document/report/one-pager/study plan (print craft; mechanics in `document-pdf`) | `design-document` |

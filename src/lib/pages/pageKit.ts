@@ -13,6 +13,8 @@
  * - Scripts use addEventListener / textContent (never innerHTML), await page.storage, reduced motion guard.
  */
 
+import { flowrKitStarter } from './flowrKit'
+
 export interface PageKit {
   id: string
   name: string
@@ -485,7 +487,7 @@ const TERMINAL = doc(
 :root {
   --bg: #f6f8fb; --panel: #ffffff; --panel-2: #eef2f7; --ink: #0f172a; --muted: #64748b; --line: rgba(15, 23, 42, 0.12);
   --up: #0e9f6e; --down: #d92d20; --amber: #c27803; --accent: #2563eb; --grid: rgba(15, 23, 42, 0.05);
-  --sans: 'DM Sans', system-ui, sans-serif; --mono: 'DM Mono', ui-monospace, monospace;
+  --sans: 'DM Sans', system-ui, sans-serif; --serif: 'Crimson Text', Georgia, serif; --mono: 'DM Mono', ui-monospace, monospace;
 }
 :root[data-theme="dark"] {
   --bg: #080b12; --panel: #0e1420; --panel-2: #131b2a; --ink: #e7edf7; --muted: #8493ad; --line: rgba(231, 237, 247, 0.1);
@@ -1039,6 +1041,15 @@ document.querySelectorAll('[data-action="brief"]').forEach(function (b) {
 
 export const PAGE_KITS: PageKit[] = [
   {
+    id: 'flowr',
+    name: 'Flowr — default design system',
+    vibe: 'The Flowr house style: Crimson Text serif display, DM Sans body, DM Mono labels and tabular numbers, app surface/border tokens, hairline rules, quiet panels, warm orange accent used once per page and Flowr blue for actions — calm, editorial, readable in light and dark.',
+    bestFor: ['EVERY page by default', 'dashboards', 'study pages', 'landing pages', 'calendars & planners', 'trading logs', 'trackers', 'travel pages'],
+    signature: ['mono masthead rule', 'serif display H1 + deck', 'hairline KPIs strip', 'quiet bordered cards / quiet tables', 'persisted checklist with custom ticks', 'one warm accent moment'],
+    avoid: 'do NOT use the other kits (aurora/brutal/terminal/paper/candy/swiss/editorial) unless the user explicitly asks for that alternate look — Flowr consistency is the default',
+    starter: flowrKitStarter('flowr'),
+  },
+  {
     id: 'aurora',
     name: 'Aurora — liquid glass',
     vibe: 'Deep gradient atmosphere, glowing orbs, frosted glass bento tiles, serif-italic gradient headline, calm premium SaaS mood.',
@@ -1104,6 +1115,7 @@ export const PAGE_KITS: PageKit[] = [
 ]
 
 const KIT_ALIASES: Record<string, string> = {
+  flowr: 'flowr', default: 'flowr', app: 'flowr', house: 'flowr',
   glass: 'aurora', liquid: 'aurora', gradient: 'aurora', bento: 'aurora', saas: 'aurora', dashboard: 'terminal', finance: 'terminal',
   trading: 'terminal', data: 'terminal', analytics: 'terminal', magazine: 'editorial', serif: 'editorial', study: 'editorial',
   reading: 'editorial', brutalism: 'brutal', 'neo-brutalist': 'brutal', pop: 'brutal', studio: 'brutal', journal: 'paper',
@@ -1121,12 +1133,12 @@ export function getPageKit(style?: string | null): PageKit | null {
 
 /** Compact catalog for the tool error / prompt line. */
 export function pageKitCatalog(): string {
-  return PAGE_KITS.map((k) => `${k.id} — ${k.name}: ${k.vibe} Best for: ${k.bestFor.join(', ')}.`).join('\n')
+  return PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (DEFAULT)' : ''} — ${k.name}: ${k.vibe} Best for: ${k.bestFor.join(', ')}.`).join('\n')
 }
 
 /** One-line style index for the system prompt. */
 export function pageKitPromptIndex(): string {
-  return PAGE_KITS.map((k) => `${k.id} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ')
+  return PAGE_KITS.map((k) => `${k.id}${k.id === 'flowr' ? ' (default)' : ''} (${k.bestFor.slice(0, 3).join(', ')})`).join(' · ')
 }
 
 /**

@@ -3,7 +3,7 @@
  * templates built from the Flowr Page Kit (src/lib/pages/pageKit.ts) so a freshly clicked preset
  * looks like a designed page instead of a generic card grid. The agent refines it afterwards.
  */
-import { pageKitDocument } from './pageKit'
+import { flowrPresetHtml } from './flowrKit'
 
 export function blankPageHtml(): string {
   return `<!DOCTYPE html>
@@ -38,36 +38,36 @@ export interface PagePreset {
   code: string
 }
 
-function presetFromKit(id: string, style: string, title: string): string {
-  return pageKitDocument(style, { title, template: id }) ?? blankPageHtml()
+function presetFromKit(id: 'dashboard' | 'calendar' | 'landing' | 'study', _style: string, _title: string): string {
+  return flowrPresetHtml(id)
 }
 
 export const PAGE_PRESETS: PagePreset[] = [
   {
     id: 'dashboard',
     label: 'Dashboard',
-    description: 'Pro desk — metrics, chart and risk bars',
+    description: 'Flowr dashboard — figures, chart and daily checklist',
     title: 'Dashboard',
     code: presetFromKit('dashboard', 'terminal', 'Dashboard'),
   },
   {
     id: 'calendar',
     label: 'Calendar',
-    description: 'Field journal — week plan, goal note and habit dots',
+    description: 'Flowr calendar — week plan, checklist and focus note',
     title: 'Calendar',
     code: presetFromKit('calendar', 'paper', 'Calendar'),
   },
   {
     id: 'landing',
     label: 'Landing page',
-    description: 'Bold studio landing with hero, work cards and CTA',
+    description: 'Flowr landing — hero, promises and local waitlist',
     title: 'Landing Page',
     code: presetFromKit('landing', 'brutal', 'Landing Page'),
   },
   {
     id: 'study',
     label: 'Study page',
-    description: 'Editorial notes with chapters and a saved checklist',
+    description: 'Flowr study page — notes, checklist and quick quiz',
     title: 'Study Page',
     code: presetFromKit('study', 'editorial', 'Study Page'),
   },

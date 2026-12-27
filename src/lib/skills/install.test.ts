@@ -31,6 +31,7 @@ const DESIGN = [
   'design-system-builder',
   'design-web',
   'design-workflow',
+  'interactive-pages',
 ]
 const CODING = [
   'architecture',
