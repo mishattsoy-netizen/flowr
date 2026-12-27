@@ -62,6 +62,7 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
   const [busy, setBusy] = useState<'copy' | 'png' | 'build' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [resetNonce, setResetNonce] = useState(0)
   const btnRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
@@ -136,6 +137,17 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
     }
   }
 
+  const resetState = async () => {
+    setMenuOpen(false)
+    try {
+      await fetch(`/api/vault/widgets/${encodeURIComponent(widget.id)}/state`, { method: 'DELETE' })
+    } catch {
+      /* ignore */
+    }
+    setResetNonce((n) => n + 1)
+    flash('Widget state reset')
+  }
+
   const downloadHtml = () => {
     setMenuOpen(false)
     try {
@@ -177,9 +189,11 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
   return (
     <div className={cn('group/widget relative my-5 w-full', widthClass)}>
       <SandboxedFrame
+        key={`${widget.id}-${resetNonce}`}
         code={widget.code}
         title={widget.title}
         mode="widget"
+        widgetId={widget.id}
         surface={display.surface}
         {...(display.height ? { fixedHeight: display.height } : {})}
         onSendPrompt={onSendPrompt}
@@ -229,6 +243,14 @@ export function WidgetBlock({ widget, onSendPrompt }: { widget: UiWidget; onSend
                 <Download className="h-4 w-4 shrink-0" strokeWidth={2} />
                 <span className="min-w-0 flex-1 truncate">Download HTML</span>
               </button>
+              {display.surface !== 'bare' ? (
+                <button type="button" role="menuitem" className="flowr-menu-item" onClick={() => void resetState()}>
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden>
+                    <span className="h-2.5 w-2.5 rounded-full border border-current" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">Reset state</span>
+                </button>
+              ) : null}
               <button type="button" role="menuitem" className="flowr-menu-item" onClick={buildAsPage}>
                 <Maximize2 className="h-4 w-4 shrink-0" strokeWidth={2} />
                 <span className="min-w-0 flex-1 truncate">Build as page</span>

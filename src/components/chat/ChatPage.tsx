@@ -83,8 +83,9 @@ import { exactTime, timeAgo } from '@/lib/chat/timeAgo'
 import { useNowMinute } from './useNowMinute'
 import { DeleteConfirmCard, parseDeletePayload } from './DeleteConfirmCard'
 import { QuestionnaireCard } from './QuestionnaireCard'
+import { ChoicesCard } from './ChoicesCard'
 import { ToolCardSummary } from './ToolCardSummary'
-import { latestQuestionnaire, isDeleteRequestTool } from '@/lib/chat/toolCards'
+import { latestQuestionnaire, latestChoices, isDeleteRequestTool } from '@/lib/chat/toolCards'
 import { CapabilitySwitchCard } from './CapabilitySwitchCard'
 import { ApprovalCard } from './ApprovalCard'
 import { ErrorCard } from './ErrorCard'
@@ -807,9 +808,11 @@ const MessageRow = memo(function MessageRow({
     }
   }
   const questionnaire = latestQuestionnaire(m.tools)
+  const choices = latestChoices(m.tools)
   const resolvedCardIds = new Set((m.toolCards ?? []).map((c) => c.id))
   const pendingDelete = deletePayload && !resolvedCardIds.has(deletePayload.id) ? deletePayload : null
   const pendingQuestionnaire = questionnaire && !resolvedCardIds.has(questionnaire.id) ? questionnaire : null
+  const pendingChoices = choices && !resolvedCardIds.has(choices.id) ? choices : null
   return (
     <div className="group flex flex-col gap-2">
       {m.contextCompressed ? (
@@ -873,6 +876,9 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {isLast && !m.streaming && pendingQuestionnaire ? (
         <QuestionnaireCard payload={pendingQuestionnaire} timeoutMin={settings.toolCardTimeoutMin} />
+      ) : null}
+      {isLast && !m.streaming && pendingChoices ? (
+        <ChoicesCard payload={pendingChoices} timeoutMin={settings.toolCardTimeoutMin} />
       ) : null}
       {isLast && !m.streaming && capRequest ? (
         <CapabilitySwitchCard

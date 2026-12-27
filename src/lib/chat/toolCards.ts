@@ -29,6 +29,34 @@ export interface ToolCardAnswer {
   answer: string
 }
 
+/** Visual option preview rendered inside a `present_choices` card (optional). */
+export interface ChoicePreview {
+  widget_code: string
+  surface?: 'framed' | 'bare' | 'canvas'
+  width?: 'compact' | 'wide' | 'full'
+  height?: number
+}
+
+export interface ChoiceOption {
+  id: string
+  title: string
+  description?: string
+  preview?: ChoicePreview
+}
+
+/** Payload returned by the `present_choices` tool (select locally → one Submit sends the choice). */
+export interface ChoicesPayload {
+  kind: 'present_choices'
+  id: string
+  title: string
+  description?: string
+  mode: 'single' | 'multi'
+  options: ChoiceOption[]
+  submitLabel?: string
+  allowNote?: boolean
+  at: number
+}
+
 export interface ToolCardVaultItem {
   kind: string
   title: string
@@ -39,7 +67,7 @@ export type ToolCardStatus = 'answered' | 'cancelled' | 'expired' | 'deleted'
 
 export interface ToolCardRecord {
   id: string
-  kind: 'ask_user' | 'delete'
+  kind: 'ask_user' | 'delete' | 'choices'
   status: ToolCardStatus
   at: number
   title?: string
@@ -228,6 +256,118 @@ export function latestQuestionnaire(tools: Array<{ name: string; detail?: string
   return null
 }
 
+export const MAX_CHOICE_OPTIONS = 8
+
+/** Validate model-provided `present_choices` arguments into a bounded payload. */
+export function normalizeChoicesInput(args: Record<string, unknown>): { ok: true; payload: ChoicesPayload } | { ok: false; error: string } {
+  const title = typeof args.title === 'string' && args.title.trim() ? oneLine(args.title).slice(0, 120) : 'Choose an option'
+  const description = typeof args.description === 'string' && args.description.trim() ? oneLine(args.description).slice(0, 300) : undefined
+  const mode = args.mode === 'multi' ? 'multi' : 'single'
+  const submitLabel = typeof args.submit_label === 'string' && args.submit_label.trim() ? oneLine(args.submit_label).slice(0, 32) : undefined
+  const allowNote = args.allow_note !== false
+  const rawOpts = Array.isArray(args.options) ? args.options : []
+  if (!rawOpts.length) return { ok: false, error: 'options is required (1–8 choices).' }
+  if (rawOpts.length > MAX_CHOICE_OPTIONS) return { ok: false, error: `too many options (max ${MAX_CHOICE_OPTIONS}).` }
+  const options: ChoiceOption[] = []
+  const seen = new Set<string>()
+  for (let i = 0; i < rawOpts.length; i++) {
+    const raw = rawOpts[i]
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: `option ${i + 1} must be an object.` }
+    const o = raw as Record<string, unknown>
+    const titleOpt = typeof o.title === 'string' ? oneLine(o.title).slice(0, 90) : ''
+    if (!titleOpt) return { ok: false, error: `option ${i + 1} needs a title.` }
+    let id = slugId(o.id, `opt${i + 1}`)
+    if (seen.has(id)) id = `${id}-${i + 1}`
+    seen.add(id)
+    const desc = typeof o.description === 'string' && o.description.trim() ? oneLine(o.description).slice(0, 240) : undefined
+    let preview: ChoicePreview | undefined
+    const pr = o.preview
+    if (pr && typeof pr === 'object' && !Array.isArray(pr)) {
+      const p = pr as Record<string, unknown>
+      const code = typeof p.widget_code === 'string' ? p.widget_code : ''
+      if (code.trim() && code.length <= 12_000) {
+        const surface = p.surface === 'bare' || p.surface === 'canvas' ? p.surface : 'framed'
+        const width = p.width === 'compact' || p.width === 'full' ? p.width : 'wide'
+        const height = typeof p.height === 'number' && Number.isFinite(p.height) ? Math.min(560, Math.max(160, Math.round(p.height))) : undefined
+        preview = { widget_code: code, surface, width, ...(height ? { height } : {}) }
+      }
+    }
+    options.push({ id, title: titleOpt, ...(desc ? { description: desc } : {}), ...(preview ? { preview } : {}) })
+  }
+  const payload: ChoicesPayload = {
+    kind: 'present_choices',
+    id: newId('pc'),
+    title,
+    ...(description ? { description } : {}),
+    mode,
+    options,
+    ...(submitLabel ? { submitLabel } : {}),
+    allowNote,
+    at: Date.now(),
+  }
+  if (JSON.stringify(payload).length > CARD_DETAIL_MAX_CHARS - 1000) {
+    return { ok: false, error: 'choices payload is too large — shorten previews or use fewer options.' }
+  }
+  return { ok: true, payload }
+}
+
+/** Parse a present_choices tool result (SSE detail or persisted tool log detail). */
+export function parseChoicesPayload(detail?: string | null): ChoicesPayload | null {
+  if (!detail || typeof detail !== 'string') return null
+  try {
+    const j = JSON.parse(detail) as Partial<ChoicesPayload> | null
+    if (!j || typeof j !== 'object' || j.kind !== 'present_choices' || typeof j.id !== 'string') return null
+    if (!Array.isArray(j.options) || !j.options.length) return null
+    const options: ChoiceOption[] = []
+    for (const raw of j.options) {
+      if (!raw || typeof raw !== 'object') continue
+      const o = raw as Partial<ChoiceOption>
+      if (typeof o.id !== 'string' || typeof o.title !== 'string' || !o.title.trim()) continue
+      options.push({
+        id: o.id,
+        title: o.title,
+        ...(typeof o.description === 'string' && o.description ? { description: o.description } : {}),
+        ...(o.preview && typeof o.preview === 'object' && typeof o.preview.widget_code === 'string'
+          ? { preview: o.preview }
+          : {}),
+      })
+    }
+    if (!options.length) return null
+    return {
+      kind: 'present_choices',
+      id: j.id,
+      title: typeof j.title === 'string' && j.title ? j.title : 'Choose an option',
+      ...(typeof j.description === 'string' && j.description ? { description: j.description } : {}),
+      mode: j.mode === 'multi' ? 'multi' : 'single',
+      options,
+      ...(typeof j.submitLabel === 'string' && j.submitLabel ? { submitLabel: j.submitLabel } : {}),
+      ...(j.allowNote === false ? { allowNote: false } : {}),
+      at: typeof j.at === 'number' && Number.isFinite(j.at) ? j.at : Date.now(),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Most recent present_choices payload in a turn's tool list. */
+export function latestChoices(tools: Array<{ name: string; detail?: string }>): ChoicesPayload | null {
+  for (let i = tools.length - 1; i >= 0; i--) {
+    if (tools[i].name !== 'present_choices') continue
+    const p = parseChoicesPayload(tools[i].detail)
+    if (p) return p
+  }
+  return null
+}
+
+/** Hidden prompt sent to the agent after the user submits a choice (one turn, no duplicate clicks). */
+export function formatChoicesFollowUp(payload: ChoicesPayload, selected: ChoiceOption[], note?: string): string {
+  const lines = [`My choice from "${payload.title}":`]
+  selected.forEach((o, i) => lines.push(`${i + 1}. ${o.title} (id: ${o.id})${o.description ? ` — ${o.description}` : ''}`))
+  const n = (note ?? '').trim()
+  if (n) lines.push(`Note: ${n.slice(0, 1000)}`)
+  return lines.join('\n')
+}
+
 export function formatToolCardComment(card: ToolCardRecord): string {
   return `<!-- card: ${JSON.stringify(card).replace(/-->/g, '--\\u003e')} -->`
 }
@@ -240,7 +380,7 @@ export function parseToolCardLine(line: string): ToolCardRecord | null {
   try {
     const j = JSON.parse(m[1]) as Partial<ToolCardRecord> | null
     if (!j || typeof j !== 'object' || typeof j.id !== 'string' || typeof j.kind !== 'string') return null
-    if (j.kind !== 'ask_user' && j.kind !== 'delete') return null
+    if (j.kind !== 'ask_user' && j.kind !== 'delete' && j.kind !== 'choices') return null
     const statuses: ToolCardStatus[] = ['answered', 'cancelled', 'expired', 'deleted']
     if (!statuses.includes(j.status as ToolCardStatus)) return null
     return {
@@ -274,7 +414,7 @@ export function isValidToolCardRecord(v: unknown): v is ToolCardRecord {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const c = v as Partial<ToolCardRecord>
   if (typeof c.id !== 'string' || !c.id.trim()) return false
-  if (c.kind !== 'ask_user' && c.kind !== 'delete') return false
+  if (c.kind !== 'ask_user' && c.kind !== 'delete' && c.kind !== 'choices') return false
   if (!['answered', 'cancelled', 'expired', 'deleted'].includes(String(c.status))) return false
   if (typeof c.at !== 'number' || !Number.isFinite(c.at)) return false
   return true
@@ -303,7 +443,7 @@ export function isDeleteRequestTool(name: string): boolean {
  * payload no longer parses and the card silently disappears (a 22-item delete payload is ~4k chars).
  */
 export function isCardPayloadTool(name: string): boolean {
-  return name === 'ask_user' || name === 'request_capability' || isDeleteRequestTool(name)
+  return name === 'ask_user' || name === 'present_choices' || name === 'request_capability' || isDeleteRequestTool(name)
 }
 
 /** Ceiling for card payloads so whole batches fit (150 chat items ≈ 30k chars); other tools keep the small clip. */

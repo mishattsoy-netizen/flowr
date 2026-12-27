@@ -52,20 +52,30 @@ const BRIDGE_SCRIPT = `<script>
     delete pending[d.id];
     if (d.ok) p.res(d.value); else p.rej(new Error(d.error || 'bridge call failed'));
   });
+  var lastGesture = 0, lastPromptAt = 0;
+  ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'click'].forEach(function(ev){
+    try { window.addEventListener(ev, function(e){ if (e && e.isTrusted) lastGesture = Date.now(); }, true); } catch (err) {}
+  });
+  // sendPrompt only fires from a real user click/key press inside the visual, never on load or a timer.
   window.sendPrompt = function(text){
+    var now = Date.now();
+    if (!lastGesture || now - lastGesture > 1500) return false;
+    if (now - lastPromptAt < 1500) return false;
+    lastPromptAt = now;
     parent.postMessage({ source: 'flowr-page', type: 'sendPrompt', text: String(text == null ? '' : text).slice(0, 4000) }, '*');
+    return true;
   };
   window.openLink = function(url){
     parent.postMessage({ source: 'flowr-page', type: 'openLink', url: String(url == null ? '' : url) }, '*');
   };
-  window.page = {
-    storage: {
-      get: function(k){ return call('storage.list', null).then(function(all){ return all[String(k)]; }); },
-      set: function(k, v){ return call('storage.set', { key: String(k), value: v }); },
-      delete: function(k){ return call('storage.delete', { key: String(k) }); },
-      list: function(){ return call('storage.list', null); }
-    }
+  var storageApi = {
+    get: function(k){ return call('storage.list', null).then(function(all){ return all[String(k)]; }); },
+    set: function(k, v){ return call('storage.set', { key: String(k), value: v }); },
+    delete: function(k){ return call('storage.delete', { key: String(k) }); },
+    list: function(){ return call('storage.list', null); }
   };
+  window.page = { storage: storageApi };
+  window.widget = { storage: storageApi };
   window.vault = {
     notes: {
       list: function(){ return call('vault.notes.list', null); },
@@ -198,6 +208,8 @@ export interface SandboxedFrameProps {
   mode: 'widget' | 'page'
   /** Needed for page.storage + vault bridge (pages only). */
   pageId?: string
+  /** Widget id — backs window.widget.storage for chat widgets (≤60 KB per widget). */
+  widgetId?: string
   /** Chat widgets only: sendPrompt(text) → chat composer/send. */
   onSendPrompt?: (text: string) => void
   className?: string
@@ -212,6 +224,7 @@ export function SandboxedFrame({
   title,
   mode,
   pageId,
+  widgetId,
   onSendPrompt,
   className,
   surface = 'framed',
@@ -220,6 +233,7 @@ export function SandboxedFrame({
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const resizeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastPromptSentRef = useRef(0)
   const initialDarkRef = useRef<boolean>(prefersDark())
   const [height, setHeight] = useState(mode === 'widget' ? (surface === 'canvas' ? fixedHeight ?? 360 : 96) : 0)
   const [ready, setReady] = useState(false)
@@ -323,10 +337,14 @@ export function SandboxedFrame({
 
   const handleBridge = useCallback(
     async (kind: string, payload: unknown): Promise<unknown> => {
-      const pageOnly = kind.startsWith('storage.')
-      if (pageOnly && (mode !== 'page' || !pageId)) throw new Error('not available in chat widgets')
-      const pid = pageId ? encodeURIComponent(pageId) : ''
-      const stateUrl = `/api/vault/pages/${pid}/state`
+      const isStorage = kind.startsWith('storage.')
+      const pageStore = mode === 'page' && !!pageId
+      const widgetStore = mode === 'widget' && !!widgetId
+      if (isStorage && !pageStore && !widgetStore) throw new Error('storage is not available in this visual')
+      const stateUrl = pageStore
+        ? `/api/vault/pages/${encodeURIComponent(pageId ?? '')}/state`
+        : `/api/vault/widgets/${encodeURIComponent(widgetId ?? '')}/state`
+      const storageLimit = pageStore ? 90_000 : 60_000
       const loadState = async (): Promise<Record<string, unknown>> => {
         const r = await fetch(stateUrl)
         if (!r.ok) throw new Error('state unavailable')
@@ -348,7 +366,7 @@ export function SandboxedFrame({
         if (!key || key.length > 100) throw new Error('invalid storage key')
         const state = await loadState()
         const next = { ...state, [key]: p.value }
-        if (JSON.stringify(next).length > 90_000) throw new Error('page storage limit reached')
+        if (JSON.stringify(next).length > storageLimit) throw new Error(pageStore ? 'page storage limit reached' : 'widget storage limit reached (60 KB)')
         await saveState(next)
         return true
       }
@@ -396,7 +414,7 @@ export function SandboxedFrame({
       }
       throw new Error(`unknown bridge call: ${kind}`)
     },
-    [mode, pageId],
+    [mode, pageId, widgetId],
   )
 
   useEffect(() => {
@@ -430,7 +448,11 @@ export function SandboxedFrame({
       }
       if (type === 'sendPrompt') {
         const text = typeof d.text === 'string' ? d.text.trim().slice(0, 4000) : ''
-        if (text && onSendPrompt) onSendPrompt(text)
+        const now = Date.now()
+        if (text && onSendPrompt && now - lastPromptSentRef.current >= 1200) {
+          lastPromptSentRef.current = now
+          onSendPrompt(text)
+        }
         return
       }
       if (type === 'openLink') {

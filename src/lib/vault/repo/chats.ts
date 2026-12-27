@@ -1,3 +1,5 @@
+import * as nodeFs from 'node:fs/promises';
+import * as nodePath from 'node:path';
 import { z } from 'zod';
 import { parseMd, serializeMd } from '../frontmatter';
 import { newId, slugify } from '../schemas';
@@ -352,6 +354,19 @@ export function chatsOps(ctx: RepoContext) {
   async function deleteChat(chatId: string): Promise<void> {
     const path = await findChatPath(chatId);
     if (!path) throw new Error(`chat not found: ${chatId}`);
+    // Remove widget state files owned by this chat's turns (best effort).
+    try {
+      const raw = await readText(ctx, path);
+      if (raw) {
+        const ids = new Set<string>();
+        for (const m of raw.matchAll(/"id"\s*:\s*"([A-Za-z0-9_:-]{3,100})"/g)) ids.add(m[1]);
+        for (const wid of ids) {
+          await nodeFs.rm(nodePath.join(ctx.vaultDir, '.flowr', 'widget-state', `${wid}.json`), { force: true }).catch(() => undefined);
+        }
+      }
+    } catch {
+      /* cleanup is best effort */
+    }
     await ctx.writer.trash(path);
     ctx.index.removeDoc(chatId);
     await cleanupOrphanAttachments(ctx.vaultDir).catch(() => []);
